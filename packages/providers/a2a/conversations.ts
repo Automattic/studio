@@ -47,6 +47,10 @@ async function listTasks( endpoint: EndpointOptions, params: object ) {
 		'application/json',
 		AbortSignal.timeout( TIMEOUT_MS )
 	);
+	// The site doesn't let the user chat with this bot.
+	if ( response.status === 403 ) {
+		return [];
+	}
 	const rpc = rpcResponse.safeParse( await response.json().catch( () => undefined ) );
 	if ( rpc.success && UNSUPPORTED_CODES.includes( rpc.data.error?.code ) ) {
 		return [];
@@ -58,7 +62,7 @@ async function listTasks( endpoint: EndpointOptions, params: object ) {
 	return list.data.tasks;
 }
 
-// The conversations the user can read, newest first. None when the site can't list them.
+// The conversations the user can read, newest first. None when the site can't list them or keeps them from the user.
 export async function listConversations(
 	endpoint: EndpointOptions
 ): Promise< SiteConversationSummary[] > {

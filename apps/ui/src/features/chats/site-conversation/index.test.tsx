@@ -780,6 +780,105 @@ it( 'preloads a listed chat once through the bot that listed it, without marking
 	expect( localStorage.getItem( seen ) ).not.toBeNull();
 } );
 
+it( 'preloads the two most recent chats of all sites together', async () => {
+	const { connector, user } = setup( { market: true } );
+	connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
+		if ( action === 'listChannels' )
+			return channelList(
+				input?.site === '456'
+					? [
+							{
+								id: '42',
+								name: 'Kitchen',
+								mainConversationId: 'main',
+								mainActivityAt: FIRST,
+								threads: [ { id: 'lunch', title: 'Lunch', updatedAt: '2026-12-22T21:40:00Z' } ],
+							},
+					  ]
+					: []
+			);
+		return action === 'readChannelConversation' ? { id: input?.conversation, messages } : null;
+	} );
+	connector.listSiteConversations.mockImplementation( async ( _provider, site ) => [
+		{ id: `old-${ site }`, title: `Old ${ site }`, updatedAt: FIRST },
+		...( site === 456 ? [ { id: 'new', title: 'Fresh bread', updatedAt: LATER } ] : [] ),
+	] );
+	await row( /^Old 123/ );
+	await pass( 2_000 );
+	// A folded site's chats aren't what someone opens next.
+	expect( connector.getSiteConversation.mock.calls.map( ( call ) => call[ 3 ] ) ).not.toContain(
+		'new'
+	);
+	connector.getSiteConversation.mockClear();
+	connector.runSitesAction.mockClear();
+	await user.click( await row( /^Market/ ) );
+	await row( /^Fresh bread/ );
+	await pass( 2_000 );
+	const reads = [
+		...connector.getSiteConversation.mock.calls.map( ( call ) => call[ 3 ] ),
+		...connector.runSitesAction.mock.calls.flatMap( ( [ , action, input ] ) =>
+			action === 'readChannelConversation' ? [ input?.conversation ] : []
+		),
+	];
+	expect( [ ...new Set( reads ) ].sort() ).toEqual( [ 'lunch', 'new' ] );
+} );
+
+it( 'offers to retry a site’s channels and chats, and keeps the ones it had', async () => {
+	const { connector, user } = setup( { hasChannels: true } );
+	const list = connector.listSiteConversations.getMockImplementation()!;
+	connector.listSiteConversations.mockRejectedValue( new Error( 'Offline' ) );
+	connector.runSitesAction.mockRejectedValue( new Error( 'Offline' ) );
+	const retry = await row( /^Retry loading site chats$/ );
+	connector.runSitesAction.mockImplementation( async ( _provider, action ) =>
+		action === 'listChannels'
+			? channelList( [ { id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] } ] )
+			: null
+	);
+	connector.listSiteConversations.mockImplementation( list );
+	await user.click( retry );
+	expect( await row( /^Kitchen$/ ) ).toBeVisible();
+	expect( await row( /^Spring menu/ ) ).toBeVisible();
+	expect( retry ).not.toBeInTheDocument();
+
+	connector.listSiteConversations.mockClear();
+	connector.listSiteConversations.mockImplementation( async ( _provider, _site, agentId ) => {
+		if ( agentId === 'site-agent' ) throw new Error( 'Offline' );
+		return [ { id: 'other', title: 'Other bot’s chat', updatedAt: LATER } ];
+	} );
+	await pass( 30_100 );
+	expect( await row( /^Other bot’s chat/ ) ).toBeVisible();
+	expect( await row( /^Spring menu/ ) ).toBeVisible();
+} );
+
+it.each( [ true, false ] )(
+	'removes a channel’s messages once the person loses access, but not when offline (%s)',
+	async ( refused ) => {
+		const { connector } = setup( { path: '/sites/wpcom:123/conversations/main' } );
+		let lost = false;
+		connector.getSiteConversation.mockRejectedValue( new Error( 'Not found' ) );
+		connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+			if ( action === 'listChannels' )
+				return channelList(
+					lost && refused
+						? []
+						: [ { id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] } ]
+				);
+			if ( action !== 'readChannelConversation' || ( lost && refused ) ) return null;
+			if ( lost ) throw new Error( 'Offline' );
+			return { id: 'main', channelId: '42', isMain: true, updatedAt: FIRST, messages };
+		} );
+		expect( await screen.findByText( 'Is the menu live?' ) ).toBeVisible();
+		lost = true;
+		await pass( 30_100 );
+		expect( await screen.findByRole( 'alert' ) ).toHaveTextContent(
+			refused
+				? 'You don’t have access to this conversation.'
+				: 'New messages could not load from the site.'
+		);
+		expect( screen.queryAllByText( 'Is the menu live?' ) ).toHaveLength( refused ? 0 : 1 );
+	}
+);
+
 it( 'shares an in-flight sidebar preload with the chat when opened', async () => {
 	const { connector, user } = setup();
 	const pending = deferred< SiteConversation >();

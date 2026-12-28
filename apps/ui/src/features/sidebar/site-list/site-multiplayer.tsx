@@ -1,25 +1,21 @@
-import {
-	NotificationDot,
-	SidebarMenu,
-	SidebarMenuButton,
-	SidebarMenuItem,
-	SidebarMenuLabel,
-} from '@studio/ds';
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuLabel } from '@studio/ds';
 import { ChevronDownIcon, ChevronRightIcon } from '@studio/ds/icons';
 import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
-import { ChatRow } from './chat-row';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useState } from 'react';
 import {
 	isChannelMainUnread,
 	isSiteConversationUnread,
 	useCachedSiteConversation,
+	usePreloadRecentConversations,
 	useSiteBotChats,
 	useSiteChannels,
 } from '@/data/queries/use-site-conversations';
 import { useSiteMentions } from '@/data/queries/use-site-mentions';
 import { useSidebarOpen } from '@/data/use-sidebar-collapsed';
 import { useRevealSiteChat } from '@/data/use-open-site';
+import { AttentionMark } from './attention-mark';
+import { ChatRow, RetryLoading } from './chat-row';
 import { isActiveSince, NativeChannelRow } from './native-channel-row';
 import { SiteConversationRow } from './site-conversation-row';
 import styles from './style.module.css';
@@ -36,6 +32,8 @@ type SiteContent = {
 	// The open conversation, unless the preview covers it.
 	viewedId?: string;
 	mentions?: SiteMention[];
+	// Loads again what couldn't load.
+	retry?: () => void;
 	hasItems: boolean;
 	hasActiveConversation: boolean;
 	unread: boolean;
@@ -83,7 +81,7 @@ export function useSidebarMultiplayer( {
 	// Mentions keep polling even when the sidebar or the site's organization is hidden.
 	const mentions = useSiteMentions(
 		allSites.filter( ( { id, agents, hasChannels } ) => {
-			const listing = listings.get( id );
+			const listing = listings.get( id )?.data;
 			return listing
 				? listing.channels.length || listing.addedThreads.length
 				: agents?.length || hasChannels;
@@ -94,7 +92,8 @@ export function useSidebarMultiplayer( {
 	const siteContent = new Map< string, SiteContent >();
 	let activeChannelId: string | undefined;
 	for ( const site of sites ) {
-		const listing = listings.get( site.id );
+		const { data: listing, retry: retryChannels } = listings.get( site.id ) ?? {};
+		const { conversations = [], retry: retryChats } = botChats.get( site.id ) ?? {};
 		const { channels = [], addedThreads = [] } = listing ?? {};
 		const activeId = site.id === siteId ? conversationId : undefined;
 		const viewedId = chatHidden ? undefined : activeId;
@@ -109,7 +108,7 @@ export function useSidebarMultiplayer( {
 		const isBotChat = ( conversation: SiteConversationSummary ) =>
 			! channelConversations.has( conversation.id ) &&
 			( ! channels.length || ! conversation.channelId );
-		const chats = ( botChats.get( site.id ) ?? [] ).filter( isBotChat );
+		const chats = conversations.filter( isBotChat );
 		let activeThread: SiteContent[ 'activeThread' ];
 		if ( activeId ) {
 			activeChannelId = channels.find(
@@ -140,7 +139,20 @@ export function useSidebarMultiplayer( {
 			activeThread,
 			viewedId,
 			mentions: siteMentions,
-			hasItems: !! ( channels.length || addedThreads.length || chats.length ),
+			retry:
+				retryChannels || retryChats
+					? () => {
+							retryChannels?.();
+							retryChats?.();
+					  }
+					: undefined,
+			hasItems: !! (
+				channels.length ||
+				addedThreads.length ||
+				chats.length ||
+				retryChannels ||
+				retryChats
+			),
 			hasActiveConversation:
 				!! activeId &&
 				( !! activeChannelId ||
@@ -163,6 +175,40 @@ export function useSidebarMultiplayer( {
 		} );
 	}
 	return { siteContent, activeChannelId, since };
+}
+
+// Loads the chats someone is most likely to open next, of the sites that show theirs.
+export function usePreloadRecentChats(
+	sites: SiteDetails[],
+	siteContent: ReadonlyMap< string, SiteContent >,
+	revealed: ReadonlySet< string >,
+	active: boolean
+) {
+	const showing = useSidebarOpen() && active;
+	usePreloadRecentConversations(
+		( showing ? sites : [] ).flatMap( ( site ) => {
+			const content = revealed.has( site.id ) ? siteContent.get( site.id ) : undefined;
+			if ( ! content ) return [];
+			const native = [
+				...content.channels.flatMap( ( { mainConversationId, mainActivityAt, threads } ) => [
+					...( mainConversationId
+						? [ { id: mainConversationId, updatedAt: mainActivityAt ?? undefined } ]
+						: [] ),
+					...threads,
+				] ),
+				...content.addedThreads,
+			];
+			return [
+				...native.map( ( { id, updatedAt } ) => ( { site, id, updatedAt, native: true } ) ),
+				...content.botChats.map( ( { id, updatedAt } ) => ( {
+					site,
+					id,
+					updatedAt,
+					native: false,
+				} ) ),
+			];
+		} )
+	);
 }
 
 export function SiteMultiplayer( {
@@ -191,7 +237,6 @@ export function SiteMultiplayer( {
 		revealChat( site.id );
 		onOpen?.();
 	};
-
 	return (
 		<SidebarMenu
 			className={ styles.siteConversations }
@@ -244,6 +289,11 @@ export function SiteMultiplayer( {
 				activeSessionId={ activeSessionId }
 				onOpen={ onOpen }
 				active={ content.botChats.some( ( chat ) => chat.id === activeId ) }
+				mentioned={ content.botChats.some(
+					( chat ) =>
+						chat.id !== activeId &&
+						content.mentions?.some( ( mention ) => mention.conversationId === chat.id )
+				) }
 				unread={ content.botChats.some(
 					( chat ) => chat.id !== content.viewedId && isSiteConversationUnread( site.id, chat )
 				) }
@@ -262,6 +312,9 @@ export function SiteMultiplayer( {
 					/>
 				) ) }
 			/>
+			{ content.retry && (
+				<RetryLoading label={ __( 'Retry loading site chats' ) } onRetry={ content.retry } />
+			) }
 		</SidebarMenu>
 	);
 }
@@ -272,6 +325,7 @@ export function EarlierChats( {
 	onOpen,
 	extra = [],
 	active,
+	mentioned = false,
 	unread,
 }: {
 	chats: AiSessionSummary[];
@@ -279,6 +333,7 @@ export function EarlierChats( {
 	onOpen?: () => void;
 	extra?: React.ReactNode[];
 	active?: boolean;
+	mentioned?: boolean;
 	unread?: boolean;
 } ) {
 	const selected = active || chats.some( ( chat ) => chat.id === activeSessionId );
@@ -295,10 +350,14 @@ export function EarlierChats( {
 				<SidebarMenuLabel className={ working !== 'idle' ? 'studio-shimmer' : undefined }>
 					{ __( 'Earlier chats' ) }
 				</SidebarMenuLabel>
-				{ ! expanded &&
-					( unread || chats.some( ( chat ) => chat.unread && chat.id !== activeSessionId ) ) && (
-						<NotificationDot position="inline" label={ __( 'Unread' ) } />
-					) }
+				{ ! expanded && (
+					<AttentionMark
+						mentioned={ mentioned }
+						unread={
+							unread || chats.some( ( chat ) => chat.unread && chat.id !== activeSessionId )
+						}
+					/>
+				) }
 			</SidebarMenuButton>
 			{ expanded && (
 				<SidebarMenu className={ styles.channelThreads }>

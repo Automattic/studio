@@ -959,6 +959,60 @@ describe( 'sidebar site list', () => {
 		expect( site.queryByLabelText( 'Unread' ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'shows a mention on a site behind “Show more” or in a folded section', async () => {
+		const sites = Array.from( { length: 11 }, ( _, index ) => ( {
+			id: index + 1,
+			name: `Site ${ index + 1 }`,
+			url: `https://site-${ index + 1 }.example`,
+			syncSupport: 'syncable',
+			agents: [ { id: 'helper', name: 'Site helper' } ],
+		} ) );
+		let refreshed = false;
+		const { queryClient, user } = await setup( {
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			methods: {
+				listAccountSites: async ( provider ) => ( provider === 'wpcom' ? sites : [] ) as never,
+				runSitesAction: async ( _provider, action, input ) => {
+					if ( action === 'listChannels' )
+						return {
+							channels: [ { id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] } ],
+							addedThreads: [],
+						};
+					if ( action === 'listMentions' )
+						return refreshed && input?.site === '11'
+							? [
+									{
+										conversationId: 'main',
+										messageId: 'new',
+										createdAt: ago( 0 ),
+										channel: { id: '42', name: 'Kitchen' },
+									},
+							  ]
+							: [];
+					return null;
+				},
+			},
+		} );
+		await siteButton( 'Site 1' );
+		const group = within( screen.getByRole( 'group', { name: 'Sites' } ) );
+		expect( group.queryByRole( 'button', { name: 'Site 11' } ) ).not.toBeInTheDocument();
+		await waitFor( () => expect( queryClient.isFetching() ).toBe( 0 ) );
+		refreshed = true;
+		await act( () =>
+			queryClient.refetchQueries( {
+				predicate: ( { queryKey } ) => queryKey.includes( 'mentions' ),
+			} )
+		);
+		expect(
+			await group.findByRole( 'button', { name: 'Show more You were mentioned' } )
+		).toBeVisible();
+		expect( group.getAllByLabelText( 'You were mentioned' ) ).toHaveLength( 1 );
+		await user.click( group.getByRole( 'button', { name: 'Sites', expanded: true } ) );
+		const header = group.getByRole( 'button', { name: 'Sites', expanded: false } ).parentElement!;
+		expect( within( header ).getByLabelText( 'You were mentioned' ) ).toBeVisible();
+	} );
+
 	it( 'shows unread and waiting marks on chats and their folded site', async () => {
 		const unread = chat( 'unread', ago( 0 ) );
 		unread.summary.unread = true;

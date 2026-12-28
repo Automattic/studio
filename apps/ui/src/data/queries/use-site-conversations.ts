@@ -8,7 +8,7 @@ import {
 	useQuery,
 	useQueryClient,
 	type QueryClient,
-	type QueryKey,
+	type UseQueryResult,
 } from '@tanstack/react-query';
 import {
 	useCallback,
@@ -163,6 +163,14 @@ export function useIsSiteConversationCached( siteId: string, conversationId: str
 	return () => !! client.getQueryData( conversationKey( siteId, conversationId ) );
 }
 
+// What a list already shows stays when it can't refresh, so only a first load needs a retry.
+const retryFirstLoad = ( {
+	data,
+	isError,
+	refetch,
+}: Pick< UseQueryResult, 'data' | 'isError' | 'refetch' > ) =>
+	isError && data === undefined ? () => void refetch() : undefined;
+
 function useSiteChannelOptions( showing: boolean ) {
 	const connector = useConnector();
 	const client = useQueryClient();
@@ -219,24 +227,11 @@ export function useSiteChannels( sites: SiteDetails[], showing: boolean ) {
 	const options = useSiteChannelOptions( showing );
 	const multiplayer = useUserPreferences().data?.multiplayer;
 	const results = useQueries( { queries: sites.map( options ) } );
-	usePreloadListedConversations(
-		showing && multiplayer
-			? results.flatMap( ( { data }, index ) => {
-					const site = sites[ index ];
-					const source = channelsKey( site.id );
-					return [
-						...( data?.channels ?? [] ).flatMap( ( { mainConversationId } ) =>
-							mainConversationId ? [ { site, id: mainConversationId, source } ] : []
-						),
-						...( data?.addedThreads ?? [] ).map( ( { id } ) => ( { site, id, source } ) ),
-					];
-			  } )
-			: []
-	);
 	return new Map(
-		results.map( ( { data }, index ) => {
+		results.flatMap( ( result, index ) => {
 			const site = sites[ index ];
-			return [ site.id, siteAgents( site, multiplayer, true ) ? data : undefined ];
+			if ( ! siteAgents( site, multiplayer, true ) ) return [];
+			return [ [ site.id, { data: result.data, retry: retryFirstLoad( result ) } ] as const ];
 		} )
 	);
 }
@@ -747,17 +742,18 @@ export function useSiteBotChats(
 	sites: SiteDetails[],
 	showing: boolean,
 	sessions?: AiSessionSummary[]
-): Map< string, SiteConversationSummary[] > {
+): Map< string, { conversations: SiteConversationSummary[]; retry?: () => void } > {
 	const connector = useConnector();
+	const client = useQueryClient();
 	const multiplayer = useUserPreferences().data?.multiplayer;
 	const results = useQueries( {
 		queries: sites.map( ( site ) => {
 			const agents = siteAgents( site, multiplayer );
+			const queryKey = conversationListKey( site.id, agents?.agentIds );
 			return queryOptions( {
-				queryKey: conversationListKey( site.id, agents?.agentIds ),
+				queryKey,
 				queryFn: async () => {
 					const { provider, id, agentIds } = agents!;
-					// The user may be allowed to chat with only some of the agents.
 					const results = await Promise.allSettled(
 						agentIds.map( async ( agentId ) =>
 							( await connector.listSiteConversations( provider, id, agentId ) ).map(
@@ -765,12 +761,17 @@ export function useSiteBotChats(
 							)
 						)
 					);
-					const lists = results.filter( ( result ) => result.status === 'fulfilled' );
-					if ( ! lists.length ) {
+					if ( ! results.some( ( result ) => result.status === 'fulfilled' ) ) {
 						throw results.find( ( result ) => result.status === 'rejected' )?.reason;
 					}
-					const conversations = lists
-						.flatMap( ( { value } ) => value )
+					const shown = client.getQueryData< ListedConversation[] >( queryKey ) ?? [];
+					const conversations = results
+						// A bot whose chats can't load now keeps the ones it had.
+						.flatMap( ( result, index ) =>
+							result.status === 'fulfilled'
+								? result.value
+								: shown.filter( ( { agentId } ) => agentId === agentIds[ index ] )
+						)
 						.sort( ( a, b ) => time( b.updatedAt ) - time( a.updatedAt ) );
 					if ( baseline.get( site.id ) === undefined ) {
 						baseline.set( site.id, conversations[ 0 ]?.updatedAt ?? '' );
@@ -785,30 +786,18 @@ export function useSiteBotChats(
 		} ),
 	} );
 	const studioIds = new Set( sessions?.map( ( session ) => session.id ) );
-	const chats = results.map( ( { data }, index ) => {
-		// Several agents can list the same conversation.
-		const listed = new Set( studioIds );
-		const conversations = ( data ?? [] ).filter( ( { id } ) => {
-			if ( listed.has( id ) ) return false;
-			listed.add( id );
-			return true;
-		} );
-		return { site: sites[ index ], conversations };
-	} );
-	usePreloadListedConversations(
-		showing && multiplayer && sessions
-			? chats.flatMap( ( { site, conversations } ) =>
-					conversations
-						.filter( ( { channelId } ) => ! channelId )
-						.map( ( { id } ) => ( {
-							site,
-							id,
-							source: conversationListKey( site.id, site.agents?.map( ( bot ) => bot.id ) ),
-						} ) )
-			  )
-			: []
+	return new Map(
+		results.map( ( result, index ) => {
+			// Several agents can list the same conversation.
+			const listed = new Set( studioIds );
+			const conversations = ( result.data ?? [] ).filter( ( { id } ) => {
+				if ( listed.has( id ) ) return false;
+				listed.add( id );
+				return true;
+			} );
+			return [ sites[ index ].id, { conversations, retry: retryFirstLoad( result ) } ];
+		} )
 	);
-	return new Map( chats.map( ( { site, conversations } ) => [ site.id, conversations ] ) );
 }
 
 // The agents that can take part in the site's conversations. A site that doesn't list them has the
@@ -827,6 +816,9 @@ export function useConversationAgents( site: SiteDetails | undefined ) {
 	return site?.agents?.length && data?.length ? data : site?.agents;
 }
 
+// The site doesn't let the person read the conversation.
+export class NoAccessError extends Error {}
+
 function siteConversationOptions(
 	connector: Connector,
 	client: QueryClient,
@@ -842,9 +834,9 @@ function siteConversationOptions(
 			const { provider, id, agentIds } = agents!;
 			const listing = client.getQueryData< SiteChannels | null >( channelsKey( site?.id ) );
 			const channels = listing?.channels;
-			const current = client.getQueryData< SiteConversation & { agentId?: string } >(
-				conversationKey( site?.id, conversationId )
-			);
+			const current = client.getQueryData<
+				SiteConversation & { agentId?: string; fromChannel?: boolean }
+			>( conversationKey( site?.id, conversationId ) );
 			const listed = client
 				.getQueryData< ListedConversation[] >( conversationListKey( site?.id, agentIds ) )
 				?.find( ( row ) => row.id === conversationId );
@@ -863,16 +855,27 @@ function siteConversationOptions(
 						conversation: conversationId,
 					}
 				) ) as SiteConversation | null;
-				if ( ! conversation ) throw new Error( 'Missing channel conversation' );
+				if ( ! conversation ) throw new NoAccessError();
 				return {
 					...withEarlierMessages(
 						conversation,
 						client.getQueryData( conversationKey( site?.id, conversationId ) )
 					),
 					agentId,
+					fromChannel: true,
 				};
 			};
-			if ( ! agentIds.length ) return readChannel();
+			// Messages the person may no longer read don't stay behind the error.
+			const fail = ( error: unknown ): never => {
+				if ( error instanceof NoAccessError && current ) {
+					client
+						.getQueryCache()
+						.find( { queryKey: conversationKey( site?.id, conversationId ) } )
+						?.setState( { data: undefined, dataUpdatedAt: 0 } );
+				}
+				throw error;
+			};
+			if ( ! agentIds.length ) return readChannel().catch( fail );
 			const hint = listed?.agentId ?? current?.agentId;
 			const preferredBot = hint && agentIds.includes( hint ) ? hint : undefined;
 			const fromThreadPage = () =>
@@ -899,13 +902,18 @@ function siteConversationOptions(
 				native ||
 				listing?.addedThreads.some( ( thread ) => thread.id === conversationId ) ||
 				( listing !== null && current?.channelId ) ||
+				current?.fromChannel ||
 				( ! preferredBot && ( fromThreadPage() || fromMessage() ) );
+			// The site also refuses to read a bot's own chat this way, which says nothing about access.
+			const botOnly = current ? ! current.fromChannel : !! listed && ! direct;
 			let lastError: unknown;
+			let refusal: NoAccessError | undefined;
 			if ( direct ) {
 				try {
 					return await readChannel( preferredBot ?? agentIds[ 0 ] );
 				} catch ( error ) {
 					lastError = error;
+					if ( error instanceof NoAccessError && ! botOnly ) refusal = error;
 				}
 			}
 			const bots = preferredBot
@@ -926,10 +934,10 @@ function siteConversationOptions(
 			}
 			// A direct link can open before channel discovery, or to a thread not followed yet.
 			if ( ! direct && listing !== null )
-				return readChannel( agentIds[ 0 ] ).catch( () => {
-					throw lastError;
+				return readChannel( agentIds[ 0 ] ).catch( ( error ) => {
+					throw error instanceof NoAccessError && ! botOnly ? error : lastError;
 				} );
-			throw lastError;
+			return fail( refusal ?? lastError );
 		},
 		enabled: !! agents && !! conversationId,
 		gcTime: Infinity,
@@ -949,19 +957,27 @@ function preloadConversation( client: QueryClient, options: ConversationOptions 
 
 const listPreloads = new WeakMap< QueryClient, Promise< void > >();
 
-function usePreloadListedConversations(
-	candidates: { site: SiteDetails; id: string; source: QueryKey }[]
+// Loads the most recent of the conversations that show, of all sites together. `native` ones come
+// from the site's channels, the others from its bots.
+export function usePreloadRecentConversations(
+	listed: { site: SiteDetails; id: string; updatedAt?: string; native: boolean }[]
 ) {
 	const connector = useConnector();
 	const client = useQueryClient();
 	const multiplayer = useUserPreferences().data?.multiplayer;
-	const top = candidates.slice( 0, LIST_PRELOAD_LIMIT );
+	const top = [ ...listed ]
+		.sort( ( a, b ) => time( b.updatedAt ) - time( a.updatedAt ) )
+		.slice( 0, LIST_PRELOAD_LIMIT );
 	const key = JSON.stringify( top.map( ( { site, id } ) => [ site.id, id ] ) );
 	const preload = useEffectEvent( ( cancelled: () => boolean ) => {
-		const batch = top.map( ( { site, id, source } ) => {
+		const batch = top.map( ( { site, id, native } ) => {
 			const options = siteConversationOptions( connector, client, site, id, multiplayer );
 			// Sign-out removes the lists along with the transcripts; don't restart queued reads.
-			const list = client.getQueryCache().find( { queryKey: source } );
+			const list = client.getQueryCache().find( {
+				queryKey: native
+					? channelsKey( site.id )
+					: conversationListKey( site.id, site.agents?.map( ( bot ) => bot.id ) ),
+			} );
 			return { options, list };
 		} );
 		// Several site lists can finish together. Keep their automatic reads serial.

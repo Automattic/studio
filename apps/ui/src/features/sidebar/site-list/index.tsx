@@ -499,15 +499,18 @@ export function SiteList( {
 	const openSiteAfterPaint = useCallback(
 		( site: SiteDetails ) => {
 			openingSite.current = site;
+			const { href } = router.history.location;
 			requestAnimationFrame( () =>
 				setTimeout( () => {
 					if ( openingSite.current !== site ) return;
 					openingSite.current = undefined;
+					// They went elsewhere meanwhile.
+					if ( router.history.location.href !== href ) return;
 					openSite( site );
 				} )
 			);
 		},
-		[ openSite ]
+		[ openSite, router ]
 	);
 	const selectSite = useCallback(
 		( site: SiteDetails ) => {

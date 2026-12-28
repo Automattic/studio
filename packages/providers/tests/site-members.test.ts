@@ -30,7 +30,12 @@ it( 'lists people and bots with what applies to each bot', async () => {
 } );
 
 it( 'keeps settings Studio doesn’t show, and sends what the user typed as data', async () => {
-	const policy = { who: [ 'owner' ], respond: 'always', criteria: "x' ); system( 'id' ); //" };
+	const policy = {
+		who: [ 'owner' ],
+		respond: 'future',
+		criteria: "x' ); system( 'id' ); //",
+		future: { enabled: true },
+	};
 	const runPhp = vi.fn( async ( _php: string ) => ( { success: true } ) );
 	await runSiteMemberAction(
 		'updateMember',
@@ -45,6 +50,41 @@ it( 'keeps settings Studio doesn’t show, and sends what the user typed as data
 		member: 'agent:helper',
 		operation: 'set',
 		policy,
+	} );
+} );
+
+it( 'reads the main chat without editing when the channel roster is refused', async () => {
+	const policy = { respond: 'future', continue: 'future' };
+	const list = vi
+		.fn()
+		.mockResolvedValueOnce( { error: 'ability_invalid_permissions' } )
+		.mockResolvedValueOnce( {
+			can_update: true,
+			members: [ { member: 'agent:helper', policy, overrides: policy } ],
+		} );
+	await expect(
+		runSiteMemberAction( 'members', { conversation: 'c1', channel: '42' }, list )
+	).resolves.toMatchObject( {
+		canUpdate: false,
+		members: [ { id: 'helper', policy, overrides: policy } ],
+	} );
+	expect( list.mock.calls ).toEqual( [
+		[ 'agents/list-members', { scope: { type: 'channel', id: '42' } } ],
+		[ 'agents/list-members', { scope: { type: 'session', id: 'c1' } } ],
+	] );
+} );
+
+it( 'clears channel overrides without removing the bot', async () => {
+	const run = vi.fn().mockResolvedValue( { success: true } );
+	await runSiteMemberAction(
+		'updateMember',
+		{ conversation: 'c1', channel: '42', bot: 'helper', policy: 'null' },
+		run
+	);
+	expect( run ).toHaveBeenCalledWith( 'agents/update-member', {
+		scope: { type: 'channel', id: '42' },
+		member: 'agent:helper',
+		operation: 'set',
 	} );
 } );
 

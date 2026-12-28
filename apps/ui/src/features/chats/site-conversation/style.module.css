@@ -107,7 +107,8 @@
 	transition: rotate var( --motion-duration-disclosure ) var( --motion-ease-layout );
 }
 
-.botRow[aria-expanded='true'] .chevron {
+.botRow[aria-expanded='true'] .chevron,
+.moreOptions[aria-expanded='true'] .chevron {
 	rotate: 180deg;
 }
 
@@ -122,6 +123,27 @@
 
 .details {
 	color: var( --muted-foreground );
+}
+
+.moreOptions {
+	justify-self: start;
+}
+
+.audienceSummary {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.audienceChoices {
+	display: grid;
+	gap: var( --space-2 );
+	padding-block: var( --space-2 );
+}
+
+.audienceChoices label {
+	display: flex;
+	align-items: center;
+	gap: var( --space-2 );
 }
 
 .changes {

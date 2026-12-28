@@ -398,13 +398,16 @@ function studio_chat_members( $input ) {
 	$overrides = $chat ? get_option( $key, array() ) : array();
 	if ( isset( $input['changes'] ) ) {
 		foreach ( $input['changes'] as $id => $policy ) {
-			$overrides[ $id ] = $policy + ( $overrides[ $id ] ?? array() );
+			if ( null === $policy ) {
+				unset( $overrides[ $id ] );
+			} else {
+				$overrides[ $id ] = $policy + ( $overrides[ $id ] ?? array() );
+			}
 		}
 		studio_sync_chat( $chat, $policies, $overrides );
 		update_option( $key, $overrides, false );
 	}
 	$defaults = $channel ? array_column( studio_run( 'agents/list-members', array( 'scope' => array( 'type' => 'channel', 'id' => $channel ) ) )['members'], 'overrides', 'member' ) : array();
-	$session_policies = $chat ? array_column( studio_run( 'agents/list-members', array( 'scope' => array( 'type' => 'session', 'id' => $chat ) ) )['members'], 'policy', 'member' ) : array();
 	$defaults_at_home = AgentsAPI\\Core\\Database\\Chat\\WP_Agent_Conversation_Member_Store::site_policy();
 	$members = array();
 	foreach ( $policies as $id => $base ) {
@@ -413,8 +416,8 @@ function studio_chat_members( $input ) {
 		}
 		$local = $overrides[ $id ] ?? array();
 		$member = 'agent:' . $id;
-		$policy = $local + $base + ( $defaults[ $member ] ?? array() ) + $defaults_at_home + array( 'respond' => 'studio' === $id ? 'always' : 'mention' );
-		$policy += $session_policies[ $member ] ?? array();
+		$starter = 'studio' === $id ? array( 'respond' => 'always' ) : array();
+		$policy = $local + $base + ( $defaults[ $member ] ?? array() ) + $starter + $defaults_at_home;
 		$members[ $id ] = array( 'policy' => (object) $policy, 'overrides' => (object) $local );
 	}
 	return (object) $members;

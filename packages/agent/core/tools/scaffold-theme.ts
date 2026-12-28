@@ -39,6 +39,9 @@ export function deriveSlug( input: string ): string {
 		.replace( /^-+|-+$/g, '' );
 }
 
+// In the style.css header of every theme Studio makes, where take_screenshot looks for it.
+export const SCAFFOLDED_BY_STUDIO = 'scaffolded by Studio Code';
+
 const MAX_THEME_NAME_LENGTH = 100;
 
 // The name goes into the style.css header and the functions.php docblock, so
@@ -96,7 +99,7 @@ Tags: full-site-editing, block-patterns, block-styles, wide-blocks, accessibilit
 function renderChildStyleCss( name: string, slug: string, parentSlug: string ): string {
 	return `/*
 Theme Name: ${ name }
-Description: A child theme of ${ parentSlug }, scaffolded by Studio Code.
+Description: A child theme of ${ parentSlug }, ${ SCAFFOLDED_BY_STUDIO }.
 Template: ${ parentSlug }
 Requires at least: 6.7
 Tested up to: 7.2
@@ -206,7 +209,7 @@ export async function writeBlockTheme(
 	{
 		name,
 		slug,
-		description = 'A custom block theme scaffolded by Studio Code.',
+		description = `A custom block theme ${ SCAFFOLDED_BY_STUDIO }.`,
 		layout,
 	}: {
 		name: string;

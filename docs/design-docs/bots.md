@@ -242,7 +242,7 @@ A private one-to-one chat with a bot is a conversation without a channel.
 
 ### Threads work like Discord's
 
-A site's channels work this way. WordPress Studio's sidebar lists each channel with its active threads, and selecting a channel opens its main conversation. A channel's **Threads** list has all of them, and people join or leave a thread from its header. Starting a thread from a message is _(planned)_ ([#7241](https://github.com/Automattic/studio/issues/7241)):
+A site's channels work this way. WordPress Studio's sidebar lists each channel with its active threads, and selecting a channel opens its main conversation. A channel's **Threads** list has all of them, and people join or leave a thread from its header. **Start thread** on a message opens one, and a message has at most one. **+** next to **Channels** makes a channel, and a channel's menu changes its name, who can see it and where bots answer, for people the site allows:
 
 - **A channel has a main conversation** where people talk to each other, and threads for work on one thing.
 - **A bot answers in a thread by default.** When someone's message in the main conversation is for a bot, a thread starts from that message and the bot replies there. The channel stays readable, several jobs can run at once, and each bot turn has only its own thread to read.
@@ -464,7 +464,7 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
 - [ ] Channels that aren't tied to a site
 - [ ] Direct messages with a bot or a person in the sidebar
-- [ ] Creating channels, changing their settings, including where bots answer, and starting a thread from a message ([#7241](https://github.com/Automattic/studio/issues/7241))
+- [ ] Deleting a channel
 - [ ] Adding people and bots to a single thread
 - [ ] All of a bot's answering settings, with names for the common ones, and changing them by asking the bot
 - [ ] Channels linked to several sites and accounts

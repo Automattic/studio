@@ -184,15 +184,33 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 		);
 	} );
 
-	it( 'pushes only the plugins when asked, leaving the database alone', TEST, async () => {
-		await wp( 'post', 'create', '--post_title=Not pushed', '--post_status=publish' );
-		const plugin = path.join( sitePath, 'wp-content/plugins/local-only/local-only.php' );
-		fs.mkdirSync( path.dirname( plugin ) );
-		fs.writeFileSync( plugin, '<?php // Plugin Name: Local only\n' );
-		expect( await sync( 'push', 'plugins' ) ).toMatchObject( { code: 0 } );
-		expect( onServer( 'ls /var/www/html/wp-content/plugins' ) ).toContain( 'local-only' );
-		expect( onServer( 'acme-posts' ) ).not.toContain( 'Not pushed' );
-	} );
+	it(
+		'pushes only the plugins when asked, leaving the database and other files alone',
+		TEST,
+		async () => {
+			await wp( 'post', 'create', '--post_title=Not pushed', '--post_status=publish' );
+			const plugin = path.join( sitePath, 'wp-content/plugins/local-only/local-only.php' );
+			fs.mkdirSync( path.dirname( plugin ) );
+			fs.writeFileSync( plugin, '<?php // Plugin Name: Local only\n' );
+			const unpushed = [
+				'uploads/unpushed.txt',
+				'mu-plugins/unpushed.php',
+				'themes/unpushed/style.css',
+			];
+			for ( const file of unpushed ) {
+				const local = path.join( sitePath, 'wp-content', file );
+				fs.mkdirSync( path.dirname( local ), { recursive: true } );
+				fs.writeFileSync( local, '' );
+			}
+			expect( await sync( 'push', 'plugins' ) ).toMatchObject( { code: 0 } );
+			expect( onServer( 'find /var/www/html/wp-content -name "unpushed*"' ) ).toBe( '' );
+			for ( const file of unpushed ) {
+				fs.rmSync( path.join( sitePath, 'wp-content', file ) );
+			}
+			expect( onServer( 'ls /var/www/html/wp-content/plugins' ) ).toContain( 'local-only' );
+			expect( onServer( 'acme-posts' ) ).not.toContain( 'Not pushed' );
+		}
+	);
 
 	it(
 		'pushes to a MySQL site that a leftover SQLite drop-in marks, and moves the drop-in to the backup',

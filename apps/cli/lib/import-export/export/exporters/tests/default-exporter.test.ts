@@ -158,6 +158,13 @@ describe( 'DefaultExporter', () => {
 			} );
 		} );
 
+		it( 'archives only the selected wp-content folders', async () => {
+			const entries = Object.keys( await exportZip( { specificSelectionPaths: [ 'plugins' ] } ) );
+			expect( entries.filter( ( entry ) => entry.startsWith( 'wp-content/' ) ) ).toEqual( [
+				'wp-content/plugins/p/p.php',
+			] );
+		} );
+
 		it( 'archives wp-config.php unless it is excluded', async () => {
 			fs.writeFileSync( path.join( sitePath, 'wp-config.php' ), '<?php\n' );
 

@@ -15,6 +15,7 @@ import {
 import { SYNC_IGNORE_DEFAULTS } from '@studio/common/lib/sync/constants';
 import { getPushUsersWarning, pushesDatabase } from '@studio/common/lib/sync/push-warnings';
 import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environment';
+import { categorizePath } from '@studio/common/lib/sync/tree-utils';
 import { SyncCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { SyncOption } from '@studio/common/types/sync';
 import {
@@ -641,6 +642,14 @@ function assertIncludeOnlyPathsExist( sitePath: string, includeOnly: string[] ) 
 	);
 }
 
+// The wp-content entries `optionsToSync` picks. A push over SSH applies everything in the archive, so
+// the archive must hold only what was asked for.
+function selectWpContentEntries( sitePath: string, optionsToSync: SyncOption[] ): string[] {
+	return fs
+		.readdirSync( path.join( sitePath, 'wp-content' ) )
+		.filter( ( entry ) => optionsToSync.includes( categorizePath( entry ) ) );
+}
+
 async function exportArchive(
 	provider: SitesProviderId,
 	site: Awaited< ReturnType< typeof getSiteByFolder > >,
@@ -662,6 +671,11 @@ async function exportArchive(
 					optionsToSync.includes( 'contents' ),
 		  };
 
+	const exportPaths =
+		! specificSelectionPaths?.length && includes.wpContent && ! optionsToSync.includes( 'all' )
+			? selectWpContentEntries( site.path, optionsToSync )
+			: specificSelectionPaths;
+
 	const deployIgnore = await createDeployIgnoreFilter( site.path, SYNC_IGNORE_DEFAULTS );
 
 	const exporter = await getExporter( {
@@ -670,7 +684,7 @@ async function exportArchive(
 		includes,
 		phpVersion: site.phpVersion,
 		splitDatabaseDumpByTable: true,
-		specificSelectionPaths,
+		specificSelectionPaths: exportPaths,
 		ignoreFilter: deployIgnore,
 		excludeWpConfig: true,
 	} );

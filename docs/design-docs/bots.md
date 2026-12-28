@@ -255,7 +255,7 @@ A site's channels work this way. WordPress Studio's sidebar lists each channel w
 - **Each channel can choose where bots answer:** in a new thread, right in the main conversation, or only in threads people start. A small channel with one bot may read better as a single conversation.
 - **Anyone who can post can start a thread,** from a message or on its own. The message shows a link to its thread, and the thread shows the message it came from.
 - **A thread is a full conversation** with a name, its own page and its own row under the channel in the sidebar. It isn't a side column of replies to a message.
-- **A channel is unread when someone posts in its main conversation,** and people can leave a channel or thread they were added to _(in review, [#7257](https://github.com/Automattic/studio/issues/7257))_.
+- **A channel is unread when someone posts in its main conversation,** and people can leave a channel or thread they were added to.
 - **The sidebar shows the threads a person has joined that are still active.** A quiet thread leaves the sidebar after a while, and stays in the channel's list of threads. A new message brings it back.
 
 A site's channel already behaves this way for one person: each new chat is a thread with the bot. So today's chats become threads with nothing to move.
@@ -469,7 +469,7 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
-- [ ] Channels for several people: unread channels and leaving ([#7257](https://github.com/Automattic/studio/issues/7257)) and channels for people without bot access ([#7260](https://github.com/Automattic/studio/issues/7260))
+- [ ] Channels for several people: channels for people without bot access ([#7260](https://github.com/Automattic/studio/issues/7260)), and showing someone they were mentioned ([agents-api#767](https://github.com/Automattic/agents-api/issues/767))
 - [ ] Channels without a site on the person's computer
 - [ ] Changing a bot's answering settings by asking it
 - [ ] Channels linked to several sites and accounts

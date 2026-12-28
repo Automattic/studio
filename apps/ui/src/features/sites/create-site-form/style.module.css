@@ -15,18 +15,10 @@
 
 .actions {
 	display: flex;
-	flex-wrap: wrap;
 	align-items: center;
 	justify-content: flex-end;
 	gap: var( --space-2 );
 	margin-top: var( --space-7 );
-}
-
-.submit {
-	height: auto;
-	min-height: var( --control-size );
-	white-space: normal;
-	overflow-wrap: anywhere;
 }
 
 .pathRow {

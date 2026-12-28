@@ -7,7 +7,6 @@ import { useConnector } from '@/data/core';
 import { useExistingCustomDomains } from '@/data/queries/use-create-site-helpers';
 import { useImportSite } from '@/data/queries/use-import-site';
 import { useCreateSite, useDeleteSite } from '@/data/queries/use-sites';
-import { useSiteSyncActivity } from '@/data/sync-activity';
 import { CreateSiteForm } from '@/features/sites/create-site-form';
 import { usePendingSiteFolder } from '@/features/sites/pending-site-folder';
 import { useAddSite, type SiteBackup } from './context';
@@ -54,6 +53,7 @@ export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) 
 	const {
 		isDialogOpen,
 		setProgress,
+		followSite,
 		placeNewSite,
 		formActions,
 		isBlueprintValid,
@@ -74,8 +74,6 @@ export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) 
 		else if ( error ) toast.error( error.title, { description: error.message } );
 	};
 	const [ isWorking, setIsWorking ] = useState( false );
-	const [ importingSiteId, setImportingSiteId ] = useState< string >();
-	const activity = useSiteSyncActivity( importingSiteId );
 	const isWorkingRef = useRef( false );
 	const prompt = useSetupPrompt( { busy: isWorking } );
 
@@ -120,7 +118,7 @@ export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) 
 			placeNewSite( site.id );
 			phase = 'importing';
 			setProgress( __( 'Importing backup…' ) );
-			setImportingSiteId( site.id );
+			followSite( site.id );
 			await importSite.mutateAsync( {
 				siteId: site.id,
 				backupPath,
@@ -158,7 +156,7 @@ export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) 
 		} finally {
 			isWorkingRef.current = false;
 			setIsWorking( false );
-			setImportingSiteId( undefined );
+			followSite( undefined );
 			setProgress( null );
 		}
 	};
@@ -180,7 +178,6 @@ export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) 
 				existingDomainNames={ existingDomainNames }
 				onSubmit={ handleSubmit }
 				isSubmitting={ isWorking }
-				submittingLabel={ activity?.kind === 'pending' ? activity.message : undefined }
 				submitError={ submitError ?? undefined }
 				isPreparingSubmit={ prompt.isAttachingFile }
 				hasPreparationError={ prompt.hasAttachmentError }

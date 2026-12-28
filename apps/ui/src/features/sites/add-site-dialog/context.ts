@@ -39,6 +39,8 @@ export interface AddSiteContextValue {
 	) => Promise< void >;
 	// Announces long work while this dialog is open.
 	setProgress: ( message: string | null ) => void;
+	// Shows the progress the CLI publishes for this site in place of the panel's.
+	followSite: ( siteId: string | undefined ) => void;
 	// The header's action slot, for a panel's primary buttons.
 	actions: HTMLElement | null;
 	formActions: HTMLElement | null;

@@ -559,7 +559,6 @@ export function CreateSiteForm( {
 				form={ formId }
 				disabled={ ! canStartSubmit || isQueueActive }
 				loading={ isBusy }
-				className={ styles.submit }
 				data-testid="create-site-submit"
 			>
 				{ isBusy ? submittingLabel : submitLabel }

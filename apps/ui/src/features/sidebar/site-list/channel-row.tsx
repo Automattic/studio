@@ -30,7 +30,12 @@ import {
 	useChannelConversations,
 	useSiteConversation,
 } from '@/data/queries/use-site-conversations';
-import { useOpenNewChat, useOpenSiteChat, useRevealSiteChat } from '@/data/use-open-site';
+import {
+	canStartSiteChat,
+	useOpenNewChat,
+	useOpenSiteChat,
+	useRevealSiteChat,
+} from '@/data/use-open-site';
 import { useSidebarOpen } from '@/data/use-sidebar-collapsed';
 import { getSessionTitle } from '@/features/chats';
 import {
@@ -217,7 +222,9 @@ export function ChannelRow( {
 		)
 			? sites.find(
 					( place ) =>
-						place.id === activeSiteId && ! belongsToChannel( place.id, activeConversationId )
+						place.id === activeSiteId &&
+						!! place.agents?.length &&
+						! belongsToChannel( place.id, activeConversationId )
 			  )
 			: undefined;
 	const { data: unlistedConversation } = useSiteConversation(
@@ -255,7 +262,9 @@ export function ChannelRow( {
 	const [ reopened, setReopened ] = useState< Record< string, number > >( {} );
 	const draftSiteId = sites.find( ( place ) => place.id === activeSiteId )?.id ?? site.id;
 	const { draft } = useSiteChatDraft( draftSiteId );
+	const canStartChat = canStartSiteChat( site );
 	const pendingChat =
+		canStartChat &&
 		draft.pendingPrompt !== undefined &&
 		! entry.places.some( ( row ) => row.sessionIds.includes( draft.sessionId ?? '' ) );
 	const newChat = ( siteId: string ) => {
@@ -386,11 +395,13 @@ export function ChannelRow( {
 											onClick={ onToggle }
 										/>
 									) }
-									<SidebarIconButton
-										icon={ <SquarePenIcon /> }
-										label={ sprintf( __( 'New chat for %s' ), name ) }
-										onClick={ () => newChat( site.id ) }
-									/>
+									{ canStartChat && (
+										<SidebarIconButton
+											icon={ <SquarePenIcon /> }
+											label={ sprintf( __( 'New chat for %s' ), name ) }
+											onClick={ () => newChat( site.id ) }
+										/>
+									) }
 								</>
 							}
 							threads={

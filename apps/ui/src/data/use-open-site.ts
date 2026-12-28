@@ -10,6 +10,10 @@ import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import type { SiteDetails } from '@/data/core';
 
+export function canStartSiteChat( site: SiteDetails ) {
+	return ! site.agentsOnly || !! site.agents?.length;
+}
+
 export function useOpenSite() {
 	const navigate = useNavigate();
 	const connector = useConnector();
@@ -20,6 +24,10 @@ export function useOpenSite() {
 		( site: SiteDetails ) => {
 			void connector.trackEvent( TRACKS_EVENTS.PANEL_OPENED, { panel: 'assistant' } );
 			preview?.setSite( site.id, { running: !! site.running } );
+			if ( ! canStartSiteChat( site ) ) {
+				void navigate( { to: '/sites/$siteId', params: { siteId: site.id } } );
+				return;
+			}
 			const session = resumeChat(
 				site.id,
 				( sessions ?? [] ).filter(

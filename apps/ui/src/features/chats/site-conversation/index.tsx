@@ -306,8 +306,7 @@ export function SiteConversationView( {
 			}
 		);
 	};
-	// Without a bot to read it through, the site can't be asked for the conversation.
-	const unreadable = isError || ( !! site && ! site.agents?.length );
+	const unreadable = isError || ( !! site && ! site.agents?.length && ! site.hasChannels );
 	const error = unreadable ? (
 		<div className={ sessionStyles.loadError } role="alert">
 			<span>
@@ -470,7 +469,7 @@ export function SiteConversationView( {
 							}
 							draftKey={ draftKey }
 							// The site picks the model, and which of its agents answer.
-							siteAgent={ { agentId: data.agentId } }
+							siteAgent={ data.agentId ? { agentId: data.agentId } : undefined }
 							model={ getDefaultAiModel( DEFAULT_PROVIDER_ID ) }
 							bots={ agents }
 							people={ people }

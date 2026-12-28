@@ -18,6 +18,16 @@ const readInput = z.object( { conversation: id } );
 const threadsInput = channelInput.extend( {
 	offset: z.string().regex( /^\d+$/ ).transform( Number ).pipe( cursor ).optional(),
 } );
+const postInput = readInput.extend( {
+	text: z.string().trim().min( 1 ),
+	mentions: z
+		.string()
+		.transform( ( value ) =>
+			z
+				.array( z.object( { type: z.enum( [ 'user', 'agent' ] ), id } ) )
+				.parse( JSON.parse( value ) )
+		),
+} );
 const joinedInput = readInput.extend( { joined: z.enum( [ 'true', 'false' ] ) } );
 const visibility = z.enum( [ 'members', 'site' ] );
 const replies = z.enum( [ 'per-message', 'none', 'existing-only' ] );
@@ -105,6 +115,7 @@ const actions: readonly string[] = [
 	'canDeleteChannel',
 	'deleteChannel',
 	'startChannelThread',
+	'postChannelMessage',
 	'readChannelConversation',
 	'listChannelThreads',
 	'setThreadJoined',
@@ -395,6 +406,16 @@ export async function runSiteChannelAction(
 				} )
 			);
 			return { ...summary( thread ), messageCount: thread.message_count };
+		}
+		case 'postChannelMessage': {
+			const { conversation, text, mentions } = postInput.parse( input );
+			// Naming no bot leaves it to the site: membership lets the person post, and bots they can't
+			// talk to stay quiet.
+			parse(
+				z.object( { session_id: id } ),
+				await run( 'agents/chat', { session_id: conversation, message: text, mentions } )
+			);
+			return true;
 		}
 		case 'readChannelConversation':
 			return readConversation( readInput.parse( input ).conversation, run );

@@ -485,6 +485,8 @@ export interface RemoteSite {
 	id: string | number;
 	name: string;
 	url: string;
+	// Whether the site can have channels independently of the user's access to a bot.
+	hasChannels?: boolean;
 	// The agents the site runs, which a chat can talk to in place of Studio's
 	// (`SitesServices.agent`).
 	agents?: SiteAgent[];
@@ -557,6 +559,7 @@ export type SiteChannelAction =
 	| 'canDeleteChannel'
 	| 'deleteChannel'
 	| 'startChannelThread'
+	| 'postChannelMessage'
 	| 'readChannelConversation'
 	| 'listChannelThreads'
 	| 'setThreadJoined';

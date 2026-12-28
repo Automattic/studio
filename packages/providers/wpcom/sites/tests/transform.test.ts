@@ -1,7 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { wpcomClient } from '../../api';
 import { wpcomProvider } from '../../descriptor';
+import { fetchSyncableSites } from '../api';
 import { withWpcomDetails } from '../site';
 import { transformSitesResponse } from '../transform';
+
+vi.mock( '../../api' );
 
 // WordPress.com only returns options.software_version for Atomic/Jetpack
 // sites. Simple sites — which includes Business plans that have not yet been
@@ -62,6 +66,28 @@ function atomicSite() {
 		options: { created_at: '2021-11-17T16:23:55+00:00', software_version: '6.5' },
 	};
 }
+
+it( 'requests and preserves channel access separately from bot access', async () => {
+	const get = vi.fn().mockResolvedValue( {
+		sites: [
+			{ ...atomicSite(), site_agent: false, site_agent_channels: true },
+			{ ...atomicSite(), ID: 4, site_agent_channels: false },
+			{ ...atomicSite(), ID: 5, site_agent_channels: 'true' },
+			{ ...atomicSite(), ID: 6 },
+		],
+	} );
+	vi.mocked( wpcomClient ).mockReturnValue( { req: { get } } as never );
+
+	const sites = await fetchSyncableSites( 'token' );
+	expect( get.mock.calls[ 0 ][ 1 ].fields.split( ',' ) ).toContain( 'site_agent_channels' );
+	expect( sites.map( ( site ) => site.hasChannels ) ).toEqual( [
+		true,
+		false,
+		undefined,
+		undefined,
+	] );
+	expect( sites[ 0 ].agents ).toBeUndefined();
+} );
 
 describe( 'transformSitesResponse', () => {
 	it.each( [

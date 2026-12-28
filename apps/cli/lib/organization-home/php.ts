@@ -463,10 +463,11 @@ function studio_get_automations() {
 	$found = array();
 	foreach ( studio_run( 'datamachine/get-flows', array( 'per_page' => 0 ) )['flows'] as $flow ) {
 		$steps = array_filter( $flow['flow_config'], static fn( $step ) => 'agent_message' === $step['step_type'] );
+		$reads = current( array_filter( $flow['flow_config'], static fn( $step ) => 'fetch' === $step['step_type'] ) );
 		if ( isset( $flow['scheduling_config']['studio'] ) && $steps ) {
 			$sends = reset( $steps )['handler_config'];
 			if ( ! isset( $moved[ $sends['agent'] ] ) ) {
-				$found[ $flow['flow_id'] ] = array( 'step' => (string) array_key_first( $steps ), 'sends' => $sends ) + $flow;
+				$found[ $flow['flow_id'] ] = array( 'step' => (string) array_key_first( $steps ), 'sends' => $sends, 'source' => $reads ? array( 'type' => $reads['handler_slugs'][0], 'settings' => array_diff_key( $reads['handler_configs'][ $reads['handler_slugs'][0] ], array( 'max_items' => 0 ) ) ) : null ) + $flow;
 			}
 		}
 	}
@@ -485,6 +486,8 @@ function studio_list_automations() {
 		'bot'      => $flow['sends']['agent'],
 		'chat'     => $flow['scheduling_config']['studio']['chat'],
 		'message'  => $flow['sends']['message'],
+		'source'   => $flow['source'] ? array( 'settings' => (object) $flow['source']['settings'] ) + $flow['source'] : null,
+		'reads'    => $flow['scheduling_config']['studio']['reads'] ?? null,
 		'schedule' => $flow['scheduling_config']['cron_expression'],
 		'when'     => $flow['scheduling_config']['studio']['when'],
 		'paused'   => ! $flow['enabled'],
@@ -493,10 +496,67 @@ function studio_list_automations() {
 	), studio_get_automations() ) );
 }
 
+// What an automation can read first: all that Data Machine fetches from elsewhere, once it's connected.
+// What needs nothing from the person reads this WordPress itself, or files uploaded to it.
+function studio_list_sources() {
+	$found = array();
+	foreach ( studio_run( 'datamachine/get-handlers', array( 'step_type' => 'fetch' ) )['handlers'] as $type => $handler ) {
+		$fields = (array) studio_run( 'datamachine/get-handler-config-fields', array( 'handler_slug' => $type ) )['fields'];
+		$needs  = array_filter( $fields, static fn( $field ) => ! empty( $field['required'] ) );
+		$stuck  = array_filter( $needs, static fn( $field ) => 'select' === $field['type'] && empty( $field['options'] ) );
+		if ( $stuck || ( $handler['requires_auth'] ? empty( $handler['is_authenticated'] ) : ! $needs ) ) {
+			continue;
+		}
+		unset( $fields['max_items'] );
+		$found[ $type ] = array(
+			'type'        => $type,
+			'name'        => $handler['label'],
+			'description' => $handler['description'],
+			'settings'    => (object) array_map( static fn( $field ) => array(
+				'name'        => $field['label'],
+				'description' => $field['description'] ?? '',
+				'required'    => ! empty( $field['required'] ),
+			) + ( 'select' === $field['type'] ? array( 'options' => (object) $field['options'] ) : array() ), $fields ),
+		);
+	}
+	return $found;
+}
+
+// What a source reads, in the person's words: its address, and what else it's set to.
+function studio_describe_source( $source ) {
+	$known = studio_list_sources()[ $source['type'] ] ?? throw new Exception( 'There is nothing to read called ' . $source['type'] . '.' );
+	$reads = array();
+	$rest  = array();
+	foreach ( (array) $known['settings'] as $id => $field ) {
+		$value = $source['settings'][ $id ] ?? '';
+		if ( $field['required'] ) {
+			$reads[] = '' === $value ? throw new Exception( $known['name'] . ' needs ' . $id . '.' ) : $value;
+		} elseif ( '' !== $value ) {
+			$rest[] = $field['name'] . ': ' . ( ( (array) ( $field['options'] ?? array() ) )[ $value ] ?? ( is_bool( $value ) ? wp_json_encode( $value ) : $value ) );
+		}
+	}
+	$unknown = array_diff_key( $source['settings'], (array) $known['settings'] );
+	if ( $unknown ) {
+		throw new Exception( $known['name'] . ' has no setting ' . implode( ', ', array_keys( $unknown ) ) . '.' );
+	}
+	return array( 'reads' => implode( ', ', $reads ) ?: $known['name'], 'details' => $rest );
+}
+
+// What's there now, which isn't new to an automation added after it.
+function studio_read_source( $source ) {
+	return array_column( studio_run( 'datamachine/test-handler', array(
+		'handler_slug' => $source['type'],
+		'config'       => array( 'max_items' => 0 ) + $source['settings'],
+		'limit'        => 0,
+	) )['packets'], 'metadata' );
+}
+
 function studio_save_automation( $input ) {
 	$schedule = array( 'interval' => 'cron', 'cron_expression' => $input['schedule'] );
-	if ( isset( $input['id'] ) ) {
-		$flow = studio_get_automation( $input['id'] );
+	$source   = $input['source'] ?? null;
+	$reads    = $source ? studio_describe_source( $source )['reads'] : null;
+	$flow     = isset( $input['id'] ) ? studio_get_automation( $input['id'] ) : null;
+	if ( $flow && $source == $flow['source'] ) {
 		$old  = $flow['scheduling_config'];
 		studio_run( 'datamachine/update-flow-step', array( 'flow_step_id' => $flow['step'], 'flow_step_settings' => array( 'message' => $input['message'] ) + $flow['sends'] ) );
 		studio_run( 'datamachine/update-flow', array(
@@ -506,36 +566,70 @@ function studio_save_automation( $input ) {
 		) );
 		return;
 	}
-	studio_run( 'datamachine/create-pipeline', array(
+	// One that reads something else has other steps, so it's added again.
+	if ( $flow ) {
+		$input += array( 'bot' => $flow['sends']['agent'], 'chat' => $flow['scheduling_config']['studio']['chat'] );
+	}
+	$known = $source ? studio_read_source( $source ) : array();
+	$added = studio_run( 'datamachine/create-pipeline', array(
 		'pipeline_name' => wp_slash( $input['name'] ),
 		// The home has no agent for a site's bot, so the step names it.
 		'agent_id'      => (int) ( studio_get_agents()[ $input['bot'] ]['agent_id'] ?? 0 ),
-		'workflow'      => array( 'steps' => array( array(
-			'step_type'          => 'agent_message',
-			'flow_step_settings' => array(
-				'message'    => $input['message'],
-				'agent'      => $input['bot'],
-				'session_id' => studio_home_chat( array(), studio_sync_channel( studio_get_bots() )['id'] ),
-			),
-		) ) ),
+		'workflow'      => array( 'steps' => array_merge(
+			$source ? array( array(
+				'step_type'       => 'fetch',
+				'handler_slugs'   => array( $source['type'] ),
+				'handler_configs' => array( $source['type'] => array( 'max_items' => 20 ) + $source['settings'] ),
+			) ) : array(),
+			array( array(
+				'step_type'          => 'agent_message',
+				'flow_step_settings' => array(
+					'message'    => $input['message'],
+					'agent'      => $input['bot'],
+					'session_id' => studio_home_chat( array(), studio_sync_channel( studio_get_bots() )['id'] ),
+				),
+			) )
+		) ),
 		'flow_config'   => array(
 			'flow_name'         => wp_slash( $input['name'] ),
-			'scheduling_config' => $schedule + array( 'studio' => array( 'chat' => $input['chat'], 'when' => $input['when'] ) ),
+			'scheduling_config' => $schedule + array( 'studio' => array( 'chat' => $input['chat'], 'when' => $input['when'], 'reads' => $reads ) ),
 		),
 	) );
+	$known = array_filter( $known, static fn( $item ) => isset( $item['item_identifier'] ) );
+	if ( $known ) {
+		studio_run( 'datamachine/mark-items-processed', array(
+			'flow_step_id'     => (string) array_key_first( studio_get_automation( $added['flow_id'] )['flow_config'] ),
+			'source_type'      => reset( $known )['handler'],
+			'item_identifiers' => array_map( 'strval', array_column( $known, 'item_identifier' ) ),
+		) );
+	}
+	if ( $flow ) {
+		if ( ! $flow['enabled'] ) {
+			studio_run( 'datamachine/pause-flow', array( 'flow_id' => $added['flow_id'] ) );
+		}
+		studio_delete_automation( $flow['flow_id'] );
+	}
 }
 
 function studio_delete_automation( $id ) {
 	studio_run( 'datamachine/delete-pipeline', array( 'pipeline_id' => studio_get_automation( $id )['pipeline_id'] ) );
 }
 
-// Lists the automations after a change, or says when a schedule would run.
+// Lists the automations after a change, says what they can read, or tries a new one out.
 function studio_change_automations( $input ) {
 	studio_get_agents();
+	if ( isset( $input['sources'] ) ) {
+		return array_values( studio_list_sources() );
+	}
 	if ( isset( $input['preview'] ) ) {
+		$source = $input['source'] ?? null;
+		$about  = $source ? studio_describe_source( $source ) : array();
+		if ( $source ) {
+			studio_read_source( $source );
+		}
 		$next  = static fn( $after ) => DataMachine\\Engine\\Scheduling\\FlowRoutines::next_cron_run( $input['preview'], $after );
 		$first = $next( time() );
-		return $first ? array_filter( array( $first, $next( $first ) ) ) : array();
+		return array( 'next' => $first ? array_values( array_filter( array( $first, $next( $first ) ) ) ) : array() ) + $about;
 	}
 	if ( isset( $input['delete'] ) ) {
 		studio_delete_automation( $input['delete'] );
@@ -659,6 +753,8 @@ function studio_take_turn( $input ) {
 	}
 	return array( 'chat' => $chat, 'turn' => $turns[0] ?? null, 'studioFallback' => $studio_fallback ?? true ) + ( isset( $input['automation'] ) ? array(
 		'due'         => $due,
+		// It failed before its message to the bot.
+		'unread'      => $due && ! $turns && $automation['source'] && empty( datamachine_get_engine_data( (int) studio_get_runs( $automation['flow_id'] )[0]['job_id'] )['agent_message'] ),
 		'paused'      => $automation && ( $due || $ended ) && studio_pause_failing( $automation ),
 		'automations' => studio_list_automations(),
 	) : array() );

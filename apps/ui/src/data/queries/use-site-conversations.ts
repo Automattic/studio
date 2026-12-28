@@ -14,12 +14,12 @@ import {
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { useLiveSites } from '@/data/queries/use-live-sites';
-import { useSessions } from '@/data/queries/use-sessions';
 import { directViewer, useSiteMemberAction } from '@/data/queries/use-site-members';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { createStoredMap } from '@/lib/stored-map';
 import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 import type {
+	AiSessionSummary,
 	Connector,
 	SiteConversation,
 	SiteConversationSummary,
@@ -84,12 +84,12 @@ export function useChannelUnread( siteId: string, channel: SiteChannel, active: 
 	useEffect( () => {
 		if ( active && id && updatedAt && document.hasFocus() ) markSeen( siteId, id, updatedAt );
 	}, [ active, siteId, id, updatedAt ] );
-	return (
-		! active &&
-		!! id &&
-		!! updatedAt &&
-		isSiteConversationUnread( siteId, { id, updatedAt }, 'main' )
-	);
+	return ! active && isChannelMainUnread( siteId, channel );
+}
+
+export function isChannelMainUnread( siteId: string, channel: SiteChannel ) {
+	const { mainConversationId: id, mainActivityAt: updatedAt } = channel;
+	return !! id && !! updatedAt && isSiteConversationUnread( siteId, { id, updatedAt }, 'main' );
 }
 
 function siteAgents( site: SiteDetails | undefined, multiplayer?: boolean, channels = false ) {
@@ -693,12 +693,12 @@ const listRefresh =
 	( { state }: { state: { status: string } } ) =>
 		! enabled ? false : state.status === 'error' ? LIST_REFRESH_AFTER_ERROR_MS : LIST_REFRESH_MS;
 
-export function useChannelConversations(
+export function useSiteBotChats(
 	sites: SiteDetails[],
-	showing: boolean
-): { siteId: string; conversation: SiteConversationSummary }[] {
+	showing: boolean,
+	sessions?: AiSessionSummary[]
+): Map< string, SiteConversationSummary[] > {
 	const connector = useConnector();
-	const { data: sessions } = useSessions();
 	const multiplayer = useUserPreferences().data?.multiplayer;
 	const results = useQueries( {
 		queries: sites.map( ( site ) => {
@@ -735,27 +735,30 @@ export function useChannelConversations(
 		} ),
 	} );
 	const studioIds = new Set( sessions?.map( ( session ) => session.id ) );
-	const listed = results.flatMap( ( { data }, index ) => {
+	const chats = results.map( ( { data }, index ) => {
 		// Several agents can list the same conversation.
 		const listed = new Set( studioIds );
-		return ( data ?? [] ).flatMap( ( conversation ) => {
-			if ( listed.has( conversation.id ) ) return [];
-			listed.add( conversation.id );
-			return [ { site: sites[ index ], conversation } ];
+		const conversations = ( data ?? [] ).filter( ( { id } ) => {
+			if ( listed.has( id ) ) return false;
+			listed.add( id );
+			return true;
 		} );
+		return { site: sites[ index ], conversations };
 	} );
 	usePreloadListedConversations(
 		showing && multiplayer && sessions
-			? listed
-					.filter( ( { conversation } ) => ! conversation.channelId )
-					.map( ( { site, conversation } ) => ( {
-						site,
-						id: conversation.id,
-						source: conversationListKey( site.id, site.agents?.map( ( { id } ) => id ) ),
-					} ) )
+			? chats.flatMap( ( { site, conversations } ) =>
+					conversations
+						.filter( ( { channelId } ) => ! channelId )
+						.map( ( { id } ) => ( {
+							site,
+							id,
+							source: conversationListKey( site.id, site.agents?.map( ( bot ) => bot.id ) ),
+						} ) )
+			  )
 			: []
 	);
-	return listed.map( ( { site, conversation } ) => ( { siteId: site.id, conversation } ) );
+	return new Map( chats.map( ( { site, conversations } ) => [ site.id, conversations ] ) );
 }
 
 // The agents that can take part in the site's conversations. A site that doesn't list them has the

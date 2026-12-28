@@ -401,11 +401,21 @@ export function getBotAutomations( bot: string, chat: string ): Automations {
 	};
 	return {
 		list: async () => ( await readAutomations() ).filter( ( item ) => item.bot === bot ),
-		preview: async ( schedule ) => {
+		sources: async () => {
 			await ensureOrganizationHome( new Logger() );
 			return z
-				.array( z.number() )
-				.parse( await askHome( { preview: schedule, do: 'automations' } ) );
+				.array( z.looseObject( { type: z.string() } ) )
+				.parse( await askHome( { sources: true, do: 'automations' } ) );
+		},
+		preview: async ( schedule, source ) => {
+			await ensureOrganizationHome( new Logger() );
+			return z
+				.object( {
+					next: z.array( z.number() ),
+					reads: z.string().optional(),
+					details: z.array( z.string() ).optional(),
+				} )
+				.parse( await askHome( { preview: schedule, source, do: 'automations' } ) );
 		},
 		save: async ( id, change ) => {
 			if ( id ) await find( id );
@@ -491,8 +501,10 @@ const nextTurnSchema = z.object( {
 	turn: homeTurnSchema.nullable(),
 	// Whether Studio's agent answers when no bot does.
 	studioFallback: z.boolean(),
-	// For an automation: whether it was due, and whether it's paused now because it keeps failing.
+	// For an automation: whether it was due, whether what it reads couldn't be reached, and whether it's
+	// paused now because it keeps failing.
 	due: z.boolean().optional(),
+	unread: z.boolean().optional(),
 	paused: z.boolean().optional(),
 	automations: z.unknown().optional(),
 } );

@@ -419,6 +419,9 @@ async function openManagedMembers( isMain: boolean, refused: string[] = [] ) {
 		if ( action === 'organizationMembers' ) return { members: roster, canUpdate: false };
 		const scope = input.channel ? 'channel' : 'thread';
 		if ( action === 'members' ) {
+			if ( ! lists.thread.some( ( { id } ) => id === '6' ) && refused.includes( 'read' ) ) {
+				throw new Error( 'The site refused.' );
+			}
 			const inherited = scope === 'thread' ? lists.channel : [];
 			const local = lists[ scope ];
 			return {
@@ -492,7 +495,9 @@ it( 'removes someone added to a thread, but not its channel’s members or the b
 	expect( dialog.queryByRole( 'button', { name: 'Dana' } ) ).not.toBeInTheDocument();
 	for ( const name of [ /^Baker/, /^Helper/ ] ) {
 		await user.click( dialog.getByRole( 'button', { name } ) );
-		expect( dialog.queryByRole( 'button', { name: 'Remove from thread' } ) ).toBeNull();
+		expect(
+			dialog.queryByRole( 'button', { name: 'Remove from thread' } )
+		).not.toBeInTheDocument();
 	}
 	await user.click( dialog.getByRole( 'button', { name: 'Robin' } ) );
 	await user.click( dialog.getByRole( 'button', { name: 'Remove from thread' } ) );
@@ -500,6 +505,20 @@ it( 'removes someone added to a thread, but not its channel’s members or the b
 	await user.click( confirm.getByRole( 'button', { name: 'Remove' } ) );
 	await waitFor( () => expect( dialog.queryByText( 'Robin' ) ).not.toBeInTheDocument() );
 	expect( changes() ).toEqual( [ [ 'removeMember', undefined, 'user:6' ] ] );
+} );
+
+it( 'goes to the site’s page after someone removes themselves and can’t see the thread anymore', async () => {
+	const { user, dialog } = await openManagedMembers( false, [ 'read' ] );
+	await user.click( await dialog.findByRole( 'button', { name: 'Robin' } ) );
+	await user.click( dialog.getByRole( 'button', { name: 'Remove from thread' } ) );
+	const confirm = within( await screen.findByRole( 'alertdialog', { name: 'Remove Robin?' } ) );
+	await user.click( confirm.getByRole( 'button', { name: 'Remove' } ) );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	await waitFor( () =>
+		expect(
+			screen.queryByRole( 'textbox', { name: 'Message this thread' } )
+		).not.toBeInTheDocument()
+	);
 } );
 
 it( 'doesn’t offer to add anyone to a private chat', async () => {

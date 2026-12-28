@@ -52,7 +52,8 @@ function SiteMembersDialog( {
 	agentId?: string;
 	onClose: () => void;
 } ) {
-	const { members, save, add, remove, canRemove } = useSiteMembers(
+	const navigate = useNavigate();
+	const { members, save, add, remove, refresh, canRemove } = useSiteMembers(
 		site,
 		conversationId,
 		channelId,
@@ -69,7 +70,16 @@ function SiteMembersDialog( {
 							site,
 							thread: ! channelId,
 							onAdd: add,
-							onRemove: remove,
+							onRemove: async ( member ) => {
+								if ( await remove( member ) ) return;
+								onClose();
+								await navigate( {
+									to: '/sites/$siteId',
+									params: { siteId: site.id },
+									replace: true,
+								} );
+								void refresh();
+							},
 							// The bot a thread was started with always stays in it.
 							canRemove: ( member ) =>
 								canRemove( member ) &&

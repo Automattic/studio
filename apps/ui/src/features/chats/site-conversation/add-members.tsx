@@ -25,7 +25,7 @@ export interface ManageMembers {
 	thread: boolean;
 	/** Adds each one it can, and returns those it couldn't. */
 	onAdd: ( members: SiteMember[] ) => Promise< { member: SiteMember; error: unknown }[] >;
-	onRemove: ( member: SiteMember ) => Promise< void >;
+	onRemove: ( member: SiteMember ) => Promise< unknown >;
 	canRemove: ( member: SiteMember ) => boolean;
 }
 

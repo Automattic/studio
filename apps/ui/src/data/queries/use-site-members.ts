@@ -120,9 +120,17 @@ export function useSiteMembers(
 		await refresh();
 		return failed;
 	};
+	/** Whether the user can still see the conversation: they may have removed themselves. */
 	const remove = async ( member: SiteMember ) => {
 		await run( 'removeMember', { member: memberKey( member ) } );
-		await refresh();
+		const visible =
+			member.type === 'bot' ||
+			( await run( 'members' ).then(
+				() => true,
+				() => false
+			) );
+		if ( visible ) await refresh();
+		return visible;
 	};
 	const save = async ( policies: Record< string, SiteBotPolicy | null > ) => {
 		try {
@@ -135,5 +143,5 @@ export function useSiteMembers(
 			} );
 		}
 	};
-	return { members, save, add, remove, canRemove };
+	return { members, save, add, remove, refresh, canRemove };
 }

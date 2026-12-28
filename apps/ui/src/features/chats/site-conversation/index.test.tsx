@@ -1523,6 +1523,55 @@ it( 'gives a failed message back when someone else wrote the same thing', async 
 	await waitFor( () => expect( composer ).toHaveTextContent( 'Yes' ) );
 } );
 
+it( 'loads earlier messages, and keeps them when new ones arrive', async () => {
+	const { connector, run, user } = setupThreads( { path: threadPath } );
+	const all = [ 'One', 'Two', 'Three', 'Four', 'Five' ].map( ( text, index ) => ( {
+		id: `m${ index }`,
+		role: 'user' as const,
+		text,
+		authorId: '5',
+	} ) );
+	let count = 4;
+	let offline = true;
+	let finish: () => void = () => undefined;
+	connector.sendSiteConversationMessage.mockImplementation(
+		() => new Promise( ( resolve ) => ( finish = () => resolve( undefined as never ) ) )
+	);
+	connector.runSitesAction.mockImplementation( async ( provider, action, input ) => {
+		const result = await run( provider, action, input );
+		if ( action !== 'readChannelConversation' ) return result;
+		if ( input?.before && offline ) throw new Error( 'Offline' );
+		const end = Number( input?.before ?? count );
+		const start = Math.max( 0, end - 2 );
+		return {
+			...result,
+			viewer: 'user:5',
+			messages: all.slice( start, end ),
+			earlier: start || undefined,
+		};
+	} );
+	const shown = () =>
+		all.filter( ( { text } ) => screen.queryByText( text ) ).map( ( { text } ) => text );
+	const load = await screen.findByRole( 'button', { name: 'Load earlier messages' } );
+	expect( shown() ).toEqual( [ 'Three', 'Four' ] );
+
+	await user.click( load );
+	expect( await screen.findByText( 'Couldn’t load earlier messages' ) ).toBeVisible();
+	offline = false;
+
+	// An earlier message with the same words isn't the one on its way.
+	await user.type( screen.getByRole( 'combobox', { name: 'Message this thread' } ), 'One{Enter}' );
+	expect( await screen.findByText( 'One' ) ).toBeVisible();
+	await user.click( load );
+	await waitFor( () => expect( load ).not.toBeInTheDocument() );
+	expect( screen.getAllByText( 'One' ) ).toHaveLength( 2 );
+
+	count = 5;
+	finish();
+	await waitFor( () => expect( screen.getAllByText( 'One' ) ).toHaveLength( 1 ) );
+	await waitFor( () => expect( shown() ).toEqual( [ 'One', 'Two', 'Three', 'Four', 'Five' ] ) );
+} );
+
 it( 'offers to retry a conversation the site can’t return', async () => {
 	const { connector, user } = setup( { path: '/' } );
 	const read = connector.getSiteConversation.getMockImplementation()!;

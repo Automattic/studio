@@ -988,11 +988,14 @@ it.each( [ 'unsupported', 'single', 'multiple' ] )(
 		if ( scenario === 'unsupported' ) {
 			await row( /^Spring menu/ );
 			expect( calls( 'listChannels' ) ).toHaveLength( 1 );
-			expect( screen.queryByRole( 'button', { name: 'New channel' } ) ).not.toBeInTheDocument();
+			await user.click( await row( /^Actions for Bakery$/ ) );
+			expect( screen.queryByRole( 'menuitem', { name: 'New channel' } ) ).not.toBeInTheDocument();
 			return;
 		}
-		const opener = await screen.findByRole( 'button', { name: 'New channel' } );
-		await user.click( opener );
+		await user.click(
+			await row( scenario === 'multiple' ? /^Actions for Market$/ : /^Actions for Bakery$/ )
+		);
+		await user.click( await screen.findByRole( 'menuitem', { name: 'New channel' } ) );
 		const dialog = within( await screen.findByRole( 'dialog', { name: 'New channel' } ) );
 		const name = dialog.getByRole( 'textbox', { name: 'Channel name' } );
 		expect( name ).toHaveFocus();
@@ -1001,8 +1004,6 @@ it.each( [ 'unsupported', 'single', 'multiple' ] )(
 		).not.toBeInTheDocument();
 		expect( dialog.queryByRole( 'combobox', { name: 'Linked site' } ) ).not.toBeInTheDocument();
 		if ( scenario === 'multiple' ) {
-			await user.click( await dialog.findByRole( 'combobox', { name: 'Organization' } ) );
-			await user.click( await screen.findByRole( 'option', { name: 'Market' } ) );
 			await user.click( dialog.getByRole( 'button', { name: 'More options' } ) );
 			const linkedSite = dialog.getByRole( 'combobox', { name: 'Linked site' } );
 			expect( linkedSite ).toHaveTextContent( 'No site' );
@@ -1012,9 +1013,8 @@ it.each( [ 'unsupported', 'single', 'multiple' ] )(
 			await user.click(
 				await screen.findByRole( 'option', { name: 'Anyone who can read the site' } )
 			);
-		} else {
-			expect( dialog.queryByRole( 'combobox', { name: 'Organization' } ) ).not.toBeInTheDocument();
 		}
+		expect( dialog.queryByRole( 'combobox', { name: 'Organization' } ) ).not.toBeInTheDocument();
 		await user.type( name, '  Planning  ' );
 		polling = true;
 		await pass( 30_000 );

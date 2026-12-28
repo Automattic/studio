@@ -156,6 +156,7 @@ export async function main() {
 			{ registerCommand: registerAiSignInPreviewCommand },
 			{
 				registerCommand: registerAiOrganizationCommand,
+				registerAutomationCommand: registerAiAutomationCommand,
 				registerBotCommand: registerAiBotCommand,
 				registerMembersCommand: registerAiMembersCommand,
 				registerStopCommand: registerAiOrganizationStopCommand,
@@ -175,6 +176,7 @@ export async function main() {
 		registerAiConnectCommand( aiYargs );
 		registerAiSignInPreviewCommand( aiYargs );
 		registerAiOrganizationCommand( aiYargs );
+		registerAiAutomationCommand( aiYargs );
 		registerAiBotCommand( aiYargs );
 		registerAiMembersCommand( aiYargs );
 		registerAiOrganizationStopCommand( aiYargs );

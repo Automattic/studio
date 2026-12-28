@@ -1267,6 +1267,9 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			api( '/organization/bots', { method: 'PUT', body: JSON.stringify( draft ) } ),
 		deleteOrganizationBot: ( id ) =>
 			api( `/organization/bots/${ encodeURIComponent( id ) }`, { method: 'DELETE' } ),
+		getOrganizationAutomations: () => api( '/organization/automations' ),
+		changeOrganizationAutomation: ( change ) =>
+			api( '/organization/automations', { method: 'PUT', body: JSON.stringify( change ) } ),
 		moveOrganizationBot: ( id, site ) =>
 			api( `/organization/bots/${ encodeURIComponent( id ) }/move`, {
 				method: 'POST',

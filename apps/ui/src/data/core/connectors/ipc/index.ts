@@ -1023,6 +1023,9 @@ export function createIpcConnector(): Connector {
 			unwrapIpcError( ipcApi.getOrganizationChatMembers( input ) ),
 		saveOrganizationBot: ( draft ) => unwrapIpcError( ipcApi.saveOrganizationBot( draft ) ),
 		deleteOrganizationBot: ( id ) => unwrapIpcError( ipcApi.deleteOrganizationBot( id ) ),
+		getOrganizationAutomations: () => ipcApi.getOrganizationAutomations(),
+		changeOrganizationAutomation: ( change ) =>
+			unwrapIpcError( ipcApi.changeOrganizationAutomation( change ) ),
 		moveOrganizationBot: ( id, site ) => unwrapIpcError( ipcApi.moveOrganizationBot( id, site ) ),
 		async getSiteAgentFiles( siteId, kind ) {
 			return ( await ipcApi.getSiteAgentFiles( siteId, kind ) ) as SiteAgentFile[];

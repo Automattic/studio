@@ -127,13 +127,18 @@ import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser
 import { readPreferredTerminal } from '@studio/common/lib/user-settings/user-preferences';
 import { undoSessionImage } from '@studio/common/sites/gallery-edit';
 import {
+	automationChangeSchema,
+	changeOrganizationAutomation as changeAutomation,
 	deleteOrganizationBot as deleteBot,
+	getOrganizationAutomations as listAutomations,
 	moveOrganizationBot as moveBot,
 	getOrganizationBots as listOrganizationBots,
 	getOrganizationChatMembers as organizationChatMembers,
 	chatMembersInputSchema,
 	type ChatMembersInput,
 	saveOrganizationBot as saveBot,
+	type Automation,
+	type AutomationChange,
 	type BotChange,
 	type ListedBot,
 } from '@studio/common/sites/organization-bots';
@@ -661,6 +666,19 @@ export async function deleteOrganizationBot(
 	id: string
 ): Promise< ListedBot[] > {
 	return deleteBot( executeCliCommand, id );
+}
+
+export async function getOrganizationAutomations(
+	_event: IpcMainInvokeEvent
+): Promise< Automation[] > {
+	return listAutomations();
+}
+
+export async function changeOrganizationAutomation(
+	_event: IpcMainInvokeEvent,
+	change: AutomationChange
+): Promise< Automation[] > {
+	return changeAutomation( executeCliCommand, automationChangeSchema.parse( change ) );
 }
 
 export async function moveOrganizationBot(

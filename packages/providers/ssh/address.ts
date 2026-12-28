@@ -8,7 +8,8 @@ export interface SshTarget {
 	port?: number;
 	// The WordPress root, absolute or relative to the login directory.
 	path: string;
-	// Files that sign in and check the server instead of the user's own keys and known hosts.
+	// Files that sign in and check the server instead of the user's own keys and known hosts. The key
+	// is an Ed25519 one Studio made, never the user's: `ssh` gets no other key type and no agent.
 	identity?: { key: string; knownHosts: string };
 }
 

@@ -81,6 +81,12 @@ function sshArgs(
 					`IdentityFile="${ identity.key }"`,
 					'IdentitiesOnly=yes',
 					`UserKnownHostsFile="${ identity.knownHosts }"`,
+					// `IdentitiesOnly` still offers the keys the user's config names, the agent's first, and a
+					// server's answer to one of those can end the connection. An agent would also keep Studio's
+					// key with `AddKeysToAgent`.
+					'IdentityAgent=none',
+					// The name before OpenSSH 8.5, which newer versions still read.
+					'PubkeyAcceptedKeyTypes=ssh-ed25519',
 			  ]
 			: [] ),
 		...( control

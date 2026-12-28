@@ -20,7 +20,7 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 		'inspect_design',
 		'Inspects the RENDERED DOM of a live page to diagnose visual issues at their root cause. ' +
 			"Given CSS selectors, returns each matched element's tag and class list, bounding box (so you can see actual rendered width/height vs intent), " +
-			'curated computed styles (box model, background, typography, flex/grid, borders), ' +
+			'curated computed styles (box model, background, typography, flex/grid, borders), leaving out the ones with nothing set, such as a zero margin, no background, or `position: static`, ' +
 			'and the ancestor chain of layout classes (is-layout-constrained, alignfull, wp-block-group) that controls width and spacing. ' +
 			'Pass `includeHover: true` to also capture computed styles while hovering the first match — use this for button/link hover states. ' +
 			'Pair this with take_screenshot: the screenshot shows the symptom, inspect_design shows the cause. ' +
@@ -72,20 +72,16 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 				const { browserCheck, selectors: report, hover } = inspection;
 				context.onProgress( `Inspected ${ args.selectors.length } selector(s) on ${ args.url }` );
 				return textResult(
-					JSON.stringify(
-						{
-							url: args.url,
-							viewport,
-							viewportWidth: inspection.viewportWidth,
-							...( args.colorScheme ? { colorScheme: args.colorScheme } : {} ),
-							...( browserCheck ? { warning: browserCheckWarning( browserCheck ) } : {} ),
-							...( inspection.sidewaysScroll ? { sidewaysScroll: inspection.sidewaysScroll } : {} ),
-							selectors: report,
-							...( hover ? { hover } : {} ),
-						},
-						null,
-						2
-					)
+					JSON.stringify( {
+						url: args.url,
+						viewport,
+						viewportWidth: inspection.viewportWidth,
+						...( args.colorScheme ? { colorScheme: args.colorScheme } : {} ),
+						...( browserCheck ? { warning: browserCheckWarning( browserCheck ) } : {} ),
+						...( inspection.sidewaysScroll ? { sidewaysScroll: inspection.sidewaysScroll } : {} ),
+						selectors: report,
+						...( hover ? { hover } : {} ),
+					} )
 				);
 			} catch ( error ) {
 				throw new ToolError(

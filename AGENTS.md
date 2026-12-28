@@ -117,7 +117,6 @@ Read a folder's README, where it has one, before changing it.
 **App Data:** All platforms use `~/.studio/` (user's home directory), or `DEV_CONFIG_DIR` when set. Resolve paths via the helpers in `packages/common/lib/well-known-paths.ts` (`getConfigDirectory`, …) rather than hardcoding.
 
 - `~/.studio/config.json` — the one config file the Desktop app, `studio ui`, the CLI and `studio mcp` share: sites, previews, preferences, sign-ins, session metadata (see `packages/common/lib/config/README.md`)
-- Deprecated: `shared.json`, `cli.json` and `app.json` (Studio up to 2.3), and `appdata-v1.json` under the Electron platform path before them. The first build with `config.json` imports them (`packages/common/lib/config/legacy-import.ts`), keeps a copy in `~/.studio/legacy-config/`, and leaves stubs that older builds refuse.
 
 **Logs:**
 

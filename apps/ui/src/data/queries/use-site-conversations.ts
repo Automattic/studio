@@ -721,22 +721,26 @@ export function useSendToSiteConversation(
 		// Rejects with whether the conversation has the message anyway.
 		async send( id: string, message: SiteConversationMessage ) {
 			if ( ! remote || ! data ) return;
-			// WordPress.com routes channel messages through the site-agent endpoint even without a
-			// selected bot. Channel membership controls posting, and the site decides who answers.
-			const agentId =
-				data.agentId ??
-				( remote.provider === 'wpcom' && data.channelId ? 'site-agent' : undefined );
-			if ( ! agentId ) return;
 			const known = new Set( data.messages.map( ( { id } ) => id ) );
 			setSending( ( current ) => [ ...current, { id, text: message.text, known } ] );
 			try {
-				await connector.sendSiteConversationMessage(
-					remote.provider,
-					remote.site.id,
-					agentId,
-					data.id,
-					message
-				);
+				if ( data.agentId ) {
+					await connector.sendSiteConversationMessage(
+						remote.provider,
+						remote.site.id,
+						data.agentId,
+						data.id,
+						message
+					);
+				} else {
+					// Without a bot to run, the message goes straight to the site.
+					await connector.runSitesAction( remote.provider, 'postChannelMessage', {
+						site: String( remote.site.id ),
+						conversation: data.id,
+						text: message.text,
+						mentions: JSON.stringify( message.mentions ),
+					} );
+				}
 				await refetch();
 			} catch ( cause ) {
 				const { data: latest } = await refetch();

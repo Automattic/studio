@@ -472,6 +472,14 @@ it.each( [
 		output: { deleted: true },
 	},
 	{
+		action: 'postChannelMessage',
+		ability: 'chat',
+		values: { conversation: 'main', text: 'Hi', mentions: '[{"type":"user","id":"5"}]' },
+		input: { session_id: 'main', message: 'Hi', mentions: [ { type: 'user', id: '5' } ] },
+		result: { session_id: 'main', reply: '' },
+		output: true,
+	},
+	{
 		action: 'startChannelThread',
 		ability: 'create-conversation-session',
 		values: { conversation: 'main', message: 'm1' },

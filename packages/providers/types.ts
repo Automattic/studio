@@ -558,6 +558,7 @@ export type SiteChannelAction =
 	| 'canDeleteChannel'
 	| 'deleteChannel'
 	| 'startChannelThread'
+	| 'postChannelMessage'
 	| 'readChannelConversation'
 	| 'listChannelThreads'
 	| 'setThreadJoined';

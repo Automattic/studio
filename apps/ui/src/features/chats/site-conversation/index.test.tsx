@@ -523,6 +523,9 @@ it( 'lets a site member without a bot open a channel and post a message mentioni
 	const thread = { id: 'lunch', title: 'Lunch plans', messageCount: 1 };
 	connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
 		switch ( action ) {
+			case 'postChannelMessage':
+				channelMessages.push( { id: 'm2', role: 'user', text: input!.text } );
+				return true;
 			case 'listChannels':
 				return channelList( [
 					{ id: '42', name: 'Kitchen', mainConversationId: null, threads: [] },
@@ -541,12 +544,6 @@ it( 'lets a site member without a bot open a channel and post a message mentioni
 				return null;
 		}
 	} );
-	connector.sendSiteConversationMessage.mockImplementation(
-		async ( _provider, _site, _agent, _id, { text } ) => {
-			channelMessages.push( { id: 'm2', role: 'user', text } );
-		}
-	);
-
 	await user.click( await row( /^Kitchen$/ ) );
 	const composer = await screen.findByRole( 'combobox', { name: 'Message this channel' } );
 	expect( screen.getByText( 'Lunch is ready.' ) ).toBeVisible();
@@ -557,13 +554,13 @@ it( 'lets a site member without a bot open a channel and post a message mentioni
 
 	await waitFor( () => expect( screen.queryByText( 'Working' ) ).not.toBeInTheDocument() );
 	expect( screen.getByText( 'Thanks @Dana Baker' ) ).toBeVisible();
-	expect( connector.sendSiteConversationMessage ).toHaveBeenCalledWith(
-		'wpcom',
-		123,
-		'site-agent',
-		'main',
-		{ text: 'Thanks @Dana Baker', mentions: [ { type: 'user', id: '5' } ] }
-	);
+	expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'postChannelMessage', {
+		site: '123',
+		conversation: 'main',
+		text: 'Thanks @Dana Baker',
+		mentions: JSON.stringify( [ { type: 'user', id: '5' } ] ),
+	} );
+	expect( connector.sendSiteConversationMessage ).not.toHaveBeenCalled();
 	await user.click( screen.getAllByRole( 'button', { name: 'Message actions' } )[ 0 ] );
 	await user.click( await screen.findByRole( 'menuitem', { name: 'Start thread' } ) );
 	expect( await screen.findByRole( 'combobox', { name: 'Message this thread' } ) ).toBeVisible();

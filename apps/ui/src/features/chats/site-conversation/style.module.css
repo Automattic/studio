@@ -126,7 +126,11 @@
 }
 
 .moreOptions {
-	justify-self: start;
+	align-self: start;
+}
+
+.audience {
+	justify-content: space-between;
 }
 
 .audienceSummary {

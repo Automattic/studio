@@ -219,7 +219,7 @@ it( 'only shows the settings to someone who can’t change them', async () => {
 	expect( dialog.getByText( 'Answers when mentioned' ) ).toBeVisible();
 	await user.click( dialog.getByRole( 'button', { name: 'More options' } ) );
 	expect( dialog.getByText( 'Chat owner' ) ).toBeVisible();
-	expect( dialog.getByText( 'Keep them as context' ) ).toBeVisible();
+	expect( dialog.getByText( 'Read them for context' ) ).toBeVisible();
 	expect( dialog.queryByRole( 'alert' ) ).not.toBeInTheDocument();
 	expect( dialog.queryByRole( 'combobox' ) ).not.toBeInTheDocument();
 	expect( dialog.queryByRole( 'button', { name: 'Save' } ) ).not.toBeInTheDocument();
@@ -307,7 +307,7 @@ it( 'edits the audience with the keyboard and keeps other settings and people ou
 	await user.click( dialog.getByRole( 'button', { name: /^Helper/ } ) );
 	await user.click( dialog.getByRole( 'button', { name: 'More options' } ) );
 	expect(
-		dialog.getByRole( 'combobox', { name: 'Other messages it doesn’t answer' } )
+		dialog.getByRole( 'combobox', { name: 'Messages it doesn’t answer' } )
 	).toHaveTextContent( 'Custom' );
 	const picker = dialog.getByRole( 'button', { name: /^Who it answers/ } );
 	picker.focus();
@@ -335,13 +335,9 @@ it( 'changes how the bot handles first, later, and unanswered messages independe
 	await user.click( dialog.getByRole( 'button', { name: 'More options' } ) );
 	for ( const [ label, initial, next ] of [
 		[ 'First message in the chat', 'Answer a mention or command', 'Answer commands only' ],
-		[
-			'Later messages in the chat',
-			'Answer without another check',
-			'Answer whoever started the chat',
-		],
-		[ 'Exceptions for later messages', 'Answer a mention or command', 'Don’t make an exception' ],
-		[ 'Other messages it doesn’t answer', 'Keep them as context', 'Ignore them' ],
+		[ 'Later messages in the chat', 'Answer any of them', 'Answer whoever started the chat' ],
+		[ 'When it would skip a later message', 'Answer a mention or command', 'Skip it' ],
+		[ 'Messages it doesn’t answer', 'Read them for context', 'Ignore them' ],
 	] ) {
 		expect( dialog.getByRole( 'combobox', { name: label } ) ).toHaveTextContent( initial );
 		await choose( user, dialog, label, next );

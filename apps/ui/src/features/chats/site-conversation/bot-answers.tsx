@@ -90,14 +90,14 @@ function optionsFor( local: boolean ) {
 	return [
 		{
 			field: 'respond',
-			label: __( 'When a message can get an answer' ),
+			label: __( 'Which messages it can answer' ),
 			options: [
-				{ value: 'always', label: __( 'A mention isn’t required' ) },
+				{ value: 'always', label: __( 'Any message' ) },
 				{
 					value: 'mention',
-					label: local ? __( 'Only when mentioned' ) : __( 'Only for a mention or command' ),
+					label: local ? __( 'Only mentions' ) : __( 'Only mentions and commands' ),
 				},
-				{ value: 'never', label: __( 'Never answer' ) },
+				{ value: 'never', label: __( 'None' ) },
 			],
 		},
 		{
@@ -116,36 +116,36 @@ function optionsFor( local: boolean ) {
 			field: 'continue',
 			label: __( 'Later messages in the chat' ),
 			options: [
-				{ value: 'eligible', label: __( 'Answer without another check' ) },
+				{ value: 'eligible', label: __( 'Answer any of them' ) },
 				{ value: 'starter', label: __( 'Answer whoever started the chat' ) },
 				{ value: 'participants', label: __( 'Answer people or bots who already spoke' ) },
 				{
 					value: 'mention',
 					label: local ? __( 'Answer when mentioned' ) : __( 'Answer a mention or command' ),
 				},
-				{ value: 'judge', label: __( 'Decide whether to answer' ) },
+				{ value: 'judge', label: __( 'Let the bot decide' ) },
 			],
 		},
 		{
 			field: 'join',
-			label: __( 'Exceptions for later messages' ),
+			label: __( 'When it would skip a later message' ),
 			options: [
 				{ value: 'message', label: __( 'Answer anyway' ) },
 				{
 					value: 'mention',
 					label: local ? __( 'Answer when mentioned' ) : __( 'Answer a mention or command' ),
 				},
-				{ value: 'never', label: __( 'Don’t make an exception' ) },
+				{ value: 'never', label: __( 'Skip it' ) },
 			],
 		},
 		...( ! local
 			? [
 					{
 						field: 'other',
-						label: __( 'Other messages it doesn’t answer' ),
+						label: __( 'Messages it doesn’t answer' ),
 						options: [
 							{ value: 'ignore', label: __( 'Ignore them' ) },
-							{ value: 'context', label: __( 'Keep them as context' ) },
+							{ value: 'context', label: __( 'Read them for context' ) },
 						],
 					},
 			  ]
@@ -285,6 +285,7 @@ function AnswerAudience( {
 			<FieldTitle id={ `${ id }-label` }>{ label }</FieldTitle>
 			<Button
 				variant="outline"
+				className={ styles.audience }
 				aria-labelledby={ `${ id }-label ${ id }-value` }
 				aria-expanded={ expanded }
 				aria-controls={ id }

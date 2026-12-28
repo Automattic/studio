@@ -1,6 +1,6 @@
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuLabel } from '@studio/ds';
 import { __, sprintf } from '@wordpress/i18n';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
 	isChannelMainUnread,
 	isSiteConversationUnread,
@@ -11,11 +11,13 @@ import {
 import { useSiteMentions } from '@/data/queries/use-site-mentions';
 import { useSidebarOpen } from '@/data/use-sidebar-collapsed';
 import { useRevealSiteChat } from '@/data/use-open-site';
-import { NativeChannelRow } from './native-channel-row';
+import { isActiveSince, NativeChannelRow } from './native-channel-row';
 import { SiteConversationRow } from './site-conversation-row';
 import styles from './style.module.css';
 import type { AiSessionSummary, SiteConversationSummary, SiteDetails } from '@/data/core';
 import type { SiteChannel, SiteMention } from '@studio/providers';
+
+const WEEK = 7 * 24 * 60 * 60 * 1000;
 
 type SiteContent = {
 	channels: SiteChannel[];
@@ -28,31 +30,45 @@ type SiteContent = {
 	unread: boolean;
 	mentioned: boolean;
 	canCreateChannel: boolean;
+	// Channels only list threads active after this.
+	since: number;
 };
 
 export function useSidebarMultiplayer( {
-	sites,
+	sites: allSites,
+	siteIds,
 	active,
 	sessions,
 	siteId,
 	conversationId,
 }: {
 	sites: SiteDetails[];
+	// The sites the sidebar shows, when that's not all of them.
+	siteIds?: ReadonlySet< string >;
 	active: boolean;
 	sessions?: AiSessionSummary[];
 	siteId?: string;
 	conversationId?: string;
 } ) {
 	const showing = useSidebarOpen() && active;
+	const sites = siteIds ? allSites.filter( ( { id } ) => siteIds.has( id ) ) : allSites;
+	const [ since, setSince ] = useState( () => Date.now() - WEEK );
+	useEffect( () => {
+		if ( ! showing ) return;
+		const update = () => setSince( Date.now() - WEEK );
+		update();
+		const timer = setInterval( update, 60_000 );
+		return () => clearInterval( timer );
+	}, [ showing ] );
 	const listings = useSiteChannels( sites, showing );
 	const botChats = useSiteBotChats(
 		sites.filter( ( site ) => site.agents?.length ),
 		showing,
 		sessions
 	);
-	// Mentions keep polling even when the sidebar is hidden.
+	// Mentions keep polling even when the sidebar or the site's organization is hidden.
 	const mentions = useSiteMentions(
-		sites.filter( ( { id, agents, hasChannels } ) => {
+		allSites.filter( ( { id, agents, hasChannels } ) => {
 			const listing = listings.get( id );
 			return listing
 				? listing.channels.length || listing.addedThreads.length
@@ -118,12 +134,15 @@ export function useSidebarMultiplayer( {
 					( channel ) =>
 						( channel.mainConversationId !== activeId &&
 							isChannelMainUnread( site.id, channel ) ) ||
-						channel.threads.some( unreadThread )
+						channel.threads.some(
+							( thread ) => isActiveSince( thread, since ) && unreadThread( thread )
+						)
 				) ||
 				addedThreads.some( unreadThread ) ||
 				chats.some( ( chat ) => chat.id !== activeId && isSiteConversationUnread( site.id, chat ) ),
 			mentioned: !! siteMentions?.some( ( mention ) => mention.conversationId !== activeId ),
 			canCreateChannel: !! listing && !! ( site.agents?.length || channels.length ),
+			since,
 		} );
 	}
 	return { siteContent, activeChannelId };
@@ -178,6 +197,7 @@ export function SiteMultiplayer( {
 								: undefined
 						}
 						mentions={ content.mentions }
+						since={ content.since }
 						expanded={ expanded }
 						onToggle={ () => onChannelExpand( channel.id, ! expanded ) }
 						onExpand={ () => onChannelExpand( channel.id, true ) }

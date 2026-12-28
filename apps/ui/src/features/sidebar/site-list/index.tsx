@@ -14,12 +14,7 @@ import {
 	ThumbnailTooltipImage,
 } from '@studio/ds';
 import { useMediaQuery } from '@studio/ds/hooks';
-import {
-	CollapseAllIcon,
-	PlusIcon,
-	SearchIcon,
-	SquarePenIcon,
-} from '@studio/ds/icons';
+import { CollapseAllIcon, PlusIcon, SearchIcon, SquarePenIcon } from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useRouterState } from '@tanstack/react-router';
 import { getProvider } from '@studio/providers';
@@ -291,11 +286,8 @@ export function SiteList( {
 		]
 	);
 	const { siteContent, activeChannelId } = useSidebarMultiplayer( {
-		sites: multiplayer
-			? orderedSites.filter(
-					( site ) => site.liveRemote && ( ! siteIds || siteIds.has( site.id ) )
-			  )
-			: [],
+		sites: multiplayer ? orderedSites.filter( ( site ) => site.liveRemote ) : [],
+		siteIds,
 		active,
 		sessions: allSessions,
 		siteId: activeSiteId,
@@ -548,12 +540,13 @@ export function SiteList( {
 
 	const revealSiteInGroup = ( siteId: string ) => {
 		const sectionId = sectionBySite.get( siteId );
-		const group = pins.includes( sitePinKey( siteId ) )
+		const pinned = pins.includes( sitePinKey( siteId ) );
+		const group = pinned
 			? openPinned.current
 			: sectionId
 			? openCustom.current.get( sectionId )
 			: openSites.current;
-		if ( ! matchesFilter( siteId, sectionId ) ) setFilter( 'all', sectionId );
+		if ( ! pinned && ! matchesFilter( siteId, sectionId ) ) setFilter( 'all', sectionId );
 		group?.();
 		reveal( siteId );
 	};

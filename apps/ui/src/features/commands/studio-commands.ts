@@ -25,7 +25,12 @@ import { getSiteType, siteIcons } from '@/data/site-environment';
 import { AppIcon } from '@/features/sites';
 import { ProviderLogo } from '@/lib/provider-logo';
 import { getSessionTitle } from '@/features/chats';
-import type { AiSessionSummary, SiteDetails, WritableUserPreferences } from '@/data/core';
+import type {
+	AiSessionSummary,
+	SiteDetails,
+	UserPreferences,
+	WritableUserPreferences,
+} from '@/data/core';
 import type { useOpenSettings } from '@/data/use-open-settings';
 import type { useChatActions } from '@/features/chats';
 import { createElement } from 'react';
@@ -293,10 +298,12 @@ export function getSettingCommands( {
 	hasAiProviderChoice,
 	chatArchivePreference,
 	followUpPreference,
+	experimentalFeatures,
 	localMachine,
 	loopbackSignIn,
 	globalSkills,
 	checkpoints,
+	bots,
 	toggles,
 	actions = {},
 	openSettings,
@@ -307,10 +314,12 @@ export function getSettingCommands( {
 	hasAiProviderChoice?: boolean;
 	chatArchivePreference?: boolean;
 	followUpPreference?: boolean;
+	experimentalFeatures?: UserPreferences[ 'experimentalFeatures' ];
 	localMachine?: boolean;
 	loopbackSignIn?: boolean;
 	globalSkills?: boolean;
 	checkpoints?: boolean;
+	bots?: boolean;
 	// The boolean preferences setting commands turn on or off in place, by the
 	// id of their row in Settings.
 	toggles: SettingToggles;
@@ -324,10 +333,12 @@ export function getSettingCommands( {
 		hasAiProviderChoice,
 		chatArchivePreference,
 		followUpPreference,
+		experimentalFeatures,
 		localMachine,
 		loopbackSignIn,
 		globalSkills,
 		checkpoints,
+		bots,
 	} ).flatMap( ( section ) => {
 		const folded = section.settings.filter( ( entry ) => entry.palette === 'section' );
 		const navigation: PaletteCommand[] = ! section.command

@@ -9,7 +9,7 @@ import {
 } from '@studio/providers';
 import { z } from 'zod';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
-import { isExperimentalFeatureEnabled } from '@studio/common/lib/experimental-features';
+import { readExperimentalFeatures } from '@studio/common/lib/experimental-features';
 import {
 	EXPERIMENTAL_FEATURE_IDS,
 	type ExperimentalFeatureId,
@@ -247,6 +247,18 @@ export async function readDefaultSiteDirectory( sitesRoot: string ): Promise< st
 	return getDefaultSiteDirectory( ( await readConfig() ).preferences, sitesRoot );
 }
 
+/** The thinking level set for one of the user's favorite models in settings, if any. */
+export async function readPinnedModelEffort(
+	provider: string,
+	model: string
+): Promise< ThinkingLevel | undefined > {
+	const { preferences } = await readConfig();
+	const key = provider + ':' + model;
+	return readPinnedModels( preferences ).includes( key )
+		? pinnedModelEffortsSchema.catch( {} ).parse( preferences.pinnedModelEfforts )[ key ]
+		: undefined;
+}
+
 export async function readUserPreferences( {
 	sitesRoot,
 }: UserPreferencesContext ): Promise< UserPreferences > {
@@ -320,9 +332,7 @@ export async function readUserPreferences( {
 			.parse( config.openChatOnSiteStart ),
 		batchAnnotations: z.boolean().catch( batchAnnotations ).parse( config.batchAnnotations ),
 		multiplayer: isMultiplayerEnabled(),
-		experimentalFeatures: Object.fromEntries(
-			EXPERIMENTAL_FEATURE_IDS.map( ( id ) => [ id, isExperimentalFeatureEnabled( id ) ] )
-		),
+		experimentalFeatures: await readExperimentalFeatures(),
 		followUpBehavior: config.followUpBehavior === 'steer' ? 'steer' : 'queue',
 		agentAutoMode: config.agentAutoMode === true,
 		hideFrontendAdminBar: z

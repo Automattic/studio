@@ -1,4 +1,5 @@
 import type { SiteInfo } from './types';
+import type { Completer } from '@studio/agent/core/completion';
 import type { ImageGenerator } from '@studio/agent/core/image-generation';
 import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 import type { SiteListItem } from '@studio/common/lib/cli-events';
@@ -231,6 +232,13 @@ export interface StudioAgentUi {
 	reloadPreview(): void;
 }
 
+export interface HostDesignModel {
+	// The provider that runs it.
+	id: string;
+	provider: string;
+	label: string;
+}
+
 // What the app running the agent provides. The agent never imports an app:
 // everything it needs from one comes through here. Operations return their
 // result and throw when they fail; progress goes to `onProgress`.
@@ -259,6 +267,14 @@ export interface StudioAgentHost {
 	// Image generation through a connected provider that offers it, or nothing
 	// when none does: generate_images and the imagery prompt sections.
 	imageGenerator?(): Promise< ImageGenerator | undefined >;
+	// The model that designs a site: the design model of the provider the user picked from
+	// `designModels`, otherwise of the chat's.
+	completer?( provider?: string ): Promise< Completer | undefined >;
+	// The models the user can pick from to design a site, the recommended one first.
+	designModels?(): Promise< HostDesignModel[] >;
+	// The agent is another app's, whose model no tool can call: it designs a site by answering the
+	// design steps' questions itself, unless the user picks from `designModels`.
+	agentDesigns?: boolean;
 	// Opens a live site, as `<provider>:<id>`, whose provider lets the agent change it with WP-CLI
 	// and its files; nothing for another provider's. The file tools and the tools that change a site then work there.
 	openLiveSite?(

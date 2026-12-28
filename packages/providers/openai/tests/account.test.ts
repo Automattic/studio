@@ -210,7 +210,7 @@ describe( 'openai account', () => {
 			expect( url ).toBe( 'https://api.openai.com/v1/images/generations' );
 			expect( init.headers.authorization ).toBe( `Bearer ${ apiKey.apiKey }` );
 			expect( JSON.parse( init.body ) ).toMatchObject( {
-				model: 'gpt-image-2',
+				model: 'gpt-image-2.6-flare',
 				size: '1024x1536',
 				output_format: 'webp',
 			} );

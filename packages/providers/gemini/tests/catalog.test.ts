@@ -26,12 +26,14 @@ describe( 'gemini catalog', () => {
 			listed(
 				'gemini-3.8-flash',
 				'gemini-3.1-flash-lite',
-				'gemini-4-argon',
+				'gemini-helium',
+				'gemini-4-neon',
 				'gemini-3.7-flash',
-				// A preview of a release that's listed, an alias, a model for one task, and one pi
+				// A preview of a release that's listed, an alias, models for one task, and one pi
 				// doesn't know.
 				'gemini-3.1-flash-lite-preview',
 				'gemini-flash-latest',
+				'gemini-robotics-er-2-preview',
 				'gemini-2.5-computer-use-preview-10-2025',
 				'gemini-5-hydrogen',
 				'text-embedding-004'
@@ -46,16 +48,17 @@ describe( 'gemini catalog', () => {
 		);
 		expect( models ).toEqual( [
 			{
-				id: 'gemini-4-argon',
-				label: 'Gemini 4 Argon',
+				id: 'gemini-4-neon',
+				label: 'Gemini 4 Neon',
 				supportsImages: true,
 				reasoning: true,
 				details: expect.stringMatching( /^\$[\d.]+ \/ \$[\d.]+ per million tokens$/ ),
 				recommended: true,
 			},
-			expect.objectContaining( { id: 'gemini-3.8-flash', recommended: true } ),
+			expect.objectContaining( { id: 'gemini-3.8-flash', recommended: false } ),
 			expect.objectContaining( { id: 'gemini-3.7-flash', recommended: false } ),
 			expect.objectContaining( { id: 'gemini-3.1-flash-lite', recommended: false } ),
+			expect.objectContaining( { id: 'gemini-helium', recommended: true } ),
 		] );
 	} );
 
@@ -65,8 +68,9 @@ describe( 'gemini catalog', () => {
 		const models = await geminiAi.listModels!( config );
 
 		expect( models.filter( ( model ) => model.recommended ).map( ( { id } ) => id ) ).toEqual( [
-			'gemini-4-argon',
-			'gemini-3.8-flash',
+			'gemini-4-neon',
+			'gemini-4-carbon',
+			'gemini-helium',
 		] );
 		expect( models.map( ( { id } ) => id ) ).toContain( 'gemini-3.1-pro-preview' );
 	} );

@@ -9,6 +9,7 @@ import {
 	sshPublicKey,
 	SSH_HOST_KEY,
 } from './ssh-access';
+import { restrictWindowsFolder } from '../ssh/private-folder';
 import type { SshConnection } from '../ssh/shell';
 
 // WordPress.com removes the key two hours after Studio last sent it.
@@ -87,6 +88,10 @@ export async function openSiteSsh(
 	const { host, port } = address;
 
 	const dir = await mkdtemp( path.join( os.tmpdir(), 'studio-wpcom-ssh-' ) );
+	if ( process.platform === 'win32' ) {
+		// When it can't, ssh refuses the key if others can read it, and says so.
+		await restrictWindowsFolder( dir );
+	}
 	const identity = { key: path.join( dir, 'key' ), knownHosts: path.join( dir, 'known_hosts' ) };
 	await writeFile( identity.key, key.privateKey, { mode: 0o600 } );
 	await writeFile(

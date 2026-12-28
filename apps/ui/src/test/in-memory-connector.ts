@@ -249,7 +249,10 @@ export function createInMemoryConnector(
 	let agentInstructionsEnabled = true;
 
 	// Studio Cloud's own: a test that needs them passes them in.
-	const methods: Omit< Methods, 'exportAccountData' | 'deleteAccountData' > = {
+	const methods: Omit<
+		Methods,
+		'exportAccountData' | 'deleteAccountData' | 'getOrganizationChatMembers'
+	> = {
 		init: async () => {},
 		getAuthUser: async () => state.user,
 		authenticate: async () => {
@@ -705,6 +708,10 @@ export function createInMemoryConnector(
 			files: [ 'SKILL.md' ],
 		} ),
 		updateSkill: async ( _siteId, id ) => id,
+		getOrganizationBots: async () => [],
+		saveOrganizationBot: async () => [],
+		deleteOrganizationBot: async () => [],
+		moveOrganizationBot: async () => [],
 		getSiteAgentFiles: async () => [],
 		setSiteAgentFileEnabled: async () => {},
 		removeSiteAgentFile: async () => {},

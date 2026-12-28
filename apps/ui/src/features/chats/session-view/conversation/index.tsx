@@ -18,6 +18,7 @@ import {
 } from '@studio/agent/protocol/errors';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { formatUsageCapNotice } from '@studio/common/lib/studio-assistant-quota';
+import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { VisuallyHidden } from '@studio/ds';
 import { replaceEqualDeep } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
@@ -44,7 +45,9 @@ import {
 	appendStreamingReply,
 	entriesToTranscriptItems,
 	getProgressMessage,
+	getAnsweringBot,
 	getSender,
+	getStudioReplyKeys,
 	getStreamingTail,
 } from '@/features/chats/session-view/conversation/transcript-items';
 import { AiAccessRequiredNotice, AiBlockedNotice } from '@/features/credits';
@@ -139,7 +142,8 @@ function useTranscriptItems(
 	entries: SessionEntry[],
 	running: boolean,
 	startedAt: number | null,
-	sessionId: string
+	sessionId: string,
+	showStudioAvatar: boolean
 ) {
 	const streaming = running ? getStreamingTail( entries ) : undefined;
 	const baseEntries = useStableItems( streaming ? entries.slice( 0, -1 ) : entries );
@@ -152,12 +156,21 @@ function useTranscriptItems(
 	const items = useMemo(
 		() =>
 			streaming
-				? appendStreamingReply( baseItems, streaming, baseEntries.length, startedAt )
+				? appendStreamingReply(
+						baseItems,
+						streaming,
+						baseEntries.length,
+						startedAt,
+						getAnsweringBot( baseEntries )
+				  )
 				: baseItems,
-		[ baseEntries.length, baseItems, startedAt, streaming ]
+		[ baseEntries, baseItems, startedAt, streaming ]
+	);
+	const studioReplyKeys = useStableItems(
+		useMemo( () => getStudioReplyKeys( items, showStudioAvatar ), [ items, showStudioAvatar ] )
 	);
 	const history = useMemo( () => galleryHistory( baseItems ), [ baseItems ] );
-	return { items, baseEntries, history };
+	return { items, baseEntries, history, studioReplyKeys };
 }
 
 function getFinalReplyKey( item: TranscriptItem | undefined ) {
@@ -277,6 +290,7 @@ export const Conversation = memo( function Conversation( {
 	data,
 	siteAgents,
 	showAvatars,
+	showStudioAvatar = false,
 	isRunning,
 	startedAt,
 	pendingQuestions,
@@ -301,6 +315,7 @@ export const Conversation = memo( function Conversation( {
 	data: LoadedAiSession;
 	siteAgents?: SiteAgent[];
 	showAvatars?: boolean;
+	showStudioAvatar?: boolean;
 	isRunning: boolean;
 	startedAt: number | null;
 	pendingQuestions: Set< string >;
@@ -340,11 +355,12 @@ export const Conversation = memo( function Conversation( {
 		return () => observer.disconnect();
 	}, [] );
 	const entries = data.entries;
-	const { items, baseEntries, history } = useTranscriptItems(
+	const { items, baseEntries, history, studioReplyKeys } = useTranscriptItems(
 		entries,
 		isRunning,
 		startedAt,
-		data.summary.id
+		data.summary.id,
+		showStudioAvatar
 	);
 	const submitted = sendingPrompt ? getSubmittedInputIds( entries ) : undefined;
 	const today = useToday();
@@ -438,6 +454,7 @@ export const Conversation = memo( function Conversation( {
 								onReply={ onReply }
 								key={ item.key }
 								text={ item.text }
+								automation={ item.automation }
 								attachments={ item.attachments }
 								replyPreview={ item.replyPreview }
 								annotation={ item.annotation }
@@ -446,7 +463,10 @@ export const Conversation = memo( function Conversation( {
 							/>
 						);
 					case 'assistant-text': {
-						const agent = siteAgents?.find( ( { id } ) => id === item.agent );
+						const byStudio = studioReplyKeys.includes( item.key );
+						const agent = byStudio
+							? STUDIO_BOT
+							: siteAgents?.find( ( { id } ) => id === item.agent );
 						return (
 							<AssistantText
 								key={ item.key }
@@ -467,9 +487,9 @@ export const Conversation = memo( function Conversation( {
 								onReply={ onReply }
 								text={ item.text }
 								messageText={ item.messageText }
-								agentName={ item.agent && ( agent?.name || item.agent ) }
+								agentName={ agent?.name || ( item.agent && ( item.agentName || item.agent ) ) }
 								agentIcon={ agent?.icon }
-								showAvatar={ showAvatars }
+								showAvatar={ byStudio || showAvatars }
 								copyText={ item.copyText }
 								streaming={ item.streaming }
 								{ ...joined }
@@ -602,6 +622,7 @@ export const Conversation = memo( function Conversation( {
 			revealMessage,
 			showAvatars,
 			siteAgents,
+			studioReplyKeys,
 		]
 	);
 	const groups: Array< {

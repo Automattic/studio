@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import { STUDIO_CHAT_MAX_FILES } from '@studio/agent/protocol/chat-files';
 import { STUDIO_CHAT_MAX_TOTAL_IMAGE_BYTES } from '@studio/agent/protocol/chat-images';

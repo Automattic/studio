@@ -13,6 +13,7 @@ import {
 } from '@studio/common/lib/sync/build-sync-event-props';
 import { formatRemoteEnvironment } from '@studio/common/lib/sync/remote-environment';
 import { PullCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
+import { parseRemoteSite } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import chalk from 'chalk';
 import { saveCheckpointBefore } from 'cli/lib/checkpoints';
@@ -310,7 +311,7 @@ async function pullSite(
 	run.siteId = site.id;
 	onSiteLoaded( site.id );
 
-	let identifier = remoteSite;
+	let { identifier } = parseRemoteSite( remoteSite );
 	let pickedConnected = false;
 	if ( ! identifier ) {
 		const connected = await connectedSites( 'wpcom', site.id );

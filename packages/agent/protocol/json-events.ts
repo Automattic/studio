@@ -38,6 +38,8 @@ export type JsonEvent =
 	| { type: 'preview.reload'; timestamp: string }
 	// A turn on a live site starts connecting to it, before the agent starts, and is connected.
 	| { type: 'site.connecting'; timestamp: string; connecting: boolean }
+	// The bots' WordPress is being set up, which the first message a site's bots can answer waits for.
+	| { type: 'bots.preparing'; timestamp: string; preparing: boolean }
 	// The turn saves a checkpoint of this site before the agent starts, its first when `first`.
 	// Null once it's done.
 	| {
@@ -45,6 +47,8 @@ export type JsonEvent =
 			timestamp: string;
 			saving: { siteId: string; first: boolean } | null;
 	  }
+	// Who writes the replies that follow; Studio's own agent without `bot`.
+	| { type: 'bot.turn'; timestamp: string; bot?: { id: string; name: string } }
 	| { type: 'turn.started'; timestamp: string }
 	| {
 			type: 'turn.completed';

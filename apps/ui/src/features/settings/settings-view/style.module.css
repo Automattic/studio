@@ -593,3 +593,60 @@
 	border-radius: var( --radius-full );
 	background-color: var( --status-running );
 }
+
+.rowIcon:has( > .botAvatar ) {
+	--settings-icon-offset: 0px;
+}
+
+.botAvatar > * {
+	width: var( --space-6 );
+	height: var( --space-6 );
+	font-size: var( --text-xs );
+}
+
+.botPictureFields {
+	display: grid;
+	grid-template-columns: auto minmax( 0, 1fr );
+	align-items: start;
+	gap: var( --space-2 ) var( --space-3 );
+}
+
+.botPicture {
+	display: grid;
+	justify-items: center;
+	gap: var( --space-1 );
+}
+
+.botPicture > button:first-child {
+	width: var( --space-12 );
+	height: var( --space-12 );
+	padding: 0;
+	overflow: hidden;
+}
+
+.botPicture > button:first-child > [data-initial],
+.botPicture img {
+	width: 100%;
+	height: 100%;
+	border-radius: 0;
+}
+
+.botPictureError {
+	grid-column: 1 / -1;
+}
+
+/* A job can run to paragraphs. */
+.botJob {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+
+.botSites {
+	display: grid;
+	gap: var( --space-2 );
+	max-height: 200px;
+	overflow-y: auto;
+}

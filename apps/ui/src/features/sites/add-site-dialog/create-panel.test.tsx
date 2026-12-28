@@ -324,8 +324,8 @@ describe( 'Add site › blank setup', () => {
 		const { connector, dialog } = await setup(
 			{
 				preferences: {
-					pinnedModels: [ 'anthropic:claude-sonnet-5-5' ],
-					pinnedModelEfforts: { 'anthropic:claude-sonnet-5-5': 'high' },
+					pinnedModels: [ 'anthropic:claude-sonnet-5-6' ],
+					pinnedModelEfforts: { 'anthropic:claude-sonnet-5-6': 'high' },
 				},
 			},
 			{ getAiSettings: async () => aiSettings( 'anthropic', [ 'anthropic' ] ) }
@@ -350,11 +350,11 @@ describe( 'Add site › blank setup', () => {
 		expect( connector.setSessionProvider ).toHaveBeenCalledWith(
 			expect.any( String ),
 			'anthropic',
-			'claude-sonnet-5-5'
+			'claude-sonnet-5-6'
 		);
 		expect( connector.setSessionThinking ).toHaveBeenCalledWith(
 			expect.any( String ),
-			'claude-sonnet-5-5',
+			'claude-sonnet-5-6',
 			'high'
 		);
 		expect( connector.setSessionThinking.mock.invocationCallOrder[ 0 ] ).toBeLessThan(

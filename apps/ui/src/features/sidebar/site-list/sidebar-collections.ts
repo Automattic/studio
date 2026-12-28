@@ -4,6 +4,7 @@ import {
 	type SidebarPinnedSort,
 	type SidebarChatSort,
 } from '@studio/common/lib/user-settings/preferences';
+import { getEnvironmentLabel } from '@/data/site-environment';
 import { getSiteRowName } from './site-order';
 import { chatPinKey, orderChats, sitePinKey } from '@/data/queries/use-sidebar-pins';
 import type { AiSessionSummary, SiteDetails } from '@/data/core';
@@ -14,6 +15,51 @@ export type SiteRow = {
 	// Non-archived, most recent first.
 	chats: AiSessionSummary[];
 };
+
+export type SiteEntry = { id: string; primary: SiteRow; places: SiteRow[] };
+
+export function groupSiteRows(
+	rows: SiteRow[],
+	connections: readonly { liveId: string; localSiteId: string }[]
+): SiteEntry[] {
+	const byId = new Map( rows.map( ( row, index ) => [ row.site.id, { row, index } ] ) );
+	const neighbors = new Map< string, string[] >();
+	for ( const { liveId, localSiteId } of connections ) {
+		if ( ! byId.has( liveId ) || ! byId.has( localSiteId ) ) continue;
+		for ( const [ id, other ] of [
+			[ liveId, localSiteId ],
+			[ localSiteId, liveId ],
+		] ) {
+			const adjacent = neighbors.get( id ) ?? [];
+			adjacent.push( other );
+			neighbors.set( id, adjacent );
+		}
+	}
+
+	const seen = new Set< string >();
+	return rows.flatMap( ( row ) => {
+		if ( seen.has( row.site.id ) ) return [];
+		if ( ! neighbors.has( row.site.id ) ) {
+			return [ { id: row.site.id, primary: row, places: [ row ] } ];
+		}
+		const ids = new Set( [ row.site.id ] );
+		for ( const id of ids ) {
+			for ( const other of neighbors.get( id ) ?? [] ) ids.add( other );
+		}
+		const places = [ ...ids ]
+			.map( ( id ) => byId.get( id )! )
+			.sort( ( a, b ) => a.index - b.index )
+			.map( ( place ) => place.row );
+		const primary =
+			places.find(
+				( { site } ) => site.liveRemote && ! getEnvironmentLabel( site.liveRemote.site )
+			) ??
+			places.find( ( { site } ) => site.liveRemote ) ??
+			row;
+		for ( const id of ids ) seen.add( id );
+		return [ { id: primary.site.id, primary, places } ];
+	} );
+}
 
 export type PinnedItem =
 	| { key: string; row: SiteRow; session?: undefined; siteName?: undefined }
@@ -65,6 +111,17 @@ export function createSiteRows(
 	}
 
 	return rows;
+}
+
+export function scopeSidebarCollections(
+	rows: SiteRow[],
+	sessions: AiSessionSummary[] | undefined,
+	siteIds: ReadonlySet< string > | undefined
+): [ SiteRow[], AiSessionSummary[] | undefined ] {
+	if ( ! siteIds ) return [ rows, sessions ];
+	const visible = rows.filter( ( { site } ) => siteIds.has( site.id ) );
+	const sessionIds = new Set( visible.flatMap( ( row ) => row.sessionIds ) );
+	return [ visible, sessions?.filter( ( session ) => sessionIds.has( session.id ) ) ];
 }
 
 function findSessionSiteRow( rows: SiteRow[], sessionId: string ): SiteRow | undefined {

@@ -126,6 +126,17 @@ import { openMacosTerminal } from '@studio/common/lib/user-settings/open-macos-t
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import { readPreferredTerminal } from '@studio/common/lib/user-settings/user-preferences';
 import { undoSessionImage } from '@studio/common/sites/gallery-edit';
+import {
+	deleteOrganizationBot as deleteBot,
+	moveOrganizationBot as moveBot,
+	getOrganizationBots as listOrganizationBots,
+	getOrganizationChatMembers as organizationChatMembers,
+	chatMembersInputSchema,
+	type ChatMembersInput,
+	saveOrganizationBot as saveBot,
+	type BotChange,
+	type ListedBot,
+} from '@studio/common/sites/organization-bots';
 import { getProcessManagerHome, getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { getSiteEditOptions } from '@studio/common/sites/edit';
@@ -156,7 +167,7 @@ import {
 	type SiteEmailSummary,
 } from '@studio/common/sites/site-email';
 import { readSiteAgents } from '@studio/common/sites/site-agents';
-import { readActiveThemeSlug, readGlobalStyles } from '@studio/common/sites/site-identity';
+import { siteStyles } from '@studio/common/sites/site-identity';
 import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
 import { readSiteSource, type SiteSourceFile } from '@studio/common/sites/site-source';
 import {
@@ -625,6 +636,39 @@ export async function updateSkill(
 	return siteId
 		? updateSiteSkill( await requireSitePath( siteId ), id, draft, RESERVED_SKILL_NAMES )
 		: updateGlobalSkill( id, draft, RESERVED_SKILL_NAMES );
+}
+
+export async function getOrganizationBots( _event: IpcMainInvokeEvent ): Promise< ListedBot[] > {
+	return listOrganizationBots( executeCliCommand );
+}
+
+export async function getOrganizationChatMembers(
+	_event: IpcMainInvokeEvent,
+	input: ChatMembersInput
+) {
+	return organizationChatMembers( executeCliCommand, chatMembersInputSchema.parse( input ) );
+}
+
+export async function saveOrganizationBot(
+	_event: IpcMainInvokeEvent,
+	draft: BotChange
+): Promise< ListedBot[] > {
+	return saveBot( executeCliCommand, draft );
+}
+
+export async function deleteOrganizationBot(
+	_event: IpcMainInvokeEvent,
+	id: string
+): Promise< ListedBot[] > {
+	return deleteBot( executeCliCommand, id );
+}
+
+export async function moveOrganizationBot(
+	_event: IpcMainInvokeEvent,
+	id: string,
+	site: string
+): Promise< ListedBot[] > {
+	return moveBot( executeCliCommand, id, site );
 }
 
 export async function getSiteAgentFiles(
@@ -1220,13 +1264,7 @@ export async function getSiteDesign(
 	id: string
 ): Promise< SiteDesign | null > {
 	const site = await readSite( id );
-	return site
-		? readSiteDesign(
-				site.path,
-				() => readActiveThemeSlug( executeCliCommand, site ),
-				() => readGlobalStyles( executeCliCommand, site )
-		  )
-		: null;
+	return site ? readSiteDesign( site.path, siteStyles( executeCliCommand, site ) ) : null;
 }
 
 export async function getSiteAgents(
@@ -1245,7 +1283,7 @@ export async function fixSiteDesignDrift(
 	return site
 		? fixSiteDesign(
 				site.path,
-				() => readActiveThemeSlug( executeCliCommand, site ),
+				siteStyles( executeCliCommand, site ),
 				designFixesSchema.parse( fixes )
 		  )
 		: null;

@@ -18,6 +18,8 @@ export interface ExperimentalFeature {
 	// Also turns the feature on when set in the environment of the CLI or of the Studio app, whose CLI
 	// processes inherit it.
 	envVar: string;
+	// Offered in Settings only to people signed in with an Automattic account.
+	internal?: boolean;
 }
 
 export const EXPERIMENTAL_FEATURES: Record< ExperimentalFeatureId, ExperimentalFeature > = {
@@ -26,6 +28,7 @@ export const EXPERIMENTAL_FEATURES: Record< ExperimentalFeatureId, ExperimentalF
 		description: () => __( 'Chat with several bots in the same conversation.' ),
 		owner: 'chubes4',
 		envVar: 'STUDIO_MULTIPLAYER',
+		internal: true,
 	},
 	reprintPull: {
 		name: () => __( 'Pull with Reprint' ),

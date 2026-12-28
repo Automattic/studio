@@ -49,6 +49,13 @@
 	pointer-events: none;
 }
 
+.commandName {
+	flex: none;
+	margin-inline-start: auto;
+	color: var( --muted-foreground );
+	font-size: var( --text-xxs );
+}
+
 .traySurface {
 	--surface: var( --composer-tray-surface );
 	border-radius: var( --radius-composer ) var( --radius-composer ) 0 0;

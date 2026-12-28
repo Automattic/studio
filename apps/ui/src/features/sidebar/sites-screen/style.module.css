@@ -1,0 +1,87 @@
+.screen {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	padding: var( --space-6 ) var( --space-4 );
+}
+
+.content {
+	max-inline-size: 44rem;
+	margin-inline: auto;
+}
+
+.heading {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var( --space-3 );
+	margin-block-end: var( --space-4 );
+}
+
+.heading h1 {
+	margin: 0;
+	font-size: var( --text-xl );
+	font-weight: var( --font-weight-semibold );
+}
+
+.list {
+	margin: var( --space-3 ) 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.row + .row {
+	border-block-start: var( --border-width ) solid var( --border );
+}
+
+.rowControls {
+	position: relative;
+}
+
+.site {
+	display: flex;
+	justify-content: flex-start;
+	gap: var( --space-3 );
+	inline-size: 100%;
+	min-inline-size: 0;
+	min-block-size: var( --space-12 );
+	padding-inline-end: calc( var( --control-size ) + var( --space-4 ) );
+	text-align: start;
+}
+
+.label {
+	display: grid;
+	min-inline-size: 0;
+}
+
+.label > span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.description {
+	color: var( --muted-foreground );
+	font-size: var( --text-sm );
+	font-weight: var( --font-weight-normal );
+}
+
+.actions {
+	position: absolute;
+	display: flex;
+	inset-inline-end: var( --space-2 );
+	inset-block-start: 50%;
+	translate: 0 -50%;
+	opacity: 0;
+}
+
+.row:is( :hover, :focus-within, :has( [data-popup-open] ) ) .actions {
+	opacity: 1;
+}
+
+.status {
+	display: flex;
+	align-items: center;
+	gap: var( --space-2 );
+	color: var( --muted-foreground );
+}

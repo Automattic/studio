@@ -42,6 +42,8 @@ export interface SiteAgentOptions {
 	client?: AgentClient;
 	// Who the message mentions.
 	mentions?: Mention[];
+	// What others said in the chat since the agent's last reply, which its site doesn't have.
+	missed?: string;
 }
 
 export interface ProviderConfigs {
@@ -118,7 +120,7 @@ export type ConnectMethod = {
 	| { kind: 'redirect' }
 	// Signing in on the provider's site, which redirects back to an address on
 	// this computer where Studio listens.
-	| { kind: 'loopback' }
+	| { kind: 'loopback'; callbackPath?: string }
 	// Approving a code on the provider's site while Studio waits.
 	| { kind: 'device' }
 );
@@ -369,6 +371,8 @@ export interface Provider< Config = unknown, Site extends RemoteSite = RemoteSit
 		defaultModel: AiModelId;
 		// The default when the account has paid AI credits left.
 		paidDefaultModel?: AiModelId;
+		// The model that designs a site, whatever model the chat is on; the chat's without one.
+		designModel?: AiModelId;
 		// Whether the account generates images; without it, the provider doesn't.
 		generatesImages?( config: Config ): boolean;
 		// The provider runs more models than it lists: the account's owner picks which to offer
@@ -406,9 +410,19 @@ export interface AiConnection {
 	) => AssistantMessageEventStream;
 }
 
+// A picture an image request paints from.
+export interface ImageReference {
+	bytes: Uint8Array;
+	mediaType: string;
+}
+
 export interface GenerateImageRequest {
 	prompt: string;
 	aspectRatio?: string;
+	// Pixels, `<width>x<height>`; a provider paints the nearest canvas it renders.
+	size?: string;
+	quality?: 'low' | 'medium' | 'high';
+	references?: ImageReference[];
 }
 
 export interface GenerateImageResult {
@@ -495,25 +509,87 @@ export interface SiteConversationSummary {
 	title?: string;
 	// When its latest message was written.
 	updatedAt?: string;
+	channelId?: string;
 }
+
+export type SiteChannelBotReplies = 'per-message' | 'none' | 'existing-only';
+
+export interface SiteChannelSettings {
+	name: string;
+	visibility: 'members' | 'site';
+	botReplies: SiteChannelBotReplies | null;
+	siteUrl?: string | null;
+}
+
+export interface SiteChannel {
+	id: string;
+	name: string;
+	visibility?: SiteChannelSettings[ 'visibility' ];
+	botReplies?: SiteChannelSettings[ 'botReplies' ];
+	effectiveBotReplies?: SiteChannelBotReplies | null;
+	siteUrl?: SiteChannelSettings[ 'siteUrl' ];
+	parentId?: string | null;
+	mainConversationId: string | null;
+	threads: SiteConversationSummary[];
+}
+
+export interface SiteChannels {
+	channels: SiteChannel[];
+	addedThreads: SiteConversationSummary[];
+}
+
+export interface SiteChannelThread extends SiteConversationSummary {
+	messageCount?: number;
+	joined: boolean;
+}
+
+export interface SiteChannelThreadsPage {
+	threads: SiteChannelThread[];
+	nextOffset: number | null;
+}
+
+export type SiteChannelAction =
+	| 'listChannels'
+	| 'openChannel'
+	| 'createChannel'
+	| 'updateChannel'
+	| 'canDeleteChannel'
+	| 'deleteChannel'
+	| 'startChannelThread'
+	| 'readChannelConversation'
+	| 'listChannelThreads'
+	| 'setThreadJoined';
 
 export interface SiteConversation {
 	id: string;
+	title?: string;
 	updatedAt?: string;
+	channelId?: string;
+	isMain?: boolean;
+	// Older sites omit the reader's identity; null means there is no identified reader.
+	viewer?: string | null;
 	messages: {
 		id: string;
 		role: 'user' | 'assistant';
 		text: string;
-		// The name of the person who wrote it.
+		// The name and WordPress user ID of the person who wrote it.
 		author?: string;
+		authorId?: string;
 		// The id of the agent that wrote it.
 		agent?: string;
+		thread?: SiteConversationSummary & { messageCount: number };
 	}[];
 }
 
 export interface SiteConversationMessage {
 	text: string;
 	mentions: Mention[];
+}
+
+// A bot on its way to a live site: its id and everything it is and knows, as Data Machine exports it.
+export interface MovingBot {
+	id: string;
+	bundle: Record< string, unknown >;
 }
 
 // A temporary site a provider built from a local site.
@@ -647,7 +723,8 @@ interface LiveSiteGrep {
 
 // The files of a live site, as the agent's file tools reach them. Paths are absolute, on the server.
 export interface LiveSiteFiles {
-	// Throws when the file isn't there or can't be read, or with `write`, changed.
+	// Throws when the file isn't there, with the code `ENOENT`, or can't be read, or with `write`,
+	// changed.
 	read( file: string, write?: boolean ): Promise< Uint8Array >;
 	// Makes the file's folder when it's missing.
 	write( file: string, content: string | Uint8Array ): Promise< void >;
@@ -728,6 +805,18 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 			conversationId: string
 		): Promise< SiteConversation >;
 	};
+	// Adds a bot to the site, where it runs from then on, and resolves once it has said hello there.
+	// `send` puts a message in one of the site's conversations and waits for the replies.
+	addBot?(
+		config: Config | undefined,
+		id: Site[ 'id' ],
+		bot: MovingBot,
+		send: (
+			agentId: SiteAgent[ 'id' ],
+			conversationId: string,
+			message: SiteConversationMessage
+		) => Promise< void >
+	): Promise< void >;
 	// The sites the account can sync with. A deleted site stays in the list
 	// while it is connected (`connectedIds`).
 	list(
@@ -759,7 +848,11 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		// The connected site as Studio stored it; a preview update knows only its id.
 		site: Pick< Site, 'id' | 'name' > & Partial< Site >,
 		content: PushContent,
-		options: PushSyncOptions & { preview?: PreviewOptions },
+		options: PushSyncOptions & {
+			preview?: PreviewOptions;
+			// The stored config, renewed if needed, for a push that outlasts its credential.
+			renewConfig?: () => Promise< Config | undefined >;
+		},
 		onStatus: ( status: PushStatus ) => void,
 		signal?: AbortSignal
 	): Promise< void | { launchError: string } >;
@@ -950,14 +1043,8 @@ export interface CreatedSiteInvite {
 
 export type SiteInviteAction = 'invites' | 'createChannel' | 'createInvite' | 'cancelInvite';
 
-// When a bot answers in a conversation, as the site's Agents API stores it. Fields WordPress Studio
-// doesn't show pass through unchanged.
-export interface SiteBotPolicy {
-	respond?: 'always' | 'mention' | 'never';
-	// In plain words, which messages the bot answers when it answers without being mentioned.
-	criteria?: string;
-	[ field: string ]: unknown;
-}
+// Response settings are open-ended: a newer site can send fields or values we don't know yet.
+export type SiteBotPolicy = Record< string, unknown >;
 
 export interface SitePerson {
 	type: 'person';
@@ -966,22 +1053,53 @@ export interface SitePerson {
 	avatar?: string;
 }
 
-export type SiteMember =
+export type SiteMember = {
+	// False when added right there, true when they come from the channel or are there by default.
+	// Older sites don't say.
+	inherited?: boolean;
+} & (
 	| SitePerson
 	| {
 			type: 'bot';
 			id: string;
 			name: string;
 			avatar?: string;
+			/** Whether the reader can chat with this bot. Older sites omit this. */
+			canChat?: boolean;
 			// What applies in the conversation, and the part of it set there. The rest is inherited.
 			policy: SiteBotPolicy;
 			overrides: SiteBotPolicy;
-	  };
+	  }
+);
 
 export interface SiteMembers {
 	members: SiteMember[];
-	// Whether the user can change when the bots answer.
+	// Whether the user can add and remove members, and change when the bots answer.
 	canUpdate: boolean;
 }
 
-export type SiteMemberAction = 'members' | 'updateMember';
+export type SiteMemberAction =
+	| 'members'
+	| 'organizationMembers'
+	| 'updateMember'
+	| 'addMember'
+	| 'removeMember'
+	| 'grantAgentAccess';
+
+export interface SiteApprovalChange {
+	// What the text is, when it isn't a replacement.
+	label?: string;
+	before?: string;
+	after: string;
+}
+
+// Something a bot asks to do, waiting for a decision.
+export interface SiteApproval {
+	id: string;
+	summary: string;
+	changes: SiteApprovalChange[];
+	canApprove: boolean;
+	canDecline: boolean;
+}
+
+export type SiteApprovalAction = 'approvals' | 'resolveApproval';

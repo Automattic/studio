@@ -10,6 +10,8 @@ Every feature that isn't on for everyone yet is an entry in `packages/common/lib
 
 The toggle is saved as `preferences.experimentalFeatures` in `~/.studio/config.json`, so the app and the CLI agree. Without a saved choice, the variable turns the feature on, unless it is empty, `0` or `false`. Set it for the CLI or for the Studio app, whose CLI processes inherit it.
 
+An entry marked `internal` offers its toggle, and its Settings search entry, only to people signed in with an Automattic account, while we test it ourselves. If it is already on for someone else, they still see the toggle, so they can turn it off. This decides what WordPress Studio shows. It isn't access control.
+
 ## Checking a feature
 
 - In Node (the CLI, the Desktop main process, `studio ui`'s server): `isExperimentalFeatureEnabled( id )` from `@studio/common/lib/experimental-features`.

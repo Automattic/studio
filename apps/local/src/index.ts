@@ -26,6 +26,7 @@ import {
 } from '@studio/agent/node/global-instructions';
 import { resolveLocalMediaFile } from '@studio/agent/node/local-media';
 import { APP_CLIENT } from '@studio/agent/core/clients';
+import { runAutomationsWhenDue } from '@studio/agent/node/automations';
 import { createAgentRunManager } from '@studio/agent/node/run-manager';
 import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
@@ -85,6 +86,16 @@ import {
 	siteListItemSchema,
 } from '@studio/common/lib/cli-events';
 import { undoSessionImage } from '@studio/common/sites/gallery-edit';
+import {
+	botChangeSchema,
+	deleteOrganizationBot,
+	moveOrganizationBot,
+	getOrganizationBots,
+	getOrganizationChatMembers,
+	chatMembersInputSchema,
+	saveOrganizationBot,
+	stopOrganizationWhenOff,
+} from '@studio/common/sites/organization-bots';
 import { CliCommandError, createCliRunner, runCliCommand } from '@studio/common/lib/cli-process';
 import {
 	connectAgentApp,
@@ -227,7 +238,7 @@ import {
 	readSiteEmail,
 } from '@studio/common/sites/site-email';
 import { readSiteAgents } from '@studio/common/sites/site-agents';
-import { readActiveThemeSlug, readGlobalStyles } from '@studio/common/sites/site-identity';
+import { siteStyles } from '@studio/common/sites/site-identity';
 import { sshAgentHost } from '@studio/common/lib/ssh-agent-host';
 import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
 import { readSiteSource } from '@studio/common/sites/site-source';
@@ -519,6 +530,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		// Agent-run events on `agent`.
 		emit: ( output ) => sseSend( { channel: output.kind, payload: output.event } ),
 	} );
+	const stopAutomations = runAutomationsWhenDue( runManager, runManager.startAgentRun );
 
 	// Changes made anywhere — the agent, a terminal, the Desktop app — reach the
 	// browser through `_events`, listening on the socket kept for `studio ui`.
@@ -569,8 +581,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	// Origin (same-origin navigations, the served SPA's same-origin fetches, curl,
 	// SSE) pass through; a present-but-disallowed Origin is rejected outright.
 	const allowedOrigins = new Set( [
-		`http://localhost:${ port }`,
-		`http://127.0.0.1:${ port }`,
 		// Vite dev server for `npm run dev:local --workspace=apps/ui`, which proxies
 		// the API but keeps the page's Origin on POSTs.
 		'http://localhost:5400',
@@ -1270,13 +1280,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 404 ).json( { error: `Site ${ req.params.id } not found` } );
 				return;
 			}
-			res.json(
-				await readSiteDesign(
-					site.path,
-					() => readActiveThemeSlug( execute, site ),
-					() => readGlobalStyles( execute, site )
-				)
-			);
+			res.json( await readSiteDesign( site.path, siteStyles( execute, site ) ) );
 		} )
 	);
 
@@ -1293,9 +1297,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 400 ).json( { error: 'Invalid design fixes' } );
 				return;
 			}
-			res.json(
-				await fixSiteDesign( site.path, () => readActiveThemeSlug( execute, site ), fixes.data )
-			);
+			res.json( await fixSiteDesign( site.path, siteStyles( execute, site ), fixes.data ) );
 		} )
 	);
 
@@ -1880,6 +1882,9 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					await options.recordTracksEvent?.( event, props ).catch( () => undefined );
 				},
 			} );
+			if ( parsed.data.experimentalFeatureChange ) {
+				void stopOrganizationWhenOff( execute ).catch( ( error ) => console.error( error ) );
+			}
 			res.status( 204 ).end();
 		} )
 	);
@@ -2882,6 +2887,56 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
+	api.get(
+		'/organization/bots',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( await getOrganizationBots( execute ) );
+		} )
+	);
+
+	api.put(
+		'/organization/bots',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const draft = botChangeSchema.safeParse( req.body );
+			if ( ! draft.success ) {
+				res.status( 400 ).json( { error: 'Invalid bot' } );
+				return;
+			}
+			res.json( await saveOrganizationBot( execute, draft.data ) );
+		} )
+	);
+
+	api.post(
+		'/organization/chat-members',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const input = chatMembersInputSchema.safeParse( req.body );
+			if ( ! input.success ) {
+				res.status( 400 ).json( { error: 'Invalid chat members request' } );
+				return;
+			}
+			res.json( await getOrganizationChatMembers( execute, input.data ) );
+		} )
+	);
+
+	api.delete(
+		'/organization/bots/:id',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( await deleteOrganizationBot( execute, req.params.id ) );
+		} )
+	);
+
+	api.post(
+		'/organization/bots/:id/move',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const move = z.object( { site: z.string().min( 1 ) } ).safeParse( req.body );
+			if ( ! move.success ) {
+				res.status( 400 ).json( { error: 'Invalid site' } );
+				return;
+			}
+			res.json( await moveOrganizationBot( execute, req.params.id, move.data.site ) );
+		} )
+	);
+
 	// --- A site's skills and instruction files ---------------------------------
 	// Bundled next to the CLI entry, as the desktop app finds them.
 	const bundledSkillsPath = path.join( path.dirname( cliBinary ), 'wp-files', 'skills' );
@@ -3198,11 +3253,15 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	const address = server.address();
 	const listeningPort = typeof address === 'object' && address ? address.port : port;
 	const url = `http://localhost:${ listeningPort }`;
+	// With --port 0 the OS chooses the port when the server starts listening.
+	allowedOrigins.add( url );
+	allowedOrigins.add( `http://127.0.0.1:${ listeningPort }` );
 
 	return {
 		url,
 		port: listeningPort,
 		async close() {
+			stopAutomations();
 			cliRunner.killAll();
 			for ( const watch of publishWatches.values() ) {
 				watch.cancelled = true;

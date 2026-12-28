@@ -9,7 +9,7 @@ const TIMEOUT_MS = 10_000;
  */
 export async function queryRunningSite(
 	port: number,
-	action: 'get_global_styles' | 'get_active_theme'
+	action: 'get_global_styles' | 'get_theme_styles'
 ): Promise< unknown > {
 	const response = await fetch( `http://localhost:${ port }/?studio-admin-api`, {
 		method: 'POST',

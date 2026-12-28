@@ -1,7 +1,7 @@
 import EventEmitter from 'node:events';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { afterEach, expect, it, vi } from 'vitest';
-import { readActiveThemeSlug, readGlobalStyles } from './site-identity';
+import { readGlobalStyles, readThemeStyles } from './site-identity';
 import type { ExecuteCliCommand } from '../lib/cli-process';
 import type { AddressInfo } from 'node:net';
 
@@ -80,13 +80,13 @@ it( 'rejects when neither the site nor WP-CLI answers, so the UI can offer a ret
 	);
 } );
 
-it( 'reads the active theme from the running site, or WP-CLI when it is stopped', async () => {
-	const { site } = await startSite( 200, '"running"' );
-	const execute = wpCliPrints( { slug: 'bakery' } );
-	expect( await readActiveThemeSlug( execute, site ) ).toBe( 'running' );
+it( 'reads the theme and its saved styles from the running site, or WP-CLI when it is stopped', async () => {
+	const running = { slug: 'running', saved: { styles: { color: { text: '#222222' } } } };
+	const { site, requests } = await startSite( 200, JSON.stringify( running ) );
+	const stopped = { slug: 'bakery', saved: null };
+	const execute = wpCliPrints( stopped );
+	expect( await readThemeStyles( execute, site ) ).toEqual( running );
+	expect( requests[ 0 ].body ).toBe( 'action=get_theme_styles' );
 	expect( execute ).not.toHaveBeenCalled();
-	expect( await readActiveThemeSlug( execute, stoppedSite ) ).toBe( 'bakery' );
-	expect(
-		await readActiveThemeSlug( wpCli( 'failure', { error: new Error() } ), stoppedSite )
-	).toBeUndefined();
+	expect( await readThemeStyles( execute, stoppedSite ) ).toEqual( stopped );
 } );

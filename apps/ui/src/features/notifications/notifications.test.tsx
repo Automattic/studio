@@ -101,6 +101,7 @@ describe( 'notification details', () => {
 		showToast( { title: 'Import failed', description: 'Full error details.' } );
 		await setup();
 		const notice = await screen.findByRole( 'dialog', { name: 'Import failed' } );
+		Object.assign( notice, { setPointerCapture: () => {} } );
 		const title = screen.getByText( 'Import failed' );
 		const disclosure = screen.getByRole( 'button', { name: 'View notification: Import failed' } );
 
@@ -116,6 +117,7 @@ describe( 'notification details', () => {
 		showToast( { title: 'Import failed', description: 'Full error details.' } );
 		await setup();
 		const notice = await screen.findByRole( 'dialog', { name: 'Import failed' } );
+		Object.assign( notice, { setPointerCapture: () => {} } );
 		const disclosure = screen.getByRole( 'button', { name: 'View notification: Import failed' } );
 
 		fireEvent.pointerDown( screen.getByText( 'Import failed' ), {

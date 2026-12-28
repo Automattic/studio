@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { runCliCommand, type ExecuteCliCommand } from '@studio/common/lib/cli-process';
+import { lockFileAsync, unlockFileAsync } from '@studio/common/lib/lockfile';
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
 import { __ } from '@wordpress/i18n';
@@ -20,6 +21,20 @@ export const organizationChannelChangeSchema = z.discriminatedUnion( 'action', [
 export type OrganizationChannelChange = z.infer< typeof organizationChannelChangeSchema >;
 const result = z.object( { channels, created: channels.element.optional() } );
 export type OrganizationChannelResult = z.infer< typeof result >;
+
+export async function withOrganizationLock< T >(
+	name: string,
+	run: () => Promise< T >
+): Promise< T > {
+	await fs.mkdir( getOrganizationDirectory(), { recursive: true } );
+	const lock = path.join( getOrganizationDirectory(), name );
+	await lockFileAsync( lock, { wait: 5 * 60_000 } );
+	try {
+		return await run();
+	} finally {
+		await unlockFileAsync( lock );
+	}
+}
 
 const getPath = () => path.join( getOrganizationDirectory(), 'channels.json' );
 

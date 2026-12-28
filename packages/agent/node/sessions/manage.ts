@@ -1,5 +1,9 @@
 import { parseRemoteSite } from '@studio/providers';
-import { getOrganizationChannels } from '@studio/common/sites/organization-channels';
+import {
+	getOrganizationChannels,
+	readOrganizationChannels,
+	withOrganizationLock,
+} from '@studio/common/sites/organization-channels';
 import { __ } from '@wordpress/i18n';
 import { arePathsEqual } from '@studio/common/lib/fs-utils';
 import {
@@ -51,14 +55,15 @@ export interface SessionSite {
 
 function hydrateAiSessionSummary(
 	summary: AiSessionSummary,
-	metadata?: SessionMetadata
+	metadata?: SessionMetadata,
+	channelTitle?: string
 ): AiSessionSummary {
 	return hydrateAiSessionSummaryWithPlacement(
 		{
 			...summary,
 			archived: metadata?.archived,
 			skipConfirmations: metadata?.skipConfirmations,
-			title: metadata?.title,
+			title: channelTitle ?? metadata?.title,
 			unread: metadata?.unread,
 		},
 		metadata?.placement
@@ -72,6 +77,9 @@ export async function updateHydratedAiSessionMetadata(
 	{ archived, skipConfirmations, title, unread }: AiSessionMetadata
 ): Promise< AiSessionSummary > {
 	const { summary } = await loadAiSession( rootDirectory, sessionIdOrPrefix );
+	if ( summary.isChannelMain && ( archived !== undefined || title !== undefined ) ) {
+		throw new Error( __( 'Change the channel instead of its main chat.' ) );
+	}
 	const patch = Object.fromEntries(
 		Object.entries( {
 			archived,
@@ -80,7 +88,11 @@ export async function updateHydratedAiSessionMetadata(
 			unread,
 		} ).filter( ( [ , value ] ) => value !== undefined )
 	);
-	return hydrateAiSessionSummary( summary, await updateSessionMetadata( summary.id, patch ) );
+	return hydrateAiSessionSummary(
+		summary,
+		await updateSessionMetadata( summary.id, patch ),
+		await readMainChannelTitle( summary )
+	);
 }
 
 export async function listHydratedAiSessions(
@@ -90,7 +102,24 @@ export async function listHydratedAiSessions(
 		listAiSessions( rootDirectory ),
 		readSessionsMetadata(),
 	] );
-	return sessions.map( ( session ) => hydrateAiSessionSummary( session, metadata[ session.id ] ) );
+	const channels = sessions.some( ( session ) => session.isChannelMain )
+		? await readOrganizationChannels()
+		: [];
+	const titles = new Map( channels.map( ( { id, name } ) => [ id, name ] ) );
+	return sessions.map( ( session ) =>
+		hydrateAiSessionSummary(
+			session,
+			metadata[ session.id ],
+			session.isChannelMain ? titles.get( session.channelId! ) : undefined
+		)
+	);
+}
+
+async function readMainChannelTitle( summary: AiSessionSummary ) {
+	if ( ! summary.isChannelMain ) return;
+	return ( await readOrganizationChannels() ).find(
+		( channel ) => channel.id === summary.channelId
+	)?.name;
 }
 
 export async function loadHydratedAiSession(
@@ -99,7 +128,14 @@ export async function loadHydratedAiSession(
 ): Promise< LoadedAiSession > {
 	const session = await loadAiSession( rootDirectory, sessionIdOrPrefix );
 	const metadata = await readSessionMetadata( session.summary.id );
-	return { ...session, summary: hydrateAiSessionSummary( session.summary, metadata ) };
+	return {
+		...session,
+		summary: hydrateAiSessionSummary(
+			session.summary,
+			metadata,
+			await readMainChannelTitle( session.summary )
+		),
+	};
 }
 
 // Deletes the session's transcript and the metadata kept about it.
@@ -167,18 +203,30 @@ export async function deleteAiSessionsForSite(
  */
 export async function createHydratedAiSession(
 	rootDirectory: string,
-	options: { site?: SessionSite; remoteSite?: RemoteSessionSite; channelId?: string } = {}
+	options: {
+		site?: SessionSite;
+		remoteSite?: RemoteSessionSite;
+		channelId?: string;
+		isChannelMain?: boolean;
+	} = {}
 ): Promise< AiSessionSummary > {
-	const { site, remoteSite, channelId } = options;
+	const { site, remoteSite, channelId, isChannelMain } = options;
 	if ( channelId !== undefined ) {
-		if (
-			site ||
-			remoteSite ||
-			! ( await getOrganizationChannels() ).some( ( row ) => row.id === channelId )
-		) {
-			throw new Error( __( 'That channel is no longer available.' ) );
-		}
-		return hydrateAiSessionSummary( await createAiSession( rootDirectory, { channelId } ) );
+		return withOrganizationLock( 'chat.lock', async () => {
+			const channel = ( await getOrganizationChannels() ).find( ( row ) => row.id === channelId );
+			if ( site || remoteSite || ! channel ) {
+				throw new Error( __( 'That channel is no longer available.' ) );
+			}
+			const main =
+				isChannelMain &&
+				( await listAiSessions( rootDirectory ) ).find(
+					( session ) => session.channelId === channelId && session.isChannelMain
+				);
+			const summary =
+				main || ( await createAiSession( rootDirectory, { channelId, isChannelMain } ) );
+			const metadata = main ? await readSessionMetadata( main.id ) : undefined;
+			return hydrateAiSessionSummary( summary, metadata, isChannelMain ? channel.name : undefined );
+		} );
 	}
 	if ( remoteSite ) {
 		return createRemoteAiSession( rootDirectory, remoteSite );

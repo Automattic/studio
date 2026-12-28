@@ -630,7 +630,8 @@ export interface Connector {
 	createSession(
 		siteId?: string,
 		remoteSite?: RemoteSessionSite,
-		channelId?: string
+		channelId?: string,
+		isChannelMain?: boolean
 	): Promise< AiSessionSummary >;
 	undoGalleryEdit?( sessionId: string, id: string ): Promise< boolean >;
 	branchSession?( sessionId: string, entryId: string ): Promise< AiSessionSummary >;

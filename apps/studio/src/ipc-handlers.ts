@@ -426,7 +426,8 @@ export async function createAiSession(
 	_event: IpcMainInvokeEvent,
 	siteId?: string,
 	remoteSite?: RemoteSessionSite,
-	channelId?: string
+	channelId?: string,
+	isChannelMain?: boolean
 ): Promise< AiSessionSummary > {
 	const sessionsRoot = getSessionsDirectory();
 	const site = siteId ? await readSite( siteId ) : undefined;
@@ -438,6 +439,7 @@ export async function createAiSession(
 		site: site ? { id: site.id, name: site.name, path: site.path } : undefined,
 		remoteSite,
 		channelId,
+		isChannelMain,
 	} );
 
 	// Fires from Main, not the CLI: sessions are created in-process.

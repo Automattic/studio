@@ -911,10 +911,15 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				body: JSON.stringify( patch ),
 			} );
 		},
-		async createSession( siteId, remoteSite, channelId ): Promise< AiSessionSummary > {
+		async createSession(
+			siteId,
+			remoteSite,
+			channelId,
+			isChannelMain
+		): Promise< AiSessionSummary > {
 			return api< AiSessionSummary >( '/sessions', {
 				method: 'POST',
-				body: JSON.stringify( { siteId, remoteSite, channelId } ),
+				body: JSON.stringify( { siteId, remoteSite, channelId, isChannelMain } ),
 			} );
 		},
 		undoGalleryEdit( sessionId, id ) {

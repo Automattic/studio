@@ -2,7 +2,13 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createAiSession, appendStudioEntry } from '@studio/agent/node/sessions/store';
-import { loadHydratedAiSession } from '@studio/agent/node/sessions/manage';
+import {
+	createHydratedAiSession,
+	deleteHydratedAiSession,
+	listHydratedAiSessions,
+	loadHydratedAiSession,
+	updateHydratedAiSessionMetadata,
+} from '@studio/agent/node/sessions/manage';
 import { downloadFile } from '@studio/common/lib/download-file';
 import {
 	getOrganizationDirectory,
@@ -13,6 +19,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Logger } from 'cli/logger';
 import { changeHomeChannel } from './index';
 
+vi.unmock( 'proper-lockfile' );
 vi.mock( '@studio/common/lib/download-file', () => ( { downloadFile: vi.fn() } ) );
 vi.mock( 'cli/lib/daemon-client', () => ( {
 	connectToDaemon: vi.fn(),
@@ -46,7 +53,7 @@ it( 'leaves no listed channel if home setup fails', async () => {
 	expect( await getOrganizationChannels() ).toEqual( [] );
 } );
 
-it( 'archives only the deleted channel’s threads and keeps their messages', async () => {
+it( 'reuses the main chat and archives only the deleted channel’s chats with their messages', async () => {
 	const home = getOrganizationDirectory();
 	await fs.mkdir( home, { recursive: true } );
 	// Existing home with both pinned plugins installed, before the MU plugin update.
@@ -69,15 +76,33 @@ it( 'archives only the deleted channel’s threads and keeps their messages', as
 	);
 	const fetch = vi.fn( async ( _url: string, request: RequestInit ) => {
 		const input = JSON.parse( String( request.body ) );
-		if ( input.do !== 'bots' )
-			expect( input ).toMatchObject( { do: 'channel', action: 'delete', id: '2' } );
+		if ( input.do !== 'bots' ) expect( input ).toMatchObject( { do: 'channel', id: '2' } );
+		const channels = input.action === 'rename' ? [ { id: input.id, name: input.name } ] : [];
 		return Response.json(
-			{ result: input.do === 'bots' ? [] : { channels: [] } },
+			{ result: input.do === 'bots' ? [] : { channels } },
 			{ headers: { 'X-Studio-Organization': '1' } }
 		);
 	} );
 	vi.stubGlobal( 'fetch', fetch );
 	const root = getSessionsDirectory();
+	const openMain = () => createHydratedAiSession( root, { channelId: '2', isChannelMain: true } );
+	const [ main, concurrent ] = await Promise.all( [ openMain(), openMain() ] );
+	expect( concurrent.id ).toBe( main.id );
+	expect( await listHydratedAiSessions( root ) ).toEqual( [ main ] );
+	expect( main ).toMatchObject( { title: 'Planning', isChannelMain: true } );
+	await expect(
+		updateHydratedAiSessionMetadata( root, main.id, { archived: true } )
+	).rejects.toThrow();
+	await expect(
+		updateHydratedAiSessionMetadata( root, main.id, { title: 'Renamed' } )
+	).rejects.toThrow();
+	await expect( deleteHydratedAiSession( root, main.id ) ).rejects.toThrow();
+	await appendStudioEntry( root, main.id, 'studio.user_prompt', {
+		source: 'prompt',
+		text: 'Keep this plan',
+	} );
+	expect( await openMain() ).toMatchObject( { id: main.id, firstPrompt: 'Keep this plan' } );
+
 	const thread = await createAiSession( root, { channelId: '2' } );
 	const other = await createAiSession( root, { channelId: '3' } );
 	await appendStudioEntry( root, thread.id, 'studio.user_prompt', {
@@ -85,10 +110,23 @@ it( 'archives only the deleted channel’s threads and keeps their messages', as
 		text: 'Our plan',
 	} );
 
+	await changeHomeChannel( { action: 'rename', id: '2', name: 'Launch' }, new Logger() );
+	expect( ( await loadHydratedAiSession( root, main.id ) ).summary.title ).toBe( 'Launch' );
 	await changeHomeChannel( { action: 'delete', id: '2' }, new Logger() );
+	expect( fetch ).toHaveBeenCalledWith(
+		expect.anything(),
+		expect.objectContaining( {
+			body: expect.stringContaining( '"action":"delete"' ),
+		} )
+	);
 
 	const reloaded = await loadHydratedAiSession( root, thread.id );
 	expect( reloaded.summary ).toMatchObject( { archived: true, firstPrompt: 'Our plan' } );
+	expect( ( await loadHydratedAiSession( root, main.id ) ).summary ).toMatchObject( {
+		archived: true,
+		title: 'Launch',
+		firstPrompt: 'Keep this plan',
+	} );
 	expect( ( await loadHydratedAiSession( root, other.id ) ).summary.archived ).toBeFalsy();
 	expect( await getOrganizationChannels() ).toEqual( [] );
 } );

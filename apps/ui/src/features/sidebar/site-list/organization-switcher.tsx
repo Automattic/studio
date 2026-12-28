@@ -1,7 +1,7 @@
 import { Menu, SidebarMenuButton, SidebarMenuLabel } from '@studio/ds';
-import { ChevronDownIcon, UsersIcon } from '@studio/ds/icons';
+import { ChevronDownIcon, PlusIcon, UsersIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
-import { useRef, useState, type ComponentProps } from 'react';
+import { useRef, useState, type ComponentProps, type RefObject } from 'react';
 import { useConnector } from '@/data/core';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useOrganizationBots } from '@/data/queries/use-organization-bots';
@@ -13,7 +13,13 @@ import type { SidebarOrganization } from './sidebar-organization';
 import type { SiteDetails } from '@/data/core';
 import type { SiteMember } from '@studio/providers';
 
-export function OrganizationSwitcher( { organization }: { organization: SidebarOrganization } ) {
+export function OrganizationSwitcher( {
+	organization,
+	onNewChannel,
+}: {
+	organization: SidebarOrganization;
+	onNewChannel?: ( trigger: RefObject< HTMLButtonElement | null > ) => void;
+} ) {
 	const { data: user } = useAuthUser();
 	const personalName = user?.displayName || __( 'My organization' );
 	const { organizations, site, select } = organization;
@@ -37,6 +43,12 @@ export function OrganizationSwitcher( { organization }: { organization: SidebarO
 						<UsersIcon data-icon="inline-start" />
 						{ __( 'Members' ) }
 					</Menu.Item>
+					{ onNewChannel && (
+						<Menu.Item onClick={ () => onNewChannel( trigger ) }>
+							<PlusIcon />
+							{ __( 'New channel' ) }
+						</Menu.Item>
+					) }
 					{ organizations.length > 0 && <Menu.Separator /> }
 					{ site && <Menu.Item onClick={ () => select() }>{ personalName }</Menu.Item> }
 					{ organizations

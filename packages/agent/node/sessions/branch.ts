@@ -66,7 +66,13 @@ export async function branchSession( root: string, sessionId: string, entryId: s
 			copied
 				.trim()
 				.split( '\n' )
-				.map( ( line ) => JSON.stringify( relocate( JSON.parse( line ) ) ) )
+				.map( ( line ) => {
+					const entry = JSON.parse( line );
+					if ( isStudioCustomEntryOfType( entry, 'studio.channel_selected' ) ) {
+						delete entry.data?.isChannelMain;
+					}
+					return JSON.stringify( relocate( entry ) );
+				} )
 				.join( '\n' ) + '\n'
 		);
 		const branch = SessionManager.open( file );

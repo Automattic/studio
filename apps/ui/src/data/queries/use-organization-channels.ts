@@ -21,17 +21,17 @@ export function useChangeOrganizationChannel() {
 		const result = await connector.changeOrganizationChannel!( change );
 		await client.cancelQueries( { queryKey: key } );
 		client.setQueryData( key, result.channels );
-		if ( change.action === 'delete' )
+		if ( change.action !== 'create' )
 			await client.invalidateQueries( { queryKey: SESSIONS_QUERY_KEY } );
 		return result;
 	};
 }
 
-export function useNewOrganizationThread() {
+export function useOpenOrganizationChat() {
 	const connector = useConnector();
 	const client = useQueryClient();
-	return async ( channelId: string ) => {
-		const summary = await connector.createSession( undefined, undefined, channelId );
+	return async ( channelId: string, isChannelMain: boolean ) => {
+		const summary = await connector.createSession( undefined, undefined, channelId, isChannelMain );
 		primeSessionQueryData( client, summary );
 		void client.invalidateQueries( { queryKey: SESSIONS_QUERY_KEY } );
 		return summary.id;

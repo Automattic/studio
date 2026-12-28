@@ -7,7 +7,6 @@ import { DEFAULT_PHP_VERSION, DEFAULT_WORDPRESS_VERSION } from '@studio/common/c
 import { type ConfigSite } from '@studio/common/lib/config/schema';
 import { downloadFile } from '@studio/common/lib/download-file';
 import { pathExists, recursiveCopyDirectory } from '@studio/common/lib/fs-utils';
-import { lockFileAsync, unlockFileAsync } from '@studio/common/lib/lockfile';
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { isNetworkError } from '@studio/common/lib/network-utils';
 import { createPassword } from '@studio/common/lib/passwords';
@@ -37,6 +36,7 @@ import {
 	organizationChannelChangeSchema,
 	saveOrganizationChannels,
 	readOrganizationChannels,
+	withOrganizationLock as withLock,
 	type OrganizationChannelChange,
 } from '@studio/common/sites/organization-channels';
 import type { LocalSiteBot } from '@studio/common/sites/site-agents';
@@ -227,18 +227,6 @@ async function readReady(): Promise< z.infer< typeof readySchema > > {
 /** Whether the home is set up, as this version of Studio does it, and has listed its bots. */
 export const isHomeReady = async () =>
 	( await readReady() ).setup === SETUP && ( await isOrganizationListed() );
-
-async function withLock< T >( name: string, run: () => Promise< T > ): Promise< T > {
-	await fs.mkdir( getOrganizationDirectory(), { recursive: true } );
-	const lock = path.join( getOrganizationDirectory(), name );
-	// Another process may be setting it up, which takes about a minute.
-	await lockFileAsync( lock, { wait: 5 * 60_000 } );
-	try {
-		return await run();
-	} finally {
-		await unlockFileAsync( lock );
-	}
-}
 
 const withHomeLock = < T >( run: () => Promise< T > ) => withLock( 'setup.lock', run );
 
@@ -529,16 +517,26 @@ export async function changeHomeChannel(
 	const input = organizationChannelChangeSchema.parse( change );
 	await ensureOrganizationHome( logger );
 	return withLock( 'chat.lock', async () => {
-		const threads =
+		const channel =
+			input.action === 'delete'
+				? ( await readOrganizationChannels() ).find( ( row ) => row.id === input.id )
+				: undefined;
+		const chats =
 			input.action === 'delete'
 				? ( await listAiSessions( getSessionsDirectory() ) ).filter(
 						( session ) => session.channelId === input.id
 				  )
 				: [];
 		const saved = await saveOrganizationChannels( await askHome( { ...input, do: 'channel' } ) );
-		if ( threads.length ) {
+		if ( chats.length ) {
 			await updateConfig( ( { sessions } ) => {
-				for ( const { id } of threads ) sessions[ id ] = { ...sessions[ id ], archived: true };
+				for ( const { id, isChannelMain } of chats ) {
+					sessions[ id ] = {
+						...sessions[ id ],
+						archived: true,
+						...( isChannelMain && channel && { title: channel.name } ),
+					};
+				}
 			} );
 		}
 		return saved;

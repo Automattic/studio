@@ -19,6 +19,7 @@ export function ChannelActions(
 					name: string;
 					rename: ( name: string ) => Promise< void >;
 					remove: () => Promise< void >;
+					newThread: () => Promise< void >;
 					busy: boolean;
 				};
 		  }
@@ -34,11 +35,13 @@ function LocalChannelActions( {
 	name,
 	rename,
 	remove,
+	newThread,
 	busy,
 }: {
 	name: string;
 	rename: ( name: string ) => Promise< void >;
 	remove: () => Promise< void >;
+	newThread: () => Promise< void >;
 	busy: boolean;
 } ) {
 	const trigger = useRef< HTMLButtonElement >( null );
@@ -56,6 +59,17 @@ function LocalChannelActions( {
 					}
 				/>
 				<Menu.Popup align="end">
+					<Menu.Item
+						onClick={ () =>
+							void newThread().catch( ( error ) =>
+								toast.error( __( 'Couldn’t open the thread' ), {
+									description: errorMessage( error ),
+								} )
+							)
+						}
+					>
+						{ __( 'New thread' ) }
+					</Menu.Item>
 					<Menu.Item onClick={ () => setAction( 'rename' ) }>{ __( 'Rename channel' ) }</Menu.Item>
 					<Menu.Item destructive disabled={ busy } onClick={ () => setAction( 'delete' ) }>
 						<TrashIcon />
@@ -65,7 +79,6 @@ function LocalChannelActions( {
 			</Menu.Root>
 			{ action === 'rename' && (
 				<ChannelDialog
-					sites={ [] }
 					local={ { name, save: rename } }
 					returnFocus={ trigger }
 					onClose={ () => setAction( undefined ) }
@@ -76,7 +89,7 @@ function LocalChannelActions( {
 					open
 					title={ sprintf( __( 'Delete %s?' ), name ) }
 					description={ __(
-						'The channel will be deleted. Its threads will move to the archive, where you can still read them.'
+						'The channel’s main chat and threads will move to the archive, where you can still read them.'
 					) }
 					confirmLabel={ __( 'Delete' ) }
 					returnFocus={ trigger }

@@ -2652,9 +2652,10 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			// Bind the new chat to the requested local site (the same way the
 			// desktop does), so "new chat" on a site is placed under it, or to
 			// the remote site it works on directly.
-			const { siteId, remoteSite, channelId } = req.body as {
+			const { siteId, remoteSite, channelId, isChannelMain } = req.body as {
 				siteId?: string;
 				channelId?: string;
+				isChannelMain?: boolean;
 				remoteSite?: RemoteSessionSite;
 			};
 			let site;
@@ -2670,6 +2671,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					site,
 					remoteSite,
 					channelId,
+					isChannelMain: isChannelMain === true,
 				} );
 			} catch ( error ) {
 				res.status( 400 ).json( { error: ( error as Error ).message } );

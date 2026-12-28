@@ -264,8 +264,8 @@ const api: IpcApi = {
 	undoGalleryEdit: ( sessionId, id ) => ipcRendererInvoke( 'undoGalleryEdit', sessionId, id ),
 	branchAiSession: ( sessionId, entryId ) =>
 		ipcRendererInvoke( 'branchAiSession', sessionId, entryId ),
-	createAiSession: ( siteId, remoteSite, channelId ) =>
-		ipcRendererInvoke( 'createAiSession', siteId, remoteSite, channelId ),
+	createAiSession: ( siteId, remoteSite, channelId, isChannelMain ) =>
+		ipcRendererInvoke( 'createAiSession', siteId, remoteSite, channelId, isChannelMain ),
 	updateAiSessionMetadata: ( sessionIdOrPrefix, patch ) =>
 		ipcRendererInvoke( 'updateAiSessionMetadata', sessionIdOrPrefix, patch ),
 	continueAiSession: ( sessionId, prompt, options ) =>

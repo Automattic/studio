@@ -48,13 +48,22 @@ export function ChannelDialog( {
 	onCreated,
 	local,
 }: {
-	site?: SiteDetails;
-	local?: { name?: string; setup?: boolean; save: ( name: string ) => Promise< void > };
-	channel?: SiteChannel;
 	returnFocus: RefObject< HTMLButtonElement | null >;
 	onClose: () => void;
-	onCreated?: ( site: SiteDetails, id: string ) => void;
-} ) {
+} & (
+	| {
+			site: SiteDetails;
+			channel?: SiteChannel;
+			onCreated?: ( site: SiteDetails, id: string ) => void;
+			local?: never;
+	  }
+	| {
+			local: { name?: string; setup?: boolean; save: ( name: string ) => Promise< void > };
+			site?: never;
+			channel?: never;
+			onCreated?: never;
+	  }
+) ) {
 	const { data: liveSites } = useLiveSites();
 	const [ original ] = useState< SiteChannelSettings >( () => ( {
 		name: local?.name ?? channel?.name ?? '',

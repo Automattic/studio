@@ -449,11 +449,17 @@ export function createInMemoryConnector(
 			session.summary = { ...session.summary, ...patch };
 			return session.summary;
 		},
-		createSession: async ( siteId, remoteSite, channelId ) => {
+		createSession: async ( siteId, remoteSite, channelId, isChannelMain ) => {
+			if ( channelId && isChannelMain ) {
+				const existing = state.sessions.find(
+					( { summary } ) => summary.isChannelMain && summary.channelId === channelId
+				);
+				if ( existing ) return existing.summary;
+			}
 			const site = state.sites.find( ( entry ) => entry.id === siteId );
 			const summary = makeSession( {
 				id: `session-${ nextId++ }`,
-				...( channelId && { channelId } ),
+				...( channelId && { channelId, ...( isChannelMain && { isChannelMain } ) } ),
 				ownerSiteId: remoteSite?.id ?? site?.id,
 				ownerSitePath: site?.path,
 				ownerSiteName: remoteSite?.name ?? site?.name,
@@ -477,6 +483,7 @@ export function createInMemoryConnector(
 				...source.summary,
 				id: `session-${ nextId++ }`,
 				skipConfirmations: undefined,
+				isChannelMain: undefined,
 				title: undefined,
 			} );
 			const entries = source.entries.slice(

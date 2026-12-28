@@ -937,7 +937,7 @@ function SessionViewContent( {
 
 	return (
 		<SessionFrame
-			session={ data?.summary }
+			session={ data?.summary?.isChannelMain ? undefined : data?.summary }
 			galleryDock={ dock }
 			scrollRef={ setScrollNode }
 			rootRef={ setFrameNode }
@@ -949,6 +949,11 @@ function SessionViewContent( {
 				) : (
 					<SessionHeader
 						start={ headerStart }
+						context={
+							sessionSummary?.isChannelMain && channelId ? (
+								<span className={ styles.headerSite }>{ sessionSummary.title }</span>
+							) : undefined
+						}
 						siteName={ data?.summary.ownerSiteName }
 						site={ ownerSite }
 						live={ isLiveSiteId( sessionSummary?.ownerSiteId ) }

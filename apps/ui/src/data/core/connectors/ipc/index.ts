@@ -701,8 +701,18 @@ export function createIpcConnector(): Connector {
 			return ( await ipcApi.updateAiSessionMetadata( sessionId, patch ) ) as AiSessionSummary;
 		},
 
-		async createSession( siteId, remoteSite, channelId ): Promise< AiSessionSummary > {
-			return ( await ipcApi.createAiSession( siteId, remoteSite, channelId ) ) as AiSessionSummary;
+		async createSession(
+			siteId,
+			remoteSite,
+			channelId,
+			isChannelMain
+		): Promise< AiSessionSummary > {
+			return ( await ipcApi.createAiSession(
+				siteId,
+				remoteSite,
+				channelId,
+				isChannelMain
+			) ) as AiSessionSummary;
 		},
 
 		getChatQueues: () => ipcApi.listAiSessionQueues(),

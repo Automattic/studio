@@ -81,6 +81,7 @@ export async function summarizeAiSessionEntries(
 	let firstPrompt: string | undefined;
 	let assistantReplyPreview: string | undefined;
 	let channelId: string | undefined;
+	let isChannelMain = false;
 	let selectedSiteName: string | undefined;
 	let selectedRemoteSiteId: string | undefined;
 	let endReason: 'error' | 'stopped' | undefined;
@@ -103,6 +104,7 @@ export async function summarizeAiSessionEntries(
 
 		if ( isStudioCustomEntryOfType( entry, 'studio.channel_selected' ) ) {
 			channelId = entry.data?.channelId;
+			isChannelMain = entry.data?.isChannelMain === true;
 			continue;
 		}
 
@@ -145,6 +147,7 @@ export async function summarizeAiSessionEntries(
 		firstPrompt,
 		assistantReplyPreview,
 		...( channelId && { channelId } ),
+		...( channelId && isChannelMain && { isChannelMain } ),
 		ownerSiteId: undefined,
 		ownerSitePath: undefined,
 		ownerSiteName: undefined,

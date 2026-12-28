@@ -264,6 +264,11 @@ describe( 'sidebar organizations', () => {
 } );
 
 describe( 'Sites workspace', () => {
+	const openSites = async ( user: Awaited< ReturnType< typeof setup > >[ 'user' ] ) => {
+		await user.click( screen.getByRole( 'button', { name: 'Site list options' } ) );
+		await user.click( await screen.findByRole( 'menuitem', { name: 'Manage sites' } ) );
+	};
+
 	it( 'opens from the sidebar, follows the organization, and opens a connected site', async () => {
 		const options = {
 			user: TEST_USER,
@@ -271,7 +276,7 @@ describe( 'Sites workspace', () => {
 			preferences: { multiplayer: true },
 		};
 		const view = await setup( options );
-		await view.user.click( screen.getByRole( 'link', { name: 'Sites' } ) );
+		await openSites( view.user );
 		const sites = within( await screen.findByRole( 'region', { name: 'Sites' } ) );
 		const pair = await sites.findByRole( 'button', {
 			name: 'North site',
@@ -309,7 +314,7 @@ describe( 'Sites workspace', () => {
 		await waitFor( () =>
 			expect( decodeURIComponent( view.history.location.pathname ) ).toBe( '/sites/wpcom:41/new' )
 		);
-		await view.user.click( screen.getByRole( 'link', { name: 'Sites' } ) );
+		await openSites( view.user );
 		await screen.findByRole( 'heading', { name: 'Sites' } );
 		view.unmount();
 		renderApp( { connector: view.connector, path: '/' } );
@@ -327,7 +332,7 @@ describe( 'Sites workspace', () => {
 			],
 			preferences: { multiplayer: true },
 		} );
-		await user.click( screen.getByRole( 'link', { name: 'Sites' } ) );
+		await openSites( user );
 		const sites = within( await screen.findByRole( 'region', { name: 'Sites' } ) );
 		await user.type( await sites.findByRole( 'searchbox', { name: 'Search sites' } ), 'alpha' );
 		expect( sites.getAllByRole( 'listitem' ) ).toHaveLength( 1 );

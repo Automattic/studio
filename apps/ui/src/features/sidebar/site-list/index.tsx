@@ -835,15 +835,6 @@ export function SiteList( {
 						<SidebarMenuLabel>{ __( 'New chat' ) }</SidebarMenuLabel>
 					</SidebarMenuButton>
 				</SidebarMenuItem>
-				<SidebarMenuItem>
-					<SidebarMenuButton
-						render={ <Link to="/workspace/sites" onClick={ () => onSiteOpen?.() } /> }
-						active={ pathname === '/workspace/sites' }
-					>
-						<SiteGlobeIcon />
-						<SidebarMenuLabel>{ __( 'Sites' ) }</SidebarMenuLabel>
-					</SidebarMenuButton>
-				</SidebarMenuItem>
 			</SidebarMenu>
 		</>
 	);
@@ -927,6 +918,14 @@ export function SiteList( {
 						sorts={ sorts }
 						filter={ filter }
 						onFilter={ localMachine && ! siteIds ? updateFilter : undefined }
+						onOpenAll={
+							multiplayer && ! section
+								? () => {
+										onSiteOpen?.();
+										void navigate( { to: '/workspace/sites' } );
+								  }
+								: undefined
+						}
 						onCreate={
 							customSections
 								? () =>

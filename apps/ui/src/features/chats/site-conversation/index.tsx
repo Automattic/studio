@@ -1,8 +1,9 @@
+import { ThreadOrigin } from '../threads/thread-origin';
+import { ReplyContext, cancelThreadReplyOnEscape } from '../threads/reply-context';
 import { getMentions, mentionPattern } from '@studio/agent/protocol/bot-mention';
-import { getMessagePreview } from '@studio/agent/protocol/reply-reference';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
-import { Button, IconButton, ToolbarButton, VisuallyHidden } from '@studio/ds';
-import { ChevronRightIcon, GlobeIcon, MessageSquareTextIcon, XIcon } from '@studio/ds/icons';
+import { Button, ToolbarButton, VisuallyHidden } from '@studio/ds';
+import { ChevronRightIcon, GlobeIcon, MessageSquareTextIcon } from '@studio/ds/icons';
 import { DEFAULT_PROVIDER_ID, getDefaultAiModel, normalizeChannelSiteUrl } from '@studio/providers';
 import { Link, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -73,11 +74,12 @@ import {
 import { ApprovalCard } from './approval-card';
 import { ChannelActions } from './channel-actions';
 import { ChannelThreads } from './channel-threads';
-import { MemberName } from './member-name';
+import { MemberName } from '../member-name';
 import { ThreadActions } from './thread-actions';
-import { replyCountLabel, ThreadDetails } from './thread-details';
+import { replyCountLabel, ThreadDetails } from '../threads/thread-details';
 import { MembersButton, MembersDialog } from './members';
 import styles from './style.module.css';
+import threadStyles from '../threads/style.module.css';
 import type { SiteConversation, SiteDetails } from '@/data/core';
 
 function SiteMembersDialog( {
@@ -157,7 +159,7 @@ function ThreadLink( {
 } ) {
 	return (
 		<Link
-			className={ styles.threadLink }
+			className={ threadStyles.threadLink }
 			data-leading={ leading || undefined }
 			data-joined-above
 			to="/sites/$siteId/conversations/$conversationId"
@@ -754,44 +756,18 @@ export function SiteConversationView( {
 						className={ clsx( sessionStyles.column, sessionStyles.composerColumn ) }
 						onKeyDown={
 							reply
-								? ( event ) => {
-										if (
-											event.key === 'Escape' &&
-											! event.defaultPrevented &&
-											! event.nativeEvent.isComposing
-										) {
-											event.stopPropagation();
-											setReply( undefined );
-										}
-								  }
+								? ( event ) => cancelThreadReplyOnEscape( event, () => setReply( undefined ) )
 								: undefined
 						}
 					>
 						{ reply && multiplayer && (
-							<div className={ styles.replyContext }>
-								<span className={ styles.replyContextText } aria-live="polite">
-									<span className={ styles.threadTitle }>
-										{ sprintf(
-											/* translators: %s: author of the channel message. */
-											__( 'Replying to %s in a thread' ),
-											reply.name
-										) }
-									</span>
-									<span className={ styles.threadPreview } dir="auto">
-										{ getMessagePreview( reply.text ) }
-									</span>
-								</span>
-								<IconButton
-									size="sm"
-									variant="muted-ghost"
-									icon={ <XIcon /> }
-									label={ __( 'Cancel reply' ) }
-									onClick={ () => {
-										setReply( undefined );
-										composer.current?.focus();
-									} }
-								/>
-							</div>
+							<ReplyContext
+								{ ...reply }
+								onCancel={ () => {
+									setReply( undefined );
+									composer.current?.focus();
+								} }
+							/>
 						) }
 						<Composer
 							ref={ composer }
@@ -832,22 +808,19 @@ export function SiteConversationView( {
 					<div className={ conversationStyles.root }>
 						{ origin && (
 							<>
-								<div className={ styles.threadOrigin }>
-									<span className={ styles.name }>
-										<MemberName
-											member={ {
-												type: origin.message.role === 'user' ? 'person' : 'bot',
-												name: messageName( origin.message ),
-												avatar: findAuthor(
-													origin.message.role === 'user' ? 'person' : 'bot',
-													origin.message.role === 'user'
-														? origin.message.authorId
-														: origin.message.agent
-												)?.avatar,
-											} }
-										/>
-									</span>
-									<div className={ styles.originText }>{ origin.message.text }</div>
+								<ThreadOrigin
+									text={ origin.message.text }
+									author={ {
+										type: origin.message.role === 'user' ? 'person' : 'bot',
+										name: messageName( origin.message ),
+										avatar: findAuthor(
+											origin.message.role === 'user' ? 'person' : 'bot',
+											origin.message.role === 'user'
+												? origin.message.authorId
+												: origin.message.agent
+										)?.avatar,
+									} }
+								>
 									{ channel && (
 										<Link
 											to="/sites/$siteId/conversations/$conversationId"
@@ -861,8 +834,8 @@ export function SiteConversationView( {
 											) }
 										</Link>
 									) }
-								</div>
-								<div className={ styles.replyDivider }>
+								</ThreadOrigin>
+								<div className={ threadStyles.replyDivider }>
 									{ replyCountLabel( origin.replyCount ) }
 								</div>
 							</>
@@ -900,7 +873,7 @@ export function SiteConversationView( {
 									data-speaker={ first.role }
 								>
 									{ peer || bot ? (
-										<span className={ clsx( styles.name, styles.speakerName ) }>
+										<span className={ clsx( styles.name, threadStyles.speakerName ) }>
 											<MemberName
 												member={ {
 													type: peer ? 'person' : 'bot',

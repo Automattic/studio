@@ -131,6 +131,7 @@ export const UserTurn = memo( function UserTurn( {
 	peer,
 	compactActions,
 	threadAction,
+	threadRow,
 	reply,
 	onReply,
 	onOpenReply,
@@ -149,6 +150,7 @@ export const UserTurn = memo( function UserTurn( {
 	peer?: boolean;
 	compactActions?: boolean;
 	threadAction?: ComponentProps< typeof MessageActions >[ 'threadAction' ];
+	threadRow?: import('react').ReactNode;
 	reply?: ReplyReference;
 	onReply?: ( entryId: string, text: string, imageId?: string ) => void;
 
@@ -281,6 +283,7 @@ export const UserTurn = memo( function UserTurn( {
 					/>
 				) }
 			</div>
+			{ threadRow }
 			{ checkpointError ? (
 				<p className={ styles.checkpointNote }>
 					{ __( 'No checkpoint was saved for this message.' ) }
@@ -294,6 +297,7 @@ export const AssistantText = memo( function AssistantText( {
 	showActions = true,
 	compactActions,
 	threadAction,
+	threadRow,
 	entryId,
 	onBranch,
 	checkpoint,
@@ -311,6 +315,7 @@ export const AssistantText = memo( function AssistantText( {
 	showActions?: boolean;
 	compactActions?: boolean;
 	threadAction?: ComponentProps< typeof MessageActions >[ 'threadAction' ];
+	threadRow?: import('react').ReactNode;
 	entryId?: string;
 	onReply?: ( entryId: string, text: string ) => void;
 	text: string;
@@ -358,6 +363,7 @@ export const AssistantText = memo( function AssistantText( {
 					}
 				/>
 			) }
+			{ threadRow }
 		</div>
 	);
 } );

@@ -17,7 +17,7 @@ type ActionProps = MessageMenuProps & {
 	text?: string;
 	compact?: boolean;
 	onReply?: () => void;
-	threadAction?: { open: boolean; run: () => void };
+	threadAction?: { open: boolean; inMenu?: boolean; run: () => void };
 };
 
 export function MessageActions( props: ActionProps ) {
@@ -94,7 +94,9 @@ function ActionButtons( {
 		const slots = text ? 1 : 2;
 		inlineCount = actions.length > slots ? slots - 1 : actions.length;
 	}
-	const overflow = actions.slice( inlineCount );
+	const thread = threadAction?.inMenu ? actions[ onReply ? 1 : 0 ] : undefined;
+	const inline = thread ? [ thread ] : actions.slice( 0, inlineCount );
+	const overflow = thread ? actions : actions.slice( inlineCount );
 	return (
 		<div className={ styles.messageActions }>
 			{ text && (
@@ -106,7 +108,7 @@ function ActionButtons( {
 					tooltipLabel={ __( 'Copy' ) }
 				/>
 			) }
-			{ actions.slice( 0, inlineCount ).map( ( action ) => (
+			{ inline.map( ( action ) => (
 				<IconButton key={ action.label } size="sm" variant="muted-ghost" { ...action } />
 			) ) }
 			{ overflow.length > 0 && (

@@ -1,3 +1,6 @@
+import { getFinishedThreadMessage } from '@studio/agent/protocol/sessions/thread';
+import { ReplyContext, cancelThreadReplyOnEscape } from '../threads/reply-context';
+import { LocalThreadOrigin, LocalThreadRow, threadAuthorName } from './local-threads';
 import { gallerySubmission, pendingGalleryEdit } from './conversation/image-gallery/versions';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getMentions } from '@studio/agent/protocol/bot-mention';
@@ -497,6 +500,77 @@ function SessionViewContent( {
 	// in state lets the scroll effects re-run when it appears; a ref can't.
 	const [ scrollNode, setScrollNode ] = useState< HTMLDivElement | null >( null );
 	const composerRef = useRef< ComposerHandle >( null );
+	const canReplyInThread =
+		multiplayer &&
+		! deletedChannel &&
+		connector.capabilities.localMachine &&
+		effectiveEnvironment === 'local' &&
+		sessionSummary?.isChannelMain;
+	const [ threadReply, setThreadReply ] = useState< {
+		sessionId: string;
+		entryId: string;
+		text: string;
+		name: string;
+	} >();
+	const replying =
+		canReplyInThread && threadReply?.sessionId === sessionId ? threadReply : undefined;
+	const selectThreadReply = ( entryId: string ) => {
+		if ( ! data || ! sessionId ) return;
+		const message = getFinishedThreadMessage( data.entries, entryId );
+		if ( ! message ) return;
+		setThreadReply( {
+			sessionId,
+			entryId: message.entryId,
+			text: message.text,
+			name: threadAuthorName( message.author ),
+		} );
+		composerRef.current?.focus();
+	};
+	const cancelThreadReply = () => setThreadReply( undefined );
+	const sendThreadReply = async (
+		prompt: string,
+		options?: Parameters< typeof sendMessage >[ 1 ]
+	) => {
+		if ( ! replying ) return;
+		try {
+			const { sessionId: threadId } = await connector.continueSession( replying.sessionId, prompt, {
+				...options,
+				threadEntryId: replying.entryId,
+			} );
+			setThreadReply( ( current ) => ( current === replying ? undefined : current ) );
+			void queryClient.invalidateQueries( { queryKey: SESSIONS_QUERY_KEY, exact: true } );
+			if ( threadId )
+				void queryClient.invalidateQueries( {
+					queryKey: [ ...SESSIONS_QUERY_KEY, threadId ],
+					refetchType: 'all',
+				} );
+		} catch ( error ) {
+			toast.error( __( 'Couldn’t send the thread reply' ), {
+				description: getErrorMessage( error ),
+			} );
+			throw error;
+		}
+	};
+	const renderThreadRow = ( entryId: string ) => {
+		const thread = sessions?.find(
+			( row ) =>
+				! row.archived &&
+				row.threadOrigin?.sessionId === sessionId &&
+				row.threadOrigin?.entryId === entryId
+		);
+		return (
+			thread && (
+				<LocalThreadRow
+					thread={ thread }
+					findAuthor={ ( type, id ) => {
+						if ( type === 'person' ) return { name: __( 'You' ) };
+						const bot = repliers?.find( ( candidate ) => candidate.id === id );
+						return bot && { name: bot.name, avatar: bot.icon };
+					} }
+				/>
+			)
+		);
+	};
 	const canSendImages =
 		!! siteAgent || modelSupportsImages( aiSettings, sessionProvider, currentModel ) !== false;
 	const { dock, target: gallery } = useGalleryComposer( canSendImages );
@@ -975,7 +1049,24 @@ function SessionViewContent( {
 						</Alert>
 					</div>
 				) : (
-					<div inert={ !! incoming } className={ clsx( styles.column, styles.composerColumn ) }>
+					<div
+						inert={ !! incoming }
+						className={ clsx( styles.column, styles.composerColumn ) }
+						onKeyDown={
+							replying
+								? ( event ) => cancelThreadReplyOnEscape( event, cancelThreadReply )
+								: undefined
+						}
+					>
+						{ replying && (
+							<ReplyContext
+								{ ...replying }
+								onCancel={ () => {
+									cancelThreadReply();
+									composerRef.current?.focus();
+								} }
+							/>
+						) }
 						{ gallery ? createPortal( activity, gallery.node ) : activity }
 						<Composer
 							ref={ composerRef }
@@ -1043,13 +1134,13 @@ function SessionViewContent( {
 									/>
 								) : undefined
 							}
-							busy={ composerBusy }
+							busy={ composerBusy && ! replying }
 							startingChat={ !! firstSend || switchingSiteAgent }
 							followUpBehavior={ preferences?.followUpBehavior }
 							steeringAvailable={ steeringAvailable }
 							isInterrupting={ isInterrupting }
 							model={ currentModel }
-							onSend={ sendWithAutoStart }
+							onSend={ replying ? sendThreadReply : sendWithAutoStart }
 							onOpenReply={ openMessage }
 							onInterrupt={ interrupt }
 							sessionId={ sessionId }
@@ -1150,6 +1241,14 @@ function SessionViewContent( {
 					<PendingTurn { ...firstSend } onOpenChat={ switchSession } />
 				) : data ? (
 					<Conversation
+						origin={
+							multiplayer &&
+							data.summary.threadOrigin && (
+								<LocalThreadOrigin origin={ data.summary.threadOrigin } />
+							)
+						}
+						onThreadReply={ canReplyInThread ? selectThreadReply : undefined }
+						threadRow={ canReplyInThread ? renderThreadRow : undefined }
 						data={ data }
 						siteAgents={ repliers }
 						showAvatars={ multiplayer }

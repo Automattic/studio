@@ -198,7 +198,7 @@ const promptResultSchema = z.object( {
 	dontAskAgain: z.boolean(),
 } );
 
-// State only the Desktop app reads.
+// State only the Desktop app writes.
 const desktopSchema = z.looseObject( {
 	windowBounds: optional( windowBoundsSchema ),
 	siteMentionCursors: optional(

@@ -18,10 +18,12 @@ import {
 	type BotToolAccess,
 	type BotToolChoice,
 } from '@studio/common/sites/bot-tools';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { useId, useState } from 'react';
+import { useSiteAbilities } from '@/data/queries/use-site-agents';
 import { SettingsSelect } from './rows';
 import styles from './style.module.css';
+import type { SiteDetails } from '@/data/core';
 
 type Picked = BotToolAccess | string[];
 
@@ -40,13 +42,13 @@ const getAccessOptions = () => [
 	},
 	{
 		value: 'read' as const,
-		label: __( 'Look only' ),
+		label: __( 'Read-only' ),
 		description: __( 'It can read sites and files, but not change them.' ),
 	},
 	{
 		value: 'chat' as const,
 		label: __( 'Chat only' ),
-		description: __( 'It has its memory, and what your bots share.' ),
+		description: __( 'It has its memory, automations and skills, and what your bots share.' ),
 	},
 	{
 		value: 'custom' as const,
@@ -56,8 +58,8 @@ const getAccessOptions = () => [
 ];
 
 const getGroupLabels = () => ( {
-	own: __( 'Memory and routines' ),
-	read: __( 'Look' ),
+	own: __( 'Memory, automations and skills' ),
+	read: __( 'Read' ),
 	change: __( 'Make changes' ),
 } );
 
@@ -66,7 +68,6 @@ const getChoiceLabels = (): Record< BotToolChoice, string > => ( {
 	readKnowledge: __( 'Read what your bots share' ),
 	saveKnowledge: __( 'Add to what your bots share' ),
 	automations: __( 'Set up automations' ),
-	skills: __( 'Use skills' ),
 	readFiles: __( 'Read and search files' ),
 	readWordPress: __( 'Look up content and settings in WordPress' ),
 	listSites: __( 'See your sites and previews' ),
@@ -107,13 +108,15 @@ function getStartingTools( picked: Picked | undefined, policy: unknown ): string
 		: [];
 }
 
-/** What a bot may use: one of the shortcuts, or each tool by itself. */
-export function useBotToolsField( policy: unknown, disabled: boolean ) {
+/** What a bot may use: one of the shortcuts, or each tool by itself, with those of its sites. */
+export function useBotToolsField( policy: unknown, sites: SiteDetails[], disabled: boolean ) {
 	const id = useId();
 	const [ search, setSearch ] = useState( '' );
 	// Limits this list can't show, such as ones that name what a bot can't use, stay until changed.
 	const [ picked, setPicked ] = useState< Picked | undefined >(
-		() => getBotToolAccess( policy ) ?? listPolicyTools( policy )
+		() =>
+			getBotToolAccess( policy ) ??
+			listPolicyTools( policy )?.filter( ( name ) => name !== 'Skill' )
 	);
 	const [ changed, setChanged ] = useState( false );
 	const pick = ( next: Picked ) => {
@@ -121,6 +124,7 @@ export function useBotToolsField( policy: unknown, disabled: boolean ) {
 		setChanged( true );
 	};
 	const tools = Array.isArray( picked ) ? picked : undefined;
+	const { abilities, isLoading, isError } = useSiteAbilities( sites, !! tools );
 	const has = ( choice: { tools: string[] } ) =>
 		!! tools && choice.tools.every( ( tool ) => tools.includes( tool ) );
 	const toggle = ( names: string[], checked: boolean ) => {
@@ -133,26 +137,50 @@ export function useBotToolsField( policy: unknown, disabled: boolean ) {
 	};
 	const labels = getChoiceLabels();
 	const query = search.trim().toLocaleLowerCase();
-	const matches = ( label: string, names: string[] ) =>
-		[ label, ...names ].some( ( text ) => text.toLocaleLowerCase().includes( query ) );
-	const covered = CHOICES.filter( has ).flatMap( ( choice ) => choice.tools );
+	const matches = ( ...texts: string[] ) =>
+		texts.some( ( text ) => text.toLocaleLowerCase().includes( query ) );
+	const covered = [
+		...CHOICES.filter( has ).flatMap( ( choice ) => choice.tools ),
+		...abilities.map( ( { name } ) => name ),
+	];
 	const groups = [
 		...Object.entries( getGroupLabels() ).map( ( [ group, title ] ) => ( {
 			title,
 			items: CHOICES.filter( ( choice ) => choice.group === group ).map( ( choice ) => ( {
 				...choice,
 				label: labels[ choice.id ],
+				details: '',
 				checked: has( choice ),
 			} ) ),
 		} ) ),
+		...[ ...new Set( abilities.map( ( { category } ) => category ) ) ]
+			.sort()
+			.map( ( category ) => ( {
+				title: sprintf(
+					/* translators: %s: what a site's tools are about, such as "Events". */
+					__( 'On your sites: %s' ),
+					category
+				),
+				items: abilities
+					.filter( ( ability ) => ability.category === category )
+					.map( ( { name, label, description } ) => ( {
+						id: name,
+						label,
+						details: description,
+						tools: [ name ],
+						anything: false,
+						checked: !! tools?.includes( name ),
+					} ) ),
+			} ) ),
 		{
-			// Named elsewhere, such as a site's own tools.
+			// Named elsewhere, or a tool of a site that isn't running.
 			title: __( 'Other tools' ),
 			items: ( tools ?? [] )
 				.filter( ( tool ) => ! covered.includes( tool ) )
 				.map( ( tool ) => ( {
 					id: tool,
 					label: tool,
+					details: '',
 					tools: [ tool ],
 					anything: false,
 					checked: true,
@@ -161,7 +189,7 @@ export function useBotToolsField( policy: unknown, disabled: boolean ) {
 	]
 		.map( ( { title, items } ) => ( {
 			title,
-			items: items.filter( ( item ) => matches( item.label, item.tools ) ),
+			items: items.filter( ( item ) => matches( title, item.label, item.details, ...item.tools ) ),
 		} ) )
 		.filter( ( { items } ) => items.length );
 	const canDoAnything = CHOICES.some( ( choice ) => choice.anything && has( choice ) );
@@ -211,6 +239,9 @@ export function useBotToolsField( policy: unknown, disabled: boolean ) {
 											/>
 											<FieldContent>
 												<FieldLabel htmlFor={ `${ id }-${ item.id }` }>{ item.label }</FieldLabel>
+												{ item.id.includes( '/' ) && item.label !== item.id && (
+													<FieldDescription>{ item.id }</FieldDescription>
+												) }
 											</FieldContent>
 											{ item.anything && <Badge>{ __( 'Full access' ) }</Badge> }
 										</Field>
@@ -219,6 +250,21 @@ export function useBotToolsField( policy: unknown, disabled: boolean ) {
 							) ) }
 							{ ! groups.length && <FieldDescription>{ __( 'No tools match' ) }</FieldDescription> }
 						</div>
+						{ isLoading ? (
+							<FieldDescription role="status">
+								{ __( 'Looking for the tools on your sites…' ) }
+							</FieldDescription>
+						) : isError ? (
+							<FieldDescription role="status">
+								{ __( 'Couldn’t read the tools of every site.' ) }
+							</FieldDescription>
+						) : (
+							sites.some( ( { running } ) => ! running ) && (
+								<FieldDescription>
+									{ __( 'Start a site to see the tools it and its plugins have.' ) }
+								</FieldDescription>
+							)
+						) }
 						{ canDoAnything && (
 							<FieldDescription role="status">
 								{ __(

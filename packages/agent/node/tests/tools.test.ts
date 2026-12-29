@@ -385,7 +385,14 @@ describe( 'Studio AI MCP tools', () => {
 						tag: 'a',
 						classes: [ 'wp-block-button__link', 'wp-element-button' ],
 						boundingBox: { x: 0, y: 0, width: 120, height: 44 },
-						computedStyle: { 'background-color': 'rgb(0, 0, 0)' },
+						computedStyle: {
+							position: 'static',
+							'margin-top': '0px',
+							'padding-top': '12px',
+							'background-color': 'rgb(0, 0, 0)',
+							'border-style': 'none',
+							'border-color': 'rgb(17, 17, 17)',
+						},
 						ancestors: [ 'div.wp-block-button' ],
 					},
 				],
@@ -415,9 +422,10 @@ describe( 'Studio AI MCP tools', () => {
 		expect( parsed.viewport ).toBe( 'desktop' );
 		expect( parsed.viewportWidth ).toBe( 1040 );
 		expect( parsed.selectors[ 0 ].matchCount ).toBe( 1 );
-		expect( parsed.selectors[ 0 ].matches[ 0 ].computedStyle[ 'background-color' ] ).toBe(
-			'rgb(0, 0, 0)'
-		);
+		expect( parsed.selectors[ 0 ].matches[ 0 ].computedStyle ).toEqual( {
+			'padding-top': '12px',
+			'background-color': 'rgb(0, 0, 0)',
+		} );
 		expect( parsed.hover ).toBeUndefined();
 		expect( page.hover ).not.toHaveBeenCalled();
 		expect( page.close ).toHaveBeenCalled();
@@ -1354,6 +1362,39 @@ describe( 'Studio AI MCP tools', () => {
 				{ ...cookies[ 0 ], url: 'https://acme.test/' },
 			] );
 			expect( wpCli ).toHaveBeenCalledTimes( 1 );
+		} );
+
+		it.each( [
+			[ 'the home page of a theme Studio made', {}, {}, true ],
+			[ 'another page', { path: '/pricing/' }, {}, false ],
+			[ 'a mobile capture', { viewport: 'mobile' }, {}, false ],
+			[ 'a call that keeps the thumbnail', { themeScreenshot: false }, {}, false ],
+			[ 'a theme from elsewhere', {}, { 'style.css': 'Theme Name: Acme' }, false ],
+			[ 'a theme with its own thumbnail', {}, { 'screenshot.png': 'png' }, false ],
+		] )( 'decides on the theme thumbnail for %s', async ( _, args, themeFiles, saves ) => {
+			const theme = '/var/www/html/wp-content/themes/acme/';
+			const { live, files, wpCli } = memoryLive( {
+				[ `${ theme }style.css` ]: 'Description: A custom block theme scaffolded by Studio Code.',
+				...Object.fromEntries(
+					Object.entries( themeFiles ).map( ( [ name, text ] ) => [ theme + name, text ] )
+				),
+			} );
+			wpCli.mockImplementation( async ( command?: string[] ) => ( {
+				exitCode: 0,
+				stdout: command?.[ 0 ] === 'option' ? 'acme\n' : '[]',
+				stderr: '',
+			} ) );
+			mockScreenshotBrowser( {
+				...createMockPage( { buffer: Buffer.from( 'jpeg' ), documentHeight: 900 } ),
+				context: () => ( { addCookies: vi.fn() } ),
+			} as never );
+
+			await getTool( 'take_screenshot', live ).rawHandler( {
+				nameOrPath: 'Acme',
+				...args,
+			} as never );
+
+			expect( files[ `${ theme }screenshot.jpg` ] ).toBe( saves ? 'jpeg' : undefined );
 		} );
 
 		it( 'audits its pages for SEO as its administrator', async () => {

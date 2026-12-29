@@ -375,6 +375,7 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		Grep: __( 'Search' ),
 		Ls: __( 'List' ),
 		Skill: __( 'Load skill' ),
+		tool_search: __( 'Look for tools' ),
 		save_skill: __( 'Save skill' ),
 		save_memory: __( 'Save memory' ),
 		read_knowledge: __( 'Look up knowledge' ),

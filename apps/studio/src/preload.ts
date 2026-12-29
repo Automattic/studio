@@ -73,6 +73,7 @@ const api: IpcApi = {
 	getWpVersion: ( id ) => ipcRendererInvoke( 'getWpVersion', id ),
 	getSiteDesign: ( id ) => ipcRendererInvoke( 'getSiteDesign', id ),
 	getSiteAgents: ( id ) => ipcRendererInvoke( 'getSiteAgents', id ),
+	getSiteAbilities: ( id ) => ipcRendererInvoke( 'getSiteAbilities', id ),
 	fixSiteDesignDrift: ( id, fixes ) => ipcRendererInvoke( 'fixSiteDesignDrift', id, fixes ),
 	getSiteEmails: ( id ) => ipcRendererInvoke( 'getSiteEmails', id ),
 	openSiteEmailFolder: ( id ) => ipcRendererInvoke( 'openSiteEmailFolder', id ),
@@ -170,8 +171,8 @@ const api: IpcApi = {
 	saveUploadedFile: ( name, data ) => ipcRendererInvoke( 'saveUploadedFile', name, data ),
 	downloadChatImage: ( url ) => ipcRendererInvoke( 'downloadChatImage', url ),
 	readLocalMediaFile: ( path ) => ipcRendererInvoke( 'readLocalMediaFile', path ),
-	setWebviewAnnotationEnabled: ( id, enabled ) =>
-		ipcRendererInvoke( 'setWebviewAnnotationEnabled', id, enabled ),
+	setWebviewAnnotationEnabled: ( id, enabled, allowImageAttachment ) =>
+		ipcRendererInvoke( 'setWebviewAnnotationEnabled', id, enabled, allowImageAttachment ),
 	openWebviewDevTools: ( webContentsId ) =>
 		ipcRendererInvoke( 'openWebviewDevTools', webContentsId ),
 	setWebviewColorScheme: ( webContentsId, colorScheme ) =>
@@ -238,6 +239,7 @@ const api: IpcApi = {
 	getOrganizationChatMembers: ( input ) => ipcRendererInvoke( 'getOrganizationChatMembers', input ),
 	saveOrganizationBot: ( draft ) => ipcRendererInvoke( 'saveOrganizationBot', draft ),
 	deleteOrganizationBot: ( id ) => ipcRendererInvoke( 'deleteOrganizationBot', id ),
+	requestKnowledge: ( request ) => ipcRendererInvoke( 'requestKnowledge', request ),
 	getOrganizationAutomations: () => ipcRendererInvoke( 'getOrganizationAutomations' ),
 	changeOrganizationAutomation: ( change ) =>
 		ipcRendererInvoke( 'changeOrganizationAutomation', change ),

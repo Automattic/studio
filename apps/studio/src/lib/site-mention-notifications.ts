@@ -8,6 +8,7 @@ import { buildStudioActionLink } from 'src/lib/deeplink/studio-action-link';
 const batch = z.object( {
 	siteId: z.string().min( 1 ),
 	account: z.number().nullable(),
+	chatHidden: z.boolean(),
 	mentions: z
 		.array(
 			z.object( {
@@ -45,7 +46,7 @@ export async function notifySiteMentions(
 	_event: IpcMainInvokeEvent,
 	input: z.input< typeof batch >
 ) {
-	const { siteId, account, mentions } = batch.parse( input );
+	const { siteId, account, chatHidden, mentions } = batch.parse( input );
 	const key = JSON.stringify( [ account, siteId ] );
 	const fresh = await updateConfig( ( { desktop } ) => {
 		const cursors = ( desktop.siteMentionCursors ??= {} );
@@ -68,7 +69,7 @@ export async function notifySiteMentions(
 			: [];
 	} );
 	if ( ! fresh.length || ! Notification.isSupported() ) return;
-	const active = focusedConversation( siteId );
+	const active = chatHidden ? undefined : focusedConversation( siteId );
 	const shown = new Set< string >();
 	for ( const mention of fresh ) {
 		const { conversationId, channel, author, preview, conversationTitle } = mention;

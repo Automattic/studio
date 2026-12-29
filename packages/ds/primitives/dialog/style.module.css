@@ -67,6 +67,7 @@
 		left: 50%;
 		z-index: 0;
 		display: grid;
+		grid-template-columns: minmax( 0, 1fr );
 		gap: var( --space-4 );
 		width: calc( 100% - 2rem );
 		max-width: 384px;
@@ -122,9 +123,20 @@
 	.content[data-layout='compact'] {
 		--dialog-content-inset: calc( var( --dialog-inset ) + var( --dialog-header-offset ) );
 
+		display: flex;
+		flex-direction: column;
 		max-width: 420px;
 		padding-inline: var( --dialog-content-inset );
 		padding-block-end: var( --dialog-content-inset );
+		/* A focused field scrolls clear of the actions. */
+		scroll-padding-block-end: calc(
+			var( --space-4 ) + var( --control-size ) + var( --dialog-content-inset )
+		);
+	}
+
+	/* The dialog scrolls when it's too tall, not its parts. */
+	:is( .content[data-layout='compact'], .content[data-layout='compact'] > form ) > * {
+		flex-shrink: 0;
 	}
 
 	/* Keep the header and close button on their original grid. */
@@ -134,6 +146,19 @@
 
 	.content[data-layout='compact'] .footer {
 		flex-wrap: wrap;
+	}
+
+	/* The actions at the end stay in view while the rest of a tall dialog scrolls. */
+	:is( .content[data-layout='compact'], .content[data-layout='compact'] > form:last-child )
+		> .footer:last-child {
+		position: sticky;
+		inset-block-end: calc( -1 * var( --dialog-content-inset ) );
+		z-index: 1;
+		/* As wide as the dialog, so nothing behind it shows at its edges. */
+		margin: calc( -1 * var( --space-4 ) ) calc( -1 * var( --dialog-content-inset ) )
+			calc( -1 * var( --dialog-content-inset ) );
+		padding: var( --space-4 ) var( --dialog-content-inset ) var( --dialog-content-inset );
+		background: var( --surface );
 	}
 
 	.content[data-layout='illustrated'] {

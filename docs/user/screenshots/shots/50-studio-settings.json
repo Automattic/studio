@@ -105,7 +105,7 @@
 		},
 		{
 			"name": "settings-skills",
-			"description": "Settings → Skills: Skills for all sites, WordPress Studio and Other agents tabs, and Add skill",
+			"description": "Settings → Skills: Skills for all sites, WordPress Studio and Other AI apps tabs, and Add skill",
 			"meta": {
 				"pages": [ "agent-skills-wordpress-studio.md" ],
 				"replaces": [ "2026/04/app-settings-skills.png" ]
@@ -133,7 +133,7 @@
 		},
 		{
 			"name": "settings-mcp",
-			"description": "Settings → Agents (coding agents, and Manual MCP setup with the MCP configuration)",
+			"description": "Settings → AI apps (coding agents, and Manual MCP setup with the MCP configuration)",
 			"meta": { "pages": [ "mcp-on-studio.md" ], "replaces": [ "2026/04/app-settings-mcp.png" ] },
 			"steps": [
 				{
@@ -143,13 +143,13 @@
 							"name": "Settings sections"
 						},
 						"role": "tab",
-						"pattern": "^(MCP|Agents)$"
+						"pattern": "^(MCP|Agents|AI apps)$"
 					}
 				},
 				{
 					"waitFor": {
 						"role": "tabpanel",
-						"pattern": "^(MCP|Agents)$"
+						"pattern": "^(MCP|Agents|AI apps)$"
 					}
 				},
 				{ "waitFor": { "text": "Claude Code", "exact": true } }

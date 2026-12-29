@@ -87,7 +87,11 @@ interface PreviewWindow extends Window {
 		};
 	};
 	ipcApi?: {
-		setWebviewAnnotationEnabled?: ( id: number, enabled: boolean ) => Promise< void >;
+		setWebviewAnnotationEnabled?: (
+			id: number,
+			enabled: boolean,
+			allowImageAttachment: boolean
+		) => Promise< void >;
 		openWebviewDevTools?: ( webContentsId: number ) => Promise< void >;
 		setWebviewColorScheme?: (
 			webContentsId: number,

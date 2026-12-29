@@ -170,6 +170,20 @@ describe( 'a connection whose context window is exact', () => {
 		);
 	} );
 
+	it( 'names the provider that refused the key', async () => {
+		serve( 40_000, () =>
+			Response.json( { error: { message: 'Invalid API Key' } }, { status: 401 } )
+		);
+
+		const end = await runTurn( SessionManager.inMemory( sitesRoot ) );
+
+		expect( requests ).toHaveLength( 1 );
+		expect( getAgentEndFailure( end ) ).toEqual( {
+			message: 'The local server refused the API key. Check the key, and connect again.',
+			refusedBy: 'local-llm',
+		} );
+	} );
+
 	it( 'ends a turn whose compaction fails for another reason with that reason', async () => {
 		// The server refuses the turn as too large for its context, then refuses the key when asked
 		// for the summary that would make it fit.

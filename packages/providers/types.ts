@@ -387,6 +387,13 @@ export interface Provider< Config = unknown, Site extends RemoteSite = RemoteSit
 	account?: ProviderAccount< Config >;
 }
 
+// A turn failed because the provider no longer accepts the account's key or sign-in; the message
+// is for the user.
+export interface RefusedCredentials {
+	message: string;
+	refusedBy: ProviderId;
+}
+
 // Everything the runtime needs to register one model with pi.
 export interface AiConnection {
 	piProvider: string;
@@ -395,8 +402,9 @@ export interface AiConnection {
 	model: Model< Api >;
 	// The upstream alias sent on the wire when it differs from the model id.
 	requestModelId?: string;
-	// Replaces a stream error's message; `undefined` keeps it.
-	rewriteError?: ( message: string ) => string | undefined;
+	// Replaces a stream error's message; `undefined` keeps it. `RefusedCredentials` also has the
+	// chat offer to connect the provider again.
+	rewriteError?: ( message: string ) => string | RefusedCredentials | undefined;
 	// `model.contextWindow` is exactly the context the server runs the model with: the runtime
 	// compacts to fit it and never sends a request it can't hold, and a turn that still can't fit
 	// ends with `overflowMessage`.
@@ -543,8 +551,21 @@ export interface SiteChannels {
 	addedThreads: SiteConversationSummary[];
 }
 
-export interface SiteChannelThread extends SiteConversationSummary {
+export interface SiteThreadSummary extends SiteConversationSummary {
 	messageCount?: number;
+	originMessageId?: string;
+	lastMessage?: {
+		role: 'user' | 'assistant';
+		author?: string;
+		authorId?: string;
+		agent?: string;
+		preview: string;
+		createdAt?: string;
+	} | null;
+	participants?: { type: 'person' | 'bot'; id: string; name?: string }[];
+}
+
+export interface SiteChannelThread extends SiteThreadSummary {
 	joined: boolean;
 }
 
@@ -571,6 +592,7 @@ export type SiteChannelAction =
 	| 'updateChannel'
 	| 'canDeleteChannel'
 	| 'deleteChannel'
+	| 'newChannelThread'
 	| 'startChannelThread'
 	| 'postChannelMessage'
 	| 'readChannelConversation'
@@ -585,19 +607,30 @@ export interface SiteConversation {
 	isMain?: boolean;
 	// Older sites omit the reader's identity; null means there is no identified reader.
 	viewer?: string | null;
+	// The ids of the agents working on an answer now, and of those whose turn comes after.
+	// Older sites omit both.
+	activeAgents?: string[];
+	nextAgents?: string[];
 	// How many messages came before these, when the site has more.
 	earlier?: number;
-	messages: {
-		id: string;
-		role: 'user' | 'assistant';
-		text: string;
-		// The name and WordPress user ID of the person who wrote it.
-		author?: string;
-		authorId?: string;
-		// The id of the agent that wrote it.
-		agent?: string;
-		thread?: SiteConversationSummary & { messageCount: number };
-	}[];
+	origin?: {
+		conversationId: string;
+		message: SiteTranscriptMessage;
+		replyCount: number;
+	};
+	messages: SiteTranscriptMessage[];
+}
+
+interface SiteTranscriptMessage {
+	id: string;
+	role: 'user' | 'assistant';
+	text: string;
+	// The name and WordPress user ID of the person who wrote it.
+	author?: string;
+	authorId?: string;
+	// The id of the agent that wrote it.
+	agent?: string;
+	thread?: SiteThreadSummary & { messageCount: number };
 }
 
 export interface SiteConversationMessage {
@@ -614,7 +647,15 @@ export interface MovingBot {
 	// Everything it is and knows by now, as Data Machine exports it. It keeps learning until it's moved.
 	// Its automations are in the bundle, paused, and the lists have the chats they write in here: of
 	// those to turn on there, and of those to leave paused.
-	export(): Promise< { bundle: Record< string, unknown >; running: string[]; paused: string[] } >;
+	export(): Promise< {
+		bundle: { files?: Record< string, string > } & Record< string, unknown >;
+		running: string[];
+		paused: string[];
+	} >;
+	// Pauses its automations here, before any runs on the site. Fails when they changed since the export.
+	holdAutomations(): Promise< void >;
+	// Turns those on again, once none of them can run on the site.
+	releaseAutomations(): Promise< void >;
 }
 
 // A temporary site a provider built from a local site.
@@ -1103,17 +1144,24 @@ export interface SiteMembers {
 	canUpdate: boolean;
 }
 
+export interface SiteBotAccess {
+	people: { id: string; allBots: boolean }[];
+}
+
 export type SiteMemberAction =
 	| 'members'
 	| 'organizationMembers'
 	| 'updateMember'
 	| 'addMember'
 	| 'removeMember'
-	| 'grantAgentAccess';
+	| 'listAgentUsers'
+	| 'grantAgentAccess'
+	| 'revokeAgentAccess';
 
 export interface SiteApprovalChange {
-	// What the text is, when it isn't a replacement.
+	// What the text is or where it goes, when it doesn't replace any.
 	label?: string;
+	// Empty when the text is added.
 	before?: string;
 	after: string;
 }

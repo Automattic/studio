@@ -68,6 +68,8 @@ import type {
 	BotChange,
 	ListedBot as OrganizationBot,
 } from '@studio/common/sites/organization-bots';
+import type { KnowledgeRequest, KnowledgeResult } from '@studio/common/sites/knowledge';
+import type { ListedSiteAbility } from '@studio/common/sites/site-abilities';
 import type {
 	OrganizationChannel,
 	OrganizationChannelChange,
@@ -369,6 +371,8 @@ export interface Connector {
 	getSiteDesign( siteId: string ): Promise< SiteDesign | null >;
 	// The agents a running local site offers through Agents API.
 	getSiteAgents( siteId: string ): Promise< SiteAgent[] >;
+	// What a running local site can do through the Abilities API, for a bot to be allowed.
+	getSiteAbilities( siteId: string ): Promise< ListedSiteAbility[] >;
 	// Settles drifts between DESIGN.md and theme.json and resolves the result.
 	fixSiteDesignDrift( siteId: string, fixes: DesignFix[] ): Promise< SiteDesign | null >;
 
@@ -529,6 +533,8 @@ export interface Connector {
 	notifySiteMentions?( batch: {
 		siteId: string;
 		account: number | null;
+		// The preview covers the open conversation, so its mentions alert too.
+		chatHidden: boolean;
 		mentions: ( SiteMention & { unseen: boolean } )[];
 	} ): Promise< void >;
 	onOpenSiteConversation?(
@@ -649,13 +655,14 @@ export interface Connector {
 		prompt: string,
 		options?: {
 			turnId?: string;
+			threadEntryId?: string;
 			reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
 			displayMessage?: string;
 			images?: StudioChatImage[];
 			files?: StudioChatFileAttachment[];
 			visualAnnotations?: StudioVisualAnnotationSummary[];
 		}
-	): Promise< { runId: string } >;
+	): Promise< { runId: string; sessionId?: string } >;
 	getActiveAgentRuns(): Promise< ActiveAgentRun[] >;
 	// Persist a UI-driven model override for the session. The CLI picks this up
 	// on the next turn; the change survives reloads because it's written to the
@@ -850,6 +857,8 @@ export interface Connector {
 	// Adds a bot, or changes the one with the draft's id. Both writes return the bots there are then.
 	saveOrganizationBot( draft: BotChange ): Promise< OrganizationBot[] >;
 	deleteOrganizationBot( id: string ): Promise< OrganizationBot[] >;
+	// The Knowledge pages that the bots on this computer share.
+	requestKnowledge( request: KnowledgeRequest ): Promise< KnowledgeResult >;
 	// What the bots do on a schedule. A change returns the automations there are then.
 	getOrganizationAutomations(): Promise< Automation[] >;
 	changeOrganizationAutomation( change: AutomationChange ): Promise< Automation[] >;

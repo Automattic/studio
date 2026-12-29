@@ -16,7 +16,7 @@ const baseline = createStoredMap< { at: string; ids: string[] } >(
 	'studio-ui-site-mentions-baseline:'
 );
 
-export function useSiteMentions( sites: SiteDetails[] ) {
+export function useSiteMentions( sites: SiteDetails[], chatHidden: boolean ) {
 	const connector = useConnector();
 	const account = useAuthUser().data?.id ?? null;
 	const [ , refresh ] = useReducer( ( revision: number ) => revision + 1, 0 );
@@ -63,6 +63,7 @@ export function useSiteMentions( sites: SiteDetails[] ) {
 					.notifySiteMentions?.( {
 						siteId: site.id,
 						account,
+						chatHidden,
 						mentions: mentions.map( ( mention ) => ( {
 							...mention,
 							unseen: unseen( site.id, mention ),

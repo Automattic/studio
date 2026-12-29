@@ -33,15 +33,19 @@ import styles from './style.module.css';
 import type { AiSessionSummary } from '@/data/core';
 import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
-export function RetryLoadingChats() {
-	const { refetch } = useSessions();
+export function RetryLoading( { label, onRetry }: { label: string; onRetry: () => void } ) {
 	return (
 		<SidebarMenuItem>
-			<SidebarMenuButton onClick={ () => void refetch() }>
-				<SidebarMenuLabel>{ __( 'Retry loading chats' ) }</SidebarMenuLabel>
+			<SidebarMenuButton onClick={ onRetry }>
+				<SidebarMenuLabel>{ label }</SidebarMenuLabel>
 			</SidebarMenuButton>
 		</SidebarMenuItem>
 	);
+}
+
+export function RetryLoadingChats() {
+	const { refetch } = useSessions();
+	return <RetryLoading label={ __( 'Retry loading chats' ) } onRetry={ () => void refetch() } />;
 }
 
 export function ChatRow( {

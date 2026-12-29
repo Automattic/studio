@@ -6,7 +6,7 @@ user-invokable: true
 
 # Build a Site
 
-Follow these steps in order, to the end: the build isn't finished until your closing message lists the next steps (step 8). Run every step even when the prompt already answers the discovery questions: skip the questions, but still produce the Site Spec.
+Follow these steps in order, to the end: the build isn't finished until your closing message lists the next steps (step 7). Run every step even when the prompt already answers the discovery questions: skip the questions, but still produce the Site Spec.
 
 ## 1. Pick or create the site
 
@@ -78,11 +78,7 @@ Address any block issues reported by the file or post tools, then create or upda
 
 You MUST load the `visual-polish` skill and follow its instructions. The design must match your original expectations. Do not inspect the design or take a screenshot before loading the skill.
 
-## 7. Set the theme screenshot
-
-When the active theme was scaffolded by Studio Code, pass its directory as `themeScreenshot` on every desktop take_screenshot of the home page: the last capture becomes the theme's thumbnail in Appearance → Themes.
-
-## 8. Close with next steps
+## 7. Close with next steps
 
 End your closing message with a short **Next steps** list. Put first whatever the site still needs from the user, such as content to confirm or pages left to build, then offer what they can ask for now:
 

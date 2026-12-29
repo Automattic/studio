@@ -1,7 +1,8 @@
-import { Menu, SidebarIconButton, ToolbarButton } from '@studio/ds';
+import { Menu, SidebarIconButton, Spinner, ToolbarButton } from '@studio/ds';
 import { EllipsisVerticalIcon, TrashIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState } from 'react';
+import { useSessionsBusy } from '@/data/agent-runs/use-agent-run';
 import { errorMessage, toast } from '@/data/app-messages';
 import { useCheckChannelAccess, useRemoveChannel } from '@/data/queries/use-site-conversations';
 import { ConfirmDialog } from '@/features/dialogs';
@@ -20,7 +21,7 @@ export function ChannelActions(
 					rename: ( name: string ) => Promise< void >;
 					remove: () => Promise< void >;
 					newThread: () => Promise< void >;
-					busy: boolean;
+					sessionIds: string[];
 				};
 		  }
 ) {
@@ -36,14 +37,15 @@ function LocalChannelActions( {
 	rename,
 	remove,
 	newThread,
-	busy,
+	sessionIds,
 }: {
 	name: string;
 	rename: ( name: string ) => Promise< void >;
 	remove: () => Promise< void >;
 	newThread: () => Promise< void >;
-	busy: boolean;
+	sessionIds: string[];
 } ) {
+	const busy = useSessionsBusy( sessionIds );
 	const trigger = useRef< HTMLButtonElement >( null );
 	const [ action, setAction ] = useState< 'rename' | 'delete' >();
 	return (
@@ -89,7 +91,7 @@ function LocalChannelActions( {
 					open
 					title={ sprintf( __( 'Delete %s?' ), name ) }
 					description={ __(
-						'The channel’s main chat and threads will move to the archive, where you can still read them.'
+						'The channel’s main chat and threads will move to the archive, where you can still read them. Its automations will be deleted.'
 					) }
 					confirmLabel={ __( 'Delete' ) }
 					returnFocus={ trigger }
@@ -124,6 +126,7 @@ function LiveChannelActions( {
 	const [ leaving, setLeaving ] = useState< string >();
 	const {
 		access,
+		checking,
 		menu,
 		trigger: triggerProps,
 	} = useLazyActionsMenu( () => check( site, channel ) );
@@ -175,7 +178,14 @@ function LiveChannelActions( {
 					) }
 					{ ! access?.canUpdate && ! viewer && (
 						<Menu.Item disabled>
-							{ access ? __( 'No channel actions available' ) : __( 'Couldn’t check access' ) }
+							{ checking && <Spinner /> }
+							<span role="status">
+								{ checking
+									? __( 'Checking access…' )
+									: access
+									? __( 'No channel actions available' )
+									: __( 'Couldn’t check access' ) }
+							</span>
 						</Menu.Item>
 					) }
 				</Menu.Popup>

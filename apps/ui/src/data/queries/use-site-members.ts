@@ -2,7 +2,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useConnector } from '@/data/core';
 import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 import type { SiteDetails } from '@/data/core';
-import type { SiteBotPolicy, SiteMember, SiteMemberAction, SiteMembers } from '@studio/providers';
+import type {
+	SiteBotAccess,
+	SiteBotPolicy,
+	SiteMember,
+	SiteMemberAction,
+	SiteMembers,
+} from '@studio/providers';
 
 const membersKey = ( siteId: string | undefined, conversation: string, channel?: string ) => [
 	...SITE_CONVERSATIONS_QUERY_KEY,
@@ -68,6 +74,32 @@ export function useSiteOrganizationMembers( site: SiteDetails ) {
 		retry: false,
 		meta: { persist: false },
 	} );
+}
+
+export function useSiteBotAccess( site: SiteDetails, agent: string ) {
+	const run = useSiteMemberAction( site );
+	const client = useQueryClient();
+	const prefix = [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id ];
+	const queryKey = [ ...prefix, 'botAccess', agent ];
+	const access = useQuery( {
+		queryKey,
+		queryFn: async () => ( await run( 'listAgentUsers', { agent } ) ) as SiteBotAccess,
+		gcTime: 0,
+		refetchOnWindowFocus: false,
+		retry: false,
+		meta: { persist: false },
+	} );
+	const refresh = () =>
+		Promise.all( [
+			client.invalidateQueries( { queryKey } ),
+			client.invalidateQueries( { queryKey: [ ...prefix, 'members' ] } ),
+		] );
+	const grant = ( user_id: string ) => run( 'grantAgentAccess', { agent, user_id } );
+	const revoke = async ( user_id: string ) => {
+		await run( 'revokeAgentAccess', { agent, user_id } );
+		await refresh();
+	};
+	return { access, grant, revoke, refresh };
 }
 
 /**

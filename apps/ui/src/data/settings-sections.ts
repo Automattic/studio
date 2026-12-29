@@ -45,10 +45,10 @@ const STUDIO_SECTIONS = [
 	'hosting',
 	'usage',
 	'bots',
-	'mcp',
 	'sharing',
 	'skills',
 	'instructions',
+	'mcp',
 	'keyboard',
 ] as const;
 const SITE_SECTIONS = [
@@ -63,9 +63,24 @@ export type SettingsSectionId =
 	| ( typeof STUDIO_SECTIONS )[ number ]
 	| 'ai'
 	| ( typeof SITE_SECTIONS )[ number ];
+// What every bot shares shows inside Bots, where there are bots.
+const BOTS_SECTIONS: SettingsSectionId[] = [ 'bots', 'skills', 'instructions' ];
+
+/** The section whose entry in the list leads to this one. */
+export const getListedSection = (
+	id: SettingsSectionId,
+	{ bots }: SectionCapabilities
+): SettingsSectionId => ( bots && BOTS_SECTIONS.includes( id ) ? 'bots' : id );
+
 export type SettingsScope = 'studio' | 'site';
 
 export const AVAILABLE_MODEL_PROVIDERS = 'available-model-providers';
+
+// The setting of a model provider's connection: the ones people sign in to with a plan have a row
+// of their own.
+export function getProviderSettingId( provider: ProviderId, method?: string ) {
+	return `${ method === 'chatgpt' || method === 'grok' ? method : provider }-provider`;
+}
 
 export function getAppSettingLabels() {
 	return {
@@ -498,46 +513,6 @@ function getStudioSections(
 			],
 		},
 		{
-			id: 'mcp',
-			label: __( 'Agents' ),
-			icon: SparklesIcon,
-			settings: [
-				{
-					...setting(
-						'section',
-						__( 'Use WordPress Studio with your agents' ),
-						__(
-							'Use your preferred AI agent to create sites, make changes, and check your work. Install the WordPress Studio plugin to give it access to your local sites.'
-						),
-						'external-ai-apps'
-					),
-					aliases: [
-						'MCP',
-						__( 'Agent apps' ),
-						__( 'AI apps' ),
-						__( 'External AI apps' ),
-						__( 'Plugins' ),
-					],
-				},
-				...AGENT_APP_IDS.map( ( id ) => ( {
-					...setting(
-						'navigate',
-						AGENT_APP_NAMES[ id ],
-						getAgentAppDescription( id ),
-						`agent-app-${ id }`
-					),
-					appIcon: id,
-					aliases: id === 'codex' ? [ 'Codex' ] : undefined,
-				} ) ),
-				setting(
-					'navigate',
-					__( 'Manual MCP setup' ),
-					__( 'Install the WordPress Studio CLI and configure MCP for another app.' ),
-					'mcp-server'
-				),
-			],
-		},
-		{
 			id: 'hosting',
 			label: __( 'Hosting' ),
 			aliases: [ __( 'Hosting providers' ), __( 'Hosts' ) ],
@@ -633,6 +608,46 @@ function getStudioSections(
 					),
 					aliases: [ __( 'Agent instructions' ) ],
 				},
+			],
+		},
+		{
+			id: 'mcp',
+			label: __( 'AI apps' ),
+			icon: SparklesIcon,
+			settings: [
+				{
+					...setting(
+						'section',
+						__( 'Use WordPress Studio from your AI apps' ),
+						__(
+							'Use your preferred AI app to create sites, make changes, and check your work. Install the WordPress Studio plugin to give it access to your local sites.'
+						),
+						'external-ai-apps'
+					),
+					aliases: [
+						'MCP',
+						__( 'Agent apps' ),
+						__( 'Agents' ),
+						__( 'External AI apps' ),
+						__( 'Plugins' ),
+					],
+				},
+				...AGENT_APP_IDS.map( ( id ) => ( {
+					...setting(
+						'navigate',
+						AGENT_APP_NAMES[ id ],
+						getAgentAppDescription( id ),
+						`agent-app-${ id }`
+					),
+					appIcon: id,
+					aliases: id === 'codex' ? [ 'Codex' ] : undefined,
+				} ) ),
+				setting(
+					'navigate',
+					__( 'Manual MCP setup' ),
+					__( 'Install the WordPress Studio CLI and configure MCP for another app.' ),
+					'mcp-server'
+				),
 			],
 		},
 		{

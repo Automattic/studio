@@ -1,11 +1,14 @@
 import { STUDIO_BOT } from '@studio/common/sites/bots';
+import { RemoteSiteError } from '@studio/providers';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { getVisibleToasts } from '@/data/app-messages';
+import { useSiteMembers } from '@/data/queries/use-site-members';
 import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
 import { BotsPanel } from './bots-panel';
+import { SkillsPanel } from './skills-panel';
 import type { Automation, AutomationChange, OrganizationBot, SyncSite } from '@/data/core';
 
 const type = ( label: string, value: string ) =>
@@ -21,6 +24,114 @@ const LIVE_SITE = {
 	hostingFeatures: true,
 };
 
+it( 'saves shared picks and a private skill from the bot dialog', async () => {
+	const saveOrganizationBot = vi.fn( async () => [ STUDIO_BOT ] );
+	const connector = createFakeConnector(
+		{ user: TEST_USER },
+		{
+			getOrganizationBots: async () => [
+				STUDIO_BOT,
+				{ id: 'ledger', name: 'Ledger', sharedSkills: [ 'retired-skill' ] },
+			],
+			saveOrganizationBot,
+		}
+	);
+	renderWithProviders( <BotsPanel />, { connector } );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
+	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Edit' } ) );
+	expect( screen.queryByRole( 'searchbox', { name: 'Search skills' } ) ).not.toBeInTheDocument();
+	click( 'Skills 1 skill' );
+	expect( await screen.findByText( 'Unavailable' ) ).toBeVisible();
+	type( 'Search skills', 'annotate' );
+	fireEvent.click( screen.getByRole( 'checkbox', { name: 'annotate' } ) );
+	click( 'Add skill' );
+	type( 'Skill name', 'Check invoices' );
+	type( 'Description', 'Check for unpaid invoices.' );
+	type( 'Instructions', 'Read the ledger.' );
+	click( 'Add skill' );
+	click( 'Done' );
+	expect( screen.getByRole( 'button', { name: 'Skills 3 skills' } ) ).toHaveFocus();
+	click( 'Save' );
+	await waitFor( () =>
+		expect( saveOrganizationBot ).toHaveBeenCalledWith(
+			expect.objectContaining( {
+				id: 'ledger',
+				sharedSkills: [ 'retired-skill', 'annotate' ],
+				ownSkillChanges: {
+					save: [
+						{
+							name: 'check-invoices',
+							description: 'Check for unpaid invoices.',
+							instructions: 'Read the ledger.',
+						},
+					],
+					remove: [],
+				},
+			} )
+		)
+	);
+} );
+
+it( 'shows who uses each skill, and leaves WordPress Studio every skill until some are picked', async () => {
+	let bots: OrganizationBot[] = [
+		STUDIO_BOT,
+		{ id: 'writer', name: 'Writer', sharedSkills: [ 'newsletter' ] },
+	];
+	const saveOrganizationBot = vi.fn(
+		async ( change ) =>
+			( bots = bots.map( ( bot ) => ( bot.id === change.id ? { ...bot, ...change } : bot ) ) )
+	);
+	const skill = ( id: string, enabled = true ) => ( {
+		id,
+		displayName: id,
+		description: `Use ${ id }.`,
+		enabled,
+		source: 'studio' as const,
+		directory: `/skills/${ id }`,
+	} );
+	const connector = createFakeConnector(
+		{ user: TEST_USER },
+		{
+			getOrganizationBots: async () => bots,
+			saveOrganizationBot,
+			getGlobalSkills: async () => [
+				skill( 'newsletter' ),
+				skill( 'proofread' ),
+				skill( 'old', false ),
+			],
+		}
+	);
+	connector.capabilities.globalSkills = true;
+	renderWithProviders(
+		<>
+			<BotsPanel />
+			<SkillsPanel forBots />
+		</>,
+		{ connector }
+	);
+	expect( await screen.findByText( 'Used by WordPress Studio, Writer' ) ).toBeVisible();
+	expect( screen.getByText( 'Used by WordPress Studio' ) ).toBeVisible();
+	expect( screen.getByRole( 'button', { name: 'Turn on old' } ) ).toBeVisible();
+	expect( screen.queryByRole( 'switch' ) ).not.toBeInTheDocument();
+
+	const edit = async () => {
+		fireEvent.click( screen.getByRole( 'button', { name: 'Actions for WordPress Studio' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Edit' } ) );
+	};
+	await edit();
+	click( 'Save' );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	expect( saveOrganizationBot.mock.lastCall?.[ 0 ].sharedSkills ).toBeUndefined();
+
+	await edit();
+	click( 'Skills All' );
+	fireEvent.click( await screen.findByRole( 'checkbox', { name: 'proofread' } ) );
+	click( 'Done' );
+	click( 'Save' );
+	expect( await screen.findByText( 'Not used by any bot' ) ).toBeVisible();
+	expect( saveOrganizationBot.mock.lastCall?.[ 0 ].sharedSkills ).toEqual( [ 'newsletter' ] );
+} );
+
 it( 'adds, changes and deletes a bot', async () => {
 	let bots: OrganizationBot[] = [ { ...STUDIO_BOT, answers: 'always' } ];
 	const picture = 'data:image/png;base64,aWNvbg==';
@@ -28,10 +139,21 @@ it( 'adds, changes and deletes a bot', async () => {
 	const connector = createFakeConnector(
 		{
 			user: TEST_USER,
-			sites: [ makeSite( { id: 'shop', name: 'Shop' } ), makeSite( { id: 'blog', name: 'Blog' } ) ],
+			sites: [
+				makeSite( { id: 'shop', name: 'Shop', running: true } ),
+				makeSite( { id: 'blog', name: 'Blog' } ),
+			],
 		},
 		{
 			getOrganizationBots: async () => bots,
+			getSiteAbilities: async () => [
+				{
+					name: 'shop/refund-order',
+					label: 'Refund an order',
+					description: 'Gives the money back.',
+					category: 'Orders',
+				},
+			],
 			saveOrganizationBot: async ( change ) => {
 				if ( 'answers' in change ) {
 					return ( bots = bots.map( ( bot ) =>
@@ -136,7 +258,7 @@ it( 'adds, changes and deletes a bot', async () => {
 	);
 	await userEvent.click( screen.getByRole( 'checkbox', { name: 'Shop' } ) );
 	await userEvent.click( screen.getByRole( 'combobox', { name: 'Tools' } ) );
-	await userEvent.click( await screen.findByRole( 'option', { name: 'Look only' } ) );
+	await userEvent.click( await screen.findByRole( 'option', { name: 'Read-only' } ) );
 	await userEvent.click( screen.getByRole( 'combobox', { name: 'Model' } ) );
 	await userEvent.click( await screen.findByRole( 'option', { name: 'Fast' } ) );
 	click( 'Save' );
@@ -150,7 +272,7 @@ it( 'adds, changes and deletes a bot', async () => {
 		toolPolicy: readPolicy,
 	} );
 	await choose( 'Edit' );
-	expect( screen.getByRole( 'combobox', { name: 'Tools' } ) ).toHaveTextContent( 'Look only' );
+	expect( screen.getByRole( 'combobox', { name: 'Tools' } ) ).toHaveTextContent( 'Read-only' );
 
 	// Picking starts from what the bot has now, and a save changes only what was touched.
 	await userEvent.click( screen.getByRole( 'combobox', { name: 'Tools' } ) );
@@ -161,13 +283,18 @@ it( 'adds, changes and deletes a bot', async () => {
 	await userEvent.click( commands );
 	expect( screen.getByText( /can do anything on this computer/ ) ).toBeVisible();
 	await userEvent.click( commands );
-	await userEvent.type( screen.getByRole( 'searchbox', { name: 'Search tools' } ), 'files' );
+	const search = screen.getByRole( 'searchbox', { name: 'Search tools' } );
+	await userEvent.type( search, 'money' );
+	await userEvent.click( await screen.findByRole( 'checkbox', { name: /Refund an order/ } ) );
+	await userEvent.clear( search );
+	await userEvent.type( search, 'files' );
 	expect( screen.queryByRole( 'checkbox', { name: 'Look at pages' } ) ).not.toBeInTheDocument();
 	await userEvent.click( screen.getByRole( 'checkbox', { name: 'Read and search files' } ) );
 	click( 'Save' );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	const { tools: picked } = bots[ 1 ].toolPolicy as { tools: string[] };
 	expect( picked ).toContain( 'need_for_speed' );
+	expect( picked ).toContain( 'shop/refund-order' );
 	expect( picked ).not.toContain( 'Read' );
 	expect( picked ).not.toContain( 'Bash' );
 	await choose( 'Edit' );
@@ -280,6 +407,147 @@ it( 'lists the bots that live on each live site', async () => {
 	expect( screen.getAllByText( 'Franklin Works' ) ).toHaveLength( 2 );
 } );
 
+function liveBotAccessFixture( refuseRemoval = false ) {
+	const avatar = 'https://franklin.example.com/dana.png';
+	let people = [
+		{ id: '1', allBots: false },
+		{ id: '2', allBots: true },
+		{ id: '9', allBots: false },
+	];
+	const runSitesAction = vi.fn( async ( _provider, action, input ) => {
+		switch ( action ) {
+			case 'members':
+				return { members: [], canUpdate: false };
+			case 'listAgentUsers':
+				return { people };
+			case 'organizationMembers':
+				return {
+					canUpdate: false,
+					members: [
+						{ id: '1', type: 'person', name: 'Dana', avatar },
+						{ id: '2', type: 'person', name: 'Lee' },
+						{ id: '3', type: 'person', name: 'Riley' },
+						{ id: '4', type: 'person', name: 'Jules' },
+						{ id: 'bot', type: 'bot', name: 'Not a person' },
+					],
+				};
+			case 'grantAgentAccess':
+				people = [ ...people, { id: input.user_id, allBots: false } ];
+				return { success: true };
+			case 'revokeAgentAccess':
+				if ( refuseRemoval )
+					throw new RemoteSiteError( 'You can’t remove the bot’s last admin.', 'site_members' );
+				people = people.filter( ( { id } ) => id !== input.user_id );
+				return { success: true };
+		}
+	} );
+	const connector = createFakeConnector(
+		{ user: TEST_USER, preferences: { multiplayer: true } },
+		{
+			listAccountSites: async ( provider ) =>
+				provider === 'wpcom'
+					? ( [ { ...LIVE_SITE, agents: [ { id: 'ledger', name: 'Ledger' } ] } ] as SyncSite[] )
+					: [],
+			listConversationAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
+			runSitesAction,
+		}
+	);
+	return { connector, runSitesAction, avatar };
+}
+
+async function showBotAccess() {
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
+	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Who can chat' } ) );
+	return within( await screen.findByRole( 'dialog', { name: 'Who can chat with Ledger' } ) );
+}
+
+it( 'reads live-bot access on open and refreshes it after adding and removing people', async () => {
+	const { connector, runSitesAction, avatar } = liveBotAccessFixture();
+	const memberReads = () =>
+		runSitesAction.mock.calls.filter( ( [ , action ] ) => action === 'members' );
+	function ChannelMembersQuery() {
+		useSiteMembers(
+			makeSite( {
+				id: 'wpcom:123',
+				liveRemote: { provider: 'wpcom', site: LIVE_SITE as SyncSite },
+			} ),
+			'chat',
+			'42'
+		);
+		return null;
+	}
+	renderWithProviders(
+		<>
+			<BotsPanel />
+			<ChannelMembersQuery />
+		</>,
+		{ connector }
+	);
+	await screen.findByRole( 'button', { name: 'Actions for Ledger' } );
+	expect( runSitesAction.mock.calls ).toHaveLength( 1 );
+	expect( memberReads() ).toHaveLength( 1 );
+	const dialog = await showBotAccess();
+	expect( dialog.getByText( 'Site admins can always chat with this bot.' ) ).toBeVisible();
+	const dana = await dialog.findByText( 'Dana' );
+	expect( dana.querySelector( 'img' ) ).toHaveAttribute( 'src', avatar );
+	expect( dialog.getByText( 'Can chat with every bot' ).closest( 'li' ) ).toHaveTextContent(
+		'Lee'
+	);
+	expect( dialog.queryByRole( 'button', { name: 'Remove Lee' } ) ).not.toBeInTheDocument();
+	expect( dialog.getByRole( 'button', { name: 'Remove Unknown person' } ) ).toBeVisible();
+	fireEvent.click( dialog.getByRole( 'button', { name: 'Add' } ) );
+	expect( dialog.getByRole( 'checkbox', { name: 'Riley' } ) ).toBeVisible();
+	for ( const name of [ 'Dana', 'Lee', 'Not a person' ] ) {
+		expect( dialog.queryByRole( 'checkbox', { name } ) ).not.toBeInTheDocument();
+	}
+	type( 'Search people', 'ril' );
+	expect( dialog.queryByRole( 'checkbox', { name: 'Jules' } ) ).not.toBeInTheDocument();
+	await userEvent.click( dialog.getByRole( 'checkbox', { name: 'Riley' } ) );
+	fireEvent.click( dialog.getByRole( 'button', { name: 'Add' } ) );
+	expect( await dialog.findByRole( 'button', { name: 'Remove Riley' } ) ).toBeVisible();
+	expect( runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'grantAgentAccess', {
+		site: '123',
+		agent: 'ledger',
+		user_id: '3',
+	} );
+
+	fireEvent.click( dialog.getByRole( 'button', { name: 'Remove Unknown person' } ) );
+	const confirmation = within(
+		await screen.findByRole( 'alertdialog', { name: 'Remove Unknown person?' } )
+	);
+	expect( confirmation.getByText( /stay in their channels/ ) ).toBeVisible();
+	fireEvent.click( confirmation.getByRole( 'button', { name: 'Remove' } ) );
+	await waitFor( () => expect( dialog.queryByText( 'Unknown person' ) ).not.toBeInTheDocument() );
+	expect( runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'revokeAgentAccess', {
+		site: '123',
+		agent: 'ledger',
+		user_id: '9',
+	} );
+	expect(
+		runSitesAction.mock.calls
+			.map( ( [ , action ] ) => action )
+			.filter( ( action ) => action === 'listAgentUsers' )
+	).toHaveLength( 3 );
+	expect( memberReads() ).toHaveLength( 3 );
+} );
+
+it( 'explains a refused removal without changing or reloading the list', async () => {
+	const { connector, runSitesAction } = liveBotAccessFixture( true );
+	renderWithProviders( <BotsPanel />, { connector } );
+	const dialog = await showBotAccess();
+	fireEvent.click( await dialog.findByRole( 'button', { name: 'Remove Dana' } ) );
+	const confirmation = within( await screen.findByRole( 'alertdialog', { name: 'Remove Dana?' } ) );
+	fireEvent.click( confirmation.getByRole( 'button', { name: 'Remove' } ) );
+	expect( await confirmation.findByText( 'You can’t remove the bot’s last admin.' ) ).toBeVisible();
+	fireEvent.click( confirmation.getByRole( 'button', { name: 'Cancel' } ) );
+	expect( await dialog.findByRole( 'button', { name: 'Remove Dana' } ) ).toBeVisible();
+	expect(
+		runSitesAction.mock.calls
+			.map( ( [ , action ] ) => action )
+			.filter( ( action ) => action === 'listAgentUsers' )
+	).toHaveLength( 1 );
+} );
+
 const AUTOMATION: Automation = {
 	id: '7',
 	name: 'Overdue invoices',
@@ -350,7 +618,12 @@ it( 'lists automations, and pauses and deletes one', async () => {
 it( 'moves a bot to a live site', async () => {
 	let bots: OrganizationBot[] = [
 		{ id: 'studio', name: 'WordPress Studio', answers: 'always' },
-		{ id: 'ledger', name: 'Ledger', answers: 'mention' },
+		{
+			id: 'ledger',
+			name: 'Ledger',
+			answers: 'mention',
+			toolPolicy: { mode: 'allow', categories: [ 'studio-own' ] },
+		},
 	];
 	const moved = () => bots.length === 1;
 	const moveOrganizationBot = vi

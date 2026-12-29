@@ -98,7 +98,9 @@ import {
 	chatMembersInputSchema,
 	saveOrganizationBot,
 	stopOrganizationWhenOff,
+	runOrganizationKnowledgeRequest,
 } from '@studio/common/sites/organization-bots';
+import { knowledgeRequestSchema } from '@studio/common/sites/knowledge';
 import {
 	getOrganizationChannels,
 	changeOrganizationChannel,
@@ -245,6 +247,7 @@ import {
 	listSiteEmails,
 	readSiteEmail,
 } from '@studio/common/sites/site-email';
+import { readSiteAbilities } from '@studio/common/sites/site-abilities';
 import { readSiteAgents } from '@studio/common/sites/site-agents';
 import { siteStyles } from '@studio/common/sites/site-identity';
 import { sshAgentHost } from '@studio/common/lib/ssh-agent-host';
@@ -1278,6 +1281,13 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		'/sites/:id/agents',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			res.json( await readSiteAgents( execute, req.params.id ) );
+		} )
+	);
+
+	api.get(
+		'/sites/:id/abilities',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( await readSiteAbilities( execute, req.params.id ) );
 		} )
 	);
 
@@ -2885,7 +2895,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 400 ).json( { error: ( error as Error ).message } );
 				return;
 			}
-			const { runId } = runManager.startAgentRun( {
+			const input = {
 				sessionId: req.params.id,
 				prompt: expandSkillCommandPrompt( prompt ),
 				turnId: typeof req.body.turnId === 'string' ? req.body.turnId : undefined,
@@ -2894,14 +2904,18 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				images,
 				files,
 				visualAnnotations: validatedVisualAnnotations,
-			} );
+			};
+			const result =
+				req.body.threadEntryId !== undefined
+					? await runManager.startThreadReply( sessionsRoot, req.body.threadEntryId, input )
+					: { ...runManager.startAgentRun( input ), sessionId: undefined };
 			void recordAnnotationSubmitted( {
 				annotationCount: validatedVisualAnnotations?.length ?? 0,
 				sessionsRoot,
-				sessionId: req.params.id,
+				sessionId: result.sessionId ?? req.params.id,
 				record: options.recordTracksEvent,
 			} );
-			res.json( { runId } );
+			res.json( result );
 		} )
 	);
 
@@ -2958,6 +2972,15 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		'/organization/bots/:id',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			res.json( await deleteOrganizationBot( execute, req.params.id ) );
+		} )
+	);
+
+	api.post(
+		'/organization/knowledge',
+		asyncHandler( async ( req, res ) => {
+			res.json(
+				await runOrganizationKnowledgeRequest( execute, knowledgeRequestSchema.parse( req.body ) )
+			);
 		} )
 	);
 

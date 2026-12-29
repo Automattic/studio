@@ -1,10 +1,40 @@
 import { app, dialog } from 'electron';
 import path from 'path';
+import * as Sentry from '@sentry/electron/main';
 import { getPhpBinaryRoot } from '@studio/common/lib/well-known-paths';
 import sudo from '@vscode/sudo-prompt';
 import { __ } from '@wordpress/i18n';
+import { recordTracksEvent, TRACKS_EVENTS } from 'src/lib/tracks';
 import { getMainWindow } from 'src/main-window';
 import { readDesktopState, updateDesktopState } from 'src/storage/desktop-state';
+
+// What sudo-prompt reports when the user cancels the Windows permission dialog.
+const SUDO_PERMISSION_DENIED = 'User did not grant permission.';
+
+// The saved answer to the prompt below, for Tracks. `yes_app_only` is a yes from before the prompt
+// covered bundled PHP, which leaves PHP scanned.
+export async function getDefenderPromptAnswer(): Promise<
+	'yes' | 'yes_app_only' | 'no' | 'none' | undefined
+> {
+	if ( process.platform !== 'win32' ) {
+		return undefined;
+	}
+	const { promptWindowsSpeedUpResult: answer } = await readDesktopState();
+	if ( answer?.response === 'yes' ) {
+		return answer.includesPhp ? 'yes' : 'yes_app_only';
+	}
+	return answer?.response ?? 'none';
+}
+
+function recordDefenderPromptAnswer(
+	outcome: 'excluded' | 'permission_denied' | 'failed' | 'declined',
+	skipIfAlreadyPrompted: boolean
+) {
+	void recordTracksEvent( TRACKS_EVENTS.DEFENDER_PROMPT_ANSWERED, {
+		outcome,
+		entry_point: skipIfAlreadyPrompted ? 'launch' : 'help_menu',
+	} ).catch( ( error ) => Sentry.captureException( error ) );
+}
 
 export async function promptWindowsSpeedUpSites( {
 	skipIfAlreadyPrompted,
@@ -57,7 +87,14 @@ export async function promptWindowsSpeedUpSites( {
 			} );
 			try {
 				await excludeProcessInWindowsDefender();
-			} catch ( _error ) {
+				recordDefenderPromptAnswer( 'excluded', skipIfAlreadyPrompted );
+			} catch ( error ) {
+				recordDefenderPromptAnswer(
+					error instanceof Error && error.message === SUDO_PERMISSION_DENIED
+						? 'permission_denied'
+						: 'failed',
+					skipIfAlreadyPrompted
+				);
 				const mainWindow = await getMainWindow();
 				await dialog.showMessageBox( mainWindow, {
 					type: 'error',
@@ -76,6 +113,7 @@ export async function promptWindowsSpeedUpSites( {
 					dontAskAgain: checkboxChecked,
 				},
 			} );
+			recordDefenderPromptAnswer( 'declined', skipIfAlreadyPrompted );
 			break;
 	}
 }

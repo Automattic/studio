@@ -76,12 +76,15 @@ it( 'reads a WordPress.com site’s conversations', async () => {
 	const history = [
 		{ messageId: 'm1', role: 'user', parts: [ { kind: 'text', text: 'Hello' } ], metadata: null },
 	];
-	reply = { body: { result: { tasks: [ { ...task, history } ] } } };
+	const metadata = { ...task.metadata, activeAgents: [ 'franklin' ], nextAgents: [ 'ledger' ] };
+	reply = { body: { result: { tasks: [ { ...task, metadata, history } ] } } };
 	await expect(
 		wpcomSites.conversations!.get( config, 123, 'site-agent', 'u1-abc' )
 	).resolves.toEqual( {
 		id: 'u1-abc',
 		updatedAt: '2026-12-22T21:30:18+00:00',
+		activeAgents: [ 'franklin' ],
+		nextAgents: [ 'ledger' ],
 		messages: [ { id: 'm1', role: 'user', text: 'Hello', author: undefined, agent: undefined } ],
 	} );
 
@@ -111,10 +114,25 @@ it( 'lists nothing for a site without the method, and fails when the site can’
 	await expect( wpcomSites.conversations!.list( config, 123, 'site-agent' ) ).resolves.toEqual(
 		[]
 	);
+	reply = { status: 403, body: {} };
+	await expect( wpcomSites.conversations!.list( config, 123, 'site-agent' ) ).resolves.toEqual(
+		[]
+	);
 	reply = { status: 500, body: {} };
 	await expect( wpcomSites.conversations!.list( config, 123, 'site-agent' ) ).rejects.toThrow(
 		'could not load'
 	);
+} );
+
+it( 'tells a conversation the person may not read from one that can’t load', async () => {
+	const read = () =>
+		wpcomSites.action!( config, 'readChannelConversation', { site: '123', conversation: 'main' } );
+	reply = {
+		body: { code: 403, body: { code: 'agents_conversation_session_owner_forbidden' } },
+	};
+	await expect( read() ).resolves.toBeNull();
+	reply = { body: { code: 500, body: {} } };
+	await expect( read() ).rejects.toThrow();
 } );
 
 it( 'lists followed threads and all pages of threads shared outside readable channels', async () => {
@@ -247,13 +265,13 @@ it.each( [
 		result: 'unsupported',
 		body: { channels: [ { id: 1, connector: '', name: 'Old' } ], next_cursor: null },
 	},
-	{ result: 'failed', body: { code: 'ability_invalid_permissions' } },
+	{ result: 'refused', body: { code: 'ability_invalid_permissions' } },
 	{ result: 'failed', body: {} },
 ] )( 'reports a $result channel list', async ( { result, body } ) => {
 	reply = { body: { body } };
 	const listing = wpcomSites.action!( config, 'listChannels', { site: '123' } );
-	if ( result === 'unsupported' ) await expect( listing ).resolves.toBeNull();
-	else await expect( listing ).rejects.toThrow();
+	if ( result === 'failed' ) await expect( listing ).rejects.toThrow();
+	else await expect( listing ).resolves.toBeNull();
 } );
 
 it.each( [
@@ -274,6 +292,8 @@ it.each( [
 			session_id: 'main',
 			is_main: true,
 			viewer: 'user:17',
+			active_agents: [ 'franklin' ],
+			next_agents: [ 'ledger' ],
 			owner_type: 'channel',
 			owner_key: '42',
 			title: '',
@@ -299,6 +319,8 @@ it.each( [
 			id: 'main',
 			isMain: true,
 			viewer: 'user:17',
+			activeAgents: [ 'franklin' ],
+			nextAgents: [ 'ledger' ],
 			channelId: '42',
 			messages: [
 				{
@@ -389,6 +411,77 @@ it.each( [
 	}
 );
 
+it( 'parses the same optional reply preview and participants on messages and in the thread list', async () => {
+	const thread = {
+		session_id: 'lunch',
+		title: 'Lunch',
+		origin_item_id: 'm1',
+		message_count: 2,
+		last_message: {
+			role: 'user',
+			author: { author_id: 17, author_display_name: 'Dana' },
+			preview: 'Yes',
+			created_gmt: '2026-12-22 21:30:18',
+		},
+		participants: [
+			{ author_id: 17, author_display_name: 'Dana' },
+			{ agent_slug: 'baker', author_display_name: 'Baker' },
+		],
+	};
+	const expected = {
+		id: 'lunch',
+		title: 'Lunch',
+		originMessageId: 'm1',
+		messageCount: 2,
+		lastMessage: {
+			role: 'user',
+			author: 'Dana',
+			authorId: '17',
+			preview: 'Yes',
+			createdAt: '2026-12-22T21:30:18Z',
+		},
+		participants: [
+			{ type: 'person', id: '17', name: 'Dana' },
+			{ type: 'bot', id: 'baker', name: 'Baker' },
+		],
+	};
+	reply = {
+		body: {
+			body: { sessions: [ thread, { ...thread, session_id: 'empty', last_message: null } ] },
+		},
+	};
+	await expect(
+		wpcomSites.action!( config, 'listChannelThreads', { site: '123', channel: '42' } )
+	).resolves.toMatchObject( {
+		threads: [
+			{ ...expected, joined: false },
+			{ id: 'empty', lastMessage: null },
+		],
+		nextOffset: null,
+	} );
+	reply = {
+		body: {
+			body: {
+				session: {
+					session_id: 'main',
+					title: '',
+					owner_type: 'channel',
+					owner_key: '42',
+					agent_slug: '',
+					message_count: 1,
+					next_cursor: null,
+					messages: [ { id: 'm1', role: 'user', content: 'Lunch?', thread } ],
+				},
+			},
+		},
+	};
+	await expect(
+		wpcomSites.action!( config, 'readChannelConversation', { site: '123', conversation: 'main' } )
+	).resolves.toMatchObject( {
+		messages: [ { id: 'm1', thread: expected } ],
+	} );
+} );
+
 it( 'reads a long channel’s latest messages, then the ones before them', async () => {
 	const all = Array.from( { length: 250 }, ( _, index ) => ( {
 		id: `m${ index }`,
@@ -433,6 +526,50 @@ it.each( [
 		wpcomSites.action!( config, 'updateChannel', { site: '123', channel: '42', site_url } )
 	).rejects.toThrow( 'Enter a valid site address.' );
 	expect( requests ).toHaveLength( 0 );
+} );
+
+it( 'keeps the thread origin when the latest replies no longer include it', async () => {
+	reply = ( body ) => {
+		const { cursor } = JSON.parse( ( body as { body: string } ).body ).input;
+		return {
+			body: {
+				body: {
+					session: {
+						session_id: 'lunch',
+						title: '',
+						owner_type: 'channel',
+						owner_key: '42',
+						agent_slug: '',
+						parent_session_id: 'main',
+						origin_item_id: 'm1',
+						message_count: 101,
+						next_cursor: cursor ? null : 100,
+						messages: cursor
+							? [ { id: 'm2', role: 'user', content: 'Yes' } ]
+							: [
+									{
+										id: 'm1',
+										role: 'user',
+										content: 'Lunch?',
+										metadata: { author_display_name: 'Sam' },
+									},
+							  ],
+					},
+				},
+			},
+		};
+	};
+	await expect(
+		wpcomSites.action!( config, 'readChannelConversation', { site: '123', conversation: 'lunch' } )
+	).resolves.toMatchObject( {
+		earlier: 1,
+		origin: {
+			conversationId: 'main',
+			replyCount: 100,
+			message: { id: 'm1', text: 'Lunch?', author: 'Sam' },
+		},
+		messages: [ { id: 'm2', text: 'Yes' } ],
+	} );
 } );
 
 it.each( [
@@ -586,6 +723,41 @@ it( 'checks who can manage a channel without needing its main chat', async () =>
 	const url = new URL( requests[ 0 ].path!, 'https://example.test' );
 	expect( JSON.parse( url.searchParams.get( 'query' )! ) ).toEqual( {
 		input: { scope: { type: 'channel', id: '42' } },
+	} );
+} );
+
+it( 'reads bot grants by GET and changes them by POST', async () => {
+	const run = ( action: string ) =>
+		wpcomSites.action!( config, action, { site: '123', agent: 'ledger', user_id: '5' } );
+	reply = { body: { code: 200, body: { data: { users: [] } } } };
+	await expect( run( 'listAgentUsers' ) ).resolves.toEqual( { people: [] } );
+	expect(
+		requests.map( ( { path } ) => {
+			const query = new URL( path!, 'https://example.test' ).searchParams;
+			expect( query.get( 'path' ) ).toContain( '/agents/list-agent-users/run/' );
+			return JSON.parse( query.get( 'query' )! ).input;
+		} )
+	).toEqual( [ { agent: 'ledger' }, { agent: '*' } ] );
+	reply = ( body ) => ( {
+		body: { code: 200, body: { data: body ? { granted: true } : { users: [] } } },
+	} );
+	await expect( run( 'grantAgentAccess' ) ).resolves.toEqual( { success: true } );
+	reply = { body: { code: 200, body: { data: { revoked: true } } } };
+	await expect( run( 'revokeAgentAccess' ) ).resolves.toEqual( { success: true } );
+	expect( requests.map( ( { method } ) => method ) ).toEqual( [
+		'GET',
+		'GET',
+		'GET',
+		'POST',
+		'POST',
+	] );
+	expect( requests[ 3 ].body ).toMatchObject( {
+		path: '/wp-abilities/v1/abilities/agents/grant-agent-access/run/',
+		body: JSON.stringify( { input: { agent: 'ledger', user_id: 5, role: 'operator' } } ),
+	} );
+	expect( requests[ 4 ].body ).toMatchObject( {
+		path: '/wp-abilities/v1/abilities/agents/revoke-agent-access/run/',
+		body: JSON.stringify( { input: { agent: 'ledger', user_id: 5 } } ),
 	} );
 } );
 

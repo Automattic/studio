@@ -68,6 +68,7 @@ import type {
 	BotChange,
 	ListedBot as OrganizationBot,
 } from '@studio/common/sites/organization-bots';
+import type { ListedSiteAbility } from '@studio/common/sites/site-abilities';
 import type {
 	OrganizationChannel,
 	OrganizationChannelChange,
@@ -367,6 +368,8 @@ export interface Connector {
 	getSiteDesign( siteId: string ): Promise< SiteDesign | null >;
 	// The agents a running local site offers through Agents API.
 	getSiteAgents( siteId: string ): Promise< SiteAgent[] >;
+	// What a running local site can do through the Abilities API, for a bot to be allowed.
+	getSiteAbilities( siteId: string ): Promise< ListedSiteAbility[] >;
 	// Settles drifts between DESIGN.md and theme.json and resolves the result.
 	fixSiteDesignDrift( siteId: string, fixes: DesignFix[] ): Promise< SiteDesign | null >;
 

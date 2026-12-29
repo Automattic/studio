@@ -10,7 +10,7 @@ import { splitCommandArgs } from '@studio/agent/core/tools/wp-cli';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyTool = AgentTool< any >;
+type AnyTool = AgentTool< any > & { ability?: string };
 
 // Asking the user something is part of the chat, so a bot has these whatever its policy says.
 const CHAT_TOOLS = new Set( [ 'AskUserQuestion', 'confirm_action' ] );
@@ -92,7 +92,7 @@ export function applyToolPolicy(
 		if ( CHAT_TOOLS.has( tool.name ) || ( skillCatalogControlsAccess && tool.name === 'Skill' ) ) {
 			return [ tool ];
 		}
-		const isNamed = named.has( tool.name );
+		const isNamed = named.has( tool.name ) || ( !! tool.ability && named.has( tool.ability ) );
 		const reads = named.has( `${ tool.name }${ READS_ONLY }` )
 			? READING_CALLS[ tool.name ]
 			: undefined;

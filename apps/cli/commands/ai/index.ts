@@ -54,6 +54,7 @@ import {
 	readSelectedAiProvider,
 } from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
+import { isExperimentalFeatureEnabled } from '@studio/common/lib/experimental-features';
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import {
@@ -117,6 +118,7 @@ import { type AiOutputAdapter, JsonAdapter } from 'cli/ai/output-adapter';
 import { replaySessionHistory } from 'cli/ai/sessions/replay';
 import { getActiveSlashCommands, type SlashCommandContext } from 'cli/ai/slash-commands';
 import { AiChatUI } from 'cli/ai/ui';
+import { requestUiControl, uiSettings } from 'cli/ai/ui-control';
 import { hasAutomaticCheckpoints } from 'cli/lib/checkpoints';
 import { findSiteByFolder } from 'cli/lib/cli-config/sites';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
@@ -421,6 +423,10 @@ export async function runCommand( options: {
 						},
 						reloadPreview: () =>
 							emitEvent( { type: 'preview.reload', timestamp: new Date().toISOString() } ),
+						...( isExperimentalFeatureEnabled( 'agentUiControl' ) && {
+							control: requestUiControl,
+							settings: uiSettings,
+						} ),
 				  }
 				: undefined,
 	};

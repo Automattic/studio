@@ -694,6 +694,13 @@ export interface Connector {
 		answers: Record< string, string >,
 		questionRequestId?: string
 	): Promise< void >;
+	// Answers a `ui.request` agent event with what the app did. Absent where the agent has no
+	// tools that drive the app.
+	answerAgentUiRequest?(
+		runId: string,
+		requestId: string,
+		result: import('@studio/agent/protocol/ui-control').UiControlResult
+	): Promise< void >;
 	onAgentEvent( listener: ( event: AgentRunEvent ) => void ): () => void;
 	// Fires when a dropped event stream reconnects, so listeners can re-read what they missed.
 	onConnectionRestored?( listener: () => void ): () => void;

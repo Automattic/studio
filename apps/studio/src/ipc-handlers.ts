@@ -229,6 +229,7 @@ import {
 import { popupMenu, setupMenu } from 'src/menu';
 import {
 	answerAgentRun,
+	answerAgentUiRequest,
 	steerAgentRun,
 	interruptAgentRun,
 	listActiveAgentRuns,
@@ -247,6 +248,7 @@ import { captureSiteThumbnail } from './lib/capture-site-thumbnail';
 import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
+import type { UiControlResult } from '@studio/agent/protocol/ui-control';
 import type {
 	AiSessionMetadata,
 	ChatQueue,
@@ -595,6 +597,15 @@ export async function answerAiAgentQuestion(
 	questionRequestId?: string
 ): Promise< void > {
 	answerAgentRun( runId, answers, questionRequestId );
+}
+
+export async function answerAiAgentUiRequest(
+	_event: IpcMainInvokeEvent,
+	runId: string,
+	requestId: string,
+	result: UiControlResult
+): Promise< void > {
+	answerAgentUiRequest( runId, requestId, result );
 }
 
 export async function getGlobalSkills( _event: IpcMainInvokeEvent ): Promise< GlobalSkill[] > {

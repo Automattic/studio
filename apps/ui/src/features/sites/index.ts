@@ -45,6 +45,12 @@ export {
 } from './site-section-menu';
 export { customGroupId, getSiteGroupIds, mainSiteGroupId } from './site-section-order';
 export { SitePreview } from './site-preview';
+export {
+	DATABASE_HOME_PATH,
+	EMAIL_PREVIEW_PATH,
+	getPreviewRealm,
+	getRealmNavigationPath,
+} from './site-preview/address-bar';
 export { getSiteTool, useSiteToolActions } from './site-tools';
 export { usePreviewOpenTracks } from './site-preview/use-preview-open-tracks';
 export { StoppedSitePreview } from './stopped-site-preview';

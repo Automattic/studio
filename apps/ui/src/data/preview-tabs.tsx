@@ -5,7 +5,9 @@ import {
 	useCallback,
 	useContext,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
+	useRef,
 	useState,
 	type ReactNode,
 } from 'react';
@@ -99,7 +101,12 @@ export function PreviewTabsProvider( { children }: { children: ReactNode } ) {
 	);
 }
 
-function openPath( path: string | null, { reuse = false, background = false } = {} ) {
+type Change = ( workspace: PreviewTabWorkspace ) => PreviewTabWorkspace;
+
+export function openPath(
+	path: string | null,
+	{ reuse = false, background = false } = {}
+): Change {
 	const narrow = window.matchMedia( NARROW_WORKSPACE_QUERY ).matches;
 	const id = crypto.randomUUID();
 	return ( current: PreviewTabWorkspace ): PreviewTabWorkspace => {
@@ -119,6 +126,83 @@ function openPath( path: string | null, { reuse = false, background = false } = 
 			focusRequest: current.focusRequest + ( background ? 0 : 1 ),
 		};
 	};
+}
+
+export function patchTab(
+	id: string,
+	patch: Partial< Pick< PreviewTab, 'path' | 'title' > >
+): Change {
+	return ( current ) => {
+		const tab = current.tabs.find( ( tab ) => tab.id === id );
+		if (
+			! tab ||
+			Object.entries( patch ).every(
+				( [ field, value ] ) => tab[ field as keyof PreviewTab ] === value
+			)
+		)
+			return current;
+		return {
+			...current,
+			tabs: current.tabs.map( ( tab ) => ( tab.id === id ? { ...tab, ...patch } : tab ) ),
+		};
+	};
+}
+
+export function selectTab( id: string ): Change {
+	return ( current ) =>
+		current.selectedId === id || ! current.tabs.some( ( tab ) => tab.id === id )
+			? current
+			: { ...current, selectedId: id };
+}
+
+// Closing the last tab leaves a blank one in its place.
+export function closeTabs( ids: readonly string[] ): Change {
+	const replacementId = crypto.randomUUID();
+	return ( current ) => {
+		const index = current.tabs.findIndex( ( tab ) => tab.id === current.selectedId );
+		const tabs = current.tabs.filter( ( tab ) => ! ids.includes( tab.id ) );
+		if ( tabs.length === current.tabs.length ) return current;
+		if ( ! tabs.length ) {
+			return {
+				...current,
+				tabs: [ { id: replacementId, path: null, title: null } ],
+				selectedId: replacementId,
+			};
+		}
+		return {
+			...current,
+			tabs,
+			selectedId: ids.includes( current.selectedId )
+				? (
+						current.tabs.slice( index + 1 ).find( ( tab ) => ! ids.includes( tab.id ) ) ??
+						tabs.at( -1 )!
+				  ).id
+				: current.selectedId,
+		};
+	};
+}
+
+// Every site's tabs for an event handler: `read` is the tabs as they are now, and `apply` changes
+// them and returns the tabs it leaves.
+export function usePreviewTabsControl() {
+	const context = useContext( Context );
+	if ( ! context ) throw new Error( 'PreviewTabsProvider is required' );
+	const workspaces = useRef( context.workspaces );
+	useLayoutEffect( () => {
+		workspaces.current = context.workspaces;
+	} );
+	const update = context.update;
+	return useMemo( () => {
+		const read = ( key: string ) => workspaces.current[ key ] ?? initialWorkspace( key );
+		return {
+			read,
+			apply( key: string, change: Change ): PreviewTabWorkspace {
+				const after = change( read( key ) );
+				update( key, initialWorkspace( key ), change );
+				return after;
+			},
+		};
+	}, [ update ] );
 }
 
 // Unlike usePreviewTabs, callers don't render again when tabs change.
@@ -141,20 +225,7 @@ export function usePreviewTabs( key: string, initialPath = '/' ) {
 	);
 	const patch = useCallback(
 		( id: string, patch: Partial< Pick< PreviewTab, 'path' | 'title' > > ) =>
-			update( ( current ) => {
-				const tab = current.tabs.find( ( tab ) => tab.id === id );
-				if (
-					! tab ||
-					Object.entries( patch ).every(
-						( [ field, value ] ) => tab[ field as keyof PreviewTab ] === value
-					)
-				)
-					return current;
-				return {
-					...current,
-					tabs: current.tabs.map( ( tab ) => ( tab.id === id ? { ...tab, ...patch } : tab ) ),
-				};
-			} ),
+			update( patchTab( id, patch ) ),
 		[ update ]
 	);
 	const add = useCallback(
@@ -163,37 +234,8 @@ export function usePreviewTabs( key: string, initialPath = '/' ) {
 		},
 		[ update ]
 	);
-	const select = ( id: string ) =>
-		update( ( current ) =>
-			current.selectedId === id || ! current.tabs.some( ( tab ) => tab.id === id )
-				? current
-				: { ...current, selectedId: id }
-		);
-	const closeMany = ( ids: readonly string[] ) => {
-		const replacementId = crypto.randomUUID();
-		update( ( current ) => {
-			const index = current.tabs.findIndex( ( tab ) => tab.id === current.selectedId );
-			const tabs = current.tabs.filter( ( tab ) => ! ids.includes( tab.id ) );
-			if ( tabs.length === current.tabs.length ) return current;
-			if ( ! tabs.length ) {
-				return {
-					...current,
-					tabs: [ { id: replacementId, path: null, title: null } ],
-					selectedId: replacementId,
-				};
-			}
-			return {
-				...current,
-				tabs,
-				selectedId: ids.includes( current.selectedId )
-					? (
-							current.tabs.slice( index + 1 ).find( ( tab ) => ! ids.includes( tab.id ) ) ??
-							tabs.at( -1 )!
-					  ).id
-					: current.selectedId,
-			};
-		} );
-	};
+	const select = ( id: string ) => update( selectTab( id ) );
+	const closeMany = ( ids: readonly string[] ) => update( closeTabs( ids ) );
 	return {
 		workspace,
 		selected: workspace.tabs.find( ( tab ) => tab.id === workspace.selectedId )!,

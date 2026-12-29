@@ -9,6 +9,11 @@ import type {
 	TracksEventName,
 	TracksProps,
 } from '@studio/common/lib/record-tracks-event';
+import type { UiControlAction, UiControlResult } from '@studio/agent/protocol/ui-control';
+import type {
+	UserPreferences,
+	UserPreferencesPatch,
+} from '@studio/common/lib/user-settings/user-preferences';
 import type { SiteFileAccess } from '@studio/common/lib/site-file-access';
 import type { WpEnvironmentType } from '@studio/common/lib/wp-environment-type';
 import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
@@ -230,6 +235,15 @@ export interface StudioAgentUi {
 	showArtifact( artifact: StudioChatArtifactData ): Promise< void > | void;
 	// Reloads the site preview the app shows.
 	reloadPreview(): void;
+	// Does something in the app as the user would, such as opening a tab or archiving a chat,
+	// and returns what the app answers: the ui_* tools.
+	control?( action: UiControlAction, signal?: AbortSignal ): Promise< UiControlResult >;
+	// The app's settings, in the config file every Studio app shares: the ui_settings tool.
+	settings?: {
+		read(): Promise< UserPreferences >;
+		// Saves the patches in order, then tells the app that shows the chat which keys changed.
+		write( patches: UserPreferencesPatch[], keys: string[] ): Promise< void >;
+	};
 }
 
 export interface HostDesignModel {

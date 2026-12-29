@@ -98,6 +98,22 @@ export async function setUserPreferences(
 	}
 }
 
+// The agent saved these settings in the config file: what `setUserPreferences` does beyond saving.
+export async function applyAgentSettingsChange( keys: string[] ): Promise< void > {
+	const preferences = await readUserPreferences( { sitesRoot: defaultSitePath } );
+	nativeTheme.themeSource = preferences.colorScheme;
+	if ( keys.includes( 'locale' ) ) {
+		const locale = await getUserLocaleWithFallback();
+		loadLocaleData( locale );
+		setMacAppLanguage( locale );
+		void refreshSpotlightIndex();
+	}
+	if ( keys.some( ( key ) => key.startsWith( 'experimental.' ) ) ) {
+		void import( 'src/menu' ).then( ( { setupMenu } ) => setupMenu() );
+		void stopOrganizationWhenOff( executeCliCommand ).catch( ( error ) => console.error( error ) );
+	}
+}
+
 export async function getDefaultSiteDirectory(): Promise< string > {
 	return readDefaultSiteDirectory( defaultSitePath );
 }

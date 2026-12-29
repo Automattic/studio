@@ -1009,6 +1009,12 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				body: JSON.stringify( { answers, questionRequestId } ),
 			} );
 		},
+		async answerAgentUiRequest( runId, requestId, result ) {
+			await api( `/runs/${ encodeURIComponent( runId ) }/ui-result`, {
+				method: 'POST',
+				body: JSON.stringify( { requestId, result } ),
+			} );
+		},
 		onAgentEvent( listener ) {
 			agentListeners.add( listener );
 			return () => agentListeners.delete( listener );

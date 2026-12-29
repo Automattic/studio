@@ -1,0 +1,152 @@
+import { act, screen, waitFor } from '@testing-library/react';
+import { expect, it } from 'vitest';
+import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
+import { renderApp } from '@/test/render';
+import type { UiControlAction, UiControlResult } from '@studio/agent/protocol/ui-control';
+import type { AgentRunEvent } from '@/data/core';
+import type { ConnectorOverrides } from '@/test/in-memory-connector';
+
+const NOW = '2026-07-01T00:00:00.000Z';
+
+// The app on a chat of a running site, and `ask`, which sends it what the agent asks and
+// returns what it answers.
+async function setup( overrides: ConnectorOverrides = {} ) {
+	const connector = createFakeConnector(
+		{
+			sites: [ makeSite( { id: 'one', name: 'First', running: true } ) ],
+			sessions: [
+				{ summary: makeSession( { id: 'chat', ownerSiteId: 'one', title: 'Now' } ), entries: [] },
+				{ summary: makeSession( { id: 'old', ownerSiteId: 'one', title: 'Before' } ), entries: [] },
+			],
+		},
+		overrides
+	);
+	const view = renderApp( { connector, path: '/sessions/chat' } );
+	await screen.findByRole( 'button', { name: 'Site menu' } );
+	const send = ( event: AgentRunEvent[ 'event' ] ) =>
+		act( () =>
+			connector.emit( 'onAgentEvent', {
+				runId: 'run-1',
+				sessionId: 'chat',
+				event,
+			} as AgentRunEvent )
+		);
+	let requests = 0;
+	const ask = async ( action: UiControlAction ) => {
+		const requestId = `request-${ ++requests }`;
+		send( { type: 'ui.request', timestamp: NOW, requestId, action } );
+		const answers = connector.answerAgentUiRequest!.mock.calls;
+		await waitFor( () =>
+			expect( answers.some( ( call ) => call[ 1 ] === requestId ) ).toBe( true )
+		);
+		return answers.find( ( call ) => call[ 1 ] === requestId )![ 2 ] as UiControlResult;
+	};
+	return { ...view, connector, send, ask };
+}
+
+const tabNames = () => screen.queryAllByRole( 'tab' ).map( ( tab ) => tab.textContent );
+
+it( 'opens, focuses and closes tabs for the agent, and tells it which tabs are open', async () => {
+	const { ask } = await setup();
+
+	const opened = await ask( { type: 'tabs.open', kind: 'email' } );
+	const emailTab = await screen.findByRole( 'tab', { name: 'Email log' } );
+	expect( emailTab ).toHaveAttribute( 'aria-selected', 'true' );
+	expect( opened ).toMatchObject( {
+		ok: true,
+		data: { tabs: [ { kind: 'frontend' }, { kind: 'email', selected: true } ] },
+	} );
+
+	const state = await ask( { type: 'state.get' } );
+	expect( state ).toMatchObject( {
+		ok: true,
+		data: { siteId: 'one', siteName: 'First', sessionId: 'chat', panel: 'open' },
+	} );
+	const [ first ] = ( state as { data: { tabs: { id: string }[] } } ).data.tabs;
+
+	await ask( { type: 'tabs.focus', tabId: first.id } );
+	await waitFor( () => expect( emailTab ).toHaveAttribute( 'aria-selected', 'false' ) );
+
+	expect( await ask( { type: 'tabs.focus', tabId: 'gone' } ) ).toMatchObject( { ok: false } );
+
+	expect( await ask( { type: 'tabs.browser', command: 'reload' } ) ).toMatchObject( { ok: true } );
+	expect( await ask( { type: 'tabs.browser', command: 'back' } ) ).toMatchObject( {
+		ok: false,
+		error: expect.stringContaining( 'no page to go back to' ),
+	} );
+
+	await ask( { type: 'tabs.close', all: true } );
+	await waitFor( () => expect( tabNames() ).toEqual( [] ) );
+	expect( await screen.findByRole( 'button', { name: 'Show panel' } ) ).toBeVisible();
+} );
+
+it( 'opens the settings on a section, and names the sections when one does not exist', async () => {
+	const { ask } = await setup();
+
+	await ask( { type: 'navigate', to: 'settings', section: 'appearance' } );
+	expect( await screen.findByRole( 'dialog' ) ).toHaveTextContent( 'Appearance' );
+	expect( await ask( { type: 'state.get' } ) ).toMatchObject( {
+		data: { settings: 'appearance' },
+	} );
+
+	expect( await ask( { type: 'navigate', to: 'settings', section: 'colors' } ) ).toMatchObject( {
+		ok: false,
+		error: expect.stringContaining( 'The sections: general, appearance' ),
+	} );
+
+	await ask( { type: 'navigate', to: 'close-dialogs' } );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+} );
+
+it( 'shows the settings the agent saved in the config file', async () => {
+	const { send, connector } = await setup( { answerAgentUiRequest: undefined } );
+	const root = document.documentElement;
+	connector.state.preferences.colorScheme = 'light';
+	send( { type: 'settings.changed', timestamp: NOW, keys: [ 'colorScheme' ] } );
+	await waitFor( () => expect( root.dataset.colorScheme ).toBe( 'light' ) );
+
+	connector.state.preferences.colorScheme = 'dark';
+	send( { type: 'settings.changed', timestamp: NOW, keys: [ 'colorScheme' ] } );
+	await waitFor( () => expect( root.dataset.colorScheme ).toBe( 'dark' ) );
+} );
+
+it( 'lists and archives chats, but not one that is running', async () => {
+	const { ask, send, connector } = await setup();
+
+	expect( await ask( { type: 'chats.list', siteId: 'one' } ) ).toMatchObject( {
+		data: {
+			chats: expect.arrayContaining( [
+				expect.objectContaining( { id: 'old', title: 'Before', archived: false } ),
+			] ),
+		},
+	} );
+
+	send( { type: 'run.started', timestamp: NOW } );
+	expect(
+		await ask( { type: 'chats.update', sessionId: 'chat', patch: { archived: true } } )
+	).toMatchObject( { ok: false, error: expect.stringContaining( 'running' ) } );
+
+	expect(
+		await ask( { type: 'chats.update', sessionId: 'old', patch: { archived: true } } )
+	).toMatchObject( { ok: true, data: { id: 'old', archived: true } } );
+	expect(
+		connector.state.sessions.find( ( { summary } ) => summary.id === 'old' )?.summary
+	).toMatchObject( { archived: true } );
+	expect( await ask( { type: 'chats.list', archived: true } ) ).toMatchObject( {
+		data: { chats: [ expect.objectContaining( { id: 'old' } ) ] },
+	} );
+} );
+
+it( 'leaves the app alone where the agent has no way to drive it', async () => {
+	const { send } = await setup( { answerAgentUiRequest: undefined } );
+	const before = tabNames();
+
+	send( {
+		type: 'ui.request',
+		timestamp: NOW,
+		requestId: 'request-1',
+		action: { type: 'tabs.open', kind: 'email' },
+	} );
+	await act( () => new Promise( ( resolve ) => setTimeout( resolve, 50 ) ) );
+	expect( tabNames() ).toEqual( before );
+} );

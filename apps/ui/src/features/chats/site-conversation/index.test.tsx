@@ -2893,3 +2893,39 @@ it( 'uses the asking bot and uploaded files in a thread, then refreshes a closed
 		{ text: '', mentions: [], files: [ file ], answer: { messageId: 'q', taskId: 'asking-run' } }
 	);
 } );
+
+it( 'answers an open question from the message box unless the message is for someone else', async () => {
+	const { connector, run, user } = setupThreads( { path: threadPath, joined: true } );
+	connector.runSitesAction.mockImplementation( async ( provider, action, input ) => {
+		if ( action === 'members' ) {
+			return { canUpdate: false, members: [ { type: 'person', id: '6', name: 'Ana' } ] };
+		}
+		const result = await run( provider, action, input );
+		if ( action !== 'readChannelConversation' || input?.conversation !== 'lunch' ) return result;
+		return {
+			...result,
+			viewer: 'user:5',
+			messages: [
+				{ id: 'q', role: 'assistant', agent: 'franklin', text: '', question: siteQuestion },
+			],
+		};
+	} );
+	const composer = await screen.findByRole( 'combobox', { name: 'Message this thread' } );
+	expect( await screen.findByText( /^Answer / ) ).toBeVisible();
+	await user.type( composer, 'Lunch? @An' );
+	await user.click( await screen.findByRole( 'option', { name: /Ana/ } ) );
+	await user.keyboard( '{Enter}' );
+	await waitFor( () =>
+		expect( connector.sendSiteConversationMessage.mock.lastCall?.[ 4 ] ).toEqual( {
+			text: 'Lunch? @Ana',
+			mentions: [ { type: 'user', id: '6' } ],
+		} )
+	);
+	await user.type( composer, 'Neither{Enter}' );
+	await waitFor( () =>
+		expect( connector.sendSiteConversationMessage.mock.lastCall?.[ 4 ] ).toMatchObject( {
+			text: 'Neither',
+			answer: { messageId: 'q' },
+		} )
+	);
+} );

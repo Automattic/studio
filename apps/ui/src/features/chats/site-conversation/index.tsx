@@ -542,6 +542,7 @@ export function SiteConversationView( {
 				acceptedAnswer !== answerKey( message.id )
 		)
 		.at( -1 );
+	const textQuestionAgent = textQuestion && answerAgent( textQuestion );
 	const answering = pendingAnswer === draftKey;
 	const sendAnswer = async (
 		message: Message,
@@ -930,11 +931,23 @@ export function SiteConversationView( {
 							people={ people }
 							environment="live"
 							busy={ false }
-							placeholder={ __( 'Message everyone, or @ someone' ) }
+							placeholder={
+								textQuestionAgent
+									? sprintf(
+											/* translators: %s: name of the bot that asked a question. */
+											__( 'Answer %s' ),
+											findAuthor( 'bot', textQuestionAgent )?.name || textQuestionAgent
+									  )
+									: __( 'Message everyone, or @ someone' )
+							}
 							onSend={ async ( prompt, options ) => {
 								setFileError( undefined );
 								if ( answering ) throw new Error( __( 'Sending answer…' ) );
-								if ( ! options?.thread && textQuestion ) {
+								// A message to someone else is not an answer.
+								const answersQuestion = getMentions( prompt ).every(
+									( { type, id } ) => type === 'agent' && id === textQuestionAgent
+								);
+								if ( ! options?.thread && textQuestion && answersQuestion ) {
 									return sendAnswer(
 										textQuestion,
 										prompt.replace( mentionPattern, '@$1' ),

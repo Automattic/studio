@@ -9,7 +9,7 @@ import {
 	siteConversationSeenAt,
 } from './use-site-conversations';
 import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
-import type { SiteDetails } from '@/data/core';
+import type { SiteConversationSummary, SiteDetails } from '@/data/core';
 import type { SiteMention } from '@studio/providers';
 
 const baseline = createStoredMap< { at: string; ids: string[] } >(
@@ -28,10 +28,12 @@ export function useSiteMentions( sites: SiteDetails[], chatHidden: boolean ) {
 			window.removeEventListener( 'storage', refresh );
 		};
 	}, [] );
-	const key = ( siteId: string ) => JSON.stringify( [ account, siteId ] );
-	const unseen = ( siteId: string, mention: SiteMention ) => {
-		const since = baseline.get( key( siteId ) );
-		const seen = siteConversationSeenAt( siteId, mention.conversationId );
+	const siteAccount = ( site: SiteDetails ) =>
+		site.liveRemote?.provider === 'ssh' ? null : account;
+	const key = ( site: SiteDetails ) => JSON.stringify( [ siteAccount( site ), site.id ] );
+	const unseen = ( site: SiteDetails, mention: SiteMention ) => {
+		const since = baseline.get( key( site ) );
+		const seen = siteConversationSeenAt( site.id, mention.conversationId );
 		return (
 			!! since &&
 			( mention.createdAt > since.at ||
@@ -41,7 +43,7 @@ export function useSiteMentions( sites: SiteDetails[], chatHidden: boolean ) {
 	};
 	const results = useQueries( {
 		queries: sites.map( ( site ) => ( {
-			queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id, 'mentions', account ],
+			queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id, 'mentions', siteAccount( site ) ],
 			queryFn: async () => {
 				const remote = site.liveRemote!;
 				const mentions = ( await connector.runSitesAction( remote.provider, 'listMentions', {
@@ -49,7 +51,7 @@ export function useSiteMentions( sites: SiteDetails[], chatHidden: boolean ) {
 					limit: '100',
 				} ) ) as SiteMention[] | null;
 				if ( ! mentions ) return null;
-				const scope = key( site.id );
+				const scope = key( site );
 				if ( baseline.get( scope ) === undefined ) {
 					const at = mentions[ 0 ]?.createdAt ?? '';
 					baseline.set( scope, {
@@ -62,11 +64,11 @@ export function useSiteMentions( sites: SiteDetails[], chatHidden: boolean ) {
 				void connector
 					.notifySiteMentions?.( {
 						siteId: site.id,
-						account,
+						account: siteAccount( site ),
 						chatHidden,
 						mentions: mentions.map( ( mention ) => ( {
 							...mention,
-							unseen: unseen( site.id, mention ),
+							unseen: unseen( site, mention ),
 						} ) ),
 					} )
 					.catch( () => {} );
@@ -86,10 +88,47 @@ export function useSiteMentions( sites: SiteDetails[], chatHidden: boolean ) {
 			meta: { persist: false },
 		} ) ),
 	} );
-	return new Map(
-		results.map( ( { data }, index ) => {
-			const siteId = sites[ index ].id;
-			return [ siteId, ( data ?? [] ).filter( ( mention ) => unseen( siteId, mention ) ) ];
-		} )
-	);
+	return {
+		mentions: new Map(
+			results.map( ( { data }, index ) => {
+				const site = sites[ index ];
+				return [ site.id, ( data ?? [] ).filter( ( mention ) => unseen( site, mention ) ) ];
+			} )
+		),
+		notifyReplies:
+			connector.notifySiteMentions &&
+			( (
+				site: SiteDetails,
+				conversations: ( SiteConversationSummary & { agentId: string } )[]
+			) => {
+				const replies = conversations.flatMap( ( { id, channelId, finishedReply, agentId } ) => {
+					if ( channelId || ! finishedReply ) return [];
+					const { messageId, createdAt, preview, author, agentId: sender } = finishedReply;
+					const bot = sender ?? agentId;
+					return [
+						{
+							conversationId: id,
+							messageId,
+							createdAt,
+							preview,
+							author: {
+								displayName: author || site.agents?.find( ( agent ) => agent.id === bot )?.name,
+								agentSlug: bot,
+							},
+							unseen:
+								Date.parse( createdAt ) >
+								( Date.parse( siteConversationSeenAt( site.id, id ) ?? '' ) || 0 ),
+						},
+					];
+				} );
+				void connector
+					.notifySiteMentions?.( {
+						siteId: site.id,
+						account: siteAccount( site ),
+						chatHidden,
+						replies,
+					} )
+					.catch( () => {} );
+			} ),
+	};
 }

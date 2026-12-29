@@ -262,7 +262,7 @@ A site's channels work this way. WordPress Studio's sidebar lists each channel w
 - **A channel has a main conversation** where people talk to each other, and threads for work on one thing.
 - **A bot answers right in the conversation by default.** Someone who asks in a channel sees the answer in the same place, without having to know about threads. People start a thread when they want one.
 - **Each channel can choose otherwise:** a new thread for every answer, which keeps a busy channel readable and lets several jobs run at once, or answers only in threads people start.
-- **Anyone who can post can start a thread,** from a message or on its own. The message shows its thread below it, joined by a line, with who is in it, how many replies it has and the latest one. The thread starts with the message it came from. Starting one from a message in a local site's channel is _(planned)_.
+- **Anyone who can post can start a thread,** from a message or on its own. The message shows its thread below it, joined by a line, with who is in it, how many replies it has and the latest one. The thread starts with the message it came from.
 - **A thread is a full conversation** with a name, its own page and its own row under the channel in the sidebar. It isn't a side column of replies to a message.
 - **A channel is unread when someone posts in its main conversation,** and people can leave a channel or thread they were added to.
 - **The sidebar shows the threads a person has joined that are still active.** A quiet thread leaves the sidebar after a while, and stays in the channel's list of threads. A new message brings it back.
@@ -472,7 +472,6 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] Who can chat with each live site's bot, in the Bots screen ([#7273](https://github.com/Automattic/studio/issues/7273))
 - [ ] Each bot's owner and runtime in the Bots screen, and installing a bot from it
 - [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): what each change did to the site ([#6682](https://github.com/Automattic/studio/pull/6682), draft), and whether its pages still render ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
-- [ ] Threads from a message in local channels
 - [ ] Approvals when a bot made in WordPress Studio uses a local site's tools
 - [ ] The same "are you sure?" check for every bot, using the decision model WordPress.com hosts
 - [ ] A place for people to read, edit and add shared documents

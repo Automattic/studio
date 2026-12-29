@@ -8,6 +8,8 @@ import { listFiles, zipFiles } from './lib/zip-files.ts';
 
 const WP_SERVER_FILES_PATH = path.join( import.meta.dirname, '..', 'wp-files' );
 
+const CONCURRENT_DOWNLOADS = 8;
+
 interface TranslationEntry {
 	language: string;
 	package: string;
@@ -41,6 +43,19 @@ function getBundledSlugs( contentDir: string ): string[] {
 	return slugs;
 }
 
+async function forEachConcurrently< T >(
+	items: T[],
+	run: ( item: T ) => Promise< void >
+): Promise< void > {
+	const queue = [ ...items ];
+	const worker = async () => {
+		for ( let item = queue.shift(); item !== undefined; item = queue.shift() ) {
+			await run( item );
+		}
+	};
+	await Promise.all( Array.from( { length: CONCURRENT_DOWNLOADS }, worker ) );
+}
+
 async function downloadTranslationsFromApi(
 	apiUrl: string,
 	destPath: string,
@@ -66,24 +81,26 @@ async function downloadTranslationsFromApi(
 
 	await fs.ensureDir( destPath );
 
-	for ( const translation of translationsToDownload ) {
-		const { language, package: packageUrl } = translation;
-		const buffer = await withRetry( `language-packs:${ label }:${ language }`, async () => {
-			const response = await fetch( packageUrl, {
-				dispatcher: sharedDispatcher,
+	await forEachConcurrently(
+		translationsToDownload,
+		async ( { language, package: packageUrl } ) => {
+			const buffer = await withRetry( `language-packs:${ label }:${ language }`, async () => {
+				const response = await fetch( packageUrl, {
+					dispatcher: sharedDispatcher,
+				} );
+				if ( ! response.ok ) {
+					throwForHttpStatus( 'Translation download', response.status );
+				}
+				return Buffer.from( await response.arrayBuffer() );
 			} );
-			if ( ! response.ok ) {
-				throwForHttpStatus( 'Translation download', response.status );
-			}
-			return Buffer.from( await response.arrayBuffer() );
-		} );
 
-		const safeLabel = label.replace( /\//g, '-' );
-		const zipPath = path.join( os.tmpdir(), `wp-language-${ safeLabel }-${ language }.zip` );
-		await fs.writeFile( zipPath, buffer );
-		await extractZip( zipPath, destPath );
-		await fs.remove( zipPath );
-	}
+			const safeLabel = label.replace( /\//g, '-' );
+			const zipPath = path.join( os.tmpdir(), `wp-language-${ safeLabel }-${ language }.zip` );
+			await fs.writeFile( zipPath, buffer );
+			await extractZip( zipPath, destPath );
+			await fs.remove( zipPath );
+		}
+	);
 }
 
 async function removePoAndMoFiles( dirPath: string ): Promise< void > {

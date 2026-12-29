@@ -243,140 +243,167 @@ const config: ForgeConfig = {
 				...( platform === 'linux' && { npm_config_libc: 'glibc' } ),
 			};
 
-			console.log( 'Installing Studio app dependencies for bundling ...' );
-			// NOTE: The `app:install:bundle` script mutates the `apps/studio/node_modules` directory. You
-			// may need to rerun `npm ci` from the repo root to reset the dependency tree after packaging.
-			const studioNodeModules = path.join( repoRoot, 'apps', 'studio', 'node_modules' );
-			fs.rmSync( studioNodeModules, { recursive: true, force: true } );
-			await execAsync( [ 'npm', 'run', 'app:install:bundle' ], targetEnv );
+			const installAppDependencies = async () => {
+				console.log( 'Installing Studio app dependencies for bundling ...' );
+				// NOTE: The `app:install:bundle` script mutates the `apps/studio/node_modules` directory. You
+				// may need to rerun `npm ci` from the repo root to reset the dependency tree after packaging.
+				const studioNodeModules = path.join( repoRoot, 'apps', 'studio', 'node_modules' );
+				fs.rmSync( studioNodeModules, { recursive: true, force: true } );
+				await execAsync( [ 'npm', 'run', 'app:install:bundle' ], targetEnv );
+			};
 
-			if ( process.env.SKIP_LANGUAGE_PACKS ) {
-				console.log( 'Skipping language packs because SKIP_LANGUAGE_PACKS is set ...' );
-			} else {
-				console.log( 'Downloading language packs ...' );
-				await execAsync( [ 'npm', 'run', 'download-language-packs' ] );
-			}
-
-			console.log( 'Building CLI (with bundled node_modules) ...' );
-			// NOTE: The `cli:package` script mutates the `apps/cli/node_modules` directory. You may need to
-			// rerun `npm ci` from the repo root to reset the dependency tree after packaging.
-			const cliNodeModulesSource = path.join( repoRoot, 'apps', 'cli', 'node_modules' );
-			fs.rmSync( cliNodeModulesSource, { recursive: true, force: true } );
-			await execAsync( [ 'npm', 'run', 'cli:package' ], targetEnv );
-
-			// Remove native binaries for other platforms from CLI's node_modules.
-			// Some packages ship binaries for all platforms which causes code-signing failures
-			// on Windows when signtool encounters non-PE binaries (e.g., darwin .node files).
-			console.log( `Removing native binaries for other platforms from CLI bundle...` );
-			const cliNodeModules = path.join( repoRoot, 'apps', 'cli', 'dist', 'cli', 'node_modules' );
-
-			// Clean up koffi binaries (uses {platform}_{arch} format).
-			const koffiBuildDir = path.join( cliNodeModules, 'koffi', 'build', 'koffi' );
-			const koffiTarget = `${ platform }_${ arch }`;
-			if ( fs.existsSync( koffiBuildDir ) ) {
-				const koffiDirs = fs.readdirSync( koffiBuildDir );
-				const koffiTargetPath = path.join( koffiBuildDir, koffiTarget );
-				// Refuse to delete anything unless the target arch is present *as a directory* —
-				// guards against a koffi naming/layout change silently nuking every prebuilt.
-				const targetIsDir =
-					fs.existsSync( koffiTargetPath ) && fs.statSync( koffiTargetPath ).isDirectory();
-				if ( ! targetIsDir ) {
-					console.warn(
-						`Skipping koffi cleanup: no directory named ${ koffiTarget } in ${ koffiBuildDir }`
-					);
+			const downloadLanguagePacks = async () => {
+				if ( process.env.SKIP_LANGUAGE_PACKS ) {
+					console.log( 'Skipping language packs because SKIP_LANGUAGE_PACKS is set ...' );
 				} else {
-					for ( const platformArchDir of koffiDirs ) {
-						if ( platformArchDir !== koffiTarget ) {
-							const dirToRemove = path.join( koffiBuildDir, platformArchDir );
-							if ( fs.statSync( dirToRemove ).isDirectory() ) {
-								fs.rmSync( dirToRemove, { recursive: true, force: true } );
-								console.log( `Removed koffi/build/koffi/${ platformArchDir }` );
+					console.log( 'Downloading language packs ...' );
+					await execAsync( [ 'npm', 'run', 'download-language-packs' ] );
+				}
+			};
+
+			const packageCli = async () => {
+				console.log( 'Installing CLI dependencies for bundling ...' );
+				// NOTE: The CLI's `install:bundle` script mutates the `apps/cli/node_modules` directory. You may need to
+				// rerun `npm ci` from the repo root to reset the dependency tree after packaging.
+				const cliNodeModulesSource = path.join( repoRoot, 'apps', 'cli', 'node_modules' );
+				fs.rmSync( cliNodeModulesSource, { recursive: true, force: true } );
+				await Promise.all( [
+					downloadLanguagePacks(),
+					execAsync( [ 'npm', '-w', 'wp-studio', 'run', 'install:bundle' ], targetEnv ),
+				] );
+
+				console.log( 'Building CLI (with bundled node_modules) ...' );
+				await execAsync( [ 'npm', '-w', 'wp-studio', 'run', 'build:prod' ], targetEnv );
+
+				// Remove native binaries for other platforms from CLI's node_modules.
+				// Some packages ship binaries for all platforms which causes code-signing failures
+				// on Windows when signtool encounters non-PE binaries (e.g., darwin .node files).
+				console.log( `Removing native binaries for other platforms from CLI bundle...` );
+				const cliNodeModules = path.join( repoRoot, 'apps', 'cli', 'dist', 'cli', 'node_modules' );
+
+				// Clean up koffi binaries (uses {platform}_{arch} format).
+				const koffiBuildDir = path.join( cliNodeModules, 'koffi', 'build', 'koffi' );
+				const koffiTarget = `${ platform }_${ arch }`;
+				if ( fs.existsSync( koffiBuildDir ) ) {
+					const koffiDirs = fs.readdirSync( koffiBuildDir );
+					const koffiTargetPath = path.join( koffiBuildDir, koffiTarget );
+					// Refuse to delete anything unless the target arch is present *as a directory* —
+					// guards against a koffi naming/layout change silently nuking every prebuilt.
+					const targetIsDir =
+						fs.existsSync( koffiTargetPath ) && fs.statSync( koffiTargetPath ).isDirectory();
+					if ( ! targetIsDir ) {
+						console.warn(
+							`Skipping koffi cleanup: no directory named ${ koffiTarget } in ${ koffiBuildDir }`
+						);
+					} else {
+						for ( const platformArchDir of koffiDirs ) {
+							if ( platformArchDir !== koffiTarget ) {
+								const dirToRemove = path.join( koffiBuildDir, platformArchDir );
+								if ( fs.statSync( dirToRemove ).isDirectory() ) {
+									fs.rmSync( dirToRemove, { recursive: true, force: true } );
+									console.log( `Removed koffi/build/koffi/${ platformArchDir }` );
+								}
 							}
 						}
 					}
 				}
-			}
 
-			// Strip AI provider SDKs Studio never loads (Mistral, AWS Bedrock). pi-ai loads them
-			// lazily and Studio doesn't expose them, so they're dead weight — and @mistralai's
-			// ~200-char generated filenames, nested under pi-coding-agent, blow past Windows'
-			// 260-char path limit and crash the Squirrel maker.
-			console.log( 'Removing unused AI provider SDKs from CLI bundle...' );
-			const unusedProviderPatterns = [
-				'{@mistralai,@aws-sdk,@aws-crypto,@smithy}/',
-				'**/node_modules/{@mistralai,@aws-sdk,@aws-crypto,@smithy}/',
-			];
-			const unusedProviderPaths = globSync( unusedProviderPatterns, {
-				cwd: cliNodeModules,
-				absolute: true,
-			} );
-			for ( const providerPath of unusedProviderPaths ) {
-				fs.rmSync( providerPath, { recursive: true, force: true } );
-				console.log( `Removed ${ providerPath }` );
-			}
-			if ( platform === 'win32' ) {
-				// Verify the prune succeeded — a leftover provider tree on Windows resurfaces as
-				// the PathTooLongException the prune exists to prevent. Fail now with context
-				// instead of letting the Squirrel maker crash later.
-				const remaining = globSync( unusedProviderPatterns, {
+				// Strip AI provider SDKs Studio never loads (Mistral, AWS Bedrock). pi-ai loads them
+				// lazily and Studio doesn't expose them, so they're dead weight — and @mistralai's
+				// ~200-char generated filenames, nested under pi-coding-agent, blow past Windows'
+				// 260-char path limit and crash the Squirrel maker.
+				console.log( 'Removing unused AI provider SDKs from CLI bundle...' );
+				const unusedProviderPatterns = [
+					'{@mistralai,@aws-sdk,@aws-crypto,@smithy}/',
+					'**/node_modules/{@mistralai,@aws-sdk,@aws-crypto,@smithy}/',
+				];
+				const unusedProviderPaths = globSync( unusedProviderPatterns, {
 					cwd: cliNodeModules,
 					absolute: true,
 				} );
-				if ( remaining.length > 0 ) {
-					throw new Error(
-						`Could not prune ${ remaining.length } provider director(ies) that exceed ` +
-							`Windows' 260-char path limit: ${ remaining.join( ', ' ) }`
-					);
+				for ( const providerPath of unusedProviderPaths ) {
+					fs.rmSync( providerPath, { recursive: true, force: true } );
+					console.log( `Removed ${ providerPath }` );
 				}
-			}
+				if ( platform === 'win32' ) {
+					// Verify the prune succeeded — a leftover provider tree on Windows resurfaces as
+					// the PathTooLongException the prune exists to prevent. Fail now with context
+					// instead of letting the Squirrel maker crash later.
+					const remaining = globSync( unusedProviderPatterns, {
+						cwd: cliNodeModules,
+						absolute: true,
+					} );
+					if ( remaining.length > 0 ) {
+						throw new Error(
+							`Could not prune ${ remaining.length } provider director(ies) that exceed ` +
+								`Windows' 260-char path limit: ${ remaining.join( ', ' ) }`
+						);
+					}
+				}
+			};
 
-			console.log( `Downloading Node.js binary for ${ platform }-${ arch }...` );
-			await execAsync( [
-				'node',
-				'--experimental-strip-types',
-				path.join( repoRoot, 'scripts', 'download-node-binary.ts' ),
-				platform,
-				arch,
-			] );
-
-			console.log(
-				`Downloading PHP ${ RecommendedPHPVersion } package for ${ platform }-${ arch }...`
-			);
-			fs.rmSync( bundledPhpBinaryRoot, { recursive: true, force: true } );
-			await execAsync(
-				[
+			const downloadNodeBinary = async () => {
+				console.log( `Downloading Node.js binary for ${ platform }-${ arch }...` );
+				await execAsync( [
 					'node',
 					'--experimental-strip-types',
-					path.join( repoRoot, 'scripts', 'download-php-binary.ts' ),
-					RecommendedPHPVersion,
+					path.join( repoRoot, 'scripts', 'download-node-binary.ts' ),
 					platform,
 					arch,
-					'--install-root',
-					bundledPhpBinaryRoot,
-				],
-				{
-					STUDIO_PHP_BINARY_DOWNLOAD_REQUIRED: '1',
-				}
-			);
-
-			// Build CLI launcher executable for Windows AppX (Microsoft Store).
-			// AppX packages require AppExecutionAlias with an .exe target — batch files won't work.
-			if ( platform === 'win32' ) {
-				const pkgArch = arch === 'x64' ? 'x64' : 'arm64';
-				const target = `node22-win-${ pkgArch }`;
-				console.log( `Building CLI launcher executable for ${ target }...` );
-				await pkgExec( [
-					'bin/studio-cli-launcher.js',
-					'--target',
-					target,
-					'--output',
-					'bin/studio-cli.exe',
-					'--compress',
-					'GZip',
-					'--no-bytecode',
-					'--public',
 				] );
-			}
+			};
+
+			const downloadPhpBinary = async () => {
+				console.log(
+					`Downloading PHP ${ RecommendedPHPVersion } package for ${ platform }-${ arch }...`
+				);
+				fs.rmSync( bundledPhpBinaryRoot, { recursive: true, force: true } );
+				await execAsync(
+					[
+						'node',
+						'--experimental-strip-types',
+						path.join( repoRoot, 'scripts', 'download-php-binary.ts' ),
+						RecommendedPHPVersion,
+						platform,
+						arch,
+						'--install-root',
+						bundledPhpBinaryRoot,
+					],
+					{
+						STUDIO_PHP_BINARY_DOWNLOAD_REQUIRED: '1',
+					}
+				);
+			};
+
+			const buildCliLauncher = async () => {
+				// Build CLI launcher executable for Windows AppX (Microsoft Store).
+				// AppX packages require AppExecutionAlias with an .exe target — batch files won't work.
+				if ( platform === 'win32' ) {
+					const pkgArch = arch === 'x64' ? 'x64' : 'arm64';
+					const target = `node22-win-${ pkgArch }`;
+					console.log( `Building CLI launcher executable for ${ target }...` );
+					await pkgExec( [
+						'bin/studio-cli-launcher.js',
+						'--target',
+						target,
+						'--output',
+						'bin/studio-cli.exe',
+						'--compress',
+						'GZip',
+						'--no-bytecode',
+						'--public',
+					] );
+				}
+			};
+
+			// These write to separate folders, so none of them waits for another.
+			await Promise.all( [
+				installAppDependencies(),
+				packageCli(),
+				downloadNodeBinary(),
+				downloadPhpBinary(),
+				buildCliLauncher(),
+			] );
 		},
 	},
 };

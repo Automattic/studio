@@ -20,7 +20,9 @@ const siteId = 'loaded-files-e2e';
 it( 'lists the site files each kind of request loads', { tags: [ 'e2e' ] }, async () => {
 	await ensurePhpBinaryAvailable( phpVersion );
 	nock.enableNetConnect( '127.0.0.1' );
-	const site = fs.realpathSync( fs.mkdtempSync( path.join( os.tmpdir(), 'studio-loaded-' ) ) );
+	const site = fs.realpathSync.native(
+		fs.mkdtempSync( path.join( os.tmpdir(), 'studio-loaded-' ) )
+	);
 	fs.mkdirSync( path.join( site, 'wp-admin' ) );
 	fs.writeFileSync( path.join( site, 'plugin.php' ), '<?php' );
 	fs.writeFileSync( path.join( site, 'index.php' ), "<?php require __DIR__ . '/plugin.php';" );

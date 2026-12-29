@@ -2,7 +2,12 @@ import { ThreadOrigin } from '../threads/thread-origin';
 import { getMentions, mentionPattern, writeMention } from '@studio/agent/protocol/bot-mention';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { Button, ToolbarButton, VisuallyHidden } from '@studio/ds';
-import { ChevronRightIcon, GlobeIcon, MessageSquareTextIcon } from '@studio/ds/icons';
+import {
+	ChevronRightIcon,
+	GlobeIcon,
+	MessageSquareTextIcon,
+	PaperclipIcon,
+} from '@studio/ds/icons';
 import { DEFAULT_PROVIDER_ID, getDefaultAiModel, normalizeChannelSiteUrl } from '@studio/providers';
 import { Link, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -57,7 +62,12 @@ import {
 	subscribeAnnotationSend,
 	truncateText,
 } from '@/features/annotations';
-import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
+import type { ComposerAttachment } from '@/data/use-composer-attachments';
+import {
+	AssistantText,
+	MessageAttachments,
+	UserTurn,
+} from '@/features/chats/session-view/conversation/message';
 import conversationStyles from '@/features/chats/session-view/conversation/style.module.css';
 import { StartingActivity } from '@/features/chats/session-view/conversation/trace';
 import { SessionFrame } from '@/features/chats/session-view/session-frame';
@@ -408,7 +418,7 @@ export function SiteConversationView( {
 	const [ openingChannel, setOpeningChannel ] = useState( false );
 	const threadsButton = useRef< HTMLButtonElement >( null );
 	const [ browsing, setBrowsing ] = useState< string >();
-	const { sending, send, sendThreadReply } = useSendToSiteConversation( site, query );
+	const { sending, send, sendThreadReply, uploadFiles } = useSendToSiteConversation( site, query );
 	const agents = useConversationAgents( site );
 	const findMissingAgents = useFindMissingAgents( site );
 	const locale = useUserLocale() ?? 'en';
@@ -485,8 +495,14 @@ export function SiteConversationView( {
 		loaded: targetLoaded && ! paused,
 	} );
 	const draftKey = `site-conversation:${ siteId }/${ conversationId }`;
+	const [ fileError, setFileError ] = useState< { key: string; message: string } >();
 	// A note stays on the preview until the conversation has it, so it's sent again from there.
-	const onSend = async ( prompt: string, thread?: ThreadTarget, onNoteArrived?: () => void ) => {
+	const onSend = async (
+		prompt: string,
+		thread?: ThreadTarget,
+		onNoteArrived?: () => void,
+		attachments?: ComposerAttachment[]
+	) => {
 		const mentions = getMentions( prompt );
 		const blockedBots = multiplayer
 			? members?.filter(
@@ -528,9 +544,11 @@ export function SiteConversationView( {
 		const message = { text: prompt.replace( mentionPattern, '@$1' ), mentions };
 		const id = crypto.randomUUID();
 		const post = async () => {
+			const files = attachments?.length ? await uploadFiles( attachments ) : undefined;
+			const turn = files ? { ...message, files } : message;
 			if ( ! thread ) {
 				prepareSend( id );
-				await send( id, message, onNoteArrived );
+				await send( id, turn, onNoteArrived );
 				onNoteArrived?.();
 				return;
 			}
@@ -544,13 +562,14 @@ export function SiteConversationView( {
 				known?.sourceId === thread.id ? known.threadId : undefined
 			);
 			replyingThread.current = { sourceId: thread.id, threadId };
-			await sendThreadReply( threadId, message, ( error ) =>
+			await sendThreadReply( threadId, turn, ( error ) =>
 				toast.error( __( 'No answer from the site' ), { description: getErrorMessage( error ) } )
 			);
 		};
 		return post().catch( ( error: unknown ) => {
-			if ( ! isCached() ) return;
 			const arrived = error instanceof SendError && error.arrived;
+			if ( attachments?.length && ! arrived ) throw error;
+			if ( ! isCached() ) return;
 			if ( arrived ) onNoteArrived?.();
 			// The text goes back in the composer, unless the next message is already there.
 			// Another failed message, of any chat, can be on its way to a composer.
@@ -786,7 +805,17 @@ export function SiteConversationView( {
 					<div className={ clsx( sessionStyles.column, sessionStyles.composerColumn ) }>
 						<Composer
 							ref={ composer }
-							textOnly
+							siteFiles
+							fallbackNotice={
+								fileError?.key === draftKey
+									? {
+											role: 'alert',
+											icon: PaperclipIcon,
+											message: fileError.message,
+											onDismiss: () => setFileError( undefined ),
+									  }
+									: undefined
+							}
 							ariaLabel={
 								data.isMain
 									? __( 'Message this channel' )
@@ -804,6 +833,25 @@ export function SiteConversationView( {
 							busy={ false }
 							placeholder={ __( 'Message everyone, or @ someone' ) }
 							onSend={ async ( prompt, options ) => {
+								setFileError( undefined );
+								if ( options?.siteAttachments?.length ) {
+									try {
+										// Once the chat has the message, the composer is free while the bot answers.
+										await new Promise< void >( ( resolve, reject ) => {
+											onSend( prompt, options.thread, resolve, options.siteAttachments ).then(
+												() => resolve(),
+												reject
+											);
+										} );
+									} catch ( error ) {
+										setFileError( {
+											key: draftKey,
+											message: getErrorMessage( error ) || __( 'Couldn’t send the message.' ),
+										} );
+										throw error;
+									}
+									return;
+								}
 								const sent = onSend( prompt, options?.thread );
 								// The composer is free for the next message while the agents answer this one.
 								if ( options?.thread ) await sent;
@@ -842,6 +890,7 @@ export function SiteConversationView( {
 											)?.avatar,
 										} }
 									>
+										<MessageAttachments files={ origin.message.files } />
 										{ channel && (
 											<Link
 												to="/sites/$siteId/conversations/$conversationId"
@@ -908,7 +957,7 @@ export function SiteConversationView( {
 										) : person && ! identifyPeople && first.author ? (
 											<span className={ styles.author }>{ first.author }</span>
 										) : null }
-										{ [ first, ...rest ].map( ( { id, role, text, thread } ) => {
+										{ [ first, ...rest ].map( ( { id, role, text, thread, files } ) => {
 											const threadAction =
 												multiplayer && isChannel
 													? {
@@ -924,6 +973,7 @@ export function SiteConversationView( {
 															showActions
 															authorName={ sharedTranscript ? name : undefined }
 															peer={ peer }
+															files={ files }
 															text={ text }
 															threadAction={ threadAction }
 														/>
@@ -932,6 +982,7 @@ export function SiteConversationView( {
 															entryId={ id }
 															text={ text }
 															messageText={ text }
+															files={ files }
 															copyText={ text }
 															threadAction={ threadAction }
 															authorName={ sharedTranscript ? name : undefined }
@@ -960,11 +1011,12 @@ export function SiteConversationView( {
 								) ) }
 							{ sending
 								.filter( ( message ) => ! message.arrived )
-								.map( ( { id, text } ) => (
+								.map( ( { id, text, files } ) => (
 									<div key={ id } className={ conversationStyles.speakerGroup } data-speaker="user">
 										<UserTurn
 											entryId={ id }
 											showActions={ false }
+											files={ files }
 											text={ text }
 											authorName={ sharedTranscript ? __( 'You' ) : undefined }
 										/>

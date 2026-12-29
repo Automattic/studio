@@ -2,7 +2,7 @@ import { createAssistantMessageEventStream } from '@earendil-works/pi-ai/utils/e
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import { createRpcRequest, requestHeaders, type AgentFetch, type EndpointOptions } from './request';
-import type { AgentClient, AiConnection, Mention } from '../types';
+import type { AgentClient, AiConnection, Mention, SiteConversationFile } from '../types';
 import type { AssistantMessage, TextContent, TranscriptContext } from '@earendil-works/pi-ai';
 
 export { getConversation, listConversations } from './conversations';
@@ -245,6 +245,7 @@ type ConnectionOptions = Partial< A2AConversation > & {
 	// Who the message mentions, for a site that routes it among its agents. Without
 	// this, even empty, the chat has one agent and shows only the task's own reply.
 	mentions?: Mention[];
+	files?: SiteConversationFile[];
 	// What was said in the chat out of the agent's sight, sent ahead of the message.
 	missed?: string;
 	// Called as each turn settles, including one that fails after the server named its context.
@@ -533,7 +534,14 @@ async function runTurn(
 					taskId: connection.taskId,
 					parts: [
 						...( connection.missed ? [ { text: connection.missed } ] : [] ),
-						...messageParts( context ),
+						...messageParts( context ).filter(
+							( part ) => ! connection.files?.length || part.text !== ''
+						),
+						...( connection.files ?? [] ).map( ( { url, mediaType, filename } ) => ( {
+							url,
+							mediaType,
+							filename,
+						} ) ),
 					],
 					...( connection.client && { extensions: [ CLIENT_CONTEXT_EXTENSION ] } ),
 					...( ( connection.client || connection.mentions?.length ) && {

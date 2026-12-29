@@ -33,6 +33,7 @@ import {
 	useSiteMembers,
 } from '@/data/queries/use-site-members';
 import {
+	NoAccessError,
 	SendError,
 	useConversationAgents,
 	useConversationChannel,
@@ -590,7 +591,9 @@ export function SiteConversationView( {
 	const error = unreadable ? (
 		<div className={ sessionStyles.loadError } role="alert">
 			<span>
-				{ data
+				{ query.error instanceof NoAccessError
+					? __( 'You don’t have access to this conversation.' )
+					: data
 					? __( 'New messages could not load from the site.' )
 					: isChannel
 					? __( 'This channel could not load from the site.' )

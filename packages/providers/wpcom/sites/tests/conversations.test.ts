@@ -114,10 +114,25 @@ it( 'lists nothing for a site without the method, and fails when the site can’
 	await expect( wpcomSites.conversations!.list( config, 123, 'site-agent' ) ).resolves.toEqual(
 		[]
 	);
+	reply = { status: 403, body: {} };
+	await expect( wpcomSites.conversations!.list( config, 123, 'site-agent' ) ).resolves.toEqual(
+		[]
+	);
 	reply = { status: 500, body: {} };
 	await expect( wpcomSites.conversations!.list( config, 123, 'site-agent' ) ).rejects.toThrow(
 		'could not load'
 	);
+} );
+
+it( 'tells a conversation the person may not read from one that can’t load', async () => {
+	const read = () =>
+		wpcomSites.action!( config, 'readChannelConversation', { site: '123', conversation: 'main' } );
+	reply = {
+		body: { code: 403, body: { code: 'agents_conversation_session_owner_forbidden' } },
+	};
+	await expect( read() ).resolves.toBeNull();
+	reply = { body: { code: 500, body: {} } };
+	await expect( read() ).rejects.toThrow();
 } );
 
 it( 'lists followed threads and all pages of threads shared outside readable channels', async () => {
@@ -250,13 +265,13 @@ it.each( [
 		result: 'unsupported',
 		body: { channels: [ { id: 1, connector: '', name: 'Old' } ], next_cursor: null },
 	},
-	{ result: 'failed', body: { code: 'ability_invalid_permissions' } },
+	{ result: 'refused', body: { code: 'ability_invalid_permissions' } },
 	{ result: 'failed', body: {} },
 ] )( 'reports a $result channel list', async ( { result, body } ) => {
 	reply = { body: { body } };
 	const listing = wpcomSites.action!( config, 'listChannels', { site: '123' } );
-	if ( result === 'unsupported' ) await expect( listing ).resolves.toBeNull();
-	else await expect( listing ).rejects.toThrow();
+	if ( result === 'failed' ) await expect( listing ).rejects.toThrow();
+	else await expect( listing ).resolves.toBeNull();
 } );
 
 it.each( [

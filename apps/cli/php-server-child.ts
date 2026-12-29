@@ -140,7 +140,11 @@ export async function waitForServerReady( url: string, signal?: AbortSignal ): P
 	while ( true ) {
 		signal?.throwIfAborted();
 		try {
-			const response = await fetch( url, { redirect: 'manual', signal } );
+			const response = await fetch( url, {
+				redirect: 'manual',
+				signal,
+				headers: { 'X-Studio-Start-Check': '1' },
+			} );
 			// Leaving the body unread can crash undici's parser when the server closes the
 			// connection to end the response, as the PHP dev server does.
 			await response.body?.cancel();
@@ -551,7 +555,7 @@ export async function startServer(
 	// configured credentials, and no Blueprint ran after it that could change them.
 	let credentialsJustInstalled = false;
 
-	void scanWordPressFiles( config.sitePath, phpVersion, stopSignal );
+	void scanWordPressFiles( config.sitePath, phpVersion, stopSignal, config.siteId );
 
 	try {
 		stopSignal.throwIfAborted();

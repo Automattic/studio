@@ -656,13 +656,14 @@ export interface Connector {
 		prompt: string,
 		options?: {
 			turnId?: string;
+			threadEntryId?: string;
 			reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
 			displayMessage?: string;
 			images?: StudioChatImage[];
 			files?: StudioChatFileAttachment[];
 			visualAnnotations?: StudioVisualAnnotationSummary[];
 		}
-	): Promise< { runId: string } >;
+	): Promise< { runId: string; sessionId?: string } >;
 	getActiveAgentRuns(): Promise< ActiveAgentRun[] >;
 	// Persist a UI-driven model override for the session. The CLI picks this up
 	// on the next turn; the change survives reloads because it's written to the

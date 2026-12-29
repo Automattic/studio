@@ -947,19 +947,27 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			} );
 		},
 
-		async continueSession( sessionId, prompt, options ): Promise< { runId: string } > {
-			return api< { runId: string } >( `/sessions/${ encodeURIComponent( sessionId ) }/messages`, {
-				method: 'POST',
-				body: JSON.stringify( {
-					prompt,
-					turnId: options?.turnId,
-					reply: options?.reply,
-					displayMessage: options?.displayMessage,
-					images: options?.images,
-					files: options?.files,
-					visualAnnotations: options?.visualAnnotations,
-				} ),
-			} );
+		async continueSession(
+			sessionId,
+			prompt,
+			options
+		): Promise< { runId: string; sessionId?: string } > {
+			return api< { runId: string; sessionId?: string } >(
+				`/sessions/${ encodeURIComponent( sessionId ) }/messages`,
+				{
+					method: 'POST',
+					body: JSON.stringify( {
+						prompt,
+						turnId: options?.turnId,
+						threadEntryId: options?.threadEntryId,
+						reply: options?.reply,
+						displayMessage: options?.displayMessage,
+						images: options?.images,
+						files: options?.files,
+						visualAnnotations: options?.visualAnnotations,
+					} ),
+				}
+			);
 		},
 		async getActiveAgentRuns(): Promise< ActiveAgentRun[] > {
 			return api< ActiveAgentRun[] >( '/runs/active' );

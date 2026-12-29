@@ -301,6 +301,9 @@ export const Conversation = memo( function Conversation( {
 	onAnswerQuestion,
 	onAnswerQuestions,
 	onBranch,
+	onThreadReply,
+	threadRow,
+	origin,
 	onOpenChat,
 	branchTitle,
 	revealMessage,
@@ -326,6 +329,9 @@ export const Conversation = memo( function Conversation( {
 	onAnswerQuestion: ( question: string, label: string ) => void;
 	onAnswerQuestions?: ( updates: Record< string, string > ) => Promise< boolean >;
 	onBranch?: ( entryId: string ) => void;
+	onThreadReply?: ( entryId: string ) => void;
+	threadRow?: ( entryId: string ) => ReactNode;
+	origin?: ReactNode;
 	onOpenChat?: ( sessionId: string ) => void;
 	branchTitle?: string;
 	revealMessage?: { entryId: string; request: number };
@@ -432,6 +438,14 @@ export const Conversation = memo( function Conversation( {
 					joinedAbove: canJoinBubbles( visibleRows[ index - 1 ], item ),
 					joinedBelow: canJoinBubbles( item, visibleRows[ index + 1 ] ),
 				};
+				const entryId = 'entryId' in item ? item.entryId : undefined;
+				const threadAction =
+					entryId &&
+					onThreadReply &&
+					( item.kind === 'user-text' || ( item.kind === 'assistant-text' && ! item.streaming ) ) &&
+					getCompletedTurnBoundary( baseEntries, entryId )
+						? { open: false, inMenu: true, run: () => onThreadReply( entryId ) }
+						: undefined;
 				switch ( item.kind ) {
 					case 'branch-origin':
 						return (
@@ -447,6 +461,8 @@ export const Conversation = memo( function Conversation( {
 							<UserTurn
 								onOpenChat={ onOpenChat }
 								entryId={ item.entryId }
+								threadAction={ threadAction }
+								threadRow={ entryId ? threadRow?.( entryId ) : undefined }
 								showActions={ true }
 								compactActions={ compactActions }
 								reply={ item.reply }
@@ -474,6 +490,8 @@ export const Conversation = memo( function Conversation( {
 								showActions={ true }
 								compactActions={ compactActions }
 								entryId={ item.entryId }
+								threadAction={ threadAction }
+								threadRow={ entryId ? threadRow?.( entryId ) : undefined }
 								onBranch={
 									item.key === lastMessageKey &&
 									item.entryId &&
@@ -607,6 +625,8 @@ export const Conversation = memo( function Conversation( {
 			onAnswerQuestion,
 			onAnswerQuestions,
 			onBranch,
+			onThreadReply,
+			threadRow,
 			data.summary.id,
 			onOpenChat,
 			onOpenReply,
@@ -668,6 +688,7 @@ export const Conversation = memo( function Conversation( {
 				data-compact-actions={ compactActions || undefined }
 				data-session-id={ data.summary.id }
 			>
+				{ origin }
 				{ groups.map( ( group ) => (
 					<Fragment key={ group.items[ 0 ].key }>
 						{ group.separatorAt !== undefined && (

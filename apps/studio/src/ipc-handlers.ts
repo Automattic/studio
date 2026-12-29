@@ -474,13 +474,15 @@ export async function continueAiSession(
 		images?: StudioChatImage[];
 		files?: StudioChatFileAttachment[];
 		visualAnnotations?: unknown;
+		threadEntryId?: string;
 	} = {}
-): Promise< { runId: string } > {
+): Promise< { runId: string; sessionId?: string } > {
 	const images = validateStudioChatImages( options.images );
 	const files = validateStudioChatFiles( options.files );
 	const visualAnnotations = validateStudioVisualAnnotations( options.visualAnnotations, images );
-	const result = startAgentRun( {
+	const result = await startAgentRun( {
 		sessionId,
+		threadEntryId: options.threadEntryId,
 		prompt: expandSkillCommandPrompt( prompt ),
 		turnId: options.turnId,
 		reply: validateReplyReference( options.reply ),
@@ -493,7 +495,7 @@ export async function continueAiSession(
 	void recordAnnotationSubmitted( {
 		annotationCount: visualAnnotations?.length ?? 0,
 		sessionsRoot: getSessionsDirectory(),
-		sessionId,
+		sessionId: result.sessionId ?? sessionId,
 		record: recordTracksEvent,
 	} );
 	return result;

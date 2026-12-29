@@ -2889,7 +2889,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 400 ).json( { error: ( error as Error ).message } );
 				return;
 			}
-			const { runId } = runManager.startAgentRun( {
+			const input = {
 				sessionId: req.params.id,
 				prompt: expandSkillCommandPrompt( prompt ),
 				turnId: typeof req.body.turnId === 'string' ? req.body.turnId : undefined,
@@ -2898,14 +2898,18 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				images,
 				files,
 				visualAnnotations: validatedVisualAnnotations,
-			} );
+			};
+			const result =
+				req.body.threadEntryId !== undefined
+					? await runManager.startThreadReply( sessionsRoot, req.body.threadEntryId, input )
+					: { ...runManager.startAgentRun( input ), sessionId: undefined };
 			void recordAnnotationSubmitted( {
 				annotationCount: validatedVisualAnnotations?.length ?? 0,
 				sessionsRoot,
-				sessionId: req.params.id,
+				sessionId: result.sessionId ?? req.params.id,
 				record: options.recordTracksEvent,
 			} );
-			res.json( { runId } );
+			res.json( result );
 		} )
 	);
 

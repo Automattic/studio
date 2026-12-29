@@ -14,7 +14,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
 import { memberKey, useSiteOrganizationMembers } from '@/data/queries/use-site-members';
-import { MemberName } from './member-name';
+import { MemberName } from '../member-name';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
 import type { SiteMember } from '@studio/providers';

@@ -303,6 +303,43 @@ export async function resolveSiteBotApproval(
 	return result;
 }
 
+// Agents API 0.94 or later. The site still asks about what its plugins say a person must always see,
+// and about what the administrator may not approve.
+const APPROVE_FOR_USER = `$user = get_user_by( 'login', getenv( 'STUDIO_WP_USER' ) );
+wp_set_current_user( $user ? $user->ID : 0 );
+$approve = 'AgentsAPI\\\\AI\\\\Approvals\\\\agents_maybe_approve_pending_action';
+$action = function_exists( $approve ) ? AgentsAPI\\AI\\Approvals\\agents_get_pending_action_store()?->get( getenv( 'STUDIO_ACTION' ) ) : null;
+add_filter( 'agents_api_approval_mode', static fn() => 'approve', PHP_INT_MAX );
+$settled = $action ? $approve( $action ) : null;
+$result = $settled['result'] ?? null;
+echo json_encode( is_wp_error( $result ) ? array( 'error' => $result->get_error_message() ) : array( 'approved' => null !== $settled, 'result' => $result ) );`;
+
+/**
+ * Has the site make a change it held, for a user who chose not to be asked. Undefined when the site
+ * wants them asked about this one. Throws the site's own reason when the change failed.
+ */
+export async function approveSiteBotChange(
+	site: ConfigSite,
+	id: string
+): Promise< { result: unknown } | undefined > {
+	const { error, approved, result } = z
+		.object( {
+			error: z.string().optional(),
+			approved: z.boolean().optional(),
+			result: z.unknown().optional(),
+		} )
+		.parse(
+			( await runPhp( site, APPROVE_FOR_USER, {
+				STUDIO_WP_USER: site.adminUsername ?? DEFAULT_ADMIN_USERNAME,
+				STUDIO_ACTION: id,
+			} ) ) || {}
+		);
+	if ( approved === undefined ) {
+		throw new Error( error || 'The site didn’t complete the request.' );
+	}
+	return approved ? { result } : undefined;
+}
+
 function assertSaved( result: unknown ) {
 	const { error } = z
 		.object( { error: z.string().optional() } )

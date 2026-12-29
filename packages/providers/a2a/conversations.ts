@@ -2,6 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import { RemoteSiteError } from '../errors';
 import { readSiteFiles } from '../site-conversation-files';
+import { siteQuestionMetadata } from '../site-questions';
 import { createRpcRequest, type EndpointOptions } from './request';
 import type { SiteConversation, SiteConversationSummary } from '../types';
 
@@ -9,9 +10,13 @@ const text = z.string().nullish().catch( undefined );
 const ids = z.array( z.string() ).optional().catch( undefined );
 const message = z.object( {
 	messageId: z.string(),
+	taskId: z.string().min( 1 ).optional().catch( undefined ),
 	role: z.enum( [ 'user', 'agent' ] ),
 	parts: z.array( z.looseObject( { kind: text, text } ) ),
-	metadata: z.object( { author: text, agent: text } ).nullish(),
+	metadata: z
+		.object( { author: text, agent: text, author_id: text, ...siteQuestionMetadata } )
+		.nullish()
+		.catch( undefined ),
 } );
 const listResult = z.object( {
 	tasks: z.array(
@@ -126,16 +131,24 @@ export async function getConversation(
 		nextAgents: task.metadata?.nextAgents,
 		messages: ( task.history ?? [] )
 			.filter( ( entry ) => entry !== null )
-			.flatMap( ( { messageId, role, parts, metadata } ) => {
+			.flatMap( ( { messageId, taskId, role, parts, metadata } ) => {
 				const text = parts.map( ( part ) => part.text ?? '' ).join( '' );
 				const files = readSiteFiles( parts );
-				return text.trim() || files
+				const question = role === 'agent' ? metadata?.input_required : undefined;
+				const answerTo = role === 'user' ? metadata?.answer_to : undefined;
+				return text.trim() || files || question || answerTo
 					? [
 							{
 								id: messageId,
 								role: role === 'agent' ? ( 'assistant' as const ) : role,
 								text,
 								...( files && { files } ),
+								// Legacy history uses the conversation ID where a turn ID would go.
+								...( question && {
+									question: { ...question, ...( taskId && taskId !== contextId && { taskId } ) },
+								} ),
+								...( answerTo && { answerTo } ),
+								...( metadata?.author_id && { authorId: metadata.author_id } ),
 								author: metadata?.author || undefined,
 								agent: metadata?.agent || undefined,
 							},

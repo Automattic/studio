@@ -40,7 +40,7 @@ function agentEndpoint( { token, blogId }: SiteAuth, agentId: string ) {
 
 export function createSiteAgentConnection(
 	auth: SiteAuth,
-	{ agentId, sessionId, model, client, mentions, files }: SiteAgentOptions
+	{ agentId, sessionId, model, client, mentions, files, answer }: SiteAgentOptions
 ): AiConnection {
 	return createA2AConnection( {
 		...agentEndpoint( auth, agentId ),
@@ -50,6 +50,7 @@ export function createSiteAgentConnection(
 		client,
 		mentions,
 		files,
+		answer,
 	} );
 }
 

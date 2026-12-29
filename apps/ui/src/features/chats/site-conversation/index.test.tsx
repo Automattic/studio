@@ -13,7 +13,6 @@ const channelList = < T, >( channels: T[] ) => ( { channels, addedThreads: [] } 
 
 const FIRST = '2026-12-22T21:30:18+00:00';
 const LATER = '2026-12-22T21:35:00+00:00';
-const LATEST = '2026-12-22T21:40:00+00:00';
 const messages: SiteConversation[ 'messages' ] = [
 	{ id: 'm1', role: 'user', text: 'Is the menu live?', author: 'Chris Huber' },
 	{ id: 'm2', role: 'assistant', text: 'It is live.', agent: 'site-agent' },
@@ -1099,7 +1098,7 @@ it( 'lets a site member without a bot open a channel and post a message mentioni
 						threads:
 							channelMessages.length > 1
 								? [
-										{ id: 'dinner', title: 'Dinner plans', updatedAt: FIRST },
+										{ id: 'dinner', title: 'Dinner plans', updatedAt: new Date().toISOString() },
 										...( replied ? [ thread ] : [] ),
 								  ]
 								: [],
@@ -1567,11 +1566,13 @@ function setupReplies( {
 		author: 'Ana',
 		authorId: '8',
 	};
+	const now = Date.now();
+	const activityAt = ( offset: number ) => new Date( now + offset ).toISOString();
 	const thread = {
 		id: 'lunch',
 		title: 'Lunch plans',
 		messageCount: 1,
-		updatedAt: FIRST,
+		updatedAt: activityAt( 0 ),
 		originMessageId: source.id,
 	};
 	let started = false;
@@ -1586,7 +1587,7 @@ function setupReplies( {
 			...thread,
 			id: race ? 'already-started' : thread.id,
 			messageCount: posted ? 2 : 1,
-			updatedAt: botAnswer ? LATEST : posted ? LATER : FIRST,
+			updatedAt: activityAt( botAnswer ? 2_000 : posted ? 1_000 : 0 ),
 		};
 		switch ( action ) {
 			case 'listChannels':
@@ -2716,4 +2717,179 @@ it( 'keeps both messages when two fail together', async () => {
 	expect( await screen.findByText( other ) ).toBeVisible();
 	expect( connector.sendSiteConversationMessage ).toHaveBeenCalledTimes( 2 );
 	await waitFor( () => expect( retry ).not.toBeInTheDocument() );
+} );
+
+const siteQuestion = {
+	text: 'Which <b>site</b>?',
+	choices: [ { label: 'Staging', description: 'Test here' }, { label: 'Production' } ],
+	multiple: false,
+	allow_text: true,
+	max_files: 0,
+	state: 'open' as const,
+};
+
+it( 'answers a site question once and refreshes the answer and reply in the chat', async () => {
+	const { connector, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+	const message = {
+		id: 'q',
+		role: 'assistant' as const,
+		text: '',
+		agent: 'site-agent',
+		question: siteQuestion,
+	};
+	const conversation = { id: 'u1-abc', messages: [ message ], activeAgents: [ 'site-agent' ] };
+	const read = ( _provider: unknown, _id: unknown, agentId: string ) => {
+		if ( agentId !== 'site-agent' ) throw new Error( 'Forbidden' );
+		return Promise.resolve( conversation );
+	};
+	connector.getSiteConversation.mockImplementation( read );
+	const sending = deferred< void >();
+	connector.sendSiteConversationMessage.mockReturnValue( sending.promise );
+	const group = await screen.findByRole( 'group', { name: siteQuestion.text } );
+	expect( screen.queryByText( /is working/ ) ).not.toBeInTheDocument();
+	const choice = within( group ).getByRole( 'radio', {
+		name: 'Staging',
+		description: 'Test here',
+	} );
+	choice.focus();
+	await user.keyboard( ' ' );
+	expect( choice ).toBeDisabled();
+	expect( connector.sendSiteConversationMessage ).toHaveBeenCalledExactlyOnceWith(
+		'wpcom',
+		123,
+		'site-agent',
+		conversation.id,
+		{ text: 'Staging', mentions: [], answer: { messageId: 'q' } }
+	);
+	connector.getSiteConversation.mockResolvedValue( {
+		...conversation,
+		activeAgents: [],
+		messages: [
+			{ ...message, question: { ...siteQuestion, state: 'answered' } },
+			{ id: 'a', role: 'user', text: 'Staging', answerTo: 'q' },
+			{ id: 'r', role: 'assistant', text: 'Staging is ready.' },
+		],
+	} );
+	sending.resolve();
+	await waitFor( () => expect( within( group ).queryByRole( 'radio' ) ).not.toBeInTheDocument() );
+	expect( within( group ).getByText( 'Staging' ) ).toBeVisible();
+	expect( await screen.findByText( 'Staging is ready.' ) ).toBeVisible();
+} );
+
+it( 'keeps selected choices on failure and sends a typed answer from the composer', async () => {
+	const { connector, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+	connector.getSiteConversation.mockResolvedValue( {
+		id: 'u1-abc',
+		messages: [
+			{ id: 'q', role: 'assistant', text: '', question: { ...siteQuestion, multiple: true } },
+		],
+	} );
+	const group = await screen.findByRole( 'group', { name: siteQuestion.text } );
+	const staging = within( group ).getByRole( 'checkbox', { name: 'Staging' } );
+	const production = within( group ).getByRole( 'checkbox', { name: 'Production' } );
+	await user.click( staging );
+	await user.click( production );
+	expect( connector.sendSiteConversationMessage ).not.toHaveBeenCalled();
+	connector.sendSiteConversationMessage.mockRejectedValue( new Error( 'Offline' ) );
+	expect( staging ).toBeChecked();
+	expect( production ).toBeChecked();
+	await user.click( within( group ).getByRole( 'button', { name: 'Send' } ) );
+	expect( connector.sendSiteConversationMessage ).toHaveBeenCalledOnce();
+	expect( await screen.findByText( 'Couldn’t send the message' ) ).toBeVisible();
+	expect( staging ).toBeChecked();
+	expect( production ).toBeChecked();
+	expect( connector.sendSiteConversationMessage.mock.lastCall?.[ 4 ] ).toMatchObject( {
+		text: 'Staging\nProduction',
+		answer: { messageId: 'q' },
+	} );
+	await user.click( within( group ).getByRole( 'button', { name: 'Write an answer' } ) );
+	const composer = screen.getByRole( 'combobox', { name: 'Message this conversation' } );
+	await user.keyboard( 'Neither{Enter}' );
+	await waitFor( () => expect( composer ).toHaveTextContent( 'Neither' ) );
+	expect( connector.sendSiteConversationMessage.mock.lastCall?.[ 4 ] ).toMatchObject( {
+		text: 'Neither',
+		answer: { messageId: 'q' },
+	} );
+} );
+
+it( 'shows closed and read-only questions without offering answers', async () => {
+	const { connector } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+	connector.getSiteConversation.mockResolvedValue( {
+		id: 'u1-abc',
+		viewer: null,
+		messages: [
+			{ id: 'open', role: 'assistant', text: '', question: siteQuestion },
+			{
+				id: 'closed',
+				role: 'assistant',
+				text: '',
+				question: { ...siteQuestion, text: 'Old question', state: 'cancelled' },
+			},
+		],
+	} );
+	const open = await screen.findByRole( 'group', { name: siteQuestion.text } );
+	expect( within( open ).getByText( 'Staging' ) ).toBeVisible();
+	const closed = screen.getByRole( 'group', { name: 'Old question' } );
+	for ( const group of [ open, closed ] ) {
+		expect( within( group ).queryByRole( 'radio' ) ).not.toBeInTheDocument();
+		expect( within( group ).queryByRole( 'button' ) ).not.toBeInTheDocument();
+	}
+	expect( within( closed ).getByText( 'Closed' ) ).toBeVisible();
+} );
+
+it( 'uses the asking bot and uploaded files in a thread, then refreshes a closed question', async () => {
+	const { connector, run, user } = setupThreads( { path: threadPath, joined: true } );
+	const file = {
+		url: 'https://example.test/menu.csv',
+		filename: 'menu.csv',
+		mediaType: 'text/csv',
+	};
+	let closed = false;
+	connector.runSitesAction.mockImplementation( async ( provider, action, input ) => {
+		if ( action === 'uploadConversationFile' ) return file;
+		const result = await run( provider, action, input );
+		if ( action !== 'readChannelConversation' || input?.conversation !== 'lunch' ) return result;
+		return {
+			...result,
+			viewer: 'user:5',
+			messages: [
+				{
+					id: 'q',
+					role: 'assistant',
+					agent: 'franklin',
+					text: '',
+					question: {
+						...siteQuestion,
+						taskId: 'asking-run',
+						choices: [],
+						allow_text: false,
+						max_files: 1,
+						state: closed ? 'cancelled' : 'open',
+					},
+				},
+			],
+		};
+	} );
+	connector.sendSiteConversationMessage.mockImplementation( async () => {
+		closed = true;
+		throw new Error( 'This question is no longer open.' );
+	} );
+	const group = await screen.findByRole( 'group', { name: siteQuestion.text } );
+	await user.click( within( group ).getByRole( 'button', { name: 'Add files' } ) );
+	fireEvent.change( within( group ).getByLabelText( 'Upload attachments' ), {
+		target: { files: [ new File( [ 'a,b' ], file.filename, { type: file.mediaType } ) ] },
+	} );
+	await waitFor( () =>
+		expect( within( group ).getByRole( 'button', { name: 'Send' } ) ).toBeEnabled()
+	);
+	await user.click( within( group ).getByRole( 'button', { name: 'Send' } ) );
+	expect( await screen.findByText( 'This question is no longer open.' ) ).toBeVisible();
+	expect( await within( group ).findByText( 'Closed' ) ).toBeVisible();
+	expect( connector.sendSiteConversationMessage ).toHaveBeenCalledExactlyOnceWith(
+		'wpcom',
+		123,
+		'franklin',
+		'lunch',
+		{ text: '', mentions: [], files: [ file ], answer: { messageId: 'q', taskId: 'asking-run' } }
+	);
 } );

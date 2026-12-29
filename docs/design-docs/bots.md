@@ -111,7 +111,7 @@ Only identity is required. A bot that runs elsewhere can keep its instructions, 
 
 A bot's prompt has two parts. WordPress Studio builds it this way for the bots people add, and for its own agent too:
 
-- **Shared by every bot:** where the sites are, how to use its tools safely, and the person's own standing instructions. It's short, and it says nothing about who the bot is or what its job is.
+- **Shared by every bot:** where the sites are, how to use its tools safely, the person's own standing instructions, and what the bots know about the person. The person edits both in **Settings → Bots → Instructions**, and a bot adds what it learns about the person there, so every bot knows it. This part is short, and it says nothing about who the bot is or what its job is.
 - **The bot's own:** its name, instructions, memory and skills.
 
 **No bot inherits another's instructions.** A bookkeeping bot is never told how to design a homepage. Skills carry guidance for a kind of work, such as building a site, and a bot loads one when its job calls for it.
@@ -323,7 +323,7 @@ After the dispatch it's an ordinary conversation. People can read it, reply and 
 **Rules**
 
 - **Named author.** The message shows the automation as its author, never a person who didn't write it.
-- **Permissions.** An automation has an owner. Its turns get the narrower of the bot's permissions and the owner's. If the owner leaves the site, the automation pauses at its next run, and whoever resumes it becomes its owner _(in review)_.
+- **Permissions.** An automation has an owner. Its turns get the narrower of the bot's permissions and the owner's. If the owner leaves the site, the automation pauses at its next run, and whoever resumes it becomes its owner. WordPress Studio shows why it paused.
 - **Addressed.** A dispatch always names its bot, so the bot answers even under `mention`.
 - **Visible.** Every automation is listed in **Settings → Bots → Automations**, with its bot, trigger, channel and last run. People can pause, resume or delete it there. The list covers this computer and the live sites that are connected.
 - **Limited.** An automation that keeps failing pauses, and the conversation says why. On a live site, each run counts toward the site's usage _(planned)_.
@@ -477,7 +477,7 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] Approvals when a bot made in WordPress Studio uses a local site's tools
 - [ ] The same "are you sure?" check for every bot, using the decision model WordPress.com hosts
 - [ ] The **Knowledge** screen for live sites, then a page's history, limiting who can read a page, and adding PDFs
-- [ ] Automations on live sites: pausing them when the owner leaves _(in review)_, then starting them from events, and counting each run toward the site's usage
+- [ ] Automations on live sites: starting them from events, and counting each run toward the site's usage
 
 **2. Live sites and the team.**
 

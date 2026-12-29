@@ -20,6 +20,7 @@ import {
 	getSessionsDirectory,
 } from '@studio/common/lib/well-known-paths';
 import { STUDIO_BOT, isBotOnSite } from '@studio/common/sites/bots';
+import { getLiveSiteToolPolicy } from '@studio/common/sites/bot-tools';
 import {
 	chatMemberPoliciesSchema,
 	isOrganizationListed,
@@ -507,7 +508,14 @@ export function getBotAutomations( bot: string, chat: string ): Automations {
 }
 
 const exportSchema = z.object( {
-	bundle: z.record( z.string(), z.unknown() ),
+	bundle: z.looseObject( {
+		agent: z.looseObject( {
+			agent_config: z
+				.looseObject( { tool_policy: z.unknown().optional() } )
+				// PHP writes an empty one as a list.
+				.or( z.tuple( [] ).transform( () => ( { tool_policy: undefined } ) ) ),
+		} ),
+	} ),
 	running: z.array( z.string() ),
 	paused: z.array( z.string() ),
 	version: z.string(),
@@ -526,13 +534,6 @@ export async function moveHomeBot( id: string, site: string ): Promise< Organiza
 	}
 	// A home set up before automations could move is updated first.
 	await ensureOrganizationHome( new Logger() );
-	// A live site runs its bots with every tool, whatever was chosen for them here.
-	const bots = await listOrganizationBots();
-	if ( bots.some( ( bot ) => bot.id === id && bot.toolPolicy ) ) {
-		throw new ExpectedLoggerError(
-			__( 'Live sites can’t limit a bot’s tools yet, so this bot stays on this computer.' )
-		);
-	}
 	// The version of its automations that goes, and whether they're paused here for it.
 	let version = '';
 	let hasRunning = false;
@@ -550,7 +551,16 @@ export async function moveHomeBot( id: string, site: string ): Promise< Organiza
 					const exported = exportSchema.parse( await askHome( { id, do: 'export' } ) );
 					version = exported.version;
 					hasRunning = exported.running.length > 0;
-					return exported;
+					const { agent } = exported.bundle;
+					// The live site knows the tools it was given by other names.
+					const tool_policy = getLiveSiteToolPolicy( agent.agent_config.tool_policy );
+					const bundle = tool_policy
+						? {
+								...exported.bundle,
+								agent: { ...agent, agent_config: { ...agent.agent_config, tool_policy } },
+						  }
+						: exported.bundle;
+					return { ...exported, bundle };
 				},
 				holdAutomations: async () => {
 					held = hasRunning;

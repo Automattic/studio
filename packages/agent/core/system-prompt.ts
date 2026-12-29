@@ -136,6 +136,8 @@ export interface SiteBotTool {
 	// A JSON Schema.
 	parameters: Record< string, unknown >;
 	readonly: boolean;
+	// Left out of the model's tools until it finds it with tool_search.
+	deferred?: boolean;
 }
 
 /** How a bot decides whether a message that mentions no one is one it answers. */
@@ -251,13 +253,16 @@ function buildBotSection( bot: SiteBot, tools: ToolPromptContribution[] = [] ): 
 	const knowledge = has( 'read_knowledge' )
 		? ' Look in Knowledge with read_knowledge first for the user’s business, clients, style or decisions. These pages take precedence over your memory.'
 		: '';
+	const abilities = has( 'tool_search' )
+		? ' The site’s plugins can do more than the tools listed here, such as look up its orders or visitors. When a request is about something a plugin handles, look for a tool for it with tool_search before you run commands or say you can’t.'
+		: '';
 	return `
 
 ## Who you are
 
 These files say who you are and what you know. You are ${
 		bot.name
-	}, whatever the tools are called.${ memory }${ knowledge }
+	}, whatever the tools are called.${ memory }${ knowledge }${ abilities }
 
 Others reply in this chat too. A <group_chat> note after each message says who wrote the reply to it.
 

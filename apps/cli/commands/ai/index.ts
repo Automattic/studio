@@ -100,7 +100,11 @@ import {
 	saveSiteBotMemory,
 	saveSiteBotReply,
 } from 'cli/ai/local-site-agent';
-import { createAbilityTools, listPolicyAbilities } from 'cli/ai/site-ability-tools';
+import {
+	allowsMoreAbilities,
+	createAbilityTools,
+	listPolicyAbilities,
+} from 'cli/ai/site-ability-tools';
 import { settleHeldChange } from 'cli/ai/site-tool-approval';
 import { saveTurnCheckpoint } from 'cli/ai/turn-checkpoint';
 import {
@@ -1336,6 +1340,16 @@ export async function runCommand( options: {
 			client,
 			mentions,
 		};
+		// A bot from the home has the abilities of the site it works on. WordPress takes seconds to
+		// list them, so it does while the rest of the turn is prepared.
+		const namedAbilities = listPolicyAbilities( runs?.toolPolicy );
+		const abilities =
+			siteData &&
+			runs &&
+			! runs.agentId &&
+			( namedAbilities.length || ( site?.running && allowsMoreAbilities( runs.toolPolicy ) ) )
+				? readLocalSiteAbilities( siteData )
+				: undefined;
 		const ai = siteBotOptions
 			? resolveLocalSiteAgent( siteData, !! site?.running, siteBotOptions )
 			: ! siteAgentOptions
@@ -1374,13 +1388,8 @@ export async function runCommand( options: {
 					runSiteBotTool( siteData, agentId, name, parameters, signal )
 				);
 			}
-			// A bot from the home has the site's abilities its policy names.
-			const abilities = agentId ? [] : listPolicyAbilities( runs?.toolPolicy );
-			if ( abilities.length && siteData ) {
-				const { tools, resolve } = createAbilityTools(
-					await readLocalSiteAbilities( siteData ),
-					abilities
-				);
+			if ( abilities && siteData ) {
+				const { tools, resolve } = createAbilityTools( await abilities, namedAbilities );
 				addSiteTools( siteData, tools, ( name, parameters, signal ) =>
 					runLocalSiteAbility( siteData, resolve( name, parameters ), signal )
 				);

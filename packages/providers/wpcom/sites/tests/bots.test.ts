@@ -27,11 +27,13 @@ function stubSite( answers: Record< string, unknown > ) {
 		const data =
 			ability === 'agents/create-conversation-session'
 				? { session: { session_id: `thread-${ ++threads }` } }
+				: ability in answers
+				? answers[ ability ]
 				: {
 						'agents/list-accessible-agents': { agents: [] },
 						'agents/list-channels': { channels: [ { id: 1, kind: 'channel', connector: '' } ] },
 						'datamachine/import-agent': { success: true, agent_id: 7 },
-						...answers,
+						'datamachine/list-agents': { agents: [] },
 				  }[ ability ] ?? { success: true };
 		return Response.json( { code: 200, body: { data } } );
 	} );
@@ -55,8 +57,10 @@ function stubSite( answers: Record< string, unknown > ) {
 					void ran.push( { ability: `arriving: ${ value }`, input: {} } ),
 				export: async () => {
 					ran.push( { ability: 'export', input: {} } );
-					return { bundle: {}, running, paused };
+					return { bundle: { files: { 'MEMORY.md': 'Learned since' } }, running, paused };
 				},
+				holdAutomations: async () => void ran.push( { ability: 'hold', input: {} } ),
+				releaseAutomations: async () => void ran.push( { ability: 'release', input: {} } ),
 			},
 			send
 		);
@@ -67,53 +71,107 @@ function stubSite( answers: Record< string, unknown > ) {
 
 const runsMessages = { 'datamachine/get-step-types': { step_types: { message: {} } } };
 
-const automation = ( id: number, session_id: string ) => ( {
+const automation = ( id: number ) => ( {
 	flow_id: id,
 	pipeline_id: id,
 	flow_config: {
 		[ `step_${ id }` ]: {
 			step_type: 'message',
-			flow_step_settings: { agent: 'ledger', message: 'Check the invoices.', session_id },
+			flow_step_settings: { agent: 'ledger', message: 'Check the invoices.', session_id: 'home' },
 		},
 	},
 } );
 
+// The site's automations, by the chat each wrote in at home. One without a chat was added on the site.
+const automations = (
+	chats: ( string | null )[],
+	flow: ( id: number ) => object = automation
+) => ( {
+	'datamachine/get-pipelines': {
+		pipelines: chats.map( ( chat, index ) => ( {
+			pipeline_id: String( index + 4 ),
+			portable_slug: chat ? `moved-from-studio-${ chat }` : 'made-there',
+		} ) ),
+	},
+	'datamachine/get-flows': { flows: chats.map( ( _, index ) => flow( index + 4 ) ) },
+} );
+
+const onSite = {
+	'agents/list-accessible-agents': { agents: [ { slug: 'ledger', label: 'Ledger' } ] },
+	'datamachine/list-agents': { agents: [ { agent_id: 7, agent_slug: 'ledger' } ] },
+};
+
 it( 'takes the bot as it is once the site is ready, and off again with its automations when it doesn’t say hello', async () => {
 	const { move, names } = stubSite( {
 		...runsMessages,
-		'datamachine/get-flows': { flows: [ automation( 4, 'home-a' ) ] },
+		...automations( [ 'home-a' ] ),
+		'datamachine/list-agents': onSite[ 'datamachine/list-agents' ],
 	} );
 	const send = vi.fn().mockRejectedValue( new Error( 'HTTP 400' ) );
 	await expect( move( { send } ) ).rejects.toThrow( 'HTTP 400' );
 	const order = [ 'ready', 'export', 'arriving: true', 'datamachine/import-agent' ];
 	expect( names().filter( ( step ) => order.includes( step ) ) ).toEqual( order );
-	expect( names().slice( -3 ) ).toEqual( [
-		'datamachine/delete-agent',
+	expect( names().slice( -4 ) ).toEqual( [
 		'datamachine/delete-pipeline',
+		'release',
+		'datamachine/delete-agent',
 		'arriving: false',
 	] );
 	expect( names() ).not.toContain( 'datamachine/resume-flow' );
 } );
 
-it( 'finishes a move that was interrupted between two automations', async () => {
+it( 'brings the bot an interrupted move left there up to date, and pauses it here before it runs there', async () => {
 	const { move, names, inputs } = stubSite( {
 		...runsMessages,
-		'agents/list-accessible-agents': { agents: [ { slug: 'ledger', label: 'Ledger' } ] },
-		'datamachine/list-agents': { agents: [ { agent_id: 7, agent_slug: 'ledger' } ] },
-		'datamachine/get-flows': {
-			flows: [
-				automation( 4, 'thread-done' ),
-				automation( 5, 'home-b' ),
-				automation( 6, 'home-c' ),
-			],
+		...onSite,
+		...automations( [ 'home-a', 'home-b', null ] ),
+	} );
+	await move( { arriving: true, running: [ 'home-a' ], paused: [ 'home-b' ] } );
+	expect( inputs( 'datamachine/import-agent' ) ).toMatchObject( [ { on_conflict: 'upgrade' } ] );
+	expect( inputs( 'datamachine/write-agent-file' ) ).toMatchObject( [
+		{ agent_id: 7, filename: 'MEMORY.md', content: 'Learned since' },
+	] );
+	expect( inputs( 'datamachine/delete-pipeline' ) ).toEqual( [
+		{ pipeline_id: 4 },
+		{ pipeline_id: 5 },
+	] );
+	expect( inputs( 'datamachine/resume-flow' ) ).toEqual( [ { flow_id: 4 } ] );
+	const order = [
+		'datamachine/delete-pipeline',
+		'datamachine/import-agent',
+		'hold',
+		'datamachine/resume-flow',
+	];
+	expect( [ ...new Set( names().filter( ( step ) => order.includes( step ) ) ) ] ).toEqual( order );
+	expect( names() ).not.toContain( 'datamachine/delete-agent' );
+} );
+
+it( 'fails when an automation didn’t arrive, before it’s paused here', async () => {
+	const { move, names } = stubSite( { ...runsMessages, ...automations( [ 'home-a' ] ) } );
+	await expect( move( { running: [ 'home-a', 'home-b' ] } ) ).rejects.toThrow( 'home-b' );
+	expect( names() ).not.toContain( 'hold' );
+} );
+
+it.each( [
+	[ 'turns them on here again once the site has none', false ],
+	[ 'leaves them paused here while the site may still run them', true ],
+] )( 'when a retry fails between two automations, it %s', async ( _, stuck ) => {
+	let resumed = 0;
+	const { move, names } = stubSite( {
+		...runsMessages,
+		...onSite,
+		...automations( [ 'home-a', 'home-b' ] ),
+		get 'datamachine/resume-flow'() {
+			return { success: ++resumed < 2 };
+		},
+		get 'datamachine/delete-pipeline'() {
+			return { success: ! stuck || resumed === 0 };
 		},
 	} );
-	await move( { arriving: true, running: [ 'home-a', 'home-b' ], paused: [ 'home-c' ] } );
-	expect( names() ).not.toContain( 'datamachine/import-agent' );
-	expect( inputs( 'datamachine/resume-flow' ) ).toEqual( [ { flow_id: 5 } ] );
-	expect(
-		inputs( 'datamachine/update-flow-step' ).map( ( { flow_step_id } ) => flow_step_id )
-	).toEqual( [ 'step_5', 'step_6' ] );
+	await expect( move( { arriving: true, running: [ 'home-a', 'home-b' ] } ) ).rejects.toThrow();
+	expect( names().includes( 'release' ) ).toBe( ! stuck );
+	expect( names() ).not.toContain( 'datamachine/delete-agent' );
+	expect( names() ).not.toContain( 'arriving: false' );
 } );
 
 it( 'doesn’t move a bot with automations to a site that can’t run them', async () => {
@@ -124,15 +182,15 @@ it( 'doesn’t move a bot with automations to a site that can’t run them', asy
 	expect( names() ).not.toContain( 'datamachine/import-agent' );
 } );
 
-const feed = ( id: number, session_id: string ) => ( {
-	...automation( id, session_id ),
+const feed = ( id: number ) => ( {
+	...automation( id ),
 	flow_config: {
 		[ `feed_${ id }` ]: {
 			step_type: 'fetch',
 			handler_slugs: [ 'rss' ],
 			handler_configs: { rss: { feed_url: 'https://example.com/feed/' } },
 		},
-		...automation( id, session_id ).flow_config,
+		...automation( id ).flow_config,
 	},
 } );
 
@@ -142,7 +200,7 @@ it.each( [
 ] )( '%s', async ( _, readable ) => {
 	const { move, inputs } = stubSite( {
 		...runsMessages,
-		'datamachine/get-flows': { flows: [ feed( 4, 'home-a' ) ] },
+		...automations( [ 'home-a' ], feed ),
 		'datamachine/test-handler': readable && {
 			packets: [ { metadata: { handler: 'rss', item_identifier: 'post-1' } } ],
 		},

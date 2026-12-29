@@ -10,6 +10,7 @@ import { pathExists, recursiveCopyDirectory } from '@studio/common/lib/fs-utils'
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { isNetworkError } from '@studio/common/lib/network-utils';
 import { createPassword } from '@studio/common/lib/passwords';
+import { getRemoteSites, getSavedRemoteSites } from '@studio/common/lib/remote-sites';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
 import { listAiSessions } from '@studio/agent/node/sessions/store';
 import { updateConfig } from '@studio/common/lib/config/store';
@@ -45,7 +46,7 @@ import { addBotToSite } from '@studio/common/sites/remote-sites';
 import { APP_CLIENT } from '@studio/agent/core/clients';
 import { parseRemoteSite } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { connectToDaemon, isProcessRunning, stopProcess } from 'cli/lib/daemon-client';
 import { installFromZip } from 'cli/lib/dependency-management/install-from-zip';
@@ -54,7 +55,7 @@ import { getAvailablePorts } from 'cli/lib/native-php/worker-ports';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { getProcessName, setUpSite, startHiddenServer } from 'cli/lib/wordpress-server-manager';
-import { ExpectedLoggerError } from 'cli/lib/logger-error';
+import { ExpectedLoggerError, PlainLoggerError } from 'cli/lib/logger-error';
 import { Logger } from 'cli/logger';
 import { HOME_HEADER, HOME_MU_PLUGIN } from './php';
 import type {
@@ -399,8 +400,30 @@ export async function deleteHomeBot( id: string ): Promise< OrganizationBot[] > 
 // Says which site a bot may be on already, for when its move is interrupted.
 const getMovePath = ( id: string ) => path.join( getOrganizationDirectory(), `moving-${ id }` );
 
+// The site of a move that hasn't finished, or nothing.
+const readMove = ( id: string ) => fs.readFile( getMovePath( id ), 'utf8' ).catch( () => '' );
+
+async function getSiteName( site: string ) {
+	const { provider, identifier } = parseRemoteSite( site );
+	const known = [
+		...( await getRemoteSites( provider ) ),
+		...( await getSavedRemoteSites( provider ) ),
+	];
+	return known.find( ( { id } ) => String( id ) === String( identifier ) )?.name ?? site;
+}
+
+async function describeUnfinishedMove( site: string ) {
+	return sprintf(
+		/* translators: %s: the name of a live site. */
+		__( 'This bot is already partly on %s. Move it there to finish.' ),
+		await getSiteName( site )
+	);
+}
+
 // Its automations stop with a bot that leaves the home.
-async function removeFromHome( input: { id: string; do: 'delete' | 'moved' } ) {
+async function removeFromHome(
+	input: { id: string; do: 'delete' } | { id: string; do: 'moved'; version: string }
+) {
 	const bots = await askForBots( input );
 	await fs.rm( getMovePath( input.id ), { force: true } );
 	if ( ( await readAutomations() ).some( ( { bot } ) => bot === input.id ) ) {
@@ -414,7 +437,20 @@ export async function changeAutomations( change: {
 	save?: Partial< Automation >;
 	pause?: { id: string; paused: boolean };
 	delete?: string;
+	// Pauses a bot's automations while it moves, unless they changed since that version of them.
+	hold?: { id: string; version: string };
+	// The bot whose held automations go on here.
+	release?: string;
 } ): Promise< Automation[] > {
+	if ( change.pause && ! change.pause.paused ) {
+		const { id } = change.pause;
+		const bot = ( await readAutomations() ).find( ( item ) => item.id === id )?.bot;
+		const site = bot && ( await readMove( bot ) );
+		if ( site ) {
+			// It may still run there.
+			throw new ExpectedLoggerError( await describeUnfinishedMove( site ) );
+		}
+	}
 	await ensureOrganizationHome( new Logger() );
 	return withLock( 'bots.lock', async () =>
 		saveAutomations( await askHome( { ...change, do: 'automations' } ) )
@@ -469,6 +505,7 @@ const exportSchema = z.object( {
 	bundle: z.record( z.string(), z.unknown() ),
 	running: z.array( z.string() ),
 	paused: z.array( z.string() ),
+	version: z.string(),
 } );
 
 /** Moves a bot to a live site. It answers here until it has said hello there. */
@@ -477,22 +514,57 @@ export async function moveHomeBot( id: string, site: string ): Promise< Organiza
 	if ( ! identifier ) {
 		throw new Error( `Not a live site: ${ site }` );
 	}
+	const record = getMovePath( id );
+	const started = await readMove( id );
+	if ( started && started !== site ) {
+		throw new ExpectedLoggerError( await describeUnfinishedMove( started ) );
+	}
 	// A home set up before automations could move is updated first.
 	await ensureOrganizationHome( new Logger() );
-	const record = getMovePath( id );
-	await addBotToSite(
-		getProviderServices( provider ),
-		identifier,
-		{
-			id,
-			arriving: ( await fs.readFile( record, 'utf8' ).catch( () => '' ) ) === site,
-			setArriving: ( arriving ) =>
-				arriving ? replaceFile( record, site ) : fs.rm( record, { force: true } ),
-			export: async () => exportSchema.parse( await askHome( { id, do: 'export' } ) ),
-		},
-		APP_CLIENT
-	);
-	return removeFromHome( { id, do: 'moved' } );
+	// The version of its automations that goes, and whether they're paused here for it.
+	let version = '';
+	let hasRunning = false;
+	let held = false;
+	try {
+		await addBotToSite(
+			getProviderServices( provider ),
+			identifier,
+			{
+				id,
+				arriving: started === site,
+				setArriving: ( arriving ) =>
+					arriving ? replaceFile( record, site ) : fs.rm( record, { force: true } ),
+				export: async () => {
+					const exported = exportSchema.parse( await askHome( { id, do: 'export' } ) );
+					version = exported.version;
+					hasRunning = exported.running.length > 0;
+					return exported;
+				},
+				holdAutomations: async () => {
+					held = hasRunning;
+					await changeAutomations( { hold: { id, version } } );
+				},
+				releaseAutomations: async () => {
+					await changeAutomations( { release: id } );
+					held = false;
+				},
+			},
+			APP_CLIENT
+		);
+		return await removeFromHome( { id, do: 'moved', version } );
+	} catch ( error ) {
+		if ( ! held ) throw error;
+		throw new PlainLoggerError(
+			sprintf(
+				/* translators: %s: the name of a live site. */
+				__(
+					'The move to %s didn’t finish, so this bot’s automations are paused here. Move it there again to finish.'
+				),
+				await getSiteName( site )
+			),
+			error
+		);
+	}
 }
 
 /** Changes a section of one of a bot's own files. */

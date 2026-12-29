@@ -648,6 +648,11 @@ function MoveBotDialog( {
 						{ __(
 							'It keeps running when your computer is off, and the site’s team can chat with it. Its instructions, memory and automations go with it. Your chats stay here, and it can’t reach this computer’s sites and files from there.'
 						) }
+						{ !! bot.toolPolicy &&
+							' ' +
+								__(
+									'The tools you chose for it don’t work there, so choose its tools again on the site.'
+								) }
 					</DialogDescription>
 				</DialogHeader>
 				<form

@@ -414,7 +414,12 @@ it( 'lists automations, and pauses and deletes one', async () => {
 it( 'moves a bot to a live site', async () => {
 	let bots: OrganizationBot[] = [
 		{ id: 'studio', name: 'WordPress Studio', answers: 'always' },
-		{ id: 'ledger', name: 'Ledger', answers: 'mention' },
+		{
+			id: 'ledger',
+			name: 'Ledger',
+			answers: 'mention',
+			toolPolicy: { mode: 'allow', categories: [ 'studio-own' ] },
+		},
 	];
 	const moved = () => bots.length === 1;
 	const moveOrganizationBot = vi
@@ -440,7 +445,9 @@ it( 'moves a bot to a live site', async () => {
 	renderWithProviders( <BotsPanel />, { connector } );
 	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Move to a live site' } ) );
-	await screen.findByRole( 'dialog' );
+	expect( await screen.findByRole( 'dialog' ) ).toHaveTextContent(
+		'choose its tools again on the site'
+	);
 	click( 'Move' );
 	expect( await screen.findByText( 'This site can’t run bots yet.' ) ).toBeVisible();
 	click( 'Move' );

@@ -44,7 +44,7 @@ if ( 'cli' !== PHP_SAPI ) {
 				'save'   => studio_save_bot( $input ),
 				'delete' => studio_delete_bot( $input['id'] ),
 				'export' => studio_export_bot( $input['id'] ),
-				'moved'  => studio_leave_out_bot( $input['id'] ),
+				'moved'  => studio_leave_out_bot( $input ),
 				'memory' => studio_save_memory( $input ),
 				'save-skill' => studio_save_bot_skill( $input ),
 				'knowledge' => studio_use_knowledge( $input ),
@@ -452,10 +452,8 @@ function studio_use_knowledge( $input ) {
 
 function studio_delete_bot( $id ) {
 	$bot = studio_find_bot( $id );
-	foreach ( studio_get_automations() as $flow_id => $flow ) {
-		if ( $id === $flow['sends']['agent'] ) {
-			studio_delete_automation( $flow_id );
-		}
+	foreach ( studio_get_bot_automations( $id ) as $flow_id => $flow ) {
+		studio_delete_automation( $flow_id );
 	}
 	studio_run( 'datamachine/delete-agent', array( 'agent_id' => $bot['agent_id'], 'delete_files' => true ) );
 	// A later bot can get the same slug.
@@ -463,35 +461,99 @@ function studio_delete_bot( $id ) {
 	return studio_list_bots();
 }
 
+function studio_get_bot_automations( $id ) {
+	return array_filter( studio_get_automations(), static fn( $flow ) => $id === $flow['sends']['agent'] );
+}
+
+function studio_is_on( $flow ) {
+	return $flow['enabled'] || isset( $flow['scheduling_config']['studio']['held'] );
+}
+
+// Changes with any of the bot's automations, so a move can tell that it has them all as they are now.
+function studio_get_automations_version( $id ) {
+	return md5( wp_json_encode( array_map( static fn( $flow ) => array( $flow['flow_name'], $flow['sends'], $flow['source'], $flow['scheduling_config']['cron_expression'], studio_is_on( $flow ) ), studio_get_bot_automations( $id ) ) ) );
+}
+
 // Everything the bot is and knows, without saved credentials. Its picture is a file only this home
 // serves, so it's left out. Its automations go paused, with the chats of those to turn on once it
-// lives there and of those to leave paused.
+// lives there and of those to leave paused. Each is known there by its chat here.
 function studio_export_bot( $id ) {
 	$bundle = studio_run( 'datamachine/export-agent', array( 'agent' => studio_find_bot( $id )['agent_slug'], 'profile' => 'move', 'format' => 'inline' ) )['bundle'];
 	unset( $bundle['agent']['agent_config']['icon_url'] );
-	$automations = array_filter( studio_get_automations(), static fn( $flow ) => $id === $flow['sends']['agent'] );
-	$kept        = static fn( $items, $key, $ids ) => array_values( array_filter( $items, static fn( $item ) => in_array( (int) $item[ $key ], array_map( 'intval', $ids ), true ) ) );
-	$flows       = array_map( static function ( $flow ) {
-		// Schedules keep following this computer's clock.
-		$flow['scheduling_config'] = array( 'enabled' => false ) + $flow['scheduling_config'] + array( 'timezone' => wp_timezone_string() );
-		return $flow;
-	}, $kept( $bundle['flows'], 'original_id', array_keys( $automations ) ) );
-	$chats       = static fn( $enabled ) => array_values( array_map( static fn( $flow ) => $flow['sends']['session_id'], array_filter( $automations, static fn( $flow ) => $enabled === (bool) $flow['enabled'] ) ) );
+	$automations = studio_get_bot_automations( $id );
+	$chats       = static fn( $flows ) => array_values( array_map( static fn( $flow ) => $flow['sends']['session_id'], $flows ) );
+	$moving      = $chats( $automations );
+	// The export numbers what's in it from 1, so an automation is found by the chat it writes in.
+	$flows = array();
+	foreach ( $bundle['flows'] as $flow ) {
+		$steps = array_filter( $flow['flow_config'], static fn( $step ) => 'message' === $step['step_type'] );
+		$chat  = $steps ? reset( $steps )['flow_step_settings']['session_id'] ?? '' : '';
+		if ( in_array( $chat, $moving, true ) ) {
+			// Schedules keep following this computer's clock.
+			$flow['scheduling_config'] = array( 'enabled' => false ) + $flow['scheduling_config'] + array( 'timezone' => wp_timezone_string() );
+			$flows[ $flow['original_pipeline_id'] ] = array( 'chat' => $chat, 'flow' => $flow );
+		}
+	}
+	$pipelines = array();
+	foreach ( $bundle['pipelines'] as $pipeline ) {
+		if ( isset( $flows[ $pipeline['original_id'] ] ) ) {
+			$pipelines[] = array( 'portable_slug' => 'moved-from-studio-' . $flows[ $pipeline['original_id'] ]['chat'] ) + $pipeline;
+		}
+	}
+	if ( count( $flows ) !== count( $moving ) || count( $pipelines ) !== count( $moving ) ) {
+		throw new Exception( 'The export left out automations of ' . $id . '.' );
+	}
 	return array(
-		'bundle'  => array( 'pipelines' => $kept( $bundle['pipelines'], 'original_id', array_column( $automations, 'pipeline_id' ) ), 'flows' => $flows ) + $bundle,
-		'running' => $chats( true ),
-		'paused'  => $chats( false ),
+		'bundle'  => array( 'pipelines' => $pipelines, 'flows' => array_column( $flows, 'flow' ) ) + $bundle,
+		'running' => $chats( array_filter( $automations, 'studio_is_on' ) ),
+		'paused'  => $chats( array_filter( $automations, static fn( $flow ) => ! studio_is_on( $flow ) ) ),
+		'version' => studio_get_automations_version( $id ),
 	);
 }
 
-function studio_leave_out_bot( $id ) {
-	studio_find_bot( $id );
-	foreach ( studio_get_automations() as $flow_id => $flow ) {
-		if ( $id === $flow['sends']['agent'] && $flow['enabled'] ) {
-			studio_run( 'datamachine/pause-flow', array( 'flow_id' => $flow_id ) );
+function studio_assert_unchanged( $input ) {
+	if ( studio_get_automations_version( $input['id'] ) !== $input['version'] ) {
+		throw new Exception( 'The automations of ' . $input['id'] . ' changed while it moved.' );
+	}
+}
+
+// Turns an automation on or off. One is held while its bot moves: it's off here because it may run on
+// the site by now, and it's on again when the move fails.
+function studio_turn_automation( $flow, $on, $held = false ) {
+	$config = array( 'enabled' => $on ) + $flow['scheduling_config'];
+	unset( $config['studio']['held'] );
+	if ( $held ) {
+		$config['studio']['held'] = true;
+	}
+	if ( $on ) {
+		// Failures up to now no longer count.
+		$config['studio']['resumed'] = (int) ( studio_get_runs( $flow['flow_id'] )[0]['job_id'] ?? 0 );
+	}
+	studio_run( 'datamachine/update-flow', array( 'flow_id' => $flow['flow_id'], 'scheduling_config' => $config ) );
+}
+
+function studio_hold_automations( $input ) {
+	studio_assert_unchanged( $input );
+	foreach ( studio_get_bot_automations( $input['id'] ) as $flow ) {
+		if ( $flow['enabled'] ) {
+			studio_turn_automation( $flow, false, true );
 		}
 	}
-	update_option( 'studio_moved_bots', get_option( 'studio_moved_bots', array() ) + array( $id => time() ) );
+}
+
+function studio_release_automations( $id ) {
+	foreach ( studio_get_bot_automations( $id ) as $flow ) {
+		if ( isset( $flow['scheduling_config']['studio']['held'] ) ) {
+			studio_turn_automation( $flow, true );
+		}
+	}
+}
+
+function studio_leave_out_bot( $input ) {
+	studio_find_bot( $input['id'] );
+	// Any that was turned on again by hand.
+	studio_hold_automations( $input );
+	update_option( 'studio_moved_bots', get_option( 'studio_moved_bots', array() ) + array( $input['id'] => time() ) );
 	return studio_list_bots();
 }
 
@@ -672,13 +734,34 @@ function studio_describe_source( $source ) {
 	return array( 'reads' => implode( ', ', $reads ) ?: $known['name'], 'details' => $rest );
 }
 
-// What's there now, which isn't new to an automation added after it.
+// The items there now, which aren't new to an automation added after them, and what Data Machine files
+// them under.
 function studio_read_source( $source ) {
-	return array_column( studio_run( 'datamachine/test-handler', array(
+	$items = array_column( studio_run( 'datamachine/test-handler', array(
 		'handler_slug' => $source['type'],
 		'config'       => array( 'max_items' => 0 ) + $source['settings'],
 		'limit'        => 0,
 	) )['packets'], 'metadata' );
+	return array( 'type' => $items[0]['handler'] ?? '', 'ids' => array_map( 'strval', array_column( $items, 'item_identifier' ) ) );
+}
+
+// What was there before the automation reads it in another way. What it hasn't sent yet, it still will.
+function studio_read_seen( $source, $reads, $flow ) {
+	$now = studio_read_source( $source );
+	if ( ! $flow || ! $flow['source'] || $source['type'] !== $flow['source']['type'] || $reads !== ( $flow['scheduling_config']['studio']['reads'] ?? null ) ) {
+		return $now;
+	}
+	$before = studio_read_source( $flow['source'] );
+	if ( $before['ids'] ) {
+		$unsent = studio_run( 'datamachine/processed-items-find-never-processed', array(
+			'flow_step_id'          => (string) array_key_first( $flow['flow_config'] ),
+			'source_type'           => $before['type'],
+			'candidate_identifiers' => $before['ids'],
+			'limit'                 => count( $before['ids'] ),
+		) )['never_processed'];
+		$now['ids'] = array_values( array_diff( $now['ids'], $unsent ) );
+	}
+	return $now;
 }
 
 function studio_save_automation( $input ) {
@@ -700,7 +783,7 @@ function studio_save_automation( $input ) {
 	if ( $flow ) {
 		$input += array( 'bot' => $flow['sends']['agent'], 'chat' => $flow['scheduling_config']['studio']['chat'] );
 	}
-	$known = $source ? studio_read_source( $source ) : array();
+	$seen  = $source ? studio_read_seen( $source, $reads, $flow ) : null;
 	$added = studio_run( 'datamachine/create-pipeline', array(
 		'pipeline_name' => wp_slash( $input['name'] ),
 		// The home has no agent for a site's bot, so the step names it.
@@ -722,22 +805,28 @@ function studio_save_automation( $input ) {
 		) ),
 		'flow_config'   => array(
 			'flow_name'         => wp_slash( $input['name'] ),
-			'scheduling_config' => $schedule + array( 'studio' => array( 'chat' => $input['chat'], 'when' => $input['when'], 'reads' => $reads ) ),
+			// Off until it's known what it has seen, and the one it replaces is gone.
+			'scheduling_config' => $schedule + array( 'enabled' => false, 'studio' => array( 'chat' => $input['chat'], 'when' => $input['when'], 'reads' => $reads ) + array_intersect_key( $flow['scheduling_config']['studio'] ?? array(), array( 'held' => 1 ) ) ),
 		),
 	) );
-	$known = array_filter( $known, static fn( $item ) => isset( $item['item_identifier'] ) );
-	if ( $known ) {
-		studio_run( 'datamachine/mark-items-processed', array(
-			'flow_step_id'     => (string) array_key_first( studio_get_automation( $added['flow_id'] )['flow_config'] ),
-			'source_type'      => reset( $known )['handler'],
-			'item_identifiers' => array_map( 'strval', array_column( $known, 'item_identifier' ) ),
-		) );
-	}
-	if ( $flow ) {
-		if ( ! $flow['enabled'] ) {
-			studio_run( 'datamachine/pause-flow', array( 'flow_id' => $added['flow_id'] ) );
+	try {
+		$new = studio_get_automation( $added['flow_id'] );
+		if ( $seen && $seen['ids'] ) {
+			studio_run( 'datamachine/mark-items-processed', array(
+				'flow_step_id'     => (string) array_key_first( $new['flow_config'] ),
+				'source_type'      => $seen['type'],
+				'item_identifiers' => $seen['ids'],
+			) );
 		}
-		studio_delete_automation( $flow['flow_id'] );
+		if ( $flow ) {
+			studio_delete_automation( $flow['flow_id'] );
+		}
+	} catch ( Throwable $error ) {
+		studio_run( 'datamachine/delete-pipeline', array( 'pipeline_id' => $added['pipeline_id'] ) );
+		throw $error;
+	}
+	if ( ! $flow || $flow['enabled'] ) {
+		studio_turn_automation( $new, true );
 	}
 }
 
@@ -768,15 +857,13 @@ function studio_change_automations( $input ) {
 		studio_save_automation( $input['save'] );
 	}
 	if ( isset( $input['pause'] ) ) {
-		$flow = studio_get_automation( $input['pause']['id'] );
-		if ( $input['pause']['paused'] ) {
-			studio_run( 'datamachine/pause-flow', array( 'flow_id' => $flow['flow_id'] ) );
-		} else {
-			// Failures up to now no longer count.
-			$config = array( 'enabled' => true ) + $flow['scheduling_config'];
-			$config['studio']['resumed'] = (int) ( studio_get_runs( $flow['flow_id'] )[0]['job_id'] ?? 0 );
-			studio_run( 'datamachine/update-flow', array( 'flow_id' => $flow['flow_id'], 'scheduling_config' => $config ) );
-		}
+		studio_turn_automation( studio_get_automation( $input['pause']['id'] ), ! $input['pause']['paused'] );
+	}
+	if ( isset( $input['hold'] ) ) {
+		studio_hold_automations( $input['hold'] );
+	}
+	if ( isset( $input['release'] ) ) {
+		studio_release_automations( $input['release'] );
 	}
 	return studio_list_automations();
 }

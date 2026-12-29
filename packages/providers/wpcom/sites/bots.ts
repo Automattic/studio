@@ -141,23 +141,51 @@ const fetchStepSchema = z.object( {
 	handler_configs: z.record( z.string(), z.record( z.string(), z.unknown() ) ),
 } );
 
-const listAutomations = async ( auth: SiteAuth, agent_id: number ) =>
-	(
-		await runAbility(
+// The home names the pipeline of each automation that goes after the chat it writes in there.
+const MOVED = 'moved-from-studio-';
+const PIPELINES_PER_PAGE = 100;
+
+// Only the automations that came with the bot: someone may have given it others on the site since.
+async function listMovedAutomations( auth: SiteAuth, agent_id: number ) {
+	const chats = new Map< number, string >();
+	for ( let offset = 0, more = true; more; offset += PIPELINES_PER_PAGE ) {
+		const { pipelines } = await runAbility(
 			auth,
-			'datamachine/get-flows',
-			{ agent_id, per_page: 0 },
+			'datamachine/get-pipelines',
+			{ agent_id, per_page: PIPELINES_PER_PAGE, offset },
 			z.object( {
-				flows: z.array(
-					z.object( {
-						flow_id: z.coerce.number(),
-						pipeline_id: z.coerce.number(),
-						flow_config: z.record( z.string(), z.unknown() ),
-					} )
+				pipelines: z.array(
+					z.object( { pipeline_id: z.coerce.number(), portable_slug: z.string().nullish() } )
 				),
 			} )
-		)
-	).flows;
+		);
+		for ( const { pipeline_id, portable_slug } of pipelines ) {
+			if ( portable_slug?.startsWith( MOVED ) ) {
+				chats.set( pipeline_id, portable_slug.slice( MOVED.length ) );
+			}
+		}
+		more = pipelines.length === PIPELINES_PER_PAGE;
+	}
+	const { flows } = await runAbility(
+		auth,
+		'datamachine/get-flows',
+		{ agent_id, per_page: 0 },
+		z.object( {
+			flows: z.array(
+				z.object( {
+					flow_id: z.coerce.number(),
+					pipeline_id: z.coerce.number(),
+					flow_config: z.record( z.string(), z.unknown() ),
+				} )
+			),
+		} )
+	);
+	return [ ...chats ].map( ( [ pipeline_id, chat ] ) => ( {
+		pipeline_id,
+		chat,
+		flow: flows.find( ( flow ) => flow.pipeline_id === pipeline_id ),
+	} ) );
+}
 
 // An older Data Machine takes the automations and then can't run them.
 async function checkAutomationsRun( auth: SiteAuth ) {
@@ -209,74 +237,83 @@ async function skipSeenItems( auth: SiteAuth, flow_step_id: string, step: unknow
 	}
 }
 
-// Each automation gets a thread of its own beside the hello. One that reads what the site can't
-// reach, such as another site on the computer, stays paused. One that no longer has its chat on the
-// computer was done by a move that was interrupted.
-async function turnOnAutomations(
+// Each automation gets a thread of its own beside the hello. Resolves with those to turn on: one that
+// reads what the site can't reach, such as another site on the computer, stays paused.
+async function prepareAutomations(
 	auth: SiteAuth,
 	id: string,
 	agent_id: number,
 	{ running, paused }: Pick< ExportedBot, 'running' | 'paused' >,
 	channel: string
 ) {
-	for ( const { flow_id, flow_config } of await listAutomations( auth, agent_id ) ) {
-		const steps = Object.entries( flow_config );
+	const moved = await listMovedAutomations( auth, agent_id );
+	const ready: number[] = [];
+	for ( const chat of [ ...running, ...paused ] ) {
+		const flow = moved.find( ( automation ) => automation.chat === chat )?.flow;
+		const steps = Object.entries( flow?.flow_config ?? {} );
 		const message = steps
 			.map( ( [ flow_step_id, step ] ) => ( {
 				flow_step_id,
 				settings: messageStepSchema.safeParse( step ).data?.flow_step_settings,
 			} ) )
 			.find( ( { settings } ) => settings );
-		if ( ! message?.settings ) continue;
-		const { session_id } = message.settings;
-		if ( ! running.includes( session_id ) && ! paused.includes( session_id ) ) continue;
+		if ( ! flow || ! message ) {
+			throw new Error( `The site doesn't have the automation that writes in ${ chat }` );
+		}
 		const readable = await Promise.all(
 			steps.map( ( [ flow_step_id, step ] ) => skipSeenItems( auth, flow_step_id, step ) )
 		).then(
 			() => true,
 			() => false
 		);
-		const thread = await startThread( auth, id, channel );
-		// Its new thread is saved last, so a move that stops before that does this one again.
-		if ( readable && running.includes( session_id ) ) {
-			await runAbility(
-				auth,
-				'datamachine/resume-flow',
-				{ flow_id },
-				z.object( { success: z.literal( true ) } )
-			);
-		}
 		await runAbility(
 			auth,
 			'datamachine/update-flow-step',
 			{
 				flow_step_id: message.flow_step_id,
-				flow_step_settings: { ...message.settings, session_id: thread },
+				flow_step_settings: {
+					...message.settings,
+					session_id: await startThread( auth, id, channel ),
+				},
 			},
+			z.object( { success: z.literal( true ) } )
+		);
+		if ( readable && running.includes( chat ) ) {
+			ready.push( flow.flow_id );
+		}
+	}
+	return ready;
+}
+
+async function removeAutomations( auth: SiteAuth, agent_id: number ) {
+	for ( const { pipeline_id } of await listMovedAutomations( auth, agent_id ) ) {
+		await runAbility(
+			auth,
+			'datamachine/delete-pipeline',
+			{ pipeline_id },
 			z.object( { success: z.literal( true ) } )
 		);
 	}
 }
 
-// Its automations stay when the bot can't be removed, for the next try to turn on.
-async function removeBot( auth: SiteAuth, agent_id: number ) {
-	const automations = await listAutomations( auth, agent_id ).catch( () => [] );
-	await runAbility(
+async function findAgent( auth: SiteAuth, id: string ) {
+	const { agents } = await runAbility(
 		auth,
-		'datamachine/delete-agent',
-		{ agent_id, delete_files: true },
-		z.unknown()
+		'datamachine/list-agents',
+		{},
+		z.object( {
+			agents: z.array( z.object( { agent_id: z.number(), agent_slug: z.string() } ) ),
+		} )
 	);
-	for ( const { pipeline_id } of automations ) {
-		await runAbility( auth, 'datamachine/delete-pipeline', { pipeline_id }, z.unknown() ).catch(
-			() => undefined
-		);
-	}
+	return agents.find( ( { agent_slug } ) => agent_slug === id )?.agent_id;
 }
 
 /**
- * Resolves once the bot has said hello on the site and its automations run there. When that fails,
- * the site is left without it. A bot that an interrupted move left there goes on from where it was.
+ * Resolves once the bot has said hello on the site and its automations run there. They're paused on
+ * the computer before the first one runs on the site, and go on there only once the site has none.
+ *
+ * When it fails, the site is left without the bot. One that an interrupted move left there stays,
+ * with the chats people had with it. The next try brings it up to date and replaces its automations.
  */
 export async function moveBotToSite(
 	auth: SiteAuth,
@@ -291,45 +328,64 @@ export async function moveBotToSite(
 		);
 	}
 	const { bundle, ...automations } = await bot.export();
-	const hasAutomations = automations.running.length + automations.paused.length > 0;
-	if ( hasAutomations ) {
+	if ( automations.running.length + automations.paused.length > 0 ) {
 		await checkAutomationsRun( auth );
 	}
-	const settle = async ( agent_id: number ) => {
-		const channel = await sayHello( auth, bot.id, send );
-		if ( hasAutomations ) {
-			await turnOnAutomations( auth, bot.id, agent_id, automations, channel );
-		}
-	};
-	if ( arrived ) {
-		const { agents } = await runAbility(
-			auth,
-			'datamachine/list-agents',
-			{},
-			z.object( {
-				agents: z.array( z.object( { agent_id: z.number(), agent_slug: z.string() } ) ),
-			} )
-		);
-		const agent = agents.find( ( { agent_slug } ) => agent_slug === bot.id );
-		if ( ! agent ) {
-			throw new Error( `The site doesn't list ${ bot.id }` );
-		}
-		return settle( agent.agent_id );
-	}
 	await bot.setArriving( true );
-	const { agent_id } = await runAbility(
-		auth,
-		'datamachine/import-agent',
-		{ bundle, slug: bot.id, on_conflict: 'error' },
-		z.object( { success: z.literal( true ), agent_id: z.number() } )
-	);
+	const takeAutomationsOff = async () => {
+		const agent_id = await findAgent( auth, bot.id );
+		if ( agent_id !== undefined ) {
+			await removeAutomations( auth, agent_id );
+		}
+		return agent_id;
+	};
 	try {
-		await settle( agent_id );
-	} catch ( error ) {
-		await removeBot( auth, agent_id ).then(
-			() => bot.setArriving( false ),
-			() => undefined
+		if ( arrived ) {
+			await takeAutomationsOff();
+		}
+		const { agent_id } = await runAbility(
+			auth,
+			'datamachine/import-agent',
+			{ bundle, slug: bot.id, on_conflict: arrived ? 'upgrade' : 'error' },
+			z.object( { success: z.literal( true ), agent_id: z.number() } )
 		);
+		const memory = bundle.files?.[ 'MEMORY.md' ];
+		if ( arrived && memory ) {
+			// An upgrade leaves out what it learned on the computer since.
+			await runAbility(
+				auth,
+				'datamachine/write-agent-file',
+				{ agent_id, filename: 'MEMORY.md', content: memory },
+				z.object( { success: z.literal( true ) } )
+			);
+		}
+		const channel = await sayHello( auth, bot.id, send );
+		const ready = await prepareAutomations( auth, bot.id, agent_id, automations, channel );
+		await bot.holdAutomations();
+		for ( const flow_id of ready ) {
+			await runAbility(
+				auth,
+				'datamachine/resume-flow',
+				{ flow_id },
+				z.object( { success: z.literal( true ) } )
+			);
+		}
+	} catch ( error ) {
+		// What can't be undone waits for the next try.
+		await ( async () => {
+			const agent_id = await takeAutomationsOff();
+			await bot.releaseAutomations();
+			if ( arrived ) return;
+			if ( agent_id !== undefined ) {
+				await runAbility(
+					auth,
+					'datamachine/delete-agent',
+					{ agent_id, delete_files: true },
+					z.unknown()
+				);
+			}
+			await bot.setArriving( false );
+		} )().catch( () => undefined );
 		throw error;
 	}
 }

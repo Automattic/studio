@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { createInterface } from 'readline';
+import { pipeline } from 'stream/promises';
 import { generateBackupFilename } from '@studio/common/lib/generate-backup-filename';
 import { ImportEvents } from '@studio/common/lib/import-export-events';
 import { isErrnoException } from '@studio/common/lib/is-errno-exception';
@@ -546,27 +546,24 @@ export class WpressImporter extends BaseBackupImporter {
 
 	protected async prepareSqlFile( tmpPath: string ): Promise< void > {
 		const tempOutputPath = `${ tmpPath }.tmp`;
-		const readStream = fs.createReadStream( tmpPath, 'utf8' );
-		const writeStream = fs.createWriteStream( tempOutputPath, 'utf8' );
+		const prefix = /SERVMASK_PREFIX/g;
 
-		const rl = createInterface( {
-			input: readStream,
-			crlfDelay: Infinity,
-		} );
-
-		rl.on( 'line', ( line: string ) => {
-			writeStream.write( line.replace( /SERVMASK_PREFIX/g, 'wp' ) + '\n' );
-		} );
-
-		await new Promise( ( resolve, reject ) => {
-			rl.on( 'close', resolve );
-			rl.on( 'error', reject );
-		} );
-
-		await new Promise( ( resolve, reject ) => {
-			writeStream.end( resolve );
-			writeStream.on( 'error', reject );
-		} );
+		// readline would normalize separators inside serialized SQL values.
+		await pipeline(
+			fs.createReadStream( tmpPath, 'latin1' ),
+			async function* ( source ) {
+				let pending = '';
+				for await ( const chunk of source ) {
+					const text = ( pending + chunk ).replace( prefix, 'wp' );
+					// Keep a possible partial prefix for the next chunk.
+					const start = text.indexOf( prefix.source[ 0 ], text.length - prefix.source.length + 1 );
+					pending = start === -1 ? '' : text.slice( start );
+					yield start === -1 ? text : text.slice( 0, start );
+				}
+				yield pending;
+			},
+			fs.createWriteStream( tempOutputPath, 'latin1' )
+		);
 
 		await fs.promises.rename( tempOutputPath, tmpPath );
 	}

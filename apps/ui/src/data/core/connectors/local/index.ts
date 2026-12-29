@@ -723,12 +723,13 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			);
 		},
 		async sendSiteConversationMessage( provider, id, agentId, conversationId, message ) {
-			await api(
+			const { files } = await api< { files?: import('@studio/providers').SiteConversationFile[] } >(
 				`/remote-sites/${ provider }/${ encodeURIComponent( id ) }/agents/${ encodeURIComponent(
 					agentId
 				) }/conversations/${ encodeURIComponent( conversationId ) }/messages`,
 				{ method: 'POST', body: JSON.stringify( message ) }
 			);
+			return files;
 		},
 		async listConversationAgents( provider, id ) {
 			return api( `/remote-sites/${ provider }/${ encodeURIComponent( id ) }/conversation-agents` );

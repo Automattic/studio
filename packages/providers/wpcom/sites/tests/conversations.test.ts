@@ -99,6 +99,57 @@ it( 'reads a WordPress.com site’s conversations', async () => {
 	} );
 } );
 
+it( 'reads file-only turns and ignores unsafe file URLs in site chat history', async () => {
+	const url = 'https://example.test/wp-content/uploads/menu.csv';
+	reply = {
+		body: {
+			result: {
+				tasks: [
+					{
+						contextId: 'direct',
+						status: { state: 'completed' },
+						history: [
+							{
+								messageId: 'sent',
+								role: 'user',
+								parts: [
+									{ kind: 'file', file: { uri: url, name: 'menu.csv', mimeType: 'text/csv' } },
+								],
+							},
+							{
+								messageId: 'reply',
+								role: 'agent',
+								parts: [
+									{ url, filename: 'reply.csv', mediaType: 'text/csv' },
+									{ url: 'data:text/plain,hello' },
+								],
+							},
+						],
+					},
+				],
+			},
+		},
+	};
+	await expect(
+		wpcomSites.conversations!.get( config, 123, 'site-agent', 'direct' )
+	).resolves.toMatchObject( {
+		messages: [
+			{
+				id: 'sent',
+				role: 'user',
+				text: '',
+				files: [ { url, filename: 'menu.csv', mediaType: 'text/csv' } ],
+			},
+			{
+				id: 'reply',
+				role: 'assistant',
+				text: '',
+				files: [ { url, filename: 'reply.csv', mediaType: 'text/csv' } ],
+			},
+		],
+	} );
+} );
+
 it( 'lists a reply only for completed direct chats ending in bot text', async () => {
 	const task = {
 		contextId: 'direct',

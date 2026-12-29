@@ -1,4 +1,6 @@
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
+import { SITE_CHAT_MAX_FILES, SITE_CHAT_MAX_FILE_BYTES } from '@studio/providers';
+import type { ComposerAttachment } from '@/data/use-composer-attachments';
 import {
 	useInfiniteQuery,
 	useIsMutating,
@@ -24,6 +26,7 @@ import { useLiveSites } from '@/data/queries/use-live-sites';
 import { directViewer, useSiteMemberAction } from '@/data/queries/use-site-members';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { createStoredMap } from '@/lib/stored-map';
+import { AUTH_USER_QUERY_KEY } from './use-auth-user';
 import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 import type {
 	AiSessionSummary,
@@ -40,6 +43,7 @@ import type {
 	SiteChannelThreadsPage,
 	SiteMembers,
 	SiteConversationMessage,
+	SiteConversationFile,
 } from '@studio/providers';
 
 export const LIST_REFRESH_MS = 30_000;
@@ -844,6 +848,45 @@ export function useFindMissingAgents( site: SiteDetails | undefined ) {
 // The site doesn't let the person read the conversation.
 export class NoAccessError extends Error {}
 
+// Older sites may omit file parts for a message we just sent. Keep only the URL references in memory.
+const sessionFiles = new WeakMap< QueryClient, Map< string, SiteConversationFile[] > >();
+const sessionFileMessages = new WeakMap<
+	QueryClient,
+	Map< string, SiteConversation[ 'messages' ] >
+>();
+const fileAccount = ( client: QueryClient ) =>
+	client.getQueryData< { id: number } | null >( AUTH_USER_QUERY_KEY )?.id ?? null;
+const sentFileKey = (
+	account: number | null,
+	site: string,
+	conversation: string,
+	message: string
+) => JSON.stringify( [ account, site, conversation, message ] );
+
+function withSentFiles( client: QueryClient, site: string, conversation: SiteConversation ) {
+	const account = fileAccount( client );
+	const files = sessionFiles.get( client );
+	const local = sessionFileMessages
+		.get( client )
+		?.get( sentFileKey( account, site, conversation.id, '' ) );
+	if ( ! files && ! local ) return conversation;
+	const messages = conversation.messages.map( ( message ) => {
+		const sent = files?.get( sentFileKey( account, site, conversation.id, message.id ) );
+		return sent && ! message.files?.length ? { ...message, files: sent } : message;
+	} );
+	for ( const message of local ?? [] ) {
+		const missing = message.files?.filter(
+			( file ) =>
+				! messages.some(
+					( row ) =>
+						row.role === message.role && row.files?.some( ( part ) => part.url === file.url )
+				)
+		);
+		if ( missing?.length ) messages.push( { ...message, files: missing } );
+	}
+	return { ...conversation, messages };
+}
+
 function siteConversationOptions(
 	connector: Connector,
 	client: QueryClient,
@@ -883,7 +926,7 @@ function siteConversationOptions(
 				if ( ! conversation ) throw new NoAccessError();
 				return {
 					...withEarlierMessages(
-						conversation,
+						withSentFiles( client, site!.id, conversation ),
 						client.getQueryData( conversationKey( site?.id, conversationId ) )
 					),
 					agentId,
@@ -952,7 +995,7 @@ function siteConversationOptions(
 						agentId,
 						conversationId
 					);
-					return { ...conversation, agentId };
+					return { ...withSentFiles( client, site!.id, conversation ), agentId };
 				} catch ( error ) {
 					lastError = error;
 				}
@@ -1139,6 +1182,7 @@ export function useLoadEarlierMessages( site: SiteDetails, conversationId: strin
 export interface SendingMessage {
 	id: string;
 	text: string;
+	files?: SiteConversationFile[];
 	// Whether the conversation has it, so only the answers are still to come.
 	arrived: boolean;
 }
@@ -1152,7 +1196,7 @@ async function postSiteMessage(
 ) {
 	const { provider, site } = remote;
 	if ( agentId ) {
-		await connector.sendSiteConversationMessage(
+		return connector.sendSiteConversationMessage(
 			provider,
 			site.id,
 			agentId,
@@ -1165,9 +1209,15 @@ async function postSiteMessage(
 			conversation,
 			text: message.text,
 			mentions: JSON.stringify( message.mentions ),
+			...( message.files?.length && { files: JSON.stringify( message.files ) } ),
 		} );
 	}
 }
+
+const uploadedFiles = new WeakMap<
+	ComposerAttachment,
+	{ scope: string; file: SiteConversationFile }
+>();
 
 // Sends messages to an open conversation, and tracks the ones the site hasn't finished answering.
 export function useSendToSiteConversation(
@@ -1177,9 +1227,49 @@ export function useSendToSiteConversation(
 	const connector = useConnector();
 	const client = useQueryClient();
 	const remote = site?.liveRemote;
+	const account = fileAccount( client );
 	const [ sending, setSending ] = useState<
-		{ id: string; text: string; known: Set< string >; onArrived?: () => void }[]
+		{ id: string; message: SiteConversationMessage; known: Set< string >; onArrived?: () => void }[]
 	>( [] );
+	const rememberFiles = useCallback(
+		(
+			conversation: SiteConversation | undefined,
+			message: SiteConversationMessage,
+			known: Set< string >
+		) => {
+			const sent = findSent( conversation, message, known );
+			if (
+				! sent ||
+				! conversation ||
+				! site ||
+				! message.files?.length ||
+				sent.files?.length ||
+				account !== fileAccount( client )
+			)
+				return;
+			let files = sessionFiles.get( client );
+			if ( ! files ) sessionFiles.set( client, ( files = new Map() ) );
+			const key = sentFileKey( account, site.id, conversation.id, sent.id );
+			if ( files.has( key ) ) return;
+			files.set( key, message.files );
+			client.setQueryData< SiteConversation >(
+				conversationKey( site.id, conversation.id ),
+				( current ) => current && withSentFiles( client, site.id, current )
+			);
+		},
+		[ account, client, site ]
+	);
+	const showReturnedFiles = ( conversation: string, rows: SiteConversation[ 'messages' ] ) => {
+		if ( ! site || ! rows.length || account !== fileAccount( client ) ) return;
+		let cached = sessionFileMessages.get( client );
+		if ( ! cached ) sessionFileMessages.set( client, ( cached = new Map() ) );
+		const key = sentFileKey( account, site.id, conversation, '' );
+		cached.set( key, [ ...( cached.get( key ) ?? [] ), ...rows ] );
+		client.setQueryData< SiteConversation >(
+			conversationKey( site.id, conversation ),
+			( data ) => data && withSentFiles( client, site.id, data )
+		);
+	};
 	const isSending = sending.length > 0;
 	useEffect( () => {
 		if ( ! isSending ) return;
@@ -1187,19 +1277,51 @@ export function useSendToSiteConversation(
 		return () => clearInterval( timer );
 	}, [ isSending, refetch ] );
 	useEffect( () => {
-		for ( const { text, known, onArrived } of sending ) {
-			if ( hasMessage( data, text, known ) ) onArrived?.();
+		for ( const { message, known, onArrived } of sending ) {
+			rememberFiles( data, message, known );
+			if ( findSent( data, message, known ) ) onArrived?.();
 		}
-	}, [ data, sending ] );
+	}, [ data, sending, rememberFiles ] );
 
 	return {
 		sending: sending.map(
-			( { id, text, known } ): SendingMessage => ( {
+			( { id, message, known } ): SendingMessage => ( {
 				id,
-				text,
-				arrived: hasMessage( data, text, known ),
+				text: message.text,
+				files: message.files,
+				arrived: !! findSent( data, message, known ),
 			} )
 		),
+		async uploadFiles( attachments: ComposerAttachment[] ): Promise< SiteConversationFile[] > {
+			if ( ! remote || ! data ) throw new Error( __( 'This chat is no longer available.' ) );
+			if ( attachments.length > SITE_CHAT_MAX_FILES )
+				throw new Error( __( 'You can attach up to 8 files per message.' ) );
+			if ( attachments.some( ( item ) => item.size > SITE_CHAT_MAX_FILE_BYTES ) )
+				throw new Error( __( 'Files must be 8 MB or smaller.' ) );
+			const files = [];
+			const scope = JSON.stringify( [ account, remote.provider, remote.site.id ] );
+			for ( const item of attachments ) {
+				if ( account !== fileAccount( client ) )
+					throw new Error( __( 'This chat is no longer available.' ) );
+				const cached = uploadedFiles.get( item );
+				let uploaded = cached?.scope === scope ? cached.file : undefined;
+				if ( ! uploaded ) {
+					if ( item.kind !== 'file' || ! item.siteDataBase64 )
+						throw new Error( __( 'This file could not be read.' ) );
+					uploaded = ( await connector.runSitesAction( remote.provider, 'uploadConversationFile', {
+						site: String( remote.site.id ),
+						...( data.agentId && { agentId: data.agentId } ),
+						filename: item.name,
+						data: item.siteDataBase64,
+					} ) ) as SiteConversationFile;
+					uploadedFiles.set( item, { scope, file: uploaded } );
+				}
+				files.push( uploaded );
+			}
+			if ( account !== fileAccount( client ) )
+				throw new Error( __( 'This chat is no longer available.' ) );
+			return files;
+		},
 		// Resolves once the thread has the reply, as a bot can take minutes to answer it.
 		// `onUnanswered` is told when the answer fails after that.
 		async sendThreadReply(
@@ -1230,13 +1352,19 @@ export function useSendToSiteConversation(
 			};
 			const known = new Set( ( await read() ).messages.map( ( { id } ) => id ) );
 			let settled = false;
-			const posting = postSiteMessage( connector, remote, threadId, message, data.agentId ).finally(
-				() => ( settled = true )
-			);
+			const posting = postSiteMessage( connector, remote, threadId, message, data.agentId )
+				.then( ( files ) => {
+					if ( files?.length )
+						showReturnedFiles( threadId, [
+							{ id: crypto.randomUUID(), text: '', role: 'assistant', files },
+						] );
+				} )
+				.finally( () => ( settled = true ) );
 			posting.catch( () => undefined );
 			const checkArrived = async () => {
 				const thread = await read();
-				const own = findSent( thread, message.text, known );
+				const own = findSent( thread, message, known );
+				rememberFiles( thread, message, known );
 				// What came after the reply is still unread.
 				if ( own && own === thread.messages.at( -1 ) )
 					markSeen( site.id, threadId, thread.updatedAt ?? '' );
@@ -1253,7 +1381,11 @@ export function useSendToSiteConversation(
 			if ( settled ) {
 				try {
 					await posting;
-					await arrived();
+					if ( ! ( await arrived() ) && message.files?.length ) {
+						showReturnedFiles( threadId, [
+							{ id: crypto.randomUUID(), role: 'user', ...message },
+						] );
+					}
 				} catch ( cause ) {
 					if ( ! ( await arrived() ) ) {
 						throw new SendError( cause, false, async () => {
@@ -1274,17 +1406,32 @@ export function useSendToSiteConversation(
 		async send( id: string, message: SiteConversationMessage, onArrived?: () => void ) {
 			if ( ! remote || ! data ) return;
 			const known = new Set( data.messages.map( ( { id } ) => id ) );
-			setSending( ( current ) => [ ...current, { id, text: message.text, known, onArrived } ] );
+			setSending( ( current ) => [ ...current, { id, message, known, onArrived } ] );
 			try {
-				await postSiteMessage( connector, remote, data.id, message, data.agentId );
-				await refetch();
+				const files = await postSiteMessage( connector, remote, data.id, message, data.agentId );
+				const { data: latest } = await refetch();
+				rememberFiles( latest, message, known );
+				const rows: SiteConversation[ 'messages' ] = [];
+				if ( message.files?.length && ! findSent( latest, message, known ) )
+					rows.push( { id, role: 'user', ...message } );
+				if ( files?.length )
+					rows.push( {
+						id: crypto.randomUUID(),
+						text: '',
+						role: 'assistant',
+						files,
+						agent: data.agentId,
+					} );
+				showReturnedFiles( data.id, rows );
 				// Posting in a thread joins it.
 				void client.invalidateQueries( { queryKey: channelsKey( site.id ), exact: true } );
 			} catch ( cause ) {
 				const { data: latest } = await refetch();
-				throw new SendError( cause, hasMessage( latest, message.text, known ), async () => {
+				rememberFiles( latest, message, known );
+				throw new SendError( cause, !! findSent( latest, message, known ), async () => {
 					const { data: now } = await refetch( { throwOnError: true } );
-					return hasMessage( now, message.text, known );
+					rememberFiles( now, message, known );
+					return !! findSent( now, message, known );
 				} );
 			} finally {
 				setSending( ( current ) => current.filter( ( item ) => item.id !== id ) );
@@ -1304,20 +1451,22 @@ export class SendError extends Error {
 	}
 }
 
-const hasMessage = ( ...args: Parameters< typeof findSent > ) => !! findSent( ...args );
-
 const findSent = (
 	conversation: SiteConversation | undefined,
-	text: string,
+	{ text, files }: SiteConversationMessage,
 	known: Set< string >
 ) =>
 	// Only after the messages that were there, as earlier ones can load meanwhile.
 	conversation?.messages
 		.slice( conversation.messages.map( ( { id } ) => known.has( id ) ).lastIndexOf( true ) + 1 )
 		.find(
-			( { role, text: sent, authorId } ) =>
+			( { role, text: sent, authorId, files: historyFiles } ) =>
 				role === 'user' &&
 				sent.trim() === text.trim() &&
+				( ! files?.length ||
+					( historyFiles?.length
+						? files.every( ( file ) => historyFiles.some( ( item ) => item.url === file.url ) )
+						: !! text.trim() ) ) &&
 				// Someone else can write the same thing in a channel.
 				( ! authorId || ! conversation.viewer || conversation.viewer === `user:${ authorId }` )
 		);

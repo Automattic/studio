@@ -2237,15 +2237,20 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			if ( ! provider ) return;
 			const message = z
 				.object( {
-					text: z.string().min( 1 ),
+					text: z.string(),
 					mentions: z.array( z.object( { type: z.enum( [ 'user', 'agent' ] ), id: z.string() } ) ),
+					files: z
+						.array( z.object( { url: z.string(), filename: z.string(), mediaType: z.string() } ) )
+						.max( 8 )
+						.optional(),
 				} )
+				.refine( ( { text, files } ) => !! ( text.trim() || files?.length ) )
 				.safeParse( req.body );
 			if ( ! message.success ) {
 				res.status( 400 ).json( { error: 'Invalid message' } );
 				return;
 			}
-			await sendSiteConversationMessage(
+			const files = await sendSiteConversationMessage(
 				getProviderServices( provider ),
 				remoteSiteIdParam( provider, req ),
 				req.params.agentId,
@@ -2253,7 +2258,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				message.data,
 				APP_CLIENT
 			);
-			res.json( {} );
+			res.json( { files } );
 		} )
 	);
 	api.get(

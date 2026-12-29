@@ -2424,6 +2424,96 @@ it( 'does not ask for channels or conversations when a site has neither channels
 	expect( connector.runSitesAction ).not.toHaveBeenCalled();
 } );
 
+it.each( [ 'Check this', '' ] )(
+	'uploads files before sending a chat message (%j)',
+	async ( text ) => {
+		const { connector, user, receive } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+		const file = {
+			url: 'https://example.test/uploads/menu.csv',
+			filename: 'menu.csv',
+			mediaType: 'text/csv',
+		};
+		const upload = deferred< typeof file >();
+		connector.runSitesAction.mockImplementation( async ( _provider, action ) =>
+			action === 'uploadConversationFile' ? upload.promise : null
+		);
+		connector.sendSiteConversationMessage.mockImplementation( async () => {
+			receive( text );
+			if ( ! text ) {
+				const read = connector.getSiteConversation.getMockImplementation()!;
+				connector.getSiteConversation.mockImplementation( async ( ...args ) => {
+					const chat = await read( ...args );
+					return {
+						...chat,
+						messages: chat.messages.map( ( row ) =>
+							row.id === 'm4' ? { ...row, files: [ file ] } : row
+						),
+					};
+				} );
+			}
+		} );
+		const composer = await screen.findByRole( 'combobox', { name: 'Message this conversation' } );
+		if ( text ) await user.type( composer, text );
+		fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
+			target: { files: [ new File( [ 'a,b' ], 'menu.csv', { type: 'text/csv' } ) ] },
+		} );
+		await screen.findByText( /anyone with the link/i );
+		await user.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		await waitFor( () =>
+			expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'uploadConversationFile', {
+				site: '123',
+				agentId: 'site-agent',
+				filename: 'menu.csv',
+				data: 'YSxi',
+			} )
+		);
+		expect( connector.sendSiteConversationMessage ).not.toHaveBeenCalled();
+		upload.resolve( file );
+		await waitFor( () =>
+			expect( connector.sendSiteConversationMessage ).toHaveBeenCalledWith(
+				'wpcom',
+				123,
+				'site-agent',
+				'u1-abc',
+				{ text, mentions: [], files: [ file ] }
+			)
+		);
+		await waitFor( () =>
+			expect( screen.getByRole( 'link', { name: 'menu.csv' } ) ).toHaveAttribute( 'href', file.url )
+		);
+	}
+);
+
+it( 'keeps the draft when uploading fails and retries only the failed file', async () => {
+	const { connector, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+	const uploaded: string[] = [];
+	let refuse = true;
+	connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
+		if ( action !== 'uploadConversationFile' ) return null;
+		const filename = input!.filename;
+		uploaded.push( filename );
+		if ( filename === 'b.pdf' && refuse )
+			throw new Error( 'This site doesn’t allow this file type.' );
+		return { url: `https://example.test/${ filename }`, filename, mediaType: 'application/pdf' };
+	} );
+	const composer = await screen.findByRole( 'combobox', { name: 'Message this conversation' } );
+	await user.type( composer, 'Read both' );
+	fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
+		target: { files: [ new File( [ 'a' ], 'a.pdf' ), new File( [ 'b' ], 'b.pdf' ) ] },
+	} );
+	await screen.findByText( 'b.pdf' );
+	await user.type( composer, '{Enter}' );
+	await screen.findByText( 'This site doesn’t allow this file type.' );
+	expect( composerText( composer ) ).toBe( 'Read both' );
+	expect( screen.getByText( 'a.pdf' ) ).toBeVisible();
+	expect( screen.getByText( 'b.pdf' ) ).toBeVisible();
+	expect( connector.sendSiteConversationMessage ).not.toHaveBeenCalled();
+	refuse = false;
+	await user.type( composer, '{Enter}' );
+	await waitFor( () => expect( connector.sendSiteConversationMessage ).toHaveBeenCalledOnce() );
+	expect( uploaded ).toEqual( [ 'a.pdf', 'b.pdf', 'b.pdf' ] );
+} );
+
 it( 'sends a message that mentions a bot, and shows who answers', async () => {
 	const { connector, receive, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
 	let finish = () => {};

@@ -2,6 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import { normalizeChannelSiteUrl } from './channel-site-url';
 import { RemoteSiteError, siteAbilityError } from './errors';
+import { readSiteFiles, siteFileSchema, SITE_CHAT_MAX_FILES } from './site-conversation-files';
 import type { RunAbility } from './site-members';
 import type {
 	SiteChannel,
@@ -23,7 +24,13 @@ const threadsInput = channelInput.extend( {
 	offset: z.string().regex( /^\d+$/ ).transform( Number ).pipe( cursor ).optional(),
 } );
 const postInput = readInput.extend( {
-	text: z.string().trim().min( 1 ),
+	text: z.string().trim(),
+	files: z
+		.string()
+		.transform( ( value ) =>
+			z.array( siteFileSchema ).max( SITE_CHAT_MAX_FILES ).parse( JSON.parse( value ) )
+		)
+		.optional(),
 	mentions: z
 		.string()
 		.transform( ( value ) =>
@@ -150,7 +157,8 @@ const sessionOutput = z.object( {
 const message = z.object( {
 	id,
 	role: z.enum( [ 'user', 'assistant' ] ),
-	content: z.string(),
+	content: z.string().nullish(),
+	attachments: z.array( z.unknown() ).optional().catch( undefined ),
 	metadata: z
 		.object( {
 			author_id: z.string().optional().catch( undefined ),
@@ -456,13 +464,15 @@ async function readConversation(
 		page.messages.flatMap( ( value ) => {
 			const parsed = message.safeParse( value );
 			if ( ! parsed.success ) return [];
-			const { id, role, content, metadata, thread } = parsed.data;
-			if ( ! content.trim() && ! thread && id !== page.origin_item_id ) return [];
+			const { id, role, content, metadata, thread, attachments } = parsed.data;
+			const files = readSiteFiles( attachments ?? [] );
+			if ( ! content?.trim() && ! files && ! thread && id !== page.origin_item_id ) return [];
 			return [
 				{
 					id,
 					role,
-					text: content,
+					text: content ?? '',
+					...( files && { files } ),
 					author: metadata?.author_display_name,
 					authorId: metadata?.author_id,
 					agent: metadata?.agent_slug || page.agent_slug || undefined,
@@ -568,12 +578,25 @@ export async function runSiteChannelAction(
 			return { ...threadDetails( thread ), messageCount: thread.message_count };
 		}
 		case 'postChannelMessage': {
-			const { conversation, text, mentions } = postInput.parse( input );
+			const { conversation, text, mentions, files } = postInput
+				.refine( ( { text, files } ) => !! ( text || files?.length ) )
+				.parse( input );
 			// Naming no bot leaves it to the site: membership lets the person post, and bots they can't
 			// talk to stay quiet.
 			parse(
 				z.object( { session_id: id } ),
-				await run( 'agents/chat', { session_id: conversation, message: text, mentions } )
+				await run( 'agents/chat', {
+					session_id: conversation,
+					message: text,
+					mentions,
+					...( files?.length && {
+						attachments: files.map( ( { url, filename, mediaType } ) => ( {
+							uri: url,
+							name: filename,
+							mimeType: mediaType,
+						} ) ),
+					} ),
+				} )
 			);
 			return true;
 		}

@@ -3,31 +3,37 @@ import { expect, it } from 'vitest';
 import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 import type { UiControlAction, UiControlResult } from '@studio/agent/protocol/ui-control';
-import type { AgentRunEvent } from '@/data/core';
+import type { AgentRunEvent, UserPreferences } from '@/data/core';
 import type { ConnectorOverrides } from '@/test/in-memory-connector';
 
 const NOW = '2026-07-01T00:00:00.000Z';
 
 // The app on a chat of a running site, and `ask`, which sends it what the agent asks and
 // returns what it answers.
-async function setup( overrides: ConnectorOverrides = {} ) {
+async function setup(
+	overrides: ConnectorOverrides = {},
+	sites = [ makeSite( { id: 'one', name: 'First', running: true } ) ],
+	preferences: Partial< UserPreferences > = {}
+) {
 	const connector = createFakeConnector(
 		{
-			sites: [ makeSite( { id: 'one', name: 'First', running: true } ) ],
+			sites,
+			preferences,
 			sessions: [
 				{ summary: makeSession( { id: 'chat', ownerSiteId: 'one', title: 'Now' } ), entries: [] },
 				{ summary: makeSession( { id: 'old', ownerSiteId: 'one', title: 'Before' } ), entries: [] },
+				{ summary: makeSession( { id: 'busy', ownerSiteId: 'one', title: 'Busy' } ), entries: [] },
 			],
 		},
 		overrides
 	);
 	const view = renderApp( { connector, path: '/sessions/chat' } );
 	await screen.findByRole( 'button', { name: 'Site menu' } );
-	const send = ( event: AgentRunEvent[ 'event' ] ) =>
+	const send = ( event: AgentRunEvent[ 'event' ], sessionId = 'chat' ) =>
 		act( () =>
 			connector.emit( 'onAgentEvent', {
-				runId: 'run-1',
-				sessionId: 'chat',
+				runId: `run-${ sessionId }`,
+				sessionId,
 				event,
 			} as AgentRunEvent )
 		);
@@ -83,18 +89,20 @@ it( 'opens, focuses and closes tabs for the agent, and tells it which tabs are o
 it( 'opens the settings on a section, and names the sections when one does not exist', async () => {
 	const { ask } = await setup();
 
-	await ask( { type: 'navigate', to: 'settings', section: 'appearance' } );
+	await ask( { type: 'dialogs.open', dialog: 'settings', section: 'appearance' } );
 	expect( await screen.findByRole( 'dialog' ) ).toHaveTextContent( 'Appearance' );
 	expect( await ask( { type: 'state.get' } ) ).toMatchObject( {
 		data: { settings: 'appearance' },
 	} );
 
-	expect( await ask( { type: 'navigate', to: 'settings', section: 'colors' } ) ).toMatchObject( {
+	expect(
+		await ask( { type: 'dialogs.open', dialog: 'settings', section: 'colors' } )
+	).toMatchObject( {
 		ok: false,
 		error: expect.stringContaining( 'The sections: general, appearance' ),
 	} );
 
-	await ask( { type: 'navigate', to: 'close-dialogs' } );
+	await ask( { type: 'dialogs.close' } );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 } );
 
@@ -110,7 +118,7 @@ it( 'shows the settings the agent saved in the config file', async () => {
 	await waitFor( () => expect( root.dataset.colorScheme ).toBe( 'dark' ) );
 } );
 
-it( 'lists and archives chats, but not one that is running', async () => {
+it( 'lists and archives chats, but not one that is running or on screen', async () => {
 	const { ask, send, connector } = await setup();
 
 	expect( await ask( { type: 'chats.list', siteId: 'one' } ) ).toMatchObject( {
@@ -121,10 +129,13 @@ it( 'lists and archives chats, but not one that is running', async () => {
 		},
 	} );
 
-	send( { type: 'run.started', timestamp: NOW } );
+	send( { type: 'run.started', timestamp: NOW }, 'busy' );
+	expect(
+		await ask( { type: 'chats.update', sessionId: 'busy', patch: { archived: true } } )
+	).toMatchObject( { ok: false, error: expect.stringContaining( 'running' ) } );
 	expect(
 		await ask( { type: 'chats.update', sessionId: 'chat', patch: { archived: true } } )
-	).toMatchObject( { ok: false, error: expect.stringContaining( 'running' ) } );
+	).toMatchObject( { ok: false, error: expect.stringContaining( 'on screen' ) } );
 
 	expect(
 		await ask( { type: 'chats.update', sessionId: 'old', patch: { archived: true } } )
@@ -135,6 +146,65 @@ it( 'lists and archives chats, but not one that is running', async () => {
 	expect( await ask( { type: 'chats.list', archived: true } ) ).toMatchObject( {
 		data: { chats: [ expect.objectContaining( { id: 'old' } ) ] },
 	} );
+} );
+
+it( 'never takes the user out of the chat on screen', async () => {
+	const { ask, history } = await setup( undefined, [
+		makeSite( { id: 'one', name: 'First', running: true } ),
+		makeSite( { id: 'two', name: 'Second', running: true } ),
+	] );
+	const onTheChat = () => {
+		expect( history.location.pathname ).toBe( '/sessions/chat' );
+		expect( screen.getByRole( 'combobox', { name: /^Message/ } ) ).toBeVisible();
+	};
+
+	await ask( { type: 'tabs.open', kind: 'admin' } );
+	await screen.findByRole( 'tab', { selected: true } );
+	onTheChat();
+
+	// Actions an older agent could still send: another site's tab, a move, a panel that hides the chat.
+	for ( const action of [
+		{ type: 'tabs.open', siteId: 'two', kind: 'email' },
+		{ type: 'navigate', to: 'site', siteId: 'two' },
+		{ type: 'navigate', to: 'chat', sessionId: 'old' },
+		{ type: 'navigate', to: 'new-chat' },
+		{ type: 'layout.set', panel: 'fullscreen' },
+	] ) {
+		await ask( action as never );
+		onTheChat();
+	}
+	expect( await ask( { type: 'navigate', to: 'chat', sessionId: 'old' } as never ) ).toMatchObject(
+		{
+			ok: false,
+		}
+	);
+	expect( await ask( { type: 'layout.set', panel: 'fullscreen' } as never ) ).toMatchObject( {
+		ok: false,
+	} );
+	expect( await ask( { type: 'state.get' } ) ).toMatchObject( {
+		data: { siteId: 'one', sessionId: 'chat', panel: 'open' },
+	} );
+
+	await ask( { type: 'dialogs.open', dialog: 'add-site' } );
+	expect( await screen.findByRole( 'dialog' ) ).toBeVisible();
+	expect( history.location.pathname ).toBe( '/sessions/chat' );
+} );
+
+it( 'does not start a stopped site to open a tab, which could hide the chat', async () => {
+	const { ask, connector, history } = await setup(
+		{},
+		[ makeSite( { id: 'one', name: 'First', running: false } ) ],
+		{ openChatOnSiteStart: false }
+	);
+
+	expect( await ask( { type: 'tabs.open', kind: 'frontend' } ) ).toMatchObject( {
+		ok: false,
+		error: expect.stringContaining( 'site_start' ),
+	} );
+	expect( await ask( { type: 'layout.set', panel: 'open' } ) ).toMatchObject( { ok: false } );
+	expect( connector.state.sites[ 0 ].running ).toBe( false );
+	expect( history.location.pathname ).toBe( '/sessions/chat' );
+	expect( screen.getByRole( 'combobox', { name: /^Message/ } ) ).toBeVisible();
 } );
 
 it( 'leaves the app alone where the agent has no way to drive it', async () => {

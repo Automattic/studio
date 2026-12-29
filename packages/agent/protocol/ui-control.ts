@@ -1,5 +1,6 @@
 // What the agent asks the Studio app that shows its chat to do, and what the app answers. The
-// app runs each action with the same code as the control a person would press.
+// app runs each action with the same code as the control a person would press. No action takes
+// the user out of the chat on screen: none goes to another site or chat, or hides the chat.
 
 export const UI_TAB_KINDS = [ 'frontend', 'admin', 'database', 'email', 'design' ] as const;
 export type UiTabKind = ( typeof UI_TAB_KINDS )[ number ];
@@ -7,30 +8,26 @@ export type UiTabKind = ( typeof UI_TAB_KINDS )[ number ];
 export const UI_BROWSER_COMMANDS = [ 'back', 'forward', 'reload' ] as const;
 type UiBrowserCommand = ( typeof UI_BROWSER_COMMANDS )[ number ];
 
-export const UI_PANEL_STATES = [ 'open', 'closed', 'fullscreen' ] as const;
-type UiPanelState = ( typeof UI_PANEL_STATES )[ number ];
+// The user can make the panel fill the window, which hides the chat. The agent can't.
+type UiPanelState = 'open' | 'closed' | 'fullscreen';
+export const UI_PANEL_TARGETS = [ 'open', 'closed' ] as const;
 
 export const UI_OPEN_IN_DESTINATIONS = [ 'terminal', 'editor', 'folder', 'browser' ] as const;
 type UiOpenInDestination = ( typeof UI_OPEN_IN_DESTINATIONS )[ number ];
 
-type UiNavigationTarget =
-	| { to: 'site'; siteId: string }
-	| { to: 'chat'; sessionId: string }
-	| { to: 'new-chat'; siteId?: string }
-	| { to: 'settings'; section?: string; siteId?: string; focus?: string }
-	| { to: 'add-site' }
-	| { to: 'close-dialogs' };
-
-// `siteId` defaults to the site on screen.
+// The tabs are those of the site on screen. Elsewhere, `siteId` defaults to that site.
 export type UiControlAction =
 	| { type: 'state.get' }
-	| { type: 'tabs.open'; siteId?: string; kind?: UiTabKind; path?: string; background?: boolean }
-	| { type: 'tabs.close'; siteId?: string; tabIds?: string[]; all?: boolean }
-	| { type: 'tabs.focus'; siteId?: string; tabId: string }
-	| { type: 'tabs.navigate'; siteId?: string; tabId?: string; path: string }
+	| { type: 'tabs.open'; kind?: UiTabKind; path?: string; background?: boolean }
+	| { type: 'tabs.close'; tabIds?: string[]; all?: boolean }
+	| { type: 'tabs.focus'; tabId: string }
+	| { type: 'tabs.navigate'; tabId?: string; path: string }
 	| { type: 'tabs.browser'; command: UiBrowserCommand }
-	| { type: 'layout.set'; panel: UiPanelState }
-	| ( { type: 'navigate' } & UiNavigationTarget )
+	| { type: 'layout.set'; panel: ( typeof UI_PANEL_TARGETS )[ number ] }
+	// Dialogs open over the chat.
+	| { type: 'dialogs.open'; dialog: 'settings'; section?: string; siteId?: string; focus?: string }
+	| { type: 'dialogs.open'; dialog: 'add-site' }
+	| { type: 'dialogs.close' }
 	| { type: 'chats.list'; siteId?: string; archived?: boolean }
 	| {
 			type: 'chats.update';

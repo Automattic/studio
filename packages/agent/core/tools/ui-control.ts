@@ -7,7 +7,7 @@ import {
 import {
 	UI_BROWSER_COMMANDS,
 	UI_OPEN_IN_DESTINATIONS,
-	UI_PANEL_STATES,
+	UI_PANEL_TARGETS,
 	UI_TAB_KINDS,
 	type UiControlAction,
 } from '@studio/agent/protocol/ui-control';
@@ -62,13 +62,12 @@ const TAB_ACTIONS = [ 'open', 'close', 'focus', 'navigate', ...UI_BROWSER_COMMAN
 
 const uiTabsTool = defineTool(
 	'ui_tabs',
-	'Opens, closes, focuses and navigates the tabs of the panel beside the chat, as the user would. The user watches the app change, so use it when they ask to see or arrange something, not as a step of other work. ' +
-		'"open" adds a tab: `kind` picks the site (frontend), WP Admin (admin), the database, the email log (email) or the design system (design), and `path` a page of the site, such as "/about/" or "/wp-admin/plugins.php". It starts a stopped site and opens the panel. ' +
+	'Opens, closes, focuses and navigates the tabs of the panel beside the chat, as the user would. The tabs are those of the site on screen: you can’t show another site, because that would take the user out of this chat. The user watches the app change, so use it when they ask to see or arrange something, not as a step of other work. ' +
+		'"open" adds a tab: `kind` picks the site (frontend), WP Admin (admin), the database, the email log (email) or the design system (design), and `path` a page of the site, such as "/about/" or "/wp-admin/plugins.php". It opens the panel. A stopped site has no tabs: start it with site_start first. ' +
 		'"close" closes `tab_id`, the selected tab without it, or every tab with `all`; closing the last tab closes the panel. "focus" selects `tab_id`. "navigate" moves `tab_id`, or the selected tab, to `path`. ' +
 		'"back", "forward" and "reload" act on the selected tab. To pick up changes you made to the site, call refresh_browser instead of "reload".',
 	{
 		action: Type.Enum( [ ...TAB_ACTIONS ] ),
-		site: SITE,
 		kind: Type.Optional( Type.Enum( [ ...UI_TAB_KINDS ], { description: 'For "open".' } ) ),
 		path: Type.Optional(
 			Type.String( {
@@ -82,14 +81,12 @@ const uiTabsTool = defineTool(
 		),
 	},
 	async ( args, { host, signal } ) => {
-		const site = await siteId( host, args.site );
 		switch ( args.action ) {
 			case 'open':
 				return control(
 					host,
 					{
 						type: 'tabs.open',
-						siteId: site,
 						kind: args.kind,
 						path: args.path,
 						background: args.background,
@@ -101,7 +98,6 @@ const uiTabsTool = defineTool(
 					host,
 					{
 						type: 'tabs.close',
-						siteId: site,
 						tabIds: args.tab_id ? [ args.tab_id ] : undefined,
 						all: args.all,
 					},
@@ -110,7 +106,7 @@ const uiTabsTool = defineTool(
 			case 'focus':
 				return control(
 					host,
-					{ type: 'tabs.focus', siteId: site, tabId: required( args.tab_id, 'tab_id', 'focus' ) },
+					{ type: 'tabs.focus', tabId: required( args.tab_id, 'tab_id', 'focus' ) },
 					signal
 				);
 			case 'navigate':
@@ -118,7 +114,6 @@ const uiTabsTool = defineTool(
 					host,
 					{
 						type: 'tabs.navigate',
-						siteId: site,
 						tabId: args.tab_id,
 						path: required( args.path, 'path', 'navigate' ),
 					},
@@ -134,80 +129,52 @@ const uiTabsTool = defineTool(
 	}
 );
 
-const NAVIGATION_TARGETS = [
-	'site',
-	'chat',
-	'new_chat',
-	'settings',
-	'add_site',
-	'close_dialogs',
-] as const;
+const DIALOG_ACTIONS = [ 'open_settings', 'open_add_site', 'close' ] as const;
 
-const uiNavigateTool = defineTool(
-	'ui_navigate',
-	'Takes the Studio app to another screen, as the user would. The user watches the app change, and leaving this chat takes them away from your reply, so use it only when they ask to go somewhere. ' +
-		'"site" opens `site`. "chat" opens the chat `chat_id` (from ui_chats). "new_chat" starts an empty chat on `site`. ' +
-		'"settings" opens the settings dialog on `section`, with `site` for a site’s own settings and `focus` for the id of one setting’s row; an id that is not a section answers with the sections there are. ' +
-		'"add_site" opens the Add site dialog. "close_dialogs" closes settings and Add site.',
+const uiDialogsTool = defineTool(
+	'ui_dialogs',
+	'Opens the settings dialog or the Add site dialog over the chat, or closes them. The chat stays on screen behind the dialog. Use it only when the user asks to see one: ui_settings changes a setting with no dialog. ' +
+		'"open_settings" opens the settings on `section`, with `site` for a site’s own settings and `focus` for the key of one setting’s row; an id that is not a section answers with the sections there are. ' +
+		'"open_add_site" opens the Add site dialog. "close" closes both.',
 	{
-		to: Type.Enum( [ ...NAVIGATION_TARGETS ] ),
+		action: Type.Enum( [ ...DIALOG_ACTIONS ] ),
 		site: SITE,
-		chat_id: Type.Optional( Type.String( { description: 'For "chat".' } ) ),
-		section: Type.Optional( Type.String( { description: 'For "settings": a section id.' } ) ),
-		focus: Type.Optional( Type.String( { description: 'For "settings": a setting’s key.' } ) ),
+		section: Type.Optional( Type.String( { description: 'For "open_settings": a section id.' } ) ),
+		focus: Type.Optional( Type.String( { description: 'For "open_settings": a setting’s key.' } ) ),
 	},
 	async ( args, { host, signal } ) => {
-		const site = await siteId( host, args.site );
-		switch ( args.to ) {
-			case 'site':
-				return control(
-					host,
-					{ type: 'navigate', to: 'site', siteId: required( site, 'site', 'site' ) },
-					signal
-				);
-			case 'chat':
+		switch ( args.action ) {
+			case 'open_settings':
 				return control(
 					host,
 					{
-						type: 'navigate',
-						to: 'chat',
-						sessionId: required( args.chat_id, 'chat_id', 'chat' ),
-					},
-					signal
-				);
-			case 'new_chat':
-				return control( host, { type: 'navigate', to: 'new-chat', siteId: site }, signal );
-			case 'settings':
-				return control(
-					host,
-					{
-						type: 'navigate',
-						to: 'settings',
+						type: 'dialogs.open',
+						dialog: 'settings',
 						section: args.section,
-						siteId: site,
+						siteId: await siteId( host, args.site ),
 						focus: args.focus,
 					},
 					signal
 				);
-			case 'add_site':
-				return control( host, { type: 'navigate', to: 'add-site' }, signal );
+			case 'open_add_site':
+				return control( host, { type: 'dialogs.open', dialog: 'add-site' }, signal );
 			default:
-				return control( host, { type: 'navigate', to: 'close-dialogs' }, signal );
+				return control( host, { type: 'dialogs.close' }, signal );
 		}
 	},
 	{
-		promptSnippet: 'Take the Studio app to a site, a chat, settings or the Add site dialog',
+		promptSnippet: 'Open or close the settings and Add site dialogs',
 		annotations: LOCAL_CHANGE,
 	}
 );
 
 const uiLayoutTool = defineTool(
 	'ui_layout',
-	'Opens or closes the panel beside the chat, as the user would, or makes it fill the window ("fullscreen", which hides the chat). Use it when the user asks for it.',
-	{ panel: Type.Enum( [ ...UI_PANEL_STATES ] ) },
+	'Opens or closes the panel beside the chat, as the user would. Use it when the user asks for it. You can’t make the panel fill the window, because that hides the chat.',
+	{ panel: Type.Enum( [ ...UI_PANEL_TARGETS ] ) },
 	async ( args, { host, signal } ) =>
 		control( host, { type: 'layout.set', panel: args.panel }, signal ),
-	{ promptSnippet: 'Open, close or enlarge the panel beside the chat', annotations: LOCAL_CHANGE }
+	{ promptSnippet: 'Open or close the panel beside the chat', annotations: LOCAL_CHANGE }
 );
 
 const CHAT_ACTIONS = [
@@ -222,7 +189,7 @@ const CHAT_ACTIONS = [
 const uiChatsTool = defineTool(
 	'ui_chats',
 	'Lists the chats in the Studio app and tidies them, as the user would from a chat’s menu. "list" returns each chat’s id, title, site and state, for `site` or for every site; pass `archived` to see the archived ones. ' +
-		'"archive" and "unarchive" move `chat_id` out of and back into the sidebar: an archived chat keeps its messages, and a chat that is running, this one included, can’t be archived. "rename" gives it `title`. "mark_read" and "mark_unread" set its unread mark. ' +
+		'"archive" and "unarchive" move `chat_id` out of and back into the sidebar: an archived chat keeps its messages, and a chat that is running or on screen can’t be archived, because archiving it would take the user out of it. "rename" gives it `title`. "mark_read" and "mark_unread" set its unread mark. ' +
 		'Sites have no archive: site_delete removes one.',
 	{
 		action: Type.Enum( [ ...CHAT_ACTIONS ] ),
@@ -298,7 +265,7 @@ async function approveGuardedSettings(
 		throw new Error(
 			`Only the user can change ${ guarded.join(
 				', '
-			) }. Open it for them with ui_navigate ("settings" with \`focus\`).`
+			) }. Open it for them with ui_dialogs ("open_settings" with \`focus\`).`
 		);
 	}
 	const question = __( 'Change protected settings' );
@@ -387,7 +354,7 @@ export function createUiControlTools( {
 	return [
 		uiStateTool,
 		uiTabsTool,
-		uiNavigateTool,
+		uiDialogsTool,
 		uiLayoutTool,
 		uiChatsTool,
 		uiOpenInTool,

@@ -7,7 +7,7 @@ import type { UiControlResult } from '@studio/agent/protocol/ui-control';
 const UI_TOOLS = [
 	'ui_state',
 	'ui_tabs',
-	'ui_navigate',
+	'ui_dialogs',
 	'ui_layout',
 	'ui_chats',
 	'ui_open_in',
@@ -72,17 +72,15 @@ describe( 'the tools that drive the Studio app', () => {
 		);
 	} );
 
-	it( 'send the app the site by its id, and hand back what it answers', async () => {
+	it( 'send the app what to do, and hand back what it answers', async () => {
 		withControl();
 		control.mockResolvedValueOnce( { ok: true, data: { tabs: [ { id: 't1' } ] } } );
 
-		expect( await call( 'ui_tabs', { action: 'open', site: 'My Site', kind: 'email' } ) ).toBe(
+		expect( await call( 'ui_tabs', { action: 'open', kind: 'email' } ) ).toBe(
 			'{"tabs":[{"id":"t1"}]}'
 		);
-		expect( host.sites.resolve ).toHaveBeenCalledWith( 'My Site' );
 		expect( control.mock.calls[ 0 ][ 0 ] ).toEqual( {
 			type: 'tabs.open',
-			siteId: fakeSite.id,
 			kind: 'email',
 			path: undefined,
 			background: undefined,
@@ -97,6 +95,37 @@ describe( 'the tools that drive the Studio app', () => {
 			sessionId: 'chat-1',
 			patch: { archived: true },
 		} );
+
+		await call( 'ui_open_in', { site: 'My Site', destination: 'editor' } );
+		expect( host.sites.resolve ).toHaveBeenCalledWith( 'My Site' );
+		expect( control.mock.lastCall?.[ 0 ] ).toEqual( {
+			type: 'site.open-in',
+			siteId: fakeSite.id,
+			destination: 'editor',
+		} );
+	} );
+
+	it( 'have no way to take the user out of the chat on screen', async () => {
+		withControl();
+		const schema = ( name: string ) =>
+			JSON.stringify( tools().find( ( tool ) => tool.name === name )!.parameters );
+
+		// No tool goes to another site or chat, and the tabs are the site on screen's.
+		expect( names() ).not.toContain( 'ui_navigate' );
+		expect( schema( 'ui_tabs' ) ).not.toContain( '"site"' );
+		// A panel that fills the window hides the chat.
+		expect( schema( 'ui_layout' ) ).not.toContain( 'fullscreen' );
+
+		await call( 'ui_dialogs', { action: 'open_settings', section: 'appearance' } );
+		expect( control.mock.lastCall?.[ 0 ] ).toEqual( {
+			type: 'dialogs.open',
+			dialog: 'settings',
+			section: 'appearance',
+			siteId: undefined,
+			focus: undefined,
+		} );
+		await call( 'ui_dialogs', { action: 'close' } );
+		expect( control.mock.lastCall?.[ 0 ] ).toEqual( { type: 'dialogs.close' } );
 	} );
 
 	it( 'fail with what the app says went wrong, and with what an action still needs', async () => {

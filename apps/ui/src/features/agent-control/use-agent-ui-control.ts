@@ -23,10 +23,8 @@ import { USER_PREFERENCES_QUERY_KEY } from '@/data/queries/user-preferences-quer
 import { ACCOUNT_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import { isSettingsSection, isSiteSection, SETTINGS_SECTION_IDS } from '@/data/settings-sections';
 import { useOpenSettings } from '@/data/use-open-settings';
-import { useOpenNewChat, useOpenSite, useOpenSiteChat } from '@/data/use-open-site';
 import { runPreviewBrowserCommand } from '@/data/preview-browser';
 import { useSessionPreviewActions } from '@/data/use-session-ui';
-import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
 import {
 	DATABASE_HOME_PATH,
 	EMAIL_PREVIEW_PATH,
@@ -35,6 +33,7 @@ import {
 	getSiteUrl,
 	useOpenAddSite,
 } from '@/features/sites';
+import { UI_PANEL_TARGETS } from '@studio/agent/protocol/ui-control';
 import type {
 	UiChatState,
 	UiControlAction,
@@ -108,10 +107,6 @@ export function useAgentUiControl(): void {
 	const { stateStore } = useAgentRunStore();
 	const openSettings = useOpenSettings();
 	const openAddSite = useOpenAddSite();
-	const openSite = useOpenSite();
-	const openSiteChat = useOpenSiteChat();
-	const openNewChat = useOpenNewChat();
-	const { mutateAsync: startSite } = useStartSiteWithChat();
 	const { mutateAsync: updateSession } = useUpdateSessionMetadata();
 
 	const run = async ( action: UiControlAction ): Promise< unknown > => {
@@ -145,6 +140,16 @@ export function useAgentUiControl(): void {
 			}
 			return site;
 		};
+		// The tabs beside the chat are the site on screen's: another site's would replace the chat.
+		const siteOnScreen = async (): Promise< SiteDetails > => {
+			const site = await findSite( shown().siteId );
+			if ( ! site ) {
+				throw new Error( 'This chat has no site beside it, so there are no tabs here.' );
+			}
+			return site;
+		};
+		const sessionOnScreen = () =>
+			( router.state.matches.at( -1 )?.params as { sessionId?: string } | undefined )?.sessionId;
 		const isBusy = ( sessionId: string ) => {
 			const state = stateStore.getState()[ sessionId ];
 			return (
@@ -167,71 +172,12 @@ export function useAgentUiControl(): void {
 			}
 			return live ? path : getRealmNavigationPath( path, getSiteUrl( site ) );
 		};
-		const reveal = ( site: SiteDetails ) => {
-			const onScreen = shown().siteId === site.id;
-			preview.setSite( site.id );
-			preview.setOpen( true, { siteId: site.id } );
-			if ( ! onScreen ) {
-				void navigate( { to: '/sites/$siteId', params: { siteId: site.id } } );
-			}
-		};
-
-		const goTo = async (
-			target: Extract< UiControlAction, { type: 'navigate' } >
-		): Promise< undefined > => {
-			switch ( target.to ) {
-				case 'site':
-					openSite( await siteOf( target.siteId ) );
-					return undefined;
-				case 'chat': {
-					const session = ( await readSessions() ).find(
-						( candidate ) => candidate.id === target.sessionId
-					);
-					if ( ! session ) {
-						throw new Error( 'No chat has this id. List the chats with ui_chats.' );
-					}
-					if ( session.ownerSiteId ) {
-						await openSiteChat( session.ownerSiteId, session.id );
-					} else {
-						await navigate( { to: '/sessions/$sessionId', params: { sessionId: session.id } } );
-					}
-					return undefined;
-				}
-				case 'new-chat':
-					openNewChat( ( await siteOf( target.siteId ) ).id );
-					return undefined;
-				case 'settings': {
-					const section = target.section ?? 'general';
-					if ( ! isSettingsSection( section ) ) {
-						throw new Error(
-							`"${ section }" is not a settings section. The sections: ${ SETTINGS_SECTION_IDS.join(
-								', '
-							) }.`
-						);
-					}
-					openSettings(
-						section,
-						isSiteSection( section ) ? ( await siteOf( target.siteId ) ).id : undefined,
-						target.focus
-					);
-					return undefined;
-				}
-				case 'add-site':
-					openAddSite();
-					return undefined;
-				case 'close-dialogs':
-					await navigate( {
-						to: '.',
-						search: ( previous: Record< string, unknown > ) => ( {
-							...previous,
-							settings: undefined,
-							settingsSite: undefined,
-							settingsFocus: undefined,
-							addSite: undefined,
-							feedback: undefined,
-						} ),
-					} );
-					return undefined;
+		const reveal = ( site: SiteDetails ) => preview.setOpen( true, { siteId: site.id } );
+		// Starting a site is the agent's site_start: here it would be a side effect, and the app
+		// can hide the chat when a site starts.
+		const requireRunning = ( site: SiteDetails ) => {
+			if ( ! isLiveSiteId( site.id ) && ! site.running ) {
+				throw new Error( 'The site is stopped. Start it with site_start, then try again.' );
 			}
 		};
 
@@ -239,25 +185,21 @@ export function useAgentUiControl(): void {
 			case 'state.get': {
 				const { siteId, open, chatHiddenBySiteId } = shown();
 				const site = await findSite( siteId );
-				const { matches, location } = router.state;
-				const params = ( matches.at( -1 )?.params ?? {} ) as { sessionId?: string };
-				const search = location.search as { settings?: string };
+				const search = router.state.location.search as { settings?: string };
 				return {
 					siteId,
 					siteName: site?.name ?? null,
-					sessionId: params.sessionId ?? null,
+					sessionId: sessionOnScreen() ?? null,
 					panel: ! open ? 'closed' : siteId && chatHiddenBySiteId[ siteId ] ? 'fullscreen' : 'open',
 					tabs: site && open ? describeTabs( tabs.read( tabsKey( site ) ) ) : [],
 					settings: search.settings ?? null,
 				} satisfies UiState;
 			}
 			case 'tabs.open': {
-				const site = await siteOf( action.siteId );
+				const site = await siteOnScreen();
 				const path = action.path ?? KIND_PATHS[ action.kind ?? 'frontend' ];
 				const location = locationOf( site, path, action.kind );
-				if ( ! isLiveSiteId( site.id ) && ! site.running ) {
-					await startSite( site.id );
-				}
+				requireRunning( site );
 				const after = tabs.apply(
 					tabsKey( site ),
 					openPath( location, { background: action.background } )
@@ -266,7 +208,7 @@ export function useAgentUiControl(): void {
 				return { tabs: describeTabs( after ) };
 			}
 			case 'tabs.close': {
-				const site = await siteOf( action.siteId );
+				const site = await siteOnScreen();
 				const before = tabs.read( tabsKey( site ) );
 				const ids = action.all
 					? before.tabs.map( ( tab ) => tab.id )
@@ -284,7 +226,7 @@ export function useAgentUiControl(): void {
 				return { tabs: describeTabs( after ) };
 			}
 			case 'tabs.focus': {
-				const site = await siteOf( action.siteId );
+				const site = await siteOnScreen();
 				if ( ! tabs.read( tabsKey( site ) ).tabs.some( ( tab ) => tab.id === action.tabId ) ) {
 					throw new Error( `No tab has the id ${ action.tabId }. Read ui_state.` );
 				}
@@ -293,16 +235,14 @@ export function useAgentUiControl(): void {
 				return { tabs: describeTabs( after ) };
 			}
 			case 'tabs.navigate': {
-				const site = await siteOf( action.siteId );
+				const site = await siteOnScreen();
 				const before = tabs.read( tabsKey( site ) );
 				const tabId = action.tabId ?? before.selectedId;
 				if ( ! before.tabs.some( ( tab ) => tab.id === tabId ) ) {
 					throw new Error( `No tab has the id ${ tabId }. Read ui_state.` );
 				}
 				const location = locationOf( site, action.path );
-				if ( ! isLiveSiteId( site.id ) && ! site.running ) {
-					await startSite( site.id );
-				}
+				requireRunning( site );
 				const after = tabs.apply(
 					tabsKey( site ),
 					patchTab( tabId, { path: location, title: null } )
@@ -324,20 +264,52 @@ export function useAgentUiControl(): void {
 				return undefined;
 			}
 			case 'layout.set': {
-				const site = await siteOf( undefined );
+				if ( ! UI_PANEL_TARGETS.includes( action.panel ) ) {
+					throw new Error( 'The panel can be open or closed.' );
+				}
+				const site = await siteOnScreen();
 				if ( action.panel === 'closed' ) {
 					preview.setOpen( false, { siteId: site.id } );
 				} else {
-					if ( ! isLiveSiteId( site.id ) && ! site.running ) {
-						throw new Error( 'The site is stopped. Open a tab with ui_tabs, which starts it.' );
-					}
+					requireRunning( site );
 					preview.setOpen( true, { siteId: site.id } );
-					preview.setChatHidden( action.panel === 'fullscreen', site.id );
+					preview.setChatHidden( false, site.id );
 				}
 				return { panel: action.panel };
 			}
-			case 'navigate':
-				return goTo( action );
+			case 'dialogs.open': {
+				if ( action.dialog === 'add-site' ) {
+					openAddSite();
+					return undefined;
+				}
+				const section = action.section ?? 'general';
+				if ( ! isSettingsSection( section ) ) {
+					throw new Error(
+						`"${ section }" is not a settings section. The sections: ${ SETTINGS_SECTION_IDS.join(
+							', '
+						) }.`
+					);
+				}
+				openSettings(
+					section,
+					isSiteSection( section ) ? ( await siteOf( action.siteId ) ).id : undefined,
+					action.focus
+				);
+				return undefined;
+			}
+			case 'dialogs.close':
+				await navigate( {
+					to: '.',
+					search: ( previous: Record< string, unknown > ) => ( {
+						...previous,
+						settings: undefined,
+						settingsSite: undefined,
+						settingsFocus: undefined,
+						addSite: undefined,
+						feedback: undefined,
+					} ),
+				} );
+				return undefined;
 			case 'chats.list': {
 				const site = action.siteId ? await siteOf( action.siteId ) : undefined;
 				const chats = ( await readSessions() )
@@ -371,6 +343,11 @@ export function useAgentUiControl(): void {
 					throw new Error( 'No chat has this id. List the chats with ui_chats.' );
 				}
 				if ( action.patch.archived ) {
+					if ( session.id === sessionOnScreen() ) {
+						throw new Error(
+							'This chat is on screen. Archiving it would take the user out of it, so only the user archives it.'
+						);
+					}
 					if ( session.isChannelMain ) {
 						throw new Error( 'A site’s main chat can’t be archived.' );
 					}
@@ -413,6 +390,8 @@ export function useAgentUiControl(): void {
 				return undefined;
 			}
 		}
+		// An agent built for another version of the app can ask for an action this one doesn't have.
+		throw new Error( 'The app can’t do this.' );
 	};
 
 	// The listener stays subscribed while the state the actions read moves on.

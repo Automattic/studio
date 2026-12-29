@@ -13,8 +13,8 @@ import { emitEvent } from 'cli/ai/json-events';
 import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
 import type { StudioAgentUi } from '@studio/agent/core/host';
 
-// Opening a tab can start a stopped site first.
-const UI_CONTROL_TIMEOUT_MS = 60_000;
+// A window in the background answers slowly.
+const UI_CONTROL_TIMEOUT_MS = 30_000;
 
 // Asks the Studio app that forked this process to run `action` in its UI, and waits for its
 // answer over the Node IPC channel.

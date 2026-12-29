@@ -1519,9 +1519,12 @@ export async function runCommand( options: {
 			} );
 		}
 
-		const turnState: { status: TurnStatus; errorMessage?: string; failure?: unknown } = {
-			status: 'interrupted',
-		};
+		const turnState: {
+			status: TurnStatus;
+			errorMessage?: string;
+			refusedBy?: ProviderId;
+			failure?: unknown;
+		} = { status: 'interrupted' };
 		const turnStats = createTurnStatsTracker();
 		let edits: number | undefined;
 		let statsComplete = true;
@@ -1631,8 +1634,12 @@ export async function runCommand( options: {
 				} else {
 					turnState.status = result.success ? 'success' : 'error';
 				}
-				turnState.errorMessage = getAgentEndFailure( event )?.message || undefined;
-				turnState.failure = turnState.errorMessage;
+				const failure = getAgentEndFailure( event );
+				turnState.errorMessage = failure?.message || undefined;
+				turnState.refusedBy = failure?.refusedBy;
+				turnState.failure = failure?.refusedBy
+					? { message: failure.message, status: 401 }
+					: turnState.errorMessage;
 			},
 		} );
 
@@ -1696,6 +1703,7 @@ export async function runCommand( options: {
 				turnState.status = 'error';
 				turnState.failure = error;
 				turnState.errorMessage = __( 'Couldn’t save the edited image. The original is unchanged.' );
+				turnState.refusedBy = undefined;
 			}
 			for ( const item of steering.values() ) item.resolve( false );
 			steering.clear();
@@ -1705,7 +1713,10 @@ export async function runCommand( options: {
 					...( galleryImportFailed && { galleryImportFailed } ),
 					...( galleryUpdate && { galleryUpdate } ),
 					...( turnState.status === 'error' && turnState.errorMessage
-						? { errorMessage: turnState.errorMessage }
+						? {
+								errorMessage: turnState.errorMessage,
+								...( turnState.refusedBy && { refusedBy: turnState.refusedBy } ),
+						  }
 						: {} ),
 				} )
 			);

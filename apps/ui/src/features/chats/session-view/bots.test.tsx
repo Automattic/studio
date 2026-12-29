@@ -172,7 +172,7 @@ it( 'sets when a running site’s bot answers in a new local chat', async () => 
 	} );
 } );
 
-it( 'shows and changes how WordPress Studio answers in a channel', async () => {
+it( 'mentions WordPress Studio in a channel, and changes how it answers there', async () => {
 	const connector = createFakeConnector(
 		{
 			user: TEST_USER,
@@ -193,6 +193,10 @@ it( 'shows and changes how WordPress Studio answers in a channel', async () => {
 		}
 	);
 	const { user } = renderApp( { connector, path: '/sessions/main' } );
+	const input = await screen.findByRole( 'combobox' );
+	setComposerText( input, '@wordp' );
+	fireEvent.click( await screen.findByRole( 'option', { name: /WordPress Studio/ } ) );
+	expect( composerText( input ) ).toBe( '@[WordPress Studio](bot:studio) ' );
 	await user.click( await screen.findByRole( 'button', { name: 'Members' } ) );
 	const dialog = within( await screen.findByRole( 'dialog', { name: 'Members' } ) );
 	await user.click( await dialog.findByRole( 'button', { name: 'WordPress Studio Bot' } ) );

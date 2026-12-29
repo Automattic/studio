@@ -293,12 +293,11 @@ Adding a bot never changes another bot's policy.
 The rules:
 
 - Mentioned bots answer. With no mention, `always` bots answer.
-- Several bots answer one after another, and each sees the replies before it.
-- In a live site's conversation, everyone sees which bot is working and which ones are next.
-- Bots mentioned in one message start together _(planned)_.
+- In a live site's conversation, bots mentioned in one message start together. Everywhere else, several bots answer one after another, and each sees the replies before it.
+- In a live site's conversation, everyone sees which bots are working and which ones are next.
 - By default a bot's reply wakes another bot only by mentioning it, and the chain has a limit, so bots can't loop.
 - Mentioning a bot that isn't a member adds it with the `mention` policy, if the person has access to that bot.
-- A message sent while a bot is working waits for the next turn.
+- A bot has one turn at a time in each conversation. Messages sent to it while it works are answered together in its next turn.
 
 **A bot can also judge for itself.** Instead of answering every message, its model reads the conversation and decides whether to reply. A team can write what each bot should answer, such as "only questions about events". This applies once another person or bot is in the chat. A mention always gets an answer, and so does someone alone with the bot. If every bot declines, nobody answers.
 

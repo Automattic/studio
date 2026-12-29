@@ -801,12 +801,10 @@ export function useSiteBotChats(
 	);
 }
 
-// The agents that can take part in the site's conversations. A site that doesn't list them has the
-// ones Studio already knows.
-export function useConversationAgents( site: SiteDetails | undefined ) {
+function useConversationAgentsOptions( site: SiteDetails | undefined ) {
 	const connector = useConnector();
 	const agents = useAgents( site );
-	const { data } = useQuery( {
+	return queryOptions( {
 		queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site?.id, 'agents' ],
 		queryFn: () => connector.listConversationAgents( agents!.provider, agents!.id ),
 		enabled: !! agents,
@@ -814,7 +812,26 @@ export function useConversationAgents( site: SiteDetails | undefined ) {
 		retry: false,
 		meta: { persist: false },
 	} );
+}
+
+// The agents that can take part in the site's conversations. A site that doesn't list them has the
+// ones Studio already knows.
+export function useConversationAgents( site: SiteDetails | undefined ) {
+	const { data } = useQuery( useConversationAgentsOptions( site ) );
 	return site?.agents?.length && data?.length ? data : site?.agents;
+}
+
+// Asks the site which of these agents are gone, as one can be deleted while a chat is open.
+export function useFindMissingAgents( site: SiteDetails | undefined ) {
+	const client = useQueryClient();
+	const options = useConversationAgentsOptions( site );
+	return async ( ids: string[] ) => {
+		if ( ! ids.length || ! options.enabled ) return [];
+		const agents = await client.fetchQuery( { ...options, staleTime: 0 } ).catch( () => [] );
+		return agents.length
+			? ids.filter( ( id ) => ! agents.some( ( agent ) => agent.id === id ) )
+			: [];
+	};
 }
 
 // The site doesn't let the person read the conversation.

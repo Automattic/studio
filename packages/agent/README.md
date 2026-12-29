@@ -87,9 +87,9 @@ export const startSiteTool = defineTool(
 
 A definition runs once bound to a host: `agent.tools()` returns bound tools, and `bindTool( definition, host )` binds one an app defines itself, as `studio mcp` does for its WordPress library tools.
 
-A tool, or a mention in the prompt, that only makes sense in some apps depends on what the host provides, such as `host.ui`, so it never reaches an app where it would do nothing. The prompt's tool list is generated from the registered tools' snippets, so only behavioral mentions elsewhere in the prompt need that care.
+A tool, or a mention in the prompt, that only makes sense in some apps depends on what the host provides, such as `host.ui`, so it never reaches an app where it would do nothing. The prompt's tool list is generated from the registered tools' snippets, so only behavioral mentions elsewhere in the prompt need that care. Gate both the tool, in `resolveStudioTools` (`node/tools/index.ts`), and those mentions, in `buildSystemPrompt` (`core/system-prompt.ts`), and test both branches: present with the capability, absent without. The MCP server's host has no `ui`, so this covers it too.
 
-Where guidance goes: the system prompt (`core/system-prompt.ts`) holds only what is always true, plus skill routing; procedures go in skills (`core/skills/`); facts about one tool go in its description.
+Where guidance goes: the system prompt (`core/system-prompt.ts`) holds only what is always true for every bot; what only Studio's own agent needs, such as its working cadence, is in `core/studio-agent-instructions.ts`; procedures go in skills (`core/skills/`), whose descriptions say when to load them; facts about one tool go in its description.
 
 ### Models
 
@@ -103,6 +103,9 @@ core/
   platform.ts     what a runtime provides: hashing, waiting, pages, local sites
   tools/          the tools that work on any site, local or live
   skills/         the skills' runbooks, bundled as text
+  designer/       the design steps behind /work-of-art: openings and their brands, section paintings,
+                  and the checks on the page made from them; models, images and a browser come
+                  through the Capabilities they're given (capabilities.ts)
   system-prompt.ts, site-access.ts, pages.ts, page-jobs.ts, runtime-guards/
 node/
   index.ts        the entry: createAgent, the host types, tool authoring, helpers the CLI shares

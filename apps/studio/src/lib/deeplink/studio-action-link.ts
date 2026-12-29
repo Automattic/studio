@@ -4,6 +4,7 @@ export type StudioAction =
 	| { action: 'import-site'; url: string; name?: string }
 	| { action: 'new-site' }
 	| { action: 'open-site'; siteId: string }
+	| { action: 'open-site-conversation'; siteId: string; conversationId: string }
 	// Pulls a WordPress.com or Pressable site into the local site connected to it, or a new one.
 	| { action: 'pull-site'; remoteSiteId: number }
 	// Fills in the SSH form of Add site; nothing connects until the user submits it.
@@ -66,7 +67,10 @@ export function isAllowedBackupUrl( value: string ): boolean {
 
 export function buildStudioActionLink( target: StudioAction ): string {
 	const url = new URL( `${ PROTOCOL_PREFIX }://app/v1/${ target.action }` );
-	if ( target.action === 'open-site' ) {
+	if ( target.action === 'open-site-conversation' ) {
+		url.searchParams.set( 'id', target.siteId );
+		url.searchParams.set( 'conversation', target.conversationId );
+	} else if ( target.action === 'open-site' ) {
 		url.searchParams.set( 'id', target.siteId );
 	} else if ( target.action === 'pull-site' ) {
 		url.searchParams.set( 'remoteSiteId', String( target.remoteSiteId ) );
@@ -129,6 +133,21 @@ export function parseStudioActionLink( value: string ): StudioAction | null {
 			return { action: 'pull-site', remoteSiteId: Number( remoteSiteIds[ 0 ] ) };
 		}
 		const ids = url.searchParams.getAll( 'id' );
+		const conversations = url.searchParams.getAll( 'conversation' );
+		if (
+			url.pathname === '/v1/open-site-conversation' &&
+			url.searchParams.size === 2 &&
+			ids.length === 1 &&
+			ids[ 0 ].trim() &&
+			conversations.length === 1 &&
+			conversations[ 0 ].trim()
+		) {
+			return {
+				action: 'open-site-conversation',
+				siteId: ids[ 0 ],
+				conversationId: conversations[ 0 ],
+			};
+		}
 		if ( url.pathname === '/v1/open-site' && ids.length === 1 && ids[ 0 ].trim() ) {
 			return { action: 'open-site', siteId: ids[ 0 ] };
 		}

@@ -17,7 +17,9 @@ Use what this chat already holds. If you and the user just did the task together
 
 ## 2. Ask where it works
 
-A skill works on one site or on all sites:
+If `save_skill` saves only to your bot, skip this question. The skill belongs to you and isn't shared with other bots.
+
+Otherwise, a skill works on one site or on all sites:
 
 - **This site only**: for a task tied to this site's content, design or plugins. The skill is saved in the site's folder and moves with the site.
 - **All sites**: for a way of working the user wants everywhere, such as a writing voice or a launch checklist.
@@ -39,10 +41,12 @@ Ask in one short question, and name the active site in it. Do not ask when the u
 
 ## 4. Save it
 
-Call `save_skill` once, with `scope` set to `site` (and the active site) or `all_sites`. Do not write the file yourself.
+If `save_skill` saves only to your bot, call it without a scope. Use the existing name only if the user asked you to change that skill.
 
-If the name is taken, do not replace the other skill: pick another name that still says the task and save again. If the user wanted to change the skill that exists, load it with the Skill tool, which says where it is, and edit its `SKILL.md`.
+Otherwise, call `save_skill` once, with `scope` set to `site` (and the active site) or `all_sites`. Do not write the file yourself.
+
+For the user's site or global skills, if the name is taken, do not replace the other skill: pick another name that still says the task and save again. If the user wanted to change the skill that exists, load it with the Skill tool, which says where it is, and edit its `SKILL.md`.
 
 ## 5. Tell the user
 
-In two sentences: the skill's name and where it is saved (the site's name, or all sites), then that they can type its command to use it, and where they change it, as the result of `save_skill` says. Give the command in backticks. The skill is ready from their next message.
+In two sentences: the skill's name and where it is saved (in this bot, on the named site, or for all sites), then that they can type its command to use it, and where they change it, as the result of `save_skill` says. Give the command in backticks. The skill is ready from their next message.

@@ -1,11 +1,45 @@
+import { useMemo } from 'react';
+import { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { isLiveSiteId } from '@/data/queries/use-live-sites';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import type { SiteDetails } from '@/data/core';
 import type { SidebarSiteSort } from '@studio/common/lib/user-settings/preferences';
 
+export function useOrderedWorkspaceSites( local: SiteDetails[] | undefined, live: SiteDetails[] ) {
+	const { siteNames, siteSort, siteOrder } = useSidebarPreferences();
+	return useMemo(
+		() =>
+			sortSidebarSites(
+				[
+					...( local ?? [] ),
+					...live.map( ( site ) =>
+						siteNames?.[ site.id ] ? { ...site, name: siteNames[ site.id ] } : site
+					),
+				],
+				siteSort,
+				siteOrder
+			),
+		[ local, live, siteNames, siteSort, siteOrder ]
+	);
+}
+
 export function getSiteRowName( site: SiteDetails ) {
 	return isLiveSiteId( site.id ) ? getRemoteSiteName( site ) : getSiteDisplayName( site.name );
+}
+
+/** The sites with a namesake in the other place: usually a live site and its copy on this computer. */
+export function findNamesakes( sites: SiteDetails[] ) {
+	const key = ( site: SiteDetails ) => getSiteRowName( site ).trim().toLocaleLowerCase();
+	const [ live, local ] = [ true, false ].map(
+		( isLive ) =>
+			new Set( sites.filter( ( site ) => isLiveSiteId( site.id ) === isLive ).map( key ) )
+	);
+	return new Set(
+		sites
+			.filter( ( site ) => live.has( key( site ) ) && local.has( key( site ) ) )
+			.map( ( { id } ) => id )
+	);
 }
 
 function siteStatus( site: SiteDetails ) {

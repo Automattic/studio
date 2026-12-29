@@ -18,17 +18,25 @@ export function getOwnedWebviewContents(
 }
 
 const annotationEnabled = new WeakSet< WebContents >();
+const imageAttachmentDisabled = new WeakSet< WebContents >();
 export function setWebviewAnnotationEnabled(
 	event: IpcMainInvokeEvent,
 	id: number,
-	enabled: boolean
+	enabled: boolean,
+	allowImageAttachment = true
 ) {
 	const guest = getOwnedWebviewContents( event, id );
 	if ( enabled ) annotationEnabled.add( guest );
 	else annotationEnabled.delete( guest );
+	if ( allowImageAttachment ) imageAttachmentDisabled.delete( guest );
+	else imageAttachmentDisabled.add( guest );
 }
 export function canAnnotateWebview( guest: WebContents ) {
 	return annotationEnabled.has( guest );
+}
+
+export function canAttachWebviewImage( guest: WebContents ) {
+	return ! imageAttachmentDisabled.has( guest );
 }
 
 export function openWebviewDevTools( event: IpcMainInvokeEvent, webContentsId: number ): void {

@@ -10,6 +10,11 @@
 	-webkit-app-region: no-drag;
 }
 
+.organizationTrigger {
+	margin-block-end: var( --space-2 );
+	font-weight: var( --font-weight-semibold );
+}
+
 body:has( .root [data-reordering] ) .siteThumbnail {
 	display: none;
 }
@@ -63,6 +68,21 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	scroll-margin-block: var( --space-16 );
 }
 
+.channelRow,
+.channelThreads {
+	--sidebar-unread-label-weight: var( --font-weight-semibold );
+}
+
+.siteConversations {
+	padding-inline-start: var( --space-3 );
+	padding-block-start: var( --space-row-gap );
+}
+
+.channelThreads {
+	padding-inline-start: var( --space-2 );
+	padding-block-start: var( --space-row-gap );
+}
+
 .siteText {
 	flex: 1;
 	min-width: 0;
@@ -100,6 +120,17 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 		var( --sidebar-row-action-inset ) + 3 * var( --sidebar-row-action-size ) + 2 *
 			var( --sidebar-row-action-gap ) + var( --space-2 )
 	);
+}
+
+/* A lone hidden action leaves the label where it is in rows with two. */
+.siteRow:not(
+		:hover,
+		:focus-within,
+		[data-popup-open],
+		:has( + .siteActions:is( :hover, :focus-within ) ),
+		:has( + .siteActions [data-popup-open] )
+	):has( + .siteActions[data-show-on-hover] > :only-child:not( [aria-busy='true'] ) ) {
+	padding-inline-end: var( --control-padding-inline );
 }
 
 .siteActions {

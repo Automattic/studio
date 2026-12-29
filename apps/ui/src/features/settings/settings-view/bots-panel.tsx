@@ -1,5 +1,8 @@
 import {
+	Alert,
+	AlertDescription,
 	AlertDialog,
+	AlertTitle,
 	Button,
 	Checkbox,
 	Dialog,
@@ -19,38 +22,220 @@ import {
 	Menu,
 	Textarea,
 } from '@studio/ds';
-import { EllipsisVerticalIcon, PencilIcon, TrashIcon } from '@studio/ds/icons';
+import {
+	CameraIcon,
+	EllipsisVerticalIcon,
+	GlobeIcon,
+	PencilIcon,
+	TrashIcon,
+} from '@studio/ds/icons';
+import {
+	AI_PROVIDER_IDS,
+	findAiModel,
+	getAiModels,
+	getProviderAccountLabel,
+} from '@studio/providers';
+import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { __, sprintf } from '@wordpress/i18n';
-import { useId, useRef, useState } from 'react';
-import { errorMessage } from '@/data/app-messages';
+import { useEffect, useId, useRef, useState } from 'react';
+import { errorMessage, knownErrorDescription, toast } from '@/data/app-messages';
 import {
 	useOrganizationBots,
+	useIsUpdatingOrganizationBots,
 	useUpdateOrganizationBots,
 } from '@/data/queries/use-organization-bots';
-import { isLiveSiteId } from '@/data/queries/use-live-sites';
+import { isLiveSiteId, useWorkspaceSites } from '@/data/queries/use-live-sites';
+import { useConversationAgents } from '@/data/queries/use-site-conversations';
 import { useSites } from '@/data/queries/use-sites';
+import { useAiSettings } from '@/data/queries/use-ai-settings';
+import { ModelProviderIcon } from '@/features/model-presentation';
+import { useModelAccess } from '@/features/composer';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { AgentAvatar } from '@/lib/agent-avatar';
+import { AutomationsGroup } from './automations-group';
+import { BotAvatar } from './bot-avatar';
+import { useBotSkillsField } from './bot-skills-field';
+import { useBotToolsField } from './bot-tools-field';
 import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
 import styles from './style.module.css';
-import type { OrganizationBot } from '@/data/core';
-import type { ComponentProps } from 'react';
-
-// Studio's own agent, which is always there and isn't changed here.
-const STUDIO_BOT_ID = 'studio';
-
-const BotAvatar = ( props: ComponentProps< typeof AgentAvatar > ) => (
-	<span className={ styles.botAvatar }>
-		<AgentAvatar { ...props } />
-	</span>
-);
+import type { OrganizationBot, SiteDetails } from '@/data/core';
 
 // The sites whose chats a bot can be in: the ones on this computer.
 function useBotSites() {
 	const { data } = useSites();
 	return ( data ?? [] )
 		.filter( ( { id } ) => ! isLiveSiteId( id ) )
-		.map( ( { id, name } ) => ( { id, name: getSiteDisplayName( name ) } ) );
+		.map( ( site ) => ( { ...site, name: getSiteDisplayName( site.name ) } ) );
+}
+
+// The models a bot can run on, by provider and id: the ones of every connected provider, without
+// those the account has no credits for.
+function useBotModels( bot?: OrganizationBot ) {
+	const { data: settings } = useAiSettings();
+	const { isModelLocked } = useModelAccess( {} );
+	const models = AI_PROVIDER_IDS.flatMap( ( provider ) => {
+		const account = settings?.accounts[ provider ];
+		return account?.connected
+			? getAiModels( provider, account )
+					.filter( ( { id } ) => ! isModelLocked( id ) )
+					.map( ( { id, label } ) => ( {
+						value: `${ provider }:${ id }`,
+						provider: provider as string,
+						model: id as string,
+						label: label(),
+						icon: <ModelProviderIcon provider={ provider } method={ account.method } />,
+						description: getProviderAccountLabel( provider, account ),
+					} ) )
+			: [];
+	} );
+	const saved = getModelValue( bot );
+	if ( bot?.model && ! models.some( ( { value } ) => value === saved ) ) {
+		return [
+			...models,
+			{
+				value: saved,
+				provider: bot.provider ?? '',
+				model: bot.model,
+				label: findAiModel( bot.model )?.model.label() ?? bot.model,
+				icon: undefined,
+				description: __( 'Not available now, so it uses the default model.' ),
+			},
+		];
+	}
+	return models;
+}
+
+const getModelValue = ( bot?: OrganizationBot ) =>
+	bot?.model ? `${ bot.provider }:${ bot.model }` : '';
+
+function useBotModelField( bot: OrganizationBot | undefined, disabled: boolean ) {
+	const models = useBotModels( bot );
+	const [ value, setValue ] = useState( getModelValue( bot ) );
+	const picked = models.find( ( model ) => model.value === value );
+	return {
+		choice: { provider: picked?.provider || undefined, model: picked?.model },
+		field: (
+			<Field orientation="horizontal">
+				<FieldTitle>{ __( 'Model' ) }</FieldTitle>
+				<SettingsSelect
+					label={ __( 'Model' ) }
+					value={ value }
+					options={ [ { value: '', label: __( 'Default' ) }, ...models ] }
+					disabled={ disabled }
+					onChange={ setValue }
+				/>
+			</Field>
+		),
+	};
+}
+
+// The first save sets the bots' WordPress up. Until then nothing says what Studio's own agent answers.
+function SetupProgress( { bots, saving }: { bots: OrganizationBot[]; saving: boolean } ) {
+	const isFirst = ! bots.find( ( { id } ) => id === STUDIO_BOT.id )?.answers;
+	return saving && isFirst ? (
+		<FieldDescription role="status">
+			{ __( 'Getting your bots ready. This can take a minute.' ) }
+		</FieldDescription>
+	) : null;
+}
+
+// Closing a dialog doesn't stop its save, so a notice says when that fails.
+function useDialogUpdate( failure: string ) {
+	const closed = useRef( false );
+	useEffect( () => {
+		closed.current = false;
+		return () => {
+			closed.current = true;
+		};
+	}, [] );
+	return useUpdateOrganizationBots( {
+		onError: ( error ) => {
+			if ( closed.current ) toast.error( failure, { description: knownErrorDescription( error ) } );
+		},
+	} );
+}
+
+function SaveError( {
+	title,
+	error,
+	description = knownErrorDescription( error ),
+}: {
+	title: string;
+	error: Error | null;
+	description?: string;
+} ) {
+	return error ? (
+		<Alert variant="destructive">
+			<AlertTitle>{ title }</AlertTitle>
+			{ description && <AlertDescription>{ description }</AlertDescription> }
+		</Alert>
+	) : null;
+}
+
+function StudioBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () => void } ) {
+	const failure = __( 'Couldn’t save bot' );
+	const save = useDialogUpdate( failure );
+	const { choice, field } = useBotModelField( bot, save.isPending );
+	return (
+		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
+			<DialogContent layout="compact">
+				<DialogHeader>
+					<DialogTitle>{ __( 'Edit bot' ) }</DialogTitle>
+					<DialogDescription>
+						{ __( 'The model WordPress Studio uses in your chats.' ) }
+					</DialogDescription>
+				</DialogHeader>
+				<form
+					className={ styles.providerDialogForm }
+					onSubmit={ ( event ) => {
+						event.preventDefault();
+						if ( ! save.isPending ) {
+							save.mutate( { id: STUDIO_BOT.id, ...choice }, { onSuccess: onClose } );
+						}
+					} }
+				>
+					{ field }
+					<SetupProgress bots={ [ bot ] } saving={ save.isPending } />
+					<SaveError title={ failure } error={ save.error } />
+					<DialogFooter>
+						<DialogClose render={ <Button /> } disabled={ save.isPending }>
+							{ __( 'Cancel' ) }
+						</DialogClose>
+						<Button variant="accent" type="submit" loading={ save.isPending }>
+							{ __( 'Save' ) }
+						</Button>
+					</DialogFooter>
+				</form>
+			</DialogContent>
+		</Dialog>
+	);
+}
+
+async function resizeBotPicture( file: File ) {
+	const bitmap = await createImageBitmap( file );
+	try {
+		const canvas = document.createElement( 'canvas' );
+		canvas.width = canvas.height = 64;
+		const context = canvas.getContext( '2d' );
+		if ( ! context ) throw new Error();
+		const { width, height } = bitmap;
+		const side = Math.min( width, height );
+		context.drawImage(
+			bitmap,
+			( width - side ) / 2,
+			( height - side ) / 2,
+			side,
+			side,
+			0,
+			0,
+			64,
+			64
+		);
+		return canvas.toDataURL( 'image/png' );
+	} finally {
+		bitmap.close();
+	}
 }
 
 function BotFormDialog( {
@@ -64,9 +249,17 @@ function BotFormDialog( {
 	onClose: () => void;
 } ) {
 	const id = useId();
-	const save = useUpdateOrganizationBots();
+	const failure = __( 'Couldn’t save bot' );
+	const save = useDialogUpdate( failure );
 	const [ name, setName ] = useState( bot?.name ?? '' );
 	const [ job, setJob ] = useState( bot?.job ?? '' );
+	const [ icon, setIcon ] = useState< string >();
+	const [ readingPicture, setReadingPicture ] = useState( false );
+	const [ pictureError, setPictureError ] = useState( false );
+	const pictureInput = useRef< HTMLInputElement >( null );
+	const picture = icon ?? bot?.icon;
+	const pictureLabel = picture ? __( 'Change bot picture' ) : __( 'Choose bot picture' );
+	const model = useBotModelField( bot, save.isPending );
 	const sites = useBotSites();
 	const [ allSites, setAllSites ] = useState( ! bot?.sites );
 	const [ chosen, setChosen ] = useState( bot?.sites ?? [] );
@@ -74,131 +267,239 @@ function BotFormDialog( {
 	const chosenSites = sites
 		.map( ( site ) => site.id )
 		.filter( ( site ) => chosen.includes( site ) );
+	const tools = useBotToolsField(
+		bot?.toolPolicy,
+		allSites ? sites : sites.filter( ( site ) => chosenSites.includes( site.id ) ),
+		save.isPending
+	);
+	const {
+		field: skillsField,
+		picker: skillPicker,
+		leaveSkills,
+		...skillChanges
+	} = useBotSkillsField( {
+		shared: bot?.sharedSkills,
+		own: bot?.ownSkills,
+		sites: allSites ? sites.map( ( { id } ) => id ) : chosenSites,
+		disabled: save.isPending,
+	} );
 	const wanted = name.trim();
 	// Two bots with one name can't be told apart when mentioned.
-	const taken = [ ...bots, { id: STUDIO_BOT_ID, name: 'WordPress Studio' } ].some(
+	const taken = bots.some(
 		( other ) =>
 			other.id !== bot?.id && other.name.toLocaleLowerCase() === wanted.toLocaleLowerCase()
 	);
+	const [ submitted, setSubmitted ] = useState( false );
+	const nameInput = useRef< HTMLInputElement >( null );
+	const jobInput = useRef< HTMLTextAreaElement >( null );
+	const noName = ! wanted;
 	// A bot that came from elsewhere may have its job in other words.
-	const ready =
-		!! wanted &&
-		! taken &&
-		( !! job.trim() || ( !! bot && ! bot.job ) ) &&
-		( allSites || !! chosenSites.length );
+	const noJob = ! job.trim() && ! ( bot && ! bot.job );
+	const noSites = ! allSites && ! chosenSites.length;
+	const nameError = taken
+		? __( 'Another bot has this name' )
+		: submitted && noName && __( 'Enter a name' );
+	const jobError = submitted && noJob && __( 'Say what it should do' );
+	const sitesError = submitted && noSites && __( 'Choose at least one site' );
 	return (
-		<Dialog open onOpenChange={ ( open ) => ! open && ! save.isPending && onClose() }>
+		<Dialog
+			open
+			onOpenChange={ ( open, details ) => {
+				if ( open ) return;
+				if ( leaveSkills && details.reason === 'escape-key' ) leaveSkills();
+				else onClose();
+			} }
+		>
 			<DialogContent layout="compact">
-				<DialogHeader>
-					<DialogTitle>{ bot ? __( 'Edit bot' ) : __( 'Add bot' ) }</DialogTitle>
-					<DialogDescription>
-						{ __( 'It keeps its own memory, and answers when you mention it in a chat.' ) }
-					</DialogDescription>
-				</DialogHeader>
-				<form
-					className={ styles.providerDialogForm }
-					onSubmit={ ( event ) => {
-						event.preventDefault();
-						if ( ready && ! save.isPending ) {
-							save.mutate(
-								{
-									id: bot?.id,
-									name: wanted,
-									job: job.trim(),
-									sites: allSites ? undefined : chosenSites,
-								},
-								{ onSuccess: onClose }
-							);
-						}
-					} }
-				>
-					<Field>
-						<FieldLabel htmlFor={ `${ id }-name` }>{ __( 'Name' ) }</FieldLabel>
-						<Input
-							id={ `${ id }-name` }
-							autoFocus
-							autoComplete="off"
-							maxLength={ 60 }
-							placeholder={ __( 'Bookkeeper' ) }
-							value={ name }
-							disabled={ save.isPending }
-							aria-invalid={ taken || undefined }
-							aria-describedby={ taken ? `${ id }-taken` : undefined }
-							onChange={ ( event ) => setName( event.target.value ) }
-						/>
-						{ taken && (
-							<FieldError id={ `${ id }-taken` }>
-								{ __( 'There’s already a bot with this name.' ) }
-							</FieldError>
-						) }
-					</Field>
-					<Field>
-						<FieldLabel htmlFor={ `${ id }-job` }>{ __( 'What should it do?' ) }</FieldLabel>
-						<Textarea
-							id={ `${ id }-job` }
-							rows={ 4 }
-							maxLength={ 4000 }
-							placeholder={ __(
-								'Keep track of which clients have paid, and draft reminders for the ones who haven’t.'
-							) }
-							value={ job }
-							disabled={ save.isPending }
-							onChange={ ( event ) => setJob( event.target.value ) }
-						/>
-					</Field>
-					<Field
-						role="group"
-						aria-labelledby={ `${ id }-sites` }
-						aria-describedby={ `${ id }-sites-help` }
-					>
-						<FieldTitle id={ `${ id }-sites` }>{ __( 'Sites' ) }</FieldTitle>
-						<FieldDescription id={ `${ id }-sites-help` }>
-							{ __( 'It’s the same bot on every site, with one memory.' ) }
-						</FieldDescription>
-						<div className={ styles.botSites }>
-							<Field orientation="horizontal">
-								<Checkbox
-									id={ `${ id }-all-sites` }
-									checked={ allSites }
-									disabled={ save.isPending }
-									onCheckedChange={ setAllSites }
-								/>
-								<FieldLabel htmlFor={ `${ id }-all-sites` }>{ __( 'All sites' ) }</FieldLabel>
-							</Field>
-							{ sites.map( ( site ) => (
-								<Field key={ site.id } orientation="horizontal">
-									<Checkbox
-										id={ `${ id }-site-${ site.id }` }
-										checked={ allSites || chosen.includes( site.id ) }
-										disabled={ allSites || save.isPending }
-										onCheckedChange={ ( checked ) =>
-											setChosen( ( current ) =>
-												checked
-													? [ ...current, site.id ]
-													: current.filter( ( value ) => value !== site.id )
-											)
-										}
-									/>
-									<FieldLabel htmlFor={ `${ id }-site-${ site.id }` }>{ site.name }</FieldLabel>
-								</Field>
-							) ) }
-						</div>
-					</Field>
-					{ save.error && <FieldError>{ errorMessage( save.error ) }</FieldError> }
-					<DialogFooter>
-						<DialogClose render={ <Button /> } disabled={ save.isPending }>
-							{ __( 'Cancel' ) }
-						</DialogClose>
-						<Button
-							variant="accent"
-							type="submit"
-							loading={ save.isPending }
-							disabled={ ! ready || save.isPending }
+				{ skillPicker || (
+					<>
+						<DialogHeader>
+							<DialogTitle>{ bot ? __( 'Edit bot' ) : __( 'Add bot' ) }</DialogTitle>
+							<DialogDescription>
+								{ __( 'It keeps its own memory, and answers when you mention it in a chat.' ) }
+							</DialogDescription>
+						</DialogHeader>
+						<form
+							className={ styles.providerDialogForm }
+							onSubmit={ ( event ) => {
+								event.preventDefault();
+								if ( save.isPending || readingPicture ) return;
+								const incomplete = noName || taken || noJob || noSites;
+								setSubmitted( incomplete );
+								if ( noName || taken ) nameInput.current?.focus();
+								else if ( noJob ) jobInput.current?.focus();
+								if ( ! incomplete ) {
+									save.mutate(
+										{
+											id: bot?.id,
+											name: wanted,
+											job: job.trim(),
+											icon,
+											...model.choice,
+											tools: tools.tools,
+											...skillChanges,
+											sites: allSites ? undefined : chosenSites,
+										},
+										{ onSuccess: onClose }
+									);
+								}
+							} }
 						>
-							{ bot ? __( 'Save' ) : __( 'Add bot' ) }
-						</Button>
-					</DialogFooter>
-				</form>
+							<div className={ styles.botPictureFields }>
+								<div className={ styles.botPicture }>
+									<Button
+										type="button"
+										variant="outline"
+										aria-label={ pictureLabel }
+										title={ pictureLabel }
+										disabled={ save.isPending || readingPicture }
+										onClick={ () => pictureInput.current?.click() }
+									>
+										{ picture || wanted ? (
+											<AgentAvatar name={ wanted } icon={ picture } />
+										) : (
+											<CameraIcon />
+										) }
+									</Button>
+									<input
+										type="file"
+										accept="image/png,image/jpeg,image/webp,image/gif"
+										aria-label={ pictureLabel }
+										ref={ pictureInput }
+										hidden
+										onChange={ async ( { currentTarget } ) => {
+											const file = currentTarget.files?.[ 0 ];
+											currentTarget.value = '';
+											if ( ! file ) return;
+											setReadingPicture( true );
+											setPictureError( false );
+											try {
+												setIcon( await resizeBotPicture( file ) );
+											} catch {
+												setPictureError( true );
+											} finally {
+												setReadingPicture( false );
+											}
+										} }
+									/>
+									{ picture && (
+										<Button
+											type="button"
+											variant="ghost"
+											size="inline"
+											disabled={ save.isPending || readingPicture }
+											onClick={ () => {
+												setIcon( '' );
+												setPictureError( false );
+											} }
+										>
+											{ __( 'Remove' ) }
+										</Button>
+									) }
+								</div>
+								<Field>
+									<FieldLabel htmlFor={ `${ id }-name` }>{ __( 'Name' ) }</FieldLabel>
+									<Input
+										id={ `${ id }-name` }
+										autoFocus
+										autoComplete="off"
+										maxLength={ 60 }
+										placeholder={ __( 'Bookkeeper' ) }
+										value={ name }
+										disabled={ save.isPending }
+										ref={ nameInput }
+										aria-invalid={ !! nameError || undefined }
+										aria-describedby={ nameError ? `${ id }-name-error` : undefined }
+										onChange={ ( event ) => setName( event.target.value ) }
+									/>
+									<FieldError id={ `${ id }-name-error` }>{ nameError }</FieldError>
+								</Field>
+								{ pictureError && (
+									<FieldError className={ styles.botPictureError } role="alert">
+										{ __( 'Couldn’t open the picture. Try a PNG, JPEG, WebP, or GIF.' ) }
+									</FieldError>
+								) }
+							</div>
+							<Field>
+								<FieldLabel htmlFor={ `${ id }-job` }>{ __( 'What should it do?' ) }</FieldLabel>
+								<Textarea
+									id={ `${ id }-job` }
+									rows={ 4 }
+									maxLength={ 4000 }
+									placeholder={ __(
+										'Keep track of which clients have paid, and draft reminders for the ones who haven’t.'
+									) }
+									value={ job }
+									disabled={ save.isPending }
+									ref={ jobInput }
+									aria-invalid={ !! jobError || undefined }
+									aria-describedby={ jobError ? `${ id }-job-error` : undefined }
+									onChange={ ( event ) => setJob( event.target.value ) }
+								/>
+								<FieldError id={ `${ id }-job-error` }>{ jobError }</FieldError>
+							</Field>
+							{ model.field }
+							{ tools.field }
+							{ skillsField }
+							<Field
+								role="group"
+								aria-labelledby={ `${ id }-sites` }
+								aria-describedby={
+									sitesError ? `${ id }-sites-help ${ id }-sites-error` : `${ id }-sites-help`
+								}
+							>
+								<FieldTitle id={ `${ id }-sites` }>{ __( 'Sites' ) }</FieldTitle>
+								<FieldDescription id={ `${ id }-sites-help` }>
+									{ __( 'It’s the same bot on every site, with one memory.' ) }
+								</FieldDescription>
+								<div className={ styles.botSites }>
+									<Field orientation="horizontal">
+										<Checkbox
+											id={ `${ id }-all-sites` }
+											checked={ allSites }
+											disabled={ save.isPending }
+											onCheckedChange={ setAllSites }
+										/>
+										<FieldLabel htmlFor={ `${ id }-all-sites` }>{ __( 'All sites' ) }</FieldLabel>
+									</Field>
+									{ sites.map( ( site ) => (
+										<Field key={ site.id } orientation="horizontal">
+											<Checkbox
+												id={ `${ id }-site-${ site.id }` }
+												checked={ allSites || chosen.includes( site.id ) }
+												disabled={ allSites || save.isPending }
+												onCheckedChange={ ( checked ) =>
+													setChosen( ( current ) =>
+														checked
+															? [ ...current, site.id ]
+															: current.filter( ( value ) => value !== site.id )
+													)
+												}
+											/>
+											<FieldLabel htmlFor={ `${ id }-site-${ site.id }` }>{ site.name }</FieldLabel>
+										</Field>
+									) ) }
+								</div>
+								<FieldError id={ `${ id }-sites-error` }>{ sitesError }</FieldError>
+							</Field>
+							<SetupProgress bots={ bots } saving={ save.isPending } />
+							<SaveError title={ failure } error={ save.error } />
+							<DialogFooter>
+								<DialogClose render={ <Button /> } disabled={ save.isPending }>
+									{ __( 'Cancel' ) }
+								</DialogClose>
+								<Button
+									variant="accent"
+									type="submit"
+									loading={ save.isPending }
+									disabled={ readingPicture }
+								>
+									{ bot ? __( 'Save' ) : __( 'Add bot' ) }
+								</Button>
+							</DialogFooter>
+						</form>
+					</>
+				) }
 			</DialogContent>
 		</Dialog>
 	);
@@ -206,11 +507,14 @@ function BotFormDialog( {
 
 function BotRuleDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () => void } ) {
 	const id = useId();
-	const save = useUpdateOrganizationBots();
+	const failure = __( 'Couldn’t save bot' );
+	const save = useDialogUpdate( failure );
 	const [ rule, setRule ] = useState( bot.rule ?? '' );
-	const ready = !! rule.trim() && ! save.isPending;
+	const [ submitted, setSubmitted ] = useState( false );
+	const ruleInput = useRef< HTMLTextAreaElement >( null );
+	const ruleError = submitted && ! rule.trim() && __( 'Say which messages it answers' );
 	return (
-		<Dialog open onOpenChange={ ( open ) => ! open && ! save.isPending && onClose() }>
+		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
 			<DialogContent layout="compact">
 				<DialogHeader>
 					<DialogTitle>
@@ -230,7 +534,11 @@ function BotRuleDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () =>
 					className={ styles.providerDialogForm }
 					onSubmit={ ( event ) => {
 						event.preventDefault();
-						if ( ready ) {
+						if ( save.isPending ) return;
+						setSubmitted( ! rule.trim() );
+						if ( ! rule.trim() ) {
+							ruleInput.current?.focus();
+						} else {
 							save.mutate(
 								{ id: bot.id, answers: 'rule', rule: rule.trim() },
 								{ onSuccess: onClose }
@@ -248,15 +556,19 @@ function BotRuleDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () =>
 							placeholder={ __( 'Questions about invoices, payments or clients.' ) }
 							value={ rule }
 							disabled={ save.isPending }
+							ref={ ruleInput }
+							aria-invalid={ !! ruleError || undefined }
+							aria-describedby={ ruleError ? `${ id }-error` : undefined }
 							onChange={ ( event ) => setRule( event.target.value ) }
 						/>
+						<FieldError id={ `${ id }-error` }>{ ruleError }</FieldError>
 					</Field>
-					{ save.error && <FieldError>{ errorMessage( save.error ) }</FieldError> }
+					<SaveError title={ failure } error={ save.error } />
 					<DialogFooter>
 						<DialogClose render={ <Button /> } disabled={ save.isPending }>
 							{ __( 'Cancel' ) }
 						</DialogClose>
-						<Button variant="accent" type="submit" loading={ save.isPending } disabled={ ! ready }>
+						<Button variant="accent" type="submit" loading={ save.isPending }>
 							{ __( 'Save' ) }
 						</Button>
 					</DialogFooter>
@@ -268,9 +580,10 @@ function BotRuleDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () =>
 
 function DeleteBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () => void } ) {
 	const cancel = useRef< HTMLButtonElement >( null );
-	const remove = useUpdateOrganizationBots();
+	const failure = __( 'Couldn’t delete bot' );
+	const remove = useDialogUpdate( failure );
 	return (
-		<AlertDialog open onOpenChange={ ( open ) => ! open && ! remove.isPending && onClose() }>
+		<AlertDialog open onOpenChange={ ( open ) => ! open && onClose() }>
 			<DialogContent layout="compact" initialFocus={ cancel }>
 				<DialogHeader>
 					<DialogTitle>
@@ -286,7 +599,7 @@ function DeleteBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () 
 						) }
 					</DialogDescription>
 				</DialogHeader>
-				{ remove.error && <FieldError>{ errorMessage( remove.error ) }</FieldError> }
+				<SaveError title={ failure } error={ remove.error } />
 				<DialogFooter>
 					<Button ref={ cancel } disabled={ remove.isPending } onClick={ onClose }>
 						{ __( 'Cancel' ) }
@@ -304,15 +617,134 @@ function DeleteBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () 
 	);
 }
 
+// The live sites a bot can move to. WordPress.com says whether the one chosen can run bots.
+const canTakeBots = ( { liveRemote, liveIssue }: SiteDetails ) =>
+	liveRemote?.provider === 'wpcom' && ! liveIssue;
+
+function MoveBotDialog( {
+	bot,
+	sites,
+	onClose,
+}: {
+	bot: OrganizationBot;
+	sites: SiteDetails[];
+	onClose: () => void;
+} ) {
+	const failure = __( 'Couldn’t move bot' );
+	const move = useDialogUpdate( failure );
+	const [ site, setSite ] = useState( sites[ 0 ].id );
+	const limited = !! bot.toolPolicy;
+	return (
+		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
+			<DialogContent layout="compact">
+				<DialogHeader>
+					<DialogTitle>
+						{ sprintf(
+							/* translators: %s: a bot's name. */
+							__( 'Move %s to a live site' ),
+							bot.name
+						) }
+					</DialogTitle>
+					<DialogDescription>
+						{ limited
+							? __(
+									'You chose which tools this bot can use, and live sites can’t limit a bot’s tools yet. It stays on this computer until they can.'
+							  )
+							: __(
+									'It keeps running when your computer is off, and the site’s team can chat with it. Its instructions, memory and automations go with it. Your chats stay here, and it can’t reach this computer’s sites and files from there.'
+							  ) }
+					</DialogDescription>
+				</DialogHeader>
+				<form
+					className={ styles.providerDialogForm }
+					onSubmit={ ( event ) => {
+						event.preventDefault();
+						if ( move.isPending ) return;
+						move.mutate(
+							{ move: bot.id, site },
+							{
+								onSuccess: () => {
+									toast.success(
+										sprintf(
+											/* translators: 1: a bot's name. 2: a site's name. */
+											__( '%1$s now lives on %2$s' ),
+											bot.name,
+											getSiteDisplayName( sites.find( ( { id } ) => id === site )?.name ?? '' )
+										)
+									);
+									onClose();
+								},
+							}
+						);
+					} }
+				>
+					<Field orientation="horizontal">
+						<FieldTitle>{ __( 'Site' ) }</FieldTitle>
+						<SettingsSelect
+							label={ __( 'Site' ) }
+							value={ site }
+							options={ sites.map( ( { id, name } ) => ( {
+								value: id,
+								label: getSiteDisplayName( name ),
+							} ) ) }
+							disabled={ move.isPending || limited }
+							onChange={ setSite }
+						/>
+					</Field>
+					{ move.isPending && (
+						<FieldDescription role="status">
+							{ __( 'Moving. This can take a few minutes. It answers here until it’s done.' ) }
+						</FieldDescription>
+					) }
+					<SaveError
+						title={ failure }
+						error={ move.error }
+						description={ knownErrorDescription( move.error ) ?? move.error?.message }
+					/>
+					<DialogFooter>
+						<DialogClose render={ <Button /> } disabled={ move.isPending }>
+							{ __( 'Cancel' ) }
+						</DialogClose>
+						<Button variant="accent" type="submit" loading={ move.isPending } disabled={ limited }>
+							{ __( 'Move' ) }
+						</Button>
+					</DialogFooter>
+				</form>
+			</DialogContent>
+		</Dialog>
+	);
+}
+
+// The bots that live on a site, which its WordPress manages.
+function SiteBotRows( { site }: { site: SiteDetails } ) {
+	return useConversationAgents( site )?.map( ( bot ) => (
+		<SettingsRow
+			key={ bot.id }
+			title={ bot.name }
+			showCopyLink={ false }
+			icon={ <BotAvatar name={ bot.name } icon={ bot.icon } /> }
+			description={ getRemoteSiteName( site ) }
+		/>
+	) );
+}
+
 /** The bots in the chats on this computer: Studio's own agent, and the ones the user added. */
 export function BotsPanel() {
 	const { data, error, isFetching, refetch } = useOrganizationBots( { enabled: true } );
 	const answers = useUpdateOrganizationBots();
+	const isUpdating = useIsUpdatingOrganizationBots();
 	const sites = useBotSites();
+	const workspaceSites = useWorkspaceSites();
+	const liveSites = workspaceSites?.filter(
+		( { id, agents } ) => isLiveSiteId( id ) && agents?.length
+	);
+	const botHosts = workspaceSites?.filter( canTakeBots ) ?? [];
 	const [ dialog, setDialog ] = useState< {
 		bot?: OrganizationBot;
-		action?: 'delete' | 'rule';
+		action?: 'delete' | 'rule' | 'move';
 	} | null >( null );
+	// A dialog shows its own progress until it's closed.
+	const isSavingClosed = isUpdating && ! answers.isPending && ! dialog;
 	const answersChange =
 		answers.variables && 'answers' in answers.variables ? answers.variables : undefined;
 	const getAnswersError = ( { id }: OrganizationBot ) =>
@@ -338,7 +770,7 @@ export function BotsPanel() {
 						__( 'Change which messages %s answers' ),
 						bot.name
 					) }
-					disabled={ answers.isPending }
+					disabled={ isUpdating }
 					onClick={ () => setDialog( { bot, action: 'rule' } ) }
 				/>
 			) }
@@ -360,7 +792,7 @@ export function BotsPanel() {
 				] }
 				// Someone can turn a bot off in its WordPress.
 				placeholder={ __( 'Never' ) }
-				disabled={ answers.isPending }
+				disabled={ isUpdating }
 				onChange={ ( value ) => {
 					if ( value === 'rule' ) setDialog( { bot, action: 'rule' } );
 					else if ( value !== 'never' ) answers.mutate( { id: bot.id, answers: value } );
@@ -368,8 +800,46 @@ export function BotsPanel() {
 			/>
 		</>
 	);
-	const studio = data?.find( ( { id } ) => id === STUDIO_BOT_ID );
-	const bots = ( data ?? [] ).filter( ( { id } ) => id !== STUDIO_BOT_ID );
+	const renderActions = ( bot: OrganizationBot ) => (
+		<Menu.Root>
+			<Menu.Trigger
+				render={
+					<IconButton
+						disabled={ isUpdating }
+						icon={ <EllipsisVerticalIcon /> }
+						label={ sprintf(
+							/* translators: %s: a bot's name. */
+							__( 'Actions for %s' ),
+							bot.name
+						) }
+					/>
+				}
+			/>
+			<Menu.Popup side="bottom" align="end">
+				<Menu.Item onClick={ () => setDialog( { bot } ) }>
+					<PencilIcon />
+					{ __( 'Edit' ) }
+				</Menu.Item>
+				{ bot.id !== STUDIO_BOT.id && (
+					<>
+						{ botHosts.length > 0 && (
+							<Menu.Item onClick={ () => setDialog( { bot, action: 'move' } ) }>
+								<GlobeIcon />
+								{ __( 'Move to a live site' ) }
+							</Menu.Item>
+						) }
+						<Menu.Separator />
+						<Menu.Item destructive onClick={ () => setDialog( { bot, action: 'delete' } ) }>
+							<TrashIcon />
+							{ __( 'Delete' ) }
+						</Menu.Item>
+					</>
+				) }
+			</Menu.Popup>
+		</Menu.Root>
+	);
+	const studio = data?.find( ( { id } ) => id === STUDIO_BOT.id );
+	const bots = ( data ?? [] ).filter( ( { id } ) => id !== STUDIO_BOT.id );
 	const close = () => setDialog( null );
 	return (
 		<div className={ styles.preferencesPanel }>
@@ -378,13 +848,19 @@ export function BotsPanel() {
 				description={ __( 'Mention a bot in a local site’s chat and only that bot answers.' ) }
 			>
 				<SettingsRow
-					title="WordPress Studio"
+					title={ STUDIO_BOT.name }
 					showCopyLink={ false }
-					icon={ <BotAvatar name="WordPress Studio" /> }
+					icon={ <BotAvatar { ...STUDIO_BOT } /> }
 					description={ __( 'Builds and changes your sites.' ) }
 					error={ studio && getAnswersError( studio ) }
 				>
-					{ studio && renderAnswers( studio ) }
+					{ studio && (
+						<>
+							{ /* Alone, it answers every message. */ }
+							{ bots.length > 0 && renderAnswers( studio ) }
+							{ renderActions( studio ) }
+						</>
+					) }
 				</SettingsRow>
 				{ bots.map( ( bot ) => (
 					<SettingsRow
@@ -405,40 +881,20 @@ export function BotsPanel() {
 						}
 					>
 						{ renderAnswers( bot ) }
-						<Menu.Root>
-							<Menu.Trigger
-								render={
-									<IconButton
-										icon={ <EllipsisVerticalIcon /> }
-										label={ sprintf(
-											/* translators: %s: a bot's name. */
-											__( 'Actions for %s' ),
-											bot.name
-										) }
-									/>
-								}
-							/>
-							<Menu.Popup side="bottom" align="end">
-								<Menu.Item onClick={ () => setDialog( { bot } ) }>
-									<PencilIcon />
-									{ __( 'Edit' ) }
-								</Menu.Item>
-								<Menu.Separator />
-								<Menu.Item destructive onClick={ () => setDialog( { bot, action: 'delete' } ) }>
-									<TrashIcon />
-									{ __( 'Delete' ) }
-								</Menu.Item>
-							</Menu.Popup>
-						</Menu.Root>
+						{ renderActions( bot ) }
 					</SettingsRow>
 				) ) }
 				<SettingsRow
 					title={ __( 'Add bot' ) }
 					settingId="add-bot"
 					description={
-						data || error
-							? __( 'Give a bot a name and a job.' )
-							: __( 'Getting your bots ready. The first time takes about a minute.' )
+						isSavingClosed ? (
+							<span role="status">
+								{ __( 'Saving your changes. The first time can take a minute.' ) }
+							</span>
+						) : (
+							__( 'Give a bot a name and a job.' )
+						)
 					}
 					error={ error && ! isFetching ? errorMessage( error ) : undefined }
 				>
@@ -447,18 +903,37 @@ export function BotsPanel() {
 							{ __( 'Retry' ) }
 						</Button>
 					) : (
-						<Button loading={ ! data } disabled={ ! data } onClick={ () => setDialog( {} ) }>
+						<Button
+							loading={ ! data || isSavingClosed }
+							disabled={ ! data || isUpdating }
+							onClick={ () => setDialog( {} ) }
+						>
 							{ __( 'Add bot' ) }
 						</Button>
 					) }
 				</SettingsRow>
 			</SettingsGroup>
+			<AutomationsGroup bots={ data ?? [] } />
+			{ !! liveSites?.length && (
+				<SettingsGroup
+					title={ __( 'On your live sites' ) }
+					description={ __( 'Each site’s admins manage its bots in WordPress.' ) }
+				>
+					{ liveSites.map( ( site ) => (
+						<SiteBotRows key={ site.id } site={ site } />
+					) ) }
+				</SettingsGroup>
+			) }
 			{ dialog?.bot && dialog.action === 'delete' ? (
 				<DeleteBotDialog bot={ dialog.bot } onClose={ close } />
+			) : dialog?.bot && dialog.action === 'move' ? (
+				<MoveBotDialog bot={ dialog.bot } sites={ botHosts } onClose={ close } />
+			) : dialog?.bot?.id === STUDIO_BOT.id && ! dialog.action ? (
+				<StudioBotDialog bot={ dialog.bot } onClose={ close } />
 			) : dialog?.bot && dialog.action === 'rule' ? (
 				<BotRuleDialog bot={ dialog.bot } onClose={ close } />
 			) : dialog ? (
-				<BotFormDialog bot={ dialog.bot } bots={ bots } onClose={ close } />
+				<BotFormDialog bot={ dialog.bot } bots={ data ?? [] } onClose={ close } />
 			) : null }
 		</div>
 	);

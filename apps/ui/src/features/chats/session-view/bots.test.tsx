@@ -1,5 +1,6 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { STUDIO_BOT } from '@studio/common/sites/bots';
+import { expect, it, vi } from 'vitest';
 import { composerText, setComposerText } from '@/test/composer-input';
 import {
 	aiSettings,
@@ -52,7 +53,7 @@ it( 'mentions the organization’s bots and credits each reply in a group chat',
 			getOrganizationBots: async () => [
 				{ ...ledger, icon: ICON },
 				{ id: 'baker', name: 'Baker', sites: [ 'elsewhere' ] },
-				{ id: 'studio', name: 'WordPress Studio' },
+				STUDIO_BOT,
 			],
 			getSiteAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
 		}
@@ -60,7 +61,9 @@ it( 'mentions the organization’s bots and credits each reply in a group chat',
 	renderApp( { connector, path: '/sessions/chat' } );
 	expect( await screen.findByText( 'Who pays on the 9th?' ) ).toBeVisible();
 	expect( screen.getAllByText( 'Ledger' ) ).toHaveLength( 1 );
-	expect( screen.getByText( 'Studio' ).nextElementSibling ).toHaveTextContent( 'Any time.' );
+	const studioReply = screen.getByText( STUDIO_BOT.name );
+	expect( studioReply.nextElementSibling ).toHaveTextContent( 'Any time.' );
+	expect( avatar( studioReply ) ).toBe( STUDIO_BOT.icon );
 	expect( screen.getByText( 'Booker' ).nextElementSibling ).toHaveTextContent( 'Booked.' );
 	await waitFor( () => expect( avatar( screen.getByText( 'Ledger' ) ) ).toBe( ICON ) );
 	// Who answers and on which model is each bot's own.
@@ -80,6 +83,131 @@ it( 'mentions the organization’s bots and credits each reply in a group chat',
 	await waitFor( () => expect( screen.queryByRole( 'option' ) ).not.toBeInTheDocument() );
 	setComposerText( input, '@wordp' );
 	expect( await screen.findByRole( 'option', { name: /WordPress Studio/ } ) ).toBeVisible();
+} );
+
+it.each( [ 'stopped', 'starting' ] )(
+	'waits for a %s site before asking its bot',
+	async ( state ) => {
+		const connector = createFakeConnector(
+			{
+				user: TEST_USER,
+				preferences: { multiplayer: true, autoStartSiteOnChat: true },
+				sites: [ makeSite( { id: 'local', name: 'Shop', running: true } ) ],
+				sessions: [ { summary: makeSession( { id: 'chat', ownerSiteId: 'local' } ), entries: [] } ],
+			},
+			{
+				getOrganizationBots: async () => [ { id: 'studio', name: 'WordPress Studio' } ],
+				getSiteAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
+			}
+		);
+		renderApp( { connector, path: '/sessions/chat' } );
+		const input = await screen.findByRole( 'combobox' );
+		await waitFor( () => expect( connector.getSiteAgents ).toHaveBeenCalled() );
+		await act( () => connector.stopSite( 'local' ) );
+		await screen.findByRole( 'button', { name: 'Start site' } );
+		let started = () => {};
+		const start = connector.startSite.getMockImplementation()!;
+		connector.startSite.mockImplementation( async ( ...args ) => {
+			await new Promise< void >( ( resolve ) => ( started = resolve ) );
+			return start( ...args );
+		} );
+		if ( state === 'starting' ) {
+			fireEvent.click( screen.getByRole( 'button', { name: 'Start site' } ) );
+			await waitFor( () => expect( connector.startSite ).toHaveBeenCalled() );
+		}
+		setComposerText( input, '@[Ledger](bot:local-ledger) who is due?' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		await waitFor( () => expect( connector.startSite ).toHaveBeenCalled() );
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+		await act( async () => started() );
+		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+		expect( connector.startSite ).toHaveBeenCalledOnce();
+	}
+);
+
+it( 'sets when a running site’s bot answers in a new local chat', async () => {
+	const connector = createFakeConnector(
+		{
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			sites: [ makeSite( { id: 'local', running: true } ) ],
+		},
+		{
+			getOrganizationBots: async () => [ STUDIO_BOT ],
+			getSiteAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
+			getOrganizationChatMembers: async () => ( {
+				studio: { policy: { respond: 'always' }, overrides: {} },
+				'local-ledger': { policy: { respond: 'mention' }, overrides: {} },
+			} ),
+		}
+	);
+	const { user } = renderApp( { connector, path: '/sites/local/new' } );
+	await user.click( await screen.findByRole( 'button', { name: 'Members' } ) );
+	const dialog = within( await screen.findByRole( 'dialog', { name: 'Members' } ) );
+	await dialog.findByText( TEST_USER.displayName );
+	expect( avatar( dialog.getByRole( 'button', { name: 'WordPress Studio Bot' } ) ) ).toBe(
+		STUDIO_BOT.icon
+	);
+	expect( dialog.queryByRole( 'combobox' ) ).not.toBeInTheDocument();
+	expect( connector.createSession ).not.toHaveBeenCalled();
+	await user.click( dialog.getByRole( 'button', { name: 'Ledger Bot' } ) );
+	await user.click( dialog.getByRole( 'button', { name: 'More options' } ) );
+	expect( dialog.queryByText( 'Other messages it doesn’t answer' ) ).not.toBeInTheDocument();
+	await user.click( dialog.getByRole( 'combobox', { name: 'First message in the chat' } ) );
+	expect(
+		screen.queryByRole( 'option', { name: 'Answer commands only' } )
+	).not.toBeInTheDocument();
+	await user.keyboard( '{Escape}' );
+	await user.click( dialog.getByRole( 'combobox', { name: 'Messages from other bots' } ) );
+	await user.click( await screen.findByRole( 'option', { name: 'Never answer them' } ) );
+	await user.click( dialog.getByRole( 'combobox', { name: 'When Ledger answers' } ) );
+	await user.click( await screen.findByRole( 'option', { name: 'Never answers' } ) );
+	await user.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	const { id } = await vi.mocked( connector.createSession ).mock.results[ 0 ].value;
+	expect( connector.getOrganizationChatMembers ).toHaveBeenCalledWith( {
+		session: id,
+		site: 'local',
+		changes: { 'local-ledger': { respond: 'never', agents: 'never' } },
+	} );
+} );
+
+it( 'shows and changes how WordPress Studio answers in a channel', async () => {
+	const connector = createFakeConnector(
+		{
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			sessions: [
+				{
+					summary: makeSession( { id: 'main', channelId: '2', isChannelMain: true } ),
+					entries: [],
+				},
+			],
+		},
+		{
+			getOrganizationChannels: async () => [ { id: '2', name: 'Planning' } ],
+			getOrganizationBots: async () => [ STUDIO_BOT ],
+			getOrganizationChatMembers: async () => ( {
+				studio: { policy: { respond: 'fallback' }, overrides: {} },
+			} ),
+		}
+	);
+	const { user } = renderApp( { connector, path: '/sessions/main' } );
+	await user.click( await screen.findByRole( 'button', { name: 'Members' } ) );
+	const dialog = within( await screen.findByRole( 'dialog', { name: 'Members' } ) );
+	await user.click( await dialog.findByRole( 'button', { name: 'WordPress Studio Bot' } ) );
+	const answers = dialog.getByRole( 'combobox', { name: 'When WordPress Studio answers' } );
+	expect( answers ).toHaveTextContent( 'Answers when no other bot does' );
+	await user.click( answers );
+	await user.click( await screen.findByRole( 'option', { name: 'Answers everything' } ) );
+	await user.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+	await waitFor( () =>
+		expect( connector.getOrganizationChatMembers ).toHaveBeenCalledWith(
+			expect.objectContaining( {
+				changes: { studio: expect.objectContaining( { respond: 'always' } ) },
+			} )
+		)
+	);
 } );
 
 const AGENTS = [
@@ -151,10 +279,8 @@ it.each( [ LIVE, 'local' ] )(
 			'E'
 		);
 		expect( avatar( screen.getAllByText( 'Ledger' )[ 0 ] ) ).toBe( ICON );
-		// The menu says whose chat it is; a mention brings in another.
-		const picker = await screen.findByRole( 'button', { name: 'Agent' } );
-		await waitFor( () => expect( picker ).toHaveTextContent( 'Ledger' ) );
-		expect( picker ).toBeDisabled();
+		// A mention brings in another bot, and no menu switches between them.
+		expect( screen.queryByRole( 'button', { name: 'Agent' } ) ).not.toBeInTheDocument();
 
 		const input = await screen.findByRole( 'combobox' );
 		setComposerText( input, '@edi' );

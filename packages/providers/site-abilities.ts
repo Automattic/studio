@@ -42,6 +42,13 @@ $run = static function ( $name, $input ) use ( $fail ) {
 ${ php }` );
 }
 
+export async function siteHasAbility( name: string, runPhp: RunSitePhp ) {
+	const result = await runPhp(
+		`echo json_encode( array( 'available' => function_exists( 'wp_get_ability' ) && (bool) wp_get_ability( '${ name }' ) ) );`
+	);
+	return ( result as { available?: boolean } | undefined )?.available === true;
+}
+
 /** Runs one ability on the site. */
 export function runSiteAbility( name: string, input: object, runPhp: RunSitePhp ) {
 	return runSiteAbilities( name, abilityPhp( name, input ), runPhp );

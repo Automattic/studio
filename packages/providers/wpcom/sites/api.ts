@@ -30,6 +30,7 @@ const SITE_FIELDS = [
 	'environment_type',
 	'is_wpcom_staging_site',
 	'site_agent',
+	'site_agent_channels',
 	'site_agent_name',
 	'site_agent_icon',
 	'site_agent_models',

@@ -12,6 +12,7 @@ export default mergeConfig(
 		plugins: [ frameInspectorPlugin(), skillDescriptionsPlugin() ],
 		test: {
 			name: 'ui',
+			environment: 'jsdom',
 			testTimeout: 20_000,
 			include: [ 'src/**/*.test.{ts,tsx}' ],
 			setupFiles: [

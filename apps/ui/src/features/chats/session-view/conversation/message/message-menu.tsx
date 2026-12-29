@@ -17,6 +17,7 @@ type ActionProps = MessageMenuProps & {
 	text?: string;
 	compact?: boolean;
 	onReply?: () => void;
+	threadAction?: { open: boolean; run: () => void };
 };
 
 export function MessageActions( props: ActionProps ) {
@@ -53,6 +54,7 @@ function ActionButtons( {
 	onReply,
 	onBranch,
 	onRestore,
+	threadAction,
 }: ActionProps & { onRestore?: () => void } ) {
 	const actions = [];
 	if ( onReply ) {
@@ -60,6 +62,13 @@ function ActionButtons( {
 			label: __( 'Reply' ),
 			icon: <ReplyIcon className={ styles.replyIcon } />,
 			onClick: onReply,
+		} );
+	}
+	if ( threadAction ) {
+		actions.push( {
+			label: threadAction.open ? __( 'Open thread' ) : __( 'Reply in thread' ),
+			icon: <ReplyIcon className={ styles.replyIcon } />,
+			onClick: threadAction.run,
 		} );
 	}
 	if ( onBranch ) {
@@ -80,7 +89,7 @@ function ActionButtons( {
 	}
 	if ( ! text && ! actions.length ) return null;
 
-	let inlineCount = onReply ? 1 : 0;
+	let inlineCount = onReply || threadAction ? 1 : 0;
 	if ( compact ) {
 		const slots = text ? 1 : 2;
 		inlineCount = actions.length > slots ? slots - 1 : actions.length;

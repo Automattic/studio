@@ -8,7 +8,7 @@ import path from 'path';
 // Deliberately compares names rather than inode numbers: on Windows, stat's ino is a
 // 64-bit file ID squeezed into a double, and ReFS, network and virtual drives can
 // report zero or truncated IDs, so unrelated directories can compare as equal.
-function canonicalizePath( target: string ): string {
+export function canonicalizePath( target: string ): string {
 	const resolved = path.resolve( target );
 	const missingSegments: string[] = [];
 	let current = resolved;

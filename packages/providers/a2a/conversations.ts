@@ -5,6 +5,7 @@ import { createRpcRequest, type EndpointOptions } from './request';
 import type { SiteConversation, SiteConversationSummary } from '../types';
 
 const text = z.string().nullish().catch( undefined );
+const ids = z.array( z.string() ).optional().catch( undefined );
 const message = z.object( {
 	messageId: z.string(),
 	role: z.enum( [ 'user', 'agent' ] ),
@@ -19,8 +20,10 @@ const listResult = z.object( {
 			metadata: z
 				.object( {
 					title: text,
+					activeAgents: ids,
+					nextAgents: ids,
 					// The shared channel the conversation belongs to.
-					channel: z.object( { name: text } ).nullish().catch( undefined ),
+					channel: z.object( { id: text, name: text } ).nullish().catch( undefined ),
 				} )
 				.nullish(),
 			history: z.array( message ).nullish(),
@@ -44,6 +47,10 @@ async function listTasks( endpoint: EndpointOptions, params: object ) {
 		'application/json',
 		AbortSignal.timeout( TIMEOUT_MS )
 	);
+	// The site doesn't let the user chat with this bot.
+	if ( response.status === 403 ) {
+		return [];
+	}
 	const rpc = rpcResponse.safeParse( await response.json().catch( () => undefined ) );
 	if ( rpc.success && UNSUPPORTED_CODES.includes( rpc.data.error?.code ) ) {
 		return [];
@@ -55,7 +62,7 @@ async function listTasks( endpoint: EndpointOptions, params: object ) {
 	return list.data.tasks;
 }
 
-// The conversations the user can read, newest first. None when the site can't list them.
+// The conversations the user can read, newest first. None when the site can't list them or keeps them from the user.
 export async function listConversations(
 	endpoint: EndpointOptions
 ): Promise< SiteConversationSummary[] > {
@@ -64,6 +71,7 @@ export async function listConversations(
 		id: contextId,
 		title: metadata?.channel?.name?.trim() || metadata?.title?.trim() || undefined,
 		updatedAt: status.timestamp ?? undefined,
+		...( metadata?.channel?.id && { channelId: metadata.channel.id } ),
 	} ) );
 }
 
@@ -83,6 +91,9 @@ export async function getConversation(
 	return {
 		id: contextId,
 		updatedAt: task.status.timestamp ?? undefined,
+		...( task.metadata?.channel?.id && { channelId: task.metadata.channel.id } ),
+		activeAgents: task.metadata?.activeAgents,
+		nextAgents: task.metadata?.nextAgents,
 		messages: ( task.history ?? [] )
 			.map( ( { messageId, role, parts, metadata } ) => ( {
 				id: messageId,

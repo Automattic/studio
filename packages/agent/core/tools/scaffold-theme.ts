@@ -39,6 +39,9 @@ export function deriveSlug( input: string ): string {
 		.replace( /^-+|-+$/g, '' );
 }
 
+// In the style.css header of every theme Studio makes, where take_screenshot looks for it.
+export const SCAFFOLDED_BY_STUDIO = 'scaffolded by Studio Code';
+
 const MAX_THEME_NAME_LENGTH = 100;
 
 // The name goes into the style.css header and the functions.php docblock, so
@@ -96,7 +99,7 @@ Tags: full-site-editing, block-patterns, block-styles, wide-blocks, accessibilit
 function renderChildStyleCss( name: string, slug: string, parentSlug: string ): string {
 	return `/*
 Theme Name: ${ name }
-Description: A child theme of ${ parentSlug }, scaffolded by Studio Code.
+Description: A child theme of ${ parentSlug }, ${ SCAFFOLDED_BY_STUDIO }.
 Template: ${ parentSlug }
 Requires at least: 6.7
 Tested up to: 7.2
@@ -162,6 +165,22 @@ function renderThemeJson( data: ThemeJson ): string {
 	return JSON.stringify( data, null, '\t' ) + '\n';
 }
 
+// A Chinese, Japanese, or Korean font has over a hundred files per weight.
+const MAX_SHOWN_FONT_FACES = 24;
+
+/** theme.json as the agent sees it, where a long list of font files is only counted. */
+function shownThemeJson( content: string ): { content: string; shortened: boolean } {
+	let shortened = false;
+	const shown = JSON.parse( content, ( key, value ) => {
+		if ( key !== 'fontFace' || ! Array.isArray( value ) || value.length <= MAX_SHOWN_FONT_FACES ) {
+			return value;
+		}
+		shortened = true;
+		return `(${ value.length } font files, left out here)`;
+	} ) as ThemeJson;
+	return { content: shortened ? renderThemeJson( shown ) : content, shortened };
+}
+
 /** A base theme.json filled from the site's DESIGN.md, with its fonts downloaded into the theme. */
 async function themeJsonOf( site: SiteAccess, themeDir: string, baseJson: ThemeJson ) {
 	const tokens =
@@ -190,7 +209,7 @@ export async function writeBlockTheme(
 	{
 		name,
 		slug,
-		description = 'A custom block theme scaffolded by Studio Code.',
+		description = `A custom block theme ${ SCAFFOLDED_BY_STUDIO }.`,
 		layout,
 	}: {
 		name: string;
@@ -461,7 +480,7 @@ export const scaffoldThemeTool = defineTool(
 		'Drops in style.css (theme header, a reset zeroing the default block gap between top-level template sections, and default vertical padding on main that full-bleed templates opt out of with the is-flush class), ' +
 		'theme.json (appearanceTools, a content/wide layout width, and root-padding-aware horizontal padding so content never touches the viewport edge), ' +
 		'functions.php (frontend + editor style enqueue), default templates (index, single, page, archive, 404), ' +
-		'a registered page-no-title template to assign to designed pages whose content carries its own heading, ' +
+		'a registered page-no-title template that wp_cli saves a page with when its content has its own h1, ' +
 		'header/footer parts, and empty assets/fonts and patterns directories. ' +
 		'The result holds the content of every file it wrote, so edit them without reading them first. ' +
 		'When the site has a DESIGN.md, theme.json is filled from its tokens — palette, font families and sizes, spacing, rounded, and root, heading, link, button and form field styles under the same names — and its Google Fonts are downloaded to assets/fonts and declared in theme.json. ' +
@@ -615,12 +634,21 @@ export const scaffoldThemeTool = defineTool(
 				);
 			}
 
+			let fontFilesLeftOut = false;
+			const shownFiles = themeFiles.map( ( [ relPath, content ] ) => {
+				if ( relPath !== 'theme.json' ) {
+					return `\n<file path="${ relPath }">\n${ content }</file>`;
+				}
+				const shown = shownThemeJson( content );
+				fontFilesLeftOut = shown.shortened;
+				return `\n<file path="${ relPath }">\n${ shown.content }</file>`;
+			} );
 			summaryLines.push(
 				'',
-				'The files it wrote, in full: Edit or overwrite them without reading them first.',
-				...themeFiles.map(
-					( [ relPath, content ] ) => `\n<file path="${ relPath }">\n${ content }</file>`
-				)
+				fontFilesLeftOut
+					? 'The files it wrote: Edit or overwrite them without reading them first, except theme.json, shown without its long fontFace lists. Change it with Edit, since overwriting it would lose the fonts.'
+					: 'The files it wrote, in full: Edit or overwrite them without reading them first.',
+				...shownFiles
 			);
 
 			return textResult( summaryLines.join( '\n' ) );

@@ -8,7 +8,7 @@ import { toast } from '@/data/app-messages';
 import { useColorScheme } from '@/data/host/use-color-scheme';
 import { useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { useSessions } from '@/data/queries/use-sessions';
-import { useSaveUserPreferences } from '@/data/queries/use-user-preferences';
+import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenFeedback } from '@/data/use-open-feedback';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { useOpenSite, useRevealSiteChat } from '@/data/use-open-site';
@@ -49,7 +49,11 @@ export function useAppCommands( siteId?: string ) {
 	const settingCommands = useSettingCommands( 'studio' );
 	const openFeedback = useOpenFeedback();
 
-	const chats = useMemo( () => getPaletteChats( sessions, sites ), [ sessions, sites ] );
+	const multiplayer = useUserPreferences().data?.multiplayer;
+	const chats = useMemo(
+		() => getPaletteChats( sessions, sites, multiplayer ),
+		[ sessions, sites, multiplayer ]
+	);
 	const commands = getAppCommands( {
 		sites,
 		chats,

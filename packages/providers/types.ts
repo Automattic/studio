@@ -485,6 +485,8 @@ export interface RemoteSite {
 	id: string | number;
 	name: string;
 	url: string;
+	// Whether the site can have channels independently of the user's access to a bot.
+	hasChannels?: boolean;
 	// The agents the site runs, which a chat can talk to in place of Studio's
 	// (`SitesServices.agent`).
 	agents?: SiteAgent[];
@@ -509,25 +511,143 @@ export interface SiteConversationSummary {
 	title?: string;
 	// When its latest message was written.
 	updatedAt?: string;
+	channelId?: string;
 }
+
+export type SiteChannelBotReplies = 'per-message' | 'none' | 'existing-only';
+
+export interface SiteChannelSettings {
+	name: string;
+	visibility: 'members' | 'site';
+	botReplies: SiteChannelBotReplies | null;
+	siteUrl?: string | null;
+}
+
+export interface SiteChannel {
+	id: string;
+	name: string;
+	visibility?: SiteChannelSettings[ 'visibility' ];
+	botReplies?: SiteChannelSettings[ 'botReplies' ];
+	effectiveBotReplies?: SiteChannelBotReplies | null;
+	siteUrl?: SiteChannelSettings[ 'siteUrl' ];
+	parentId?: string | null;
+	// Between two members, which can't change.
+	direct?: boolean;
+	mainConversationId: string | null;
+	mainActivityAt?: string | null;
+	threads: SiteConversationSummary[];
+}
+
+export interface SiteChannels {
+	channels: SiteChannel[];
+	addedThreads: SiteConversationSummary[];
+}
+
+export interface SiteThreadSummary extends SiteConversationSummary {
+	messageCount?: number;
+	originMessageId?: string;
+	lastMessage?: {
+		role: 'user' | 'assistant';
+		author?: string;
+		authorId?: string;
+		agent?: string;
+		preview: string;
+		createdAt?: string;
+	} | null;
+	participants?: { type: 'person' | 'bot'; id: string; name?: string }[];
+}
+
+export interface SiteChannelThread extends SiteThreadSummary {
+	joined: boolean;
+}
+
+export interface SiteChannelThreadsPage {
+	threads: SiteChannelThread[];
+	nextOffset: number | null;
+}
+
+export interface SiteMention {
+	conversationId: string;
+	conversationTitle: string;
+	channel: { id: string; name: string } | null;
+	messageId: string;
+	author: { id?: string; displayName?: string; isBot?: boolean; agentSlug?: string };
+	preview: string;
+	createdAt: string;
+}
+
+export type SiteChannelAction =
+	| 'listMentions'
+	| 'listChannels'
+	| 'openChannel'
+	| 'createChannel'
+	| 'updateChannel'
+	| 'canDeleteChannel'
+	| 'deleteChannel'
+	| 'newChannelThread'
+	| 'startChannelThread'
+	| 'postChannelMessage'
+	| 'readChannelConversation'
+	| 'listChannelThreads'
+	| 'setThreadJoined';
 
 export interface SiteConversation {
 	id: string;
+	title?: string;
 	updatedAt?: string;
-	messages: {
-		id: string;
-		role: 'user' | 'assistant';
-		text: string;
-		// The name of the person who wrote it.
-		author?: string;
-		// The id of the agent that wrote it.
-		agent?: string;
-	}[];
+	channelId?: string;
+	isMain?: boolean;
+	// Older sites omit the reader's identity; null means there is no identified reader.
+	viewer?: string | null;
+	// The ids of the agents working on an answer now, and of those whose turn comes after.
+	// Older sites omit both.
+	activeAgents?: string[];
+	nextAgents?: string[];
+	// How many messages came before these, when the site has more.
+	earlier?: number;
+	origin?: {
+		conversationId: string;
+		message: SiteTranscriptMessage;
+		replyCount: number;
+	};
+	messages: SiteTranscriptMessage[];
+}
+
+interface SiteTranscriptMessage {
+	id: string;
+	role: 'user' | 'assistant';
+	text: string;
+	// The name and WordPress user ID of the person who wrote it.
+	author?: string;
+	authorId?: string;
+	// The id of the agent that wrote it.
+	agent?: string;
+	thread?: SiteThreadSummary & { messageCount: number };
 }
 
 export interface SiteConversationMessage {
 	text: string;
 	mentions: Mention[];
+}
+
+// A bot on its way to a live site.
+export interface MovingBot {
+	id: string;
+	// Whether an earlier move that was interrupted may have put it on the site already.
+	arriving: boolean;
+	setArriving( arriving: boolean ): Promise< void >;
+	// Everything it is and knows by now, as Data Machine exports it. It keeps learning until it's moved.
+	// Its automations are in the bundle, paused, and the lists have the chats they write in here: of
+	// those to turn on there, and of those to leave paused.
+	export(): Promise< {
+		bundle: { files?: Record< string, string > } & Record< string, unknown >;
+		running: string[];
+		paused: string[];
+	} >;
+	// Pauses its automations here, before any runs on the site. Fails when they changed since the export.
+	holdAutomations(): Promise< void >;
+	// Turns those on again, once none of them can run on the site.
+	releaseAutomations(): Promise< void >;
 }
 
 // A temporary site a provider built from a local site.
@@ -743,6 +863,18 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 			conversationId: string
 		): Promise< SiteConversation >;
 	};
+	// Adds a bot to the site, where it runs from then on, and resolves once it has said hello there.
+	// `send` puts a message in one of the site's conversations and waits for the replies.
+	addBot?(
+		config: Config | undefined,
+		id: Site[ 'id' ],
+		bot: MovingBot,
+		send: (
+			agentId: SiteAgent[ 'id' ],
+			conversationId: string,
+			message: SiteConversationMessage
+		) => Promise< void >
+	): Promise< void >;
 	// The sites the account can sync with. A deleted site stays in the list
 	// while it is connected (`connectedIds`).
 	list(
@@ -969,14 +1101,8 @@ export interface CreatedSiteInvite {
 
 export type SiteInviteAction = 'invites' | 'createChannel' | 'createInvite' | 'cancelInvite';
 
-// When a bot answers in a conversation, as the site's Agents API stores it. Fields WordPress Studio
-// doesn't show pass through unchanged.
-export interface SiteBotPolicy {
-	respond?: 'always' | 'mention' | 'never';
-	// In plain words, which messages the bot answers when it answers without being mentioned.
-	criteria?: string;
-	[ field: string ]: unknown;
-}
+// Response settings are open-ended: a newer site can send fields or values we don't know yet.
+export type SiteBotPolicy = Record< string, unknown >;
 
 export interface SitePerson {
 	type: 'person';
@@ -985,22 +1111,54 @@ export interface SitePerson {
 	avatar?: string;
 }
 
-export type SiteMember =
+export type SiteMember = {
+	// False when added right there, true when they come from the channel or are there by default.
+	// Older sites don't say.
+	inherited?: boolean;
+} & (
 	| SitePerson
 	| {
 			type: 'bot';
 			id: string;
 			name: string;
 			avatar?: string;
+			/** Whether the reader can chat with this bot. Older sites omit this. */
+			canChat?: boolean;
 			// What applies in the conversation, and the part of it set there. The rest is inherited.
 			policy: SiteBotPolicy;
 			overrides: SiteBotPolicy;
-	  };
+	  }
+);
 
 export interface SiteMembers {
 	members: SiteMember[];
-	// Whether the user can change when the bots answer.
+	// Whether the user can add and remove members, and change when the bots answer.
 	canUpdate: boolean;
 }
 
-export type SiteMemberAction = 'members' | 'updateMember';
+export type SiteMemberAction =
+	| 'members'
+	| 'organizationMembers'
+	| 'updateMember'
+	| 'addMember'
+	| 'removeMember'
+	| 'grantAgentAccess';
+
+export interface SiteApprovalChange {
+	// What the text is or where it goes, when it doesn't replace any.
+	label?: string;
+	// Empty when the text is added.
+	before?: string;
+	after: string;
+}
+
+// Something a bot asks to do, waiting for a decision.
+export interface SiteApproval {
+	id: string;
+	summary: string;
+	changes: SiteApprovalChange[];
+	canApprove: boolean;
+	canDecline: boolean;
+}
+
+export type SiteApprovalAction = 'approvals' | 'resolveApproval';

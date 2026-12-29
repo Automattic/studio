@@ -23,6 +23,8 @@ export interface AiSessionSummary extends AiSessionMetadata {
 	// ownerSitePath/ownerSiteName are kept for display and as a fallback for
 	// placements written before siteId existed.
 	ownerSiteId?: string;
+	channelId?: string;
+	isChannelMain?: boolean;
 	ownerSitePath?: string;
 	ownerSiteName?: string;
 	// The most recently selected execution target during the session.

@@ -154,8 +154,10 @@
 		position: sticky;
 		inset-block-end: calc( -1 * var( --dialog-content-inset ) );
 		z-index: 1;
-		margin-block: calc( -1 * var( --space-4 ) ) calc( -1 * var( --dialog-content-inset ) );
-		padding-block: var( --space-4 ) var( --dialog-content-inset );
+		/* As wide as the dialog, so nothing behind it shows at its edges. */
+		margin: calc( -1 * var( --space-4 ) ) calc( -1 * var( --dialog-content-inset ) )
+			calc( -1 * var( --dialog-content-inset ) );
+		padding: var( --space-4 ) var( --dialog-content-inset ) var( --dialog-content-inset );
 		background: var( --surface );
 	}
 

@@ -4,7 +4,7 @@ import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { getGlobalInstructionsPath } from '@studio/common/lib/well-known-paths';
-import { readOrganizationBots } from '@studio/common/sites/organization-bots';
+import { getAboutYouPath, readOrganizationBots } from '@studio/common/sites/organization-bots';
 
 // In Multiplayer mode the bots' WordPress keeps the instructions, once it's set up.
 async function getInstructionsPath(): Promise< string > {
@@ -62,5 +62,19 @@ export async function readGlobalInstructionsFile(): Promise< string | null > {
 export async function writeGlobalInstructions( content: string ): Promise< void > {
 	const filePath = await getInstructionsPath();
 	await fs.promises.mkdir( path.dirname( filePath ), { recursive: true } );
+	await fs.promises.writeFile( filePath, content, 'utf8' );
+}
+
+/** What the user's bots know about them. `null` until the bots' WordPress is set up. */
+export async function readAboutYou(): Promise< string | null > {
+	const filePath = await getAboutYouPath();
+	return filePath ? await fs.promises.readFile( filePath, 'utf8' ) : null;
+}
+
+export async function writeAboutYou( content: string ): Promise< void > {
+	const filePath = await getAboutYouPath();
+	if ( ! filePath ) {
+		throw new Error( 'The bots aren’t set up yet.' );
+	}
 	await fs.promises.writeFile( filePath, content, 'utf8' );
 }

@@ -59,6 +59,14 @@ const organizationBotsSchema = z.array(
 
 export type OrganizationBot = z.infer< typeof organizationBotsSchema >[ number ];
 
+/** Where the bots' home keeps what they know about the user, once it's set up. */
+export async function getAboutYouPath(): Promise< string | undefined > {
+	const studio = isMultiplayerEnabled()
+		? ( await readOrganizationBots() ).find( ( { id } ) => id === STUDIO_BOT.id )
+		: undefined;
+	return studio?.files.find( ( { filename } ) => filename === 'USER.md' )?.path;
+}
+
 const getBotsPath = () => path.join( getOrganizationDirectory(), 'bots.json' );
 
 /** The organization's bots as its home last listed them, Studio's own agent included. */

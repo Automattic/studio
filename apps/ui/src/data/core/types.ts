@@ -739,6 +739,11 @@ export interface Connector {
 		options?: { editSession?: { previousContent: string } }
 	): Promise< void >;
 
+	// What the user's bots know about them, which bots add to. `null` until the
+	// bots are set up.
+	getAboutYou(): Promise< string | null >;
+	saveAboutYou( content: string ): Promise< void >;
+
 	// The chat provider and each provider's account. Disconnecting the selected
 	// provider falls back to WordPress.com.
 	getAiSettings(): Promise< AiSettings >;

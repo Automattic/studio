@@ -416,7 +416,7 @@ function studio_save_memory( $input ) {
 	if ( ! $bot ) {
 		throw new Exception( 'That bot is no longer there.' );
 	}
-	studio_run( 'datamachine/update-agent-memory', array( 'agent_id' => $bot['agent_id'] ) + array_intersect_key( $input, array_flip( array( 'file', 'section', 'content', 'mode' ) ) ) );
+	studio_run( 'datamachine/update-agent-memory', array( 'agent_id' => $bot['agent_id'], 'user_id' => get_current_user_id() ) + array_intersect_key( $input, array_flip( array( 'file', 'section', 'content', 'mode' ) ) ) );
 	return studio_list_bots();
 }
 

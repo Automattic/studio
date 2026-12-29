@@ -10,6 +10,7 @@ import {
 	type QueryClient,
 	type UseQueryResult,
 } from '@tanstack/react-query';
+import { __ } from '@wordpress/i18n';
 import {
 	useCallback,
 	useEffect,
@@ -934,9 +935,9 @@ function siteConversationOptions(
 			}
 			// A direct link can open before channel discovery, or to a thread not followed yet.
 			if ( ! direct && listing !== null )
-				return readChannel( agentIds[ 0 ] ).catch( ( error ) => {
-					throw error instanceof NoAccessError && ! botOnly ? error : lastError;
-				} );
+				return readChannel( agentIds[ 0 ] ).catch( ( error ) =>
+					fail( error instanceof NoAccessError && ! botOnly ? error : lastError )
+				);
 			return fail( refusal ?? lastError );
 		},
 		enabled: !! agents && !! conversationId,
@@ -1186,11 +1187,14 @@ export function useSendToSiteConversation(
 		) {
 			if ( ! remote || ! data ) throw new Error( 'Missing channel conversation' );
 			const { provider } = remote;
-			const read = () =>
-				connector.runSitesAction( provider, 'readChannelConversation', {
+			const read = async () => {
+				const thread = ( await connector.runSitesAction( provider, 'readChannelConversation', {
 					site: String( remote.site.id ),
 					conversation: threadId,
-				} ) as Promise< SiteConversation >;
+				} ) ) as SiteConversation | null;
+				if ( ! thread ) throw new Error( __( 'You don’t have access to this conversation.' ) );
+				return thread;
+			};
 			const refresh = () => {
 				void refetch();
 				void client.invalidateQueries( { queryKey: channelsKey( site.id ), exact: true } );

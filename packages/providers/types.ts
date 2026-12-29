@@ -639,7 +639,15 @@ export interface MovingBot {
 	// Everything it is and knows by now, as Data Machine exports it. It keeps learning until it's moved.
 	// Its automations are in the bundle, paused, and the lists have the chats they write in here: of
 	// those to turn on there, and of those to leave paused.
-	export(): Promise< { bundle: Record< string, unknown >; running: string[]; paused: string[] } >;
+	export(): Promise< {
+		bundle: { files?: Record< string, string > } & Record< string, unknown >;
+		running: string[];
+		paused: string[];
+	} >;
+	// Pauses its automations here, before any runs on the site. Fails when they changed since the export.
+	holdAutomations(): Promise< void >;
+	// Turns those on again, once none of them can run on the site.
+	releaseAutomations(): Promise< void >;
 }
 
 // A temporary site a provider built from a local site.

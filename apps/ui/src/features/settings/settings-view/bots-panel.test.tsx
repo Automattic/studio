@@ -414,7 +414,12 @@ it( 'lists automations, and pauses and deletes one', async () => {
 it( 'moves a bot to a live site', async () => {
 	let bots: OrganizationBot[] = [
 		{ id: 'studio', name: 'WordPress Studio', answers: 'always' },
-		{ id: 'ledger', name: 'Ledger', answers: 'mention' },
+		{
+			id: 'ledger',
+			name: 'Ledger',
+			answers: 'mention',
+			toolPolicy: { mode: 'allow', categories: [ 'studio-own' ] },
+		},
 	];
 	const moved = () => bots.length === 1;
 	const moveOrganizationBot = vi
@@ -437,8 +442,17 @@ it( 'moves a bot to a live site', async () => {
 			moveOrganizationBot,
 		}
 	);
-	renderWithProviders( <BotsPanel />, { connector } );
+	const { queryClient } = renderWithProviders( <BotsPanel />, { connector } );
 	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
+	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Move to a live site' } ) );
+	const dialog = await screen.findByRole( 'dialog' );
+	expect( dialog ).toHaveTextContent( 'live sites can’t limit a bot’s tools yet' );
+	expect( within( dialog ).getByRole( 'button', { name: 'Move' } ) ).toBeDisabled();
+	click( 'Cancel' );
+	bots = bots.map( ( bot ) => ( { ...bot, toolPolicy: undefined } ) );
+	await queryClient.invalidateQueries();
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Actions for Ledger' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Move to a live site' } ) );
 	await screen.findByRole( 'dialog' );
 	click( 'Move' );

@@ -48,7 +48,7 @@ const getAccessOptions = () => [
 	{
 		value: 'chat' as const,
 		label: __( 'Chat only' ),
-		description: __( 'It has its memory, and what your bots share.' ),
+		description: __( 'It has its memory, automations and skills, and what your bots share.' ),
 	},
 	{
 		value: 'custom' as const,
@@ -58,7 +58,7 @@ const getAccessOptions = () => [
 ];
 
 const getGroupLabels = () => ( {
-	own: __( 'Memory and routines' ),
+	own: __( 'Memory, automations and skills' ),
 	read: __( 'Look' ),
 	change: __( 'Make changes' ),
 } );

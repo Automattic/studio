@@ -285,8 +285,9 @@ export function useConversationChannel(
 ) {
 	const agents = useAgents( site, true );
 	const options = useSiteChannelOptions( true );
-	const { data } = useQuery( options( site ) );
+	const { data, isPending } = useQuery( options( site ) );
 	return {
+		isPending,
 		channel: agents
 			? data?.channels.find(
 					( channel ) =>

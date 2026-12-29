@@ -1835,6 +1835,64 @@ it.each( [
 	}
 );
 
+it( 'links a message a bot sent from elsewhere to where it was then', async () => {
+	const { connector, user, history } = setup( { path: threadPath } );
+	connector.getSiteConversation.mockRejectedValue( new Error( 'Not found' ) );
+	const sent = ( id: string, sentFrom: string ) => ( {
+		id,
+		role: 'assistant' as const,
+		text: `Message ${ id }`,
+		agent: 'franklin',
+		author: 'Franklin',
+		sentFrom,
+	} );
+	const source = sent( 'm1', 'office-main' );
+	connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
+		if ( action === 'listChannels' ) {
+			return channelList( [
+				{ id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] },
+				{
+					id: '43',
+					name: 'Office',
+					mainConversationId: 'office-main',
+					threads: [ { id: 'desks', title: 'New desks' } ],
+				},
+			] );
+		}
+		if ( action !== 'readChannelConversation' ) return null;
+		if ( input?.conversation === 'office-main' )
+			return { id: 'office-main', channelId: '43', isMain: true, messages: [] };
+		return {
+			id: 'lunch',
+			channelId: '42',
+			origin: { conversationId: 'main', message: source, replyCount: 4 },
+			messages: [
+				source,
+				sent( 'm2', 'desks' ),
+				sent( 'm3', 'old' ),
+				sent( 'm4', 'main' ),
+				sent( 'm5', 'lunch' ),
+			],
+		};
+	} );
+	const office = await screen.findByRole( 'link', { name: 'Sent from #Office' } );
+	// The thread's own channel, and the thread itself, aren't elsewhere.
+	expect(
+		screen
+			.getAllByRole( 'link', { name: /^(Sent from|View in) / } )
+			.map( ( link ) => link.textContent )
+	).toEqual( [
+		'Sent from #Office',
+		'View in #Kitchen',
+		'Sent from “New desks”',
+		'Sent from another conversation',
+	] );
+	await user.click( office );
+	await waitFor( () =>
+		expect( history.location.pathname ).toMatch( /conversations\/office-main$/ )
+	);
+} );
+
 it( 'starts the thread on send, posts there with mentions, and stays in the channel', async () => {
 	const { user, history, calls } = setupReplies();
 	const composer = await screen.findByRole( 'combobox', { name: 'Message this channel' } );
@@ -1867,7 +1925,7 @@ it( 'starts the thread on send, posts there with mentions, and stays in the chan
 		],
 	] );
 	await user.click( thread );
-	const back = await screen.findByRole( 'link', { name: 'From #Kitchen' } );
+	const back = await screen.findByRole( 'link', { name: 'View in #Kitchen' } );
 	expect( screen.getAllByText( 'Is the menu live?' ) ).toHaveLength( 1 );
 	expect( screen.getByText( 'Sam' ) ).toBeVisible();
 	expect( screen.getByText( '1 reply' ) ).toBeVisible();

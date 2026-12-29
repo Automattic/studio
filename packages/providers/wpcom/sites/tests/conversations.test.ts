@@ -439,7 +439,11 @@ it.each( [
 					id: 'm1',
 					role: 'user',
 					content: 'Hello',
-					metadata: { author_id: '17', author_display_name: 'Ana' },
+					metadata: {
+						author_id: '17',
+						author_display_name: 'Ana',
+						origin: { agent: 'franklin', session_id: 'office', run_id: 'r1' },
+					},
 					thread: {
 						session_id: 'thread',
 						title: 'Lunch',
@@ -463,6 +467,7 @@ it.each( [
 					text: 'Hello',
 					author: 'Ana',
 					authorId: '17',
+					sentFrom: 'office',
 					thread: {
 						id: 'thread',
 						title: 'Lunch',

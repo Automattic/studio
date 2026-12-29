@@ -484,7 +484,7 @@ async function createStudioAgentSession(
 		// A WordPress.com site has no folder of its own skills, only the global ones.
 		config.bot?.skills && ! config.bot.skills.shared.length
 			? []
-			: readSkillsForAgent( localSite?.path ),
+			: readSkillsForAgent( localSite?.path, config.bot?.globalSkills ),
 		readAgentAutoMode( config.session.getSessionId() ),
 		localSite ? readSiteFacts( localSite.path ) : [],
 		localSite

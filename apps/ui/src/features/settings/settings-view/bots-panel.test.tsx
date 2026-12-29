@@ -8,6 +8,7 @@ import { useSiteMembers } from '@/data/queries/use-site-members';
 import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
 import { BotsPanel } from './bots-panel';
+import { SkillsPanel } from './skills-panel';
 import type { Automation, AutomationChange, OrganizationBot, SyncSite } from '@/data/core';
 import type { SiteAutomation } from '@studio/providers';
 
@@ -70,6 +71,66 @@ it( 'saves shared picks and a private skill from the bot dialog', async () => {
 			} )
 		)
 	);
+} );
+
+it( 'shows who uses each skill, and leaves WordPress Studio every skill until some are picked', async () => {
+	let bots: OrganizationBot[] = [
+		STUDIO_BOT,
+		{ id: 'writer', name: 'Writer', sharedSkills: [ 'newsletter' ] },
+	];
+	const saveOrganizationBot = vi.fn(
+		async ( change ) =>
+			( bots = bots.map( ( bot ) => ( bot.id === change.id ? { ...bot, ...change } : bot ) ) )
+	);
+	const skill = ( id: string, enabled = true ) => ( {
+		id,
+		displayName: id,
+		description: `Use ${ id }.`,
+		enabled,
+		source: 'studio' as const,
+		directory: `/skills/${ id }`,
+	} );
+	const connector = createFakeConnector(
+		{ user: TEST_USER },
+		{
+			getOrganizationBots: async () => bots,
+			saveOrganizationBot,
+			getGlobalSkills: async () => [
+				skill( 'newsletter' ),
+				skill( 'proofread' ),
+				skill( 'old', false ),
+			],
+		}
+	);
+	connector.capabilities.globalSkills = true;
+	renderWithProviders(
+		<>
+			<BotsPanel />
+			<SkillsPanel forBots />
+		</>,
+		{ connector }
+	);
+	expect( await screen.findByText( 'Used by WordPress Studio, Writer' ) ).toBeVisible();
+	expect( screen.getByText( 'Used by WordPress Studio' ) ).toBeVisible();
+	expect( screen.getByRole( 'button', { name: 'Turn on old' } ) ).toBeVisible();
+	expect( screen.queryByRole( 'switch' ) ).not.toBeInTheDocument();
+
+	const edit = async () => {
+		fireEvent.click( screen.getByRole( 'button', { name: 'Actions for WordPress Studio' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Edit' } ) );
+	};
+	await edit();
+	click( 'Save' );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	expect( saveOrganizationBot.mock.lastCall?.[ 0 ].sharedSkills ).toBeUndefined();
+
+	await edit();
+	click( 'Skills All' );
+	fireEvent.click( await screen.findByRole( 'checkbox', { name: 'proofread' } ) );
+	click( 'Done' );
+	click( 'Save' );
+	expect( await screen.findByText( 'Not used by any bot' ) ).toBeVisible();
+	expect( saveOrganizationBot.mock.lastCall?.[ 0 ].sharedSkills ).toEqual( [ 'newsletter' ] );
 } );
 
 it( 'adds, changes and deletes a bot', async () => {

@@ -9,7 +9,7 @@ The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named 
 ## Before you start
 
 - The ChatGPT desktop app or the Codex CLI, signed in.
-- For a standalone Codex CLI install, Node.js 22 or later on your `PATH`, or an installed `studio` command. The plugin bundles the WordPress Studio CLI, but not Node.js. The ChatGPT app supplies its own Node.js.
+- For a standalone Codex CLI install, Node.js 22.15 or later on your `PATH`, or an installed `studio` command. The plugin bundles the WordPress Studio CLI, but not Node.js. The ChatGPT app supplies its own Node.js.
 
 ## Install the plugin in ChatGPT
 

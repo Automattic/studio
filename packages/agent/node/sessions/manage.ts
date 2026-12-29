@@ -1,4 +1,10 @@
 import { parseRemoteSite } from '@studio/providers';
+import {
+	getOrganizationChannels,
+	readOrganizationChannels,
+	withOrganizationLock,
+} from '@studio/common/sites/organization-channels';
+import { __ } from '@wordpress/i18n';
 import { arePathsEqual } from '@studio/common/lib/fs-utils';
 import {
 	deleteSessionMetadata,
@@ -49,14 +55,15 @@ export interface SessionSite {
 
 function hydrateAiSessionSummary(
 	summary: AiSessionSummary,
-	metadata?: SessionMetadata
+	metadata?: SessionMetadata,
+	channelTitle?: string
 ): AiSessionSummary {
 	return hydrateAiSessionSummaryWithPlacement(
 		{
 			...summary,
 			archived: metadata?.archived,
 			skipConfirmations: metadata?.skipConfirmations,
-			title: metadata?.title,
+			title: channelTitle ?? metadata?.title,
 			unread: metadata?.unread,
 		},
 		metadata?.placement
@@ -70,6 +77,9 @@ export async function updateHydratedAiSessionMetadata(
 	{ archived, skipConfirmations, title, unread }: AiSessionMetadata
 ): Promise< AiSessionSummary > {
 	const { summary } = await loadAiSession( rootDirectory, sessionIdOrPrefix );
+	if ( summary.isChannelMain && ( archived !== undefined || title !== undefined ) ) {
+		throw new Error( __( 'Change the channel instead of its main chat.' ) );
+	}
 	const patch = Object.fromEntries(
 		Object.entries( {
 			archived,
@@ -78,7 +88,11 @@ export async function updateHydratedAiSessionMetadata(
 			unread,
 		} ).filter( ( [ , value ] ) => value !== undefined )
 	);
-	return hydrateAiSessionSummary( summary, await updateSessionMetadata( summary.id, patch ) );
+	return hydrateAiSessionSummary(
+		summary,
+		await updateSessionMetadata( summary.id, patch ),
+		await readMainChannelTitle( summary )
+	);
 }
 
 export async function listHydratedAiSessions(
@@ -88,7 +102,24 @@ export async function listHydratedAiSessions(
 		listAiSessions( rootDirectory ),
 		readSessionsMetadata(),
 	] );
-	return sessions.map( ( session ) => hydrateAiSessionSummary( session, metadata[ session.id ] ) );
+	const channels = sessions.some( ( session ) => session.isChannelMain && session.channelId )
+		? await readOrganizationChannels()
+		: [];
+	const titles = new Map( channels.map( ( { id, name } ) => [ id, name ] ) );
+	return sessions.map( ( session ) =>
+		hydrateAiSessionSummary(
+			session,
+			metadata[ session.id ],
+			session.isChannelMain ? titles.get( session.channelId! ) : undefined
+		)
+	);
+}
+
+async function readMainChannelTitle( summary: AiSessionSummary ) {
+	if ( ! summary.isChannelMain || ! summary.channelId ) return;
+	return ( await readOrganizationChannels() ).find(
+		( channel ) => channel.id === summary.channelId
+	)?.name;
 }
 
 export async function loadHydratedAiSession(
@@ -97,15 +128,27 @@ export async function loadHydratedAiSession(
 ): Promise< LoadedAiSession > {
 	const session = await loadAiSession( rootDirectory, sessionIdOrPrefix );
 	const metadata = await readSessionMetadata( session.summary.id );
-	return { ...session, summary: hydrateAiSessionSummary( session.summary, metadata ) };
+	return {
+		...session,
+		summary: hydrateAiSessionSummary(
+			session.summary,
+			metadata,
+			await readMainChannelTitle( session.summary )
+		),
+	};
 }
 
-// Deletes the session's transcript and the metadata kept about it.
+// Deletes one chat someone picked: its transcript and the metadata kept about it. A main chat
+// goes only with its site.
 export async function deleteHydratedAiSession(
 	rootDirectory: string,
 	sessionIdOrPrefix: string
 ): Promise< AiSessionSummary > {
-	const deleted = await deleteAiSession( rootDirectory, sessionIdOrPrefix );
+	const { summary } = await loadAiSession( rootDirectory, sessionIdOrPrefix );
+	if ( summary.isChannelMain ) {
+		throw new Error( __( 'Change the channel instead of its main chat.' ) );
+	}
+	const deleted = await deleteAiSession( rootDirectory, summary.id );
 	await deleteSessionMetadata( deleted.id );
 	return deleted;
 }
@@ -122,7 +165,8 @@ export function holdAiSession( sessionId: string ): () => Promise< void > {
 			held = undefined;
 		}
 		if ( hold.deleteFrom ) {
-			await deleteHydratedAiSession( hold.deleteFrom, sessionId );
+			await deleteAiSession( hold.deleteFrom, sessionId );
+			await deleteSessionMetadata( sessionId );
 		}
 	};
 }
@@ -165,17 +209,58 @@ export async function deleteAiSessionsForSite(
  */
 export async function createHydratedAiSession(
 	rootDirectory: string,
-	options: { site?: SessionSite; remoteSite?: RemoteSessionSite } = {}
+	options: {
+		site?: SessionSite;
+		remoteSite?: RemoteSessionSite;
+		channelId?: string;
+		isChannelMain?: boolean;
+	} = {}
 ): Promise< AiSessionSummary > {
-	const { site, remoteSite } = options;
+	const { site, remoteSite, channelId, isChannelMain } = options;
+	if ( channelId !== undefined ) {
+		return withOrganizationLock( 'chat.lock', async () => {
+			const channel = ( await getOrganizationChannels() ).find( ( row ) => row.id === channelId );
+			if ( site || remoteSite || ! channel ) {
+				throw new Error( __( 'That channel is no longer available.' ) );
+			}
+			const main =
+				isChannelMain &&
+				( await listAiSessions( rootDirectory ) ).find(
+					( session ) => session.channelId === channelId && session.isChannelMain
+				);
+			const summary =
+				main || ( await createAiSession( rootDirectory, { channelId, isChannelMain } ) );
+			const metadata = main ? await readSessionMetadata( main.id ) : undefined;
+			return hydrateAiSessionSummary( summary, metadata, isChannelMain ? channel.name : undefined );
+		} );
+	}
+	if ( isChannelMain ) {
+		return withOrganizationLock( 'chat.lock', async () => {
+			const owner = remoteSite?.id ?? site?.id;
+			const main = ( await listHydratedAiSessions( rootDirectory ) ).find(
+				( session ) => session.isChannelMain && ! session.channelId && session.ownerSiteId === owner
+			);
+			return main ?? createStudioChat( rootDirectory, site, remoteSite, true );
+		} );
+	}
+	return createStudioChat( rootDirectory, site, remoteSite );
+}
+
+async function createStudioChat(
+	rootDirectory: string,
+	site?: SessionSite,
+	remoteSite?: RemoteSessionSite,
+	isChannelMain?: boolean
+) {
 	if ( remoteSite ) {
-		return createRemoteAiSession( rootDirectory, remoteSite );
+		return createRemoteAiSession( rootDirectory, remoteSite, isChannelMain );
 	}
 	if ( ! site ) {
-		return hydrateAiSessionSummary( await createAiSession( rootDirectory ) );
+		return hydrateAiSessionSummary( await createAiSession( rootDirectory, { isChannelMain } ) );
 	}
 
 	const created = await createAiSession( rootDirectory, {
+		isChannelMain,
 		site: { id: site.id, name: site.name, path: site.path },
 	} );
 	const placement = await setAiSessionSitePlacement( created.id, {
@@ -188,7 +273,8 @@ export async function createHydratedAiSession(
 
 async function createRemoteAiSession(
 	rootDirectory: string,
-	{ id, name, url, siteAgent }: RemoteSessionSite
+	{ id, name, url, siteAgent }: RemoteSessionSite,
+	isChannelMain?: boolean
 ): Promise< AiSessionSummary > {
 	if (
 		! parseRemoteSite( String( id ) ).identifier ||
@@ -198,6 +284,7 @@ async function createRemoteAiSession(
 		throw new Error( `Unsupported remote site: ${ id }` );
 	}
 	const created = await createAiSession( rootDirectory, {
+		isChannelMain,
 		site: { id, name, path: '', remoteSite: id, url },
 	} );
 	if ( siteAgent ) {

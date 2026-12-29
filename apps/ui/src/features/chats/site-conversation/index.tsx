@@ -1,19 +1,60 @@
 import { getMentions, mentionPattern } from '@studio/agent/protocol/bot-mention';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
-import { Button } from '@studio/ds';
-import { DEFAULT_PROVIDER_ID, getDefaultAiModel } from '@studio/providers';
-import { __ } from '@wordpress/i18n';
+import { Button, ToolbarButton, VisuallyHidden } from '@studio/ds';
+import { ChevronRightIcon, GlobeIcon, MessageSquareTextIcon } from '@studio/ds/icons';
+import { DEFAULT_PROVIDER_ID, getDefaultAiModel, normalizeChannelSiteUrl } from '@studio/providers';
+import { Link, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { useState, type ReactNode } from 'react';
-import { toast } from '@/data/app-messages';
-import { useWorkspaceSites } from '@/data/queries/use-live-sites';
-import { useSitePeople } from '@/data/queries/use-site-members';
 import {
+	Fragment,
+	useEffect,
+	useEffectEvent,
+	useLayoutEffect,
+	useRef,
+	useState,
+	type ComponentProps,
+	type ReactNode,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { errorMessage, showToast, toast } from '@/data/app-messages';
+import { useConnector } from '@/data/core';
+import { getWpcomPageUrl } from '@/data/live-preview';
+import {
+	useSiteExists,
+	useWorkspaceSites,
+	useWorkspaceSiteLists,
+} from '@/data/queries/use-live-sites';
+import { useSiteApprovals } from '@/data/queries/use-site-approvals';
+import {
+	memberKey,
+	useSiteConversationMembers,
+	useSiteMembers,
+} from '@/data/queries/use-site-members';
+import {
+	NoAccessError,
 	SendError,
 	useConversationAgents,
+	useConversationChannel,
+	useOpenChannel,
 	useSendToSiteConversation,
 	useSiteConversation,
+	useIsSiteConversationCached,
+	useLoadEarlierMessages,
+	useStartChannelThread,
 } from '@/data/queries/use-site-conversations';
+import { useUserPreferences } from '@/data/queries/use-user-preferences';
+import { useUserLocale } from '@/data/queries/use-user-locale';
+import { getRemoteSiteName } from '@/data/remote-site-name';
+import { getSiteDisplayName } from '@/data/site-display-name';
+import { useOpenSite } from '@/data/use-open-site';
+import {
+	getSiteAnnotations,
+	type PreviewAnnotation,
+	removeAnnotations,
+	subscribeAnnotationSend,
+	truncateText,
+} from '@/features/annotations';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
 import conversationStyles from '@/features/chats/session-view/conversation/style.module.css';
 import { StartingActivity } from '@/features/chats/session-view/conversation/trace';
@@ -21,22 +62,123 @@ import { SessionFrame } from '@/features/chats/session-view/session-frame';
 import { SessionHeader } from '@/features/chats/session-view/session-header';
 import sessionStyles from '@/features/chats/session-view/style.module.css';
 import { useAnchoredScroll } from '@/features/chats/session-view/use-anchored-scroll';
-import { Composer, hasComposerDraft, pendingComposerDraftSlot } from '@/features/composer';
-import { SiteMembersButton } from './members';
+import { useMessageNavigation } from '@/features/chats/session-view/use-message-navigation';
+import {
+	Composer,
+	hasComposerDraft,
+	pendingComposerDraftSlot,
+	saveComposerDraft,
+	type ComposerHandle,
+	type ThreadTarget,
+} from '@/features/composer';
+import { ApprovalCard } from './approval-card';
+import { ChannelActions } from './channel-actions';
+import { ChannelThreads } from './channel-threads';
+import { MemberName } from './member-name';
+import { ThreadActions } from './thread-actions';
+import { replyCountLabel, ThreadDetails } from './thread-details';
+import { MembersButton, MembersDialog } from './members';
 import styles from './style.module.css';
-import type { SiteConversation } from '@/data/core';
+import type { SiteConversation, SiteDetails } from '@/data/core';
+
+function SiteMembersDialog( {
+	site,
+	conversationId,
+	channelId,
+	threadOf,
+	agentId,
+	viewer,
+	showBotAccess,
+	onClose,
+}: {
+	site: SiteDetails;
+	conversationId: string;
+	channelId?: string;
+	threadOf?: string;
+	agentId?: string;
+	viewer?: string | null;
+	showBotAccess: boolean;
+	onClose: () => void;
+} ) {
+	const navigate = useNavigate();
+	const { members, save, add, remove, refresh, canRemove } = useSiteMembers(
+		site,
+		conversationId,
+		channelId,
+		threadOf,
+		viewer
+	);
+	return (
+		<MembersDialog
+			members={ members }
+			showBotAccess={ showBotAccess }
+			onSave={ save }
+			// A chat that isn't in a channel is private.
+			manage={
+				channelId || threadOf
+					? {
+							site,
+							thread: ! channelId,
+							onAdd: add,
+							onRemove: async ( member ) => {
+								if ( await remove( member ) ) return;
+								onClose();
+								await navigate( {
+									to: '/sites/$siteId',
+									params: { siteId: site.id },
+									replace: true,
+								} );
+								void refresh();
+							},
+							// The bot a thread was started with always stays in it.
+							canRemove: ( member ) =>
+								canRemove( member ) &&
+								!! ( channelId || member.type === 'person' || member.id !== agentId ),
+					  }
+					: undefined
+			}
+			onClose={ onClose }
+			loadingLabel={ __( 'Connecting to your site…' ) }
+		/>
+	);
+}
 
 type Message = SiteConversation[ 'messages' ][ number ];
 
+function ThreadLink( {
+	siteId,
+	thread,
+	leading,
+	findAuthor,
+}: {
+	siteId: string;
+	leading: boolean;
+	thread: NonNullable< Message[ 'thread' ] >;
+	findAuthor: ComponentProps< typeof ThreadDetails >[ 'findAuthor' ];
+} ) {
+	return (
+		<Link
+			className={ styles.threadLink }
+			data-leading={ leading || undefined }
+			data-joined-above
+			to="/sites/$siteId/conversations/$conversationId"
+			params={ { siteId, conversationId: thread.id } }
+		>
+			<ThreadDetails thread={ thread } fromMessage findAuthor={ findAuthor } />
+		</Link>
+	);
+}
+
 // Consecutive messages from the same person or agent read as one group.
-function groupMessages( messages: Message[] ) {
+function groupMessages( messages: Message[], identifyPeople: boolean ) {
 	const groups: Message[][] = [];
 	for ( const message of messages ) {
 		const first = groups.at( -1 )?.[ 0 ];
 		if (
 			first?.role === message.role &&
-			first.author === message.author &&
-			first.agent === message.agent
+			( identifyPeople && message.role === 'user' && ( first.authorId || message.authorId )
+				? first.authorId === message.authorId
+				: first.author === message.author && first.agent === message.agent )
 		) {
 			groups.at( -1 )!.push( message );
 		} else {
@@ -46,143 +188,758 @@ function groupMessages( messages: Message[] ) {
 	return groups;
 }
 
+// Says what a note is about, as the text of what was clicked. The page's own text mentions nobody.
+function describeTarget( { nearbyText, tag }: PreviewAnnotation ) {
+	const text = nearbyText?.replace( mentionPattern, '@$1' ).trim();
+	if ( text ) return `“${ truncateText( text, 120 ) }”`;
+	return tag && `<${ tag }>`;
+}
+
+// The preview's own parameters, such as a private share code, aren't part of the page's address.
+function getPageUrl( { url, path }: PreviewAnnotation, site: SiteDetails | undefined ) {
+	const remote = site?.liveRemote;
+	return url && remote?.provider === 'wpcom'
+		? getWpcomPageUrl( url, remote.site.preview?.shareUrl )
+		: url || path;
+}
+
+const getMessageTop = ( scrollNode: HTMLElement | null, id: string ) =>
+	Array.from( scrollNode?.querySelectorAll< HTMLElement >( '[data-message-id]' ) ?? [] )
+		.find( ( node ) => node.dataset.messageId === id )
+		?.getBoundingClientRect().top;
+
+function describeActivity( working: string[], next: string[], locale: string ) {
+	if ( ! working.length ) return;
+	const list = new Intl.ListFormat( locale );
+	const now = sprintf(
+		/* translators: %s: The names of the bots writing an answer, such as "Ada and Max". */
+		_n( '%s is working', '%s are working', working.length ),
+		list.format( working )
+	);
+	if ( ! next.length ) return now;
+	return sprintf(
+		/* translators: %1$s: Who is working, such as "Ada is working". %2$s: Who comes after, such as "Max is next". */
+		__( '%1$s · %2$s' ),
+		now,
+		sprintf(
+			/* translators: %s: The names of the bots that answer after the ones working now. */
+			_n( '%s is next', '%s are next', next.length ),
+			list.format( next )
+		)
+	);
+}
+
+function EarlierMessages( {
+	site,
+	conversationId,
+	earlier,
+	firstId,
+	scrollNode,
+	reveal,
+}: {
+	site: SiteDetails;
+	conversationId: string;
+	earlier?: number;
+	firstId?: string;
+	scrollNode: HTMLElement | null;
+	reveal?: string;
+} ) {
+	const load = useLoadEarlierMessages( site, conversationId );
+	const [ loading, setLoading ] = useState( false );
+	const held = useRef< { id: string; top: number; refocus: boolean; before: number } | null >(
+		null
+	);
+	const button = useRef< HTMLButtonElement >( null );
+	const [ loaded, setLoaded ] = useState( false );
+	// What someone was reading stays in place when messages appear above it.
+	useLayoutEffect( () => {
+		const transcript = scrollNode?.querySelector( '[data-chat-transcript]' );
+		if ( ! held.current || held.current.before === earlier || ! transcript ) return;
+		const { id, top, refocus } = held.current;
+		held.current = null;
+		const hold = () => {
+			const now = getMessageTop( scrollNode, id );
+			if ( now !== undefined ) scrollNode?.scrollBy?.( { top: now - top, behavior: 'instant' } );
+		};
+		hold();
+		// The button goes away with the first messages, so the keyboard moves on to them.
+		if ( refocus && ! button.current ) {
+			const first = scrollNode?.querySelector< HTMLElement >( `[data-message-id="${ firstId }"]` );
+			if ( first ) {
+				first.tabIndex = -1;
+				first.focus( { preventScroll: true } );
+			}
+		}
+		// Messages get their real height only once they're drawn, in the next frames.
+		const observer = new ResizeObserver( hold );
+		observer.observe( transcript );
+		let frame = requestAnimationFrame( () => {
+			frame = requestAnimationFrame( () => observer.disconnect() );
+		} );
+		return () => {
+			cancelAnimationFrame( frame );
+			observer.disconnect();
+		};
+	}, [ firstId, earlier, scrollNode ] );
+	const loadPage = async () => {
+		if ( ! earlier || loading ) return;
+		const focused = document.activeElement === button.current;
+		setLoading( true );
+		setLoaded( false );
+		try {
+			await load( earlier, () => {
+				const top = firstId ? getMessageTop( scrollNode, firstId ) : undefined;
+				const { activeElement, body } = document;
+				const refocus = focused && ( activeElement === button.current || activeElement === body );
+				if ( ! reveal && firstId && top !== undefined ) {
+					held.current = { id: firstId, top, refocus, before: earlier };
+				}
+			} );
+			setLoaded( true );
+		} catch ( error ) {
+			toast.error( __( 'Couldn’t load earlier messages' ), { description: errorMessage( error ) } );
+		} finally {
+			setLoading( false );
+		}
+	};
+	const attemptedReveal = useRef< { id: string; before: number } >( null );
+	const loadForReveal = useEffectEvent( loadPage );
+	useEffect( () => {
+		if ( ! reveal ) {
+			attemptedReveal.current = null;
+			return;
+		}
+		if ( ! earlier || loading ) return;
+		const attempted = attemptedReveal.current;
+		if ( attempted?.id === reveal && attempted.before === earlier ) return;
+		attemptedReveal.current = { id: reveal, before: earlier };
+		void loadForReveal();
+	}, [ reveal, earlier, loading ] );
+	const status = (
+		<VisuallyHidden role="status">
+			{ loaded ? __( 'Earlier messages loaded' ) : null }
+		</VisuallyHidden>
+	);
+	if ( ! earlier ) return status;
+	return (
+		<>
+			{ status }
+			<Button
+				ref={ button }
+				className={ styles.earlier }
+				loading={ loading }
+				onClick={ () => void loadPage() }
+			>
+				{ __( 'Load earlier messages' ) }
+			</Button>
+		</>
+	);
+}
+
 // A conversation a live site's agent keeps on the site, to read, follow and write in.
 export function SiteConversationView( {
 	siteId,
 	conversationId,
 	headerStart,
+	hideHeader,
+	headerBreadcrumbTarget,
+	headerEndTarget,
+	paused = false,
 }: {
 	siteId: string;
 	conversationId: string;
 	headerStart?: ReactNode;
+	hideHeader?: boolean;
+	headerBreadcrumbTarget?: HTMLElement | null;
+	headerEndTarget?: HTMLElement | null;
+	paused?: boolean;
 } ) {
-	const site = useWorkspaceSites()?.find( ( candidate ) => candidate.id === siteId );
-	const query = useSiteConversation( site, conversationId );
+	const sites = useWorkspaceSites();
+	const site = sites?.find( ( candidate ) => candidate.id === siteId );
+	const query = useSiteConversation( site, conversationId, paused );
 	const { data, isError, isFetching, refetch } = query;
-	const { sending, send } = useSendToSiteConversation( site, query );
+	const siteExists = useSiteExists( siteId );
+	const { live } = useWorkspaceSiteLists();
+	const isCached = useIsSiteConversationCached( siteId, conversationId );
+	const { channel, addedThread } = useConversationChannel( site, conversationId, data?.channelId );
+	const linkedUrl = normalizeChannelSiteUrl( channel?.siteUrl );
+	const showLinkedSite = linkedUrl && linkedUrl !== normalizeChannelSiteUrl( site?.url );
+	const linkedSite = showLinkedSite
+		? sites?.find( ( candidate ) => normalizeChannelSiteUrl( candidate.url ) === linkedUrl )
+		: undefined;
+	const connector = useConnector();
+	const openSite = useOpenSite();
+	const isChannel = !! channel && ( data?.isMain || channel.mainConversationId === conversationId );
+	const mainChannelId = data?.isMain
+		? data.channelId ?? channel?.id
+		: isChannel
+		? channel.id
+		: undefined;
+	const isThread = ! isChannel && !! ( channel || addedThread );
+	const joinedThread = channel?.threads.find( ( thread ) => thread.id === conversationId );
+	const threadChannelId =
+		channel?.id ?? ( data?.viewer?.startsWith( 'user:' ) ? addedThread?.channelId : undefined );
+	const channelName = channel?.name || __( 'Untitled channel' );
+	const threadName =
+		data?.title || joinedThread?.title || addedThread?.title || __( 'Untitled thread' );
+	const openChannel = useOpenChannel();
+	const navigate = useNavigate();
+	const router = useRouter();
+	const startThread = useStartChannelThread();
+	const composer = useRef< ComposerHandle >( null );
+	const replyingThread = useRef< { sourceId: string; threadId: string } | undefined >( undefined );
+	const openMessageThread = ( target: ThreadTarget, thread?: Message[ 'thread' ] ) => {
+		if ( thread ) {
+			void navigate( {
+				to: '/sites/$siteId/conversations/$conversationId',
+				params: { siteId, conversationId: thread.id },
+			} );
+		} else {
+			composer.current?.setThread( target );
+		}
+	};
+	const [ openingChannel, setOpeningChannel ] = useState( false );
+	const threadsButton = useRef< HTMLButtonElement >( null );
+	const [ browsing, setBrowsing ] = useState< string >();
+	const { sending, send, sendThreadReply } = useSendToSiteConversation( site, query );
 	const agents = useConversationAgents( site );
-	const people = useSitePeople( site, conversationId, !! data );
+	const locale = useUserLocale() ?? 'en';
+	const members = useSiteConversationMembers( site, conversationId, !! data );
+	const people = members?.filter( ( member ) => member.type === 'person' );
+	const multiplayer = useUserPreferences().data?.multiplayer;
+	const sharedTranscript = !! multiplayer && !! ( data?.channelId || isChannel || isThread );
+	const identifyPeople = sharedTranscript && data?.viewer !== undefined;
+	const membersByKey = new Map( members?.map( ( member ) => [ memberKey( member ), member ] ) );
+	const approvals = useSiteApprovals( site, data );
 	const [ scrollNode, setScrollNode ] = useState< HTMLDivElement | null >( null );
 	const { prepareSend } = useAnchoredScroll( {
 		scrollNode,
 		sessionId: `${ siteId }/${ conversationId }`,
-		content: `${ data?.messages.length }/${ sending.map( ( { id } ) => id ).join() }`,
-		paused: false,
+		content: `${ data?.messages.length }/${ sending
+			.map( ( { id } ) => id )
+			.join() }/${ approvals?.length }`,
+		paused,
 	} );
-	const agentName = ( id: string | undefined ) =>
-		[ ...( agents ?? [] ), ...( site?.agents ?? [] ) ].find( ( agent ) => agent.id === id )?.name ||
-		id;
-	const draftKey = `site-conversation:${ siteId }/${ conversationId }`;
-	const onSend = async ( prompt: string ) => {
-		const id = crypto.randomUUID();
-		prepareSend( id );
-		const mentions = getMentions( prompt );
-		// The composer is free for the next message while the agents answer this one.
-		send( id, { text: prompt.replace( mentionPattern, '@$1' ), mentions } ).catch(
-			( error: unknown ) => {
-				const arrived = error instanceof SendError && error.arrived;
-				toast.error(
-					arrived ? __( 'No answer from the site' ) : __( 'Couldn’t send the message' ),
-					{ description: getErrorMessage( error ) }
-				);
-				if ( ! arrived && ! hasComposerDraft( draftKey ) ) {
-					pendingComposerDraftSlot.set( { draftKey, text: prompt } );
-				}
-			}
-		);
+	const findAgent = ( id: string | undefined ) =>
+		agents?.find( ( agent ) => agent.id === id ) ??
+		site?.agents?.find( ( agent ) => agent.id === id );
+	const findAuthor = ( type: 'person' | 'bot', id?: string ) => {
+		if ( ! id ) return;
+		const member = membersByKey.get( `${ type === 'person' ? 'user' : 'agent' }:${ id }` );
+		if ( member ) return member;
+		const agent = type === 'bot' ? findAgent( id ) : undefined;
+		return agent && { name: agent.name, avatar: agent.icon };
 	};
-	const error = isError ? (
+	const agentNames = ( ids: string[] = [] ) =>
+		ids.map( ( id ) => findAuthor( 'bot', id )?.name || id );
+	// The site says who is working, whoever asked. An older one doesn't, or it hasn't started yet.
+	const activity =
+		describeActivity( agentNames( data?.activeAgents ), agentNames( data?.nextAgents ), locale ) ??
+		( sending.length ? __( 'Working' ) : undefined );
+	const messageName = ( message: Message ) => {
+		const person = message.role === 'user';
+		const member = findAuthor(
+			person ? 'person' : 'bot',
+			person ? message.authorId : message.agent
+		);
+		const own = !! message.authorId && data?.viewer === `user:${ message.authorId }`;
+		return person
+			? message.author || member?.name || ( own ? __( 'You' ) : __( 'Unknown person' ) )
+			: message.author || member?.name || message.agent || __( 'Bot' );
+	};
+	const origin = multiplayer && isThread ? data?.origin : undefined;
+	// The message a thread started from shows above it.
+	const shown = data?.messages.filter( ( row ) => row.id !== origin?.message.id ) ?? [];
+	const hash = useLocation( { select: ( location ) => location.hash } );
+	const messageId =
+		multiplayer && isChannel && hash.startsWith( 'message-' ) ? hash.slice( 8 ) : undefined;
+	const targetLoaded = !! messageId && !! data?.messages.some( ( row ) => row.id === messageId );
+	useMessageNavigation( {
+		sessionId: conversationId,
+		messageId,
+		scrollNode,
+		loaded: targetLoaded && ! paused,
+	} );
+	const draftKey = `site-conversation:${ siteId }/${ conversationId }`;
+	// A note stays on the preview until the conversation has it, so it's sent again from there.
+	const onSend = async ( prompt: string, thread?: ThreadTarget, onNoteArrived?: () => void ) => {
+		const mentions = getMentions( prompt );
+		const blockedBots = multiplayer
+			? members?.filter(
+					( member ) =>
+						member.type === 'bot' &&
+						member.canChat === false &&
+						mentions.some( ( mention ) => mention.type === 'agent' && mention.id === member.id )
+			  ) ?? []
+			: [];
+		if ( blockedBots.length ) {
+			toast.info(
+				sprintf(
+					/* translators: %s: names of mentioned bots, separated by commas. */
+					__( '%s can’t answer you' ),
+					blockedBots.map( ( bot ) => bot.name ).join( ', ' )
+				),
+				{ description: __( 'Ask a site admin for access.' ) }
+			);
+		}
+		const message = { text: prompt.replace( mentionPattern, '@$1' ), mentions };
+		const id = crypto.randomUUID();
+		const post = async () => {
+			if ( ! thread ) {
+				prepareSend( id );
+				await send( id, message, onNoteArrived );
+				onNoteArrived?.();
+				return;
+			}
+			if ( ! site || ! channel ) throw new Error( __( 'This channel is no longer available.' ) );
+			const known = replyingThread.current;
+			const threadId = await startThread(
+				site,
+				channel,
+				conversationId,
+				thread.id,
+				known?.sourceId === thread.id ? known.threadId : undefined
+			);
+			replyingThread.current = { sourceId: thread.id, threadId };
+			await sendThreadReply( threadId, message, ( error ) =>
+				toast.error( __( 'No answer from the site' ), { description: getErrorMessage( error ) } )
+			);
+		};
+		return post().catch( ( error: unknown ) => {
+			if ( ! isCached() ) return;
+			const arrived = error instanceof SendError && error.arrived;
+			if ( arrived ) onNoteArrived?.();
+			// The text goes back in the composer, unless the next message is already there.
+			// Another failed message, of any chat, can be on its way to a composer.
+			const keepsText =
+				! arrived &&
+				! onNoteArrived &&
+				( hasComposerDraft( draftKey ) || !! pendingComposerDraftSlot.getSnapshot() );
+			showToast( {
+				// Each unsent message needs its own notice to be sent again from.
+				id: keepsText ? id : undefined,
+				intent: 'error',
+				title: arrived ? __( 'No answer from the site' ) : __( 'Couldn’t send the message' ),
+				description: getErrorMessage( error ),
+				action: keepsText
+					? {
+							label: __( 'Try again' ),
+							onClick: async () => {
+								if ( ! isCached() ) return;
+								if ( error instanceof SendError && ( await error.checkArrived() ) ) return;
+								if ( ! isCached() ) return;
+								void onSend( prompt, thread );
+							},
+					  }
+					: undefined,
+			} );
+			if ( ! arrived && ! keepsText && ! onNoteArrived ) {
+				// Saved as well, as a composer that isn't on screen may only show after a reload.
+				saveComposerDraft( draftKey, { text: prompt, thread, attachments: [] } );
+				pendingComposerDraftSlot.set( { draftKey, text: prompt, thread } );
+			}
+		} );
+	};
+	const sendNotes = useEffectEvent( ( noteIds?: string[] ) => {
+		const notes = getSiteAnnotations( siteId ).notes.filter(
+			( note ) =>
+				( ! noteIds || noteIds.includes( note.id ) ) && note.comment.trim() && ! note.images.length
+		);
+		if ( ! notes.length ) return;
+		const text = notes
+			.map( ( note ) =>
+				[ note.comment.trim(), describeTarget( note ), getPageUrl( note, site ) ]
+					.filter( Boolean )
+					.join( '\n' )
+			)
+			.join( '\n\n' );
+		// Notes can be added again once this one is in the conversation, while bots still answer it.
+		return new Promise< void >( ( resolve ) => {
+			void onSend( text, undefined, () => {
+				removeAnnotations(
+					siteId,
+					notes.map( ( note ) => note.id )
+				);
+				resolve();
+			} ).finally( resolve );
+		} );
+	} );
+	const canSendNotes = !! ( hideHeader && site && data );
+	useEffect( () => {
+		if ( ! canSendNotes ) return;
+		return subscribeAnnotationSend(
+			siteId,
+			( { noteIds } ) => sendNotes( noteIds ),
+			conversationId
+		);
+	}, [ canSendNotes, siteId, conversationId ] );
+	const unreadable =
+		isError ||
+		siteExists === false ||
+		( ! site && live.isError ) ||
+		( !! site && ! site.agents?.length && ! site.hasChannels );
+	const error = unreadable ? (
 		<div className={ sessionStyles.loadError } role="alert">
 			<span>
-				{ data
+				{ query.error instanceof NoAccessError
+					? __( 'You don’t have access to this conversation.' )
+					: data
 					? __( 'New messages could not load from the site.' )
+					: isChannel
+					? __( 'This channel could not load from the site.' )
+					: isThread
+					? __( 'This thread could not load from the site.' )
 					: __( 'This conversation could not load from the site.' ) }
 			</span>
-			<Button loading={ isFetching } onClick={ () => void refetch() }>
-				{ __( 'Retry' ) }
-			</Button>
+			{ isError ? (
+				<Button loading={ isFetching } onClick={ () => void refetch() }>
+					{ __( 'Retry' ) }
+				</Button>
+			) : null }
 		</div>
 	) : null;
+
+	const breadcrumb = site && ( channel || isThread ) && (
+		<div className={ styles.breadcrumb }>
+			<ChevronRightIcon aria-hidden="true" />
+			{ ! channel ? null : isChannel ? (
+				<span aria-current="page">{ channelName }</span>
+			) : channel.mainConversationId ? (
+				<Link
+					to="/sites/$siteId/conversations/$conversationId"
+					params={ { siteId, conversationId: channel.mainConversationId } }
+				>
+					{ channelName }
+				</Link>
+			) : (
+				<ToolbarButton
+					loading={ openingChannel }
+					onClick={ async () => {
+						setOpeningChannel( true );
+						const { href } = router.state.location;
+						try {
+							const id = await openChannel( site, channel );
+							if ( router.state.location.href !== href ) return;
+							await navigate( {
+								to: '/sites/$siteId/conversations/$conversationId',
+								params: { siteId, conversationId: id },
+							} );
+						} catch ( error ) {
+							toast.error( __( 'Couldn’t open the channel' ), {
+								description: errorMessage( error ),
+							} );
+						} finally {
+							setOpeningChannel( false );
+						}
+					} }
+				>
+					<span>{ channelName }</span>
+				</ToolbarButton>
+			) }
+			{ isThread && (
+				<>
+					{ channel && <ChevronRightIcon aria-hidden="true" /> }
+					<span aria-current="page">{ threadName }</span>
+				</>
+			) }
+		</div>
+	);
+	const linkedName = linkedSite?.liveRemote
+		? getRemoteSiteName( linkedSite.liveRemote.site )
+		: linkedSite
+		? getSiteDisplayName( linkedSite.name )
+		: channel?.siteUrl ?? undefined;
+	const headerEnd = (
+		<div className={ styles.headerEnd } data-conversation-actions>
+			{ showLinkedSite && (
+				<ToolbarButton
+					aria-label={ linkedName }
+					title={ linkedName }
+					onClick={ () =>
+						linkedSite ? openSite( linkedSite ) : void connector.openExternalUrl( linkedUrl )
+					}
+				>
+					<GlobeIcon data-icon="inline-start" aria-hidden="true" />
+					<span>{ linkedName }</span>
+				</ToolbarButton>
+			) }
+			{ site && channel && isChannel && (
+				<>
+					<ToolbarButton
+						ref={ threadsButton }
+						aria-label={ __( 'Threads' ) }
+						title={ __( 'Threads' ) }
+						onClick={ () => setBrowsing( conversationId ) }
+					>
+						<MessageSquareTextIcon data-icon="inline-start" aria-hidden="true" />
+						<span>{ __( 'Threads' ) }</span>
+					</ToolbarButton>
+					<ChannelActions
+						key={ `${ site.id }/${ channel.id }` }
+						site={ site }
+						channel={ channel }
+					/>
+					{ browsing === conversationId && (
+						<ChannelThreads
+							site={ site }
+							channelId={ channel.id }
+							findAuthor={ findAuthor }
+							returnFocus={ threadsButton }
+							onClose={ () => setBrowsing( undefined ) }
+						/>
+					) }
+				</>
+			) }
+			{ site && ! isChannel && data && threadChannelId && (
+				<ThreadActions
+					key={ conversationId }
+					site={ site }
+					channelId={ threadChannelId }
+					standalone={ ! channel }
+					viewer={ data.viewer }
+					thread={ {
+						id: conversationId,
+						title: threadName,
+						updatedAt: data.updatedAt ?? joinedThread?.updatedAt,
+					} }
+					joined={ !! joinedThread }
+				/>
+			) }
+			{ data && site ? (
+				<MembersButton>
+					{ ( close ) => (
+						<SiteMembersDialog
+							site={ site }
+							conversationId={ conversationId }
+							channelId={ mainChannelId }
+							threadOf={ mainChannelId ? undefined : data.channelId }
+							viewer={ data.viewer }
+							agentId={ data.agentId }
+							showBotAccess={ !! multiplayer }
+							onClose={ close }
+						/>
+					) }
+				</MembersButton>
+			) : null }
+		</div>
+	);
 
 	return (
 		<SessionFrame
 			header={
-				<SessionHeader
-					start={ headerStart }
-					site={ site }
-					live
-					end={
-						data && site ? (
-							<SiteMembersButton site={ site } conversationId={ conversationId } />
-						) : null
-					}
-				/>
+				hideHeader ? undefined : (
+					<SessionHeader
+						start={ headerStart }
+						site={ site }
+						live
+						context={ breadcrumb }
+						end={ headerEnd }
+					/>
+				)
 			}
 			scrollRef={ setScrollNode }
 			composer={
 				data ? (
 					<div className={ clsx( sessionStyles.column, sessionStyles.composerColumn ) }>
 						<Composer
+							ref={ composer }
 							textOnly
-							ariaLabel={ __( 'Message this conversation' ) }
+							ariaLabel={
+								data.isMain
+									? __( 'Message this channel' )
+									: data.channelId
+									? __( 'Message this thread' )
+									: __( 'Message this conversation' )
+							}
 							draftKey={ draftKey }
 							// The site picks the model, and which of its agents answer.
-							siteAgent={ { agentId: data.agentId } }
+							siteAgent={ data.agentId ? { agentId: data.agentId } : undefined }
 							model={ getDefaultAiModel( DEFAULT_PROVIDER_ID ) }
 							bots={ agents }
 							people={ people }
 							environment="live"
 							busy={ false }
 							placeholder={ __( 'Message everyone, or @ someone' ) }
-							onSend={ onSend }
+							onSend={ async ( prompt, options ) => {
+								const sent = onSend( prompt, options?.thread );
+								// The composer is free for the next message while the agents answer this one.
+								if ( options?.thread ) await sent;
+							} }
 							onInterrupt={ async () => undefined }
 						/>
 					</div>
 				) : undefined
 			}
 		>
+			{ hideHeader && headerBreadcrumbTarget && createPortal( breadcrumb, headerBreadcrumbTarget ) }
+			{ hideHeader && headerEndTarget && createPortal( headerEnd, headerEndTarget ) }
 			{ data ? (
 				<div
 					data-chat-transcript
 					className={ clsx( sessionStyles.column, sessionStyles.conversationSpacing ) }
 				>
 					<div className={ conversationStyles.root }>
-						{ groupMessages( data.messages ).map( ( [ first, ...rest ] ) => (
-							<div
-								key={ first.id }
-								className={ conversationStyles.speakerGroup }
-								data-speaker={ first.role }
-							>
-								{ first.role === 'user' && first.author ? (
-									<span className={ styles.author }>{ first.author }</span>
-								) : null }
-								{ [ first, ...rest ].map( ( { id, role, text } ) =>
-									role === 'user' ? (
-										<UserTurn key={ id } entryId={ id } showActions text={ text } />
+						{ origin && (
+							<>
+								<div className={ styles.threadOrigin }>
+									<span className={ styles.name }>
+										<MemberName
+											member={ {
+												type: origin.message.role === 'user' ? 'person' : 'bot',
+												name: messageName( origin.message ),
+												avatar: findAuthor(
+													origin.message.role === 'user' ? 'person' : 'bot',
+													origin.message.role === 'user'
+														? origin.message.authorId
+														: origin.message.agent
+												)?.avatar,
+											} }
+										/>
+									</span>
+									{ origin.message.role === 'user' ? (
+										<UserTurn
+											showActions
+											authorName={ messageName( origin.message ) }
+											peer
+											text={ origin.message.text }
+										/>
 									) : (
 										<AssistantText
-											key={ id }
-											entryId={ id }
-											text={ text }
-											messageText={ text }
-											copyText={ text }
-											agentName={ id === first.id ? agentName( first.agent ) : undefined }
+											authorName={ messageName( origin.message ) }
+											text={ origin.message.text }
+											messageText={ origin.message.text }
+											copyText={ origin.message.text }
 										/>
-									)
-								) }
-							</div>
-						) ) }
+									) }
+									{ channel && (
+										<Link
+											to="/sites/$siteId/conversations/$conversationId"
+											params={ { siteId, conversationId: origin.conversationId } }
+											hash={ `message-${ origin.message.id }` }
+											hashScrollIntoView={ false }
+										>
+											{ sprintf(
+												/* translators: %s: channel name. */ __( 'From #%s' ),
+												channelName
+											) }
+										</Link>
+									) }
+								</div>
+								<div className={ styles.replyDivider }>
+									{ replyCountLabel( origin.replyCount ) }
+								</div>
+							</>
+						) }
+						{ site && (
+							<EarlierMessages
+								key={ `${ siteId }/${ conversationId }` }
+								site={ site }
+								conversationId={ conversationId }
+								earlier={ data.earlier }
+								firstId={ shown[ 0 ]?.id }
+								scrollNode={ scrollNode }
+								reveal={ targetLoaded ? undefined : messageId }
+							/>
+						) }
+						{ groupMessages( shown, identifyPeople ).map( ( [ first, ...rest ] ) => {
+							const person = first.role === 'user';
+							const own = !! first.authorId && data.viewer === `user:${ first.authorId }`;
+							const peer = person && identifyPeople && ! own;
+							const bot = ! person && sharedTranscript;
+							const member = membersByKey.get(
+								person ? `user:${ first.authorId }` : `agent:${ first.agent }`
+							);
+							const agent = person ? undefined : findAgent( first.agent );
+							const name = messageName( first );
+							return (
+								<div
+									key={ first.id }
+									className={ conversationStyles.speakerGroup }
+									data-speaker={ first.role }
+								>
+									{ peer || bot ? (
+										<span className={ clsx( styles.name, styles.speakerName ) }>
+											<MemberName
+												member={ {
+													type: peer ? 'person' : 'bot',
+													name,
+													avatar: member?.avatar || agent?.icon,
+												} }
+											/>
+										</span>
+									) : person && ! identifyPeople && first.author ? (
+										<span className={ styles.author }>{ first.author }</span>
+									) : null }
+									{ [ first, ...rest ].map( ( { id, role, text, thread } ) => {
+										const threadAction =
+											multiplayer && isChannel
+												? {
+														open: !! thread,
+														run: () => openMessageThread( { id, name, text }, thread ),
+												  }
+												: undefined;
+										return (
+											<Fragment key={ id }>
+												{ role === 'user' ? (
+													<UserTurn
+														entryId={ id }
+														showActions
+														authorName={ sharedTranscript ? name : undefined }
+														peer={ peer }
+														text={ text }
+														threadAction={ threadAction }
+													/>
+												) : (
+													<AssistantText
+														entryId={ id }
+														text={ text }
+														messageText={ text }
+														copyText={ text }
+														threadAction={ threadAction }
+														authorName={ sharedTranscript ? name : undefined }
+														agentName={
+															! bot && id === first.id ? agent?.name || first.agent : undefined
+														}
+													/>
+												) }
+												{ multiplayer && thread && (
+													<ThreadLink
+														siteId={ siteId }
+														thread={ thread }
+														leading={ peer || bot }
+														findAuthor={ findAuthor }
+													/>
+												) }
+											</Fragment>
+										);
+									} ) }
+								</div>
+							);
+						} ) }
+						{ site &&
+							approvals?.map( ( approval ) => (
+								<ApprovalCard key={ approval.id } site={ site } approval={ approval } />
+							) ) }
 						{ sending
 							.filter( ( message ) => ! message.arrived )
 							.map( ( { id, text } ) => (
 								<div key={ id } className={ conversationStyles.speakerGroup } data-speaker="user">
-									<UserTurn entryId={ id } showActions={ false } text={ text } />
+									<UserTurn
+										entryId={ id }
+										showActions={ false }
+										text={ text }
+										authorName={ sharedTranscript ? __( 'You' ) : undefined }
+									/>
 								</div>
 							) ) }
-						{ sending.length ? <StartingActivity label={ __( 'Working' ) } /> : null }
+						{ activity && <StartingActivity label={ activity } /> }
 					</div>
 				</div>
-			) : null }
+			) : unreadable ? null : (
+				<div className={ clsx( sessionStyles.column, sessionStyles.conversationSpacing ) }>
+					<StartingActivity label={ __( 'Loading' ) } />
+				</div>
+			) }
 			{ error }
 		</SessionFrame>
 	);

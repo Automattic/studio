@@ -18,6 +18,6 @@ export function formatActiveSite(
 	const design = designPath ? `, design system: ${ designPath }` : '';
 	const email = emailPath ? `, email it sends: ${ emailPath } (one .eml file per message)` : '';
 	return `"${ site.name }" at ${ site.path }${
-		site.running ? ' (running)' : ' (stopped)'
+		site.running ? ` (running${ site.url ? ` at ${ site.url }` : '' })` : ' (stopped)'
 	}${ design }${ email }`;
 }

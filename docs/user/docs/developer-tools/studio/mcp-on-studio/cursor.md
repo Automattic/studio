@@ -9,7 +9,7 @@ The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named 
 ## Before you start
 
 - Cursor, installed.
-- Node.js 22 or later on your `PATH`. The terminal steps also need Git.
+- Node.js 22.15 or later on your `PATH`. The terminal steps also need Git.
 
 ## Install the plugin from Cursor’s marketplace
 

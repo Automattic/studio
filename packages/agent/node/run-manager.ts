@@ -79,6 +79,8 @@ interface StartAgentRunOptions {
 	images?: StudioChatImage[];
 	files?: StudioChatFileAttachment[];
 	visualAnnotations?: StudioVisualAnnotationSummary[];
+	// Runs this automation, which has its own message, if it's due.
+	automation?: string;
 }
 
 export interface AgentRunManager {
@@ -167,6 +169,7 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			visualAnnotations,
 			turnId,
 			reply,
+			automation,
 		} = options;
 
 		if ( runsBySessionId.has( sessionId ) ) {
@@ -192,7 +195,9 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 				  } )
 				: undefined;
 		const args = [ 'code', 'sessions', 'resume', sessionId ];
-		if ( inputPayload ) {
+		if ( automation ) {
+			args.push( '--automation', automation );
+		} else if ( inputPayload ) {
 			args.push( '--input-payload', inputPayload.path );
 		} else {
 			args.push( prompt );

@@ -249,7 +249,15 @@ export function createInMemoryConnector(
 	let agentInstructionsEnabled = true;
 
 	// Studio Cloud's own: a test that needs them passes them in.
-	const methods: Omit< Methods, 'exportAccountData' | 'deleteAccountData' > = {
+	const methods: Omit<
+		Methods,
+		| 'exportAccountData'
+		| 'deleteAccountData'
+		| 'getOrganizationChatMembers'
+		| 'notifySiteMentions'
+		| 'getOrganizationChannels'
+		| 'changeOrganizationChannel'
+	> = {
 		init: async () => {},
 		getAuthUser: async () => state.user,
 		authenticate: async () => {
@@ -339,6 +347,7 @@ export function createInMemoryConnector(
 		captureSitePreview: async () => null,
 		getSiteDesign: async () => null,
 		getSiteAgents: async () => [],
+		getSiteAbilities: async () => [],
 		fixSiteDesignDrift: async () => null,
 		exportFullSite: async () => null,
 		exportDatabase: async () => null,
@@ -441,10 +450,21 @@ export function createInMemoryConnector(
 			session.summary = { ...session.summary, ...patch };
 			return session.summary;
 		},
-		createSession: async ( siteId, remoteSite ) => {
+		createSession: async ( siteId, remoteSite, channelId, isChannelMain ) => {
+			if ( isChannelMain ) {
+				const existing = state.sessions.find(
+					( { summary } ) =>
+						summary.isChannelMain &&
+						summary.channelId === channelId &&
+						summary.ownerSiteId === ( remoteSite?.id ?? siteId )
+				);
+				if ( existing ) return existing.summary;
+			}
 			const site = state.sites.find( ( entry ) => entry.id === siteId );
 			const summary = makeSession( {
 				id: `session-${ nextId++ }`,
+				...( channelId && { channelId } ),
+				...( isChannelMain && { isChannelMain } ),
 				ownerSiteId: remoteSite?.id ?? site?.id,
 				ownerSitePath: site?.path,
 				ownerSiteName: remoteSite?.name ?? site?.name,
@@ -468,6 +488,7 @@ export function createInMemoryConnector(
 				...source.summary,
 				id: `session-${ nextId++ }`,
 				skipConfirmations: undefined,
+				isChannelMain: undefined,
 				title: undefined,
 			} );
 			const entries = source.entries.slice(
@@ -546,6 +567,7 @@ export function createInMemoryConnector(
 			if ( experimentalFeatureChange ) {
 				const { id, enabled } = experimentalFeatureChange;
 				preferences.experimentalFeatures = { ...preferences.experimentalFeatures, [ id ]: enabled };
+				if ( id === 'multiplayer' ) preferences.multiplayer = enabled;
 			}
 			if (
 				preferences.sidebarSections &&
@@ -708,6 +730,9 @@ export function createInMemoryConnector(
 		getOrganizationBots: async () => [],
 		saveOrganizationBot: async () => [],
 		deleteOrganizationBot: async () => [],
+		getOrganizationAutomations: async () => [],
+		changeOrganizationAutomation: async () => [],
+		moveOrganizationBot: async () => [],
 		getSiteAgentFiles: async () => [],
 		setSiteAgentFileEnabled: async () => {},
 		removeSiteAgentFile: async () => {},
@@ -728,6 +753,7 @@ export function createInMemoryConnector(
 		onNewChat: subscribe( 'onNewChat' ),
 		onOpenFolder: subscribe( 'onOpenFolder' ),
 		onOpenSite: subscribe( 'onOpenSite' ),
+		onOpenSiteConversation: subscribe( 'onOpenSiteConversation' ),
 		onPullSite: subscribe( 'onPullSite' ),
 		onAddSiteWithBlueprint: subscribe( 'onAddSiteWithBlueprint' ),
 		readyForDeeplinks: () => {},

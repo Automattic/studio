@@ -39,6 +39,7 @@ export function SidebarReorderableList< T >(
 		| 'onDragStart'
 		| 'reorderOnDrag'
 		| 'externalDrop'
+		| 'additionalKeyboardHandles'
 		| 'children'
 	>
 ) {

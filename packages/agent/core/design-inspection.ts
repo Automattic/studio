@@ -1,4 +1,5 @@
 import { pageBrowser, pageBrowserCheck, type PageSignIn } from '@studio/agent/core/pages';
+import { sidewaysScroll } from '@studio/agent/core/sideways-scroll';
 
 /**
  * Viewports mirror `take_screenshot` so the DOM the agent inspects matches the
@@ -63,6 +64,58 @@ const COMPUTED_PROPERTIES = [
 	'transition',
 	'cursor',
 ] as const;
+
+// The values that say nothing is set. Most of an element's styles have them, so
+// they are left out of the report.
+const UNSET_VALUES: Partial< Record< ( typeof COMPUTED_PROPERTIES )[ number ], string[] > > = {
+	position: [ 'static' ],
+	'max-width': [ 'none' ],
+	'min-height': [ '0px', 'auto' ],
+	'box-sizing': [ 'border-box' ],
+	'margin-top': [ '0px' ],
+	'margin-right': [ '0px' ],
+	'margin-bottom': [ '0px' ],
+	'margin-left': [ '0px' ],
+	'padding-top': [ '0px' ],
+	'padding-right': [ '0px' ],
+	'padding-bottom': [ '0px' ],
+	'padding-left': [ '0px' ],
+	'background-color': [ 'rgba(0, 0, 0, 0)' ],
+	'background-image': [ 'none' ],
+	'border-top-width': [ '0px' ],
+	'border-style': [ 'none' ],
+	'border-radius': [ '0px' ],
+	'box-shadow': [ 'none' ],
+	opacity: [ '1' ],
+	'letter-spacing': [ 'normal' ],
+	'text-align': [ 'start' ],
+	'text-decoration-line': [ 'none' ],
+	'flex-direction': [ 'row' ],
+	'flex-wrap': [ 'nowrap' ],
+	'justify-content': [ 'normal' ],
+	'align-items': [ 'normal' ],
+	gap: [ 'normal' ],
+	'column-gap': [ 'normal' ],
+	'row-gap': [ 'normal' ],
+	'grid-template-columns': [ 'none' ],
+	transform: [ 'none' ],
+	transition: [ 'all', 'all 0s ease 0s' ],
+	cursor: [ 'auto' ],
+};
+
+type ComputedStyle = Record< string, string >;
+
+/** The styles that are set. An element without a border still computes a color for one. */
+function setStyles( style: ComputedStyle ): ComputedStyle {
+	const unset: Partial< Record< string, string[] > > = UNSET_VALUES;
+	return Object.fromEntries(
+		Object.entries( style ).filter(
+			( [ property, value ] ) =>
+				! unset[ property ]?.includes( value ) &&
+				! ( property === 'border-color' && style[ 'border-style' ] === 'none' )
+		)
+	);
+}
 
 const MAX_MATCHES_PER_SELECTOR = 5;
 const HTML_PREVIEW_LENGTH = 400;
@@ -191,7 +244,7 @@ export async function inspectPage(
 		);
 
 		let hover:
-			| Array< { selector: string; computedStyle?: Record< string, string >; error?: string } >
+			| Array< { selector: string; computedStyle?: ComputedStyle; error?: string } >
 			| undefined;
 		if ( includeHover ) {
 			hover = [];
@@ -213,7 +266,10 @@ export async function inspectPage(
 						},
 						{ sel: selector, properties: COMPUTED_PROPERTIES as readonly string[] as string[] }
 					);
-					hover.push( { selector, computedStyle } );
+					hover.push( {
+						selector,
+						computedStyle: computedStyle && setStyles( computedStyle ),
+					} );
 					await page.mouse.move( 0, 0 );
 				} catch ( error ) {
 					hover.push( {
@@ -227,7 +283,18 @@ export async function inspectPage(
 		return {
 			viewportWidth: INSPECT_VIEWPORTS[ viewport ].width,
 			browserCheck,
-			selectors: report,
+			sidewaysScroll: await sidewaysScroll( page ),
+			selectors: report.map( ( entry ) =>
+				entry.matches
+					? {
+							...entry,
+							matches: entry.matches.map( ( match ) => ( {
+								...match,
+								computedStyle: setStyles( match.computedStyle ),
+							} ) ),
+					  }
+					: entry
+			),
 			hover,
 		};
 	} finally {

@@ -56,8 +56,10 @@ import {
 	type SiteBot,
 	type ToolPromptContribution,
 } from '@studio/agent/core/system-prompt';
+import { applyToolPolicy } from '@studio/agent/core/tool-policy';
 import { assertToolCallAllowed } from '@studio/agent/node/tool-safety';
 import { resolveConversationTools } from '@studio/agent/node/tools';
+import { createSiteBotTools } from '@studio/agent/node/tools/site-bot-tools';
 import {
 	findLastAssistant,
 	getAgentEndTurnResult,
@@ -194,7 +196,7 @@ export interface StudioAgentTurnConfig {
 	// How much the model thinks; without it, Studio's default.
 	thinking?: ThinkingLevel;
 	activeSite?: SiteInfo | null;
-	// The bot that answers, in place of Studio Code.
+	// The bot that answers in Multiplayer mode.
 	bot?: SiteBot;
 	// Where the user talks to Studio Code from (`@studio/agent/core/clients`).
 	client?: AgentClient;
@@ -465,20 +467,32 @@ async function createStudioAgentSession(
 ): Promise< AgentSession > {
 	const { model } = config.ai;
 	const visionEnabled = model.input.includes( 'image' );
-	const [ userInstructions, imageGenerationEnabled, designPath, userSkills, autoMode, siteFacts ] =
-		await Promise.all( [
-			readGlobalInstructions(),
-			config.host.imageGenerator?.().then( Boolean ) ?? false,
-			findActiveSiteDesign( config.activeSite ),
-			// A WordPress.com site has no folder of its own skills, only the global ones.
-			readSkillsForAgent(
-				config.activeSite && ! config.activeSite.remoteSite ? config.activeSite.path : undefined
-			),
-			readAgentAutoMode( config.session.getSessionId() ),
-			config.activeSite && ! config.activeSite.remoteSite
-				? readSiteFacts( config.activeSite.path )
-				: [],
-		] );
+	const localSite = config.activeSite?.remoteSite ? undefined : config.activeSite;
+	const [
+		userInstructions,
+		imageGenerationEnabled,
+		designPath,
+		userSkills,
+		autoMode,
+		siteFacts,
+		siteUrl,
+	] = await Promise.all( [
+		readGlobalInstructions(),
+		config.host.imageGenerator?.().then( Boolean ) ?? false,
+		findActiveSiteDesign( config.activeSite ),
+		// A WordPress.com site has no folder of its own skills, only the global ones.
+		config.bot?.skills && ! config.bot.skills.shared.length
+			? []
+			: readSkillsForAgent( localSite?.path ),
+		readAgentAutoMode( config.session.getSessionId() ),
+		localSite ? readSiteFacts( localSite.path ) : [],
+		localSite
+			? config.host.sites
+					.findByFolder( localSite.path )
+					.then( ( site ) => site?.url )
+					.catch( () => undefined )
+			: undefined,
+	] );
 
 	const tools = buildAgentTools(
 		config,
@@ -495,7 +509,11 @@ async function createStudioAgentSession(
 		bot: config.bot,
 	} );
 	const turnContext = buildTurnContext( {
-		activeSite: config.activeSite,
+		sharedSkills: config.bot?.skills && [
+			...config.bot.skills.shared,
+			...config.bot.skills.own.map( ( { name } ) => name ),
+		],
+		activeSite: localSite ? { ...localSite, url: siteUrl } : config.activeSite,
 		liveSite: live && { path: live.path, drafts: live.drafts },
 		designPath,
 		emailPath:
@@ -800,6 +818,7 @@ function buildAgentTools(
 	const siteId = config.activeSite?.remoteSite ?? config.activeSite?.id;
 	const conversationTools = resolveConversationTools( host, {
 		chatScope: siteId ? { siteId, sessionId: config.session.getSessionId() } : undefined,
+		bot: config.bot,
 		imageGeneration: imageGenerationEnabled,
 		visionEnabled,
 		onAskUser: config.onAskUser,
@@ -811,7 +830,8 @@ function buildAgentTools(
 		userSkills,
 		liveSite: live,
 	} ) as unknown as AgentToolAny[];
-	return [
+	const siteTools = config.bot ? createSiteBotTools( config.bot ) : [];
+	const studioTools: AgentToolAny[] = [
 		...conversationTools,
 		...piTools.map( ( tool ) =>
 			tool.name === 'Write' || tool.name === 'Edit'
@@ -822,4 +842,13 @@ function buildAgentTools(
 				: tool
 		),
 	];
+	// A policy the site wrote means the site's tool when both have one of that name.
+	const tools = [
+		...studioTools.filter( ( { name } ) => ! siteTools.some( ( tool ) => tool.name === name ) ),
+		...siteTools,
+	];
+	return ( config.bot?.toolPolicies ?? [] ).reduce< AgentToolAny[] >(
+		( left, policy ) => applyToolPolicy( left, policy, !! config.bot?.skills ),
+		tools
+	);
 }

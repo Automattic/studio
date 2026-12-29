@@ -1,0 +1,250 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { expect, it } from 'vitest';
+import { setComposerText } from '@/test/composer-input';
+import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fake-connector';
+import { renderApp } from '@/test/render';
+import { assistantTextEntry, promptEntry, turnClosedEntry } from '@/test/session-entries';
+
+it.each( [ true, false ] )(
+	'groups local, siteless and orphaned chats only with Multiplayer on (%s)',
+	async ( multiplayer ) => {
+		const connector = createFakeConnector( {
+			user: TEST_USER,
+			sites: [ makeSite( { id: 'one', name: 'Local site' } ) ],
+			preferences: { multiplayer },
+			sessions: [
+				[ 'local', 'one' ],
+				[ 'main', 'one' ],
+				[ 'siteless', undefined ],
+				[ 'orphaned', 'gone' ],
+			].map( ( [ id, ownerSiteId ] ) => ( {
+				summary: makeSession( { id, ownerSiteId, title: id, isChannelMain: id === 'main' } ),
+				entries: [],
+			} ) ),
+		} );
+		const view = renderApp( { connector, path: '/sessions/local' } );
+		const sidebar = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
+		if ( ! multiplayer ) {
+			expect( await screen.findByRole( 'group', { name: 'Recent' } ) ).toBeVisible();
+			expect(
+				sidebar.getByRole( 'button', { name: 'New chat for Local site' } )
+			).toBeInTheDocument();
+			expect( sidebar.getByRole( 'button', { name: 'Main' } ) ).toBeVisible();
+			expect( screen.queryByRole( 'button', { name: 'General' } ) ).not.toBeInTheDocument();
+			return;
+		}
+		const local = within( await sidebar.findByRole( 'group', { name: 'General threads' } ) );
+		expect( local.getByRole( 'button', { name: 'Local', current: 'page' } ) ).toBeVisible();
+		expect( screen.queryByRole( 'group', { name: 'Recent' } ) ).not.toBeInTheDocument();
+		expect( sidebar.queryByRole( 'button', { name: /New chat/ } ) ).not.toBeInTheDocument();
+		const organization = within( screen.getByRole( 'group', { name: 'Channels' } ) );
+		await view.user.click( organization.getByRole( 'button', { name: 'Threads for General' } ) );
+		for ( const name of [ 'Siteless', 'Orphaned' ] ) {
+			expect( organization.getByRole( 'button', { name } ) ).toBeVisible();
+		}
+		await view.user.click( organization.getByRole( 'button', { name: 'Orphaned' } ) );
+		expect(
+			await screen.findByRole( 'button', { name: 'Orphaned', current: 'page' } )
+		).toBeVisible();
+	}
+);
+
+it.each( [ { channelId: '2' }, { ownerSiteId: 'one' }, {} ] )(
+	'starts a thread in the open channel (%j)',
+	async ( placement ) => {
+		const connector = createFakeConnector(
+			{
+				user: TEST_USER,
+				sites: [ makeSite( { id: 'one' } ) ],
+				preferences: { multiplayer: true },
+				sessions: [
+					{
+						summary: makeSession( { id: 'open', isChannelMain: true, ...placement } ),
+						entries: [],
+					},
+				],
+			},
+			{ getOrganizationChannels: async () => [ { id: '2', name: 'Planning' } ] }
+		);
+		const view = renderApp( { connector, path: '/sessions/open' } );
+		await screen.findByRole( 'combobox' );
+		act( () => connector.emit( 'onNewChat' ) );
+		await waitFor( () =>
+			expect( view.history.location.pathname ).toMatch( /^\/sessions\/session-/ )
+		);
+		const thread = ( await connector.getSessions() ).find( ( chat ) => chat.id !== 'open' )!;
+		expect( thread.channelId ).toBe( 'channelId' in placement ? placement.channelId : undefined );
+		expect( thread.ownerSiteId ).toBe(
+			'ownerSiteId' in placement ? placement.ownerSiteId : undefined
+		);
+		expect( thread.isChannelMain ).toBeFalsy();
+	}
+);
+
+it( 'adds the first channel, reopens its main chat after reload, and lists only sent threads', async () => {
+	const channels: { id: string; name: string }[] = [];
+	const connector = createFakeConnector(
+		{
+			user: TEST_USER,
+			sites: [ makeSite( { id: 'one' } ) ],
+			preferences: { multiplayer: true },
+		},
+		{
+			getOrganizationChannels: async () => channels.slice(),
+			changeOrganizationChannel: async ( change ) => {
+				if ( change.action !== 'create' ) throw new Error( 'Expected a new channel' );
+				const created = { id: '2', name: change.name };
+				channels.push( created );
+				return { channels: channels.slice(), created };
+			},
+		}
+	);
+	// Stand in for the agent saving the transcript and publishing its exit event.
+	connector.continueSession.mockImplementation( async ( id, text ) => {
+		const session = connector.state.sessions.find( ( item ) => item.summary.id === id )!;
+		session.entries.push( promptEntry( text ) );
+		session.summary = { ...session.summary, firstPrompt: session.summary.firstPrompt ?? text };
+		return { runId: `${ id }-run` };
+	} );
+	const send = async ( text: string, id: string ) => {
+		setComposerText( await screen.findByRole( 'combobox' ), text );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		await waitFor( () =>
+			expect( connector.continueSession ).toHaveBeenCalledWith( id, text, expect.anything() )
+		);
+		await act( async () =>
+			connector.emit( 'onAgentEvent', {
+				sessionId: id,
+				runId: `${ id }-run`,
+				event: {
+					type: 'run.exited',
+					timestamp: new Date().toISOString(),
+					status: 'success',
+					code: 0,
+				},
+			} )
+		);
+	};
+	const view = renderApp( { connector, path: '/workspace/sites' } );
+	await screen.findByRole( 'group', { name: 'Sites' } );
+	expect(
+		within( await screen.findByRole( 'group', { name: 'Channels' } ) ).getByRole( 'button', {
+			name: 'General',
+		} )
+	).toBeVisible();
+	await view.user.click( await screen.findByRole( 'button', { name: /^Organization:/ } ) );
+	await view.user.click( await screen.findByRole( 'menuitem', { name: 'New channel' } ) );
+	const dialog = within( await screen.findByRole( 'dialog', { name: 'New channel' } ) );
+	await view.user.type( dialog.getByRole( 'textbox', { name: 'Channel name' } ), ' Planning ' );
+	await view.user.click( dialog.getByRole( 'button', { name: 'Create channel' } ) );
+	await waitFor( () => expect( view.history.location.pathname ).toMatch( /^\/sessions\// ) );
+	const path = view.history.location.pathname;
+	const [ main ] = await connector.getSessions();
+	expect( main ).toMatchObject( { channelId: '2', isChannelMain: true } );
+	const group = await screen.findByRole( 'group', { name: 'Channels' } );
+	expect( within( group ).getByRole( 'button', { name: 'Add channel' } ) ).toBeVisible();
+	expect(
+		group.compareDocumentPosition( screen.getByRole( 'group', { name: 'Sites' } ) ) &
+			Node.DOCUMENT_POSITION_FOLLOWING
+	).toBeTruthy();
+	expect( await screen.findByRole( 'combobox' ) ).toBeVisible();
+	expect( screen.queryByRole( 'button', { name: 'Site menu' } ) ).not.toBeInTheDocument();
+	await send( 'Plan the launch', main.id );
+	await view.user.click( within( group ).getByRole( 'button', { name: 'Planning' } ) );
+	expect( view.history.location.pathname ).toBe( path );
+	expect( await screen.findByText( 'Plan the launch' ) ).toBeVisible();
+	expect( screen.queryByRole( 'group', { name: 'Planning threads' } ) ).not.toBeInTheDocument();
+	view.unmount();
+
+	const reloaded = renderApp( { connector, path: '/workspace/sites' } );
+	const channel = await screen.findByRole( 'button', { name: 'Planning' } );
+	await reloaded.user.click( channel );
+	await waitFor( () => expect( reloaded.history.location.pathname ).toBe( path ) );
+	expect( await screen.findByText( 'Plan the launch' ) ).toBeVisible();
+	expect( await connector.getSessions() ).toHaveLength( 1 );
+	await reloaded.user.click(
+		screen.getByRole( 'button', { name: 'Channel actions for Planning' } )
+	);
+	await reloaded.user.click( await screen.findByRole( 'menuitem', { name: 'New thread' } ) );
+	await waitFor( () => expect( reloaded.history.location.pathname ).not.toBe( path ) );
+	const threadPath = reloaded.history.location.pathname;
+	const thread = ( await connector.getSessions() ).find( ( session ) => session.id !== main.id )!;
+	expect( thread ).toMatchObject( { channelId: '2' } );
+	expect( screen.queryByText( 'Plan the launch' ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'group', { name: 'Planning threads' } ) ).not.toBeInTheDocument();
+	await send( 'Draft the announcement', thread.id );
+	const threads = await screen.findByRole( 'group', { name: 'Planning threads' } );
+	expect( within( threads ).getByText( 'Draft the announcement' ) ).toBeVisible();
+	expect( within( threads ).queryByText( 'Plan the launch' ) ).not.toBeInTheDocument();
+	await reloaded.user.click( screen.getByRole( 'button', { name: 'Planning' } ) );
+	await waitFor( () => expect( reloaded.history.location.pathname ).toBe( path ) );
+	expect( await screen.findByText( 'Plan the launch' ) ).toBeVisible();
+	reloaded.unmount();
+
+	renderApp( { connector, path: threadPath } );
+	const reloadedThreads = await screen.findByRole( 'group', { name: 'Planning threads' } );
+	expect(
+		within( reloadedThreads ).getByRole( 'button', { name: 'Draft the announcement' } )
+	).toHaveAttribute( 'aria-current', 'page' );
+} );
+
+it( 'opens a channel’s chat at once, and deletes it while another channel is busy', async () => {
+	let channels = [
+		{ id: '2', name: 'Planning' },
+		{ id: '3', name: 'Launch' },
+	];
+	let failed = false;
+	const main = ( id: string, channelId: string ) => ( {
+		summary: makeSession( { id, channelId, isChannelMain: true, firstPrompt: 'Our plan' } ),
+		entries: [
+			promptEntry( 'Our plan' ),
+			assistantTextEntry( 'Noted.' ),
+			turnClosedEntry( 'success' ),
+		],
+	} );
+	const connector = createFakeConnector(
+		{
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			sessions: [ main( 'planning', '2' ), main( 'launch', '3' ) ],
+		},
+		{
+			getOrganizationChannels: async () => channels,
+			changeOrganizationChannel: async ( change ) => {
+				if ( change.action !== 'delete' ) throw new Error( 'Expected a deletion' );
+				if ( ! failed ) {
+					failed = true;
+					throw new Error( 'Try again.' );
+				}
+				channels = channels.filter( ( { id } ) => id !== change.id );
+				return { channels };
+			},
+		}
+	);
+	const { user, history } = renderApp( { connector, path: '/sessions/launch' } );
+	await user.click( await screen.findByRole( 'button', { name: 'Planning' } ) );
+	await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/planning' ) );
+	expect( connector.createSession ).not.toHaveBeenCalled();
+	await screen.findByText( 'Noted.' );
+	// Branch is in there, and without it the other two actions need no menu.
+	await user.click( screen.getByRole( 'button', { name: 'Message actions' } ) );
+	expect( await screen.findByRole( 'menuitem', { name: 'Branch in new chat' } ) ).toBeVisible();
+	await user.keyboard( '{Escape}' );
+	act( () =>
+		connector.emit( 'onAgentEvent', {
+			sessionId: 'launch',
+			runId: 'launch-run',
+			event: { type: 'run.started', timestamp: new Date().toISOString() },
+		} )
+	);
+
+	await user.click( screen.getByRole( 'button', { name: 'Channel actions for Planning' } ) );
+	await user.click( await screen.findByRole( 'menuitem', { name: 'Delete channel' } ) );
+	const dialog = within( await screen.findByRole( 'alertdialog' ) );
+	await user.click( dialog.getByRole( 'button', { name: 'Delete' } ) );
+	expect( await dialog.findByText( 'Try again.' ) ).toBeVisible();
+	await user.click( dialog.getByRole( 'button', { name: 'Delete' } ) );
+	await waitFor( () => expect( screen.queryByRole( 'alertdialog' ) ).not.toBeInTheDocument() );
+	expect( await screen.findByText( 'This channel was deleted' ) ).toBeInTheDocument();
+	expect( screen.queryByRole( 'button', { name: 'Message actions' } ) ).not.toBeInTheDocument();
+} );

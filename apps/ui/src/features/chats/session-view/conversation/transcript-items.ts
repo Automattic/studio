@@ -51,6 +51,8 @@ type RenderItem =
 	| { kind: 'branch-origin'; key: string; sessionId: string; entryId: string }
 	| {
 			kind: 'user-text';
+			// The automation that sent it.
+			automation?: string;
 			timestamp: number | null;
 			entryId?: string;
 			reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
@@ -160,15 +162,14 @@ export function getAnsweringBot( entries: SessionEntry[] ): Bot | undefined {
 		.at( -1 )?.data?.bot;
 }
 
-/** The first message of each of Studio's replies, in a chat where a bot replied too. */
-export function getStudioReplyKeys( items: TranscriptItem[] ): string[] {
+export function getStudioReplyKeys( items: TranscriptItem[], showStudioAvatar: boolean ): string[] {
 	const replies = items.flatMap( ( item ) => {
 		const reply = ( item.kind === 'activity' ? item.items : [ item ] ).find(
 			( { kind } ) => kind === 'assistant-text'
 		);
 		return reply?.kind === 'assistant-text' ? [ reply ] : [];
 	} );
-	return replies.some( ( { agent } ) => agent )
+	return showStudioAvatar || replies.some( ( { agent } ) => agent )
 		? replies.filter( ( { agent } ) => ! agent ).map( ( { key } ) => key )
 		: [];
 }
@@ -410,6 +411,7 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 			}
 			items.push( {
 				kind: 'user-text',
+				automation: data.automation?.name,
 				timestamp,
 				entryId: data.inputId ?? entry.id,
 				reply: data.reply,

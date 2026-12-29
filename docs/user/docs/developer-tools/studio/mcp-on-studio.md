@@ -22,7 +22,7 @@ Each agent has its own setup page, with install steps, a check that it’s conne
 ## Before you start
 
 - An agent app, such as Claude Code, Codex in the ChatGPT app, Cursor, Grok Build, or Google Antigravity, installed on the same computer as WordPress Studio.
-- Node.js 22 or later on your `PATH` for Cursor’s marketplace and for terminal installations of the Claude Code, Cursor, Grok Build, or Google Antigravity plugin.
+- Node.js 22.15 or later on your `PATH` for Cursor’s marketplace and for terminal installations of the Claude Code, Cursor, Grok Build, or Google Antigravity plugin.
 
 ## Install the WordPress Studio plugin
 

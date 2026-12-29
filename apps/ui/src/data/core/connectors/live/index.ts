@@ -13,8 +13,8 @@ import {
 	keepSiteInSidebar,
 	listSidebarSites,
 	listConversationAgents,
-	isSiteMemberAction,
-	runConversationMemberAction,
+	isSiteConversationAction,
+	runConversationAction,
 	sendSiteConversationMessage,
 	listSiteConversations,
 	onSignInChanged,
@@ -252,6 +252,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		captureSitePreview: async () => null,
 		getSiteDesign: async () => null,
 		getSiteAgents: async () => [],
+		getSiteAbilities: async () => [],
 		fixSiteDesignDrift: async () => null,
 		exportFullSite: local( 'exportFullSite' ),
 		exportDatabase: local( 'exportDatabase' ),
@@ -328,12 +329,8 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		removeRemoteSite: ( _provider, id ) => keepInSidebar( Number( id ), false ),
 		resolveRemoteSite: local( 'resolveRemoteSite' ),
 		runSitesAction: async ( _provider, action, input = {} ) =>
-			isSiteMemberAction( action )
-				? runConversationMemberAction(
-						{ token: token(), blogId: Number( input.site ) },
-						action,
-						input
-				  )
+			isSiteConversationAction( action )
+				? runConversationAction( { token: token(), blogId: Number( input.site ) }, action, input )
 				: local( 'runSitesAction' )(),
 		disconnectRemoteSite: local( 'disconnectRemoteSite' ),
 		getSiteCreationVisibility: async () => null,
@@ -492,6 +489,9 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		getOrganizationBots: async () => [],
 		saveOrganizationBot: async () => [],
 		deleteOrganizationBot: async () => [],
+		getOrganizationAutomations: async () => [],
+		changeOrganizationAutomation: async () => [],
+		moveOrganizationBot: async () => [],
 		getSiteAgentFiles: async () => [],
 		setSiteAgentFileEnabled: local( 'setSiteAgentFileEnabled' ),
 		removeSiteAgentFile: local( 'removeSiteAgentFile' ),

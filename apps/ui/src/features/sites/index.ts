@@ -38,6 +38,7 @@ export {
 export {
 	SiteSectionContext,
 	SiteSectionSubmenu,
+	useSiteSectionMenu,
 	SectionDialog,
 	saveNewSiteSection,
 	type SectionEditor,

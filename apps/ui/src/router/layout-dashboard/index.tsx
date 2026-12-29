@@ -1,9 +1,23 @@
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import { useMediaQuery } from '@studio/ds/hooks';
 import { useQueryClient } from '@tanstack/react-query';
-import { createRoute, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
+import {
+	createRoute,
+	Outlet,
+	useMatches,
+	useNavigate,
+	useRouterState,
+} from '@tanstack/react-router';
 import { __, isRTL } from '@wordpress/i18n';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+	createContext,
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+	type ReactNode,
+} from 'react';
 import { useConnector } from '@/data/core';
 import { useSyncActivityEvents } from '@/data/queries/use-sync-site';
 import {
@@ -31,8 +45,18 @@ import {
 	WorkspaceLayoutTracksContext,
 } from '@/data/use-workspace-layout-tracks';
 import { AccountPromptDialog } from '@/features/account';
-import { getSiteAnnotations, requestAnnotationSend, setAnnotating } from '@/features/annotations';
-import { pendingPreviewChat, SiteWorkspace, SessionHeader } from '@/features/chats';
+import {
+	cancelConversationAnnotationSend,
+	getSiteAnnotations,
+	requestAnnotationSend,
+	setAnnotating,
+} from '@/features/annotations';
+import {
+	ChannelBreadcrumb,
+	pendingPreviewChat,
+	SiteWorkspace,
+	SessionHeader,
+} from '@/features/chats';
 import { CommandPalette } from '@/features/commands';
 import { pendingComposerFilesSlot } from '@/features/composer';
 import { SidebarLayout, HeaderSidebarToggle, rememberVisit } from '@/features/sidebar';
@@ -49,23 +73,11 @@ import { isDialogOpen } from '@/lib/keyboard';
 import { rootRoute } from '../layout-root';
 import styles from './style.module.css';
 
-// Session detail routes and a site's own page host the preview;
-// on every other route the last previewed site stays mounted
-// but hidden.
-function getRouteSessionId( pathname: string ): string | undefined {
-	const match = /^\/sessions\/([^/]+)\/?$/.exec( pathname );
-	return match ? decodeURIComponent( match[ 1 ] ) : undefined;
-}
-
-function getRouteHomeSiteId( pathname: string ): string | undefined {
-	const match = /^\/sites\/([^/]+)\/?$/.exec( pathname );
-	return match ? decodeURIComponent( match[ 1 ] ) : undefined;
-}
-
-function getNewSessionSiteId( pathname: string ): string | undefined {
-	const match = /^\/sites\/([^/]+)\/new\/?$/.exec( pathname );
-	return match ? decodeURIComponent( match[ 1 ] ) : undefined;
-}
+export const ConversationHeaderContext = createContext< {
+	breadcrumb: HTMLElement | null;
+	end: HTMLElement | null;
+	chatHidden: boolean;
+} >( { breadcrumb: null, end: null, chatHidden: false } );
 
 function preservesPanelForStop(
 	stop: ReturnType< typeof getSiteStopState >,
@@ -94,9 +106,23 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 		if ( hasProvider ) setProviderPromptOpen( false );
 	}, [ hasProvider ] );
 	const pathname = useRouterState( { select: ( state ) => state.location.pathname } );
-	const sessionId = getRouteSessionId( pathname );
-	const homeSiteId = getRouteHomeSiteId( pathname );
-	const newSessionSiteId = getNewSessionSiteId( pathname );
+	const match = useMatches( { select: ( matches ) => matches.at( -1 ) } );
+	const { data: preferences } = useUserPreferences();
+	const sessionId = match?.fullPath === '/sessions/$sessionId' ? match.params.sessionId : undefined;
+	const homeSiteId = match?.fullPath === '/sites/$siteId' ? match.params.siteId : undefined;
+	const newSessionSiteId =
+		match?.fullPath === '/sites/$siteId/new' ? match.params.siteId : undefined;
+	const conversation =
+		match?.fullPath === '/sites/$siteId/conversations/$conversationId' && preferences?.multiplayer
+			? match.params
+			: undefined;
+	const conversationSiteId = conversation?.siteId;
+	const conversationId = conversation?.conversationId;
+	useEffect( () => {
+		if ( ! conversationSiteId || ! conversationId ) return;
+		return () => cancelConversationAnnotationSend( conversationSiteId, conversationId );
+	}, [ conversationSiteId, conversationId ] );
+	const siteId = homeSiteId ?? newSessionSiteId ?? conversationSiteId;
 	const { data: sites } = useSites();
 	const workspaceSites = useWorkspaceSites();
 	const emptyHostedWorkspace =
@@ -107,23 +133,15 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 	const { data: sessions } = useSessions();
 	const sessionSummary = loadedSummary ?? sessions?.find( ( session ) => session.id === sessionId );
 	const preview = useSessionPreviewUI();
-	const { data: preferences } = useUserPreferences();
 	const sessionSite = findAiSessionOwnerSite( workspaceSites, sessionSummary );
-	const homeSite = homeSiteId
-		? workspaceSites?.find( ( site ) => site.id === homeSiteId )
-		: undefined;
-	const newSessionSite = newSessionSiteId
-		? workspaceSites?.find( ( site ) => site.id === newSessionSiteId )
-		: undefined;
-	const routeSite = homeSite ?? newSessionSite ?? sessionSite;
+	const routeSite = siteId ? workspaceSites?.find( ( site ) => site.id === siteId ) : sessionSite;
 	// The command palette only registers local site commands for local sites.
 	const routeLocalSite = isLiveSiteId( routeSite?.id ) ? undefined : routeSite;
 	// While session or site data is still loading, preview-capable routes stay
 	// preview-capable so navigation doesn't close and reopen the panel around
 	// the fetch.
 	const supportsPreview =
-		homeSiteId !== undefined ||
-		newSessionSiteId !== undefined ||
+		siteId !== undefined ||
 		( sessionId !== undefined && ( loadedSummary === undefined || !! routeSite ) );
 	// Remember the last previewed site by id (looked up fresh each render so
 	// `running` and friends don't go stale) to keep its webview warm across
@@ -202,6 +220,7 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 		( ! previewLoading || keepPanelVisible ) &&
 		supportsPreview &&
 		!! previewSite &&
+		( ! conversation || !! routeSite ) &&
 		( !! homeSiteId ||
 			( preview.siteId === previewSiteId
 				? preview.open
@@ -221,6 +240,8 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 	} );
 	const panelExpanded = showPanel && ( ! narrow || chatHidden );
 	const showFullView = showPanel && ! narrow;
+	const [ chatHeaderEnd, setChatHeaderEnd ] = useState< HTMLDivElement | null >( null );
+	const [ chatBreadcrumb, setChatBreadcrumb ] = useState< HTMLDivElement | null >( null );
 	const [ tabHeader, setTabHeader ] = useState< HTMLDivElement | null >( null );
 	const routeSiteId = routeSite?.id;
 	useLayoutEffect( () => {
@@ -432,13 +453,20 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 	);
 
 	const startAnnotating = useCallback( () => {
-		if ( hasProvider ) return true;
+		if ( hasProvider || conversation ) return true;
 		setProviderPromptOpen( true );
 		return false;
-	}, [ hasProvider ] );
+	}, [ hasProvider, conversation ] );
 	// The notes go to the chat beside the preview, or to a new one for the site.
 	const sendAnnotations = useCallback(
 		( siteId: string, noteIds?: string[] ) => {
+			if ( conversation ) {
+				if ( conversation.siteId !== siteId ) return;
+				requestAnnotationSend( { siteId, noteIds, conversationId: conversation.conversationId } );
+				setChatHidden( false, siteId );
+				if ( narrow ) setPanelOpen( false );
+				return;
+			}
 			if ( ! hasProvider ) {
 				setProviderPromptOpen( true );
 				return;
@@ -449,7 +477,16 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 				void navigate( { to: '/sites/$siteId/new', params: { siteId } } );
 			}
 		},
-		[ hasProvider, navigate, sessionId, sessionSite?.id, setChatHidden ]
+		[
+			conversation,
+			hasProvider,
+			navigate,
+			narrow,
+			sessionId,
+			sessionSite?.id,
+			setChatHidden,
+			setPanelOpen,
+		]
 	);
 
 	const attachPreviewImage = ( siteId: string, file: File | string ) => {
@@ -474,32 +511,41 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 				reloadNonce={ preview.reloadNonce }
 				onSendAnnotations={ sendAnnotations }
 				onStartAnnotating={ startAnnotating }
-				onAttachPreviewImage={ attachPreviewImage }
+				onAttachPreviewImage={ conversation ? undefined : attachPreviewImage }
+				textOnlyAnnotations={ !! conversation }
 				onPathChange={ preview.updatePath }
 				collapsed={ collapsed || ! panelExpanded }
 			/>
 		) : null;
 
 	const workspaceSiteId =
-		newSessionSiteId ?? sessionSite?.id ?? ( narrow && ! showPanel ? homeSite?.id : undefined );
+		newSessionSiteId ??
+		sessionSite?.id ??
+		( narrow && ! showPanel ? homeSiteId && routeSite?.id : undefined );
 	const workspace = workspaceSiteId ? (
 		<SiteWorkspace
 			key={ workspaceSiteId }
 			sessionId={ sessionId }
 			siteId={ workspaceSiteId }
 			hideHeader
+			headerEndTarget={ chatHidden ? null : chatHeaderEnd }
 			panelVisible={ panelExpanded }
 		/>
 	) : (
-		children ?? <Outlet />
+		<ConversationHeaderContext.Provider
+			value={ { breadcrumb: chatBreadcrumb, end: chatHeaderEnd, chatHidden } }
+		>
+			{ children ?? <Outlet /> }
+		</ConversationHeaderContext.Provider>
 	);
 
 	const content = (
 		<SidebarLayout
+			sessionSiteId={ sessionSiteId ?? sessionSummary?.ownerSiteId }
 			panelToggleRef={ syncSidebarForPanel }
 			panelOpen={ panelVisible }
 			showSidebar={ ! emptyHostedWorkspace }
-			chatOnly={ ! panelVisible && !! ( sessionId || newSessionSiteId ) }
+			chatOnly={ ! panelVisible && !! ( sessionId || newSessionSiteId || conversation ) }
 		>
 			<AccountPromptDialog
 				open={ providerPromptOpen }
@@ -530,12 +576,13 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 					chatHidden={ chatHidden }
 					panel={ renderPanel }
 					header={
-						supportsPreview && routeSite ? (
+						( supportsPreview && routeSite ) || conversation ? (
 							<WindowControlsCornerContext.Provider value={ ! showPanel }>
 								<div
 									ref={ setTabHeader }
 									data-sidebar-flyout-header
 									className={ styles.header }
+									data-conversation={ !! conversation || undefined }
 									data-panel-open={ showPanel || undefined }
 									data-panel-fullscreen={ ( showPanel && chatHidden ) || undefined }
 								>
@@ -543,11 +590,31 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 										<SessionHeader
 											start={ <HeaderSidebarToggle /> }
 											site={ routeSite }
+											context={
+												conversation ? (
+													<div
+														ref={ setChatBreadcrumb }
+														className={ styles.headerSlot }
+														hidden={ chatHidden }
+													/>
+												) : (
+													! chatHidden && (
+														<ChannelBreadcrumb session={ sessionSummary } site={ sessionSite } />
+													)
+												)
+											}
+											end={
+												<div
+													ref={ setChatHeaderEnd }
+													className={ styles.headerSlot }
+													hidden={ !! conversation && chatHidden }
+												/>
+											}
 											reserveSiteActions={ ! showPanel || chatHidden }
 										/>
 									</div>
-									<SiteHeaderActions site={ routeSite } />
-									{ ! narrow && (
+									{ routeSite && <SiteHeaderActions site={ routeSite } /> }
+									{ routeSite && ! narrow && (
 										<div
 											className={ styles.previewTabs }
 											aria-hidden={ ! showPanel || undefined }
@@ -566,7 +633,7 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 										className={ styles.layoutControls }
 										style={ { insetInlineEnd: inlineEndControlsInset } }
 									>
-										{ panelAvailable && (
+										{ panelAvailable && routeSite && (
 											<PanelLayoutControls
 												narrow={ narrow }
 												showFullView={ showFullView }
@@ -587,8 +654,9 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 			</SiteHeaderActionsProvider>
 			<CommandPalette
 				site={ routeLocalSite }
+				threadSite={ routeSite }
 				session={ sessionSummary }
-				draftSiteId={ newSessionSite?.id }
+				draftSiteId={ newSessionSiteId ? routeSite?.id : undefined }
 				panelShown={ panelVisible }
 			/>
 		</SidebarLayout>

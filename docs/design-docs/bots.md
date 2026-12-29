@@ -257,12 +257,12 @@ On a live site, a private one-to-one chat with a bot is a conversation without a
 
 ### Threads work like Discord's
 
-A site's channels work this way. WordPress Studio's sidebar lists each channel with its active threads, and selecting a channel opens its main conversation. A channel's **Threads** list has all of them, and people join or leave a thread from its header. **Start thread** on a message opens one, and a message has at most one. **New channel** in a site's menu makes one, and a channel's menu changes its name, who can see it and where bots answer, for people the site allows. They can also delete it there, with its threads and messages:
+A site's channels work this way. WordPress Studio's sidebar lists each channel with its active threads, and selecting a channel opens its main conversation. A channel's **Threads** list has all of them, and people join or leave a thread from its header. **Reply in thread** on a message opens one, and a message has at most one. **New channel** in a site's menu makes one, and a channel's menu changes its name, who can see it and where bots answer, for people the site allows. They can also delete it there, with its threads and messages:
 
 - **A channel has a main conversation** where people talk to each other, and threads for work on one thing.
 - **A bot answers right in the conversation by default.** Someone who asks in a channel sees the answer in the same place, without having to know about threads. People start a thread when they want one.
 - **Each channel can choose otherwise:** a new thread for every answer, which keeps a busy channel readable and lets several jobs run at once, or answers only in threads people start.
-- **Anyone who can post can start a thread,** from a message or on its own. The message shows a link to its thread, and the thread shows the message it came from.
+- **Anyone who can post can start a thread,** from a message or on its own. The message shows its thread below it, joined by a line, with who is in it, how many replies it has and the latest one. The thread starts with the message it came from. Starting one from a message in a local site's channel is _(planned)_.
 - **A thread is a full conversation** with a name, its own page and its own row under the channel in the sidebar. It isn't a side column of replies to a message.
 - **A channel is unread when someone posts in its main conversation,** and people can leave a channel or thread they were added to.
 - **The sidebar shows the threads a person has joined that are still active.** A quiet thread leaves the sidebar after a while, and stays in the channel's list of threads. A new message brings it back.
@@ -379,7 +379,7 @@ The bot can't approve its own request, and a request can be given a time after w
 
 By default the person who asked and the site's admins can decide. Everyone in the conversation sees the request, and only someone who can decide gets the buttons. Agents API stores the requests, carries out approved ones, and adds each decision to the conversation as a message from the person who made it. The bot sees it on its next turn and on later ones, along with the other recent messages the site added.
 
-WordPress Studio shows requests in a live site's chats. Showing them in a local site's chats is _(in review)_ ([#7308](https://github.com/Automattic/studio/pull/7308)).
+WordPress Studio shows requests in the chat, on live and local sites. Doing so when a bot made in WordPress Studio uses a site's tools is _(planned)_.
 
 **Approvals add permission. They don't take any away.** A bot that already has full access to a site, such as one with a shell, can still change it without asking. What limits a bot is its own access and the access of the person it answers.
 
@@ -471,7 +471,8 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] Who can chat with each live site's bot, in the Bots screen ([#7273](https://github.com/Automattic/studio/issues/7273))
 - [ ] Each bot's owner and runtime in the Bots screen, and installing a bot from it
 - [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): what each change did to the site ([#6682](https://github.com/Automattic/studio/pull/6682), draft), and whether its pages still render ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
-- [ ] Approvals in a local site's chats ([#7308](https://github.com/Automattic/studio/pull/7308)), then for the site's tools that bots made in WordPress Studio use ([#7285](https://github.com/Automattic/studio/pull/7285), draft)
+- [ ] Threads from a message in local channels
+- [ ] Approvals when a bot made in WordPress Studio uses a local site's tools
 - [ ] The same "are you sure?" check for every bot, using the decision model WordPress.com hosts
 - [ ] A place for people to read, edit and add shared documents
 - [ ] Automations on live sites: what happens when the owner leaves, and counting each run toward the site's usage

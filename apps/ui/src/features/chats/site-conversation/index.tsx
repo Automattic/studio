@@ -1,8 +1,7 @@
 import { getMentions, mentionPattern } from '@studio/agent/protocol/bot-mention';
-import { getMessagePreview } from '@studio/agent/protocol/reply-reference';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
-import { Button, IconButton, ToolbarButton, VisuallyHidden } from '@studio/ds';
-import { ChevronRightIcon, GlobeIcon, MessageSquareTextIcon, XIcon } from '@studio/ds/icons';
+import { Button, ToolbarButton, VisuallyHidden } from '@studio/ds';
+import { ChevronRightIcon, GlobeIcon, MessageSquareTextIcon } from '@studio/ds/icons';
 import { DEFAULT_PROVIDER_ID, getDefaultAiModel, normalizeChannelSiteUrl } from '@studio/providers';
 import { Link, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -68,7 +67,9 @@ import {
 	Composer,
 	hasComposerDraft,
 	pendingComposerDraftSlot,
+	saveComposerDraft,
 	type ComposerHandle,
+	type ThreadTarget,
 } from '@/features/composer';
 import { ApprovalCard } from './approval-card';
 import { ChannelActions } from './channel-actions';
@@ -245,13 +246,15 @@ function EarlierMessages( {
 } ) {
 	const load = useLoadEarlierMessages( site, conversationId );
 	const [ loading, setLoading ] = useState( false );
-	const held = useRef< { id: string; top: number; refocus: boolean } | null >( null );
+	const held = useRef< { id: string; top: number; refocus: boolean; before: number } | null >(
+		null
+	);
 	const button = useRef< HTMLButtonElement >( null );
 	const [ loaded, setLoaded ] = useState( false );
 	// What someone was reading stays in place when messages appear above it.
 	useLayoutEffect( () => {
 		const transcript = scrollNode?.querySelector( '[data-chat-transcript]' );
-		if ( ! held.current || held.current.id === firstId || ! transcript ) return;
+		if ( ! held.current || held.current.before === earlier || ! transcript ) return;
 		const { id, top, refocus } = held.current;
 		held.current = null;
 		const hold = () => {
@@ -277,7 +280,7 @@ function EarlierMessages( {
 			cancelAnimationFrame( frame );
 			observer.disconnect();
 		};
-	}, [ firstId, scrollNode ] );
+	}, [ firstId, earlier, scrollNode ] );
 	const loadPage = async () => {
 		if ( ! earlier || loading ) return;
 		const focused = document.activeElement === button.current;
@@ -289,7 +292,7 @@ function EarlierMessages( {
 				const { activeElement, body } = document;
 				const refocus = focused && ( activeElement === button.current || activeElement === body );
 				if ( ! reveal && firstId && top !== undefined ) {
-					held.current = { id: firstId, top, refocus };
+					held.current = { id: firstId, top, refocus, before: earlier };
 				}
 			} );
 			setLoaded( true );
@@ -384,28 +387,17 @@ export function SiteConversationView( {
 	const router = useRouter();
 	const startThread = useStartChannelThread();
 	const composer = useRef< ComposerHandle >( null );
-	const [ reply, setReply ] = useState< { id: string; name: string; text: string } >();
 	const replyingThread = useRef< { sourceId: string; threadId: string } | undefined >( undefined );
-	const openMessageThread = (
-		id: string,
-		name: string,
-		text: string,
-		thread?: Message[ 'thread' ]
-	) => {
+	const openMessageThread = ( target: ThreadTarget, thread?: Message[ 'thread' ] ) => {
 		if ( thread ) {
 			void navigate( {
 				to: '/sites/$siteId/conversations/$conversationId',
 				params: { siteId, conversationId: thread.id },
 			} );
 		} else {
-			setReply( { id, name, text } );
+			composer.current?.setThread( target );
 		}
 	};
-	useEffect( () => {
-		if ( ! reply ) return;
-		const frame = requestAnimationFrame( () => composer.current?.focus() );
-		return () => cancelAnimationFrame( frame );
-	}, [ reply ] );
 	const [ openingChannel, setOpeningChannel ] = useState( false );
 	const threadsButton = useRef< HTMLButtonElement >( null );
 	const [ browsing, setBrowsing ] = useState< string >();
@@ -456,6 +448,8 @@ export function SiteConversationView( {
 			: message.author || member?.name || message.agent || __( 'Bot' );
 	};
 	const origin = multiplayer && isThread ? data?.origin : undefined;
+	// The message a thread started from shows above it.
+	const shown = data?.messages.filter( ( row ) => row.id !== origin?.message.id ) ?? [];
 	const hash = useLocation( { select: ( location ) => location.hash } );
 	const messageId =
 		multiplayer && isChannel && hash.startsWith( 'message-' ) ? hash.slice( 8 ) : undefined;
@@ -468,7 +462,7 @@ export function SiteConversationView( {
 	} );
 	const draftKey = `site-conversation:${ siteId }/${ conversationId }`;
 	// A note stays on the preview until the conversation has it, so it's sent again from there.
-	const onSend = async ( prompt: string, source?: typeof reply, onNoteArrived?: () => void ) => {
+	const onSend = async ( prompt: string, thread?: ThreadTarget, onNoteArrived?: () => void ) => {
 		const mentions = getMentions( prompt );
 		const blockedBots = multiplayer
 			? members?.filter(
@@ -489,66 +483,62 @@ export function SiteConversationView( {
 			);
 		}
 		const message = { text: prompt.replace( mentionPattern, '@$1' ), mentions };
-		if ( source ) {
-			try {
-				if ( ! site || ! channel ) throw new Error( __( 'This channel is no longer available.' ) );
-				const known = replyingThread.current;
-				const threadId = await startThread(
-					site,
-					channel,
-					conversationId,
-					source.id,
-					known?.sourceId === source.id ? known.threadId : undefined
-				);
-				replyingThread.current = { sourceId: source.id, threadId };
-				await sendThreadReply( threadId, message, ( error ) =>
-					toast.error( __( 'No answer from the site' ), { description: getErrorMessage( error ) } )
-				);
-				setReply( ( current ) => ( current === source ? undefined : current ) );
-			} catch ( error ) {
-				toast.error( __( 'Couldn’t send the message' ), { description: getErrorMessage( error ) } );
-				throw error;
-			}
-			return;
-		}
 		const id = crypto.randomUUID();
-		prepareSend( id );
-		// The composer is free for the next message while the agents answer this one.
-		return send( id, message, onNoteArrived ).then(
-			() => onNoteArrived?.(),
-			( error: unknown ) => {
-				if ( ! isCached() ) return;
-				const arrived = error instanceof SendError && error.arrived;
-				if ( arrived ) onNoteArrived?.();
-				// The text goes back in the composer, unless the next message is already there.
-				// Another failed message, of any chat, can be on its way to a composer.
-				const keepsText =
-					! arrived &&
-					! onNoteArrived &&
-					( hasComposerDraft( draftKey ) || !! pendingComposerDraftSlot.getSnapshot() );
-				showToast( {
-					// Each unsent message needs its own notice to be sent again from.
-					id: keepsText ? id : undefined,
-					intent: 'error',
-					title: arrived ? __( 'No answer from the site' ) : __( 'Couldn’t send the message' ),
-					description: getErrorMessage( error ),
-					action: keepsText
-						? {
-								label: __( 'Try again' ),
-								onClick: async () => {
-									if ( ! isCached() ) return;
-									if ( error instanceof SendError && ( await error.checkArrived() ) ) return;
-									if ( ! isCached() ) return;
-									void onSend( prompt );
-								},
-						  }
-						: undefined,
-				} );
-				if ( ! arrived && ! keepsText && ! onNoteArrived ) {
-					pendingComposerDraftSlot.set( { draftKey, text: prompt } );
-				}
+		const post = async () => {
+			if ( ! thread ) {
+				prepareSend( id );
+				await send( id, message, onNoteArrived );
+				onNoteArrived?.();
+				return;
 			}
-		);
+			if ( ! site || ! channel ) throw new Error( __( 'This channel is no longer available.' ) );
+			const known = replyingThread.current;
+			const threadId = await startThread(
+				site,
+				channel,
+				conversationId,
+				thread.id,
+				known?.sourceId === thread.id ? known.threadId : undefined
+			);
+			replyingThread.current = { sourceId: thread.id, threadId };
+			await sendThreadReply( threadId, message, ( error ) =>
+				toast.error( __( 'No answer from the site' ), { description: getErrorMessage( error ) } )
+			);
+		};
+		return post().catch( ( error: unknown ) => {
+			if ( ! isCached() ) return;
+			const arrived = error instanceof SendError && error.arrived;
+			if ( arrived ) onNoteArrived?.();
+			// The text goes back in the composer, unless the next message is already there.
+			// Another failed message, of any chat, can be on its way to a composer.
+			const keepsText =
+				! arrived &&
+				! onNoteArrived &&
+				( hasComposerDraft( draftKey ) || !! pendingComposerDraftSlot.getSnapshot() );
+			showToast( {
+				// Each unsent message needs its own notice to be sent again from.
+				id: keepsText ? id : undefined,
+				intent: 'error',
+				title: arrived ? __( 'No answer from the site' ) : __( 'Couldn’t send the message' ),
+				description: getErrorMessage( error ),
+				action: keepsText
+					? {
+							label: __( 'Try again' ),
+							onClick: async () => {
+								if ( ! isCached() ) return;
+								if ( error instanceof SendError && ( await error.checkArrived() ) ) return;
+								if ( ! isCached() ) return;
+								void onSend( prompt, thread );
+							},
+					  }
+					: undefined,
+			} );
+			if ( ! arrived && ! keepsText && ! onNoteArrived ) {
+				// Saved as well, as a composer that isn't on screen may only show after a reload.
+				saveComposerDraft( draftKey, { text: prompt, thread, attachments: [] } );
+				pendingComposerDraftSlot.set( { draftKey, text: prompt, thread } );
+			}
+		} );
 	};
 	const sendNotes = useEffectEvent( ( noteIds?: string[] ) => {
 		const notes = getSiteAnnotations( siteId ).notes.filter(
@@ -750,49 +740,7 @@ export function SiteConversationView( {
 			scrollRef={ setScrollNode }
 			composer={
 				data ? (
-					<div
-						className={ clsx( sessionStyles.column, sessionStyles.composerColumn ) }
-						onKeyDown={
-							reply
-								? ( event ) => {
-										if (
-											event.key === 'Escape' &&
-											! event.defaultPrevented &&
-											! event.nativeEvent.isComposing
-										) {
-											event.stopPropagation();
-											setReply( undefined );
-										}
-								  }
-								: undefined
-						}
-					>
-						{ reply && multiplayer && (
-							<div className={ styles.replyContext }>
-								<span className={ styles.replyContextText } aria-live="polite">
-									<span className={ styles.threadTitle }>
-										{ sprintf(
-											/* translators: %s: author of the channel message. */
-											__( 'Replying to %s in a thread' ),
-											reply.name
-										) }
-									</span>
-									<span className={ styles.threadPreview } dir="auto">
-										{ getMessagePreview( reply.text ) }
-									</span>
-								</span>
-								<IconButton
-									size="sm"
-									variant="muted-ghost"
-									icon={ <XIcon /> }
-									label={ __( 'Cancel reply' ) }
-									onClick={ () => {
-										setReply( undefined );
-										composer.current?.focus();
-									} }
-								/>
-							</div>
-						) }
+					<div className={ clsx( sessionStyles.column, sessionStyles.composerColumn ) }>
 						<Composer
 							ref={ composer }
 							textOnly
@@ -812,9 +760,10 @@ export function SiteConversationView( {
 							environment="live"
 							busy={ false }
 							placeholder={ __( 'Message everyone, or @ someone' ) }
-							onSend={ async ( prompt ) => {
-								if ( multiplayer && reply ) await onSend( prompt, reply );
-								else void onSend( prompt );
+							onSend={ async ( prompt, options ) => {
+								const sent = onSend( prompt, options?.thread );
+								// The composer is free for the next message while the agents answer this one.
+								if ( options?.thread ) await sent;
 							} }
 							onInterrupt={ async () => undefined }
 						/>
@@ -847,7 +796,21 @@ export function SiteConversationView( {
 											} }
 										/>
 									</span>
-									<div className={ styles.originText }>{ origin.message.text }</div>
+									{ origin.message.role === 'user' ? (
+										<UserTurn
+											showActions
+											authorName={ messageName( origin.message ) }
+											peer
+											text={ origin.message.text }
+										/>
+									) : (
+										<AssistantText
+											authorName={ messageName( origin.message ) }
+											text={ origin.message.text }
+											messageText={ origin.message.text }
+											copyText={ origin.message.text }
+										/>
+									) }
 									{ channel && (
 										<Link
 											to="/sites/$siteId/conversations/$conversationId"
@@ -873,17 +836,12 @@ export function SiteConversationView( {
 								site={ site }
 								conversationId={ conversationId }
 								earlier={ data.earlier }
-								firstId={ data.messages[ 0 ]?.id }
+								firstId={ shown[ 0 ]?.id }
 								scrollNode={ scrollNode }
 								reveal={ targetLoaded ? undefined : messageId }
 							/>
 						) }
-						{ groupMessages(
-							origin
-								? data.messages.filter( ( row ) => row.id !== origin.message.id )
-								: data.messages,
-							identifyPeople
-						).map( ( [ first, ...rest ] ) => {
+						{ groupMessages( shown, identifyPeople ).map( ( [ first, ...rest ] ) => {
 							const person = first.role === 'user';
 							const own = !! first.authorId && data.viewer === `user:${ first.authorId }`;
 							const peer = person && identifyPeople && ! own;
@@ -917,7 +875,7 @@ export function SiteConversationView( {
 											multiplayer && isChannel
 												? {
 														open: !! thread,
-														run: () => openMessageThread( id, name, text, thread ),
+														run: () => openMessageThread( { id, name, text }, thread ),
 												  }
 												: undefined;
 										return (

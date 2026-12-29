@@ -7,6 +7,7 @@ export {
 	hasComposerDraft,
 	saveComposerDraft,
 	type ComposerDraft,
+	type ThreadTarget,
 } from './draft-store';
 export { composerSubmission, toComposerDraftAttachments } from './composer-submission';
 export { pendingComposerFilesSlot } from './pending-files';

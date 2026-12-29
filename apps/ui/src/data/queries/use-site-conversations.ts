@@ -1212,11 +1212,15 @@ export function useSendToSiteConversation(
 				() => ( settled = true )
 			);
 			posting.catch( () => undefined );
-			const arrived = () =>
-				read().then(
-					( thread ) => hasMessage( thread, message.text, known ),
-					() => false
-				);
+			const checkArrived = async () => {
+				const thread = await read();
+				const own = findSent( thread, message.text, known );
+				// What came after the reply is still unread.
+				if ( own && own === thread.messages.at( -1 ) )
+					markSeen( site.id, threadId, thread.updatedAt ?? '' );
+				return !! own;
+			};
+			const arrived = () => checkArrived().catch( () => false );
 			while ( ! settled ) {
 				await Promise.race( [
 					posting.catch( () => undefined ),
@@ -1227,8 +1231,15 @@ export function useSendToSiteConversation(
 			if ( settled ) {
 				try {
 					await posting;
+					await arrived();
 				} catch ( cause ) {
-					if ( ! ( await arrived() ) ) throw cause;
+					if ( ! ( await arrived() ) ) {
+						throw new SendError( cause, false, async () => {
+							const late = await checkArrived();
+							if ( late ) refresh();
+							return late;
+						} );
+					}
 					onUnanswered( cause );
 				}
 			} else {
@@ -1271,15 +1282,17 @@ export class SendError extends Error {
 	}
 }
 
-const hasMessage = (
+const hasMessage = ( ...args: Parameters< typeof findSent > ) => !! findSent( ...args );
+
+const findSent = (
 	conversation: SiteConversation | undefined,
 	text: string,
 	known: Set< string >
 ) =>
 	// Only after the messages that were there, as earlier ones can load meanwhile.
-	!! conversation?.messages
+	conversation?.messages
 		.slice( conversation.messages.map( ( { id } ) => known.has( id ) ).lastIndexOf( true ) + 1 )
-		.some(
+		.find(
 			( { role, text: sent, authorId } ) =>
 				role === 'user' &&
 				sent.trim() === text.trim() &&

@@ -12,6 +12,7 @@ const channelList = < T, >( channels: T[] ) => ( { channels, addedThreads: [] } 
 
 const FIRST = '2026-12-22T21:30:18+00:00';
 const LATER = '2026-12-22T21:35:00+00:00';
+const LATEST = '2026-12-22T21:40:00+00:00';
 const messages: SiteConversation[ 'messages' ] = [
 	{ id: 'm1', role: 'user', text: 'Is the menu live?', author: 'Chris Huber' },
 	{ id: 'm2', role: 'assistant', text: 'It is live.', agent: 'site-agent' },
@@ -1509,10 +1510,23 @@ it.each( [ false, true ] )(
 function setupReplies( {
 	race = false,
 	fail = false,
+	first,
 	answer,
-}: { race?: boolean; fail?: boolean; answer?: Promise< never > } = {} ) {
+}: {
+	race?: boolean;
+	fail?: boolean;
+	first?: Promise< never >;
+	answer?: Promise< never >;
+} = {} ) {
 	const app = setup( { path: mainPath, hasAgents: false, hasChannels: true } );
 	const source = { ...messages[ 0 ], author: 'Sam', authorId: '7' };
+	const other = {
+		id: 'other',
+		role: 'user' as const,
+		text: 'Dinner?',
+		author: 'Ana',
+		authorId: '8',
+	};
 	const thread = {
 		id: 'lunch',
 		title: 'Lunch plans',
@@ -1524,27 +1538,42 @@ function setupReplies( {
 	let openedThread = false;
 	let attempts = 0;
 	let posted: SiteConversation[ 'messages' ][ number ] | undefined;
+	let botAnswer: SiteConversation[ 'messages' ][ number ] | undefined;
+	const reply = ( text: string ) =>
+		( posted = { id: 'reply', role: 'user', text, author: 'Dana', authorId: '5' } );
 	app.connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
 		const summary = {
 			...thread,
 			id: race ? 'already-started' : thread.id,
 			messageCount: posted ? 2 : 1,
+			updatedAt: botAnswer ? LATEST : posted ? LATER : FIRST,
 		};
 		switch ( action ) {
 			case 'listChannels':
 				return channelList( [
-					{ id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] },
+					{
+						id: '42',
+						name: 'Kitchen',
+						mainConversationId: 'main',
+						threads: [
+							{ id: 'dinner', title: 'Dinner plans', updatedAt: FIRST },
+							...( posted ? [ summary ] : [] ),
+						],
+					},
 				] );
 			case 'listChannelThreads':
 				return { threads: [ { ...summary, joined: false } ], nextOffset: null };
 			case 'readChannelConversation':
 				if ( app.history.location.pathname.endsWith( summary.id ) ) openedThread = true;
+				if ( input?.conversation === 'dinner' )
+					return { id: 'dinner', channelId: '42', messages: [] };
 				return input?.conversation === summary.id
 					? {
 							id: summary.id,
 							channelId: '42',
+							updatedAt: summary.updatedAt,
 							origin: { conversationId: 'main', message: source, replyCount: posted ? 1 : 0 },
-							messages: posted ? [ source, posted ] : [ source ],
+							messages: [ source, posted, botAnswer ].filter( ( row ) => !! row ),
 					  }
 					: {
 							id: 'main',
@@ -1555,34 +1584,215 @@ function setupReplies( {
 							messages:
 								openedThread && ! input?.before
 									? [ messages[ 1 ] ]
-									: [ { ...source, thread: started ? summary : undefined } ],
+									: [
+											{ ...source, thread: started ? summary : undefined },
+											...( first ? [ other ] : [] ),
+									  ],
 					  };
 			case 'members':
 				return { canUpdate: false, members: [ { type: 'person', id: '5', name: 'Dana' } ] };
 			case 'startChannelThread':
+				if ( input?.message === other.id ) return { id: 'dinner' };
 				started = true;
 				return summary;
 			case 'postChannelMessage':
 				if ( ++attempts === 1 && fail ) throw new Error( 'Offline' );
-				posted = { id: 'reply', role: 'user', text: input!.text, author: 'Dana' };
+				if ( attempts === 1 && first ) return first;
+				if ( input?.conversation === summary.id ) reply( input.text );
 				return answer ?? true;
 			default:
 				return null;
 		}
 	} );
+	const calls = ( action: string ) =>
+		app.connector.runSitesAction.mock.calls.filter( ( [ , name ] ) => name === action );
 	return {
 		...app,
-		calls: ( action: string ) =>
-			app.connector.runSitesAction.mock.calls.filter( ( [ , name ] ) => name === action ),
+		calls,
+		reply,
+		answerAsBot: () =>
+			( botAnswer = { id: 'answer', role: 'assistant', text: 'Soup.', agent: 'franklin' } ),
+		posts: () =>
+			calls( 'postChannelMessage' ).map( ( [ , , input ] ) => [
+				input?.conversation,
+				input?.text,
+			] ),
 	};
 }
 
-async function replyInThread( user: ReturnType< typeof setup >[ 'user' ] ) {
-	await user.click( await screen.findByRole( 'button', { name: 'Reply in thread' } ) );
-	const composer = screen.getByRole( 'combobox', { name: 'Message this channel' } );
+async function replyInThread( user: ReturnType< typeof setup >[ 'user' ], name = 'Sam' ) {
+	const buttons = await screen.findAllByRole( 'button', { name: 'Reply in thread' } );
+	await user.click( buttons.at( name === 'Sam' ? 0 : -1 )! );
+	const composer = screen.getByRole( 'combobox', { name: `Reply to ${ name } in a thread` } );
 	await waitFor( () => expect( composer ).toHaveFocus() );
 	return composer;
 }
+
+type Replies = ReturnType< typeof setupReplies >;
+const goTo = ( { history }: Replies, path: string ) => act( () => history.push( path ) );
+
+it.each< [ string, ( app: Replies, fail: () => Promise< void > ) => Promise< Replies | void > ] >( [
+	[
+		'opening another chat and coming back',
+		async ( app ) => {
+			await goTo( app, '/sites/wpcom:123/conversations/dinner' );
+			await screen.findByRole( 'combobox', { name: 'Message this thread' } );
+			await goTo( app, mainPath );
+		},
+	],
+	[
+		'a reload',
+		async ( app ) => {
+			await pass( 500 );
+			app.unmount();
+			return setupReplies();
+		},
+	],
+	[
+		'leaving while it is sent, when that fails',
+		async ( app, fail ) => {
+			await app.user.keyboard( '{Enter}' );
+			await waitFor( () => expect( app.posts() ).toHaveLength( 1 ) );
+			await goTo( app, '/sites/wpcom:123/conversations/dinner' );
+			await fail();
+			await goTo( app, mainPath );
+		},
+	],
+	[
+		'pressing Escape while it is sent, when that fails',
+		async ( app, fail ) => {
+			await app.user.keyboard( '{Enter}' );
+			await waitFor( () => expect( app.posts() ).toHaveLength( 1 ) );
+			await app.user.keyboard( '{Escape}' );
+			await fail();
+		},
+	],
+] )( 'keeps a reply and its thread together after %s', async ( _case, interrupt ) => {
+	const first = deferred< never >();
+	let app = setupReplies( { first: first.promise } );
+	await replyInThread( app.user );
+	await app.user.keyboard( 'For the thread' );
+	const other = await interrupt( app, async () => {
+		await act( async () => first.reject( new Error( 'Offline' ) ) );
+		await screen.findByText( 'Couldn’t send the message' );
+	} );
+	app = other ?? app;
+	const composer = await screen.findByRole( 'combobox', { name: 'Reply to Sam in a thread' } );
+	expect( composer ).toHaveTextContent( 'For the thread' );
+	expect( screen.getByText( 'Replying to Sam in a thread' ) ).toBeVisible();
+	const before = app.posts().length;
+	await app.user.click( composer );
+	await app.user.keyboard( '{Enter}' );
+	await waitFor( () => expect( app.posts().length ).toBeGreaterThan( before ) );
+	expect( app.posts().at( -1 ) ).toEqual( [ 'lunch', 'For the thread' ] );
+} );
+
+it( 'sends a second reply, written while the first is sent, to its own target', async () => {
+	const first = deferred< never >();
+	const { user, posts, reply } = setupReplies( { first: first.promise } );
+	await replyInThread( user );
+	await user.keyboard( 'One{Enter}' );
+	expect( screen.queryByText( 'Replying to Sam in a thread' ) ).not.toBeInTheDocument();
+	expect( screen.getByRole( 'combobox', { name: 'Message this channel' } ) ).toHaveTextContent(
+		/^$/
+	);
+	await replyInThread( user, 'Ana' );
+	await user.keyboard( 'Two' );
+	await waitFor( () => expect( posts() ).toHaveLength( 1 ) );
+	reply( 'One' );
+	await screen.findByRole( 'link', { name: /Lunch plans.*1 reply/ }, { timeout: 5_000 } );
+	expect( screen.getByRole( 'combobox', { name: 'Reply to Ana in a thread' } ) ).toHaveTextContent(
+		'Two'
+	);
+	await user.keyboard( '{Enter}' );
+	await waitFor( () => expect( posts().at( -1 ) ).toEqual( [ 'dinner', 'Two' ] ) );
+} );
+
+it.each( [
+	{ to: 'main', late: false },
+	{ to: 'lunch', late: false },
+	{ to: 'lunch', late: true },
+] )(
+	'offers to send a failed message to $to again while the composer has another target (arrived late: $late)',
+	async ( { to, late } ) => {
+		const first = deferred< never >();
+		const { user, posts, reply } = setupReplies( { first: first.promise } );
+		const composer = await screen.findByRole( 'combobox', { name: 'Message this channel' } );
+		if ( to === 'lunch' ) await replyInThread( user );
+		await user.type( composer, 'Hello{Enter}' );
+		await waitFor( () => expect( posts() ).toEqual( [ [ to, 'Hello' ] ] ) );
+		await replyInThread( user, 'Ana' );
+		await act( async () => first.reject( new Error( 'Offline' ) ) );
+		const retry = await screen.findByRole( 'button', { name: 'Try again' } );
+		expect( composer ).toHaveTextContent( /^$/ );
+		if ( late ) reply( 'Hello' );
+		await user.click( retry );
+		await waitFor( () => expect( retry ).not.toBeInTheDocument() );
+		await pass( 1_000 );
+		expect( posts() ).toEqual( Array( late ? 1 : 2 ).fill( [ to, 'Hello' ] ) );
+		expect( screen.getByText( 'Replying to Ana in a thread' ) ).toBeVisible();
+	}
+);
+
+it( 'closes the list of people with the first Escape and cancels the reply with the next', async () => {
+	const { user } = setupReplies();
+	const composer = await replyInThread( user );
+	await user.keyboard( '@Dan' );
+	const option = await screen.findByRole( 'option', { name: /Dana/ } );
+	await user.keyboard( '{Escape}' );
+	await waitFor( () => expect( option ).not.toBeInTheDocument() );
+	expect( screen.getByText( 'Replying to Sam in a thread' ) ).toBeVisible();
+	await user.keyboard( '{Escape}' );
+	expect( screen.queryByText( 'Replying to Sam in a thread' ) ).not.toBeInTheDocument();
+	expect( composer ).toHaveTextContent( '@Dan' );
+} );
+
+it( 'keeps a thread read after your own reply and marks it unread when a bot answers', async () => {
+	const { user, answerAsBot } = setupReplies();
+	await replyInThread( user );
+	await user.keyboard( 'Which soup?{Enter}' );
+	await screen.findByRole( 'link', { name: /Lunch plans.*1 reply/ } );
+	await pass( 30_100 );
+	expect( await row( /^Lunch plans$/ ) ).toBeVisible();
+	answerAsBot();
+	await pass( 30_100 );
+	expect( await row( /^Lunch plans Unread$/ ) ).toBeVisible();
+} );
+
+it.each( [
+	{ earlier: 2, focused: 'Sure.' },
+	{ earlier: 1, focused: 'I checked too.' },
+] )(
+	'shows a bot’s original message as in the channel and focuses the first reply loaded ($earlier earlier)',
+	async ( { earlier, focused } ) => {
+		const { connector, run, user } = setupThreads( { path: threadPath } );
+		const source = {
+			id: 'm1',
+			role: 'assistant' as const,
+			text: 'The menu is **live**.',
+			agent: 'franklin',
+			author: 'Franklin',
+		};
+		const older = [ source, { id: 'm2', role: 'user' as const, text: 'Sure.', author: 'Ana' } ];
+		connector.runSitesAction.mockImplementation( async ( provider, action, input ) => {
+			const result = await run( provider, action, input );
+			if ( action !== 'readChannelConversation' ) return result;
+			return {
+				...result,
+				origin: { conversationId: 'main', message: source, replyCount: 2 },
+				messages: input?.before ? older.slice( 0, earlier ) : [ messages[ 2 ] ],
+				earlier: input?.before ? undefined : earlier,
+			};
+		} );
+		const origin = within( ( await screen.findAllByRole( 'group', { name: 'Franklin' } ) )[ 0 ] );
+		expect( origin.getByText( 'live' ).tagName ).toBe( 'STRONG' );
+		expect( origin.getByRole( 'button', { name: 'Copy message' } ) ).toBeInTheDocument();
+		await user.click( screen.getByRole( 'button', { name: 'Load earlier messages' } ) );
+		await waitFor( () =>
+			expect( screen.getByText( focused ).closest( '[data-message-id]' ) ).toHaveFocus()
+		);
+	}
+);
 
 it( 'starts the thread on send, posts there with mentions, and stays in the channel', async () => {
 	const { user, history, calls } = setupReplies();
@@ -1590,6 +1800,7 @@ it( 'starts the thread on send, posts there with mentions, and stays in the chan
 	await user.type( composer, 'Thanks ' );
 	await replyInThread( user );
 	expect( screen.getByText( 'Replying to Sam in a thread' ) ).toBeVisible();
+	expect( composer ).toHaveAttribute( 'aria-placeholder', 'Reply to Sam in a thread' );
 	expect( screen.getAllByText( 'Is the menu live?' ) ).toHaveLength( 2 );
 	expect( calls( 'startChannelThread' ) ).toHaveLength( 0 );
 	await user.keyboard( '@Dan' );
@@ -2046,7 +2257,7 @@ it( 'starts a thread without pulling back someone who went elsewhere meanwhile',
 	} );
 	await user.click( await screen.findByRole( 'button', { name: 'Reply in thread' } ) );
 	await user.type(
-		screen.getByRole( 'combobox', { name: 'Message this channel' } ),
+		screen.getByRole( 'combobox', { name: /^Reply to .* in a thread$/ } ),
 		'Reply{Enter}'
 	);
 	await waitFor( () =>

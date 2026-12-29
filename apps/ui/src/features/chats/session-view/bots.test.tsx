@@ -172,6 +172,44 @@ it( 'sets when a running site’s bot answers in a new local chat', async () => 
 	} );
 } );
 
+it( 'shows and changes how WordPress Studio answers in a channel', async () => {
+	const connector = createFakeConnector(
+		{
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			sessions: [
+				{
+					summary: makeSession( { id: 'main', channelId: '2', isChannelMain: true } ),
+					entries: [],
+				},
+			],
+		},
+		{
+			getOrganizationChannels: async () => [ { id: '2', name: 'Planning' } ],
+			getOrganizationBots: async () => [ STUDIO_BOT ],
+			getOrganizationChatMembers: async () => ( {
+				studio: { policy: { respond: 'fallback' }, overrides: {} },
+			} ),
+		}
+	);
+	const { user } = renderApp( { connector, path: '/sessions/main' } );
+	await user.click( await screen.findByRole( 'button', { name: 'Members' } ) );
+	const dialog = within( await screen.findByRole( 'dialog', { name: 'Members' } ) );
+	await user.click( await dialog.findByRole( 'button', { name: 'WordPress Studio Bot' } ) );
+	const answers = dialog.getByRole( 'combobox', { name: 'When WordPress Studio answers' } );
+	expect( answers ).toHaveTextContent( 'Answers when no other bot does' );
+	await user.click( answers );
+	await user.click( await screen.findByRole( 'option', { name: 'Answers everything' } ) );
+	await user.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+	await waitFor( () =>
+		expect( connector.getOrganizationChatMembers ).toHaveBeenCalledWith(
+			expect.objectContaining( {
+				changes: { studio: expect.objectContaining( { respond: 'always' } ) },
+			} )
+		)
+	);
+} );
+
 const AGENTS = [
 	{ id: 'ledger', name: 'Ledger', icon: ICON },
 	{ id: 'editor', name: 'Editor' },

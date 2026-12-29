@@ -710,11 +710,8 @@ export function createIpcConnector(): Connector {
 			channelId,
 			isChannelMain
 		): Promise< AiSessionSummary > {
-			return ( await ipcApi.createAiSession(
-				siteId,
-				remoteSite,
-				channelId,
-				isChannelMain
+			return ( await unwrapIpcError(
+				ipcApi.createAiSession( siteId, remoteSite, channelId, isChannelMain )
 			) ) as AiSessionSummary;
 		},
 

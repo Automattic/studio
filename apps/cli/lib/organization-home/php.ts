@@ -101,13 +101,22 @@ function studio_change_channel( $input ) {
 		$cursor = $page['next_cursor'];
 	} while ( null !== $cursor );
 	$id = $input['id'] ?? '';
-	if ( 'create' !== $input['action'] && ! isset( $channels[ $id ] ) ) {
+	if ( 'rename' === $input['action'] && ! isset( $channels[ $id ] ) ) {
 		throw new Exception( __( 'That channel is no longer available.' ) );
 	}
 	$description = array();
 	if ( 'delete' === $input['action'] ) {
-		studio_run( 'agents/delete-channel', array( 'id' => (int) $id ) );
-		unset( $channels[ $id ] );
+		foreach ( studio_get_automations() as $flow_id => $flow ) {
+			if ( in_array( $flow['scheduling_config']['studio']['chat'], $input['chats'], true ) ) {
+				studio_delete_automation( $flow_id );
+			}
+		}
+		// Already gone when an earlier try stopped halfway.
+		if ( isset( $channels[ $id ] ) ) {
+			studio_run( 'agents/delete-channel', array( 'id' => (int) $id ) );
+			unset( $channels[ $id ] );
+		}
+		$description['automations'] = studio_list_automations();
 	} else {
 		$settings = array( 'name' => $input['name'] );
 		$channel = 'create' === $input['action']
@@ -567,6 +576,10 @@ function studio_chat_members( $input ) {
 		$local = $overrides[ $id ] ?? array();
 		$member = 'agent:' . $id;
 		$starter = 'studio' === $id ? array( 'respond' => 'always' ) : array();
+		if ( 'studio' === $id && $local_channel ) {
+			// Only Studio's Members list knows this one: see $studio_fallback.
+			$base += array( 'respond' => 'fallback' );
+		}
 		$policy = $local + $base + ( $defaults[ $member ] ?? array() ) + $starter + $defaults_at_home;
 		$members[ $id ] = array( 'policy' => (object) $policy, 'overrides' => (object) $local );
 	}
@@ -860,7 +873,7 @@ function studio_take_turn( $input ) {
 		$set_in = $automation ? studio_home_chat( array( 'session' => $automation['scheduling_config']['studio']['chat'] ) ) : $chat;
 		$policies = studio_chat_policies( $bots, $input['site'] ?? '', $input['siteBots'] ?? array() );
 		$overrides = get_option( 'studio_chat_policy_' . $set_in, array() );
-		$studio_fallback = empty( $overrides['studio'] );
+		$studio_fallback = empty( $input['channelId'] ) ? empty( $overrides['studio'] ) : ! isset( $overrides['studio']['respond'] );
 		if ( ! empty( $input['channelId'] ) && $studio_fallback ) {
 			// In these channels Studio answers by default only if nobody else does, or when mentioned.
 			$policies['studio'] = array( 'respond' => 'mention' );

@@ -4,6 +4,7 @@ import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-si
 import type { AiSessionSummary, SiteDetails } from '@/data/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { SESSIONS_QUERY_KEY, useConnector } from '@/data/core';
+import { AUTOMATIONS_QUERY_KEY } from './use-organization-bots';
 import { primeSessionQueryData } from './use-sessions';
 import type { OrganizationChannelChange } from '@studio/common/sites/organization-channels';
 
@@ -22,12 +23,18 @@ export function useChangeOrganizationChannel() {
 	const connector = useConnector();
 	const client = useQueryClient();
 	return async ( change: OrganizationChannelChange ) => {
-		const result = await connector.changeOrganizationChannel!( change );
-		await client.cancelQueries( { queryKey: key } );
-		client.setQueryData( key, result.channels );
-		if ( change.action !== 'create' )
-			await client.invalidateQueries( { queryKey: SESSIONS_QUERY_KEY } );
-		return result;
+		try {
+			const result = await connector.changeOrganizationChannel!( change );
+			await client.cancelQueries( { queryKey: key } );
+			client.setQueryData( key, result.channels );
+			return result;
+		} finally {
+			// Its chats and automations can have changed even if it failed.
+			if ( change.action === 'delete' )
+				void client.invalidateQueries( { queryKey: AUTOMATIONS_QUERY_KEY } );
+			if ( change.action !== 'create' )
+				await client.invalidateQueries( { queryKey: SESSIONS_QUERY_KEY } );
+		}
 	};
 }
 

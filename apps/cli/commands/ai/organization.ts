@@ -148,13 +148,21 @@ export const registerChannelCommand = ( yargs: StudioArgv ) =>
 				.option( 'input', { type: 'string', demandOption: true } )
 				.option( 'path', { hidden: true } ),
 		handler: async ( { input } ) => {
+			const change = organizationChannelChangeSchema.parse( JSON.parse( input ) );
 			try {
-				await runChannelCommand( organizationChannelChangeSchema.parse( JSON.parse( input ) ) );
+				await runChannelCommand( change );
 			} catch ( error ) {
 				logger.reportError(
 					error instanceof LoggerError
 						? error
-						: new LoggerError( __( 'Failed to change the channel' ), error )
+						: new PlainLoggerError(
+								{
+									create: __( 'WordPress Studio couldn’t save the new channel. Try again.' ),
+									rename: __( 'WordPress Studio couldn’t save the new name. Try again.' ),
+									delete: __( 'WordPress Studio couldn’t finish deleting the channel. Try again.' ),
+								}[ change.action ],
+								error
+						  )
 				);
 			} finally {
 				await disconnectFromDaemon();

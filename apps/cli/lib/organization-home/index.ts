@@ -583,18 +583,21 @@ export async function changeHomeChannel(
 	assertMultiplayerEnabled();
 	const input = organizationChannelChangeSchema.parse( change );
 	await ensureOrganizationHome( logger );
-	return withLock( 'chat.lock', async () => {
-		const channel =
-			input.action === 'delete'
-				? ( await readOrganizationChannels() ).find( ( row ) => row.id === input.id )
-				: undefined;
-		const chats =
-			input.action === 'delete'
-				? ( await listAiSessions( getSessionsDirectory() ) ).filter(
-						( session ) => session.channelId === input.id
-				  )
-				: [];
-		const saved = await saveOrganizationChannels( await askHome( { ...input, do: 'channel' } ) );
+	if ( input.action !== 'delete' ) {
+		return withLock( 'chat.lock', async () =>
+			saveOrganizationChannels( await askHome( { ...input, do: 'channel' } ) )
+		);
+	}
+	const remove = async () => {
+		const channel = ( await readOrganizationChannels() ).find( ( row ) => row.id === input.id );
+		const chats = ( await listAiSessions( getSessionsDirectory() ) ).filter(
+			( session ) => session.channelId === input.id
+		);
+		const changed = await askHome( {
+			...input,
+			do: 'channel',
+			chats: chats.map( ( { id } ) => id ),
+		} );
 		if ( chats.length ) {
 			await updateConfig( ( { sessions } ) => {
 				for ( const { id, isChannelMain } of chats ) {
@@ -606,8 +609,12 @@ export async function changeHomeChannel(
 				}
 			} );
 		}
-		return saved;
-	} );
+		await saveAutomations( z.object( { automations: z.unknown() } ).parse( changed ).automations );
+		// Last, so the channel stays listed to try again if anything before this fails.
+		return saveOrganizationChannels( changed );
+	};
+	// The bots' lock first, as when an automation runs.
+	return withLock( 'bots.lock', () => withLock( 'chat.lock', remove ) );
 }
 
 async function assertChannelAvailable( id?: string ) {
@@ -635,7 +642,9 @@ export async function getHomeChatMembers(
 						{
 							policy: {
 								respond:
-									answers === 'rule'
+									input.channelId && id === STUDIO_BOT.id
+										? 'fallback'
+										: answers === 'rule'
 										? 'always'
 										: answers ?? ( id === STUDIO_BOT.id ? 'always' : 'mention' ),
 								criteria: rule,

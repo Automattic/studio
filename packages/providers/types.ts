@@ -1214,6 +1214,7 @@ export interface SiteAutomation {
 	// In seconds.
 	next: number | null;
 	last: number | null;
+	running: boolean;
 	// Whether the last run failed.
 	failed: boolean;
 }

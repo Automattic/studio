@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { describeSchedule } from './automation-schedule';
+import { describeSchedule, parseSchedule, toCron } from './automation-schedule';
 
 it.each( [
 	[ 'every_3_days', 'Every 3 days' ],
@@ -18,4 +18,13 @@ it.each( [
 	[ 'my_own_interval', 'On a schedule' ],
 ] )( 'says how often %s runs', ( schedule, words ) => {
 	expect( describeSchedule( schedule, 'en' ) ).toBe( words );
+} );
+
+it( 'edits a simple schedule without changing it, and leaves others alone', () => {
+	for ( const cron of [ '5 * * * *', '30 14 * * *', '0 9 * * 1-5', '0 10 * * 3' ] ) {
+		expect( toCron( parseSchedule( cron )! ) ).toBe( cron );
+	}
+	for ( const other of [ '0 9 * * 1,5', '0 9 1 * *', '5 * * * 1', '*/5 * * * *', 'daily' ] ) {
+		expect( parseSchedule( other ) ).toBeUndefined();
+	}
 } );

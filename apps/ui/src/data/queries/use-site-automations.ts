@@ -22,6 +22,8 @@ export function useSiteAutomations( sites: SiteDetails[] ) {
 				} ) ) as SiteAutomation[],
 			enabled: !! liveRemote,
 			staleTime: 60_000,
+			refetchInterval: ( { state }: { state: { data?: SiteAutomation[] } } ) =>
+				state.data?.some( ( { running } ) => running ) ? 5_000 : false,
 			retry: false,
 			meta: { persist: false },
 		} ) ),
@@ -39,7 +41,7 @@ export function useChangeSiteAutomation( { id, liveRemote }: SiteDetails ) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	return useMutation( {
-		mutationFn: ( input: { automation: string; change: 'pause' | 'resume' | 'delete' } ) =>
+		mutationFn: ( input: { automation: string; change: 'pause' | 'resume' | 'delete' | 'run' } ) =>
 			connector.runSitesAction( liveRemote!.provider, 'changeAutomation', {
 				site: String( liveRemote!.site.id ),
 				...input,
@@ -49,12 +51,18 @@ export function useChangeSiteAutomation( { id, liveRemote }: SiteDetails ) {
 	} );
 }
 
-/** Changes an automation's name, or what it asks. */
+/** Changes an automation's name, what it asks, or when it runs. */
 export function useEditSiteAutomation( { id, liveRemote }: SiteDetails ) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	return useMutation( {
-		mutationFn: ( input: { automation: string; step: string; name?: string; message?: string } ) =>
+		mutationFn: ( input: {
+			automation: string;
+			step: string;
+			name?: string;
+			message?: string;
+			schedule?: string;
+		} ) =>
 			connector.runSitesAction( liveRemote!.provider, 'editAutomation', {
 				site: String( liveRemote!.site.id ),
 				...input,

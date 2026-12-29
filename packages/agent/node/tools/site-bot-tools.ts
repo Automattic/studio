@@ -19,6 +19,8 @@ export function createSiteBotTools( {
 				description,
 				parameters: parameters as unknown as TSchema,
 				annotations: { readOnlyHint: readonly },
+				// A change can wait for an approval. Two at once would share an answer.
+				executionMode: readonly ? undefined : 'sequential',
 				execute: async ( _id, params, signal ) => {
 					const text = JSON.stringify(
 						await runSiteTool( name, params as Record< string, unknown >, signal )

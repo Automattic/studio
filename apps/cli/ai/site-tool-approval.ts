@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { readHeldChange } from '@studio/providers/site-approvals';
 import { __, sprintf } from '@wordpress/i18n';
 import type { AskUserHandler } from '@studio/agent/core/types';
@@ -12,10 +13,14 @@ export async function settleHeldChange(
 	{
 		askUser,
 		resolve,
+		signal,
 		unattended,
 	}: {
 		askUser: AskUserHandler;
-		resolve: ( id: string, decision: 'accept' | 'reject' ) => Promise< void >;
+		// What the change gave when it's made. Rejects with the site's reason when the site refuses.
+		resolve: ( id: string, decision: 'accept' | 'reject' ) => Promise< unknown >;
+		// Aborted when the turn was stopped, so nobody is asked.
+		signal?: AbortSignal;
 		// Nobody is there to answer: the card is recorded, and declined.
 		unattended: boolean;
 	}
@@ -24,13 +29,12 @@ export async function settleHeldChange(
 	if ( ! held ) {
 		return result;
 	}
-	// The site keeps a change it couldn't be told about waiting, and doesn't make it.
-	const decline = () => resolve( held.id, 'reject' ).catch( () => undefined );
 	const approve = __( 'Approve' );
 	/* translators: %s is a change a bot wants to make, such as "Edit the About page". */
 	const question = sprintf( __( 'Approve: %s?' ), held.summary.replace( /[.?]$/, '' ) );
 	let answer: string | undefined;
 	try {
+		signal?.throwIfAborted();
 		answer = (
 			await askUser( [
 				{
@@ -41,7 +45,7 @@ export async function settleHeldChange(
 					],
 					confirmation: {
 						details: held.changes.flatMap( ( { label, before, after } ) =>
-							before === undefined
+							! before
 								? [ label ? `${ label }: ${ after }` : after ]
 								: [
 										/* translators: %s is the text a change replaces. */
@@ -56,17 +60,30 @@ export async function settleHeldChange(
 		)[ question ];
 	} catch ( error ) {
 		// Stopped before an answer. Left waiting, the site could still make the change later.
-		await decline();
+		await resolve( held.id, 'reject' ).catch( () => undefined );
 		throw error;
 	}
+	const unconfirmed = ( error: unknown ) =>
+		`The site didn’t confirm it: “${ getErrorMessage(
+			error
+		) }”. The change may have been made, or may still be waiting for approval on the site. Do not propose it again. Check what the site has now, and tell the user.`;
 	if ( ! unattended && answer === approve ) {
-		await resolve( held.id, 'accept' );
-		return 'Approved. The site made the change.';
+		try {
+			const result = await resolve( held.id, 'accept' );
+			return { approval: 'Approved. The site made the change.', result };
+		} catch ( error ) {
+			return `The user approved. ${ unconfirmed( error ) }`;
+		}
 	}
-	await decline();
-	return unattended
-		? 'Not approved: nobody is watching this run, so nobody could approve it. Nothing changed. Do not reach the same result another way. Say so in your reply.'
-		: `Not approved. The user answered: "${
-				answer ?? ''
-		  }". Nothing changed. Do not reach the same result another way. Ask the user what they want instead.`;
+	const refusal = unattended
+		? 'Not approved: nobody is watching this run, so nobody could approve it.'
+		: `Not approved. The user answered: "${ answer ?? '' }".`;
+	try {
+		await resolve( held.id, 'reject' );
+	} catch ( error ) {
+		return `${ refusal } ${ unconfirmed( error ) }`;
+	}
+	return `${ refusal } Nothing changed. Do not reach the same result another way. ${
+		unattended ? 'Say so in your reply.' : 'Ask the user what they want instead.'
+	}`;
 }

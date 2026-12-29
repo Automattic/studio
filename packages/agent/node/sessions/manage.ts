@@ -138,12 +138,17 @@ export async function loadHydratedAiSession(
 	};
 }
 
-// Deletes the session's transcript and the metadata kept about it.
+// Deletes one chat someone picked: its transcript and the metadata kept about it. A main chat
+// goes only with its site.
 export async function deleteHydratedAiSession(
 	rootDirectory: string,
 	sessionIdOrPrefix: string
 ): Promise< AiSessionSummary > {
-	const deleted = await deleteAiSession( rootDirectory, sessionIdOrPrefix );
+	const { summary } = await loadAiSession( rootDirectory, sessionIdOrPrefix );
+	if ( summary.isChannelMain ) {
+		throw new Error( __( 'Change the channel instead of its main chat.' ) );
+	}
+	const deleted = await deleteAiSession( rootDirectory, summary.id );
 	await deleteSessionMetadata( deleted.id );
 	return deleted;
 }
@@ -160,7 +165,8 @@ export function holdAiSession( sessionId: string ): () => Promise< void > {
 			held = undefined;
 		}
 		if ( hold.deleteFrom ) {
-			await deleteHydratedAiSession( hold.deleteFrom, sessionId );
+			await deleteAiSession( hold.deleteFrom, sessionId );
+			await deleteSessionMetadata( sessionId );
 		}
 	};
 }

@@ -2,7 +2,15 @@ import fs from 'fs';
 import path from 'path';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { isErrnoException } from '@studio/common/lib/is-errno-exception';
+import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { getGlobalInstructionsPath } from '@studio/common/lib/well-known-paths';
+import { readOrganizationBots } from '@studio/common/sites/organization-bots';
+
+// In Multiplayer mode the bots' WordPress keeps the instructions, once it's set up.
+async function getInstructionsPath(): Promise< string > {
+	const bots = isMultiplayerEnabled() ? await readOrganizationBots() : [];
+	return bots.find( ( { rules } ) => rules )?.rules ?? getGlobalInstructionsPath();
+}
 
 export async function getGlobalInstructionsEnabled(): Promise< boolean > {
 	return ( await readConfig() ).preferences.globalInstructionsEnabled !== false;
@@ -15,10 +23,9 @@ export async function setGlobalInstructionsEnabled( enabled: boolean ): Promise<
 }
 
 /**
- * Read the user's global agent instructions (`~/.studio/knowledge/instructions.md`)
- * for injection into the system prompt. Returns `undefined` when they're
- * switched off, or the file is missing, empty, or unreadable — the agent must
- * keep working without instructions.
+ * Read the user's global agent instructions for injection into the system prompt.
+ * Returns `undefined` when they're switched off, or the file is missing, empty,
+ * or unreadable — the agent must keep working without instructions.
  */
 export async function readGlobalInstructions(): Promise< string | undefined > {
 	if ( ! ( await getGlobalInstructionsEnabled() ) ) {
@@ -26,7 +33,7 @@ export async function readGlobalInstructions(): Promise< string | undefined > {
 	}
 	let content: string;
 	try {
-		content = await fs.promises.readFile( getGlobalInstructionsPath(), 'utf8' );
+		content = await fs.promises.readFile( await getInstructionsPath(), 'utf8' );
 	} catch ( error ) {
 		if ( ! isErrnoException( error ) || error.code !== 'ENOENT' ) {
 			console.error( '[global-instructions] Failed to read instructions file:', error );
@@ -43,7 +50,7 @@ export async function readGlobalInstructions(): Promise< string | undefined > {
  */
 export async function readGlobalInstructionsFile(): Promise< string | null > {
 	try {
-		return await fs.promises.readFile( getGlobalInstructionsPath(), 'utf8' );
+		return await fs.promises.readFile( await getInstructionsPath(), 'utf8' );
 	} catch ( error ) {
 		if ( isErrnoException( error ) && error.code === 'ENOENT' ) {
 			return null;
@@ -53,7 +60,7 @@ export async function readGlobalInstructionsFile(): Promise< string | null > {
 }
 
 export async function writeGlobalInstructions( content: string ): Promise< void > {
-	const filePath = getGlobalInstructionsPath();
+	const filePath = await getInstructionsPath();
 	await fs.promises.mkdir( path.dirname( filePath ), { recursive: true } );
 	await fs.promises.writeFile( filePath, content, 'utf8' );
 }

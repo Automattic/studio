@@ -163,7 +163,7 @@ export interface BuildSystemPromptOptions {
 	// The tools registered for this session; the prompt lists them instead of
 	// hand-writing the list.
 	tools?: ToolPromptContribution[];
-	// The user's global instructions (~/.studio/knowledge/instructions.md).
+	// The user’s global instructions (global-instructions.ts).
 	userInstructions?: string;
 	// Another agent (Codex, Claude Code, …) drives the Studio tools over MCP,
 	// with its own file tools and conversation.

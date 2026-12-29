@@ -195,7 +195,7 @@ it( 'adds, changes and deletes a bot', async () => {
 	);
 	await userEvent.click( screen.getByRole( 'checkbox', { name: 'Shop' } ) );
 	await userEvent.click( screen.getByRole( 'combobox', { name: 'Tools' } ) );
-	await userEvent.click( await screen.findByRole( 'option', { name: 'Look only' } ) );
+	await userEvent.click( await screen.findByRole( 'option', { name: 'Read-only' } ) );
 	await userEvent.click( screen.getByRole( 'combobox', { name: 'Model' } ) );
 	await userEvent.click( await screen.findByRole( 'option', { name: 'Fast' } ) );
 	click( 'Save' );
@@ -209,7 +209,7 @@ it( 'adds, changes and deletes a bot', async () => {
 		toolPolicy: readPolicy,
 	} );
 	await choose( 'Edit' );
-	expect( screen.getByRole( 'combobox', { name: 'Tools' } ) ).toHaveTextContent( 'Look only' );
+	expect( screen.getByRole( 'combobox', { name: 'Tools' } ) ).toHaveTextContent( 'Read-only' );
 
 	// Picking starts from what the bot has now, and a save changes only what was touched.
 	await userEvent.click( screen.getByRole( 'combobox', { name: 'Tools' } ) );

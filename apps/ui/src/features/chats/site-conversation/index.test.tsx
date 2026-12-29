@@ -1879,11 +1879,11 @@ it( 'links a message a bot sent from elsewhere to where it was then', async () =
 	// The thread's own channel, and the thread itself, aren't elsewhere.
 	expect(
 		screen
-			.getAllByRole( 'link', { name: /^(Sent from|From) / } )
+			.getAllByRole( 'link', { name: /^(Sent from|View in) / } )
 			.map( ( link ) => link.textContent )
 	).toEqual( [
 		'Sent from #Office',
-		'From #Kitchen',
+		'View in #Kitchen',
 		'Sent from “New desks”',
 		'Sent from another conversation',
 	] );
@@ -1925,7 +1925,7 @@ it( 'starts the thread on send, posts there with mentions, and stays in the chan
 		],
 	] );
 	await user.click( thread );
-	const back = await screen.findByRole( 'link', { name: 'From #Kitchen' } );
+	const back = await screen.findByRole( 'link', { name: 'View in #Kitchen' } );
 	expect( screen.getAllByText( 'Is the menu live?' ) ).toHaveLength( 1 );
 	expect( screen.getByText( 'Sam' ) ).toBeVisible();
 	expect( screen.getByText( '1 reply' ) ).toBeVisible();

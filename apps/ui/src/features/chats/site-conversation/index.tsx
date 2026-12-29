@@ -189,7 +189,8 @@ function ThreadLink( {
 
 // Where a bot was when it sent a message here, so people can see why it did.
 function SentFrom( { site, conversationId }: { site: SiteDetails; conversationId: string } ) {
-	const { channel, addedThread } = useConversationChannel( site, conversationId );
+	const { channel, addedThread, isPending } = useConversationChannel( site, conversationId );
+	if ( isPending ) return null;
 	const isMain = channel?.mainConversationId === conversationId;
 	const thread = channel?.threads.find( ( { id } ) => id === conversationId ) ?? addedThread;
 	return (
@@ -1049,7 +1050,7 @@ export function SiteConversationView( {
 												hashScrollIntoView={ false }
 											>
 												{ sprintf(
-													/* translators: %s: channel name. */ __( 'From #%s' ),
+													/* translators: %s: channel name. */ __( 'View in #%s' ),
 													channelName
 												) }
 											</Link>

@@ -187,6 +187,9 @@ const LIVE_SITE_TOOLS: Partial< Record< BotToolChoice, string[] > > = {
 	generateImages: [ 'image_generation' ],
 };
 
+// Data Machine's category for everything the site's plugins can do that only reads.
+const LIVE_SITE_READONLY_CATEGORY = 'readonly';
+
 /**
  * A bot's tool policy for a live site, or none when it may use everything. It only names tools the
  * bot was given: a choice with some of its tools missing is left out, and so is every tool of a
@@ -209,6 +212,9 @@ export function getLiveSiteToolPolicy( policy: unknown ): ToolPolicy | undefined
 				...allowed.filter( ( tool ) => tool.includes( '/' ) ),
 			] ),
 		],
-		categories: [],
+		categories:
+			parsed.mode === 'allow' && parsed.categories.includes( READ_TOOLS_CATEGORY )
+				? [ LIVE_SITE_READONLY_CATEGORY ]
+				: [],
 	};
 }

@@ -12,7 +12,11 @@ it.each( [
 	[
 		'Read-only',
 		allow( [], [ 'studio-own', 'studio-read' ] ),
-		{ has: [ 'agent_memory', 'read', 'local_search' ], lacks: [ 'bash', 'write', 'upsert_post' ] },
+		{
+			has: [ 'agent_memory', 'read', 'local_search' ],
+			lacks: [ 'bash', 'write', 'upsert_post' ],
+			categories: [ 'readonly' ],
+		},
 	],
 	[
 		'Chat only',
@@ -36,6 +40,7 @@ it.each( [
 		return;
 	}
 	expect( live?.mode ).toBe( 'allow' );
+	expect( live?.categories ).toEqual( 'categories' in expected ? expected.categories : [] );
 	expect( live?.tools ).toEqual( expect.arrayContaining( expected.has ) );
 	expect( live?.tools.filter( ( tool ) => expected.lacks.includes( tool ) ) ).toEqual( [] );
 } );

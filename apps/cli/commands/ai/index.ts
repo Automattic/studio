@@ -150,6 +150,7 @@ import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry
 import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
 import type { LoadedAiSession, TurnStatus } from '@studio/agent/protocol/sessions/types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { TracksProps } from '@studio/common/lib/record-tracks-event';
 
 const logger = new Logger< string >();
@@ -1302,15 +1303,16 @@ export async function runCommand( options: {
 		if ( bot ) {
 			bot.toolPolicies = [ runs?.toolPolicy, ...( replier?.limits ?? [] ) ];
 			const agentId = runs?.agentId;
+			const settle = ( heldBy: ConfigSite, result: unknown ) =>
+				settleHeldChange( result, {
+					askUser: askUserAndPersistAnswers,
+					resolve: ( approval, decision ) => resolveSiteBotApproval( heldBy, approval, decision ),
+					unattended: ui instanceof JsonAdapter && ui.unattended,
+				} );
 			if ( agentId && siteData ) {
 				bot.siteTools = runs.tools;
 				bot.runSiteTool = async ( name, parameters, signal ) =>
-					settleHeldChange( await runSiteBotTool( siteData, agentId, name, parameters, signal ), {
-						askUser: askUserAndPersistAnswers,
-						resolve: ( approval, decision ) =>
-							resolveSiteBotApproval( siteData, approval, decision ),
-						unattended: ui instanceof JsonAdapter && ui.unattended,
-					} );
+					settle( siteData, await runSiteBotTool( siteData, agentId, name, parameters, signal ) );
 			}
 			// A bot from the home has the site's abilities its policy names.
 			const abilities = agentId ? [] : listPolicyAbilities( runs?.toolPolicy );
@@ -1321,7 +1323,10 @@ export async function runCommand( options: {
 				);
 				bot.siteTools = tools;
 				bot.runSiteTool = async ( name, parameters, signal ) =>
-					runLocalSiteAbility( siteData, resolve( name, parameters ), signal );
+					settle(
+						siteData,
+						await runLocalSiteAbility( siteData, resolve( name, parameters ), signal )
+					);
 			}
 		}
 		if ( bot && runs?.id === STUDIO_BOT.id ) {

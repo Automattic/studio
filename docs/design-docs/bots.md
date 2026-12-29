@@ -58,7 +58,7 @@ The bots differ in job, tools, model and where they run. To the people using the
 - **Runtime**: what runs a bot's turn: WordPress Studio on a laptop, WordPress.com, a coding agent on a server, a remote service, or the site itself. The bots people use in WordPress Studio run on [Pi](#connecting-bots) by default.
 - **Space**: a top-level group of channels.
 - **Sites and accounts**: what an organization manages, such as a WordPress site, an Instagram account or a GitHub repository. They belong to the organization, and each can have its own channels.
-- **Channel**: a named place in an organization with members, such as `#general`. It has a main conversation and threads. It can be about any of the organization's sites and accounts, or none.
+- **Channel**: a named place in an organization with members, such as `#General`. It has a main conversation and threads. It can be about any of the organization's sites and accounts, or none.
 - **Thread**: a named conversation about one thing, inside a channel. The site stores its transcript.
 - **Member**: a person or a bot that belongs to an organization, a channel or a thread.
 - **Response policy**: when a bot answers in a given place.
@@ -184,7 +184,7 @@ Everybody can have an organization of their own in WordPress Studio. Its home is
 **It's created with the first bot or channel that needs it**: a bot they add themselves that doesn't belong to the organization of a hosted site, or the organization's first channel. WordPress Studio's agent isn't tied to a site either, but it's built into Studio and runs without a WordPress of its own. Someone who only uses that agent has nothing extra set up or running, and their preferences and chats stay in Studio's own files. When Studio's own site is created, the agent joins it as a member, so it can share chats with the other bots.
 
 - **Setup is part of adding the bot or channel.** It takes about a minute and shows its progress. If it fails, WordPress Studio's agent keeps working and the person can try again.
-- **Earlier chats keep working.** They're threads in their site's `#general` _(planned)_. New chats use the hidden WordPress once it exists.
+- **Earlier chats keep working.** They're threads in their site's `#General`. New chats use the hidden WordPress once it exists.
 
 Once it exists:
 
@@ -217,12 +217,12 @@ Memory is what one bot has learned. **Knowledge** is what the whole organization
 
 ## Channels and threads
 
-**A channel is on a site or an account, or belongs to the whole organization. Either way, it has threads.** A site's channels are for work on that site, and are listed inside it. An account, such as an Instagram account, has channels the same way _(planned)_. The organization's own channels aren't tied to either: `#marketing` might cover the shop and its Instagram account, and `#general` nothing in particular. Bots follow the same pattern: the organization's bots can join any of its channels, and a site's own bots join that site's.
+**A channel is on a site or an account, or belongs to the whole organization. Either way, it has threads.** A site's channels are for work on that site, and are listed inside it. An account, such as an Instagram account, has channels the same way _(planned)_. The organization's own channels aren't tied to either: `#marketing` might cover the shop and its Instagram account, and `#General` nothing in particular. Bots follow the same pattern: the organization's bots can join any of its channels, and a site's own bots join that site's.
 
-**Every conversation in WordPress Studio belongs to a channel** _(planned)_. People start in a channel, not with a chat that belongs nowhere:
+**Every conversation in WordPress Studio belongs to a channel**. People start in a channel, not with a chat that belongs nowhere:
 
-- **Everyone starts with `#general`.** Each local site has one, and so does the organization on a person's computer. WordPress Studio's agent answers there, so it needs no bot and no hidden WordPress. A live site without channels of its own gets one too, which only that person sees.
-- **Chats from before are threads there.** Each is in its site's `#general`. Those without a site, or whose site is gone, are in the organization's. Nothing is converted, so turning Multiplayer mode off brings the old view back.
+- **Everyone starts with `#General`.** Each local site has one, and so does the organization on a person's computer. WordPress Studio's agent answers there, so it needs no bot and no hidden WordPress. A live site without channels of its own gets one too, which only that person sees.
+- **Chats from before are threads there.** Each is in its site's `#General`. Those without a site, or whose site is gone, are in the organization's. Nothing is converted, so turning Multiplayer mode off brings the old view back.
 - **There's no New chat button and no Recent list.** The shortcut for a new chat starts a thread in the open channel.
 - **Private chats on a live site stay private.** On a live site with its own channels they're listed inside it as **Earlier chats**. Joining a channel never shares them.
 
@@ -480,7 +480,6 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
-- [ ] `#general` in every local site and organization, with earlier chats as its threads
 - [ ] Changing a bot's answering settings by asking it, in local chats
 - [ ] Channels linked to several sites and accounts
 - [ ] **Add bot** on a live site

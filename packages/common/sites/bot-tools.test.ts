@@ -10,7 +10,7 @@ const allow = ( tools: string[], categories: string[] = [] ) => ( {
 it.each( [
 	[ 'Everything', undefined, undefined ],
 	[
-		'Look only',
+		'Read-only',
 		allow( [], [ 'studio-own', 'studio-read' ] ),
 		{ has: [ 'agent_memory', 'read', 'local_search' ], lacks: [ 'bash', 'write', 'upsert_post' ] },
 	],

@@ -12,8 +12,7 @@ const grant = ( agent_id: string, user_id: number, role: string ) => ( {
 const run = (
 	action: SiteMemberAction,
 	ability: Parameters< typeof runSiteConversationAction >[ 2 ]
-) =>
-	runSiteConversationAction( action, { agent: 'helper', user_id: '5' }, ability, async () => true );
+) => runSiteConversationAction( action, { agent: 'helper', user_id: '5' }, ability );
 
 it( 'lists distinct people who can chat and marks site-wide grants', async () => {
 	const ability = vi

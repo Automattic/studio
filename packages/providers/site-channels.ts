@@ -68,6 +68,14 @@ const channelRow = z.object( {
 	visibility: visibility.optional(),
 	threads: replies.nullable().optional(),
 	effective_threads: replies.nullable().optional(),
+	viewer_access: z
+		.object( {
+			member: id,
+			can_update: z.boolean(),
+			can_delete: z.boolean(),
+			can_leave: z.boolean(),
+		} )
+		.nullish(),
 } );
 const channelOutput = z.object( { channel: channelRow } );
 const channelsOutput = z.object( {
@@ -183,7 +191,6 @@ const actions: readonly string[] = [
 	'openChannel',
 	'createChannel',
 	'updateChannel',
-	'canDeleteChannel',
 	'deleteChannel',
 	'newChannelThread',
 	'startChannelThread',
@@ -329,6 +336,13 @@ function channelSummary( row: z.infer< typeof channelRow > ): Omit< SiteChannel,
 		id: String( row.id ),
 		name: row.name,
 		...( row.kind === 'direct' && { direct: true } ),
+		...( row.viewer_access && {
+			access: {
+				canUpdate: row.viewer_access.can_update,
+				canDelete: row.viewer_access.can_delete,
+				...( row.viewer_access.can_leave && { viewer: row.viewer_access.member } ),
+			},
+		} ),
 		mainConversationId: row.main_session_id ?? null,
 		...( row.main_activity_gmt !== undefined && {
 			mainActivityAt: activity( row.main_activity_gmt ) ?? null,
@@ -570,8 +584,7 @@ async function readConversation(
 export async function runSiteChannelAction(
 	action: SiteChannelAction,
 	input: Record< string, string >,
-	run: RunAbility,
-	hasAbility: ( name: string ) => Promise< boolean >
+	run: RunAbility
 ) {
 	switch ( action ) {
 		case 'listChannels':
@@ -608,8 +621,6 @@ export async function runSiteChannelAction(
 			);
 			return channelSummary( channel );
 		}
-		case 'canDeleteChannel':
-			return hasAbility( 'agents/delete-channel' );
 		case 'deleteChannel': {
 			const { channel } = channelInput.parse( input );
 			const id = z.number().int().parse( Number( channel ) );

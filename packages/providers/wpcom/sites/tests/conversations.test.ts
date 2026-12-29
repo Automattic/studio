@@ -242,6 +242,7 @@ it( 'lists followed threads and all pages of threads shared outside readable cha
 		name: `Channel ${ id }`,
 		main_session_id: 'main',
 		main_activity_gmt: '2026-12-22 21:30:18',
+		viewer_access: { member: 'user:5', can_update: false, can_delete: true, can_leave: true },
 	} );
 	reply = ( body ) => {
 		const { path, body: json } = body as { path: string; body: string };
@@ -304,6 +305,7 @@ it( 'lists followed threads and all pages of threads shared outside readable cha
 			{
 				id: '2',
 				name: 'Channel 2',
+				access: { canUpdate: false, canDelete: true, viewer: 'user:5' },
 				mainConversationId: 'main',
 				mainActivityAt: '2026-12-22T21:30:18Z',
 				threads: [
@@ -825,22 +827,6 @@ it.each( [
 		expect( JSON.parse( request.body ) ).toEqual( { input } );
 	}
 );
-
-it.each( [
-	[ { name: 'agents/delete-channel' }, true ],
-	[ { code: 'rest_ability_not_found' }, false ],
-] )( 'checks for the delete ability without running it (%j)', async ( body, available ) => {
-	reply = { body: { body } };
-	await expect( wpcomSites.action!( config, 'canDeleteChannel', { site: '123' } ) ).resolves.toBe(
-		available
-	);
-	expect( requests ).toHaveLength( 1 );
-	expect( requests[ 0 ].method ).toBe( 'GET' );
-	const url = new URL( requests[ 0 ].path!, 'https://example.test' );
-	expect( url.searchParams.get( 'path' ) ).toBe(
-		'/wp-abilities/v1/abilities/agents/delete-channel'
-	);
-} );
 
 it.each( [
 	[ 'agents_channel_has_children', 409, 'Delete the sub-channels first.' ],

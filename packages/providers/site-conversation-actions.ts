@@ -35,12 +35,10 @@ export function isSiteConversationAction( name: string ): name is SiteConversati
 export function runSiteConversationAction(
 	action: SiteConversationAction,
 	input: Record< string, string >,
-	runAbility: RunAbility,
-	hasAbility: ( name: string ) => Promise< boolean >
+	runAbility: RunAbility
 ) {
 	if ( action === 'uploadConversationFile' ) return uploadSiteConversationFile( input, runAbility );
-	if ( isSiteChannelAction( action ) )
-		return runSiteChannelAction( action, input, runAbility, hasAbility );
+	if ( isSiteChannelAction( action ) ) return runSiteChannelAction( action, input, runAbility );
 	if ( isSiteAutomationAction( action ) )
 		return runSiteAutomationAction( action, input, runAbility );
 	if ( isSiteBotToolsAction( action ) ) return runSiteBotToolsAction( action, input, runAbility );

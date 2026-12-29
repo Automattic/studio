@@ -129,7 +129,7 @@ function LiveChannelActions( {
 		checking,
 		menu,
 		trigger: triggerProps,
-	} = useLazyActionsMenu( () => check( site, channel ) );
+	} = useLazyActionsMenu( () => check( site, channel ), channel.access );
 	const viewer = access?.viewer;
 	const label = sidebar
 		? sprintf(
@@ -163,9 +163,9 @@ function LiveChannelActions( {
 							{ __( 'Leave channel' ) }
 						</Menu.Item>
 					) }
-					{ access?.canUpdate && access.canDelete && (
+					{ access?.canDelete && (
 						<>
-							<Menu.Separator />
+							{ ( access.canUpdate || viewer ) && <Menu.Separator /> }
 							<Menu.Item
 								destructive
 								disabled={ remove.pending }
@@ -176,7 +176,7 @@ function LiveChannelActions( {
 							</Menu.Item>
 						</>
 					) }
-					{ ! access?.canUpdate && ! viewer && (
+					{ ! access?.canUpdate && ! access?.canDelete && ! viewer && (
 						<Menu.Item disabled>
 							{ checking && <Spinner /> }
 							<span role="status">

@@ -37,6 +37,7 @@ import type {
 } from '@/data/core';
 import type {
 	SiteChannel,
+	SiteChannelAccess,
 	SiteChannelAction,
 	SiteChannelSettings,
 	SiteChannels,
@@ -426,23 +427,17 @@ function useChannelAction() {
 	};
 }
 
+// For sites that don't list what the person may do with each channel.
 export function useCheckChannelAccess() {
-	const open = useOpenChannel();
 	const run = useChannelAction();
 	const client = useQueryClient();
-	return async ( site: SiteDetails, channel: SiteChannel ) => {
-		// A partial deletion can remove the main chat before removing the channel, so don't make another.
-		const deletionTried = !! deletionIds.get( `${ site.id }/${ channel.id }` );
-		const conversation = deletionTried ? channel.mainConversationId : await open( site, channel );
+	return async ( site: SiteDetails, channel: SiteChannel ): Promise< SiteChannelAccess > => {
+		const conversation = channel.mainConversationId;
 		const cached =
 			conversation &&
 			client.getQueryData< SiteConversation >( conversationKey( site.id, conversation ) );
 		const [ members, chat ] = await Promise.all( [
-			run(
-				site,
-				'members',
-				deletionTried || ! conversation ? { channel: channel.id } : { conversation }
-			).catch( () => null ) as Promise< SiteMembers | null >,
+			run( site, 'members', { channel: channel.id } ) as Promise< SiteMembers >,
 			cached ||
 				( conversation
 					? ( run( site, 'readChannelConversation', { conversation } ).catch(
@@ -450,26 +445,12 @@ export function useCheckChannelAccess() {
 					  ) as Promise< SiteConversation | null > )
 					: null ),
 		] );
-		const checkDeletion = () => run( site, 'canDeleteChannel', {} ).catch( () => false );
-		const [ channelMembers, deletable ] = await Promise.all( [
-			chat?.viewer?.startsWith( 'user:' )
-				? ( run( site, 'members', { channel: channel.id } ).catch(
-						() => null
-				  ) as Promise< SiteMembers | null > )
-				: null,
-			members?.canUpdate === true && checkDeletion(),
-		] );
-		if ( ! members && ! channelMembers ) throw new Error();
-		const canUpdate = ( members ?? channelMembers )?.canUpdate === true;
-		const canDelete = canUpdate && ( members ? deletable : await checkDeletion() ) === true;
 		return {
-			canUpdate,
-			canDelete,
+			canUpdate: members.canUpdate,
+			// The same people can delete it.
+			canDelete: members.canUpdate,
 			// Nobody can leave a direct channel: its two members are fixed.
-			viewer:
-				channelMembers && ! channel.direct
-					? directViewer( chat?.viewer, channelMembers )
-					: undefined,
+			viewer: channel.direct ? undefined : directViewer( chat?.viewer, members ),
 		};
 	};
 }

@@ -10,8 +10,7 @@ const run = (
 	runSiteConversationAction(
 		action,
 		{ agent: 'ledger', policy: JSON.stringify( policy ) },
-		ability,
-		async () => true
+		ability
 	);
 const readonly = { mode: 'allow', tools: [ 'read' ], categories: [ 'readonly' ] };
 

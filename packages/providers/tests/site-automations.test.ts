@@ -48,6 +48,7 @@ it( 'lists what messages a bot', async () => {
 			flow( 2, [ message( { agent: '', session_id: '', connector: 'roadie' } ) ], {
 				scheduling_config: { interval: 'manual', webhook_enabled: true },
 				next_run: '2027-01-01 00:48:45',
+				is_running: true,
 			} ),
 			flow( 3, [ { step_type: 'ai' } ] ),
 			{ ...flow( 4, [] ), flow_config: [] },
@@ -67,6 +68,7 @@ it( 'lists what messages a bot', async () => {
 			ownerLeft: true,
 			next: null,
 			last: Date.UTC( 2026, 11, 28, 14, 0, 4 ) / 1000,
+			running: false,
 			failed: true,
 		},
 		{
@@ -78,6 +80,7 @@ it( 'lists what messages a bot', async () => {
 			paused: false,
 			next: Date.UTC( 2027, 0, 1, 0, 48, 45 ) / 1000,
 			last: null,
+			running: true,
 			failed: false,
 		},
 	] );
@@ -122,6 +125,20 @@ it( 'edits only what changed', async () => {
 		],
 		[ 'datamachine/update-flow', { flow_id: 7, flow_name: 'Greeting' } ],
 	] );
+	runAbility.mockClear();
+	runAbility.mockResolvedValueOnce( {
+		flows: [ { scheduling_config: { interval: 'daily', enabled: false, timezone: 'Asia/Tokyo' } } ],
+	} );
+	await edit( { schedule: '0 9 * * 1' } );
+	expect( runAbility ).toHaveBeenLastCalledWith( 'datamachine/update-flow', {
+		flow_id: 7,
+		scheduling_config: {
+			interval: 'cron',
+			cron_expression: '0 9 * * 1',
+			enabled: false,
+			timezone: 'Asia/Tokyo',
+		},
+	} );
 	runAbility.mockResolvedValue( { error: 'flow_step_not_found' } );
 	await expect( edit( { message: 'Hi' } ) ).rejects.toThrow( 'no longer on the site' );
 } );

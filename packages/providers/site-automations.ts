@@ -11,6 +11,7 @@ const ABILITIES = {
 	pause: 'datamachine/pause-flow',
 	resume: 'datamachine/resume-flow',
 	delete: 'datamachine/delete-flow',
+	run: 'datamachine/run-flow',
 };
 
 const REFUSED = [ 'ability_invalid_permissions', 'rest_ability_cannot_execute', 'rest_forbidden' ];
@@ -24,7 +25,7 @@ const automation = z
 
 const changeInput = z.object( {
 	automation,
-	change: z.enum( [ 'pause', 'resume', 'delete' ] ),
+	change: z.enum( [ 'pause', 'resume', 'delete', 'run' ] ),
 } );
 
 // Only what the person changed.
@@ -33,6 +34,8 @@ const editInput = z.object( {
 	step: z.string().min( 1 ),
 	name: z.string().trim().min( 1 ).optional(),
 	message: z.string().trim().min( 1 ).optional(),
+	// A cron expression on the site's clock.
+	schedule: z.string().min( 1 ).optional(),
 } );
 
 const text = z.string().nullish();
@@ -70,6 +73,7 @@ const flowSchema = z.object( {
 	last_run: time,
 	last_run_status: text,
 	next_run: time,
+	is_running: z.boolean().nullish(),
 } );
 
 const ACTIONS: readonly string[] = [
@@ -109,15 +113,13 @@ function toAutomation( flow: z.infer< typeof flowSchema > ): SiteAutomation | []
 		ownerLeft: ! flow.enabled && paused_reason === 'owner_left' ? true : undefined,
 		next: flow.next_run,
 		last: flow.last_run,
+		running: !! flow.is_running,
 		failed: !! flow.last_run_status?.startsWith( 'failed' ),
 	};
 }
 
-async function change( runAbility: RunAbility, ability: string, input: Record< string, unknown > ) {
-	const output = await runAbility( ability, input );
-	if ( z.object( { success: z.literal( true ) } ).safeParse( output ).success ) return;
-	const code = siteAbilityError( output );
-	throw new RemoteSiteError(
+const siteError = ( code?: string ) =>
+	new RemoteSiteError(
 		code && GONE.includes( code )
 			? __( 'This automation is no longer on the site.' )
 			: code && REFUSED.includes( code )
@@ -125,6 +127,23 @@ async function change( runAbility: RunAbility, ability: string, input: Record< s
 			: __( 'The site didn’t complete the request.' ),
 		'site_automations'
 	);
+
+async function change( runAbility: RunAbility, ability: string, input: Record< string, unknown > ) {
+	const output = await runAbility( ability, input );
+	if ( z.object( { success: z.literal( true ) } ).safeParse( output ).success ) return;
+	throw siteError( siteAbilityError( output ) );
+}
+
+// Saving a schedule replaces all of it, such as whether it's paused, so the rest goes back as it was.
+async function getScheduling( id: number, runAbility: RunAbility ) {
+	const output = await runAbility( 'datamachine/get-flows', { flow_id: id } );
+	const found = z
+		.object( {
+			flows: z.tuple( [ z.object( { scheduling_config: z.record( z.string(), z.unknown() ) } ) ] ),
+		} )
+		.safeParse( output );
+	if ( ! found.success ) throw siteError( siteAbilityError( output ) );
+	return found.data.flows[ 0 ].scheduling_config;
 }
 
 export async function runSiteAutomationAction(
@@ -138,15 +157,25 @@ export async function runSiteAutomationAction(
 		return { success: true };
 	}
 	if ( action === 'editAutomation' ) {
-		const { automation: id, step, name, message } = editInput.parse( input );
+		const { automation: id, step, name, message, schedule } = editInput.parse( input );
 		if ( message ) {
 			await change( runAbility, 'datamachine/update-flow-step', {
 				flow_step_id: step,
 				flow_step_settings: { message },
 			} );
 		}
-		if ( name ) {
-			await change( runAbility, 'datamachine/update-flow', { flow_id: id, flow_name: name } );
+		if ( name || schedule ) {
+			await change( runAbility, 'datamachine/update-flow', {
+				flow_id: id,
+				...( name && { flow_name: name } ),
+				...( schedule && {
+					scheduling_config: {
+						...( await getScheduling( id, runAbility ) ),
+						interval: 'cron',
+						cron_expression: schedule,
+					},
+				} ),
+			} );
 		}
 		return { success: true };
 	}

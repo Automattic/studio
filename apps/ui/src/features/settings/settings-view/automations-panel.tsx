@@ -19,7 +19,7 @@ import {
 	Menu,
 	Textarea,
 } from '@studio/ds';
-import { ChatIcon, EllipsisVerticalIcon, PencilIcon, TrashIcon } from '@studio/ds/icons';
+import { ChatIcon, EllipsisVerticalIcon, PencilIcon, PlayIcon, TrashIcon } from '@studio/ds/icons';
 import { useNavigate } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { useId, useRef, useState } from 'react';
@@ -41,9 +41,9 @@ import { useUserLocale } from '@/data/queries/use-user-locale';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { RelativeTime } from '@/features/site-card';
 import { getSessionTitle } from '@/lib/chat-mention';
-import { describeSchedule } from './automation-schedule';
+import { describeSchedule, parseSchedule, toCron, weekdayName } from './automation-schedule';
 import { BotAvatar } from './bot-avatar';
-import { SettingsGroup, SettingsRow, SettingsToggle } from './rows';
+import { SettingsGroup, SettingsRow, SettingsSelect, SettingsToggle } from './rows';
 import styles from './style.module.css';
 import type { Automation, SiteDetails } from '@/data/core';
 import type { SiteAutomation } from '@studio/providers';
@@ -98,7 +98,7 @@ const Line = ( { children }: { children: ReactNode } ) => (
 );
 
 interface AutomationChangeState {
-	action?: 'pause' | 'resume' | 'delete';
+	action?: 'pause' | 'resume' | 'delete' | 'run';
 	isPending: boolean;
 	error: Error | null;
 }
@@ -109,25 +109,29 @@ function AutomationRow( {
 	when,
 	details,
 	failed,
+	running,
 	change,
 	onChange,
 	onOpenChat,
 	onEdit,
+	onRun,
 }: {
 	automation: Pick< Automation, 'name' | 'reads' | 'last' | 'paused' >;
 	bot?: { name: string; icon?: string };
 	when: string;
 	details?: ReactNode;
 	failed?: boolean;
+	running?: boolean;
 	change: AutomationChangeState;
 	onChange: ( action: 'pause' | 'resume' | 'delete' ) => void;
 	onOpenChat?: () => void;
 	onEdit?: () => void;
+	onRun?: () => void;
 } ) {
 	const [ deleting, setDeleting ] = useState( false );
 	// Shows the choice while the bots' WordPress saves it.
 	const isOn =
-		change.isPending && change.action && change.action !== 'delete'
+		( change.action === 'resume' || change.action === 'pause' ) && change.isPending
 			? change.action === 'resume'
 			: ! paused;
 	return (
@@ -163,7 +167,9 @@ function AutomationRow( {
 					) }
 					{ details }
 					<Line>
-						{ last ? (
+						{ running ? (
+							__( 'Running…' )
+						) : last ? (
 							<RelativeTime
 								timestamp={ last * 1000 }
 								active
@@ -210,6 +216,12 @@ function AutomationRow( {
 					}
 				/>
 				<Menu.Popup side="bottom" align="end">
+					{ onRun && (
+						<Menu.Item disabled={ running } onClick={ onRun }>
+							<PlayIcon />
+							{ __( 'Run now' ) }
+						</Menu.Item>
+					) }
 					{ onEdit && (
 						<Menu.Item onClick={ onEdit }>
 							<PencilIcon />
@@ -300,6 +312,80 @@ function LocalAutomations() {
 	);
 }
 
+// Reports a cron expression on the site's clock, or nothing while the time is incomplete.
+function ScheduleField( {
+	initial,
+	disabled,
+	onChange,
+}: {
+	initial: string;
+	disabled: boolean;
+	onChange: ( schedule: string ) => void;
+} ) {
+	const id = useId();
+	const locale = useUserLocale();
+	const [ simple, setSimple ] = useState( () => parseSchedule( initial ) );
+	const repeats = [
+		// One the form can't show stays as it is until the person picks another.
+		...( parseSchedule( initial )
+			? []
+			: [ { value: 'other' as const, label: describeSchedule( initial, locale ) } ] ),
+		{ value: 'hour' as const, label: __( 'Every hour' ) },
+		{ value: 'day' as const, label: __( 'Every day' ) },
+		{ value: 'weekday' as const, label: __( 'Every weekday' ) },
+		{ value: 'week' as const, label: __( 'Every week' ) },
+	];
+	const update = ( next: typeof simple ) => {
+		setSimple( next );
+		onChange( ! next ? initial : next.time ? toCron( next ) : '' );
+	};
+	return (
+		<Field>
+			<FieldLabel htmlFor={ simple && simple.repeat !== 'hour' ? `${ id }-time` : undefined }>
+				{ __( 'When should it run?' ) }
+			</FieldLabel>
+			<div className={ styles.automationSchedule }>
+				<SettingsSelect
+					label={ __( 'Repeat' ) }
+					value={ simple?.repeat ?? 'other' }
+					options={ repeats }
+					disabled={ disabled }
+					onChange={ ( repeat ) =>
+						update(
+							repeat === 'other' ? undefined : { time: '09:00', day: '1', ...simple, repeat }
+						)
+					}
+				/>
+				{ simple?.repeat === 'week' && (
+					<SettingsSelect
+						label={ __( 'Day' ) }
+						value={ simple.day }
+						options={ [ '1', '2', '3', '4', '5', '6', '0' ].map( ( day ) => ( {
+							value: day,
+							label: weekdayName( day, locale ),
+						} ) ) }
+						disabled={ disabled }
+						onChange={ ( day ) => update( { ...simple, day } ) }
+					/>
+				) }
+				{ simple && simple.repeat !== 'hour' && (
+					<Input
+						id={ `${ id }-time` }
+						type="time"
+						aria-label={ __( 'Time' ) }
+						value={ simple.time }
+						disabled={ disabled }
+						onChange={ ( event ) => update( { ...simple, time: event.target.value } ) }
+					/>
+				) }
+			</div>
+			{ simple && simple.repeat !== 'hour' && (
+				<FieldDescription>{ __( 'In the site’s time zone.' ) }</FieldDescription>
+			) }
+		</Field>
+	);
+}
+
 function EditSiteAutomationDialog( {
 	site,
 	automation,
@@ -314,11 +400,14 @@ function EditSiteAutomationDialog( {
 	const [ initial ] = useState( automation );
 	const [ name, setName ] = useState( initial.name );
 	const [ message, setMessage ] = useState( initial.message );
+	const [ schedule, setSchedule ] = useState( initial.schedule );
 	const changes = {
 		...( name.trim() !== initial.name && { name: name.trim() } ),
 		...( message !== initial.message && { message } ),
+		...( schedule && schedule !== initial.schedule && { schedule } ),
 	};
-	const canSave = !! name.trim() && !! message.trim() && Object.keys( changes ).length > 0;
+	const canSave =
+		!! name.trim() && !! message.trim() && !! schedule && Object.keys( changes ).length > 0;
 	return (
 		<Dialog open onOpenChange={ ( open ) => ! open && ! save.isPending && onClose() }>
 			<DialogContent layout="compact" className={ styles.automationDialog }>
@@ -376,6 +465,13 @@ function EditSiteAutomationDialog( {
 								: __( 'The bot gets this message on each run.' ) }
 						</FieldDescription>
 					</Field>
+					{ initial.schedule !== 'webhook' && (
+						<ScheduleField
+							initial={ initial.schedule }
+							disabled={ save.isPending }
+							onChange={ setSchedule }
+						/>
+					) }
 					{ save.error && (
 						<Alert variant="destructive">
 							<AlertTitle>{ __( 'Couldn’t save automation' ) }</AlertTitle>
@@ -415,7 +511,7 @@ function SiteAutomationRow( {
 	const locale = useUserLocale();
 	const navigate = useNavigate();
 	const [ editing, setEditing ] = useState( false );
-	const { id, bot, conversation, schedule, paused, ownerLeft, next, failed } = automation;
+	const { id, bot, conversation, schedule, paused, ownerLeft, next, failed, running } = automation;
 	return (
 		<>
 			<AutomationRow
@@ -450,6 +546,7 @@ function SiteAutomationRow( {
 					</>
 				}
 				failed={ failed }
+				running={ running }
 				change={ { action: change.variables?.change, ...change } }
 				onChange={ ( action ) => change.mutate( { automation: id, change: action } ) }
 				onOpenChat={
@@ -462,6 +559,8 @@ function SiteAutomationRow( {
 						: undefined
 				}
 				onEdit={ () => setEditing( true ) }
+				// With its owner gone, it would run with nobody's permissions.
+				onRun={ ownerLeft ? undefined : () => change.mutate( { automation: id, change: 'run' } ) }
 			/>
 			{ editing && (
 				<EditSiteAutomationDialog

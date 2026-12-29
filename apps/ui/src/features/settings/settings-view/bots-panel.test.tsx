@@ -630,6 +630,7 @@ it( 'lists a live site’s automations, and pauses, edits and deletes one', asyn
 			paused: false,
 			next: Date.UTC( 2027, 0, 4, 12 ) / 1000,
 			last: 1,
+			running: false,
 			failed: true,
 		},
 	];
@@ -660,7 +661,12 @@ it( 'lists a live site’s automations, and pauses, edits and deletes one', asyn
 						? automations.map( ( item ) => ( { ...item, message: input!.message } ) )
 						: input?.change === 'delete'
 						? []
-						: automations.map( ( item ) => ( { ...item, paused: input?.change === 'pause' } ) );
+						: automations.map( ( item ) => ( {
+								...item,
+								...( input?.change === 'run'
+									? { running: true }
+									: { paused: input?.change === 'pause' } ),
+						  } ) );
 				return { success: true };
 			},
 		}
@@ -708,6 +714,22 @@ it( 'lists a live site’s automations, and pauses, edits and deletes one', asyn
 		step: 'step_7',
 		message: 'List them. Oldest first.',
 	} );
+	await choose( 'Edit' );
+	// Two days a week is more than the form can say, so it stays until another is picked.
+	await userEvent.click( screen.getByRole( 'combobox', { name: 'Repeat' } ) );
+	await userEvent.click( await screen.findByRole( 'option', { name: 'Every week' } ) );
+	fireEvent.change( screen.getByLabelText( 'Time' ), { target: { value: '14:30' } } );
+	await userEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
+	await waitFor( () =>
+		expect( change ).toHaveBeenLastCalledWith( 'editAutomation', {
+			site: '123',
+			automation: '7',
+			step: 'step_7',
+			schedule: '30 14 * * 1',
+		} )
+	);
+	await choose( 'Run now' );
+	expect( await group.findByText( 'Running…' ) ).toBeVisible();
 	await choose( 'Open chat' );
 	expect( history.location.pathname ).toBe( '/sites/wpcom%3A123/conversations/chat-1' );
 	await choose( 'Delete' );

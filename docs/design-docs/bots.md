@@ -116,10 +116,10 @@ A bot's prompt has two parts. WordPress Studio builds it this way for the bots p
 
 **No bot inherits another's instructions.** A bookkeeping bot is never told how to design a homepage. Skills carry guidance for a kind of work, such as building a site, and a bot loads one when its job calls for it.
 
-**Skills are chosen for each bot, one by one,** in the Bots screen. A new bot has none:
+**Skills are chosen for each bot, one by one,** on its **Edit** screen in **Settings → Bots**. A new bot has none:
 
 - **A bot can have skills of its own.** They belong to it like its memory does, and no other bot sees them.
-- **Shared skills are picked per bot.** That covers WordPress Studio's skills and the ones people save for a site or for all sites. A bot has only those picked for it, and a new shared skill reaches no bot until someone picks it. WordPress Studio's agent has all of them.
+- **Shared skills are picked per bot.** That covers WordPress Studio's skills and the ones people save for a site or for all sites. A bot has only those picked for it, and a new shared skill reaches no bot until someone picks it. WordPress Studio's agent has all of them until some are picked for it.
 
 **WordPress rules are checks, not instructions.** WordPress Studio checks what a bot changed and puts the result in front of the bot. When a bot writes blocks to a file or a post, they are checked as part of the same step. Checking what else a change did to the site, and whether its pages still render, is _(planned)_. Every bot that works on a site gets the same checks, so none of them needs a long prompt about WordPress.
 
@@ -427,7 +427,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 - **Messages:** an author's name and avatar whenever a chat has more than one bot or person.
 - **Mentions:** when someone mentions you on a live site, the channel or thread gets a badge and your computer shows a notification. Opening the conversation clears the badge.
 - **Members:** each channel lists its people and bots together, and bots have a **Bot** label. The organization has the same list, with everyone in it, in the menu under its name. A filter shows only people or only bots. Someone who manages the channel adds and removes people and bots there, and selects a bot to choose which messages it answers. Local chats have the same list.
-- **Bots screen:** the organization's bots, each with its job, its model, which messages it answers and which sites it's on, and the **Add bot** action. A bot can use any model from a provider the person has connected. The bots on each live site are listed too, with who can chat with each one. That site's admins add and remove people there, and manage the rest in WordPress. Each bot has a picture: WordPress Studio's agent has the app's icon, and people pick one for their own bots _(planned)_. Without one, a bot shows its initial. A bot's owner and runtime join it later _(planned)_.
+- **Bots screen:** **Settings → Bots** holds the bots, the skill library and the instructions for all bots. It lists the organization's bots, each with its job, its model, which messages it answers and which sites it's on, and the **Add bot** action. A bot can use any model from a provider the person has connected. The bots on each live site are listed too, with who can chat with each one. That site's admins add and remove people there, and manage the rest in WordPress. Each bot has a picture: WordPress Studio's agent has the app's icon, and people pick one for their own bots _(planned)_. Without one, a bot shows its initial. A bot's owner and runtime join it later _(planned)_.
 
 Local chats use the same model of members, authors and policies, so a local chat and a site chat behave alike. WordPress Studio stays in sync by asking the site what changed since its last check. Live updates come later _(planned)_.
 

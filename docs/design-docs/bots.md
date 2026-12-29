@@ -325,7 +325,7 @@ After the dispatch it's an ordinary conversation. People can read it, reply and 
 - **Named author.** The message shows the automation as its author, never a person who didn't write it.
 - **Permissions.** An automation has an owner. Its turns get the narrower of the bot's permissions and the owner's. If the owner leaves the site, the automation pauses until someone takes it over _(planned)_.
 - **Addressed.** A dispatch always names its bot, so the bot answers even under `mention`.
-- **Visible.** Every automation is listed in **Settings → Bots → Automations** _(in review)_, with its bot, trigger, channel and last run. People can pause, resume or delete it there. The list covers this computer and the live sites that are connected.
+- **Visible.** Every automation is listed in **Settings → Bots → Automations**, with its bot, trigger, channel and last run. People can pause, resume or delete it there. The list covers this computer and the live sites that are connected.
 - **Limited.** An automation that keeps failing pauses, and the conversation says why. On a live site, each run counts toward the site's usage _(planned)_.
 - **Never silent.** When a run can't happen, for example because the site is out of AI credits, the conversation says so and how to fix it.
 
@@ -427,7 +427,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 - **Messages:** an author's name and avatar whenever a chat has more than one bot or person.
 - **Mentions:** when someone mentions you on a live site, the channel or thread gets a badge and your computer shows a notification. Opening the conversation clears the badge.
 - **Members:** each channel lists its people and bots together, and bots have a **Bot** label. The organization has the same list, with everyone in it, in the menu under its name. A filter shows only people or only bots. Someone who manages the channel adds and removes people and bots there, and selects a bot to choose which messages it answers. Local chats have the same list.
-- **Bots screen:** **Settings → Bots** holds the bots, their automations _(in review)_, the skill library and the instructions for all bots. It lists the organization's bots, each with its job, its model, which messages it answers and which sites it's on, and the **Add bot** action. A bot can use any model from a provider the person has connected. The bots on each live site are listed too, with who can chat with each one. That site's admins add and remove people there, and manage the rest in WordPress. Each bot has a picture: WordPress Studio's agent has the app's icon, and people pick one for their own bots _(planned)_. Without one, a bot shows its initial. A bot's owner and runtime join it later _(planned)_.
+- **Bots screen:** **Settings → Bots** holds the bots, their automations, the skill library and the instructions for all bots. It lists the organization's bots, each with its job, its model, which messages it answers and which sites it's on, and the **Add bot** action. A bot can use any model from a provider the person has connected. The bots on each live site are listed too, with who can chat with each one. That site's admins add and remove people there, and manage the rest in WordPress. Each bot has a picture: WordPress Studio's agent has the app's icon, and people pick one for their own bots _(planned)_. Without one, a bot shows its initial. A bot's owner and runtime join it later _(planned)_.
 
 Local chats use the same model of members, authors and policies, so a local chat and a site chat behave alike. WordPress Studio stays in sync by asking the site what changed since its last check. Live updates come later _(planned)_.
 
@@ -477,7 +477,7 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] Approvals when a bot made in WordPress Studio uses a local site's tools
 - [ ] The same "are you sure?" check for every bot, using the decision model WordPress.com hosts
 - [ ] The **Knowledge** screen for live sites, then a page's history, limiting who can read a page, and adding PDFs
-- [ ] Automations on live sites: listing and managing them in Settings → Bots → Automations _(in review)_, then pausing them when the owner leaves, then starting them from events, and counting each run toward the site's usage
+- [ ] Automations on live sites: pausing them when the owner leaves _(in review)_, then starting them from events, and counting each run toward the site's usage
 
 **2. Live sites and the team.**
 

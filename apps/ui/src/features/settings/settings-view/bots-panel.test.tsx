@@ -144,7 +144,7 @@ it( 'says when a bot’s model isn’t available', async () => {
 	);
 	renderWithProviders( <BotsPanel />, { connector } );
 	expect(
-		await screen.findByText( 'old-model isn’t available now, so it uses the default model' )
+		await screen.findByText( 'Model: old-model (not available now, so it uses the default)' )
 	).toBeVisible();
 } );
 
@@ -257,8 +257,8 @@ it( 'adds, changes and deletes a bot', async () => {
 	click( 'Save' );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	expect( bots[ 0 ] ).toMatchObject( { answers: 'always', provider: 'wpcom', model: 'fast' } );
-	expect( studioRow ).toHaveTextContent( 'Fast' );
-	expect( ledgerRow ).toHaveTextContent( 'Default model' );
+	expect( studioRow ).toHaveTextContent( 'Model: Fast' );
+	expect( ledgerRow ).toHaveTextContent( 'Model: Default' );
 
 	await choose( 'Edit' );
 	expect(

@@ -825,15 +825,17 @@ export function BotsPanel() {
 			: __( 'Not on any site' );
 	};
 	const describeModel = ( bot: OrganizationBot ) => {
-		if ( ! bot.model ) return __( 'Default model' );
-		const label = getModelLabel( bot.model );
-		return ! knowsModels || models.some( ( { value } ) => value === getModelValue( bot ) )
-			? label
-			: sprintf(
-					/* translators: %s: the name of an AI model. */
-					__( '%s isn’t available now, so it uses the default model' ),
-					label
-			  );
+		const label = bot.model ? getModelLabel( bot.model ) : __( 'Default' );
+		const isMissing =
+			bot.model && knowsModels && ! models.some( ( { value } ) => value === getModelValue( bot ) );
+		return sprintf(
+			isMissing
+				? /* translators: %s: the name of an AI model. */
+				  __( 'Model: %s (not available now, so it uses the default)' )
+				: /* translators: %s: the name of an AI model, or "Default". */
+				  __( 'Model: %s' ),
+			label
+		);
 	};
 	// Which messages a bot answers when they mention no one.
 	const renderAnswers = ( bot: OrganizationBot ) => (

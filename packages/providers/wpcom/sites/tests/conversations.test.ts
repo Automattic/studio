@@ -235,7 +235,10 @@ it( 'lists followed threads and all pages of threads shared outside readable cha
 								author: { agent_slug: 'helper' },
 								preview: 'Ready.',
 								created_gmt: '2026-12-22 21:30:18',
+								message_id: 'reply',
 							},
+							active_agents: [],
+							next_agents: [],
 						},
 						{ session_id: 'left', title: 'Left', is_following: false },
 						{ session_id: 'main', title: 'Main' },
@@ -256,6 +259,12 @@ it( 'lists followed threads and all pages of threads shared outside readable cha
 						id: 'thread',
 						title: 'Lunch',
 						updatedAt: '2026-12-22T21:30:18Z',
+						finishedReply: {
+							messageId: 'reply',
+							createdAt: '2026-12-22T21:30:18Z',
+							preview: 'Ready.',
+							agentId: 'helper',
+						},
 						lastMessage: {
 							role: 'assistant',
 							agent: 'helper',

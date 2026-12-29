@@ -84,10 +84,13 @@ const threadSummary = session.extend( {
 			author: authorMetadata,
 			preview: z.string(),
 			created_gmt: z.string().nullish(),
+			message_id: id.nullish().catch( undefined ),
 		} )
 		.nullish()
 		.catch( undefined ),
 	participants: z.array( authorMetadata ).nullish().catch( undefined ),
+	active_agents: z.array( id ).optional().catch( undefined ),
+	next_agents: z.array( id ).optional().catch( undefined ),
 } );
 const threadsOutput = z.object( {
 	sessions: z.array(
@@ -151,7 +154,6 @@ const message = z.object( {
 	id,
 	role: z.enum( [ 'user', 'assistant' ] ),
 	content: z.string(),
-	created_at: z.string().optional().catch( undefined ),
 	metadata: z
 		.object( {
 			author_id: z.string().optional().catch( undefined ),
@@ -259,8 +261,26 @@ function summary( row: z.infer< typeof session > ) {
 
 function threadDetails( row: z.infer< typeof threadSummary > ) {
 	const last = row.last_message;
+	const details = summary( row );
+	// Older sites don't say whether a bot is still writing, so their replies are left out.
+	const finished =
+		last?.role === 'assistant' &&
+		last.message_id &&
+		last.preview.trim() &&
+		details.updatedAt &&
+		row.active_agents?.length === 0 &&
+		row.next_agents?.length === 0;
 	return {
-		...summary( row ),
+		...details,
+		...( finished && {
+			finishedReply: {
+				messageId: last.message_id!,
+				createdAt: details.updatedAt!,
+				preview: last.preview,
+				author: last.author.author_display_name ?? undefined,
+				agentId: last.author.agent_slug ?? undefined,
+			},
+		} ),
 		...( row.origin_item_id && { originMessageId: row.origin_item_id } ),
 		...( last !== undefined && {
 			lastMessage: last && {
@@ -467,14 +487,13 @@ async function readConversation(
 		page.messages.flatMap( ( value ) => {
 			const parsed = message.safeParse( value );
 			if ( ! parsed.success ) return [];
-			const { id, role, content, created_at, metadata, thread } = parsed.data;
+			const { id, role, content, metadata, thread } = parsed.data;
 			if ( ! content.trim() && ! thread && id !== page.origin_item_id ) return [];
 			return [
 				{
 					id,
 					role,
 					text: content,
-					...( created_at && { createdAt: activity( created_at ) } ),
 					author: metadata?.author_display_name,
 					authorId: metadata?.author_id,
 					agent: metadata?.agent_slug || page.agent_slug || undefined,

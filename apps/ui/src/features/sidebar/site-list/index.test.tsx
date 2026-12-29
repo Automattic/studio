@@ -352,50 +352,18 @@ describe( 'sidebar organizations', () => {
 		const notifySiteMentions = vi.fn< NonNullable< Connector[ 'notifySiteMentions' ] > >(
 			async () => {}
 		);
-		const oldAt = '2026-12-22T21:30:18Z';
-		const newAt = '2026-12-22T21:31:00Z';
-		const reply = (
-			createdAt: string,
-			preview: string,
-			role: 'assistant' | 'user' = 'assistant'
-		) => ( {
-			role,
-			agent: helper.id,
-			author: helper.name,
-			createdAt,
-			preview,
-		} );
-		const thread = ( id: string, lastMessage: ReturnType< typeof reply > ) => ( {
-			id,
-			updatedAt: lastMessage.createdAt,
-			lastMessage,
-		} );
-		const history = thread( 'history', reply( oldAt, 'Earlier reply' ) );
-		const working = thread( 'working', reply( newAt, 'Build ready.' ) );
-		const person = thread( 'person', reply( newAt, 'Hello', 'user' ) );
-		const noDetail = thread( 'no-detail', reply( newAt, 'Unknown completion' ) );
-		let threads = [
-			history,
-			...[ working, person, noDetail ].map( ( { id } ) =>
-				thread( id, reply( oldAt, 'Earlier message', 'user' ) )
-			),
-		];
-		const queryClient = new QueryClient();
-		const cacheDetail = (
-			id: string,
-			updatedAt: string,
-			text: string,
-			activeAgents: string[],
-			role = 'assistant'
-		) =>
-			queryClient.setQueryData( [ ...SITE_CONVERSATIONS_QUERY_KEY, siteId, 'conversation', id ], {
+		const thread = ( id: string, minute: number, messageId?: string ) => {
+			const updatedAt = `2026-12-22T21:${ minute }:00Z`;
+			return {
 				id,
 				updatedAt,
-				activeAgents,
-				nextAgents: [],
-				messages: [ { id: `${ id }-reply`, role, text } ],
-			} );
-		cacheDetail( 'history', oldAt, history.lastMessage.preview, [] );
+				...( messageId && {
+					finishedReply: { messageId, createdAt: updatedAt, preview: 'Done.', agentId: helper.id },
+				} ),
+			};
+		};
+		let threads = [ thread( 'history', 30, 'old' ), thread( 'working', 30 ) ];
+		const queryClient = new QueryClient();
 		const { connector } = await setup( {
 			queryClient,
 			user: null,
@@ -414,45 +382,30 @@ describe( 'sidebar organizations', () => {
 		} );
 		const channelKey = [ ...SITE_CONVERSATIONS_QUERY_KEY, siteId, 'channels' ];
 		await waitFor( () => expect( queryClient.getQueryData( channelKey ) ).toBeDefined() );
-		const alerts = () =>
-			notifySiteMentions.mock.calls.filter( ( [ batch ] ) => batch.threadReplies );
-		expect( alerts() ).toHaveLength( 0 );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Hide sidebar' } ) );
-		const refresh = () =>
-			act( () =>
+		const alerts = async ( ...next: typeof threads ) => {
+			threads = next;
+			notifySiteMentions.mockClear();
+			await act( () =>
 				queryClient.refetchQueries( { queryKey: channelKey, exact: true, type: 'active' } )
 			);
-
-		threads = [ history, working, person, noDetail ];
-		cacheDetail( 'working', newAt, working.lastMessage.preview, [ helper.id ] );
-		cacheDetail( 'person', newAt, person.lastMessage.preview, [], 'user' );
-		await refresh();
-		expect( alerts() ).toHaveLength( 0 );
-
-		cacheDetail( 'working', newAt, working.lastMessage.preview, [] );
-		await refresh();
-		await refresh();
-		expect( alerts() ).toEqual( [
-			[
-				expect.objectContaining( {
-					siteId,
-					threadReplies: [
-						expect.objectContaining( {
-							conversationId: 'working',
-							messageId: 'working-reply',
-							unseen: true,
-						} ),
-					],
-				} ),
-			],
+			return notifySiteMentions.mock.calls.flatMap( ( [ batch ] ) =>
+				( batch.threadReplies ?? [] ).map( ( { conversationId, messageId } ) => [
+					conversationId,
+					messageId,
+				] )
+			);
+		};
+		const history = thread( 'history', 30, 'old' );
+		expect( await alerts( history, thread( 'working', 31 ) ) ).toEqual( [] );
+		const done = thread( 'working', 32, 'new' );
+		expect( await alerts( history, done ) ).toEqual( [ [ 'working', 'new' ] ] );
+		// A thread started since the last list alerts, and an older one just followed doesn't.
+		const started = thread( 'started', 33, 'first' );
+		expect( await alerts( history, done, started, thread( 'older', 29, 'past' ) ) ).toEqual( [
+			[ 'started', 'first' ],
 		] );
-		threads = [ history ];
-		const later = '2026-12-22T21:32:00Z';
-		cacheDetail( 'working', later, 'After leaving', [] );
-		await refresh();
-		threads = [ history, thread( 'working', reply( later, 'After leaving' ) ) ];
-		await refresh();
-		expect( alerts() ).toHaveLength( 1 );
+		expect( await alerts( history, done, started ) ).toEqual( [] );
 		expect(
 			connector.runSitesAction.mock.calls.filter(
 				( [ , action ] ) => action === 'readChannelConversation'

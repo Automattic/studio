@@ -133,10 +133,6 @@ const conversationKey = ( siteId?: string, conversationId?: string ) => [
 	conversationId,
 ];
 
-export function getCachedSiteConversation( client: QueryClient, siteId: string, id: string ) {
-	return client.getQueryData< SiteConversation >( conversationKey( siteId, id ) );
-}
-
 export function useCachedSiteConversation( siteId?: string, conversationId?: string ) {
 	const client = useQueryClient();
 	// Read without replacing the active conversation query’s fetch options.

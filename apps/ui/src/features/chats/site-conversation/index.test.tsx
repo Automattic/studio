@@ -451,31 +451,38 @@ it( 'opens a directly shared thread without its channel and moves it when the ch
 } );
 
 it.each( [
-	{ supported: false, allowed: true, ready: 'Channel settings' },
-	{ supported: true, allowed: false, ready: 'No channel actions available' },
+	{
+		access: { canUpdate: true, canDelete: true, viewer: 'user:5' },
+		items: [ 'Channel settings', 'Leave channel', 'Delete channel' ],
+	},
+	{
+		access: { canUpdate: false, canDelete: false },
+		items: [ 'No channel actions available' ],
+	},
 ] )(
-	'hides channel deletion when supported=$supported and allowed=$allowed',
-	async ( { supported, allowed, ready } ) => {
+	'opens the channel menu without asking when the site already said $access',
+	async ( { access, items } ) => {
 		const { connector, user } = setup();
-		connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
-			if ( action === 'listChannels' )
-				return channelList( [
-					{ id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] },
-				] );
-			if ( action === 'members' ) return { members: [], canUpdate: allowed };
-			return action === 'canDeleteChannel' ? supported : null;
-		} );
+		connector.runSitesAction.mockImplementation( async ( _provider, action ) =>
+			action === 'listChannels'
+				? channelList( [
+						{ id: '42', name: 'Kitchen', mainConversationId: null, threads: [], access },
+				  ] )
+				: null
+		);
 		await user.click(
 			await screen.findByRole( 'button', { name: 'Channel actions for Kitchen' } )
 		);
-		expect( await screen.findByRole( 'menuitem', { name: ready } ) ).toBeVisible();
-		if ( allowed )
-			await waitFor( () =>
-				expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'canDeleteChannel', {
-					site: '123',
-				} )
+		expect( screen.getAllByRole( 'menuitem' ).map( ( item ) => item.textContent ) ).toEqual(
+			items
+		);
+		for ( const action of [ 'members', 'openChannel', 'readChannelConversation' ] ) {
+			expect( connector.runSitesAction ).not.toHaveBeenCalledWith(
+				'wpcom',
+				action,
+				expect.anything()
 			);
-		expect( screen.queryByRole( 'menuitem', { name: 'Delete channel' } ) ).not.toBeInTheDocument();
+		}
 	}
 );
 
@@ -495,6 +502,7 @@ it( 'opens the channel menu while the site is still checking access', async () =
 	expect( await screen.findByRole( 'menuitem', { name: /Checking access…/ } ) ).toBeVisible();
 	await act( async () => members.resolve( { members: [], canUpdate: true } ) );
 	expect( await screen.findByRole( 'menuitem', { name: 'Channel settings' } ) ).toBeVisible();
+	expect( screen.getByRole( 'menuitem', { name: 'Delete channel' } ) ).toBeVisible();
 	expect( screen.queryByRole( 'menuitem', { name: /Checking access…/ } ) ).not.toBeInTheDocument();
 	await user.keyboard( '{Enter}' );
 	expect( await screen.findByRole( 'dialog', { name: 'Channel settings' } ) ).toBeVisible();
@@ -531,8 +539,6 @@ it( 'confirms once, keeps a failed deletion, and clears only the deleted channel
 				return channelList(
 					deleted ? [ pantry ] : polling ? await stale.promise : [ kitchen, pantry ]
 				);
-			case 'canDeleteChannel':
-				return true;
 			case 'members':
 				return {
 					members: [ { type: 'person', id: '5', name: 'Dana', inherited: false } ],

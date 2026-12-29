@@ -540,6 +540,13 @@ export interface SiteChannelSettings {
 	siteUrl?: string | null;
 }
 
+export interface SiteChannelAccess {
+	canUpdate: boolean;
+	canDelete: boolean;
+	// The person's own membership, when they can leave.
+	viewer?: string;
+}
+
 export interface SiteChannel {
 	id: string;
 	name: string;
@@ -550,6 +557,8 @@ export interface SiteChannel {
 	parentId?: string | null;
 	// Between two members, which can't change.
 	direct?: boolean;
+	// What the person may do with it. Older sites don't say.
+	access?: SiteChannelAccess;
 	mainConversationId: string | null;
 	mainActivityAt?: string | null;
 	threads: SiteThreadSummary[];
@@ -599,7 +608,6 @@ export type SiteChannelAction =
 	| 'openChannel'
 	| 'createChannel'
 	| 'updateChannel'
-	| 'canDeleteChannel'
 	| 'deleteChannel'
 	| 'newChannelThread'
 	| 'startChannelThread'

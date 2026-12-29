@@ -1,7 +1,10 @@
 import {
 	Button,
 	Checkbox,
-	CollapsiblePanel,
+	DialogBackButton,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
 	Field,
 	FieldContent,
 	FieldDescription,
@@ -11,12 +14,12 @@ import {
 	Input,
 	Textarea,
 } from '@studio/ds';
-import { ChevronDownIcon } from '@studio/ds/icons';
+import { ChevronRightIcon } from '@studio/ds/icons';
 import builtInDescriptions from 'virtual:composer-skill-descriptions';
 import { getSkillId, SKILL_NAME_MAX_LENGTH } from '@studio/common/lib/skill-draft';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
 import {
 	GLOBAL_SKILLS_QUERY_KEY,
@@ -45,13 +48,21 @@ export function useBotSkillsField( {
 } ) {
 	const id = useId();
 	const [ open, setOpen ] = useState( false );
+	const row = useRef< HTMLButtonElement >( null );
+	const wasOpen = useRef( false );
 	const [ editor, setEditor ] = useState< SkillEditor >();
 	const [ picked, setPicked ] = useState( shared );
 	const [ original ] = useState( own );
 	const [ skills, setSkills ] = useState( own );
 	const count = new Set( [ ...picked, ...skills.map( ( { name } ) => name ) ] ).size;
+	// The row isn't there while the picker is.
+	useEffect( () => {
+		if ( wasOpen.current && ! open ) row.current?.focus();
+		wasOpen.current = open;
+	}, [ open ] );
 	return {
-		editingSkill: !! editor,
+		/** Goes back one step, while the picker has the dialog to itself. */
+		leaveSkills: open ? () => ( editor ? setEditor( undefined ) : setOpen( false ) ) : undefined,
 		sharedSkills: picked,
 		ownSkillChanges: {
 			save: skills.filter( ( skill ) => ! original.includes( skill ) ),
@@ -60,42 +71,37 @@ export function useBotSkillsField( {
 				.map( ( { name } ) => name ),
 		},
 		field: (
-			<>
-				<Field orientation="horizontal">
-					<FieldContent>
-						<FieldTitle id={ `${ id }-label` }>{ __( 'Skills' ) }</FieldTitle>
-					</FieldContent>
-					<Button
-						type="button"
-						variant="outline"
-						aria-expanded={ open }
-						aria-controls={ open ? id : undefined }
-						aria-labelledby={ `${ id }-label ${ id }-count` }
-						disabled={ disabled }
-						onClick={ () => setOpen( ! open ) }
-					>
-						<span id={ `${ id }-count` }>
-							{ count ? sprintf( _n( '%d skill', '%d skills', count ), count ) : __( 'None' ) }
-						</span>
-						<ChevronDownIcon data-icon="inline-end" />
-					</Button>
-				</Field>
-				<CollapsiblePanel open={ open }>
-					{ open && (
-						<SkillPicker
-							id={ id }
-							sites={ sites }
-							picked={ picked }
-							setPicked={ setPicked }
-							skills={ skills }
-							setSkills={ setSkills }
-							editor={ editor }
-							setEditor={ setEditor }
-							disabled={ disabled }
-						/>
-					) }
-				</CollapsiblePanel>
-			</>
+			<Field orientation="horizontal">
+				<FieldContent>
+					<FieldTitle id={ `${ id }-label` }>{ __( 'Skills' ) }</FieldTitle>
+				</FieldContent>
+				<Button
+					type="button"
+					variant="outline"
+					ref={ row }
+					aria-labelledby={ `${ id }-label ${ id }-count` }
+					disabled={ disabled }
+					onClick={ () => setOpen( true ) }
+				>
+					<span id={ `${ id }-count` }>
+						{ count ? sprintf( _n( '%d skill', '%d skills', count ), count ) : __( 'None' ) }
+					</span>
+					<ChevronRightIcon data-icon="inline-end" />
+				</Button>
+			</Field>
+		),
+		picker: open && (
+			<SkillPicker
+				id={ id }
+				sites={ sites }
+				picked={ picked }
+				setPicked={ setPicked }
+				skills={ skills }
+				setSkills={ setSkills }
+				editor={ editor }
+				setEditor={ setEditor }
+				onDone={ () => setOpen( false ) }
+			/>
 		),
 	};
 }
@@ -109,7 +115,7 @@ function SkillPicker( {
 	setSkills,
 	editor,
 	setEditor,
-	disabled,
+	onDone,
 }: {
 	id: string;
 	sites: string[];
@@ -119,7 +125,7 @@ function SkillPicker( {
 	setSkills( skills: BotSkill[] ): void;
 	editor?: SkillEditor;
 	setEditor( editor?: SkillEditor ): void;
-	disabled: boolean;
+	onDone(): void;
 } ) {
 	const connector = useConnector();
 	const [ search, setSearch ] = useState( '' );
@@ -201,17 +207,121 @@ function SkillPicker( {
 		] );
 		setEditor( undefined );
 	};
+	if ( editor ) {
+		return (
+			<>
+				<DialogHeader>
+					<div className={ styles.botSkillsTitle }>
+						<DialogBackButton onClick={ () => setEditor( undefined ) } />
+						<DialogTitle>{ editor.previous ? __( 'Edit skill' ) : __( 'Add skill' ) }</DialogTitle>
+					</div>
+				</DialogHeader>
+				<form
+					className={ styles.providerDialogForm }
+					onSubmit={ ( event ) => {
+						event.preventDefault();
+						apply();
+					} }
+				>
+					<Field>
+						<FieldLabel htmlFor={ `${ id }-skill-name` }>{ __( 'Skill name' ) }</FieldLabel>
+						<Input
+							id={ `${ id }-skill-name` }
+							autoFocus
+							value={ editor.skill.name }
+							onChange={ ( event ) => update( 'name', event.target.value ) }
+						/>
+					</Field>
+					<Field>
+						<FieldLabel htmlFor={ `${ id }-description` }>{ __( 'Description' ) }</FieldLabel>
+						<Input
+							id={ `${ id }-description` }
+							value={ editor.skill.description }
+							onChange={ ( event ) => update( 'description', event.target.value ) }
+						/>
+					</Field>
+					<Field>
+						<FieldLabel htmlFor={ `${ id }-instructions` }>{ __( 'Instructions' ) }</FieldLabel>
+						<Textarea
+							id={ `${ id }-instructions` }
+							rows={ 4 }
+							value={ editor.skill.instructions }
+							onChange={ ( event ) => update( 'instructions', event.target.value ) }
+						/>
+					</Field>
+					<FieldError>{ error }</FieldError>
+					<DialogFooter>
+						<Button type="button" onClick={ () => setEditor( undefined ) }>
+							{ __( 'Cancel' ) }
+						</Button>
+						<Button type="submit" variant="accent">
+							{ editor.previous ? __( 'Save skill' ) : __( 'Add skill' ) }
+						</Button>
+					</DialogFooter>
+				</form>
+			</>
+		);
+	}
 	return (
-		<Field id={ id } role="group" aria-labelledby={ `${ id }-label` }>
+		<>
+			<DialogHeader>
+				<div className={ styles.botSkillsTitle }>
+					<DialogBackButton onClick={ onDone } />
+					<DialogTitle>{ __( 'Skills' ) }</DialogTitle>
+				</div>
+			</DialogHeader>
 			<Input
 				type="search"
 				aria-label={ __( 'Search skills' ) }
 				placeholder={ __( 'Search skills' ) }
 				value={ search }
 				onChange={ ( event ) => setSearch( event.target.value ) }
-				onKeyDown={ ( event ) => event.key === 'Enter' && event.preventDefault() }
+				autoFocus
 			/>
-			<div className={ styles.botTools }>
+			<div className={ styles.botSkills }>
+				<div
+					role="group"
+					aria-label={ __( 'This bot’s skills' ) }
+					className={ styles.botToolGroup }
+				>
+					<FieldDescription>{ __( 'This bot’s skills' ) }</FieldDescription>
+					{ skills.map( ( skill ) => (
+						<Field orientation="horizontal" key={ skill.name }>
+							<FieldContent>
+								<FieldTitle>{ skill.name }</FieldTitle>
+								<FieldDescription
+									className={ styles.botSkillDescription }
+									title={ skill.description }
+								>
+									{ skill.description }
+								</FieldDescription>
+							</FieldContent>
+							<Button
+								variant="ghost"
+								type="button"
+								aria-label={ sprintf( __( 'Edit %s' ), skill.name ) }
+								onClick={ () => edit( skill ) }
+							>
+								{ __( 'Edit' ) }
+							</Button>
+							<Button
+								variant="ghost"
+								type="button"
+								aria-label={ sprintf( __( 'Remove %s' ), skill.name ) }
+								onClick={ () => {
+									setSkills( skills.filter( ( item ) => item !== skill ) );
+								} }
+							>
+								{ __( 'Remove' ) }
+							</Button>
+						</Field>
+					) ) }
+					<div>
+						<Button type="button" variant="outline" onClick={ () => edit() }>
+							{ __( 'Add skill' ) }
+						</Button>
+					</div>
+				</div>
 				{ groups
 					.filter( ( { items } ) => items.length )
 					.map( ( { label, items } ) => (
@@ -223,7 +333,6 @@ function SkillPicker( {
 										id={ `${ id }-${ name }` }
 										aria-describedby={ `${ id }-${ name }-description` }
 										checked={ picked.includes( name ) }
-										disabled={ disabled }
 										onCheckedChange={ ( checked ) =>
 											setPicked(
 												checked ? [ ...picked, name ] : picked.filter( ( item ) => item !== name )
@@ -248,92 +357,11 @@ function SkillPicker( {
 					<FieldDescription>{ __( 'No skills match' ) }</FieldDescription>
 				) }
 			</div>
-			<Field role="group" aria-label={ __( 'This bot’s skills' ) }>
-				<FieldDescription>{ __( 'This bot’s skills' ) }</FieldDescription>
-				{ skills.map( ( skill ) => (
-					<Field orientation="horizontal" key={ skill.name }>
-						<FieldContent>
-							<FieldTitle>{ skill.name }</FieldTitle>
-							<FieldDescription
-								className={ styles.botSkillDescription }
-								title={ skill.description }
-							>
-								{ skill.description }
-							</FieldDescription>
-						</FieldContent>
-						<Button
-							variant="ghost"
-							type="button"
-							disabled={ disabled }
-							aria-label={ sprintf( __( 'Edit %s' ), skill.name ) }
-							onClick={ () => edit( skill ) }
-						>
-							{ __( 'Edit' ) }
-						</Button>
-						<Button
-							variant="ghost"
-							type="button"
-							disabled={ disabled }
-							aria-label={ sprintf( __( 'Remove %s' ), skill.name ) }
-							onClick={ () => {
-								setSkills( skills.filter( ( item ) => item !== skill ) );
-								if ( editor?.previous === skill.name ) setEditor( undefined );
-							} }
-						>
-							{ __( 'Remove' ) }
-						</Button>
-					</Field>
-				) ) }
-				{ editor ? (
-					<Field
-						onKeyDown={ ( event ) => {
-							if ( event.key === 'Enter' && event.target instanceof HTMLInputElement ) {
-								event.preventDefault();
-								apply();
-							}
-						} }
-					>
-						<FieldLabel htmlFor={ `${ id }-skill-name` }>{ __( 'Skill name' ) }</FieldLabel>
-						<Input
-							id={ `${ id }-skill-name` }
-							autoFocus
-							value={ editor.skill.name }
-							disabled={ disabled }
-							onChange={ ( event ) => update( 'name', event.target.value ) }
-						/>
-						<FieldLabel htmlFor={ `${ id }-description` }>{ __( 'Description' ) }</FieldLabel>
-						<Input
-							id={ `${ id }-description` }
-							value={ editor.skill.description }
-							disabled={ disabled }
-							onChange={ ( event ) => update( 'description', event.target.value ) }
-						/>
-						<FieldLabel htmlFor={ `${ id }-instructions` }>{ __( 'Instructions' ) }</FieldLabel>
-						<Textarea
-							id={ `${ id }-instructions` }
-							rows={ 4 }
-							value={ editor.skill.instructions }
-							disabled={ disabled }
-							onChange={ ( event ) => update( 'instructions', event.target.value ) }
-						/>
-						<FieldError>{ error }</FieldError>
-						<div className={ styles.botSkillActions }>
-							<Button type="button" variant="ghost" onClick={ () => setEditor( undefined ) }>
-								{ __( 'Cancel' ) }
-							</Button>
-							<Button type="button" variant="outline" disabled={ disabled } onClick={ apply }>
-								{ editor.previous ? __( 'Save skill' ) : __( 'Add skill' ) }
-							</Button>
-						</div>
-					</Field>
-				) : (
-					<div>
-						<Button type="button" variant="outline" disabled={ disabled } onClick={ () => edit() }>
-							{ __( 'Add skill' ) }
-						</Button>
-					</div>
-				) }
-			</Field>
-		</Field>
+			<DialogFooter>
+				<Button type="button" variant="accent" onClick={ onDone }>
+					{ __( 'Done' ) }
+				</Button>
+			</DialogFooter>
+		</>
 	);
 }

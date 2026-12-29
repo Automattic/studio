@@ -46,6 +46,8 @@ it( 'saves shared picks and a private skill from the bot dialog', async () => {
 	type( 'Description', 'Check for unpaid invoices.' );
 	type( 'Instructions', 'Read the ledger.' );
 	click( 'Add skill' );
+	click( 'Done' );
+	expect( screen.getByRole( 'button', { name: 'Skills 3 skills' } ) ).toHaveFocus();
 	click( 'Save' );
 	await waitFor( () =>
 		expect( saveOrganizationBot ).toHaveBeenCalledWith(

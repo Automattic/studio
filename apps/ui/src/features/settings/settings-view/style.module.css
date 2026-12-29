@@ -662,10 +662,20 @@
 	composes: truncate from '@studio/ds/theme/recipes.module.css';
 }
 
-.botSkillActions {
+/* The picker's one scrolling part, so Done stays in view. */
+.botSkills {
+	display: grid;
+	grid-template-columns: minmax( 0, 1fr );
+	gap: var( --space-4 );
+	max-height: min( 400px, calc( 100dvh - 240px ) );
+	overflow-y: auto;
+}
+
+.botSkillsTitle {
 	display: flex;
-	justify-content: flex-end;
+	align-items: center;
 	gap: var( --space-2 );
+	margin-inline-start: calc( -1 * var( --dialog-header-offset ) );
 }
 
 .botSites {

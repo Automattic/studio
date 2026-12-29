@@ -63,6 +63,27 @@ describe( 'PHP worker routing', () => {
 } );
 
 describe( 'waitForServerReady', () => {
+	it( 'checks the install redirect at the site root when the site blocks wp-load.php', async () => {
+		const paths: Array< string | undefined > = [];
+		const server = http.createServer( ( req, res ) => {
+			paths.push( req.url );
+			if ( req.url === '/wp-load.php' ) {
+				res.writeHead( 403 ).end();
+			} else {
+				res.writeHead( 302, { location: '/wp-admin/install.php' } ).end();
+			}
+		} );
+		server.listen( 0, '127.0.0.1' );
+		await once( server, 'listening' );
+		try {
+			const { port } = server.address() as AddressInfo;
+			expect( await waitForServerReady( `http://127.0.0.1:${ port }/wp-load.php` ) ).toBe( true );
+			expect( paths ).toEqual( [ '/wp-load.php', '/' ] );
+		} finally {
+			server.close();
+		}
+	} );
+
 	it( 'drops the response instead of leaving its body unread', async () => {
 		const server = http.createServer( ( req, res ) => res.write( 'partial body' ) );
 		const connectionClosed = once( server, 'request' ).then( ( [ , res ] ) =>

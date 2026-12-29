@@ -57,14 +57,12 @@ async function openSite(
 			'ssh_agent'
 		);
 	}
-	const cardUrl = new URL( card );
-	const forward =
-		isLoopbackHost( new URL( site.url ).hostname ) &&
-		isLoopbackHost( cardUrl.hostname ) &&
-		[ 'http:', 'https:' ].includes( cardUrl.protocol );
+	// On the server, not on this computer.
+	const { hostname, origin, protocol } = new URL( card );
+	const forward = protocol === 'http:' && isLoopbackHost( hostname );
 	return {
 		card,
-		...( forward && { fetch: agentForward( id, connection( site ), cardUrl ) } ),
+		...( forward && { fetch: agentForward( connection( site ), origin ) } ),
 		keyPrefix: 'ssh.agent',
 		siteId: id,
 		wpUser: site.wpUser?.trim() ?? '',

@@ -265,7 +265,7 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 					vi.stubEnv( 'FAKE_SSH_FAIL', 'Permission denied (publickey).' );
 					await expect( run() ).resolves.toMatchObject( {
 						stopReason: 'error',
-						errorMessage: expect.stringContaining( 'Could not reach the site’s agent over SSH' ),
+						errorMessage: expect.stringContaining( 'didn’t accept your SSH key' ),
 					} );
 
 					remote.url = publicOrigin;

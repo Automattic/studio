@@ -4,7 +4,7 @@ import { createReadStream, existsSync } from 'node:fs';
 import { lstat, mkdir, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { Readable } from 'node:stream';
+import { Duplex, Readable } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { __, sprintf } from '@wordpress/i18n';
 import { RemoteSiteError } from '../errors';
@@ -23,7 +23,6 @@ import { shellServer } from './shell-server';
 import type { SshTarget } from './address';
 import { connectKeeper, startKeeper, type Keeper } from './keeper';
 import { restrictWindowsFolder, windowsExecutable } from './private-folder';
-import type { Socket } from 'node:net';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 
 export { inSite, shellQuote, syncFolder, wpJson, type SshConnection } from './script';
@@ -647,30 +646,58 @@ export async function withSsh< T >(
 	}
 }
 
-// A keeper can run shell commands, not forward sockets. Without a master, ssh signs in separately.
+/**
+ * A connection to `address` as the server reaches it, over the kept connection if there is one. A
+ * keeper only runs commands, so ssh signs in separately there. `failure` resolves once ssh ends,
+ * with the reason if it failed.
+ */
 export async function forwardSsh(
 	target: SshHost,
-	address: string,
-	socket: Socket
-): Promise< void > {
+	address: string
+): Promise< { stream: Duplex; failure: Promise< Error | undefined > } > {
 	const folder = process.platform === 'win32' ? undefined : await keptConnectionsFolder();
 	const base = folder && keptConnectionPath( target, folder );
-	const control = base && existsSync( base ) ? base : 'none';
-	if ( socket.destroyed ) return;
+	const control = base && existsSync( base ) ? base : undefined;
 	const child = spawn(
 		sshExecutable(),
 		sshArgs( target, undefined, { control, forward: address } ),
 		{
-			stdio: [ 'pipe', 'pipe', 'ignore' ],
+			stdio: [ 'pipe', 'pipe', 'pipe' ],
 			windowsHide: true,
 		}
 	);
-	child.stdin.on( 'error', () => undefined );
-	child.on( 'error', () => socket.destroy() );
-	child.on( 'close', () => socket.end() );
-	socket.once( 'close', () => child.kill() );
-	socket.pipe( child.stdin );
-	child.stdout.pipe( socket );
+	let stderr = '';
+	child.stderr.on( 'data', ( chunk: Buffer ) => ( stderr += chunk ) );
+	const failure = new Promise< Error | undefined >( ( resolve ) => {
+		child.on( 'error', ( error ) => resolve( spawnError( error ) ) );
+		child.on( 'close', ( exitCode ) => {
+			// Without an exit code, it was stopped here, perhaps just after it said what failed.
+			if ( exitCode === 0 || ( exitCode === null && ! stderr ) ) {
+				resolve( undefined );
+			} else if ( /open failed|forwarding/i.test( stderr ) ) {
+				// Signed in, but nothing answers at the address, or the server doesn't allow forwarding.
+				resolve(
+					new RemoteSiteError(
+						sprintf(
+							// translators: 1: a site's address, such as localhost:8881. 2: an SSH destination, such as deploy@example.com
+							__(
+								'Could not reach the site at %1$s on %2$s. Check that the site is running and that the server allows SSH forwarding.'
+							),
+							address,
+							target.destination
+						),
+						'ssh_forward'
+					)
+				);
+			} else {
+				resolve( sshError( target, 255, stderr ) );
+			}
+		} );
+	} );
+	const stream = Duplex.from( { readable: child.stdout, writable: child.stdin } );
+	stream.on( 'error', () => undefined );
+	stream.on( 'close', () => child.kill() );
+	return { stream, failure };
 }
 
 // Studio's own WP-CLI, which each Studio process names in STUDIO_WP_CLI_PHAR, named by its hash.

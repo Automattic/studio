@@ -39,11 +39,11 @@ const choose = ( id: string, enabled: boolean ) =>
 	);
 
 it( 'keeps every feature off until it is turned on in Settings', async () => {
-	expect( await read() ).toEqual( { multiplayer: false, reprintPull: false } );
+	expect( await read() ).toEqual( { multiplayer: false, reprintPull: false, terminal: false } );
 	expect( usesReprintPull( '123' ) ).toBe( false );
 
 	await choose( 'reprintPull', true );
-	expect( await read() ).toEqual( { multiplayer: false, reprintPull: true } );
+	expect( await read() ).toEqual( { multiplayer: false, reprintPull: true, terminal: false } );
 	expect( usesReprintPull( '123' ) ).toBe( true );
 	expect( usesReprintPull( 'spacefast:456' ) ).toBe( false );
 } );
@@ -55,10 +55,10 @@ it( 'turns a feature on with its variable, unless it was turned off in Settings'
 		[ '1', true ],
 	] as const ) {
 		vi.stubEnv( 'STUDIO_MULTIPLAYER', value );
-		expect( await read() ).toEqual( { multiplayer, reprintPull: false } );
+		expect( await read() ).toEqual( { multiplayer, reprintPull: false, terminal: false } );
 	}
 	await choose( 'multiplayer', false );
-	expect( await read() ).toEqual( { multiplayer: false, reprintPull: false } );
+	expect( await read() ).toEqual( { multiplayer: false, reprintPull: false, terminal: false } );
 } );
 
 it( 'offers an internal feature only to Automatticians, or to turn it off', async () => {
@@ -77,10 +77,10 @@ it( 'offers an internal feature only to Automatticians, or to turn it off', asyn
 	signIn( 'customer@example.com' );
 	await read();
 	await vi.waitFor( () => expect( teams ).toHaveBeenCalledTimes( 2 ) );
-	expect( await read() ).toEqual( { reprintPull: false } );
+	expect( await read() ).toEqual( { reprintPull: false, terminal: false } );
 
 	vi.mocked( readAuthToken ).mockResolvedValue( null );
-	expect( await read() ).toEqual( { reprintPull: false } );
+	expect( await read() ).toEqual( { reprintPull: false, terminal: false } );
 	await choose( 'multiplayer', true );
-	expect( await read() ).toEqual( { multiplayer: true, reprintPull: false } );
+	expect( await read() ).toEqual( { multiplayer: true, reprintPull: false, terminal: false } );
 } );

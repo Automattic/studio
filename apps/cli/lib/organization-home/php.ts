@@ -47,7 +47,7 @@ if ( 'cli' !== PHP_SAPI ) {
 				'moved'  => studio_leave_out_bot( $input ),
 				'memory' => studio_save_memory( $input ),
 				'save-skill' => studio_save_bot_skill( $input ),
-				'knowledge' => studio_use_knowledge( $input ),
+				'knowledge' => studio_dispatch_knowledge( $input ),
 				'automations' => studio_change_automations( $input ),
 				'turn'   => studio_take_turn( $input ),
 				'members' => studio_chat_members( $input ),
@@ -73,9 +73,13 @@ function studio_run( $ability, $input ) {
 	return $result;
 }
 
-function studio_get_agents() {
+function studio_set_home_user() {
 	$admins = get_users( array( 'role' => 'administrator', 'number' => 1, 'orderby' => 'ID', 'fields' => 'ID' ) );
 	wp_set_current_user( (int) ( $admins[0] ?? 0 ) );
+}
+
+function studio_get_agents() {
+	studio_set_home_user();
 	return array_column( studio_run( 'datamachine/list-agents', array() )['agents'] ?? array(), null, 'agent_slug' );
 }
 
@@ -405,27 +409,59 @@ function studio_run_wiki( $ability, $input ) {
 	return $result;
 }
 
-// Finds, reads, adds or changes a document, as the bot that asks.
-function studio_use_knowledge( $input ) {
-	studio_get_agents();
-	// A document names the bot that changed it. One that lives on a site isn't an agent here, and
-	// Data Machine names Studio's own after this WordPress.
-	$agents = WP_Agents_Registry::get_instance();
-	if ( $agents->is_registered( $input['id'] ) ) {
-		$agents->unregister( $input['id'] );
+// Serialize writes from people and bots across PHP workers, including the version check.
+function studio_dispatch_knowledge( $input ) {
+	if ( ! isset( $input['content'] ) && empty( $input['delete'] ) ) {
+		return studio_use_knowledge( $input );
 	}
-	$agents->register( $input['id'], array( 'label' => $input['name'] ) );
-	add_filter( 'agents_api_execution_principal', static fn() => AgentsAPI\\AI\\WP_Agent_Execution_Principal::user_session( get_current_user_id(), $input['id'] ) );
+	$lock = fopen( dirname( ABSPATH ) . '/documents-write.lock', 'c' );
+	if ( ! $lock ) {
+		throw new Exception( 'Could not lock shared documents.' );
+	}
+	try {
+		if ( ! flock( $lock, LOCK_EX ) ) {
+			throw new Exception( 'Could not lock shared documents.' );
+		}
+		return studio_use_knowledge( $input );
+	} finally {
+		fclose( $lock );
+	}
+}
+
+// WordPress's modified date only has second precision.
+function studio_document_version( $article ) {
+	return hash( 'sha256', wp_json_encode( array( $article['modified'], $article['title'], $article['content'], $article['last_editor'] ?? null ) ) );
+}
+
+function studio_use_knowledge( $input ) {
+	$by_bot = isset( $input['id'] );
+	if ( $by_bot ) {
+		studio_get_agents();
+		// A document names the bot that changed it. One that lives on a site isn't an agent here, and
+		// Data Machine names Studio's own after this WordPress.
+		$agents = WP_Agents_Registry::get_instance();
+		if ( $agents->is_registered( $input['id'] ) ) {
+			$agents->unregister( $input['id'] );
+		}
+		$agents->register( $input['id'], array( 'label' => $input['name'] ) );
+		add_filter( 'agents_api_execution_principal', static fn() => AgentsAPI\\AI\\WP_Agent_Execution_Principal::user_session( get_current_user_id(), $input['id'] ) );
+	} else {
+		studio_set_home_user();
+	}
 	// Intelligence 2.0.1 saves the text as it is, and WordPress then removes its backslashes.
 	add_filter( 'wp_insert_post_data', static fn( $post ) => 'wiki' === $post['post_type'] ? array( 'post_content' => wp_slash( $post['post_content'] ) ) + $post : $post );
 	$document = (string) ( $input['document'] ?? '' );
-	$all      = static fn() => array_map( static fn( $post ) => array( 'id' => $post->ID, 'title' => $post->post_title ), get_posts( array( 'post_type' => 'wiki', 'numberposts' => 200, 'orderby' => 'title', 'order' => 'ASC' ) ) );
+	$all      = static fn() => array_map( static fn( $post ) => array( 'id' => $post->ID, 'title' => $post->post_title ), get_posts( array( 'post_type' => 'wiki', 'numberposts' => $by_bot ? 200 : -1, 'orderby' => 'title', 'order' => 'ASC' ) ) );
 
+	if ( ! $by_bot && ! empty( $input['delete'] ) ) {
+		studio_run_wiki( 'delete', array( 'slug' => $document ) );
+		return array( 'success' => true );
+	}
 	if ( ! isset( $input['content'] ) ) {
 		if ( '' !== $document ) {
 			$article = studio_run_wiki( 'read', array( 'slug' => $document ) )['article'];
 			$editor  = $article['last_editor'] ?? array();
-			return array( 'title' => $article['title'], 'content' => $article['content'], 'changed' => $article['modified'], 'changedBy' => $editor['bot']['label'] ?? 'the user' );
+			return array( 'title' => $article['title'], 'content' => $article['content'], 'changed' => $by_bot ? $article['modified'] : studio_document_version( $article ), 'changedBy' => $editor['bot']['label'] ?? ( $by_bot ? 'the user' : __( 'the user' ) ) ) + ( $by_bot ? array() : array( 'modified' => $article['modified'] ) );
 		}
 		$query = trim( $input['query'] ?? '' );
 		$found = '' === $query ? array() : studio_run_wiki( 'search', array( 'query' => $query, 'limit' => 20 ) )['results'];
@@ -442,6 +478,12 @@ function studio_use_knowledge( $input ) {
 			}
 		}
 		$saved = studio_run_wiki( 'create', array( 'title' => $title, 'content' => $input['content'] ) );
+	} elseif ( ! $by_bot ) {
+		$article = studio_run_wiki( 'read', array( 'slug' => $document ) )['article'];
+		if ( studio_document_version( $article ) !== ( $input['changed'] ?? null ) ) {
+			return array( 'conflict' => true );
+		}
+		$saved = studio_run_wiki( 'update', array( 'slug' => $document, 'content' => $input['content'] ) );
 	} elseif ( isset( $input['find'] ) ) {
 		$saved = studio_run_wiki( 'patch', array( 'slug' => $document, 'find' => $input['find'], 'replace' => $input['content'] ) );
 	} else {

@@ -43,6 +43,8 @@ import type {
 	UserPreferences,
 } from '@/data/core';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
+import { __ } from '@wordpress/i18n';
+import type { SharedDocument } from '@studio/common/sites/shared-documents';
 import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
 
 type Methods = {
@@ -67,6 +69,7 @@ export interface FakeConnectorState {
 	sites: SiteDetails[];
 	sessions: LoadedAiSession[];
 	chatQueues: ChatQueue[];
+	sharedDocuments: ( SharedDocument & { id: number } )[];
 	user: AuthUser | null;
 	onboardingCompleted: boolean;
 	tourProgress: TourProgress;
@@ -189,6 +192,7 @@ export function createInMemoryConnector(
 		sites: [],
 		sessions: [],
 		chatQueues: [],
+		sharedDocuments: [],
 		user: TEST_USER,
 		onboardingCompleted: true,
 		emails: {},
@@ -730,6 +734,46 @@ export function createInMemoryConnector(
 		getOrganizationBots: async () => [],
 		saveOrganizationBot: async () => [],
 		deleteOrganizationBot: async () => [],
+		requestSharedDocuments: async ( request ) => {
+			const documents = state.sharedDocuments;
+			if ( request.action === 'list' ) {
+				return {
+					documents: documents
+						.map( ( { id, title } ) => ( { id, title } ) )
+						.sort( ( a, b ) => a.title.localeCompare( b.title ) ),
+				};
+			}
+			const modified = new Date().toISOString();
+			const changed = crypto.randomUUID();
+			if ( request.action === 'add' ) {
+				const id = Math.max( 0, ...documents.map( ( doc ) => doc.id ) ) + 1;
+				documents.push( {
+					id,
+					title: request.title,
+					content: request.content,
+					modified,
+					changed,
+					changedBy: __( 'the user' ),
+				} );
+				return { id, title: request.title };
+			}
+			const doc = documents.find( ( { id } ) => id === request.document );
+			if ( ! doc ) throw new Error( __( 'That document is no longer available.' ) );
+			if ( request.action === 'read' ) return { ...doc };
+			if ( request.action === 'delete' ) {
+				state.sharedDocuments = documents.filter( ( { id } ) => id !== doc.id );
+				return { success: true };
+			}
+			if ( doc.changed !== request.changed )
+				throw new Error( __( 'This document changed while you were editing it.' ) );
+			Object.assign( doc, {
+				content: request.content,
+				modified,
+				changed,
+				changedBy: __( 'the user' ),
+			} );
+			return { id: doc.id, title: doc.title };
+		},
 		getOrganizationAutomations: async () => [],
 		changeOrganizationAutomation: async () => [],
 		moveOrganizationBot: async () => [],

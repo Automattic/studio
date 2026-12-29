@@ -98,7 +98,9 @@ import {
 	chatMembersInputSchema,
 	saveOrganizationBot,
 	stopOrganizationWhenOff,
+	runOrganizationDocumentRequest,
 } from '@studio/common/sites/organization-bots';
+import { sharedDocumentRequestSchema } from '@studio/common/sites/shared-documents';
 import {
 	getOrganizationChannels,
 	changeOrganizationChannel,
@@ -2960,6 +2962,18 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		'/organization/bots/:id',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			res.json( await deleteOrganizationBot( execute, req.params.id ) );
+		} )
+	);
+
+	api.post(
+		'/organization/documents',
+		asyncHandler( async ( req, res ) => {
+			res.json(
+				await runOrganizationDocumentRequest(
+					execute,
+					sharedDocumentRequestSchema.parse( req.body )
+				)
+			);
 		} )
 	);
 

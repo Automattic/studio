@@ -41,6 +41,10 @@ import {
 	withOrganizationLock as withLock,
 	type OrganizationChannelChange,
 } from '@studio/common/sites/organization-channels';
+import {
+	sharedDocumentResultSchema,
+	type SharedDocumentRequest,
+} from '@studio/common/sites/shared-documents';
 import type { LocalSiteBot } from '@studio/common/sites/site-agents';
 import { addBotToSite } from '@studio/common/sites/remote-sites';
 import { APP_CLIENT } from '@studio/agent/core/clients';
@@ -607,6 +611,31 @@ export function getHomeKnowledge( { id, name }: { id: string; name: string } ): 
 		save: async ( change ) =>
 			z.object( { id: z.number(), title: z.string() } ).parse( await ask( change ) ),
 	};
+}
+
+export async function runHomeDocumentRequest(
+	request: SharedDocumentRequest,
+	logger: Logger< string >
+) {
+	assertMultiplayerEnabled();
+	if ( request.action !== 'add' && ! ( await isOrganizationListed() ) ) {
+		if ( request.action === 'list' ) return { documents: [] };
+		throw new ExpectedLoggerError( __( 'That document is no longer available.' ) );
+	}
+	await ensureOrganizationHome( logger );
+	const result = await askHome( {
+		...request,
+		do: 'knowledge',
+		delete: request.action === 'delete',
+	} );
+	if ( z.object( { conflict: z.literal( true ) } ).safeParse( result ).success ) {
+		throw new ExpectedLoggerError(
+			__(
+				'This document changed while you were editing it. Copy your edits, then close and reopen the document to see the latest version.'
+			)
+		);
+	}
+	return sharedDocumentResultSchema.parse( result );
 }
 
 const homeTurnSchema = z.object( {

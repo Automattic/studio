@@ -141,7 +141,9 @@ import {
 	type AutomationChange,
 	type BotChange,
 	type ListedBot,
+	runOrganizationDocumentRequest,
 } from '@studio/common/sites/organization-bots';
+import type { SharedDocumentRequest } from '@studio/common/sites/shared-documents';
 import {
 	getOrganizationChannels as listOrganizationChannels,
 	changeOrganizationChannel as changeChannel,
@@ -689,6 +691,13 @@ export async function deleteOrganizationBot(
 	id: string
 ): Promise< ListedBot[] > {
 	return deleteBot( executeCliCommand, id );
+}
+
+export async function requestSharedDocuments(
+	_event: IpcMainInvokeEvent,
+	request: SharedDocumentRequest
+) {
+	return runOrganizationDocumentRequest( executeCliCommand, request );
 }
 
 export async function getOrganizationAutomations(

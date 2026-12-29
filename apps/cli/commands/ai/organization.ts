@@ -14,6 +14,7 @@ import {
 	readOrganizationBots,
 } from '@studio/common/sites/organization-bots';
 import { organizationChannelChangeSchema } from '@studio/common/sites/organization-channels';
+import { sharedDocumentRequestSchema } from '@studio/common/sites/shared-documents';
 import { RemoteSiteError } from '@studio/providers/errors';
 import { __ } from '@wordpress/i18n';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
@@ -28,6 +29,7 @@ import {
 	runOrganizationWpCli,
 	saveHomeBot,
 	stopOrganizationHome,
+	runHomeDocumentRequest,
 } from 'cli/lib/organization-home';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
 import { ExpectedLoggerError, PlainLoggerError } from 'cli/lib/logger-error';
@@ -238,6 +240,48 @@ export const registerAutomationCommand = ( yargs: StudioArgv ) =>
 					error instanceof LoggerError
 						? error
 						: new PlainLoggerError( __( 'Failed to change the automation' ), error )
+				);
+			} finally {
+				await disconnectFromDaemon();
+			}
+		},
+	} );
+
+export const registerDocumentCommand = ( yargs: StudioArgv ) =>
+	yargs.command( {
+		command: 'organization-document <action>',
+		describe: false,
+		builder: ( args ) =>
+			args
+				.positional( 'action', {
+					choices: sharedDocumentRequestSchema.options.map(
+						( schema ) => schema.shape.action.value
+					),
+					demandOption: true,
+				} )
+				.option( 'input-file', { type: 'string', demandOption: true, hidden: true } )
+				.option( 'path', { hidden: true } ),
+		handler: async ( { action, inputFile } ) => {
+			try {
+				const input = sharedDocumentRequestSchema.parse( {
+					...JSON.parse( await readFile( inputFile, 'utf8' ) ),
+					action,
+				} );
+				logger.reportResult( await runHomeDocumentRequest( input, logger ) );
+			} catch ( error ) {
+				logger.reportError(
+					error instanceof LoggerError
+						? error
+						: new PlainLoggerError(
+								{
+									list: __( 'Couldn’t load shared documents.' ),
+									read: __( 'Couldn’t open the document.' ),
+									add: __( 'Couldn’t add the document.' ),
+									save: __( 'Couldn’t save the document.' ),
+									delete: __( 'Couldn’t delete the document.' ),
+								}[ action ],
+								error
+						  )
 				);
 			} finally {
 				await disconnectFromDaemon();

@@ -489,6 +489,9 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		getOrganizationBots: async () => [],
 		saveOrganizationBot: async () => [],
 		deleteOrganizationBot: async () => [],
+		requestSharedDocuments: async () => {
+			throw new Error( __( 'Shared documents are only available on this computer.' ) );
+		},
 		getOrganizationAutomations: async () => [],
 		changeOrganizationAutomation: async () => [],
 		moveOrganizationBot: async () => [],

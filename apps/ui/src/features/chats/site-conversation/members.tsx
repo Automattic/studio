@@ -102,6 +102,7 @@ export function MembersDialog( {
 	onSave,
 	manage,
 	showBotAccess = false,
+	member,
 	onClose,
 	returnFocus,
 	local = false,
@@ -111,6 +112,8 @@ export function MembersDialog( {
 	onSave?: ( policies: Changes ) => Promise< void >;
 	manage?: ManageMembers;
 	showBotAccess?: boolean;
+	/** The key of the member to start at. */
+	member?: string;
 	onClose: () => void;
 	returnFocus?: RefObject< HTMLButtonElement | null >;
 	local?: boolean;
@@ -164,6 +167,7 @@ export function MembersDialog( {
 					<Members
 						data={ members.data }
 						local={ local }
+						startAt={ adding === undefined ? member : undefined }
 						showBotAccess={ showBotAccess }
 						manage={ members.data.canUpdate ? manage : undefined }
 						onAdd={ () => setAdding( true ) }
@@ -222,6 +226,7 @@ export function MembersDialog( {
 function Members( {
 	data: { members, canUpdate },
 	local,
+	startAt,
 	showBotAccess,
 	manage,
 	onAdd,
@@ -230,6 +235,7 @@ function Members( {
 }: {
 	data: SiteMembers;
 	local: boolean;
+	startAt?: string;
 	showBotAccess: boolean;
 	manage?: ManageMembers;
 	onAdd: () => void;
@@ -243,7 +249,7 @@ function Members( {
 } ) {
 	const { drafts = {}, save, onSaved } = settings ?? {};
 	const [ filter, setFilter ] = useState< Filter >( 'all' );
-	const [ openMember, setOpenMember ] = useState< string >();
+	const [ openMember, setOpenMember ] = useState( startAt );
 	const [ removing, setRemoving ] = useState< SiteMember >();
 	const addButton = useRef< HTMLButtonElement >( null );
 	const bots = members.filter( ( member ) => member.type === 'bot' );
@@ -291,6 +297,7 @@ function Members( {
 						member,
 						showBotAccess,
 						open: openMember === key,
+						autoFocus: startAt === key,
 						onToggle: () => setOpenMember( openMember === key ? undefined : key ),
 					};
 					const remove = manage?.canRemove( member ) ? (
@@ -409,12 +416,14 @@ function MemberRow( {
 	member,
 	showBotAccess,
 	open,
+	autoFocus,
 	onToggle,
 	children,
 }: {
 	member: SiteMember;
 	showBotAccess: boolean;
 	open: boolean;
+	autoFocus: boolean;
 	onToggle: () => void;
 	children: ReactNode;
 } ) {
@@ -425,6 +434,7 @@ function MemberRow( {
 				highlightOnToggle={ false }
 				className={ styles.memberRow }
 				aria-expanded={ open }
+				autoFocus={ autoFocus }
 				onClick={ onToggle }
 			>
 				<span className={ styles.name }>

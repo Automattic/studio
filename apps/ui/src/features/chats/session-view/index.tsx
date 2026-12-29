@@ -2,7 +2,7 @@ import { getFinishedThreadMessage } from '@studio/agent/protocol/sessions/thread
 import { LocalThreadOrigin, LocalThreadRow, threadAuthorName } from './local-threads';
 import { gallerySubmission, pendingGalleryEdit } from './conversation/image-gallery/versions';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
-import { getMentions } from '@studio/agent/protocol/bot-mention';
+import { getMentions, writeMention } from '@studio/agent/protocol/bot-mention';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { AI_PROVIDER_IDS, findAiModel } from '@studio/providers';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -25,11 +25,14 @@ import {
 } from '@studio/ds';
 import { getRemoteEditNotice, getSiteType, siteIcons } from '@/data/site-environment';
 import { ArrowDownIcon } from '@studio/ds/icons';
+import { memberKey } from '@/data/queries/use-site-members';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { createPortal } from 'react-dom';
 import {
+	lazy,
+	Suspense,
 	useCallback,
 	useEffect,
 	useMemo,
@@ -113,6 +116,7 @@ import { getQueuedPromptDraft, updateQueuedPromptDraft } from './queued-prompts/
 import { useGalleryComposer } from './conversation/image-gallery/composer-context';
 import { SessionFrame } from './session-frame';
 import { SessionHeader } from './session-header';
+import { AuthorActionsContext, type GetAuthorActions } from '../author-menu';
 import { MembersButton, MembersDialog } from '../site-conversation/members';
 import { SelectionReply } from './selection-reply';
 import { ChannelBreadcrumb } from './channel-breadcrumb';
@@ -174,16 +178,23 @@ function ComposerActivity( {
 	);
 }
 
+// The settings show parts of chats, so a chat loads them only when needed.
+const EditBotDialog = lazy( async () => ( {
+	default: ( await import( '@/features/settings' ) ).EditBotDialog,
+} ) );
+
 function LocalMembersDialog( {
 	session,
 	site,
 	bots,
+	member,
 	onCreate,
 	onClose,
 }: {
 	session?: string;
 	site?: string;
 	bots: OrganizationBot[];
+	member?: string;
 	onCreate: ( id: string ) => void;
 	onClose: () => void;
 } ) {
@@ -202,6 +213,7 @@ function LocalMembersDialog( {
 	return (
 		<MembersDialog
 			local
+			member={ member }
 			members={ {
 				error,
 				data: policies && {
@@ -647,6 +659,33 @@ function SessionViewContent( {
 	const preview = useOptionalSessionPreviewUI();
 	const revealingSiteId = preview?.revealingSiteId;
 	const openSettings = useOpenSettings();
+	const showsMembers =
+		inOrganization &&
+		! deletedChannel &&
+		connector.getOrganizationChatMembers &&
+		mentionedBots &&
+		( channelId ||
+			mentionedBots.some(
+				// The bots of a stopped site can't say when they answer.
+				( bot ) => bot.id !== STUDIO_BOT.id && ( ! bot.siteName || ownerSite?.running )
+			) );
+	const [ shownMember, setShownMember ] = useState< string >();
+	const [ editedBot, setEditedBot ] = useState< string >();
+	const getAuthorActions: GetAuthorActions = ( { type, id, name } ) => {
+		if ( type === 'person' ) return {};
+		const inChat = ( siteAnswers ? siteMembers : mentionedBots )?.some( ( bot ) => bot.id === id );
+		// Bots that live on a site are changed there.
+		const isOwn = inOrganization && !! listedBots?.some( ( bot ) => bot.id === id );
+		return {
+			mention: inChat
+				? () => composerRef.current?.addMention( writeMention( 'bot', id, name ) )
+				: undefined,
+			showMember:
+				showsMembers && inChat ? () => setShownMember( memberKey( { type, id } ) ) : undefined,
+			edit: isOwn ? () => setEditedBot( id ) : undefined,
+			showBots: isOwn ? () => openSettings( 'bots' ) : undefined,
+		};
+	};
 	const beginAnnotating = () => {
 		if ( ! ownerSite || ! preview ) return;
 		if ( ! hasConnectedProvider( aiSettings ) ) {
@@ -996,27 +1035,17 @@ function SessionViewContent( {
 		</span>
 	);
 
-	const membersButton = inOrganization &&
-		! deletedChannel &&
-		connector.getOrganizationChatMembers &&
-		mentionedBots &&
-		( channelId ||
-			mentionedBots.some(
-				// The bots of a stopped site can't say when they answer.
-				( bot ) => bot.id !== STUDIO_BOT.id && ( ! bot.siteName || ownerSite?.running )
-			) ) && (
-			<MembersButton>
-				{ ( close ) => (
-					<LocalMembersDialog
-						session={ sessionId ?? draft.sessionId }
-						site={ ownerSite?.id }
-						bots={ mentionedBots }
-						onCreate={ ( id ) => updateDraft( { sessionId: id } ) }
-						onClose={ close }
-					/>
-				) }
-			</MembersButton>
-		);
+	const renderMembers = ( close: () => void, member?: string ) => (
+		<LocalMembersDialog
+			session={ sessionId ?? draft.sessionId }
+			site={ ownerSite?.id }
+			bots={ mentionedBots ?? [] }
+			member={ member }
+			onCreate={ ( id ) => updateDraft( { sessionId: id } ) }
+			onClose={ close }
+		/>
+	);
+	const membersButton = showsMembers && <MembersButton>{ renderMembers }</MembersButton>;
 
 	return (
 		<SessionFrame
@@ -1227,68 +1256,70 @@ function SessionViewContent( {
 				) : firstSend ? (
 					<PendingTurn { ...firstSend } onOpenChat={ switchSession } />
 				) : data ? (
-					<Conversation
-						origin={
-							multiplayer &&
-							data.summary.threadOrigin && (
-								<LocalThreadOrigin origin={ data.summary.threadOrigin } />
-							)
-						}
-						onThreadReply={ canReplyInThread ? selectThreadReply : undefined }
-						threadRow={ canReplyInThread ? renderThreadRow : undefined }
-						data={ data }
-						siteAgents={ repliers }
-						showAvatars={ multiplayer }
-						showStudioAvatar={ inOrganization }
-						isRunning={ isRunning }
-						startedAt={ startedAt }
-						pendingQuestions={ pendingQuestionTexts }
-						pendingAnswers={ pendingAnswers }
-						sendingAnswers={ sendingAnswers }
-						questionRequestId={ questionRequestId }
-						liveQuestions={ pendingQuestions }
-						onAnswerQuestion={ answerQuestion }
-						onAnswerQuestions={ answerQuestions }
-						queuedPrompts={ queuedPrompts }
-						pendingSteers={ pendingSteers }
-						sendingPrompt={ sendingPrompt }
-						onQuestionReply={ isChatReady ? replyToQuestion : undefined }
-						branchTitle={ branchSource?.title || branchSource?.firstPrompt }
-						onOpenChat={ switchSession }
-						onStartChat={ startOfferedChat }
-						revealMessage={ revealMessage }
-						onBranch={
-							connector.branchSession &&
-							! deletedChannel &&
-							! hasActiveRun &&
-							! queuedPrompts.length &&
-							! branching
-								? ( entryId ) => {
-										if (
-											! connector.branchSession ||
-											! sessionId ||
-											! getCompletedTurnBoundary( data.entries, entryId )
-										)
-											return;
-										setBranching( true );
-										void connector
-											.branchSession( sessionId, entryId )
-											.then( async ( summary ) => {
-												await queryClient.invalidateQueries( { queryKey: [ 'sessions' ] } );
-												switchSession( summary.id );
-											} )
-											.catch( ( error ) =>
-												toast.error( __( 'Couldn’t branch the chat' ), {
-													description: getErrorMessage( error ),
-												} )
+					<AuthorActionsContext value={ multiplayer ? getAuthorActions : undefined }>
+						<Conversation
+							origin={
+								multiplayer &&
+								data.summary.threadOrigin && (
+									<LocalThreadOrigin origin={ data.summary.threadOrigin } />
+								)
+							}
+							onThreadReply={ canReplyInThread ? selectThreadReply : undefined }
+							threadRow={ canReplyInThread ? renderThreadRow : undefined }
+							data={ data }
+							siteAgents={ repliers }
+							showAvatars={ multiplayer }
+							showStudioAvatar={ inOrganization }
+							isRunning={ isRunning }
+							startedAt={ startedAt }
+							pendingQuestions={ pendingQuestionTexts }
+							pendingAnswers={ pendingAnswers }
+							sendingAnswers={ sendingAnswers }
+							questionRequestId={ questionRequestId }
+							liveQuestions={ pendingQuestions }
+							onAnswerQuestion={ answerQuestion }
+							onAnswerQuestions={ answerQuestions }
+							queuedPrompts={ queuedPrompts }
+							pendingSteers={ pendingSteers }
+							sendingPrompt={ sendingPrompt }
+							onQuestionReply={ isChatReady ? replyToQuestion : undefined }
+							branchTitle={ branchSource?.title || branchSource?.firstPrompt }
+							onOpenChat={ switchSession }
+							onStartChat={ startOfferedChat }
+							revealMessage={ revealMessage }
+							onBranch={
+								connector.branchSession &&
+								! deletedChannel &&
+								! hasActiveRun &&
+								! queuedPrompts.length &&
+								! branching
+									? ( entryId ) => {
+											if (
+												! connector.branchSession ||
+												! sessionId ||
+												! getCompletedTurnBoundary( data.entries, entryId )
 											)
-											.finally( () => setBranching( false ) );
-								  }
-								: undefined
-						}
-						onOpenReply={ openMessage }
-						onReply={ replyToMessage }
-					/>
+												return;
+											setBranching( true );
+											void connector
+												.branchSession( sessionId, entryId )
+												.then( async ( summary ) => {
+													await queryClient.invalidateQueries( { queryKey: [ 'sessions' ] } );
+													switchSession( summary.id );
+												} )
+												.catch( ( error ) =>
+													toast.error( __( 'Couldn’t branch the chat' ), {
+														description: getErrorMessage( error ),
+													} )
+												)
+												.finally( () => setBranching( false ) );
+									  }
+									: undefined
+							}
+							onOpenReply={ openMessage }
+							onReply={ replyToMessage }
+						/>
+					</AuthorActionsContext>
 				) : null }
 				{ sessionId && frameNode && scrollNode && ! gallery && (
 					<SelectionReply
@@ -1299,6 +1330,12 @@ function SessionViewContent( {
 					/>
 				) }
 			</div>
+			{ shownMember && renderMembers( () => setShownMember( undefined ), shownMember ) }
+			{ editedBot && (
+				<Suspense>
+					<EditBotDialog id={ editedBot } onClose={ () => setEditedBot( undefined ) } />
+				</Suspense>
+			) }
 		</SessionFrame>
 	);
 }

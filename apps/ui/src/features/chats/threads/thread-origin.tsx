@@ -1,3 +1,4 @@
+import { AuthorMenu } from '../author-menu';
 import { MemberName } from '../member-name';
 import { AssistantText, UserTurn } from '../session-view/conversation/message';
 import styles from './style.module.css';
@@ -8,15 +9,15 @@ export function ThreadOrigin( {
 	text,
 	children,
 }: {
-	author: ComponentProps< typeof MemberName >[ 'member' ];
+	author: ComponentProps< typeof MemberName >[ 'member' ] & { id?: string };
 	text: string;
 	children?: ReactNode;
 } ) {
 	return (
 		<div className={ styles.threadOrigin }>
-			<span className={ styles.originAuthor }>
+			<AuthorMenu author={ author } className={ styles.originAuthor }>
 				<MemberName member={ author } />
-			</span>
+			</AuthorMenu>
 			{ author.type === 'person' ? (
 				<UserTurn showActions authorName={ author.name } peer text={ text } />
 			) : (

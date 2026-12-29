@@ -505,6 +505,18 @@ function BotFormDialog( {
 	);
 }
 
+/** Changes a bot from outside the Bots screen. */
+export function EditBotDialog( { id, onClose }: { id: string; onClose: () => void } ) {
+	const { data } = useOrganizationBots( { enabled: true } );
+	const bot = data?.find( ( candidate ) => candidate.id === id );
+	if ( ! bot ) return null;
+	return bot.id === STUDIO_BOT.id ? (
+		<StudioBotDialog bot={ bot } onClose={ onClose } />
+	) : (
+		<BotFormDialog bot={ bot } bots={ data ?? [] } onClose={ onClose } />
+	);
+}
+
 function BotRuleDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () => void } ) {
 	const id = useId();
 	const failure = __( 'Couldn’t save bot' );

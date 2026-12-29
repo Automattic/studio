@@ -9,6 +9,7 @@ import {
 	getSlashCommandMatches,
 	type SkillSlashCommand,
 } from '@studio/agent/protocol/slash-commands';
+import { writeMention } from '@studio/agent/protocol/bot-mention';
 import { getActiveCommand } from '@studio/ds';
 import { createElement, useState } from 'react';
 import type { SiteAgent, SitePerson } from '@studio/providers';
@@ -116,7 +117,6 @@ export function useCommandSheet( {
 			if ( ! mention?.startsWith( '@' ) ) return [];
 			if ( ! [ id, label ].some( ( text ) => text.toLocaleLowerCase().includes( query ) ) )
 				return [];
-			const title = label.replace( /\]/g, '］' ).slice( 0, 100 );
 			return [
 				{
 					value: type + ':' + id,
@@ -126,7 +126,7 @@ export function useCommandSheet( {
 						? siteName ?? id
 						: undefined,
 					icon: createElement( AgentAvatar, { name: label, icon } ),
-					token: '@[' + title + '](' + type + ':' + id + ')',
+					token: writeMention( type, id, name ),
 				},
 			];
 		} );

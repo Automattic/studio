@@ -45,21 +45,21 @@ async function listPhpFiles( folder: string, recursive: boolean ): Promise< stri
 }
 
 /**
- * Has antivirus software scan WordPress's PHP files several at a time.
+ * Has antivirus software scan WordPress's PHP files several at a time, and resolves when it has.
  *
  * Microsoft Defender scans a file when it is first opened, and the open waits for it. PHP
  * opens the hundreds of files WordPress needs one by one, so on a new site, or after a
  * reboot, it spends most of a site start waiting. Later opens of a scanned file don't wait.
- * Runs alongside the site start: PHP benefits from every file this reaches first.
+ * A site start runs this alongside: PHP benefits from every file this reaches first.
  *
  * People who accepted Studio's Defender prompt have PHP excluded from scanning, so this would
  * only cost them time. PHP opens the files, not Node, so that an exclusion added any other
  * way covers this too.
  */
-export async function scanWordPressFilesAhead(
+export async function scanWordPressFiles(
 	sitePath: string,
 	phpVersion: Parameters< typeof getPhpBinaryPath >[ 0 ],
-	signal: AbortSignal
+	signal?: AbortSignal
 ): Promise< void > {
 	if ( process.platform !== 'win32' || ( await isPhpExcludedFromDefender() ) ) {
 		return;
@@ -69,21 +69,26 @@ export async function scanWordPressFilesAhead(
 	for ( const { folder, recursive } of WORDPRESS_PHP_FOLDERS ) {
 		files.push( ...( await listPhpFiles( path.join( sitePath, folder ), recursive ) ) );
 	}
-	if ( signal.aborted ) {
+	if ( signal?.aborted ) {
 		return;
 	}
 
-	for ( let index = 0; index < PHP_PROCESSES; index++ ) {
-		const php = spawn( getPhpBinaryPath( phpVersion ), [ '-n', '-r', OPEN_FILES_FROM_STDIN ], {
-			signal,
-			stdio: [ 'pipe', 'ignore', 'ignore' ],
-			windowsHide: true,
+	const openFiles = ( paths: string[] ) =>
+		new Promise< void >( ( resolve ) => {
+			const php = spawn( getPhpBinaryPath( phpVersion ), [ '-n', '-r', OPEN_FILES_FROM_STDIN ], {
+				signal,
+				stdio: [ 'pipe', 'ignore', 'ignore' ],
+				windowsHide: true,
+			} );
+			// Nothing depends on this, and a site start reports a PHP that can't run.
+			php.on( 'error', () => resolve() );
+			php.on( 'close', () => resolve() );
+			php.stdin.on( 'error', () => {} );
+			php.stdin.end( paths.join( '\n' ) );
 		} );
-		// The site start doesn't depend on this, and reports a PHP that can't run.
-		php.on( 'error', () => {} );
-		php.stdin.on( 'error', () => {} );
-		php.stdin.end(
-			files.filter( ( _file, position ) => position % PHP_PROCESSES === index ).join( '\n' )
-		);
-	}
+	await Promise.all(
+		Array.from( { length: PHP_PROCESSES }, ( _, index ) =>
+			openFiles( files.filter( ( _file, position ) => position % PHP_PROCESSES === index ) )
+		)
+	);
 }

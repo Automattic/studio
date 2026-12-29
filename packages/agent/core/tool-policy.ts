@@ -59,7 +59,7 @@ function readsWithWpCli( command: string ): boolean {
 
 type Params = Record< string, unknown >;
 
-// For the tools that can also change something, the call that only looks, or undefined when it
+// For the tools that can also change something, the call that only reads, or undefined when it
 // would change something.
 const READING_CALLS: Record< string, ( params: Params ) => Params | undefined > = {
 	// It can also save the picture in a theme.
@@ -116,7 +116,7 @@ function withReadsOnly(
 			const call = reading( params );
 			if ( ! call ) {
 				throw new Error(
-					`Not run: you can only look, and this ${ tool.name } call isn't one known to only read.${
+					`Not run: your access is read-only, and this ${ tool.name } call isn't one known to only read.${
 						tool.name === 'wp_cli'
 							? ` These commands are: ${ [ ...READING_COMMANDS ].join( ', ' ) }.`
 							: ''

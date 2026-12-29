@@ -1,8 +1,10 @@
 import { STUDIO_BOT } from '@studio/common/sites/bots';
+import { RemoteSiteError } from '@studio/providers';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { getVisibleToasts } from '@/data/app-messages';
+import { useSiteMembers } from '@/data/queries/use-site-members';
 import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
 import { BotsPanel } from './bots-panel';
@@ -195,7 +197,7 @@ it( 'adds, changes and deletes a bot', async () => {
 	);
 	await userEvent.click( screen.getByRole( 'checkbox', { name: 'Shop' } ) );
 	await userEvent.click( screen.getByRole( 'combobox', { name: 'Tools' } ) );
-	await userEvent.click( await screen.findByRole( 'option', { name: 'Look only' } ) );
+	await userEvent.click( await screen.findByRole( 'option', { name: 'Read-only' } ) );
 	await userEvent.click( screen.getByRole( 'combobox', { name: 'Model' } ) );
 	await userEvent.click( await screen.findByRole( 'option', { name: 'Fast' } ) );
 	click( 'Save' );
@@ -209,7 +211,7 @@ it( 'adds, changes and deletes a bot', async () => {
 		toolPolicy: readPolicy,
 	} );
 	await choose( 'Edit' );
-	expect( screen.getByRole( 'combobox', { name: 'Tools' } ) ).toHaveTextContent( 'Look only' );
+	expect( screen.getByRole( 'combobox', { name: 'Tools' } ) ).toHaveTextContent( 'Read-only' );
 
 	// Picking starts from what the bot has now, and a save changes only what was touched.
 	await userEvent.click( screen.getByRole( 'combobox', { name: 'Tools' } ) );
@@ -342,6 +344,147 @@ it( 'lists the bots that live on each live site', async () => {
 	expect( await screen.findByText( 'Ledger' ) ).toBeVisible();
 	expect( screen.getByText( 'Franklin Jr.' ) ).toBeVisible();
 	expect( screen.getAllByText( 'Franklin Works' ) ).toHaveLength( 2 );
+} );
+
+function liveBotAccessFixture( refuseRemoval = false ) {
+	const avatar = 'https://franklin.example.com/dana.png';
+	let people = [
+		{ id: '1', allBots: false },
+		{ id: '2', allBots: true },
+		{ id: '9', allBots: false },
+	];
+	const runSitesAction = vi.fn( async ( _provider, action, input ) => {
+		switch ( action ) {
+			case 'members':
+				return { members: [], canUpdate: false };
+			case 'listAgentUsers':
+				return { people };
+			case 'organizationMembers':
+				return {
+					canUpdate: false,
+					members: [
+						{ id: '1', type: 'person', name: 'Dana', avatar },
+						{ id: '2', type: 'person', name: 'Lee' },
+						{ id: '3', type: 'person', name: 'Riley' },
+						{ id: '4', type: 'person', name: 'Jules' },
+						{ id: 'bot', type: 'bot', name: 'Not a person' },
+					],
+				};
+			case 'grantAgentAccess':
+				people = [ ...people, { id: input.user_id, allBots: false } ];
+				return { success: true };
+			case 'revokeAgentAccess':
+				if ( refuseRemoval )
+					throw new RemoteSiteError( 'You can’t remove the bot’s last admin.', 'site_members' );
+				people = people.filter( ( { id } ) => id !== input.user_id );
+				return { success: true };
+		}
+	} );
+	const connector = createFakeConnector(
+		{ user: TEST_USER, preferences: { multiplayer: true } },
+		{
+			listAccountSites: async ( provider ) =>
+				provider === 'wpcom'
+					? ( [ { ...LIVE_SITE, agents: [ { id: 'ledger', name: 'Ledger' } ] } ] as SyncSite[] )
+					: [],
+			listConversationAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
+			runSitesAction,
+		}
+	);
+	return { connector, runSitesAction, avatar };
+}
+
+async function showBotAccess() {
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
+	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Who can chat' } ) );
+	return within( await screen.findByRole( 'dialog', { name: 'Who can chat with Ledger' } ) );
+}
+
+it( 'reads live-bot access on open and refreshes it after adding and removing people', async () => {
+	const { connector, runSitesAction, avatar } = liveBotAccessFixture();
+	const memberReads = () =>
+		runSitesAction.mock.calls.filter( ( [ , action ] ) => action === 'members' );
+	function ChannelMembersQuery() {
+		useSiteMembers(
+			makeSite( {
+				id: 'wpcom:123',
+				liveRemote: { provider: 'wpcom', site: LIVE_SITE as SyncSite },
+			} ),
+			'chat',
+			'42'
+		);
+		return null;
+	}
+	renderWithProviders(
+		<>
+			<BotsPanel />
+			<ChannelMembersQuery />
+		</>,
+		{ connector }
+	);
+	await screen.findByRole( 'button', { name: 'Actions for Ledger' } );
+	expect( runSitesAction.mock.calls ).toHaveLength( 1 );
+	expect( memberReads() ).toHaveLength( 1 );
+	const dialog = await showBotAccess();
+	expect( dialog.getByText( 'Site admins can always chat with this bot.' ) ).toBeVisible();
+	const dana = await dialog.findByText( 'Dana' );
+	expect( dana.querySelector( 'img' ) ).toHaveAttribute( 'src', avatar );
+	expect( dialog.getByText( 'Can chat with every bot' ).closest( 'li' ) ).toHaveTextContent(
+		'Lee'
+	);
+	expect( dialog.queryByRole( 'button', { name: 'Remove Lee' } ) ).not.toBeInTheDocument();
+	expect( dialog.getByRole( 'button', { name: 'Remove Unknown person' } ) ).toBeVisible();
+	fireEvent.click( dialog.getByRole( 'button', { name: 'Add' } ) );
+	expect( dialog.getByRole( 'checkbox', { name: 'Riley' } ) ).toBeVisible();
+	for ( const name of [ 'Dana', 'Lee', 'Not a person' ] ) {
+		expect( dialog.queryByRole( 'checkbox', { name } ) ).not.toBeInTheDocument();
+	}
+	type( 'Search people', 'ril' );
+	expect( dialog.queryByRole( 'checkbox', { name: 'Jules' } ) ).not.toBeInTheDocument();
+	await userEvent.click( dialog.getByRole( 'checkbox', { name: 'Riley' } ) );
+	fireEvent.click( dialog.getByRole( 'button', { name: 'Add' } ) );
+	expect( await dialog.findByRole( 'button', { name: 'Remove Riley' } ) ).toBeVisible();
+	expect( runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'grantAgentAccess', {
+		site: '123',
+		agent: 'ledger',
+		user_id: '3',
+	} );
+
+	fireEvent.click( dialog.getByRole( 'button', { name: 'Remove Unknown person' } ) );
+	const confirmation = within(
+		await screen.findByRole( 'alertdialog', { name: 'Remove Unknown person?' } )
+	);
+	expect( confirmation.getByText( /stay in their channels/ ) ).toBeVisible();
+	fireEvent.click( confirmation.getByRole( 'button', { name: 'Remove' } ) );
+	await waitFor( () => expect( dialog.queryByText( 'Unknown person' ) ).not.toBeInTheDocument() );
+	expect( runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'revokeAgentAccess', {
+		site: '123',
+		agent: 'ledger',
+		user_id: '9',
+	} );
+	expect(
+		runSitesAction.mock.calls
+			.map( ( [ , action ] ) => action )
+			.filter( ( action ) => action === 'listAgentUsers' )
+	).toHaveLength( 3 );
+	expect( memberReads() ).toHaveLength( 3 );
+} );
+
+it( 'explains a refused removal without changing or reloading the list', async () => {
+	const { connector, runSitesAction } = liveBotAccessFixture( true );
+	renderWithProviders( <BotsPanel />, { connector } );
+	const dialog = await showBotAccess();
+	fireEvent.click( await dialog.findByRole( 'button', { name: 'Remove Dana' } ) );
+	const confirmation = within( await screen.findByRole( 'alertdialog', { name: 'Remove Dana?' } ) );
+	fireEvent.click( confirmation.getByRole( 'button', { name: 'Remove' } ) );
+	expect( await confirmation.findByText( 'You can’t remove the bot’s last admin.' ) ).toBeVisible();
+	fireEvent.click( confirmation.getByRole( 'button', { name: 'Cancel' } ) );
+	expect( await dialog.findByRole( 'button', { name: 'Remove Dana' } ) ).toBeVisible();
+	expect(
+		runSitesAction.mock.calls
+			.map( ( [ , action ] ) => action )
+			.filter( ( action ) => action === 'listAgentUsers' )
+	).toHaveLength( 1 );
 } );
 
 const AUTOMATION: Automation = {

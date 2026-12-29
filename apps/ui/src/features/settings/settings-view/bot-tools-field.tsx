@@ -42,7 +42,7 @@ const getAccessOptions = () => [
 	},
 	{
 		value: 'read' as const,
-		label: __( 'Look only' ),
+		label: __( 'Read-only' ),
 		description: __( 'It can read sites and files, but not change them.' ),
 	},
 	{
@@ -59,7 +59,7 @@ const getAccessOptions = () => [
 
 const getGroupLabels = () => ( {
 	own: __( 'Memory, automations and skills' ),
-	read: __( 'Look' ),
+	read: __( 'Read' ),
 	change: __( 'Make changes' ),
 } );
 

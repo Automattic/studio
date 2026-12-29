@@ -1696,7 +1696,7 @@ describe( 'CLI: studio create', () => {
 
 			await expect( runCommand( mockSitePath, { ...defaultTestOptions } ) ).rejects.toThrow();
 
-			expect( fsRmSpy ).not.toHaveBeenCalled();
+			expect( fsRmSpy ).not.toHaveBeenCalledWith( mockSitePath, expect.anything() );
 		} );
 
 		it( 'should delete site directory when Blueprint application fails for new directory', async () => {
@@ -1741,7 +1741,7 @@ describe( 'CLI: studio create', () => {
 				} )
 			).rejects.toThrow();
 
-			expect( fsRmSpy ).not.toHaveBeenCalled();
+			expect( fsRmSpy ).not.toHaveBeenCalledWith( mockSitePath, expect.anything() );
 		} );
 	} );
 

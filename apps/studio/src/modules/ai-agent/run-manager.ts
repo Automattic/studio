@@ -1,3 +1,4 @@
+import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { APP_CLIENT } from '@studio/agent/core/clients';
 import { runAutomationsWhenDue } from '@studio/agent/node/automations';
 import { createAgentRunManager } from '@studio/agent/node/run-manager';
@@ -55,9 +56,12 @@ export interface StartAgentRunOptions {
 	files?: StudioChatFileAttachment[];
 	visualAnnotations?: StudioVisualAnnotationSummary[];
 	webContents: WebContents;
+	threadEntryId?: string;
 }
 
-export function startAgentRun( options: StartAgentRunOptions ): { runId: string } {
+export async function startAgentRun(
+	options: StartAgentRunOptions
+): Promise< { runId: string; sessionId?: string } > {
 	const {
 		sessionId,
 		prompt,
@@ -74,7 +78,7 @@ export function startAgentRun( options: StartAgentRunOptions ): { runId: string 
 	// after a successful start — keyed by the unique runId — is in time, and a
 	// rejected start (e.g. a concurrent run on the same session) never touches
 	// another run's routing.
-	const result = runManager.startAgentRun( {
+	const input = {
 		sessionId,
 		prompt,
 		displayMessage,
@@ -83,10 +87,21 @@ export function startAgentRun( options: StartAgentRunOptions ): { runId: string 
 		visualAnnotations,
 		turnId,
 		reply,
-	} );
-	runWebContents.set( result.runId, webContents );
-	// Abort the run if the window that started it goes away.
-	webContents.once( 'destroyed', () => runManager.interruptAgentRun( result.runId ) );
+	};
+	const route = ( runId: string ) => {
+		runWebContents.set( runId, webContents );
+		webContents.once( 'destroyed', () => runManager.interruptAgentRun( runId ) );
+	};
+	if ( options.threadEntryId !== undefined ) {
+		return runManager.startThreadReply(
+			getSessionsDirectory(),
+			options.threadEntryId,
+			input,
+			route
+		);
+	}
+	const result = runManager.startAgentRun( input );
+	route( result.runId );
 	return result;
 }
 

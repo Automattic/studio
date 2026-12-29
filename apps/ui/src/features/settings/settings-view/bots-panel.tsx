@@ -28,6 +28,7 @@ import {
 	GlobeIcon,
 	PencilIcon,
 	TrashIcon,
+	UsersIcon,
 } from '@studio/ds/icons';
 import {
 	AI_PROVIDER_IDS,
@@ -55,6 +56,7 @@ import { getSiteDisplayName } from '@/data/site-display-name';
 import { AgentAvatar } from '@/lib/agent-avatar';
 import { AutomationsGroup } from './automations-group';
 import { BotAvatar } from './bot-avatar';
+import { BotAccessDialog } from './bot-access-dialog';
 import { useBotSkillsField } from './bot-skills-field';
 import { useBotToolsField } from './bot-tools-field';
 import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
@@ -505,6 +507,18 @@ function BotFormDialog( {
 	);
 }
 
+/** Changes a bot from outside the Bots screen. */
+export function EditBotDialog( { id, onClose }: { id: string; onClose: () => void } ) {
+	const { data } = useOrganizationBots( { enabled: true } );
+	const bot = data?.find( ( candidate ) => candidate.id === id );
+	if ( ! bot ) return null;
+	return bot.id === STUDIO_BOT.id ? (
+		<StudioBotDialog bot={ bot } onClose={ onClose } />
+	) : (
+		<BotFormDialog bot={ bot } bots={ data ?? [] } onClose={ onClose } />
+	);
+}
+
 function BotRuleDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () => void } ) {
 	const id = useId();
 	const failure = __( 'Couldn’t save bot' );
@@ -633,7 +647,6 @@ function MoveBotDialog( {
 	const failure = __( 'Couldn’t move bot' );
 	const move = useDialogUpdate( failure );
 	const [ site, setSite ] = useState( sites[ 0 ].id );
-	const limited = !! bot.toolPolicy;
 	return (
 		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
 			<DialogContent layout="compact">
@@ -646,13 +659,9 @@ function MoveBotDialog( {
 						) }
 					</DialogTitle>
 					<DialogDescription>
-						{ limited
-							? __(
-									'You chose which tools this bot can use, and live sites can’t limit a bot’s tools yet. It stays on this computer until they can.'
-							  )
-							: __(
-									'It keeps running when your computer is off, and the site’s team can chat with it. Its instructions, memory and automations go with it. Your chats stay here, and it can’t reach this computer’s sites and files from there.'
-							  ) }
+						{ __(
+							'It keeps running when your computer is off, and the site’s team can chat with it. Its instructions, memory and automations go with it. Your chats stay here, and it can’t reach this computer’s sites and files from there.'
+						) }
 					</DialogDescription>
 				</DialogHeader>
 				<form
@@ -687,7 +696,7 @@ function MoveBotDialog( {
 								value: id,
 								label: getSiteDisplayName( name ),
 							} ) ) }
-							disabled={ move.isPending || limited }
+							disabled={ move.isPending }
 							onChange={ setSite }
 						/>
 					</Field>
@@ -705,7 +714,7 @@ function MoveBotDialog( {
 						<DialogClose render={ <Button /> } disabled={ move.isPending }>
 							{ __( 'Cancel' ) }
 						</DialogClose>
-						<Button variant="accent" type="submit" loading={ move.isPending } disabled={ limited }>
+						<Button variant="accent" type="submit" loading={ move.isPending }>
 							{ __( 'Move' ) }
 						</Button>
 					</DialogFooter>
@@ -718,14 +727,57 @@ function MoveBotDialog( {
 // The bots that live on a site, which its WordPress manages.
 function SiteBotRows( { site }: { site: SiteDetails } ) {
 	return useConversationAgents( site )?.map( ( bot ) => (
+		<SiteBotRow key={ bot.id } site={ site } bot={ bot } />
+	) );
+}
+
+function SiteBotRow( {
+	site,
+	bot,
+}: {
+	site: SiteDetails;
+	bot: { id: string; name: string; icon?: string };
+} ) {
+	const trigger = useRef< HTMLButtonElement >( null );
+	const [ open, setOpen ] = useState( false );
+	return (
 		<SettingsRow
-			key={ bot.id }
 			title={ bot.name }
 			showCopyLink={ false }
 			icon={ <BotAvatar name={ bot.name } icon={ bot.icon } /> }
 			description={ getRemoteSiteName( site ) }
-		/>
-	) );
+		>
+			<Menu.Root>
+				<Menu.Trigger
+					render={
+						<IconButton
+							ref={ trigger }
+							icon={ <EllipsisVerticalIcon /> }
+							label={ sprintf(
+								/* translators: %s: a bot's name. */
+								__( 'Actions for %s' ),
+								bot.name
+							) }
+						/>
+					}
+				/>
+				<Menu.Popup side="bottom" align="end">
+					<Menu.Item onClick={ () => setOpen( true ) }>
+						<UsersIcon />
+						{ __( 'Who can chat' ) }
+					</Menu.Item>
+				</Menu.Popup>
+			</Menu.Root>
+			{ open && (
+				<BotAccessDialog
+					site={ site }
+					bot={ bot }
+					returnFocus={ trigger }
+					onClose={ () => setOpen( false ) }
+				/>
+			) }
+		</SettingsRow>
+	);
 }
 
 /** The bots in the chats on this computer: Studio's own agent, and the ones the user added. */

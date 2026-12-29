@@ -1,6 +1,8 @@
+import { getFinishedThreadMessage } from '@studio/agent/protocol/sessions/thread';
+import { LocalThreadOrigin, LocalThreadRow, threadAuthorName } from './local-threads';
 import { gallerySubmission, pendingGalleryEdit } from './conversation/image-gallery/versions';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
-import { getMentions } from '@studio/agent/protocol/bot-mention';
+import { getMentions, writeMention } from '@studio/agent/protocol/bot-mention';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { AI_PROVIDER_IDS, findAiModel } from '@studio/providers';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -23,11 +25,14 @@ import {
 } from '@studio/ds';
 import { getRemoteEditNotice, getSiteType, siteIcons } from '@/data/site-environment';
 import { ArrowDownIcon } from '@studio/ds/icons';
+import { memberKey } from '@/data/queries/use-site-members';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { createPortal } from 'react-dom';
 import {
+	lazy,
+	Suspense,
 	useCallback,
 	useEffect,
 	useMemo,
@@ -111,6 +116,7 @@ import { getQueuedPromptDraft, updateQueuedPromptDraft } from './queued-prompts/
 import { useGalleryComposer } from './conversation/image-gallery/composer-context';
 import { SessionFrame } from './session-frame';
 import { SessionHeader } from './session-header';
+import { AuthorActionsContext, type GetAuthorActions } from '../author-menu';
 import { MembersButton, MembersDialog } from '../site-conversation/members';
 import { SelectionReply } from './selection-reply';
 import { ChannelBreadcrumb } from './channel-breadcrumb';
@@ -172,16 +178,23 @@ function ComposerActivity( {
 	);
 }
 
+// The settings show parts of chats, so a chat loads them only when needed.
+const EditBotDialog = lazy( async () => ( {
+	default: ( await import( '@/features/settings' ) ).EditBotDialog,
+} ) );
+
 function LocalMembersDialog( {
 	session,
 	site,
 	bots,
+	member,
 	onCreate,
 	onClose,
 }: {
 	session?: string;
 	site?: string;
 	bots: OrganizationBot[];
+	member?: string;
 	onCreate: ( id: string ) => void;
 	onClose: () => void;
 } ) {
@@ -200,6 +213,7 @@ function LocalMembersDialog( {
 	return (
 		<MembersDialog
 			local
+			member={ member }
 			members={ {
 				error,
 				data: policies && {
@@ -361,6 +375,7 @@ function SessionViewContent( {
 		sendingAnswers,
 		questionRequestId,
 		sendMessage: sendSessionMessage,
+		sendToSession,
 		interrupt,
 		answerQuestion,
 		answerQuestions,
@@ -497,6 +512,72 @@ function SessionViewContent( {
 	// in state lets the scroll effects re-run when it appears; a ref can't.
 	const [ scrollNode, setScrollNode ] = useState< HTMLDivElement | null >( null );
 	const composerRef = useRef< ComposerHandle >( null );
+	const canReplyInThread =
+		multiplayer &&
+		! deletedChannel &&
+		connector.capabilities.localMachine &&
+		effectiveEnvironment === 'local' &&
+		sessionSummary?.isChannelMain;
+	const findThread = ( entryId: string ) =>
+		sessions?.find(
+			( row ) =>
+				! row.archived &&
+				row.threadOrigin?.sessionId === sessionId &&
+				row.threadOrigin?.entryId === entryId
+		);
+	const selectThreadReply = ( entryId: string ) => {
+		const message = data && getFinishedThreadMessage( data.entries, entryId );
+		if ( message )
+			composerRef.current?.setThread( {
+				id: message.entryId,
+				text: message.text,
+				name: threadAuthorName( message.author ),
+			} );
+	};
+	const sendThreadReply = async (
+		entryId: string,
+		prompt: string,
+		options?: Parameters< typeof sendMessage >[ 1 ]
+	) => {
+		if ( ! canReplyInThread || ! sessionId )
+			throw new Error( __( 'This channel is no longer available.' ) );
+		await startSiteForSend( prompt );
+		const thread = findThread( entryId );
+		// Its own queue holds the reply while a bot is still answering there.
+		if ( thread ) return sendToSession( thread.id, prompt, options );
+		try {
+			const { sessionId: threadId } = await connector.continueSession( sessionId, prompt, {
+				...options,
+				threadEntryId: entryId,
+			} );
+			if ( threadId )
+				void queryClient.invalidateQueries( {
+					queryKey: [ ...SESSIONS_QUERY_KEY, threadId ],
+					refetchType: 'all',
+				} );
+			await queryClient.invalidateQueries( { queryKey: SESSIONS_QUERY_KEY, exact: true } );
+		} catch ( error ) {
+			toast.error( __( 'Couldn’t send the thread reply' ), {
+				description: getErrorMessage( error ),
+			} );
+			throw error;
+		}
+	};
+	const renderThreadRow = ( entryId: string ) => {
+		const thread = findThread( entryId );
+		return (
+			thread && (
+				<LocalThreadRow
+					thread={ thread }
+					findAuthor={ ( type, id ) => {
+						if ( type === 'person' ) return { name: __( 'You' ) };
+						const bot = repliers?.find( ( candidate ) => candidate.id === id );
+						return bot && { name: bot.name, avatar: bot.icon };
+					} }
+				/>
+			)
+		);
+	};
 	const canSendImages =
 		!! siteAgent || modelSupportsImages( aiSettings, sessionProvider, currentModel ) !== false;
 	const { dock, target: gallery } = useGalleryComposer( canSendImages );
@@ -578,6 +659,33 @@ function SessionViewContent( {
 	const preview = useOptionalSessionPreviewUI();
 	const revealingSiteId = preview?.revealingSiteId;
 	const openSettings = useOpenSettings();
+	const showsMembers =
+		inOrganization &&
+		! deletedChannel &&
+		connector.getOrganizationChatMembers &&
+		mentionedBots &&
+		( channelId ||
+			mentionedBots.some(
+				// The bots of a stopped site can't say when they answer.
+				( bot ) => bot.id !== STUDIO_BOT.id && ( ! bot.siteName || ownerSite?.running )
+			) );
+	const [ shownMember, setShownMember ] = useState< string >();
+	const [ editedBot, setEditedBot ] = useState< string >();
+	const getAuthorActions: GetAuthorActions = ( { type, id, name } ) => {
+		if ( type === 'person' ) return {};
+		const inChat = ( siteAnswers ? siteMembers : mentionedBots )?.some( ( bot ) => bot.id === id );
+		// Bots that live on a site are changed there.
+		const isOwn = inOrganization && !! listedBots?.some( ( bot ) => bot.id === id );
+		return {
+			mention: inChat
+				? () => composerRef.current?.addMention( writeMention( 'bot', id, name ) )
+				: undefined,
+			showMember:
+				showsMembers && inChat ? () => setShownMember( memberKey( { type, id } ) ) : undefined,
+			edit: isOwn ? () => setEditedBot( id ) : undefined,
+			showBots: isOwn ? () => openSettings( 'bots' ) : undefined,
+		};
+	};
 	const beginAnnotating = () => {
 		if ( ! ownerSite || ! preview ) return;
 		if ( ! hasConnectedProvider( aiSettings ) ) {
@@ -629,24 +737,20 @@ function SessionViewContent( {
 		: sessionId
 		? resolveSessionThinking( data?.entries ?? [], currentModel )
 		: draft.thinking ?? pinnedThinking;
-	const sendWithAutoStart = useCallback(
-		async ( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
+	// Returns nothing when there is nothing to wait for, so a message sends or queues at once.
+	const startSiteForSend = useCallback(
+		( prompt: string ): Promise< unknown > | undefined => {
 			// A bot that lives on the site can only answer once it runs.
 			const mentionsSiteBot = getMentions( prompt ).some(
 				( { id } ) => organizationBots?.some( ( bot ) => bot.siteName && bot.id === id )
 			);
 			if ( mentionsSiteBot && ownerSite && ! startsOnSend ) {
-				await waitForSiteStart( queryClient, ownerSite.id );
-			} else if ( startsOnSend && ( hasSiteAgent || mentionsSiteBot ) ) {
-				await startSiteAsync( ownerSite.id );
-			} else if ( startsOnSend ) {
-				startSite( ownerSite.id );
+				return waitForSiteStart( queryClient, ownerSite.id );
 			}
-			const id = crypto.randomUUID();
-			prepareSend( id );
-			const payload =
-				galleryPhoto && attachments ? gallerySubmission( attachments, galleryPhoto ) : attachments;
-			return sendMessage( prompt, { ...payload, turnId: id } );
+			if ( startsOnSend && ( hasSiteAgent || mentionsSiteBot ) ) {
+				return startSiteAsync( ownerSite.id );
+			}
+			if ( startsOnSend ) startSite( ownerSite.id );
 		},
 		[
 			startsOnSend,
@@ -654,12 +758,21 @@ function SessionViewContent( {
 			organizationBots,
 			queryClient,
 			ownerSite,
-			sendMessage,
 			startSite,
 			startSiteAsync,
-			prepareSend,
-			galleryPhoto,
 		]
+	);
+	const sendWithAutoStart = useCallback(
+		async ( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
+			const starting = startSiteForSend( prompt );
+			if ( starting ) await starting;
+			const id = crypto.randomUUID();
+			prepareSend( id );
+			const payload =
+				galleryPhoto && attachments ? gallerySubmission( attachments, galleryPhoto ) : attachments;
+			return sendMessage( prompt, { ...payload, turnId: id } );
+		},
+		[ startSiteForSend, sendMessage, prepareSend, galleryPhoto ]
 	);
 	const composerPlaceholder = ownerSite
 		? sprintf(
@@ -922,27 +1035,17 @@ function SessionViewContent( {
 		</span>
 	);
 
-	const membersButton = inOrganization &&
-		! deletedChannel &&
-		connector.getOrganizationChatMembers &&
-		mentionedBots &&
-		( channelId ||
-			mentionedBots.some(
-				// The bots of a stopped site can't say when they answer.
-				( bot ) => bot.id !== STUDIO_BOT.id && ( ! bot.siteName || ownerSite?.running )
-			) ) && (
-			<MembersButton>
-				{ ( close ) => (
-					<LocalMembersDialog
-						session={ sessionId ?? draft.sessionId }
-						site={ ownerSite?.id }
-						bots={ mentionedBots }
-						onCreate={ ( id ) => updateDraft( { sessionId: id } ) }
-						onClose={ close }
-					/>
-				) }
-			</MembersButton>
-		);
+	const renderMembers = ( close: () => void, member?: string ) => (
+		<LocalMembersDialog
+			session={ sessionId ?? draft.sessionId }
+			site={ ownerSite?.id }
+			bots={ mentionedBots ?? [] }
+			member={ member }
+			onCreate={ ( id ) => updateDraft( { sessionId: id } ) }
+			onClose={ close }
+		/>
+	);
+	const membersButton = showsMembers && <MembersButton>{ renderMembers }</MembersButton>;
 
 	return (
 		<SessionFrame
@@ -1056,7 +1159,11 @@ function SessionViewContent( {
 							steeringAvailable={ steeringAvailable }
 							isInterrupting={ isInterrupting }
 							model={ currentModel }
-							onSend={ sendWithAutoStart }
+							onSend={ ( prompt, options ) =>
+								options?.thread
+									? sendThreadReply( options.thread.id, prompt, options )
+									: sendWithAutoStart( prompt, options )
+							}
 							onOpenReply={ openMessage }
 							onInterrupt={ interrupt }
 							sessionId={ sessionId }
@@ -1156,60 +1263,70 @@ function SessionViewContent( {
 				) : firstSend ? (
 					<PendingTurn { ...firstSend } onOpenChat={ switchSession } />
 				) : data ? (
-					<Conversation
-						data={ data }
-						siteAgents={ repliers }
-						showAvatars={ multiplayer }
-						showStudioAvatar={ inOrganization }
-						isRunning={ isRunning }
-						startedAt={ startedAt }
-						pendingQuestions={ pendingQuestionTexts }
-						pendingAnswers={ pendingAnswers }
-						sendingAnswers={ sendingAnswers }
-						questionRequestId={ questionRequestId }
-						liveQuestions={ pendingQuestions }
-						onAnswerQuestion={ answerQuestion }
-						onAnswerQuestions={ answerQuestions }
-						queuedPrompts={ queuedPrompts }
-						pendingSteers={ pendingSteers }
-						sendingPrompt={ sendingPrompt }
-						onQuestionReply={ isChatReady ? replyToQuestion : undefined }
-						branchTitle={ branchSource?.title || branchSource?.firstPrompt }
-						onOpenChat={ switchSession }
-						onStartChat={ startOfferedChat }
-						revealMessage={ revealMessage }
-						onBranch={
-							connector.branchSession &&
-							! deletedChannel &&
-							! hasActiveRun &&
-							! queuedPrompts.length &&
-							! branching
-								? ( entryId ) => {
-										if (
-											! connector.branchSession ||
-											! sessionId ||
-											! getCompletedTurnBoundary( data.entries, entryId )
-										)
-											return;
-										setBranching( true );
-										void connector
-											.branchSession( sessionId, entryId )
-											.then( async ( summary ) => {
-												await queryClient.invalidateQueries( { queryKey: [ 'sessions' ] } );
-												switchSession( summary.id );
-											} )
-											.catch( ( error ) =>
-												toast.error( __( 'Couldn’t branch the chat' ), {
-													description: getErrorMessage( error ),
-												} )
+					<AuthorActionsContext value={ multiplayer ? getAuthorActions : undefined }>
+						<Conversation
+							origin={
+								multiplayer &&
+								data.summary.threadOrigin && (
+									<LocalThreadOrigin origin={ data.summary.threadOrigin } />
+								)
+							}
+							onThreadReply={ canReplyInThread ? selectThreadReply : undefined }
+							threadRow={ canReplyInThread ? renderThreadRow : undefined }
+							data={ data }
+							siteAgents={ repliers }
+							showAvatars={ multiplayer }
+							showStudioAvatar={ inOrganization }
+							isRunning={ isRunning }
+							startedAt={ startedAt }
+							pendingQuestions={ pendingQuestionTexts }
+							pendingAnswers={ pendingAnswers }
+							sendingAnswers={ sendingAnswers }
+							questionRequestId={ questionRequestId }
+							liveQuestions={ pendingQuestions }
+							onAnswerQuestion={ answerQuestion }
+							onAnswerQuestions={ answerQuestions }
+							queuedPrompts={ queuedPrompts }
+							pendingSteers={ pendingSteers }
+							sendingPrompt={ sendingPrompt }
+							onQuestionReply={ isChatReady ? replyToQuestion : undefined }
+							branchTitle={ branchSource?.title || branchSource?.firstPrompt }
+							onOpenChat={ switchSession }
+							onStartChat={ startOfferedChat }
+							revealMessage={ revealMessage }
+							onBranch={
+								connector.branchSession &&
+								! deletedChannel &&
+								! hasActiveRun &&
+								! queuedPrompts.length &&
+								! branching
+									? ( entryId ) => {
+											if (
+												! connector.branchSession ||
+												! sessionId ||
+												! getCompletedTurnBoundary( data.entries, entryId )
 											)
-											.finally( () => setBranching( false ) );
-								  }
-								: undefined
-						}
-						onOpenReply={ openMessage }
-						onReply={ replyToMessage }
-					/>
+												return;
+											setBranching( true );
+											void connector
+												.branchSession( sessionId, entryId )
+												.then( async ( summary ) => {
+													await queryClient.invalidateQueries( { queryKey: [ 'sessions' ] } );
+													switchSession( summary.id );
+												} )
+												.catch( ( error ) =>
+													toast.error( __( 'Couldn’t branch the chat' ), {
+														description: getErrorMessage( error ),
+													} )
+												)
+												.finally( () => setBranching( false ) );
+									  }
+									: undefined
+							}
+							onOpenReply={ openMessage }
+							onReply={ replyToMessage }
+						/>
+					</AuthorActionsContext>
 				) : null }
 				{ sessionId && frameNode && scrollNode && ! gallery && (
 					<SelectionReply
@@ -1220,6 +1337,12 @@ function SessionViewContent( {
 					/>
 				) }
 			</div>
+			{ shownMember && renderMembers( () => setShownMember( undefined ), shownMember ) }
+			{ editedBot && (
+				<Suspense>
+					<EditBotDialog id={ editedBot } onClose={ () => setEditedBot( undefined ) } />
+				</Suspense>
+			) }
 		</SessionFrame>
 	);
 }

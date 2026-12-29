@@ -1,7 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import { RemoteSiteError, siteAbilityError } from './errors';
-import type { SiteMemberAction, SiteMembers } from './types';
+import type { SiteBotAccess, SiteMemberAction, SiteMembers } from './types';
 
 // Who is in a conversation a WordPress site keeps, and when each bot answers there. The site stores
 // and applies the settings.
@@ -39,8 +39,13 @@ const updateInput = z.object( {
 
 const memberInput = z.object( { member: z.string().regex( /^(user|agent):./ ) } );
 
-const grantInput = z.object( {
-	agent: z.string().min( 1 ),
+const agentInput = z.object( {
+	agent: z
+		.string()
+		.min( 1 )
+		.refine( ( id ) => id !== '*' ),
+} );
+const accessInput = agentInput.extend( {
 	user_id: z
 		.string()
 		.regex( /^[1-9]\d*$/ )
@@ -54,7 +59,9 @@ const ACTIONS: readonly string[] = [
 	'updateMember',
 	'addMember',
 	'removeMember',
+	'listAgentUsers',
 	'grantAgentAccess',
+	'revokeAgentAccess',
 ] satisfies SiteMemberAction[];
 
 export function isSiteMemberAction( name: string ): name is SiteMemberAction {
@@ -76,24 +83,47 @@ const grantsSchema = z.object( {
 	users: z.array( z.object( { user_id: z.number(), role: z.string() } ) ),
 } );
 
+const canChat = ( { role }: { role: string } ) => role === 'operator' || role === 'admin';
+
+async function listAgentUsers(
+	input: Record< string, string >,
+	runAbility: RunAbility
+): Promise< SiteBotAccess > {
+	const { agent } = agentInput.parse( input );
+	const output = await runAbility( 'agents/list-agent-users', { agent } );
+	const grants = grantsSchema.safeParse( output );
+	if ( ! grants.success ) throw botAccessError( output );
+
+	// A bot operator can read the bot's grants even when the site-wide list is refused.
+	const wildcard = grantsSchema.safeParse(
+		await runAbility( 'agents/list-agent-users', { agent: '*' } ).catch( () => undefined )
+	);
+	const people = new Map< string, boolean >();
+	for ( const grant of grants.data.users.filter( canChat ) )
+		people.set( String( grant.user_id ), false );
+	for ( const grant of wildcard.data?.users.filter( canChat ) ?? [] )
+		people.set( String( grant.user_id ), true );
+	return { people: Array.from( people, ( [ id, allBots ] ) => ( { id, allBots } ) ) };
+}
+
 // Granting replaces the role a person has, so one who can already chat is left alone.
 async function grantAgentAccess(
-	{ agent, user_id }: z.infer< typeof grantInput >,
+	{ agent, user_id }: z.infer< typeof accessInput >,
 	runAbility: RunAbility
 ) {
 	const output = await runAbility( 'agents/list-agent-users', { agent } );
 	const grants = grantsSchema.safeParse( output );
 	if ( ! grants.success ) return output;
-	const canChat = grants.data.users.some(
-		( grant ) => grant.user_id === user_id && [ 'operator', 'admin' ].includes( grant.role )
+	const alreadyCanChat = grants.data.users.some(
+		( grant ) => grant.user_id === user_id && canChat( grant )
 	);
-	return canChat
+	return alreadyCanChat
 		? { granted: true }
 		: runAbility( 'agents/grant-agent-access', { agent, user_id, role: 'operator' } );
 }
 
 function runAction(
-	action: Exclude< SiteMemberAction, 'organizationMembers' >,
+	action: Exclude< SiteMemberAction, 'organizationMembers' | 'listAgentUsers' >,
 	input: Record< string, string >,
 	runAbility: RunAbility
 ) {
@@ -101,7 +131,10 @@ function runAction(
 		return runAbility( 'agents/list-members', { scope: scopeOf( input ) } );
 	}
 	if ( action === 'grantAgentAccess' ) {
-		return grantAgentAccess( grantInput.parse( input ), runAbility );
+		return grantAgentAccess( accessInput.parse( input ), runAbility );
+	}
+	if ( action === 'revokeAgentAccess' ) {
+		return runAbility( 'agents/revoke-agent-access', accessInput.parse( input ) );
 	}
 	if ( action !== 'updateMember' ) {
 		return runAbility( 'agents/update-member', {
@@ -132,6 +165,29 @@ function failureMessage( code: string | undefined ): string {
 		default:
 			return __( 'The site didn’t complete the request.' );
 	}
+}
+
+function botAccessError( output: unknown ) {
+	const code = siteAbilityError( output );
+	let message: string;
+	switch ( code ) {
+		case 'agents_access_last_admin':
+			message = __( 'You can’t remove the bot’s last admin.' );
+			break;
+		case 'outdated_agents_api':
+		case 'rest_ability_not_found':
+		case 'rest_no_route':
+			message = __( 'Update the site’s Agents API to manage who can chat.' );
+			break;
+		case 'agents_access_forbidden':
+		case 'permission_denied':
+		case 'rest_ability_cannot_execute':
+			message = failureMessage( 'ability_invalid_permissions' );
+			break;
+		default:
+			message = failureMessage( code );
+	}
+	return new RemoteSiteError( message, 'site_members' );
 }
 
 function toMember( {
@@ -202,8 +258,9 @@ export async function runSiteMemberAction(
 	action: SiteMemberAction,
 	input: Record< string, string >,
 	runAbility: RunAbility
-): Promise< SiteMembers | { success: true } > {
+): Promise< SiteMembers | SiteBotAccess | { success: true } > {
 	if ( action === 'organizationMembers' ) return listOrganizationMembers( runAbility );
+	if ( action === 'listAgentUsers' ) return listAgentUsers( input, runAbility );
 	let output = await runAction( action, input, runAbility );
 	let readOnly = false;
 	if (
@@ -223,6 +280,12 @@ export async function runSiteMemberAction(
 		if ( z.object( { granted: z.literal( true ) } ).safeParse( output ).success ) {
 			return { success: true };
 		}
+		throw botAccessError( output );
+	} else if ( action === 'revokeAgentAccess' ) {
+		if ( z.object( { revoked: z.literal( true ) } ).safeParse( output ).success ) {
+			return { success: true };
+		}
+		throw botAccessError( output );
 	} else if ( action !== 'members' ) {
 		const updated = z.object( { success: z.literal( true ) } ).safeParse( output );
 		if ( updated.success ) {

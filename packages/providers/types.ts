@@ -1136,13 +1136,19 @@ export interface SiteMembers {
 	canUpdate: boolean;
 }
 
+export interface SiteBotAccess {
+	people: { id: string; allBots: boolean }[];
+}
+
 export type SiteMemberAction =
 	| 'members'
 	| 'organizationMembers'
 	| 'updateMember'
 	| 'addMember'
 	| 'removeMember'
-	| 'grantAgentAccess';
+	| 'listAgentUsers'
+	| 'grantAgentAccess'
+	| 'revokeAgentAccess';
 
 export interface SiteApprovalChange {
 	// What the text is or where it goes, when it doesn't replace any.

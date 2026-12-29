@@ -225,9 +225,10 @@ it( 'opens a channel’s chat at once, and deletes it while another channel is b
 	await user.click( await screen.findByRole( 'button', { name: 'Planning' } ) );
 	await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/planning' ) );
 	expect( connector.createSession ).not.toHaveBeenCalled();
-	await screen.findByText( 'Noted.' );
-	// Branch is in there, and without it the other two actions need no menu.
-	await user.click( screen.getByRole( 'button', { name: 'Message actions' } ) );
+	const reply = ( await screen.findByText( 'Noted.' ) ).closest< HTMLElement >(
+		'[data-message-id]'
+	)!;
+	await user.click( within( reply ).getByRole( 'button', { name: 'Message actions' } ) );
 	expect( await screen.findByRole( 'menuitem', { name: 'Branch in new chat' } ) ).toBeVisible();
 	await user.keyboard( '{Escape}' );
 	act( () =>
@@ -247,4 +248,5 @@ it( 'opens a channel’s chat at once, and deletes it while another channel is b
 	await waitFor( () => expect( screen.queryByRole( 'alertdialog' ) ).not.toBeInTheDocument() );
 	expect( await screen.findByText( 'This channel was deleted' ) ).toBeInTheDocument();
 	expect( screen.queryByRole( 'button', { name: 'Message actions' } ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'button', { name: 'Reply in thread' } ) ).not.toBeInTheDocument();
 } );

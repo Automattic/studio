@@ -85,6 +85,64 @@ it( 'mentions the organization’s bots and credits each reply in a group chat',
 	expect( await screen.findByRole( 'option', { name: /WordPress Studio/ } ) ).toBeVisible();
 } );
 
+it( 'mentions and edits a bot from its name above a reply', async () => {
+	const ledger = { id: 'ledger', name: 'Ledger', job: 'Track invoices.' };
+	const connector = createFakeConnector(
+		{
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			sites: [ makeSite( { id: 'local', running: true } ) ],
+			sessions: [
+				{
+					summary: makeSession( { id: 'chat', ownerSiteId: 'local' } ),
+					entries: [
+						promptEntry( 'Who pays?' ),
+						botTurnEntry( ledger ),
+						assistantTextEntry( 'Blue Heron.' ),
+						turnClosedEntry( 'success' ),
+						botTurnEntry( { id: 'gone', name: 'Gone' } ),
+						assistantTextEntry( 'Bye.' ),
+						turnClosedEntry( 'success' ),
+					],
+				},
+			],
+		},
+		{
+			getOrganizationBots: async () => [ ledger, STUDIO_BOT ],
+			getOrganizationChatMembers: async () => ( {
+				ledger: { policy: { respond: 'mention' }, overrides: {} },
+			} ),
+		}
+	);
+	const { user } = renderApp( { connector, path: '/sessions/chat' } );
+	const name = await screen.findByRole( 'button', { name: 'Ledger' } );
+	// A deleted bot's replies stay, with nothing to do.
+	expect( screen.getByText( 'Gone' ) ).toBeVisible();
+	expect( screen.queryByRole( 'button', { name: 'Gone' } ) ).not.toBeInTheDocument();
+	setComposerText( await screen.findByRole( 'combobox' ), 'Thanks' );
+	await user.click( name );
+	await user.click( await screen.findByRole( 'menuitem', { name: 'Mention' } ) );
+	expect( composerText( screen.getByRole( 'combobox' ) ) ).toBe( 'Thanks @[Ledger](bot:ledger) ' );
+	await user.click( name );
+	await user.click( await screen.findByRole( 'menuitem', { name: 'When it answers' } ) );
+	expect( await screen.findByRole( 'button', { name: 'Ledger Bot' } ) ).toHaveAttribute(
+		'aria-expanded',
+		'true'
+	);
+	await user.keyboard( '{Escape}' );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	await user.click( name );
+	await user.click( await screen.findByRole( 'menuitem', { name: 'Edit bot' } ) );
+	const job = await screen.findByRole( 'textbox', { name: 'What should it do?' } );
+	expect( job ).toHaveValue( ledger.job );
+	await user.type( job, ' Weekly.' );
+	await user.click( screen.getByRole( 'button', { name: 'Save' } ) );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	expect( connector.saveOrganizationBot ).toHaveBeenCalledWith(
+		expect.objectContaining( { id: 'ledger', job: 'Track invoices. Weekly.' } )
+	);
+} );
+
 it.each( [ 'stopped', 'starting' ] )(
 	'waits for a %s site before asking its bot',
 	async ( state ) => {
@@ -172,7 +230,7 @@ it( 'sets when a running site’s bot answers in a new local chat', async () => 
 	} );
 } );
 
-it( 'shows and changes how WordPress Studio answers in a channel', async () => {
+it( 'mentions WordPress Studio in a channel, and changes how it answers there', async () => {
 	const connector = createFakeConnector(
 		{
 			user: TEST_USER,
@@ -193,6 +251,10 @@ it( 'shows and changes how WordPress Studio answers in a channel', async () => {
 		}
 	);
 	const { user } = renderApp( { connector, path: '/sessions/main' } );
+	const input = await screen.findByRole( 'combobox' );
+	setComposerText( input, '@wordp' );
+	fireEvent.click( await screen.findByRole( 'option', { name: /WordPress Studio/ } ) );
+	expect( composerText( input ) ).toBe( '@[WordPress Studio](bot:studio) ' );
 	await user.click( await screen.findByRole( 'button', { name: 'Members' } ) );
 	const dialog = within( await screen.findByRole( 'dialog', { name: 'Members' } ) );
 	await user.click( await dialog.findByRole( 'button', { name: 'WordPress Studio Bot' } ) );

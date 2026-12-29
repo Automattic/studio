@@ -1,4 +1,5 @@
-import { getMentions, mentionPattern } from '@studio/agent/protocol/bot-mention';
+import { ThreadOrigin } from '../threads/thread-origin';
+import { getMentions, mentionPattern, writeMention } from '@studio/agent/protocol/bot-mention';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { Button, ToolbarButton, VisuallyHidden } from '@studio/ds';
 import { ChevronRightIcon, GlobeIcon, MessageSquareTextIcon } from '@studio/ds/icons';
@@ -74,11 +75,13 @@ import {
 import { ApprovalCard } from './approval-card';
 import { ChannelActions } from './channel-actions';
 import { ChannelThreads } from './channel-threads';
-import { MemberName } from './member-name';
+import { AuthorActionsContext, AuthorMenu, type GetAuthorActions } from '../author-menu';
+import { MemberName } from '../member-name';
 import { ThreadActions } from './thread-actions';
-import { replyCountLabel, ThreadDetails } from './thread-details';
+import { replyCountLabel, ThreadDetails } from '../threads/thread-details';
 import { MembersButton, MembersDialog } from './members';
 import styles from './style.module.css';
+import threadStyles from '../threads/style.module.css';
 import type { SiteConversation, SiteDetails } from '@/data/core';
 
 function SiteMembersDialog( {
@@ -89,6 +92,7 @@ function SiteMembersDialog( {
 	agentId,
 	viewer,
 	showBotAccess,
+	member,
 	onClose,
 }: {
 	site: SiteDetails;
@@ -98,6 +102,7 @@ function SiteMembersDialog( {
 	agentId?: string;
 	viewer?: string | null;
 	showBotAccess: boolean;
+	member?: string;
 	onClose: () => void;
 } ) {
 	const navigate = useNavigate();
@@ -112,6 +117,7 @@ function SiteMembersDialog( {
 		<MembersDialog
 			members={ members }
 			showBotAccess={ showBotAccess }
+			member={ member }
 			onSave={ save }
 			// A chat that isn't in a channel is private.
 			manage={
@@ -158,7 +164,7 @@ function ThreadLink( {
 } ) {
 	return (
 		<Link
-			className={ styles.threadLink }
+			className={ threadStyles.threadLink }
 			data-leading={ leading || undefined }
 			data-joined-above
 			to="/sites/$siteId/conversations/$conversationId"
@@ -410,6 +416,22 @@ export function SiteConversationView( {
 	const sharedTranscript = !! multiplayer && !! ( data?.channelId || isChannel || isThread );
 	const identifyPeople = sharedTranscript && data?.viewer !== undefined;
 	const membersByKey = new Map( members?.map( ( member ) => [ memberKey( member ), member ] ) );
+	const [ shownMember, setShownMember ] = useState< string >();
+	const getAuthorActions: GetAuthorActions = ( { type, id, name } ) => {
+		const mentionType = type === 'person' ? 'user' : 'bot';
+		const key = memberKey( { type, id } );
+		const canMention =
+			key !== data?.viewer &&
+			( type === 'person'
+				? membersByKey.has( key )
+				: agents?.some( ( agent ) => agent.id === id ) );
+		return {
+			mention: canMention
+				? () => composer.current?.addMention( writeMention( mentionType, id, name ) )
+				: undefined,
+			showMember: membersByKey.has( key ) ? () => setShownMember( key ) : undefined,
+		};
+	};
 	const approvals = useSiteApprovals( site, data );
 	const [ scrollNode, setScrollNode ] = useState< HTMLDivElement | null >( null );
 	const { prepareSend } = useAnchoredScroll( {
@@ -649,6 +671,21 @@ export function SiteConversationView( {
 		: linkedSite
 		? getSiteDisplayName( linkedSite.name )
 		: channel?.siteUrl ?? undefined;
+	const renderMembers = ( close: () => void, member?: string ) =>
+		data &&
+		site && (
+			<SiteMembersDialog
+				site={ site }
+				conversationId={ conversationId }
+				channelId={ mainChannelId }
+				threadOf={ mainChannelId ? undefined : data.channelId }
+				viewer={ data.viewer }
+				agentId={ data.agentId }
+				showBotAccess={ !! multiplayer }
+				member={ member }
+				onClose={ close }
+			/>
+		);
 	const headerEnd = (
 		<div className={ styles.headerEnd } data-conversation-actions>
 			{ showLinkedSite && (
@@ -705,22 +742,7 @@ export function SiteConversationView( {
 					joined={ !! joinedThread }
 				/>
 			) }
-			{ data && site ? (
-				<MembersButton>
-					{ ( close ) => (
-						<SiteMembersDialog
-							site={ site }
-							conversationId={ conversationId }
-							channelId={ mainChannelId }
-							threadOf={ mainChannelId ? undefined : data.channelId }
-							viewer={ data.viewer }
-							agentId={ data.agentId }
-							showBotAccess={ !! multiplayer }
-							onClose={ close }
-						/>
-					) }
-				</MembersButton>
-			) : null }
+			{ data && site ? <MembersButton>{ renderMembers }</MembersButton> : null }
 		</div>
 	);
 
@@ -778,162 +800,158 @@ export function SiteConversationView( {
 					data-chat-transcript
 					className={ clsx( sessionStyles.column, sessionStyles.conversationSpacing ) }
 				>
-					<div className={ conversationStyles.root }>
-						{ origin && (
-							<>
-								<div className={ styles.threadOrigin }>
-									<span className={ styles.name }>
-										<MemberName
-											member={ {
-												type: origin.message.role === 'user' ? 'person' : 'bot',
-												name: messageName( origin.message ),
-												avatar: findAuthor(
-													origin.message.role === 'user' ? 'person' : 'bot',
-													origin.message.role === 'user'
-														? origin.message.authorId
-														: origin.message.agent
-												)?.avatar,
-											} }
-										/>
-									</span>
-									{ origin.message.role === 'user' ? (
-										<UserTurn
-											showActions
-											authorName={ messageName( origin.message ) }
-											peer
-											text={ origin.message.text }
-										/>
-									) : (
-										<AssistantText
-											authorName={ messageName( origin.message ) }
-											text={ origin.message.text }
-											messageText={ origin.message.text }
-											copyText={ origin.message.text }
-										/>
-									) }
-									{ channel && (
-										<Link
-											to="/sites/$siteId/conversations/$conversationId"
-											params={ { siteId, conversationId: origin.conversationId } }
-											hash={ `message-${ origin.message.id }` }
-											hashScrollIntoView={ false }
-										>
-											{ sprintf(
-												/* translators: %s: channel name. */ __( 'From #%s' ),
-												channelName
-											) }
-										</Link>
-									) }
-								</div>
-								<div className={ styles.replyDivider }>
-									{ replyCountLabel( origin.replyCount ) }
-								</div>
-							</>
-						) }
-						{ site && (
-							<EarlierMessages
-								key={ `${ siteId }/${ conversationId }` }
-								site={ site }
-								conversationId={ conversationId }
-								earlier={ data.earlier }
-								firstId={ shown[ 0 ]?.id }
-								scrollNode={ scrollNode }
-								reveal={ targetLoaded ? undefined : messageId }
-							/>
-						) }
-						{ groupMessages( shown, identifyPeople ).map( ( [ first, ...rest ] ) => {
-							const person = first.role === 'user';
-							const own = !! first.authorId && data.viewer === `user:${ first.authorId }`;
-							const peer = person && identifyPeople && ! own;
-							const bot = ! person && sharedTranscript;
-							const member = membersByKey.get(
-								person ? `user:${ first.authorId }` : `agent:${ first.agent }`
-							);
-							const agent = person ? undefined : findAgent( first.agent );
-							const name = messageName( first );
-							return (
-								<div
-									key={ first.id }
-									className={ conversationStyles.speakerGroup }
-									data-speaker={ first.role }
-								>
-									{ peer || bot ? (
-										<span className={ clsx( styles.name, styles.speakerName ) }>
-											<MemberName
-												member={ {
+					<AuthorActionsContext value={ multiplayer ? getAuthorActions : undefined }>
+						<div className={ conversationStyles.root }>
+							{ origin && (
+								<>
+									<ThreadOrigin
+										text={ origin.message.text }
+										author={ {
+											type: origin.message.role === 'user' ? 'person' : 'bot',
+											id:
+												origin.message.role === 'user'
+													? origin.message.authorId
+													: origin.message.agent,
+											name: messageName( origin.message ),
+											avatar: findAuthor(
+												origin.message.role === 'user' ? 'person' : 'bot',
+												origin.message.role === 'user'
+													? origin.message.authorId
+													: origin.message.agent
+											)?.avatar,
+										} }
+									>
+										{ channel && (
+											<Link
+												to="/sites/$siteId/conversations/$conversationId"
+												params={ { siteId, conversationId: origin.conversationId } }
+												hash={ `message-${ origin.message.id }` }
+												hashScrollIntoView={ false }
+											>
+												{ sprintf(
+													/* translators: %s: channel name. */ __( 'From #%s' ),
+													channelName
+												) }
+											</Link>
+										) }
+									</ThreadOrigin>
+									<div className={ threadStyles.replyDivider }>
+										{ replyCountLabel( origin.replyCount ) }
+									</div>
+								</>
+							) }
+							{ site && (
+								<EarlierMessages
+									key={ `${ siteId }/${ conversationId }` }
+									site={ site }
+									conversationId={ conversationId }
+									earlier={ data.earlier }
+									firstId={ shown[ 0 ]?.id }
+									scrollNode={ scrollNode }
+									reveal={ targetLoaded ? undefined : messageId }
+								/>
+							) }
+							{ groupMessages( shown, identifyPeople ).map( ( [ first, ...rest ] ) => {
+								const person = first.role === 'user';
+								const own = !! first.authorId && data.viewer === `user:${ first.authorId }`;
+								const peer = person && identifyPeople && ! own;
+								const bot = ! person && sharedTranscript;
+								const member = membersByKey.get(
+									person ? `user:${ first.authorId }` : `agent:${ first.agent }`
+								);
+								const agent = person ? undefined : findAgent( first.agent );
+								const name = messageName( first );
+								return (
+									<div
+										key={ first.id }
+										className={ conversationStyles.speakerGroup }
+										data-speaker={ first.role }
+									>
+										{ peer || bot ? (
+											<AuthorMenu
+												author={ {
 													type: peer ? 'person' : 'bot',
+													id: peer ? first.authorId : first.agent,
 													name,
-													avatar: member?.avatar || agent?.icon,
 												} }
-											/>
-										</span>
-									) : person && ! identifyPeople && first.author ? (
-										<span className={ styles.author }>{ first.author }</span>
-									) : null }
-									{ [ first, ...rest ].map( ( { id, role, text, thread } ) => {
-										const threadAction =
-											multiplayer && isChannel
-												? {
-														open: !! thread,
-														run: () => openMessageThread( { id, name, text }, thread ),
-												  }
-												: undefined;
-										return (
-											<Fragment key={ id }>
-												{ role === 'user' ? (
-													<UserTurn
-														entryId={ id }
-														showActions
-														authorName={ sharedTranscript ? name : undefined }
-														peer={ peer }
-														text={ text }
-														threadAction={ threadAction }
-													/>
-												) : (
-													<AssistantText
-														entryId={ id }
-														text={ text }
-														messageText={ text }
-														copyText={ text }
-														threadAction={ threadAction }
-														authorName={ sharedTranscript ? name : undefined }
-														agentName={
-															! bot && id === first.id ? agent?.name || first.agent : undefined
-														}
-													/>
-												) }
-												{ multiplayer && thread && (
-													<ThreadLink
-														siteId={ siteId }
-														thread={ thread }
-														leading={ peer || bot }
-														findAuthor={ findAuthor }
-													/>
-												) }
-											</Fragment>
-										);
-									} ) }
-								</div>
-							);
-						} ) }
-						{ site &&
-							approvals?.map( ( approval ) => (
-								<ApprovalCard key={ approval.id } site={ site } approval={ approval } />
-							) ) }
-						{ sending
-							.filter( ( message ) => ! message.arrived )
-							.map( ( { id, text } ) => (
-								<div key={ id } className={ conversationStyles.speakerGroup } data-speaker="user">
-									<UserTurn
-										entryId={ id }
-										showActions={ false }
-										text={ text }
-										authorName={ sharedTranscript ? __( 'You' ) : undefined }
-									/>
-								</div>
-							) ) }
-						{ activity && <StartingActivity label={ activity } /> }
-					</div>
+												className={ clsx( styles.name, threadStyles.speakerName ) }
+											>
+												<MemberName
+													member={ {
+														type: peer ? 'person' : 'bot',
+														name,
+														avatar: member?.avatar || agent?.icon,
+													} }
+												/>
+											</AuthorMenu>
+										) : person && ! identifyPeople && first.author ? (
+											<span className={ styles.author }>{ first.author }</span>
+										) : null }
+										{ [ first, ...rest ].map( ( { id, role, text, thread } ) => {
+											const threadAction =
+												multiplayer && isChannel
+													? {
+															open: !! thread,
+															run: () => openMessageThread( { id, name, text }, thread ),
+													  }
+													: undefined;
+											return (
+												<Fragment key={ id }>
+													{ role === 'user' ? (
+														<UserTurn
+															entryId={ id }
+															showActions
+															authorName={ sharedTranscript ? name : undefined }
+															peer={ peer }
+															text={ text }
+															threadAction={ threadAction }
+														/>
+													) : (
+														<AssistantText
+															entryId={ id }
+															text={ text }
+															messageText={ text }
+															copyText={ text }
+															threadAction={ threadAction }
+															authorName={ sharedTranscript ? name : undefined }
+															agentName={
+																! bot && id === first.id ? agent?.name || first.agent : undefined
+															}
+														/>
+													) }
+													{ multiplayer && thread && (
+														<ThreadLink
+															siteId={ siteId }
+															thread={ thread }
+															leading={ peer || bot }
+															findAuthor={ findAuthor }
+														/>
+													) }
+												</Fragment>
+											);
+										} ) }
+									</div>
+								);
+							} ) }
+							{ site &&
+								approvals?.map( ( approval ) => (
+									<ApprovalCard key={ approval.id } site={ site } approval={ approval } />
+								) ) }
+							{ sending
+								.filter( ( message ) => ! message.arrived )
+								.map( ( { id, text } ) => (
+									<div key={ id } className={ conversationStyles.speakerGroup } data-speaker="user">
+										<UserTurn
+											entryId={ id }
+											showActions={ false }
+											text={ text }
+											authorName={ sharedTranscript ? __( 'You' ) : undefined }
+										/>
+									</div>
+								) ) }
+							{ activity && <StartingActivity label={ activity } /> }
+						</div>
+					</AuthorActionsContext>
 				</div>
 			) : unreadable ? null : (
 				<div className={ clsx( sessionStyles.column, sessionStyles.conversationSpacing ) }>
@@ -941,6 +959,7 @@ export function SiteConversationView( {
 				</div>
 			) }
 			{ error }
+			{ shownMember && renderMembers( () => setShownMember( undefined ), shownMember ) }
 		</SessionFrame>
 	);
 }

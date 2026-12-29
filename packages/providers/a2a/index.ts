@@ -1,7 +1,7 @@
 import { createAssistantMessageEventStream } from '@earendil-works/pi-ai/utils/event-stream';
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
-import { createRpcRequest, requestHeaders, type EndpointOptions } from './request';
+import { createRpcRequest, requestHeaders, type AgentFetch, type EndpointOptions } from './request';
 import type { AgentClient, AiConnection, Mention } from '../types';
 import type { AssistantMessage, TextContent, TranscriptContext } from '@earendil-works/pi-ai';
 
@@ -33,6 +33,7 @@ export class UnsupportedAgentError extends Error {
 }
 
 interface RequestOptions extends Pick< RequestInit, 'redirect' > {
+	fetch?: AgentFetch;
 	headers?: HeadersInit;
 	signal?: AbortSignal;
 }
@@ -50,11 +51,12 @@ export async function readAgentCard( url: string | URL, options: RequestOptions 
 		signal: options.signal,
 		redirect: options.redirect,
 	};
-	let response = await fetch( cardUrl, request );
+	const send = options.fetch ?? fetch;
+	let response = await send( cardUrl, request );
 	// A custom Card URL need not end in .json.
 	if ( ! explicit && site.pathname !== '/' && response.status === 404 ) {
 		await response.body?.cancel();
-		response = await fetch( site, request );
+		response = await send( site, request );
 	}
 	if ( ! response.ok ) {
 		await response.body?.cancel();

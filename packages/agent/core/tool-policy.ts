@@ -10,7 +10,10 @@ import { splitCommandArgs } from '@studio/agent/core/tools/wp-cli';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyTool = AgentTool< any > & { ability?: string };
+type AnyTool = AgentTool< any > & {
+	ability?: string;
+	annotations?: { readOnlyHint?: boolean };
+};
 
 // Asking the user something is part of the chat, so a bot has these whatever its policy says.
 const CHAT_TOOLS = new Set( [ 'AskUserQuestion', 'confirm_action' ] );
@@ -59,7 +62,7 @@ function readsWithWpCli( command: string ): boolean {
 
 type Params = Record< string, unknown >;
 
-// For the tools that can also change something, the call that only looks, or undefined when it
+// For the tools that can also change something, the call that only reads, or undefined when it
 // would change something.
 const READING_CALLS: Record< string, ( params: Params ) => Params | undefined > = {
 	// It can also save the picture in a theme.
@@ -92,7 +95,13 @@ export function applyToolPolicy(
 		if ( CHAT_TOOLS.has( tool.name ) || ( skillCatalogControlsAccess && tool.name === 'Skill' ) ) {
 			return [ tool ];
 		}
-		const isNamed = named.has( tool.name ) || ( !! tool.ability && named.has( tool.ability ) );
+		const isNamed =
+			named.has( tool.name ) ||
+			( !! tool.ability &&
+				( named.has( tool.ability ) ||
+					// The site's abilities that only read are among the tools that do.
+					( !! tool.annotations?.readOnlyHint &&
+						policy.categories.includes( READ_TOOLS_CATEGORY ) ) ) );
 		const reads = named.has( `${ tool.name }${ READS_ONLY }` )
 			? READING_CALLS[ tool.name ]
 			: undefined;
@@ -116,7 +125,9 @@ function withReadsOnly(
 			const call = reading( params );
 			if ( ! call ) {
 				throw new Error(
-					`Not run: you can only look, and this ${ tool.name } call isn't one known to only read.${
+					`Not run: your access is read-only, and this ${
+						tool.name
+					} call isn't one known to only read.${
 						tool.name === 'wp_cli'
 							? ` These commands are: ${ [ ...READING_COMMANDS ].join( ', ' ) }.`
 							: ''

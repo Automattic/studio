@@ -3,6 +3,7 @@ import { galleryId, imageEntry } from '@/data/image-reply';
 import toolStyles from '@/features/chats/tool-link/style.module.css';
 import { mentionPattern } from '@studio/agent/protocol/bot-mention';
 import { AgentAvatar } from '@/lib/agent-avatar';
+import { AuthorMenu } from '@/features/chats/author-menu';
 import { chatMentionPattern } from '@/lib/chat-mention';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { AttachmentChip, AttachmentChipTrigger } from '@studio/ds';
@@ -131,6 +132,7 @@ export const UserTurn = memo( function UserTurn( {
 	peer,
 	compactActions,
 	threadAction,
+	threadRow,
 	reply,
 	onReply,
 	onOpenReply,
@@ -149,6 +151,7 @@ export const UserTurn = memo( function UserTurn( {
 	peer?: boolean;
 	compactActions?: boolean;
 	threadAction?: ComponentProps< typeof MessageActions >[ 'threadAction' ];
+	threadRow?: import('react').ReactNode;
 	reply?: ReplyReference;
 	onReply?: ( entryId: string, text: string, imageId?: string ) => void;
 
@@ -281,6 +284,7 @@ export const UserTurn = memo( function UserTurn( {
 					/>
 				) }
 			</div>
+			{ threadRow }
 			{ checkpointError ? (
 				<p className={ styles.checkpointNote }>
 					{ __( 'No checkpoint was saved for this message.' ) }
@@ -294,6 +298,7 @@ export const AssistantText = memo( function AssistantText( {
 	showActions = true,
 	compactActions,
 	threadAction,
+	threadRow,
 	entryId,
 	onBranch,
 	checkpoint,
@@ -301,6 +306,7 @@ export const AssistantText = memo( function AssistantText( {
 	text,
 	messageText,
 	authorName,
+	agentId,
 	agentName,
 	agentIcon,
 	showAvatar,
@@ -311,11 +317,13 @@ export const AssistantText = memo( function AssistantText( {
 	showActions?: boolean;
 	compactActions?: boolean;
 	threadAction?: ComponentProps< typeof MessageActions >[ 'threadAction' ];
+	threadRow?: import('react').ReactNode;
 	entryId?: string;
 	onReply?: ( entryId: string, text: string ) => void;
 	text: string;
 	messageText: string;
 	authorName?: string;
+	agentId?: string;
 	agentName?: string;
 	agentIcon?: string;
 	showAvatar?: boolean;
@@ -337,10 +345,13 @@ export const AssistantText = memo( function AssistantText( {
 		>
 			<div className={ styles.assistantText } { ...joinedAttributes( joined ) }>
 				{ agentName && (
-					<div className={ styles.agentName }>
+					<AuthorMenu
+						author={ { type: 'bot', id: agentId, name: agentName } }
+						className={ styles.agentName }
+					>
 						{ showAvatar && <AgentAvatar name={ agentName } icon={ agentIcon } /> }
 						{ agentName }
-					</div>
+					</AuthorMenu>
 				) }
 				<Markdown streaming={ streaming }>{ text }</Markdown>
 			</div>
@@ -358,6 +369,7 @@ export const AssistantText = memo( function AssistantText( {
 					}
 				/>
 			) }
+			{ threadRow }
 		</div>
 	);
 } );

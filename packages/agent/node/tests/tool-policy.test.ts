@@ -61,7 +61,7 @@ describe( 'a bot’s tool policy', () => {
 
 	it.each( [
 		[ 'none', undefined, NAMES ],
-		[ 'look only', READ, NAMES.slice( 0, 5 ) ],
+		[ 'read-only', READ, NAMES.slice( 0, 5 ) ],
 		[ 'chat only', { mode: 'allow', categories: [ 'studio-own' ] }, NAMES.slice( 0, 2 ) ],
 		[ 'nothing named', { mode: 'allow' }, [ 'confirm_action' ] ],
 		[ 'named tools', { mode: 'allow', tools: [ 'Bash' ] }, [ 'confirm_action', 'Bash' ] ],

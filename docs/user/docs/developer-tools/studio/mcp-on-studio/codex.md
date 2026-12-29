@@ -13,9 +13,9 @@ The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named 
 
 ## Install the plugin in ChatGPT
 
-If WordPress Studio already shows **Installed** next to **ChatGPT** in **Settings** → **Agents**, skip to [Check that Codex is connected](#check-that-codex-is-connected). You only need one copy.
+If WordPress Studio already shows **Installed** next to **ChatGPT** in **Settings** → **AI apps**, skip to [Check that Codex is connected](#check-that-codex-is-connected). You only need one copy.
 
-1.  Open [WordPress Studio in ChatGPT’s plugin directory](https://chatgpt.com/plugins/plugins_6ad3ad9e33f48191b7ee5f08bf3b6e7e?open_in_app). You can also get there from **Settings** → **Agents** in WordPress Studio by clicking **View plugin** next to **ChatGPT**.
+1.  Open [WordPress Studio in ChatGPT’s plugin directory](https://chatgpt.com/plugins/plugins_6ad3ad9e33f48191b7ee5f08bf3b6e7e?open_in_app). You can also get there from **Settings** → **AI apps** in WordPress Studio by clicking **View plugin** next to **ChatGPT**.
 2.  Follow the prompts in ChatGPT to install the plugin.
 3.  Restart the ChatGPT app or start a new Codex CLI session.
 
@@ -66,9 +66,9 @@ In the ChatGPT app, when you start a new site, Codex shows rendered design optio
 
 ## Troubleshooting
 
-### Why does the Agents page say Not installed next to ChatGPT (Codex)?
+### Why does the AI apps page say Not installed next to ChatGPT (Codex)?
 
-WordPress Studio didn’t find Codex. On a Mac, it looks for the Codex inside the ChatGPT app in `/Applications` or `~/Applications`, then for `codex` on the `PATH` of your login shell. On Windows and Linux, it looks only on the `PATH`. Install the ChatGPT app or the Codex CLI, then open the **Agents** page again.
+WordPress Studio didn’t find Codex. On a Mac, it looks for the Codex inside the ChatGPT app in `/Applications` or `~/Applications`, then for `codex` on the `PATH` of your login shell. On Windows and Linux, it looks only on the `PATH`. Install the ChatGPT app or the Codex CLI, then open the **AI apps** page again.
 
 ### Why doesn’t Codex see WordPress Studio after I install the plugin?
 
@@ -80,7 +80,7 @@ The standalone Codex CLI doesn’t supply Node.js. Run `node --version` and chec
 
 ### Why doesn’t the WordPress tab appear in the ChatGPT app?
 
-The **WordPress** tab appears after the plugin is installed and the ChatGPT app restarts. Check that the **Agents** page shows **Installed** next to **ChatGPT**, then restart the ChatGPT app.
+The **WordPress** tab appears after the plugin is installed and the ChatGPT app restarts. Check that the **AI apps** page shows **Installed** next to **ChatGPT**, then restart the ChatGPT app.
 
 ### Why does Codex ask for approval before some WordPress Studio calls?
 

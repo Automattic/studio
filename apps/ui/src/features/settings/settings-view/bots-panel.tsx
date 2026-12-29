@@ -680,7 +680,7 @@ function MoveBotDialog( {
 					</DialogTitle>
 					<DialogDescription>
 						{ __(
-							'It keeps running when your computer is off, and the site’s team can chat with it. Its instructions, memory and automations go with it. Your chats stay here, and it can’t reach this computer’s sites and files from there.'
+							'It keeps running when your computer is off, and the site’s team can chat with it. Its instructions, memory and automations go with it. Your chats and shared knowledge stay here, and it can’t reach this computer’s sites and files from there.'
 						) }
 					</DialogDescription>
 				</DialogHeader>

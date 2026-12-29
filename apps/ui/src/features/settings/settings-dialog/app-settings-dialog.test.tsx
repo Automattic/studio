@@ -565,12 +565,12 @@ describe( 'WordPress Studio settings', () => {
 			'General',
 			'Appearance',
 			'Models',
+			'Agents',
 			'Hosting',
 			'Usage',
 			'Previews',
 			'Skills',
 			'Instructions',
-			'AI apps',
 			'Keyboard',
 		] );
 		const directory = await screen.findByRole( 'textbox', { name: 'Default site folder' } );
@@ -1300,11 +1300,11 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		);
 	} );
 
-	it( 'opens the AI apps tab and reveals manual MCP setup from a legacy Providers link', async () => {
+	it( 'opens the Agents tab and reveals manual MCP setup from a legacy Providers link', async () => {
 		const { history } = await setup();
 		act( () => history.push( '/sites/one?settings=providers&settingsFocus=mcp-server' ) );
 		const manual = await screen.findByRole( 'group', { name: 'Manual MCP setup' } );
-		expect( screen.getByRole( 'tab', { name: 'AI apps', selected: true } ) ).toBeVisible();
+		expect( screen.getByRole( 'tab', { name: 'Agents', selected: true } ) ).toBeVisible();
 		expect( manual ).not.toHaveAttribute( 'data-settings-match' );
 		expect( manual ).not.toHaveAttribute( 'tabindex' );
 		expect(
@@ -1524,10 +1524,8 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		fireEvent.change( searchBox(), { target: { value: 'Local LLM' } } );
 		expect( screen.queryByRole( 'option', { name: 'Local LLM' } ) ).not.toBeInTheDocument();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Clear search' } ) );
-		expect( screen.queryByRole( 'tab', { name: 'AI apps' } ) ).not.toBeInTheDocument();
-		expect(
-			screen.queryByText( 'Use WordPress Studio from your AI apps' )
-		).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'tab', { name: 'Agents' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( 'Use WordPress Studio with your agents' ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( 'Manual MCP setup' ) ).not.toBeInTheDocument();
 		expect(
 			screen.queryByRole( 'combobox', { name: 'Default hosting provider' } )
@@ -1711,8 +1709,8 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		fireEvent.click( screen.getByRole( 'tab', { name: 'Models' } ) );
 		expect( await screen.findByRole( 'tab', { name: 'Models', selected: true } ) ).toBeVisible();
 		expect( screen.queryByText( 'Manual MCP setup' ) ).not.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'tab', { name: 'AI apps' } ) );
-		expect( await screen.findByRole( 'tab', { name: 'AI apps', selected: true } ) ).toBeVisible();
+		fireEvent.click( screen.getByRole( 'tab', { name: 'Agents' } ) );
+		expect( await screen.findByRole( 'tab', { name: 'Agents', selected: true } ) ).toBeVisible();
 		expect( screen.getAllByRole( 'dialog', { name: 'Settings' } ) ).toHaveLength( 1 );
 		const manual = within( screen.getByRole( 'group', { name: 'Manual MCP setup' } ) );
 		expect( manual.getByRole( 'button', { name: 'Copy install command' } ) ).toBeVisible();

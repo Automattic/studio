@@ -1189,6 +1189,9 @@ export type SiteApprovalAction = 'approvals' | 'resolveApproval';
 export interface SiteAutomation {
 	id: string;
 	name: string;
+	// What it asks each time, and the step of the automation that holds it.
+	message: string;
+	step: string;
 	// The site's bot it messages and the conversation it answers in. Without them it messages one elsewhere.
 	bot?: string;
 	conversation?: string;
@@ -1207,4 +1210,4 @@ export interface SiteAutomation {
 	failed: boolean;
 }
 
-export type SiteAutomationAction = 'automations' | 'changeAutomation';
+export type SiteAutomationAction = 'automations' | 'changeAutomation' | 'editAutomation';

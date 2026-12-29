@@ -616,11 +616,13 @@ it( 'lists automations, and pauses and deletes one', async () => {
 	await waitFor( () => expect( toggle ).not.toBeInTheDocument() );
 } );
 
-it( 'lists a live site’s automations, and pauses and deletes one', async () => {
+it( 'lists a live site’s automations, and pauses, edits and deletes one', async () => {
 	let automations: SiteAutomation[] = [
 		{
 			id: '7',
 			name: 'Overdue invoices',
+			message: 'List them.',
+			step: 'step_7',
 			bot: 'ledger',
 			conversation: 'chat-1',
 			schedule: '0 9 * * 1,5',
@@ -654,7 +656,9 @@ it( 'lists a live site’s automations, and pauses and deletes one', async () =>
 				if ( action === 'automations' ) return automations;
 				await change( action, input );
 				automations =
-					input?.change === 'delete'
+					action === 'editAutomation'
+						? automations.map( ( item ) => ( { ...item, message: input!.message } ) )
+						: input?.change === 'delete'
 						? []
 						: automations.map( ( item ) => ( { ...item, paused: input?.change === 'pause' } ) );
 				return { success: true };
@@ -687,6 +691,23 @@ it( 'lists a live site’s automations, and pauses and deletes one', async () =>
 		await userEvent.click( actions );
 		await userEvent.click( await screen.findByRole( 'menuitem', { name } ) );
 	};
+	await choose( 'Edit' );
+	const dialog = within( await screen.findByRole( 'dialog', { name: 'Edit automation' } ) );
+	const box = dialog.getByRole( 'textbox', { name: 'What should the bot do?' } );
+	expect( box ).toHaveValue( 'List them.' );
+	expect( dialog.getByRole( 'button', { name: 'Save' } ) ).toBeDisabled();
+	await userEvent.type( box, ' Oldest first.' );
+	change.mockRejectedValueOnce( new RemoteSiteError( 'Your account can’t.' ) );
+	await userEvent.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+	expect( await dialog.findByText( 'Your account can’t.' ) ).toBeVisible();
+	await userEvent.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+	await waitFor( () => expect( box ).not.toBeInTheDocument() );
+	expect( change ).toHaveBeenLastCalledWith( 'editAutomation', {
+		site: '123',
+		automation: '7',
+		step: 'step_7',
+		message: 'List them. Oldest first.',
+	} );
 	await choose( 'Open chat' );
 	expect( history.location.pathname ).toBe( '/sites/wpcom%3A123/conversations/chat-1' );
 	await choose( 'Delete' );

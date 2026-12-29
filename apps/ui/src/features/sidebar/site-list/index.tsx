@@ -322,6 +322,7 @@ export function SiteList( {
 		sessions: allSessions,
 		siteId: activeSiteId,
 		conversationId: params.conversationId,
+		chatHidden: !! panel?.chatHidden,
 	} );
 	const [ creatingChannel, setCreatingChannel ] = useState< {
 		site: SiteDetails;

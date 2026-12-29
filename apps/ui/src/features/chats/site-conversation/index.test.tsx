@@ -1728,12 +1728,21 @@ it( 'keeps messages unread while the preview covers the channel', async () => {
 	await user.click( await screen.findByRole( 'button', { name: 'Expand panel' } ) );
 	connector.runSitesAction.mockImplementation( async ( provider, action, input ) => {
 		const result = await run( provider, action, input );
+		if ( action === 'listChannels' && result && 'channels' in result && result.channels ) {
+			return {
+				...result,
+				channels: result.channels.map( ( channel: { mainConversationId?: string } ) =>
+					channel.mainConversationId === 'main' ? { ...channel, mainActivityAt: LATER } : channel
+				),
+			};
+		}
 		return action === 'readChannelConversation' ? { ...result, updatedAt: LATER } : result;
 	} );
 	const seen = () => localStorage.getItem( 'studio-ui-site-conversation-seen:wpcom:123/main' );
 	const before = seen();
-	await pass( 5_100 );
+	await pass( 65_000 );
 	expect( seen() ).toBe( before );
+	expect( within( await row( /^Kitchen/ ) ).getByLabelText( 'Unread' ) ).toBeVisible();
 	await user.click( screen.getByRole( 'button', { name: 'Show chat' } ) );
 	await waitFor( () => expect( seen() ).toContain( LATER ) );
 } );

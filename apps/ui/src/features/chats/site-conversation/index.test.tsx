@@ -803,7 +803,7 @@ it( 'preloads the two most recent chats of all sites together', async () => {
 		{ id: `old-${ site }`, title: `Old ${ site }`, updatedAt: FIRST },
 		...( site === 456 ? [ { id: 'new', title: 'Fresh bread', updatedAt: LATER } ] : [] ),
 	] );
-	await row( /^Old 123/ );
+	await row( /^Earlier chats/ );
 	await pass( 2_000 );
 	// A folded site's chats aren't what someone opens next.
 	expect( connector.getSiteConversation.mock.calls.map( ( call ) => call[ 3 ] ) ).not.toContain(
@@ -812,7 +812,9 @@ it( 'preloads the two most recent chats of all sites together', async () => {
 	connector.getSiteConversation.mockClear();
 	connector.runSitesAction.mockClear();
 	await user.click( await row( /^Market/ ) );
-	await row( /^Fresh bread/ );
+	await waitFor( () =>
+		expect( screen.getAllByRole( 'button', { name: /^Earlier chats/ } ) ).toHaveLength( 2 )
+	);
 	await pass( 2_000 );
 	const reads = [
 		...connector.getSiteConversation.mock.calls.map( ( call ) => call[ 3 ] ),
@@ -837,6 +839,7 @@ it( 'offers to retry a site’s channels and chats, and keeps the ones it had', 
 	connector.listSiteConversations.mockImplementation( list );
 	await user.click( retry );
 	expect( await row( /^Kitchen$/ ) ).toBeVisible();
+	await user.click( await row( /^Earlier chats/ ) );
 	expect( await row( /^Spring menu/ ) ).toBeVisible();
 	expect( retry ).not.toBeInTheDocument();
 

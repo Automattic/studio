@@ -151,6 +151,7 @@ const message = z.object( {
 	id,
 	role: z.enum( [ 'user', 'assistant' ] ),
 	content: z.string(),
+	created_at: z.string().optional().catch( undefined ),
 	metadata: z
 		.object( {
 			author_id: z.string().optional().catch( undefined ),
@@ -360,7 +361,7 @@ async function listChannels( run: RunAbility ): Promise< SiteChannels | null > {
 	}
 	const listed = await Promise.all(
 		[ ...channels.values() ].map( async ( channel ) => {
-			const threads = new Map< string, ReturnType< typeof summary > >();
+			const threads = new Map< string, z.infer< typeof threadsOutput >[ 'sessions' ][ number ] >();
 			for ( let offset = 0; ; offset += limit ) {
 				const { sessions } = parse(
 					threadsOutput,
@@ -372,11 +373,21 @@ async function listChannels( run: RunAbility ): Promise< SiteChannels | null > {
 					} )
 				);
 				const previousSize = threads.size;
-				for ( const row of sessions ) threads.set( row.session_id, summary( row ) );
+				for ( const row of sessions ) threads.set( row.session_id, row );
 				if ( sessions.length < limit ) break;
 				if ( threads.size === previousSize ) fail();
 			}
-			return { ...channel, threads: [ ...threads.values() ] };
+			return {
+				...channel,
+				threads: [ ...threads.values() ]
+					.filter(
+						( row ) =>
+							! row.is_main &&
+							row.is_following !== false &&
+							row.session_id !== channel.mainConversationId
+					)
+					.map( threadDetails ),
+			};
 		} )
 	);
 	const addedThreads = await listAddedThreads( run, channels ).catch( () => [] );
@@ -456,13 +467,14 @@ async function readConversation(
 		page.messages.flatMap( ( value ) => {
 			const parsed = message.safeParse( value );
 			if ( ! parsed.success ) return [];
-			const { id, role, content, metadata, thread } = parsed.data;
+			const { id, role, content, created_at, metadata, thread } = parsed.data;
 			if ( ! content.trim() && ! thread && id !== page.origin_item_id ) return [];
 			return [
 				{
 					id,
 					role,
 					text: content,
+					...( created_at && { createdAt: activity( created_at ) } ),
 					author: metadata?.author_display_name,
 					authorId: metadata?.author_id,
 					agent: metadata?.agent_slug || page.agent_slug || undefined,

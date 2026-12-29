@@ -550,7 +550,7 @@ export interface SiteChannel {
 	direct?: boolean;
 	mainConversationId: string | null;
 	mainActivityAt?: string | null;
-	threads: SiteConversationSummary[];
+	threads: SiteThreadSummary[];
 }
 
 export interface SiteChannels {
@@ -632,6 +632,7 @@ interface SiteTranscriptMessage {
 	id: string;
 	role: 'user' | 'assistant';
 	text: string;
+	createdAt?: string;
 	// The name and WordPress user ID of the person who wrote it.
 	author?: string;
 	authorId?: string;

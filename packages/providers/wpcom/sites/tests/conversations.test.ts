@@ -225,7 +225,20 @@ it( 'lists followed threads and all pages of threads shared outside readable cha
 			body: {
 				body: {
 					sessions: [
-						{ session_id: 'thread', title: 'Lunch', last_activity_at: '2026-12-22 21:30:18' },
+						{
+							session_id: 'thread',
+							title: 'Lunch',
+							last_activity_at: '2026-12-22 21:30:18',
+							is_following: true,
+							last_message: {
+								role: 'assistant',
+								author: { agent_slug: 'helper' },
+								preview: 'Ready.',
+								created_gmt: '2026-12-22 21:30:18',
+							},
+						},
+						{ session_id: 'left', title: 'Left', is_following: false },
+						{ session_id: 'main', title: 'Main' },
 					],
 				},
 			},
@@ -238,7 +251,19 @@ it( 'lists followed threads and all pages of threads shared outside readable cha
 				name: 'Channel 2',
 				mainConversationId: 'main',
 				mainActivityAt: '2026-12-22T21:30:18Z',
-				threads: [ { id: 'thread', title: 'Lunch', updatedAt: '2026-12-22T21:30:18Z' } ],
+				threads: [
+					{
+						id: 'thread',
+						title: 'Lunch',
+						updatedAt: '2026-12-22T21:30:18Z',
+						lastMessage: {
+							role: 'assistant',
+							agent: 'helper',
+							preview: 'Ready.',
+							createdAt: '2026-12-22T21:30:18Z',
+						},
+					},
+				],
 			},
 		],
 		addedThreads: [ 'first', 'second' ].map( ( id ) => ( {

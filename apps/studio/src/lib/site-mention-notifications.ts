@@ -29,6 +29,7 @@ const batch = z.object( {
 	chatHidden: z.boolean(),
 	mentions: z.array( mention ).max( 100 ).optional(),
 	replies: z.array( message ).optional(),
+	threadReplies: z.array( mention ).optional(),
 } );
 
 function advanceCursor< T extends z.infer< typeof message > >(
@@ -71,7 +72,7 @@ export async function notifySiteMentions(
 	_event: IpcMainInvokeEvent,
 	input: z.input< typeof batch >
 ) {
-	const { siteId, account, chatHidden, mentions, replies } = batch.parse( input );
+	const { siteId, account, chatHidden, mentions, replies, threadReplies } = batch.parse( input );
 	const key = JSON.stringify( [ account, siteId ] );
 	const fresh = await updateConfig( ( { desktop } ) => {
 		const mentionCursors = ( desktop.siteMentionCursors ??= {} );
@@ -96,8 +97,8 @@ export async function notifySiteMentions(
 				.sort( ( a, b ) => b.createdAt.localeCompare( a.createdAt ) )
 				.filter( ( item ) => claim( item ) && item.unseen )
 				.map( ( item ) => ( { item, chat: '' } ) ),
-			...newMentions
-				.filter( ( item ) => ( item.channel || claim( item ) ) && item.unseen )
+			...[ ...newMentions, ...( threadReplies ?? [] ) ]
+				.filter( ( item ) => claim( item ) && item.unseen )
 				.map( ( item ) => ( {
 					item,
 					chat: item.channel?.name ? `#${ item.channel.name }` : item.conversationTitle,

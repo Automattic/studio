@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { remoteSitesQueryKey } from '@/data/queries/use-remote-sites';
 import { siteThumbnailQueryKey } from '@/data/queries/use-site-thumbnail';
 import { USER_PREFERENCES_QUERY_KEY } from '@/data/queries/use-user-preferences';
+import { SITE_CONVERSATIONS_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import { rememberVisit } from '@/features/sidebar/last-visited';
 import { deferred } from '@/test/deferred';
 import type { SiteAgent } from '@studio/providers';
@@ -15,7 +16,7 @@ import {
 	type FakeConnectorInitialState,
 } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
-import type { UserPreferences } from '@/data/core';
+import type { Connector, UserPreferences } from '@/data/core';
 import type { SyncActivity } from '@/data/sync-activity';
 
 const mySite = makeSite( { id: 'one', name: 'My site', path: '/sites/my-site' } );
@@ -337,6 +338,126 @@ describe( 'sidebar organizations', () => {
 				],
 			} )
 		);
+	} );
+
+	it( 'checks followed thread replies with the sidebar hidden, without fetching transcripts', async () => {
+		const ssh = {
+			id: 'deploy@example.com:/srv/site',
+			name: 'SSH site',
+			url: 'https://example.com',
+			contentDir: '/srv/site/wp-content',
+			hasChannels: true,
+		};
+		const siteId = `ssh:${ ssh.id }`;
+		const notifySiteMentions = vi.fn< NonNullable< Connector[ 'notifySiteMentions' ] > >(
+			async () => {}
+		);
+		const oldAt = '2026-12-22T21:30:18Z';
+		const newAt = '2026-12-22T21:31:00Z';
+		const reply = (
+			createdAt: string,
+			preview: string,
+			role: 'assistant' | 'user' = 'assistant'
+		) => ( {
+			role,
+			agent: helper.id,
+			author: helper.name,
+			createdAt,
+			preview,
+		} );
+		const thread = ( id: string, lastMessage: ReturnType< typeof reply > ) => ( {
+			id,
+			updatedAt: lastMessage.createdAt,
+			lastMessage,
+		} );
+		const history = thread( 'history', reply( oldAt, 'Earlier reply' ) );
+		const working = thread( 'working', reply( newAt, 'Build ready.' ) );
+		const person = thread( 'person', reply( newAt, 'Hello', 'user' ) );
+		const noDetail = thread( 'no-detail', reply( newAt, 'Unknown completion' ) );
+		let threads = [
+			history,
+			...[ working, person, noDetail ].map( ( { id } ) =>
+				thread( id, reply( oldAt, 'Earlier message', 'user' ) )
+			),
+		];
+		const queryClient = new QueryClient();
+		const cacheDetail = (
+			id: string,
+			updatedAt: string,
+			text: string,
+			activeAgents: string[],
+			role = 'assistant'
+		) =>
+			queryClient.setQueryData( [ ...SITE_CONVERSATIONS_QUERY_KEY, siteId, 'conversation', id ], {
+				id,
+				updatedAt,
+				activeAgents,
+				nextAgents: [],
+				messages: [ { id: `${ id }-reply`, role, text } ],
+			} );
+		cacheDetail( 'history', oldAt, history.lastMessage.preview, [] );
+		const { connector } = await setup( {
+			queryClient,
+			user: null,
+			preferences: { multiplayer: true },
+			methods: {
+				listAccountSites: async ( provider ) => ( provider === 'ssh' ? [ ssh ] : [] ),
+				runSitesAction: async ( _provider, action ) =>
+					action === 'listChannels'
+						? {
+								channels: [ { id: '1', name: 'Builds', mainConversationId: null, threads } ],
+								addedThreads: [],
+						  }
+						: null,
+				notifySiteMentions,
+			},
+		} );
+		const channelKey = [ ...SITE_CONVERSATIONS_QUERY_KEY, siteId, 'channels' ];
+		await waitFor( () => expect( queryClient.getQueryData( channelKey ) ).toBeDefined() );
+		const alerts = () =>
+			notifySiteMentions.mock.calls.filter( ( [ batch ] ) => batch.threadReplies );
+		expect( alerts() ).toHaveLength( 0 );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Hide sidebar' } ) );
+		const refresh = () =>
+			act( () =>
+				queryClient.refetchQueries( { queryKey: channelKey, exact: true, type: 'active' } )
+			);
+
+		threads = [ history, working, person, noDetail ];
+		cacheDetail( 'working', newAt, working.lastMessage.preview, [ helper.id ] );
+		cacheDetail( 'person', newAt, person.lastMessage.preview, [], 'user' );
+		await refresh();
+		expect( alerts() ).toHaveLength( 0 );
+
+		cacheDetail( 'working', newAt, working.lastMessage.preview, [] );
+		await refresh();
+		await refresh();
+		expect( alerts() ).toEqual( [
+			[
+				expect.objectContaining( {
+					siteId,
+					threadReplies: [
+						expect.objectContaining( {
+							conversationId: 'working',
+							messageId: 'working-reply',
+							unseen: true,
+						} ),
+					],
+				} ),
+			],
+		] );
+		threads = [ history ];
+		const later = '2026-12-22T21:32:00Z';
+		cacheDetail( 'working', later, 'After leaving', [] );
+		await refresh();
+		threads = [ history, thread( 'working', reply( later, 'After leaving' ) ) ];
+		await refresh();
+		expect( alerts() ).toHaveLength( 1 );
+		expect(
+			connector.runSitesAction.mock.calls.filter(
+				( [ , action ] ) => action === 'readChannelConversation'
+			)
+		).toEqual( [] );
 	} );
 
 	it( 'drops a site reached only through channels when Multiplayer is turned off', async () => {

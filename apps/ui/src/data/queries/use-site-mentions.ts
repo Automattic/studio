@@ -1,20 +1,91 @@
-import { useQueries } from '@tanstack/react-query';
-import { useEffect, useReducer } from 'react';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useReducer, useRef } from 'react';
 import { useConnector } from '@/data/core';
 import { createStoredMap } from '@/lib/stored-map';
 import { useAuthUser } from './use-auth-user';
 import {
+	getCachedSiteConversation,
 	LIST_REFRESH_AFTER_ERROR_MS,
 	LIST_REFRESH_MS,
 	siteConversationSeenAt,
 } from './use-site-conversations';
 import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 import type { SiteConversationSummary, SiteDetails } from '@/data/core';
-import type { SiteMention } from '@studio/providers';
+import type { SiteChannel, SiteMention } from '@studio/providers';
 
 const baseline = createStoredMap< { at: string; ids: string[] } >(
 	'studio-ui-site-mentions-baseline:'
 );
+
+export function useNotifyThreadReplies( chatHidden: boolean ) {
+	const { notifySiteMentions } = useConnector();
+	const client = useQueryClient();
+	const user = useAuthUser().data?.id ?? null;
+	const baselines = useRef( new Map< string, Map< string, number > >() );
+	if ( ! notifySiteMentions ) return;
+	return ( site: SiteDetails, channels: SiteChannel[] ) => {
+		const account = site.liveRemote?.provider === 'ssh' ? null : user;
+		const scope = JSON.stringify( [ account, site.id ] );
+		const previous = baselines.current.get( scope );
+		const followed = new Map< string, number >();
+		baselines.current.set( scope, followed );
+		const threadReplies = channels.flatMap( ( channel ) =>
+			channel.threads.flatMap( ( { id, title, updatedAt, lastMessage } ) => {
+				const createdAt = Date.parse( lastMessage?.createdAt ?? '' );
+				const activityAt = Date.parse( updatedAt ?? '' );
+				const since = previous?.get( id );
+				followed.set( id, since ?? ( createdAt || activityAt || 0 ) );
+				if ( since === undefined || ! ( createdAt > since ) || lastMessage?.role !== 'assistant' )
+					return [];
+
+				// Summaries can contain streamed text but no run status. Use only a matching
+				// reply already loaded in a transcript known to be idle; never fetch one here.
+				const detail = getCachedSiteConversation( client, site.id, id );
+				const last = detail?.messages.at( -1 );
+				const text = last?.text.replace( /\s+/g, ' ' ).trim() ?? '';
+				const preview = lastMessage.preview.replace( /\s+/g, ' ' ).trim();
+				if (
+					detail?.activeAgents?.length !== 0 ||
+					detail.nextAgents?.length !== 0 ||
+					Date.parse( detail.updatedAt ?? '' ) !== activityAt ||
+					last?.role !== 'assistant' ||
+					! preview ||
+					! text.startsWith( preview ) ||
+					( last.createdAt
+						? Math.floor( Date.parse( last.createdAt ) / 1000 ) * 1000
+						: activityAt ) !== createdAt
+				)
+					return [];
+
+				followed.set( id, createdAt );
+				const bot = lastMessage.agent ?? last.agent;
+				return [
+					{
+						conversationId: id,
+						conversationTitle: title ?? '',
+						channel: { name: channel.name },
+						messageId: last.id,
+						createdAt: new Date( createdAt ).toISOString(),
+						preview: text.length > 160 ? `${ text.slice( 0, 159 ).trimEnd() }…` : text,
+						author: {
+							displayName:
+								lastMessage.author ||
+								last.author ||
+								site.agents?.find( ( agent ) => agent.id === bot )?.name,
+							agentSlug: bot,
+						},
+						unseen: createdAt > ( Date.parse( siteConversationSeenAt( site.id, id ) ?? '' ) || 0 ),
+					},
+				];
+			} )
+		);
+		if ( threadReplies.length ) {
+			void notifySiteMentions( { siteId: site.id, account, chatHidden, threadReplies } ).catch(
+				() => {}
+			);
+		}
+	};
+}
 
 export function useSiteMentions( sites: SiteDetails[], chatHidden: boolean ) {
 	const connector = useConnector();

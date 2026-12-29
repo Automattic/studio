@@ -534,6 +534,10 @@ export interface Connector {
 		// The preview covers the open conversation, so its mentions alert too.
 		chatHidden: boolean;
 		mentions?: ( SiteMention & { unseen: boolean } )[];
+		threadReplies?: ( Omit< SiteMention, 'channel' > & {
+			channel: { name: string };
+			unseen: boolean;
+		} )[];
 		replies?: ( Pick<
 			SiteMention,
 			'conversationId' | 'messageId' | 'author' | 'preview' | 'createdAt'

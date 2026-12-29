@@ -179,6 +179,35 @@ it.each( [ true, false ] )(
 	}
 );
 
+it.each( [ true, false ] )(
+	'claims a channel reply and mention with the same transcript ID once (reply first: %s)',
+	async ( replyFirst ) => {
+		await poll();
+		const sendReply = () =>
+			notifySiteMentions( {} as IpcMainInvokeEvent, {
+				siteId: 'wpcom:1',
+				account: 1,
+				chatHidden: false,
+				threadReplies: [ reply ],
+			} );
+		// Mention indexing and message creation can occur in different seconds.
+		const sendMention = () => poll( { ...reply, createdAt: '2026-12-22T21:31:01Z' } );
+		await ( replyFirst ? sendReply() : sendMention() );
+		await ( replyFirst ? sendMention() : sendReply() );
+		expect( notifications ).toHaveBeenCalledExactlyOnceWith(
+			{ title: 'Ledger in #general', body: 'The build is ready.' },
+			expect.any( Function )
+		);
+		notifications.mock.calls[ 0 ][ 1 ]();
+		await vi.waitFor( () =>
+			expect( window.webContents.send ).toHaveBeenCalledWith( 'open-site-conversation', {
+				siteId: 'wpcom:1',
+				conversationId: 'chat',
+			} )
+		);
+	}
+);
+
 it( 'brings the window forward and opens the chat when the alert is clicked', async () => {
 	await poll();
 	await poll( fresh );

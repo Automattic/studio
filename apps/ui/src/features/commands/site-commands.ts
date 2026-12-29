@@ -81,7 +81,7 @@ export function getSiteCommands( {
 	openSettings: ReturnType< typeof useOpenSettings >;
 	openHeaderPanel: ReturnType< typeof useOpenHeaderPanel >;
 	publishNeedsInput: boolean;
-	newChat: () => void;
+	newChat?: () => void;
 	reloadPreview: () => void;
 	annotate: ( active: boolean ) => void;
 	copyUrl: () => void;
@@ -97,15 +97,19 @@ export function getSiteCommands( {
 	};
 
 	return [
-		{
-			id: 'new-chat',
-			group: 'quick',
-			label: __( 'New chat' ),
-			icon: SquarePenIcon,
-			description,
-			aliases: [ __( 'Add chat' ), __( 'Create chat' ) ],
-			run: newChat,
-		},
+		...( newChat
+			? [
+					{
+						id: 'new-chat',
+						group: 'quick' as const,
+						label: __( 'New chat' ),
+						icon: SquarePenIcon,
+						description,
+						aliases: [ __( 'Add chat' ), __( 'Create chat' ) ],
+						run: newChat,
+					},
+			  ]
+			: [] ),
 		...( busy
 			? []
 			: [

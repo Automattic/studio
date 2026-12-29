@@ -22,6 +22,13 @@ import {
 	useSidebarPins,
 	useSidebarPreferences,
 } from '@/data/queries/use-sidebar-pins';
+import {
+	hasDefaultChannel,
+	isDefaultChannelChat,
+	useOpenOrganizationChat,
+} from '@/data/queries/use-organization-channels';
+import { useUserPreferences } from '@/data/queries/use-user-preferences';
+import { useConnector } from '@/data/core';
 import { useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { getSessionTitle } from '@/features/chats/session-view/session-chat-actions';
 import { useItemShortcuts } from '@/features/sites';
@@ -40,6 +47,9 @@ export function useLeaveArchivedChat( group?: 'recent' | 'pinned' | 'site' ) {
 	const sites = useWorkspaceSites();
 	const { data: sessions } = useSessions();
 	const needingInput = useSessionsNeedingInput();
+	const openMain = useOpenOrganizationChat();
+	const { capabilities } = useConnector();
+	const multiplayer = useUserPreferences().data?.multiplayer;
 	const { pins, chatOrder, showRecentChats } = useSidebarPreferences();
 	return ( archivedChats: AiSessionSummary[] ) => {
 		const match = router.matchRoute(
@@ -50,6 +60,36 @@ export function useLeaveArchivedChat( group?: 'recent' | 'pinned' | 'site' ) {
 		const viewing = archivedChats.find( ( session ) => session.id === match.sessionId );
 		if ( ! viewing ) return;
 		const archivedIds = new Set( archivedChats.map( ( session ) => session.id ) );
+		const site = findAiSessionOwnerSite( sites, viewing );
+		if (
+			multiplayer &&
+			( viewing.channelId || ( capabilities.localMachine && hasDefaultChannel( site ) ) )
+		) {
+			const chats = ( sessions ?? [] ).filter(
+				( chat ) =>
+					! chat.archived &&
+					! chat.isChannelMain &&
+					( !! chat.firstPrompt || chat.id === viewing.id ) &&
+					( viewing.channelId
+						? chat.channelId === viewing.channelId
+						: isDefaultChannelChat( chat, sites, site?.id ) )
+			);
+			const index = chats.findIndex( ( chat ) => chat.id === viewing.id );
+			const next = chats
+				.slice( index + 1 )
+				.concat( chats.slice( 0, index ) )
+				.find( ( chat ) => ! archivedIds.has( chat.id ) );
+			const href = router.state.location.href;
+			void ( next ? Promise.resolve( next.id ) : openMain( viewing.channelId, true, site ) )
+				.then( ( sessionId ) => {
+					if ( href === router.state.location.href )
+						return navigate( { to: '/sessions/$sessionId', params: { sessionId } } );
+				} )
+				.catch( ( error ) =>
+					toast.error( __( 'Couldn’t open the channel' ), { description: errorMessage( error ) } )
+				);
+			return;
+		}
 		const navigation = router.state.location.state.chatNavigation;
 		if ( ( group ?? navigation ) === 'recent' && showRecentChats ) {
 			const recent = ( sessions ?? [] )
@@ -81,7 +121,6 @@ export function useLeaveArchivedChat( group?: 'recent' | 'pinned' | 'site' ) {
 			void navigate( { to: '/leave', search: true } );
 			return;
 		}
-		const site = findAiSessionOwnerSite( sites, viewing );
 		if ( ! site ) {
 			void navigate( { to: '/leave', search: true } );
 			return;

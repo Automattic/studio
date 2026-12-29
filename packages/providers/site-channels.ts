@@ -168,6 +168,7 @@ const actions: readonly string[] = [
 	'updateChannel',
 	'canDeleteChannel',
 	'deleteChannel',
+	'newChannelThread',
 	'startChannelThread',
 	'postChannelMessage',
 	'readChannelConversation',
@@ -500,13 +501,14 @@ export async function runSiteChannelAction(
 			return listChannels( run );
 		case 'listMentions':
 			return listMentions( input, run );
+		case 'newChannelThread':
 		case 'openChannel': {
 			const { channel } = channelInput.parse( input );
 			const { session } = parse(
 				mainOutput,
 				await run( 'agents/create-conversation-session', {
 					session_owner: owner( channel ),
-					main: true,
+					...( action === 'openChannel' && { main: true } ),
 				} )
 			);
 			return { id: session.session_id };

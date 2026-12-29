@@ -147,7 +147,7 @@ export async function summarizeAiSessionEntries(
 		firstPrompt,
 		assistantReplyPreview,
 		...( channelId && { channelId } ),
-		...( channelId && isChannelMain && { isChannelMain } ),
+		...( isChannelMain && { isChannelMain } ),
 		ownerSiteId: undefined,
 		ownerSitePath: undefined,
 		ownerSiteName: undefined,

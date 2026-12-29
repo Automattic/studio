@@ -19,10 +19,6 @@ import { __ } from '@wordpress/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { persister } from '@/data/core/query-client';
-import {
-	useAgentInstructionsEnabled,
-	useSetAgentInstructionsEnabled,
-} from '@/data/queries/use-agent-instructions';
 import { useInstalledApps } from '@/data/queries/use-installed-apps';
 import { useResetAppearance, useResetInterface } from '@/data/queries/use-reset-interface';
 import { useSites } from '@/data/queries/use-sites';
@@ -42,13 +38,11 @@ import { AccountDataSection } from './account-data-section';
 import { AccountSection } from './account-section';
 import { ColorTintSettings } from './color-tint-settings';
 import { ExperimentalSection } from './experimental-section';
-import { InstructionsEditor } from './instructions-editor';
 import { UNSET, toPreferencesFormData, toPreferencesPatch } from './preferences';
 import {
 	SettingsGroup,
 	SettingsLoadState,
 	SettingsRow,
-	SettingsSectionLink,
 	SettingsSelect,
 	SettingsToggle,
 } from './rows';
@@ -600,49 +594,7 @@ export function AppearanceSettings() {
 	);
 }
 
-export function InstructionsSettings( {
-	forBots,
-	onManageSite,
-}: {
-	forBots?: boolean;
-	onManageSite?: () => void;
-} ) {
-	const { data: enabled } = useAgentInstructionsEnabled();
-	const setEnabled = useSetAgentInstructionsEnabled();
-	return (
-		<div className={ styles.preferencesPanel }>
-			<SettingsGroup title={ forBots ? __( 'For all bots' ) : __( 'Across all sites' ) }>
-				<SettingsRow
-					title={ __( 'Use custom instructions' ) }
-					description={
-						forBots
-							? __(
-									'Every bot follows these in new chats. What one bot does is in its own settings.'
-							  )
-							: __( 'Apply your guidance to new chats across all sites.' )
-					}
-					additionalContent={
-						onManageSite ? (
-							<SettingsSectionLink onClick={ onManageSite }>
-								{ __( 'Manage instructions for this site' ) }
-							</SettingsSectionLink>
-						) : null
-					}
-					error={ setEnabled.error?.message }
-				>
-					<SettingsToggle
-						label={ __( 'Use custom instructions' ) }
-						checked={ enabled ?? true }
-						disabled={ enabled === undefined }
-						onChange={ ( value ) => setEnabled.mutate( value ) }
-					/>
-				</SettingsRow>
-				<InstructionsEditor forBots={ forBots } />
-			</SettingsGroup>
-		</div>
-	);
-}
-
+export { InstructionsSettings } from './instructions-settings';
 export { ProvidersPanel } from './providers-panel';
 export { KeyboardPanel } from './keyboard-panel';
 export { BotsSettings } from './bots-settings';

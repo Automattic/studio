@@ -272,7 +272,7 @@ export function SettingsDialog() {
 		method: string;
 		onConnected?: () => void;
 	} | null >( null );
-	const closeProviderSignIn = useCallback( () => setProviderSignIn( null ), [] );
+	const closeProviderSignIn = useCallback( () => setProviderSignIn( null ), [ setProviderSignIn ] );
 	const providerSection = section === 'providers' || section === 'hosting';
 	const providerSignInOpen = !! settings && providerSection && providerSignIn !== null;
 	if ( providerSignIn && ! providerSignInOpen ) setProviderSignIn( null );

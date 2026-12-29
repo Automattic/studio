@@ -1,9 +1,9 @@
 import { Tabs, TabsList, TabsScopeIndicator, TabsTrigger } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { BotsPanel } from './bots-panel';
+import { InstructionsSettings } from './instructions-settings';
 import { SkillsPanel } from './skills-panel';
 import styles from './style.module.css';
-import { InstructionsSettings } from '.';
 import type { SkillDraft } from '@/data/core';
 
 type BotsTab = 'bots' | 'skills' | 'instructions';

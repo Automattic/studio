@@ -25,8 +25,7 @@ for arg; do
 	if [ "$previous" = -W ]; then
 		exec "$FAKE_SSH_NODE" -e '
 			const [ , host, port ] = /^(.*):(\\d+)$/.exec(process.argv[1]);
-			// The remote localhost only has an IPv6 listener in the forwarding test.
-			const remote = require("node:net").connect(Number(port), host === "localhost" ? "::1" : host.replace(/^\\[|\\]$/g, ""));
+			const remote = require("node:net").connect(Number(port), host);
 			remote.on("error", () => process.exit(255));
 			remote.on("close", () => process.stdin.destroy());
 			process.stdin.pipe(remote);

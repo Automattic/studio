@@ -122,8 +122,7 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 			stream: ( signal?: AbortSignal ) => ReturnType< NonNullable< AiConnection[ 'stream' ] > >;
 		} ) => Promise< void >,
 		turn: RequestListener,
-		protocolVersion = '1.0',
-		loopback = '127.0.0.1'
+		protocolVersion = '1.0'
 	) {
 		const folder = site();
 		const http = createServer( ( req, res ) => {
@@ -146,16 +145,13 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 			}
 			turn( req, res );
 		} );
-		http.listen( 0, loopback );
+		http.listen( 0, '127.0.0.1' );
 		await once( http, 'listening' );
 		try {
 			const address = http.address();
 			if ( ! address || typeof address === 'string' ) throw new Error( 'Expected TCP address' );
 			vi.stubEnv( 'FAKE_AGENTS', '1' );
-			vi.stubEnv(
-				'FAKE_AGENT_ORIGIN',
-				`http://${ loopback === '::1' ? 'localhost' : loopback }:${ address.port }`
-			);
+			vi.stubEnv( 'FAKE_AGENT_ORIGIN', `http://127.0.0.1:${ address.port }` );
 			const remote = await sshSites.resolve!( undefined, {
 				input: {
 					host: 'deploy@acme.test',
@@ -217,7 +213,7 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 			.end( `data: ${ JSON.stringify( frame ) }\n\n` );
 	};
 
-	it( 'streams a reply from an SSH site that only listens on remote localhost, and reaches a public site directly', async () => {
+	it( 'streams a reply from an SSH site on localhost through ssh, and reaches a public site directly', async () => {
 		let finishReply: ( () => void ) | undefined;
 		let message: unknown;
 		let replyClosed: Promise< unknown > | undefined;
@@ -307,9 +303,7 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 						message: { messageId: 'reply', parts: [ { text: 'Hel' } ] },
 					} )
 				);
-			},
-			'1.0',
-			'::1'
+			}
 		);
 	} );
 

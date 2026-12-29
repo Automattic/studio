@@ -218,3 +218,42 @@ export function getLiveSiteToolPolicy( policy: unknown ): ToolPolicy | undefined
 				: [],
 	};
 }
+
+// In a list of names, a whole category stands next to the tools.
+const CATEGORY_PREFIX = 'category:';
+
+/** The choices for a bot on a live site, by the names its tools have there. */
+export const LIVE_SITE_TOOL_CHOICES = [
+	...Object.entries( BOT_TOOL_CHOICES ).flatMap( ( [ key, choice ] ) => {
+		const id = key as BotToolChoice;
+		const tools = LIVE_SITE_TOOLS[ id ];
+		// Running commands covers WP-CLI there.
+		return tools && id !== 'changeWordPress'
+			? [ { id, group: choice.group, tools, anything: 'anything' in choice } ]
+			: [];
+	} ),
+	{
+		id: 'readPlugins' as const,
+		group: 'read' as const,
+		tools: [ `${ CATEGORY_PREFIX }${ LIVE_SITE_READONLY_CATEGORY }` ],
+		anything: false,
+	},
+];
+
+/** The names a live bot's `allow` policy lists. None for one that isn't a plain list. */
+export function listLivePolicyTools( policy: unknown ): string[] | undefined {
+	const parsed = parseToolPolicy( policy );
+	return parsed?.mode === 'allow'
+		? [ ...parsed.tools, ...parsed.categories.map( ( name ) => `${ CATEGORY_PREFIX }${ name }` ) ]
+		: undefined;
+}
+
+/** The policy that allows these names on a live site. */
+export function toLivePolicy( names: string[] ): ToolPolicy {
+	const isCategory = ( name: string ) => name.startsWith( CATEGORY_PREFIX );
+	return {
+		mode: 'allow',
+		tools: names.filter( ( name ) => ! isCategory( name ) ),
+		categories: names.filter( isCategory ).map( ( name ) => name.slice( CATEGORY_PREFIX.length ) ),
+	};
+}

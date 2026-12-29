@@ -29,6 +29,7 @@ import {
 	PencilIcon,
 	TrashIcon,
 	UsersIcon,
+	SlidersHorizontalIcon,
 } from '@studio/ds/icons';
 import {
 	AI_PROVIDER_IDS,
@@ -58,6 +59,7 @@ import { BotAvatar } from './bot-avatar';
 import { BotAccessDialog } from './bot-access-dialog';
 import { useBotSkillsField } from './bot-skills-field';
 import { useBotToolsField } from './bot-tools-field';
+import { LiveBotToolsDialog } from './live-bot-tools-dialog';
 import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
 import styles from './style.module.css';
 import type { OrganizationBot, SiteDetails } from '@/data/core';
@@ -759,7 +761,8 @@ function SiteBotRow( {
 	bot: { id: string; name: string; icon?: string };
 } ) {
 	const trigger = useRef< HTMLButtonElement >( null );
-	const [ open, setOpen ] = useState( false );
+	const [ open, setOpen ] = useState< 'access' | 'tools' >();
+	const dialog = { site, bot, returnFocus: trigger, onClose: () => setOpen( undefined ) };
 	return (
 		<SettingsRow
 			title={ bot.name }
@@ -782,20 +785,18 @@ function SiteBotRow( {
 					}
 				/>
 				<Menu.Popup side="bottom" align="end">
-					<Menu.Item onClick={ () => setOpen( true ) }>
+					<Menu.Item onClick={ () => setOpen( 'access' ) }>
 						<UsersIcon />
 						{ __( 'Who can chat' ) }
 					</Menu.Item>
+					<Menu.Item onClick={ () => setOpen( 'tools' ) }>
+						<SlidersHorizontalIcon />
+						{ __( 'Tools' ) }
+					</Menu.Item>
 				</Menu.Popup>
 			</Menu.Root>
-			{ open && (
-				<BotAccessDialog
-					site={ site }
-					bot={ bot }
-					returnFocus={ trigger }
-					onClose={ () => setOpen( false ) }
-				/>
-			) }
+			{ open === 'access' && <BotAccessDialog { ...dialog } /> }
+			{ open === 'tools' && <LiveBotToolsDialog { ...dialog } /> }
 		</SettingsRow>
 	);
 }
@@ -986,7 +987,7 @@ export function BotsPanel() {
 			{ !! liveSites.length && (
 				<SettingsGroup
 					title={ __( 'On your live sites' ) }
-					description={ __( 'Each site’s admins manage its bots in WordPress.' ) }
+					description={ __( 'Each site’s admins manage its bots.' ) }
 				>
 					{ liveSites.map( ( site ) => (
 						<SiteBotRows key={ site.id } site={ site } />

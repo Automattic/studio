@@ -520,6 +520,13 @@ export interface SiteConversationSummary {
 	// When its latest message was written.
 	updatedAt?: string;
 	channelId?: string;
+	finishedReply?: {
+		messageId: string;
+		createdAt: string;
+		preview: string;
+		author?: string;
+		agentId?: string;
+	};
 }
 
 export type SiteChannelBotReplies = 'per-message' | 'none' | 'existing-only';

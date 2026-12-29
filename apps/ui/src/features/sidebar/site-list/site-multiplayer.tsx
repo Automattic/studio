@@ -73,13 +73,8 @@ export function useSidebarMultiplayer( {
 		return () => clearInterval( timer );
 	}, [ showing ] );
 	const listings = useSiteChannels( sites, showing );
-	const botChats = useSiteBotChats(
-		sites.filter( ( site ) => site.agents?.length ),
-		showing,
-		sessions
-	);
-	// Mentions keep polling even when the sidebar or the site's organization is hidden.
-	const mentions = useSiteMentions(
+	// Alerts keep refreshing even when the sidebar or the site's organization is hidden.
+	const { mentions, notifyReplies } = useSiteMentions(
 		allSites.filter( ( { id, agents, hasChannels } ) => {
 			const listing = listings.get( id )?.data;
 			return listing
@@ -87,6 +82,12 @@ export function useSidebarMultiplayer( {
 				: agents?.length || hasChannels;
 		} ),
 		chatHidden
+	);
+	const botChats = useSiteBotChats(
+		( notifyReplies ? allSites : sites ).filter( ( site ) => site.agents?.length ),
+		showing,
+		sessions,
+		notifyReplies
 	);
 	const cached = useCachedSiteConversation( siteId, conversationId );
 	const siteContent = new Map< string, SiteContent >();

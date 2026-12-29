@@ -742,7 +742,8 @@ const listRefresh =
 export function useSiteBotChats(
 	sites: SiteDetails[],
 	showing: boolean,
-	sessions?: AiSessionSummary[]
+	sessions?: AiSessionSummary[],
+	notifyReplies?: ( site: SiteDetails, conversations: ListedConversation[] ) => void
 ): Map< string, { conversations: SiteConversationSummary[]; retry?: () => void } > {
 	const connector = useConnector();
 	const client = useQueryClient();
@@ -751,6 +752,7 @@ export function useSiteBotChats(
 		queries: sites.map( ( site ) => {
 			const agents = siteAgents( site, multiplayer );
 			const queryKey = conversationListKey( site.id, agents?.agentIds );
+			const watching = !! agents && ( showing || !! notifyReplies );
 			return queryOptions( {
 				queryKey,
 				queryFn: async () => {
@@ -777,10 +779,15 @@ export function useSiteBotChats(
 					if ( baseline.get( site.id ) === undefined ) {
 						baseline.set( site.id, conversations[ 0 ]?.updatedAt ?? '' );
 					}
+					notifyReplies?.(
+						site,
+						results.flatMap( ( result ) => ( result.status === 'fulfilled' ? result.value : [] ) )
+					);
 					return conversations;
 				},
-				enabled: showing && !! agents && !! sessions,
-				refetchInterval: listRefresh( showing && !! agents ),
+				enabled: watching && ( !! sessions || !! notifyReplies ),
+				refetchInterval: listRefresh( watching ),
+				refetchIntervalInBackground: !! notifyReplies,
 				retry: false,
 				meta: { persist: false },
 			} );
@@ -1082,11 +1089,9 @@ export function useSiteConversation(
 		if ( cached ) openedConversations.add( cached );
 		if ( hidden ) return;
 		const read = () => markSeen( siteId, conversationId, data.updatedAt ?? '' );
-		if ( ! data.channelId || document.hasFocus() ) read();
-		if ( data.channelId ) {
-			window.addEventListener( 'focus', read );
-			return () => window.removeEventListener( 'focus', read );
-		}
+		if ( document.hasFocus() ) read();
+		window.addEventListener( 'focus', read );
+		return () => window.removeEventListener( 'focus', read );
 	}, [ client, options.enabled, siteId, conversationId, data, hidden ] );
 	return query;
 }

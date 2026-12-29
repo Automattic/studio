@@ -527,13 +527,19 @@ export interface Connector {
 		provider: SitesProviderId,
 		input: Record< string, string >
 	): Promise< ProviderSites[ SitesProviderId ] >;
-	// Runs one of the provider's actions on the computer, for its connect form.
+	// Desktop alerts for mentions and finished replies.
 	notifySiteMentions?( batch: {
 		siteId: string;
 		account: number | null;
 		// The preview covers the open conversation, so its mentions alert too.
 		chatHidden: boolean;
-		mentions: ( SiteMention & { unseen: boolean } )[];
+		mentions?: ( SiteMention & { unseen: boolean } )[];
+		replies?: ( Pick<
+			SiteMention,
+			'conversationId' | 'messageId' | 'author' | 'preview' | 'createdAt'
+		> & {
+			unseen: boolean;
+		} )[];
 	} ): Promise< void >;
 	onOpenSiteConversation?(
 		listener: ( target: { siteId: string; conversationId: string } ) => void

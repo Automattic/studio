@@ -99,6 +99,54 @@ it( 'reads a WordPress.com site’s conversations', async () => {
 	} );
 } );
 
+it( 'lists a reply only for completed direct chats ending in bot text', async () => {
+	const task = {
+		contextId: 'direct',
+		status: { state: 'completed', timestamp: '2026-12-22T21:30:18+00:00' },
+		history: [
+			{ messageId: 'reply', role: 'agent', parts: [ { kind: 'text', text: 'Build ready.' } ] },
+		],
+	};
+	reply = {
+		body: {
+			result: {
+				tasks: [
+					task,
+					{ ...task, contextId: 'own', history: [ { ...task.history[ 0 ], role: 'user' } ] },
+					{ ...task, contextId: 'working', status: { ...task.status, state: 'working' } },
+					{ ...task, contextId: 'queued', metadata: { nextAgents: [ 'ledger' ] } },
+					{ ...task, contextId: 'channel', metadata: { channel: { id: '42' } } },
+					{
+						...task,
+						contextId: 'progress',
+						history: [
+							{ ...task.history[ 0 ], parts: [ { kind: 'progress', text: 'Building…' } ] },
+						],
+					},
+					{
+						...task,
+						contextId: 'tool',
+						history: [ { ...task.history[ 0 ], parts: [ { kind: 'data', data: {} } ] } ],
+					},
+				],
+			},
+		},
+	};
+	const list = await wpcomSites.conversations!.list( config, 123, 'ledger' );
+	expect( list.filter( ( row ) => row.finishedReply ).map( ( row ) => row.id ) ).toEqual( [
+		'direct',
+	] );
+	expect( list[ 0 ].finishedReply ).toMatchObject( {
+		messageId: 'reply',
+		createdAt: '2026-12-22T21:30:18.000Z',
+		preview: 'Build ready.',
+	} );
+	expect( requests[ 0 ].body ).toMatchObject( {
+		method: 'ListTasks',
+		params: { historyLength: 1 },
+	} );
+} );
+
 it( 'names the agents a site lets the user chat with', async () => {
 	const agents = [ { slug: 'ledger', label: 'Ledger', human_facing: false } ];
 	reply = { body: { code: 200, body: { data: { agents } } } };

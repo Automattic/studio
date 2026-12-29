@@ -1,13 +1,14 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	readGlobalInstructions,
 	setGlobalInstructionsEnabled,
 	readGlobalInstructionsFile,
 	writeGlobalInstructions,
 } from '@studio/agent/node/global-instructions';
+import { saveOrganizationBots } from '@studio/common/sites/organization-bots';
 
 describe( 'global-instructions', () => {
 	let configDir: string;
@@ -56,5 +57,27 @@ describe( 'global-instructions', () => {
 
 	it( 'returns null for editing when the file does not exist', async () => {
 		expect( await readGlobalInstructionsFile() ).toBeNull();
+	} );
+
+	it( 'uses the bots’ rules in Multiplayer mode, also once they are cleared', async () => {
+		await writeGlobalInstructions( 'Always answer in French.' );
+		const rules = path.join( configDir, 'organization', 'shared', 'RULES.md' );
+		vi.stubEnv( 'STUDIO_MULTIPLAYER', '1' );
+		try {
+			// Before the bots' WordPress is set up.
+			expect( await readGlobalInstructions() ).toBe( 'Always answer in French.' );
+			fs.mkdirSync( path.join( configDir, 'organization' ) );
+			await saveOrganizationBots( [
+				{ id: 'studio', name: 'WordPress Studio', files: [], rules },
+			] );
+			await writeGlobalInstructions( 'Ask before publishing.' );
+			expect( fs.readFileSync( rules, 'utf8' ) ).toBe( 'Ask before publishing.' );
+			expect( await readGlobalInstructions() ).toBe( 'Ask before publishing.' );
+			await writeGlobalInstructions( '' );
+			expect( await readGlobalInstructions() ).toBeUndefined();
+		} finally {
+			vi.unstubAllEnvs();
+		}
+		expect( await readGlobalInstructions() ).toBe( 'Always answer in French.' );
 	} );
 } );

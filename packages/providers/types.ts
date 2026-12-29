@@ -543,8 +543,21 @@ export interface SiteChannels {
 	addedThreads: SiteConversationSummary[];
 }
 
-export interface SiteChannelThread extends SiteConversationSummary {
+export interface SiteThreadSummary extends SiteConversationSummary {
 	messageCount?: number;
+	originMessageId?: string;
+	lastMessage?: {
+		role: 'user' | 'assistant';
+		author?: string;
+		authorId?: string;
+		agent?: string;
+		preview: string;
+		createdAt?: string;
+	} | null;
+	participants?: { type: 'person' | 'bot'; id: string; name?: string }[];
+}
+
+export interface SiteChannelThread extends SiteThreadSummary {
 	joined: boolean;
 }
 
@@ -588,17 +601,24 @@ export interface SiteConversation {
 	viewer?: string | null;
 	// How many messages came before these, when the site has more.
 	earlier?: number;
-	messages: {
-		id: string;
-		role: 'user' | 'assistant';
-		text: string;
-		// The name and WordPress user ID of the person who wrote it.
-		author?: string;
-		authorId?: string;
-		// The id of the agent that wrote it.
-		agent?: string;
-		thread?: SiteConversationSummary & { messageCount: number };
-	}[];
+	origin?: {
+		conversationId: string;
+		message: SiteTranscriptMessage;
+		replyCount: number;
+	};
+	messages: SiteTranscriptMessage[];
+}
+
+interface SiteTranscriptMessage {
+	id: string;
+	role: 'user' | 'assistant';
+	text: string;
+	// The name and WordPress user ID of the person who wrote it.
+	author?: string;
+	authorId?: string;
+	// The id of the agent that wrote it.
+	agent?: string;
+	thread?: SiteThreadSummary & { messageCount: number };
 }
 
 export interface SiteConversationMessage {

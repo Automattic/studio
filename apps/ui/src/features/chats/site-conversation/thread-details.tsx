@@ -1,4 +1,6 @@
 import { __, _n, sprintf } from '@wordpress/i18n';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { RelativeTime } from '@/features/site-card';
 import { MemberName } from './member-name';
 import styles from './style.module.css';
@@ -96,11 +98,17 @@ export function ThreadDetails( {
 					{ last && (
 						<span className={ styles.threadPreview } dir="auto">
 							{ sprintf(
-								/* translators: 1: author name, 2: message preview. */
-								__( '%1$s: %2$s' ),
-								name,
-								last.preview
-							) }
+								/* translators: %s: name of the person or bot whose message follows. */
+								__( '%s:' ),
+								name
+							) }{ ' ' }
+							<ReactMarkdown
+								remarkPlugins={ [ remarkGfm ] }
+								allowedElements={ [] }
+								unwrapDisallowed
+							>
+								{ last.preview }
+							</ReactMarkdown>
 						</span>
 					) }
 					{ time && (

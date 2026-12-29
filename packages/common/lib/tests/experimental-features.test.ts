@@ -77,10 +77,10 @@ it( 'offers an internal feature only to Automatticians, or to turn it off', asyn
 	signIn( 'customer@example.com' );
 	await read();
 	await vi.waitFor( () => expect( teams ).toHaveBeenCalledTimes( 2 ) );
-	expect( await read() ).toEqual( { reprintPull: false, terminal: false } );
+	expect( await read() ).toEqual( { reprintPull: false } );
 
 	vi.mocked( readAuthToken ).mockResolvedValue( null );
-	expect( await read() ).toEqual( { reprintPull: false, terminal: false } );
+	expect( await read() ).toEqual( { reprintPull: false } );
 	await choose( 'multiplayer', true );
-	expect( await read() ).toEqual( { multiplayer: true, reprintPull: false, terminal: false } );
+	expect( await read() ).toEqual( { multiplayer: true, reprintPull: false } );
 } );

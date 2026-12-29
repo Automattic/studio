@@ -43,5 +43,6 @@ export const EXPERIMENTAL_FEATURES: Record< ExperimentalFeatureId, ExperimentalF
 			__( 'Open a terminal next to a site’s preview. Studio Code can run commands in it.' ),
 		owner: 'senadir',
 		envVar: 'STUDIO_TERMINAL',
+		internal: true,
 	},
 };

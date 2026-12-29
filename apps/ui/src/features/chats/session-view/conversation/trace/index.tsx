@@ -154,6 +154,7 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 	result,
 	waitingOnUser,
 	progressMessage,
+	writingLabel,
 	renderItems,
 	lastMessageKey,
 	itemsClassName,
@@ -164,6 +165,7 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 	revealMessage?: { entryId: string; request: number };
 	waitingOnUser: boolean;
 	progressMessage: string | null;
+	writingLabel?: string;
 	lastMessageKey?: string;
 	itemsClassName?: string;
 	renderItems?: (
@@ -233,6 +235,15 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 					duration
 			  )
 			: __( 'Waiting' )
+		: running && writingLabel
+		? showCount
+			? sprintf(
+					/* translators: 1: what is being written, e.g. "Writing the styles". 2: elapsed time, e.g. "12s" or "1m 5s". */
+					__( '%1$s · %2$s' ),
+					writingLabel,
+					duration
+			  )
+			: writingLabel
 		: running
 		? showCount
 			? sprintf(

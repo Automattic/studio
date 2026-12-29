@@ -4,7 +4,7 @@ import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attach
 import { getAgentEndFailure } from '@studio/agent/protocol/errors';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { getStudioToolProgress } from '@studio/agent/protocol/tool-progress';
-import { STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
+import { getStreamingFileCall, STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
 import { replaceEqualDeep, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 import { CONNECTING_ENTRY_ID } from '@/data/live-site-connection';
@@ -362,6 +362,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 							return;
 						}
 						reply.message = inner.message;
+						if ( getStreamingFileCall( inner.message ) ) reply.writingSince ??= Date.now();
 						// Updates arrive per token; one transcript update per frame is enough.
 						reply.frame ??= requestAnimationFrame( () => {
 							reply.frame = undefined;

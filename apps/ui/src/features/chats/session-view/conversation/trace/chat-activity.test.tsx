@@ -158,6 +158,22 @@ describe( 'empty activity', () => {
 		view.rerender( line( { status: 'success', items: [], endedAt: 6000 } ) );
 		expect( screen.queryByRole( 'button' ) ).not.toBeInTheDocument();
 	} );
+	it( 'says what is being written and keeps the elapsed time', async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime( 4000 );
+		render(
+			<TurnActivityLine
+				activity={ activity }
+				waitingOnUser={ false }
+				progressMessage={ null }
+				writingLabel="Writing the styles"
+			/>
+		);
+		expect( screen.getByText( 'Writing the styles' ) ).toHaveClass( 'studio-shimmer' );
+		await act( () => vi.advanceTimersByTime( 8000 ) );
+		expect( screen.getByText( 'Writing the styles · 11s' ) ).toBeVisible();
+	} );
+
 	it( 'shows live progress once without an empty disclosure and ignores empty progress', () => {
 		const element = ( progressMessage: string, status: TurnActivity[ 'status' ] = 'running' ) => (
 			<TurnActivityLine

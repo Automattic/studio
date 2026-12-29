@@ -2041,6 +2041,27 @@ it( 'sends a message that mentions a bot, and shows who answers', async () => {
 	await waitFor( () => expect( screen.queryByText( 'Working' ) ).not.toBeInTheDocument() );
 } );
 
+it( 'shows everyone in a conversation which bots are working and which come after', async () => {
+	const { connector } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+	const read = connector.getSiteConversation.getMockImplementation()!;
+	const report = ( activeAgents: string[], nextAgents: string[] ) =>
+		connector.getSiteConversation.mockImplementation( async ( ...args ) => ( {
+			...( await read( ...args ) ),
+			activeAgents,
+			nextAgents,
+		} ) );
+	report( [ 'franklin' ], [ 'ledger', 'scout' ] );
+	expect(
+		await screen.findByText( 'Franklin is working · ledger and scout are next' )
+	).toBeVisible();
+	report( [ 'ledger', 'scout' ], [] );
+	await pass( 5_000 );
+	expect( await screen.findByText( 'ledger and scout are working' ) ).toBeVisible();
+	report( [], [] );
+	await pass( 5_000 );
+	await waitFor( () => expect( screen.queryByText( /working/ ) ).not.toBeInTheDocument() );
+} );
+
 it( 'sends mentions normally and shows one temporary notice naming the bots that can’t answer', async () => {
 	saveComposerDraft( 'site-conversation:wpcom:123/u1-abc', {
 		text: 'Hi @[Franklin](bot:franklin) @[Baker Bot](bot:site-agent)',

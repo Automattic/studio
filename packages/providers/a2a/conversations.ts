@@ -5,6 +5,7 @@ import { createRpcRequest, type EndpointOptions } from './request';
 import type { SiteConversation, SiteConversationSummary } from '../types';
 
 const text = z.string().nullish().catch( undefined );
+const ids = z.array( z.string() ).optional().catch( undefined );
 const message = z.object( {
 	messageId: z.string(),
 	role: z.enum( [ 'user', 'agent' ] ),
@@ -19,6 +20,8 @@ const listResult = z.object( {
 			metadata: z
 				.object( {
 					title: text,
+					activeAgents: ids,
+					nextAgents: ids,
 					// The shared channel the conversation belongs to.
 					channel: z.object( { id: text, name: text } ).nullish().catch( undefined ),
 				} )
@@ -85,6 +88,8 @@ export async function getConversation(
 		id: contextId,
 		updatedAt: task.status.timestamp ?? undefined,
 		...( task.metadata?.channel?.id && { channelId: task.metadata.channel.id } ),
+		activeAgents: task.metadata?.activeAgents,
+		nextAgents: task.metadata?.nextAgents,
 		messages: ( task.history ?? [] )
 			.map( ( { messageId, role, parts, metadata } ) => ( {
 				id: messageId,

@@ -135,6 +135,8 @@ const sessionOutput = z.object( {
 	session: session.extend( {
 		is_main: z.boolean().optional(),
 		viewer: z.string().nullable().optional(),
+		active_agents: z.array( id ).optional(),
+		next_agents: z.array( id ).optional(),
 		parent_session_id: id.nullish(),
 		origin_item_id: id.nullish(),
 		owner_type: z.string(),
@@ -477,6 +479,8 @@ async function readConversation(
 		channelId: page.owner_key,
 		isMain: page.is_main,
 		viewer: page.viewer,
+		activeAgents: page.active_agents,
+		nextAgents: page.next_agents,
 		...( start && { earlier: start } ),
 		...( originMessage &&
 			page.parent_session_id && {

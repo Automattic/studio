@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { openDeeplink } from 'src/lib/deeplink';
 import { buildStudioActionLink } from 'src/lib/deeplink/studio-action-link';
 
+const MAX_ALERT_IDS = 500;
+
 const message = z.object( {
 	conversationId: z.string().min( 1 ),
 	messageId: z.string().min( 1 ),
@@ -101,7 +103,8 @@ export async function notifySiteMentions(
 					chat: item.channel?.name ? `#${ item.channel.name }` : item.conversationTitle,
 				} ) ),
 		];
-		if ( claimed.size ) alertIds[ key ] = [ ...claimed ];
+		// The cursors skip older messages, so only recent ids can still arrive on the other feed.
+		if ( claimed.size ) alertIds[ key ] = [ ...claimed ].slice( -MAX_ALERT_IDS );
 		return fresh;
 	} );
 	if ( ! fresh.length || ! Notification.isSupported() ) return;
@@ -112,7 +115,6 @@ export async function notifySiteMentions(
 		if ( active === conversationId || shown.has( conversationId ) ) continue;
 		shown.add( conversationId );
 		const name = author.displayName || author.agentSlug || __( 'Someone' );
-
 		const notification = new Notification( {
 			// translators: %1$s is the author and %2$s is the channel or chat name.
 			title: chat ? sprintf( __( '%1$s in %2$s' ), name, chat ) : name,

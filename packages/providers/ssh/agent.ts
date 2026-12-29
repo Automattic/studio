@@ -1,11 +1,13 @@
 import { __ } from '@wordpress/i18n';
 import {
 	createSiteAgentConnection,
+	isLoopbackHost,
 	resolveSiteAgentEndpoint,
 	type SiteAgentAccess,
 	type SiteAgentKeychain,
 } from '../site-agent';
 import { RemoteSiteError } from '../errors';
+import { agentForward } from './agent-forward';
 import { inSite, shellQuote, uploadWpCli, withSsh, wpJson, type SshConnection } from './shell';
 import type { SshSite } from './descriptor';
 import type { AiConnection, SiteAgentOptions } from '../types';
@@ -55,8 +57,14 @@ async function openSite(
 			'ssh_agent'
 		);
 	}
+	const cardUrl = new URL( card );
+	const forward =
+		isLoopbackHost( new URL( site.url ).hostname ) &&
+		isLoopbackHost( cardUrl.hostname ) &&
+		[ 'http:', 'https:' ].includes( cardUrl.protocol );
 	return {
 		card,
+		...( forward && { fetch: agentForward( id, connection( site ), cardUrl ) } ),
 		keyPrefix: 'ssh.agent',
 		siteId: id,
 		wpUser: site.wpUser?.trim() ?? '',

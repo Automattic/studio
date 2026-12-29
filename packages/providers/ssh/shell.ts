@@ -23,6 +23,7 @@ import { shellServer } from './shell-server';
 import type { SshTarget } from './address';
 import { connectKeeper, startKeeper, type Keeper } from './keeper';
 import { restrictWindowsFolder, windowsExecutable } from './private-folder';
+import type { Socket } from 'node:net';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 
 export { inSite, shellQuote, syncFolder, wpJson, type SshConnection } from './script';
@@ -53,14 +54,15 @@ interface ConnectOptions {
 // `remoteCommand` is what the server's login shell gets: `fromStdin` or `oneLine( … )`.
 function sshArgs(
 	{ destination, port, identity }: SshHost,
-	remoteCommand: string,
+	remoteCommand: string | undefined,
 	{
 		acceptNewHostKey = false,
 		compress = false,
 		control,
 		master = false,
 		persist = 300,
-	}: ConnectOptions & { compress?: boolean; persist?: number }
+		forward,
+	}: ConnectOptions & { compress?: boolean; persist?: number; forward?: string }
 ): string[] {
 	// Without a terminal or prompts, a key ssh can't use fails instead of waiting.
 	const options = [
@@ -98,9 +100,10 @@ function sshArgs(
 		...( compress ? [ '-C' ] : [] ),
 		...options.flatMap( ( option ) => [ '-o', option ] ),
 		...( port ? [ '-p', String( port ) ] : [] ),
+		...( forward ? [ '-W', forward ] : [] ),
 		'--',
 		destination,
-		remoteCommand,
+		...( remoteCommand ? [ remoteCommand ] : [] ),
 	];
 }
 
@@ -417,6 +420,15 @@ async function keptConnectionsFolder(): Promise< string | undefined > {
 	return own ? folder : undefined;
 }
 
+function keptConnectionPath( target: SshHost, folder: string ): string {
+	// Short: a socket's path can't be much longer than 100 bytes.
+	const hash = createHash( 'sha256' )
+		.update( JSON.stringify( [ target.destination, target.port ?? null ] ) )
+		.digest( 'hex' )
+		.slice( 0, 12 );
+	return path.join( folder, `${ keptConnectionOwner() }-${ hash }` );
+}
+
 // How long a process waits for another to sign in to the same server, and after which a lock
 // left by a process that died no longer counts.
 const KEPT_LOCK_MS = 60_000;
@@ -440,12 +452,7 @@ async function openKept< T >(
 	if ( ! folder ) {
 		return undefined;
 	}
-	// Short: a socket's path can't be much longer than 100 bytes.
-	const hash = createHash( 'sha256' )
-		.update( JSON.stringify( [ target.destination, target.port ?? null ] ) )
-		.digest( 'hex' )
-		.slice( 0, 12 );
-	const base = path.join( folder, `${ keptConnectionOwner() }-${ hash }` );
+	const base = keptConnectionPath( target, folder );
 	const lock = `${ base }.lock`;
 	const announce = () => {
 		onConnecting?.();
@@ -638,6 +645,32 @@ export async function withSsh< T >(
 	} finally {
 		await ssh.close();
 	}
+}
+
+// A keeper can run shell commands, not forward sockets. Without a master, ssh signs in separately.
+export async function forwardSsh(
+	target: SshHost,
+	address: string,
+	socket: Socket
+): Promise< void > {
+	const folder = process.platform === 'win32' ? undefined : await keptConnectionsFolder();
+	const base = folder && keptConnectionPath( target, folder );
+	const control = base && existsSync( base ) ? base : 'none';
+	if ( socket.destroyed ) return;
+	const child = spawn(
+		sshExecutable(),
+		sshArgs( target, undefined, { control, forward: address } ),
+		{
+			stdio: [ 'pipe', 'pipe', 'ignore' ],
+			windowsHide: true,
+		}
+	);
+	child.stdin.on( 'error', () => undefined );
+	child.on( 'error', () => socket.destroy() );
+	child.on( 'close', () => socket.end() );
+	socket.once( 'close', () => child.kill() );
+	socket.pipe( child.stdin );
+	child.stdout.pipe( socket );
 }
 
 // Studio's own WP-CLI, which each Studio process names in STUDIO_WP_CLI_PHAR, named by its hash.

@@ -11,6 +11,7 @@ import { setSshAgentHost } from '../../services';
 import { sshSites } from '../sites';
 import { useFakeServer } from './fake-ssh';
 import type { SshSite } from '../descriptor';
+import type { AiConnection } from '../../types';
 
 const FAKE_WP = `#!/bin/sh
 case "$*" in *--skip-plugins*|*--skip-themes*) exit 1 ;; esac
@@ -48,6 +49,7 @@ case "$*" in
 esac
 `;
 
+// The SSH stand-in is a POSIX executable script, which Windows cannot spawn as ssh.exe.
 describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () => {
 	const server = useFakeServer( FAKE_WP );
 	const site = () => {
@@ -117,9 +119,11 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 			remote: SshSite;
 			saved: Map< string, string >;
 			run: () => Promise< AssistantMessage >;
+			stream: ( signal?: AbortSignal ) => ReturnType< NonNullable< AiConnection[ 'stream' ] > >;
 		} ) => Promise< void >,
 		turn: RequestListener,
-		protocolVersion = '1.0'
+		protocolVersion = '1.0',
+		loopback = '127.0.0.1'
 	) {
 		const folder = site();
 		const http = createServer( ( req, res ) => {
@@ -142,13 +146,16 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 			}
 			turn( req, res );
 		} );
-		http.listen( 0, '127.0.0.1' );
+		http.listen( 0, loopback );
 		await once( http, 'listening' );
 		try {
 			const address = http.address();
 			if ( ! address || typeof address === 'string' ) throw new Error( 'Expected TCP address' );
 			vi.stubEnv( 'FAKE_AGENTS', '1' );
-			vi.stubEnv( 'FAKE_AGENT_ORIGIN', `http://127.0.0.1:${ address.port }` );
+			vi.stubEnv(
+				'FAKE_AGENT_ORIGIN',
+				`http://${ loopback === '::1' ? 'localhost' : loopback }:${ address.port }`
+			);
 			const remote = await sshSites.resolve!( undefined, {
 				input: {
 					host: 'deploy@acme.test',
@@ -168,7 +175,7 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 					},
 				} ),
 			} );
-			const run = () => {
+			const stream = ( signal?: AbortSignal ) => {
 				const ai = sshSites.agent!( undefined, id, {
 					agentId: 'editor',
 					sessionId: 'chat',
@@ -176,10 +183,11 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 				} );
 				return ai.stream!(
 					ai.model,
-					normalizeContext( { messages: [ { role: 'user', content: 'Hi', timestamp: 0 } ] } )
-				).result();
+					normalizeContext( { messages: [ { role: 'user', content: 'Hi', timestamp: 0 } ] } ),
+					{ signal }
+				);
 			};
-			await check( { folder, id, remote, saved, run } );
+			await check( { folder, id, remote, saved, stream, run: () => stream().result() } );
 		} finally {
 			const closed = once( http, 'close' );
 			http.close();
@@ -208,6 +216,102 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 			.writeHead( 200, { 'Content-Type': 'text/event-stream' } )
 			.end( `data: ${ JSON.stringify( frame ) }\n\n` );
 	};
+
+	it( 'streams a reply from an SSH site that only listens on remote localhost, and reaches a public site directly', async () => {
+		let finishReply: ( () => void ) | undefined;
+		let message: unknown;
+		let replyClosed: Promise< unknown > | undefined;
+		const publicOrigin = 'https://acme.test';
+		const direct = vi.fn( async ( url: string | URL ) => {
+			if ( String( url ).endsWith( 'card.json' ) ) {
+				return Response.json( {
+					name: 'Editor',
+					capabilities: { streaming: true },
+					defaultInputModes: [ 'text/plain' ],
+					supportedInterfaces: [
+						{
+							url: `${ publicOrigin }/agent`,
+							protocolBinding: 'JSONRPC',
+							protocolVersion: '1.0',
+						},
+					],
+				} );
+			}
+			return Response.json( { result: { message: { parts: [ { text: 'Public reply' } ] } } } );
+		} );
+		await withAgent(
+			'editor',
+			async ( { remote, stream, run } ) => {
+				vi.stubGlobal( 'fetch', direct );
+				try {
+					const turn = stream();
+					for await ( const event of turn ) {
+						if ( event.type === 'text_delta' && event.delta === 'Hel' ) finishReply?.();
+					}
+					expect( await turn.result() ).toMatchObject( hello );
+					expect( message ).toMatchObject( {
+						method: 'SendStreamingMessage',
+						params: { message: { parts: [ { text: 'Hi' } ] } },
+					} );
+					expect( direct ).not.toHaveBeenCalled();
+					const abort = new AbortController();
+					const interrupted = stream( abort.signal );
+					for await ( const event of interrupted ) {
+						if ( event.type === 'text_delta' ) abort.abort();
+					}
+					expect( await interrupted.result() ).toMatchObject( { stopReason: 'aborted' } );
+					await replyClosed;
+
+					vi.stubEnv( 'FAKE_SSH_FAIL', 'Permission denied (publickey).' );
+					await expect( run() ).resolves.toMatchObject( {
+						stopReason: 'error',
+						errorMessage: expect.stringContaining( 'Could not reach the site’s agent over SSH' ),
+					} );
+
+					remote.url = publicOrigin;
+					remote.agentCards = { editor: `${ publicOrigin }/card.json` };
+					await expect( run() ).resolves.toMatchObject( {
+						content: [ { type: 'text', text: 'Public reply' } ],
+					} );
+					expect( direct.mock.calls.map( ( [ url ] ) => String( url ) ) ).toEqual( [
+						`${ publicOrigin }/card.json`,
+						`${ publicOrigin }/agent`,
+					] );
+				} finally {
+					vi.unstubAllGlobals();
+				}
+			},
+			async ( req, res ) => {
+				const request = JSON.parse( await text( req ) );
+				if ( request.method === 'CancelTask' ) {
+					res.writeHead( 204 ).end();
+					return;
+				}
+				replyClosed = once( res, 'close' );
+				message = request;
+				const frame = ( status: object ) =>
+					`data: ${ JSON.stringify( {
+						result: { statusUpdate: { taskId: 'task', status } },
+					} ) }\n\n`;
+				res.writeHead( 200, { 'Content-Type': 'text/event-stream' } );
+				finishReply = () =>
+					res.end(
+						frame( {
+							state: 'TASK_STATE_COMPLETED',
+							message: { messageId: 'reply', parts: [ { text: 'Hello' } ] },
+						} )
+					);
+				res.write(
+					frame( {
+						state: 'TASK_STATE_WORKING',
+						message: { messageId: 'reply', parts: [ { text: 'Hel' } ] },
+					} )
+				);
+			},
+			'1.0',
+			'::1'
+		);
+	} );
 
 	it( 'reads the conversations the agent keeps on the site', async () => {
 		const requests: { headers: IncomingHttpHeaders; body: string }[] = [];

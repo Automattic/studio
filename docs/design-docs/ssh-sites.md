@@ -168,6 +168,8 @@ On the first chat turn, WordPress Studio asks Agents API to create an agent-scop
 
 The A2A client uses the chat session ID as its context ID and retries with a fresh password at most once per turn, only on HTTP 401. It surfaces HTTP 403 without creating another password. Chat requires a system keychain, WordPress application passwords enabled, and an HTTPS endpoint on the Agent Card's origin (HTTP is allowed on loopback).
 
+For SSH sites on `localhost`, `127.0.0.1`, or `[::1]`, WordPress Studio reads the Agent Card, sends messages and streams replies, and loads chats through SSH. The site can stay closed to the network. The tunnel uses a free local port and does not change the site's address or how it opens in a browser. Sites with public addresses are reached directly.
+
 A running local site offers its agents the same way, through the same code (`packages/providers/site-agent.ts`). See [Local site agents](./providers.md#local-site-agents).
 
 ## Security

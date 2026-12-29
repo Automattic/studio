@@ -19,6 +19,22 @@ if [ "$1" = -O ]; then
 fi
 printf '%s\\n' "$@" > "$FAKE_SSH_ARGS"
 if [ -n "$FAKE_SSH_FAIL" ]; then echo "$FAKE_SSH_FAIL" >&2; exit 255; fi
+previous=
+for arg; do
+	[ "$arg" != -- ] || break
+	if [ "$previous" = -W ]; then
+		exec "$FAKE_SSH_NODE" -e '
+			const [ , host, port ] = /^(.*):(\\d+)$/.exec(process.argv[1]);
+			// The remote localhost only has an IPv6 listener in the forwarding test.
+			const remote = require("node:net").connect(Number(port), host === "localhost" ? "::1" : host.replace(/^\\[|\\]$/g, ""));
+			remote.on("error", () => process.exit(255));
+			remote.on("close", () => process.stdin.destroy());
+			process.stdin.pipe(remote);
+			remote.pipe(process.stdout);
+		' "$arg"
+	fi
+	previous="$arg"
+done
 # Like 20i's gateway, which runs one session per connection: a shared connection's second one fails.
 case "$FAKE_SSH_ONE_SESSION $*" in 1*' ControlMaster=no '*)
 	echo 'SSH onward connection unavailable; session closed.' >&2; exit 255 ;;
@@ -95,6 +111,7 @@ export function useFakeServer( wp: string, profile = GATEWAY ): { dir: string } 
 		vi.spyOn( os, 'homedir' ).mockReturnValue( server.dir );
 		vi.stubEnv( 'FAKE_SSH_ARGS', path.join( server.dir, 'args' ) );
 		vi.stubEnv( 'FAKE_SSH_SHELL', profile.shell );
+		vi.stubEnv( 'FAKE_SSH_NODE', process.execPath );
 		vi.stubEnv( 'FAKE_SSH_GATEWAY', profile.gateway ? '1' : '' );
 		writeFileSync( path.join( server.dir, 'studio-wp-cli.phar' ), 'phar' );
 		vi.stubEnv( 'STUDIO_WP_CLI_PHAR', path.join( server.dir, 'studio-wp-cli.phar' ) );

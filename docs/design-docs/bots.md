@@ -323,7 +323,7 @@ After the dispatch it's an ordinary conversation. People can read it, reply and 
 **Rules**
 
 - **Named author.** The message shows the automation as its author, never a person who didn't write it.
-- **Permissions.** An automation has an owner. Its turns get the narrower of the bot's permissions and the owner's. If the owner leaves the site, the automation pauses until someone takes it over _(planned)_.
+- **Permissions.** An automation has an owner. Its turns get the narrower of the bot's permissions and the owner's. If the owner leaves the site, the automation pauses at its next run, and whoever resumes it becomes its owner _(in review)_.
 - **Addressed.** A dispatch always names its bot, so the bot answers even under `mention`.
 - **Visible.** Every automation is listed in **Settings → Bots → Automations**, with its bot, trigger, channel and last run. People can pause, resume or delete it there. The list covers this computer and the live sites that are connected.
 - **Limited.** An automation that keeps failing pauses, and the conversation says why. On a live site, each run counts toward the site's usage _(planned)_.

@@ -27,7 +27,7 @@ import { useRef, useState, type FormEvent, type ReactNode, type RefObject } from
 import { errorMessage, toast } from '@/data/app-messages';
 import { memberKey } from '@/data/queries/use-site-members';
 import { ConfirmDialog } from '@/features/dialogs';
-import { MemberName } from './member-name';
+import { MemberName } from '../member-name';
 import { AddMembers, type ManageMembers } from './add-members';
 import { BotAnswers, effectiveAnswers, isRuleDraft } from './bot-answers';
 import styles from './style.module.css';

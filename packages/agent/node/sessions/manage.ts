@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
+import { getFinishedThreadMessage } from '@studio/agent/protocol/sessions/thread';
 import { parseRemoteSite } from '@studio/providers';
 import {
 	getOrganizationChannels,
@@ -335,6 +338,61 @@ export async function setSessionSiteAgentModel(
 	await appendStudioEntry( rootDirectory, summary.id, 'studio.site_agent', {
 		...siteAgent,
 		model,
+	} );
+}
+
+export async function sendThreadReply< T >(
+	root: string,
+	sourceId: string,
+	entryId: string,
+	send: ( sessionId: string ) => Promise< T >
+): Promise< T > {
+	if ( ! isMultiplayerEnabled() ) throw new Error( __( 'Multiplayer mode is off.' ) );
+	const source = await loadHydratedAiSession( root, sourceId );
+	const { channelId, ownerSiteId, ownerSitePath, ownerSiteName } = source.summary;
+	if ( ! source.summary.isChannelMain || ( ! channelId && ( ! ownerSiteId || ! ownerSitePath ) ) ) {
+		throw new Error( __( 'Threads must start in a local channel’s main chat.' ) );
+	}
+	if (
+		channelId &&
+		! ( await getOrganizationChannels() ).some( ( row ) => row.id === channelId )
+	) {
+		throw new Error( __( 'That channel is no longer available.' ) );
+	}
+	const message = getFinishedThreadMessage( source.entries, entryId );
+	if ( ! message ) throw new Error( __( 'That message is not finished or no longer exists.' ) );
+	const key = createHash( 'sha256' )
+		.update( JSON.stringify( [ source.summary.id, message.entryId ] ) )
+		.digest( 'hex' );
+	return withOrganizationLock( `thread-${ key }.lock`, async () => {
+		const origin = { ...message, sessionId: source.summary.id };
+		const existing = ( await listHydratedAiSessions( root ) ).find(
+			( row ) =>
+				row.threadOrigin?.sessionId === origin.sessionId &&
+				row.threadOrigin.entryId === origin.entryId
+		);
+		if ( existing ) {
+			const result = await send( existing.id );
+			if ( existing.archived ) await updateSessionMetadata( existing.id, { archived: false } );
+			return result;
+		}
+		const site =
+			! channelId && ownerSiteId && ownerSitePath
+				? { id: ownerSiteId, path: ownerSitePath, name: ownerSiteName ?? ownerSiteId }
+				: undefined;
+		const created = await createAiSession( root, { channelId, site, threadOrigin: origin } );
+		try {
+			if ( site )
+				await setAiSessionSitePlacement( created.id, {
+					siteId: site.id,
+					siteName: site.name,
+					sitePath: site.path,
+				} );
+			return await send( created.id );
+		} catch ( error ) {
+			await deleteHydratedAiSession( root, created.id );
+			throw error;
+		}
 	} );
 }
 

@@ -1,3 +1,4 @@
+import { ThreadOrigin } from '../threads/thread-origin';
 import { getMentions, mentionPattern } from '@studio/agent/protocol/bot-mention';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { Button, ToolbarButton, VisuallyHidden } from '@studio/ds';
@@ -74,11 +75,12 @@ import {
 import { ApprovalCard } from './approval-card';
 import { ChannelActions } from './channel-actions';
 import { ChannelThreads } from './channel-threads';
-import { MemberName } from './member-name';
+import { MemberName } from '../member-name';
 import { ThreadActions } from './thread-actions';
-import { replyCountLabel, ThreadDetails } from './thread-details';
+import { replyCountLabel, ThreadDetails } from '../threads/thread-details';
 import { MembersButton, MembersDialog } from './members';
 import styles from './style.module.css';
+import threadStyles from '../threads/style.module.css';
 import type { SiteConversation, SiteDetails } from '@/data/core';
 
 function SiteMembersDialog( {
@@ -158,7 +160,7 @@ function ThreadLink( {
 } ) {
 	return (
 		<Link
-			className={ styles.threadLink }
+			className={ threadStyles.threadLink }
 			data-leading={ leading || undefined }
 			data-joined-above
 			to="/sites/$siteId/conversations/$conversationId"
@@ -781,36 +783,19 @@ export function SiteConversationView( {
 					<div className={ conversationStyles.root }>
 						{ origin && (
 							<>
-								<div className={ styles.threadOrigin }>
-									<span className={ styles.name }>
-										<MemberName
-											member={ {
-												type: origin.message.role === 'user' ? 'person' : 'bot',
-												name: messageName( origin.message ),
-												avatar: findAuthor(
-													origin.message.role === 'user' ? 'person' : 'bot',
-													origin.message.role === 'user'
-														? origin.message.authorId
-														: origin.message.agent
-												)?.avatar,
-											} }
-										/>
-									</span>
-									{ origin.message.role === 'user' ? (
-										<UserTurn
-											showActions
-											authorName={ messageName( origin.message ) }
-											peer
-											text={ origin.message.text }
-										/>
-									) : (
-										<AssistantText
-											authorName={ messageName( origin.message ) }
-											text={ origin.message.text }
-											messageText={ origin.message.text }
-											copyText={ origin.message.text }
-										/>
-									) }
+								<ThreadOrigin
+									text={ origin.message.text }
+									author={ {
+										type: origin.message.role === 'user' ? 'person' : 'bot',
+										name: messageName( origin.message ),
+										avatar: findAuthor(
+											origin.message.role === 'user' ? 'person' : 'bot',
+											origin.message.role === 'user'
+												? origin.message.authorId
+												: origin.message.agent
+										)?.avatar,
+									} }
+								>
 									{ channel && (
 										<Link
 											to="/sites/$siteId/conversations/$conversationId"
@@ -824,8 +809,8 @@ export function SiteConversationView( {
 											) }
 										</Link>
 									) }
-								</div>
-								<div className={ styles.replyDivider }>
+								</ThreadOrigin>
+								<div className={ threadStyles.replyDivider }>
 									{ replyCountLabel( origin.replyCount ) }
 								</div>
 							</>
@@ -858,7 +843,7 @@ export function SiteConversationView( {
 									data-speaker={ first.role }
 								>
 									{ peer || bot ? (
-										<span className={ clsx( styles.name, styles.speakerName ) }>
+										<span className={ clsx( styles.name, threadStyles.speakerName ) }>
 											<MemberName
 												member={ {
 													type: peer ? 'person' : 'bot',

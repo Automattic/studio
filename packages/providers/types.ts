@@ -1168,3 +1168,25 @@ export interface SiteApproval {
 }
 
 export type SiteApprovalAction = 'approvals' | 'resolveApproval';
+
+// What a bot does by itself on a site.
+export interface SiteAutomation {
+	id: string;
+	name: string;
+	// The site's bot it messages and the conversation it answers in. Without them it messages one elsewhere.
+	bot?: string;
+	conversation?: string;
+	// A cron expression on the site's clock, or one of the site's named schedules, such as `daily`.
+	// `webhook` waits for another service, and `manual` for a person.
+	schedule: string;
+	// The web address it reads first.
+	reads?: string;
+	paused: boolean;
+	// In seconds.
+	next: number | null;
+	last: number | null;
+	// Whether the last run failed.
+	failed: boolean;
+}
+
+export type SiteAutomationAction = 'automations' | 'changeAutomation';

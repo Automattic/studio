@@ -54,7 +54,7 @@ import { useModelAccess } from '@/features/composer';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { AgentAvatar } from '@/lib/agent-avatar';
-import { AutomationsGroup } from './automations-group';
+import { AutomationsGroup, SiteAutomationsGroup } from './automations-group';
 import { BotAvatar } from './bot-avatar';
 import { BotAccessDialog } from './bot-access-dialog';
 import { useBotSkillsField } from './bot-skills-field';
@@ -976,6 +976,7 @@ export function BotsPanel() {
 					) ) }
 				</SettingsGroup>
 			) }
+			<SiteAutomationsGroup sites={ liveSites ?? [] } />
 			{ dialog?.bot && dialog.action === 'delete' ? (
 				<DeleteBotDialog bot={ dialog.bot } onClose={ close } />
 			) : dialog?.bot && dialog.action === 'move' ? (

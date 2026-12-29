@@ -9,6 +9,7 @@ import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fa
 import { renderWithProviders } from '@/test/render';
 import { BotsPanel } from './bots-panel';
 import type { Automation, AutomationChange, OrganizationBot, SyncSite } from '@/data/core';
+import type { SiteAutomation } from '@studio/providers';
 
 const type = ( label: string, value: string ) =>
 	fireEvent.change( screen.getByLabelText( label ), { target: { value } } );
@@ -334,6 +335,7 @@ it( 'lists the bots that live on each live site', async () => {
 							{ ...LIVE_SITE, agents: [ { id: 'site-agent', name: 'Franklin Jr.' } ] },
 					  ] as SyncSite[] )
 					: [],
+			runSitesAction: async () => [],
 			listConversationAgents: async () => [
 				{ id: 'franklin', name: 'Franklin Jr.' },
 				{ id: 'ledger', name: 'Ledger' },
@@ -423,7 +425,6 @@ it( 'reads live-bot access on open and refreshes it after adding and removing pe
 		{ connector }
 	);
 	await screen.findByRole( 'button', { name: 'Actions for Ledger' } );
-	expect( runSitesAction.mock.calls ).toHaveLength( 1 );
 	expect( memberReads() ).toHaveLength( 1 );
 	const dialog = await showBotAccess();
 	expect( dialog.getByText( 'Site admins can always chat with this bot.' ) ).toBeVisible();
@@ -547,6 +548,88 @@ it( 'lists automations, and pauses and deletes one', async () => {
 	};
 	await choose( 'Open chat' );
 	expect( history.location.pathname ).toBe( '/sessions/chat-1' );
+	await choose( 'Delete' );
+	fireEvent.click(
+		within( screen.getByRole( 'alertdialog' ) ).getByRole( 'button', { name: 'Delete' } )
+	);
+	await waitFor( () => expect( toggle ).not.toBeInTheDocument() );
+} );
+
+it( 'lists a live site’s automations, and pauses and deletes one', async () => {
+	let automations: SiteAutomation[] = [
+		{
+			id: '7',
+			name: 'Overdue invoices',
+			bot: 'ledger',
+			conversation: 'chat-1',
+			schedule: '0 9 * * 1,5',
+			reads: 'https://example.com/feed',
+			paused: false,
+			next: Date.UTC( 2027, 0, 4, 12 ) / 1000,
+			last: 1,
+			failed: true,
+		},
+	];
+	const change = vi.fn().mockRejectedValueOnce( new RemoteSiteError( 'Your account can’t.' ) );
+	const connector = createFakeConnector(
+		{ user: TEST_USER, preferences: { multiplayer: true } },
+		{
+			listAccountSites: async ( provider ) =>
+				provider === 'wpcom'
+					? ( [
+							{ ...LIVE_SITE, agents: [ { id: 'ledger', name: 'Ledger' } ] },
+							{
+								...LIVE_SITE,
+								id: 124,
+								name: 'Down',
+								url: 'https://down.example.com',
+								agents: [ { id: 'mia', name: 'Mia' } ],
+							},
+					  ] as SyncSite[] )
+					: [],
+			listConversationAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
+			runSitesAction: async ( _provider, action, input ) => {
+				if ( input?.site === '124' ) throw new Error( 'Unreachable' );
+				if ( action === 'automations' ) return automations;
+				await change( action, input );
+				automations =
+					input?.change === 'delete'
+						? []
+						: automations.map( ( item ) => ( { ...item, paused: input?.change === 'pause' } ) );
+				return { success: true };
+			},
+		}
+	);
+	const { history } = renderWithProviders( <BotsPanel />, { connector } );
+	const group = within(
+		await screen.findByRole( 'group', { name: 'Automations on your live sites' } )
+	);
+	const toggle = await group.findByRole( 'switch', { name: 'Run Overdue invoices' } );
+	expect( await group.findByText( 'Ledger · Every Monday and Friday' ) ).toBeVisible();
+	expect( group.getByText( 'Reads what’s new at https://example.com/feed' ) ).toBeVisible();
+	expect( group.getByText( /^Next run: Mon, Jan 4/ ) ).toBeVisible();
+	expect( group.getByText( /^Last run failed: / ) ).toBeVisible();
+	expect( await group.findByText( 'Couldn’t load this site’s automations' ) ).toBeVisible();
+
+	await userEvent.click( toggle );
+	expect( await group.findByText( 'Your account can’t.' ) ).toBeVisible();
+	expect( toggle ).toBeChecked();
+	await userEvent.click( toggle );
+	await waitFor( () => expect( toggle ).not.toBeChecked() );
+	expect( change ).toHaveBeenLastCalledWith( 'changeAutomation', {
+		site: '123',
+		automation: '7',
+		change: 'pause',
+	} );
+
+	const choose = async ( name: string ) => {
+		const actions = group.getByRole( 'button', { name: 'Actions for Overdue invoices' } );
+		await waitFor( () => expect( actions ).toBeEnabled() );
+		await userEvent.click( actions );
+		await userEvent.click( await screen.findByRole( 'menuitem', { name } ) );
+	};
+	await choose( 'Open chat' );
+	expect( history.location.pathname ).toBe( '/sites/wpcom%3A123/conversations/chat-1' );
 	await choose( 'Delete' );
 	fireEvent.click(
 		within( screen.getByRole( 'alertdialog' ) ).getByRole( 'button', { name: 'Delete' } )

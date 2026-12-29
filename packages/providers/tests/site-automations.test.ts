@@ -1,0 +1,97 @@
+// @vitest-environment node
+import { expect, it, vi } from 'vitest';
+import { runSiteAutomationAction } from '../site-automations';
+
+// As Data Machine returns one.
+const flow = ( id: number, steps: object[], values: object = {} ) => ( {
+	flow_id: id,
+	flow_name: `Flow ${ id }`,
+	flow_config: Object.fromEntries( steps.map( ( step, index ) => [ `step_${ index }`, step ] ) ),
+	scheduling_config: { interval: 'daily' },
+	enabled: true,
+	last_run: null,
+	last_run_status: null,
+	next_run: null,
+	...values,
+} );
+const message = ( settings: object ) => ( {
+	step_type: 'message',
+	flow_step_settings: { message: 'Go', ...settings },
+} );
+
+it( 'lists what messages a bot', async () => {
+	const runAbility = vi.fn( async () => ( {
+		flows: [
+			flow(
+				1,
+				[
+					{
+						step_type: 'fetch',
+						settings_display: [
+							{ label: 'Items', display_value: 20 },
+							{ label: 'Feed URL', display_value: 'https://example.com/feed' },
+						],
+					},
+					message( { agent: 'ledger', session_id: 'c1' } ),
+				],
+				{
+					scheduling_config: { interval: 'cron', cron_expression: '0 9 * * 1' },
+					enabled: false,
+					last_run: '2026-12-28 14:00:04',
+					last_run_status: 'failed - no answer',
+				}
+			),
+			flow( 2, [ message( { agent: '', session_id: '', connector: 'roadie' } ) ], {
+				scheduling_config: { interval: 'manual', webhook_enabled: true },
+				next_run: '2027-01-01 00:48:45',
+			} ),
+			flow( 3, [ { step_type: 'ai' } ] ),
+			{ ...flow( 4, [] ), flow_config: [] },
+		],
+	} ) );
+	expect( await runSiteAutomationAction( 'automations', {}, runAbility ) ).toEqual( [
+		{
+			id: '1',
+			name: 'Flow 1',
+			bot: 'ledger',
+			conversation: 'c1',
+			schedule: '0 9 * * 1',
+			reads: 'https://example.com/feed',
+			paused: true,
+			next: null,
+			last: Date.UTC( 2026, 11, 28, 14, 0, 4 ) / 1000,
+			failed: true,
+		},
+		{
+			id: '2',
+			name: 'Flow 2',
+			schedule: 'webhook',
+			paused: false,
+			next: Date.UTC( 2027, 0, 1, 0, 48, 45 ) / 1000,
+			last: null,
+			failed: false,
+		},
+	] );
+} );
+
+it( 'lists none where the site refuses, and fails where it doesn’t answer', async () => {
+	const list = ( output: unknown ) =>
+		runSiteAutomationAction( 'automations', {}, async () => output );
+	expect( await list( { error: 'ability_invalid_permissions' } ) ).toEqual( [] );
+	expect( await list( { error: 'rest_ability_not_found' } ) ).toEqual( [] );
+	await expect( list( { error: 'wordpress_user' } ) ).rejects.toThrow( 'didn’t complete' );
+	await expect( list( null ) ).rejects.toThrow( 'didn’t complete' );
+} );
+
+it( 'changes one, and says why the site didn’t', async () => {
+	const runAbility = vi
+		.fn()
+		.mockResolvedValueOnce( { success: true } )
+		.mockResolvedValueOnce( { error: 'flows_not_found' } );
+	const input = { automation: '7', change: 'pause' };
+	await runSiteAutomationAction( 'changeAutomation', input, runAbility );
+	expect( runAbility ).toHaveBeenCalledWith( 'datamachine/pause-flow', { flow_id: 7 } );
+	await expect( runSiteAutomationAction( 'changeAutomation', input, runAbility ) ).rejects.toThrow(
+		'no longer on the site'
+	);
+} );

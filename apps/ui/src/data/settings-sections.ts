@@ -612,9 +612,9 @@ function getStudioSections(
 				{
 					...setting(
 						'section',
-						__( 'Use WordPress Studio with your agents' ),
+						__( 'Use WordPress Studio from your AI apps' ),
 						__(
-							'Use your preferred AI agent to create sites, make changes, and check your work. Install the WordPress Studio plugin to give it access to your local sites.'
+							'Use your preferred AI app to create sites, make changes, and check your work. Install the WordPress Studio plugin to give it access to your local sites.'
 						),
 						'external-ai-apps'
 					),

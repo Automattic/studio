@@ -101,6 +101,8 @@ export interface SiteBot {
 	name: string;
 	// Present for bots from the organization's home, including ones with no skills.
 	skills?: BotSkills;
+	// The skills for all sites Studio's own agent has. All of them without it.
+	globalSkills?: string[];
 	saveSkill?( skill: BotSkill ): Promise< void >;
 	// Who it is and what it knows, in the order WordPress gives them. Those in the `agent` layer
 	// are its own; the others it shares with the organization's other bots.

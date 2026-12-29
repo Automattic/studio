@@ -1388,6 +1388,7 @@ export async function runCommand( options: {
 		}
 		if ( bot && runs?.id === STUDIO_BOT.id ) {
 			bot.files.unshift( STUDIO_AGENT_FILE );
+			bot.globalSkills = runs.sharedSkills;
 		}
 		if ( bot && runs?.files.some( ( { filename } ) => filename === 'MEMORY.md' ) ) {
 			bot.knowledge = getHomeKnowledge( runs );

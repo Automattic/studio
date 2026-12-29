@@ -302,8 +302,11 @@ function studio_list_bots() {
 	if ( str_starts_with( studio_read_instructions( $studio['agent_id'], 'Identity' ), 'You are **' . $studio['agent_name'] . '**, an AI assistant managing' ) ) {
 		studio_write_instructions( $studio['agent_id'], 'Identity', 'WordPress Studio gives you your instructions. What this file says adds to them.' );
 	}
+	$config = studio_read_config( $studio['agent_id'] );
+	$skills = $config['datamachine_subagent']['skill_policy']['allowed'] ?? null;
 	$listed[] = array( 'id' => 'studio', 'name' => 'WordPress Studio', 'files' => studio_list_files( $studio['agent_id'] )['files'] ?? array() )
-		+ studio_read_bot_model( studio_read_config( $studio['agent_id'] ) )
+		+ studio_read_bot_model( $config )
+		+ ( is_array( $skills ) ? array( 'sharedSkills' => $skills ) : array() )
 		+ studio_read_answers( $policies['agent:studio'] );
 	return $listed;
 }

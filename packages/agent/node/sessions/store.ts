@@ -9,7 +9,6 @@ import { migrateLegacyFileInPlace } from '@studio/agent/node/sessions/migration'
 import { getAiSessionsDirectoryForDate } from '@studio/agent/node/sessions/paths';
 import { readNonEmptyLines } from '@studio/agent/node/sessions/read-lines';
 import { readAiSessionSummaryFromEntries } from '@studio/agent/node/sessions/summary';
-import { __ } from '@wordpress/i18n';
 import { readCachedSessionSummary } from './summary-cache';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import type {
@@ -397,9 +396,6 @@ export async function deleteAiSession(
 	sessionIdOrPrefix: string
 ): Promise< AiSessionSummary > {
 	const sessionToDelete = await resolveSessionByIdOrPrefix( rootDirectory, sessionIdOrPrefix );
-	if ( sessionToDelete.isChannelMain ) {
-		throw new Error( __( 'Change the channel instead of its main chat.' ) );
-	}
 	await fs.rm( sessionToDelete.filePath, { force: false } );
 
 	// Sweep sidecars sharing the JSONL's stem: legacy files like

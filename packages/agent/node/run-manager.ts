@@ -1,8 +1,6 @@
 import { sendThreadReply } from './sessions/manage';
 import { loadAiSession } from './sessions/store';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
-import { lockFileAsync, unlockFileAsync } from '@studio/common/lib/lockfile';
-import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
 import { collectQuestionAnswers } from '@studio/agent/protocol/agent-events';
 import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { fork, type ChildProcess } from 'node:child_process';
@@ -449,22 +447,11 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		answerAgentRun,
 		startThreadReply: ( root, entryId, options, onStart ) =>
 			sendThreadReply( root, options.sessionId, entryId, async ( sessionId ) => {
-				// The first send is acknowledged before the bot finishes. A second host
-				// must still wait before opening the same transcript for writing.
-				const lock = path.join( getOrganizationDirectory(), `thread-run-${ sessionId }.lock` );
-				await lockFileAsync( lock, { wait: 5 * 60_000 } );
-				const turnId = crypto.randomUUID();
-				let run: AgentRun;
-				try {
-					await runsBySessionId.get( sessionId )?.closed;
-					const { runId } = startAgentRun( { ...options, sessionId, turnId } );
-					run = runsById.get( runId )!;
-				} catch ( error ) {
-					await unlockFileAsync( lock );
-					throw error;
-				}
-				void run.closed.then( () => unlockFileAsync( lock ) ).catch( captureException );
-				const { runId } = run;
+				// A reply sent right after the first one waits for the bot to finish.
+				await runsBySessionId.get( sessionId )?.closed;
+				const turnId = options.turnId ?? crypto.randomUUID();
+				const { runId } = startAgentRun( { ...options, sessionId, turnId } );
+				const run = runsById.get( runId )!;
 				const saved = new Promise< boolean >( ( resolve ) => {
 					const onMessage = ( event: JsonEvent ) => {
 						if ( event?.type === 'prompt.saved' && event.inputId === turnId ) {

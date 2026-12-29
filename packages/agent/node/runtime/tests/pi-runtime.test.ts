@@ -557,22 +557,29 @@ describe( 'pi runtime', () => {
 				name: 'Ledger',
 				files: [],
 				toolPolicies: [
-					{ mode: 'allow', tools: [ 'Read', 'Bash', 'get_event' ] },
+					{ mode: 'allow', tools: [ 'Read', 'Bash', 'get_event', 'edit_event' ] },
 					{ mode: 'deny', tools: [ 'Bash' ] },
 				],
-				siteTools: [ 'get_event', 'delete_event' ].map( ( name ) => ( {
+				siteTools: [ 'get_event', 'edit_event', 'delete_event' ].map( ( name ) => ( {
 					name,
 					label: name,
 					description: '',
 					parameters: { type: 'object' },
-					readonly: false,
+					readonly: name === 'get_event',
 				} ) ),
 				runSiteTool,
 			},
 		} );
 		const { customTools, tools } = mocks.createdSessions[ 0 ].options;
-		expect( customTools?.map( ( tool ) => tool.name ).sort() ).toEqual( [ 'Read', 'get_event' ] );
-		expect( [ ...( tools ?? [] ) ].sort() ).toEqual( [ 'Read', 'get_event' ] );
+		const allowed = [ 'Read', 'edit_event', 'get_event' ];
+		expect( customTools?.map( ( tool ) => tool.name ).sort() ).toEqual( allowed );
+		expect( [ ...( tools ?? [] ) ].sort() ).toEqual( allowed );
+		// Changes are asked about one at a time.
+		expect(
+			customTools
+				?.filter( ( { executionMode } ) => executionMode === 'sequential' )
+				.map( ( { name } ) => name )
+		).toEqual( [ 'edit_event' ] );
 
 		// The site runs its own tools.
 		const getEvent = customTools?.find( ( tool ) => tool.name === 'get_event' ) as unknown as {

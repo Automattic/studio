@@ -32,6 +32,7 @@ import {
 	useState,
 	useSyncExternalStore,
 	type FocusEvent,
+	type KeyboardEvent as ReactKeyboardEvent,
 	type MouseEvent as ReactMouseEvent,
 	type ReactNode,
 } from 'react';
@@ -52,7 +53,11 @@ import { AttachmentChips } from '@/features/composer/attachment-chips';
 import { applyCommandToDraft, getComposerCommands } from '@/features/composer/composer-commands';
 import { composerSubmission } from '@/features/composer/composer-submission';
 import { ComposerTray } from '@/features/composer/composer-tray';
-import { getComposerDraft, saveComposerDraft } from '@/features/composer/draft-store';
+import {
+	getComposerDraft,
+	saveComposerDraft,
+	type ThreadTarget,
+} from '@/features/composer/draft-store';
 import { FamilySwitchConfirmDialog } from '@/features/composer/family-switch-confirm-dialog';
 import { ModelPicker } from '@/features/composer/model-picker';
 import { PickerOptions } from './picker-menu';
@@ -62,6 +67,7 @@ import { pendingComposerDraftSlot } from '@/features/composer/pending-draft';
 import { RunButton, SendButton } from '@/features/composer/submit-button';
 import type { ResumeQueueAction } from '@/features/composer/submit-button';
 import { SkillEditor, type ComposerEditorHandle } from './skill-editor';
+import { ThreadReply } from './thread-reply';
 import { useCommandSheet } from '@/features/composer/use-command-sheet';
 import { useComposerDraftEdit } from '@/features/composer/use-composer-draft-edit';
 import { useComposerHandle, type ComposerHandle } from '@/features/composer/use-composer-handle';
@@ -117,6 +123,7 @@ interface ComposerProps {
 			delivery?: 'steer';
 			displayMessage?: string;
 			reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
+			thread?: ThreadTarget;
 			visualAnnotations?: StudioVisualAnnotationSummary[];
 		}
 	) => Promise< void >;
@@ -188,7 +195,7 @@ function shouldShellFocusTextarea( target: EventTarget ) {
 
 const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function ComposerContent(
 	{
-		busy,
+		busy: chatBusy,
 		contextImage,
 		startingChat = false,
 		steeringAvailable = false,
@@ -254,6 +261,11 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const draftEdit = useComposerDraftEdit( draftKey );
 	const [ value, setValue ] = useState( initialDraft.text );
 	const [ reply, setReply ] = useState( initialDraft.reply );
+	const [ draftThread, setThread ] = useState( initialDraft.thread );
+	// A queued message being edited isn't the draft that answers in a thread.
+	const thread = draftEdit.editing ? undefined : draftThread;
+	// A thread reply doesn't wait for the chat's own run.
+	const busy = chatBusy && ! thread;
 	const [ submitting, setSending ] = useState( false );
 	const sending = startingChat || submitting;
 	const [ validationError, setValidationError ] = useState< {
@@ -360,6 +372,15 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			insertedCursorRef.current = addSearch.start;
 		}
 		sheet.close();
+	};
+
+	const cancelThread = ( event: ReactKeyboardEvent ) => {
+		if ( ! thread || event.key !== 'Escape' || event.defaultPrevented || isImeComposing( event ) )
+			return;
+		event.preventDefault();
+		event.stopPropagation();
+		if ( sheet.open ) closeCommandSheet();
+		else setThread( undefined );
 	};
 
 	// Replaces the `/fragment` before the cursor: a skill lands as `/name`, an
@@ -521,13 +542,13 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	useLayoutEffect( () => {
 		if ( draftEffectInitializedRef.current ) {
 			saveComposerDraft( draftKey, {
-				...( draftEdit.originalDraft ?? { text: value, reply } ),
+				...( draftEdit.originalDraft ?? { text: value, reply, thread } ),
 				attachments: draftAttachments,
 			} );
 		} else {
 			draftEffectInitializedRef.current = true;
 		}
-	}, [ draftAttachments, draftKey, value, reply, draftEdit.originalDraft ] );
+	}, [ draftAttachments, draftKey, value, reply, thread, draftEdit.originalDraft ] );
 
 	// A draft another screen handed over, such as "Create in chat instead" in Settings.
 	const pendingDraft = useSyncExternalStore(
@@ -541,11 +562,13 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		// Saved right away, so what comes next finds a draft here before this renders.
 		saveComposerDraft( draftKey, {
 			text: pendingDraft.text,
+			thread: pendingDraft.thread,
 			attachments: pendingDraft.attachments ?? draftAttachments,
 		} );
 		pendingComposerDraftSlot.clear( pendingDraft );
 		insertedCursorRef.current = pendingDraft.text.length;
 		setValue( pendingDraft.text );
+		setThread( pendingDraft.thread );
 		if ( pendingDraft.attachments ) restoreAttachments( pendingDraft.attachments );
 		textareaRef.current?.focus();
 	}, [ draftKey, pendingDraft, draftAttachments, restoreAttachments ] );
@@ -653,6 +676,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			setValue( '' );
 			restoreAttachments( [] );
 			setReply( undefined );
+			setThread( undefined );
 			setSending( true );
 			try {
 				const sentReply =
@@ -663,6 +687,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				await onSend( submission.prompt, {
 					...submission.options,
 					...( sentReply ? { reply: sentReply } : {} ),
+					...( thread ? { thread } : {} ),
 					...( delivery === 'steer' && canSteerDraft ? { delivery } : {} ),
 				} );
 			} catch {
@@ -673,10 +698,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					text: currentDraft.text || value,
 					attachments: [ ...attachments, ...currentDraft.attachments ],
 					reply: currentDraft.reply ?? reply,
+					thread: currentDraft.thread ?? thread,
 				} );
 				setValue( ( current ) => current || value );
 				restoreAttachments( ( current ) => [ ...attachments, ...current ] );
 				setReply( ( current ) => current ?? reply );
+				setThread( ( current ) => current ?? thread );
 				showSubmitError();
 				return;
 			} finally {
@@ -705,6 +732,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			onSend,
 			canSteerDraft,
 			reply,
+			thread,
 			restoreAttachments,
 			annotationSiteId,
 			model,
@@ -717,13 +745,14 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 
 	useComposerHandle( ref, {
 		editDraft( edit ) {
-			draftEdit.begin( { text: value, attachments, reply }, edit );
+			draftEdit.begin( { text: value, attachments, reply, thread }, edit );
 			resetEditAttachments( edit.draft.attachments );
 			setValue( edit.draft.text );
 			setReply( edit.draft.reply );
 		},
 		reply,
 		setReply,
+		setThread,
 		value,
 		setValue,
 		attachments,
@@ -748,7 +777,15 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		void send( steer ? 'steer' : undefined );
 	};
 	const queueMessage = busy && ! steerFirst;
+	const threadLabel =
+		thread &&
+		sprintf(
+			/* translators: %s: author of the channel message. */
+			__( 'Reply to %s in a thread' ),
+			thread.name
+		);
 	const placeholder =
+		threadLabel ??
 		placeholderOverride ??
 		/* translators: %s: the product name. */
 		sprintf( __( 'Work with %s' ), 'WordPress Studio' );
@@ -795,9 +832,20 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				}
 			} }
 		>
+			{ thread && (
+				<ThreadReply
+					thread={ thread }
+					onKeyDown={ cancelThread }
+					onCancel={ () => {
+						setThread( undefined );
+						textareaRef.current?.focusAtEnd();
+					} }
+				/>
+			) }
 			<div
 				className={ styles.root }
 				ref={ setRootNode }
+				onKeyDown={ cancelThread }
 				data-tour={ isField || alertNotice ? undefined : 'composer' }
 				data-tour-annotations={ ( ! isField && stagedNotes.length > 0 ) || undefined }
 				onBlur={ closeSheetOnFocusOut }
@@ -890,7 +938,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 										? 'Meta+Enter'
 										: 'Control+Enter'
 									: undefined,
-								'aria-label': ariaLabel ?? __( 'Message WordPress Studio' ),
+								'aria-label': threadLabel ?? ariaLabel ?? __( 'Message WordPress Studio' ),
 								'aria-autocomplete': 'list',
 								'aria-haspopup': 'listbox',
 								'aria-expanded': sheet.open,

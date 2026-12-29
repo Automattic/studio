@@ -1145,8 +1145,9 @@ export type SiteMemberAction =
 	| 'grantAgentAccess';
 
 export interface SiteApprovalChange {
-	// What the text is, when it isn't a replacement.
+	// What the text is or where it goes, when it doesn't replace any.
 	label?: string;
+	// Empty when the text is added.
 	before?: string;
 	after: string;
 }

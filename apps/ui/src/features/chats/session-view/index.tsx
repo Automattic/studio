@@ -1,5 +1,4 @@
 import { getFinishedThreadMessage } from '@studio/agent/protocol/sessions/thread';
-import { ReplyContext, cancelThreadReplyOnEscape } from '../threads/reply-context';
 import { LocalThreadOrigin, LocalThreadRow, threadAuthorName } from './local-threads';
 import { gallerySubmission, pendingGalleryEdit } from './conversation/image-gallery/versions';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
@@ -364,6 +363,7 @@ function SessionViewContent( {
 		sendingAnswers,
 		questionRequestId,
 		sendMessage: sendSessionMessage,
+		sendToSession,
 		interrupt,
 		answerQuestion,
 		answerQuestions,
@@ -506,44 +506,44 @@ function SessionViewContent( {
 		connector.capabilities.localMachine &&
 		effectiveEnvironment === 'local' &&
 		sessionSummary?.isChannelMain;
-	const [ threadReply, setThreadReply ] = useState< {
-		sessionId: string;
-		entryId: string;
-		text: string;
-		name: string;
-	} >();
-	const replying =
-		canReplyInThread && threadReply?.sessionId === sessionId ? threadReply : undefined;
+	const findThread = ( entryId: string ) =>
+		sessions?.find(
+			( row ) =>
+				! row.archived &&
+				row.threadOrigin?.sessionId === sessionId &&
+				row.threadOrigin?.entryId === entryId
+		);
 	const selectThreadReply = ( entryId: string ) => {
-		if ( ! data || ! sessionId ) return;
-		const message = getFinishedThreadMessage( data.entries, entryId );
-		if ( ! message ) return;
-		setThreadReply( {
-			sessionId,
-			entryId: message.entryId,
-			text: message.text,
-			name: threadAuthorName( message.author ),
-		} );
-		composerRef.current?.focus();
+		const message = data && getFinishedThreadMessage( data.entries, entryId );
+		if ( message )
+			composerRef.current?.setThread( {
+				id: message.entryId,
+				text: message.text,
+				name: threadAuthorName( message.author ),
+			} );
 	};
-	const cancelThreadReply = () => setThreadReply( undefined );
 	const sendThreadReply = async (
+		entryId: string,
 		prompt: string,
 		options?: Parameters< typeof sendMessage >[ 1 ]
 	) => {
-		if ( ! replying ) return;
+		if ( ! canReplyInThread || ! sessionId )
+			throw new Error( __( 'This channel is no longer available.' ) );
+		await startSiteForSend( prompt );
+		const thread = findThread( entryId );
+		// Its own queue holds the reply while a bot is still answering there.
+		if ( thread ) return sendToSession( thread.id, prompt, options );
 		try {
-			const { sessionId: threadId } = await connector.continueSession( replying.sessionId, prompt, {
+			const { sessionId: threadId } = await connector.continueSession( sessionId, prompt, {
 				...options,
-				threadEntryId: replying.entryId,
+				threadEntryId: entryId,
 			} );
-			setThreadReply( ( current ) => ( current === replying ? undefined : current ) );
-			void queryClient.invalidateQueries( { queryKey: SESSIONS_QUERY_KEY, exact: true } );
 			if ( threadId )
 				void queryClient.invalidateQueries( {
 					queryKey: [ ...SESSIONS_QUERY_KEY, threadId ],
 					refetchType: 'all',
 				} );
+			await queryClient.invalidateQueries( { queryKey: SESSIONS_QUERY_KEY, exact: true } );
 		} catch ( error ) {
 			toast.error( __( 'Couldn’t send the thread reply' ), {
 				description: getErrorMessage( error ),
@@ -552,12 +552,7 @@ function SessionViewContent( {
 		}
 	};
 	const renderThreadRow = ( entryId: string ) => {
-		const thread = sessions?.find(
-			( row ) =>
-				! row.archived &&
-				row.threadOrigin?.sessionId === sessionId &&
-				row.threadOrigin?.entryId === entryId
-		);
+		const thread = findThread( entryId );
 		return (
 			thread && (
 				<LocalThreadRow
@@ -703,8 +698,8 @@ function SessionViewContent( {
 		: sessionId
 		? resolveSessionThinking( data?.entries ?? [], currentModel )
 		: draft.thinking ?? pinnedThinking;
-	const sendWithAutoStart = useCallback(
-		async ( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
+	const startSiteForSend = useCallback(
+		async ( prompt: string ) => {
 			// A bot that lives on the site can only answer once it runs.
 			const mentionsSiteBot = getMentions( prompt ).some(
 				( { id } ) => organizationBots?.some( ( bot ) => bot.siteName && bot.id === id )
@@ -716,11 +711,6 @@ function SessionViewContent( {
 			} else if ( startsOnSend ) {
 				startSite( ownerSite.id );
 			}
-			const id = crypto.randomUUID();
-			prepareSend( id );
-			const payload =
-				galleryPhoto && attachments ? gallerySubmission( attachments, galleryPhoto ) : attachments;
-			return sendMessage( prompt, { ...payload, turnId: id } );
 		},
 		[
 			startsOnSend,
@@ -728,12 +718,20 @@ function SessionViewContent( {
 			organizationBots,
 			queryClient,
 			ownerSite,
-			sendMessage,
 			startSite,
 			startSiteAsync,
-			prepareSend,
-			galleryPhoto,
 		]
+	);
+	const sendWithAutoStart = useCallback(
+		async ( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
+			await startSiteForSend( prompt );
+			const id = crypto.randomUUID();
+			prepareSend( id );
+			const payload =
+				galleryPhoto && attachments ? gallerySubmission( attachments, galleryPhoto ) : attachments;
+			return sendMessage( prompt, { ...payload, turnId: id } );
+		},
+		[ startSiteForSend, sendMessage, prepareSend, galleryPhoto ]
 	);
 	const composerPlaceholder = ownerSite
 		? sprintf(
@@ -1049,24 +1047,7 @@ function SessionViewContent( {
 						</Alert>
 					</div>
 				) : (
-					<div
-						inert={ !! incoming }
-						className={ clsx( styles.column, styles.composerColumn ) }
-						onKeyDown={
-							replying
-								? ( event ) => cancelThreadReplyOnEscape( event, cancelThreadReply )
-								: undefined
-						}
-					>
-						{ replying && (
-							<ReplyContext
-								{ ...replying }
-								onCancel={ () => {
-									cancelThreadReply();
-									composerRef.current?.focus();
-								} }
-							/>
-						) }
+					<div inert={ !! incoming } className={ clsx( styles.column, styles.composerColumn ) }>
 						{ gallery ? createPortal( activity, gallery.node ) : activity }
 						<Composer
 							ref={ composerRef }
@@ -1134,13 +1115,17 @@ function SessionViewContent( {
 									/>
 								) : undefined
 							}
-							busy={ composerBusy && ! replying }
+							busy={ composerBusy }
 							startingChat={ !! firstSend || switchingSiteAgent }
 							followUpBehavior={ preferences?.followUpBehavior }
 							steeringAvailable={ steeringAvailable }
 							isInterrupting={ isInterrupting }
 							model={ currentModel }
-							onSend={ replying ? sendThreadReply : sendWithAutoStart }
+							onSend={ ( prompt, options ) =>
+								options?.thread
+									? sendThreadReply( options.thread.id, prompt, options )
+									: sendWithAutoStart( prompt, options )
+							}
 							onOpenReply={ openMessage }
 							onInterrupt={ interrupt }
 							sessionId={ sessionId }

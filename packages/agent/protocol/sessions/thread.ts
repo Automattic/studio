@@ -17,7 +17,11 @@ export function getThreadMessage( entry: SessionEntry, bot?: { id: string; name:
 		const author: ThreadAuthor = automation ? { type: 'bot', ...automation } : person;
 		return { entryId: inputId ?? entry.id, author, text };
 	}
-	if ( entry.type === 'message' && entry.message?.role === 'assistant' && Array.isArray( entry.message.content ) ) {
+	if (
+		entry.type === 'message' &&
+		entry.message?.role === 'assistant' &&
+		Array.isArray( entry.message.content )
+	) {
 		const text = entry.message.content
 			.flatMap( ( block ) => ( block.type === 'text' ? [ block.text ] : [] ) )
 			.join( '\n\n' );

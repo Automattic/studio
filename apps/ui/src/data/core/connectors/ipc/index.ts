@@ -710,11 +710,8 @@ export function createIpcConnector(): Connector {
 			channelId,
 			isChannelMain
 		): Promise< AiSessionSummary > {
-			return ( await ipcApi.createAiSession(
-				siteId,
-				remoteSite,
-				channelId,
-				isChannelMain
+			return ( await unwrapIpcError(
+				ipcApi.createAiSession( siteId, remoteSite, channelId, isChannelMain )
 			) ) as AiSessionSummary;
 		},
 
@@ -728,9 +725,14 @@ export function createIpcConnector(): Connector {
 			return await ipcApi.branchAiSession( sessionId, entryId );
 		},
 
-		async continueSession( sessionId, prompt, options ): Promise< { runId: string } > {
+		async continueSession(
+			sessionId,
+			prompt,
+			options
+		): Promise< { runId: string; sessionId?: string } > {
 			return ( await ipcApi.continueAiSession( sessionId, prompt, options ) ) as {
 				runId: string;
+				sessionId?: string;
 			};
 		},
 
@@ -842,6 +844,13 @@ export function createIpcConnector(): Connector {
 			options: { editSession?: { previousContent: string } } = {}
 		): Promise< void > {
 			await ipcApi.saveGlobalAgentInstructions( content, options );
+		},
+
+		async getAboutYou() {
+			return ( await ipcApi.getAboutYou() ) as string | null;
+		},
+		async saveAboutYou( content ) {
+			await ipcApi.saveAboutYou( content );
 		},
 
 		async getAiSettings(): Promise< AiSettings > {
@@ -1049,6 +1058,7 @@ export function createIpcConnector(): Connector {
 			unwrapIpcError( ipcApi.getOrganizationChatMembers( input ) ),
 		saveOrganizationBot: ( draft ) => unwrapIpcError( ipcApi.saveOrganizationBot( draft ) ),
 		deleteOrganizationBot: ( id ) => unwrapIpcError( ipcApi.deleteOrganizationBot( id ) ),
+		requestKnowledge: ( request ) => unwrapIpcError( ipcApi.requestKnowledge( request ) ),
 		getOrganizationAutomations: () => ipcApi.getOrganizationAutomations(),
 		changeOrganizationAutomation: ( change ) =>
 			unwrapIpcError( ipcApi.changeOrganizationAutomation( change ) ),

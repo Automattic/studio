@@ -252,7 +252,7 @@ You can build with the agent without a WordPress.com account, as long as you hav
 
 A provider brings an AI into WordPress Studio. An agent plugin does the opposite. It brings WordPress Studio Code into an agent you already use, such as Claude Code, ChatGPT (Codex), Cursor, Grok Build, or Google Antigravity, and that agent keeps using its own account.
 
-You install agent plugins on the **Agents** page of Settings, or from the terminal for Google Antigravity. See [MCP on WordPress Studio](https://wordpress.studio/docs/mcp-on-studio/).
+You install agent plugins on the **AI apps** page of Settings, or from the terminal for Google Antigravity. See [MCP on WordPress Studio](https://wordpress.studio/docs/mcp-on-studio/).
 
 ## Troubleshooting
 

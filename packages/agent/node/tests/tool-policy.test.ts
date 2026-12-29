@@ -35,23 +35,33 @@ describe( 'a bot’s tool policy', () => {
 		};
 		const tools = resolveConversationTools( host as never, {
 			chatScope: { siteId: 'site', sessionId: 'chat' },
-			bot: { name: 'Ledger', saveMemory: vi.fn(), knowledge: {}, automations: {} } as never,
+			bot: {
+				name: 'Ledger',
+				saveMemory: vi.fn(),
+				knowledge: {},
+				automations: {},
+				saveSkill: vi.fn(),
+				skills: { shared: [ 'annotate' ], own: [] },
+			} as never,
 			imageGeneration: true,
 			onAskUser: vi.fn(),
 			tracks: {} as never,
 		} ).map( ( { name } ) => name );
-		expect( tools ).toEqual( expect.arrayContaining( [ 'search_chats', 'publish_page' ] ) );
-		// A bot has the last two whatever its policy says.
+		expect( tools ).toEqual(
+			expect.arrayContaining( [ 'search_chats', 'publish_page', 'save_skill', 'Skill' ] )
+		);
+		expect( offered ).not.toContain( 'Skill' );
+		// The Skills field governs Skill; the built-in chat controls are always available.
 		expect(
 			tools.filter(
-				( name ) => ! [ ...offered, 'AskUserQuestion', 'confirm_action' ].includes( name )
+				( name ) => ! [ ...offered, 'Skill', 'AskUserQuestion', 'confirm_action' ].includes( name )
 			)
 		).toEqual( [] );
 	} );
 
 	it.each( [
 		[ 'none', undefined, NAMES ],
-		[ 'look only', READ, NAMES.slice( 0, 5 ) ],
+		[ 'read-only', READ, NAMES.slice( 0, 5 ) ],
 		[ 'chat only', { mode: 'allow', categories: [ 'studio-own' ] }, NAMES.slice( 0, 2 ) ],
 		[ 'nothing named', { mode: 'allow' }, [ 'confirm_action' ] ],
 		[ 'named tools', { mode: 'allow', tools: [ 'Bash' ] }, [ 'confirm_action', 'Bash' ] ],

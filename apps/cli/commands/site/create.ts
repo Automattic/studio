@@ -64,7 +64,6 @@ import {
 	getAiInstructionsPath,
 	getWordPressVersionPath,
 } from 'cli/lib/dependency-management/paths';
-import { updateServerFiles } from 'cli/lib/dependency-management/setup';
 import { downloadWordPress } from 'cli/lib/dependency-management/wordpress';
 import { getExternalDatabaseError } from 'cli/lib/external-database';
 import { copyLanguagePackToSite } from 'cli/lib/language-packs';
@@ -80,6 +79,7 @@ import {
 	setupCustomDomain,
 	shouldOpenSiteInBrowser,
 } from 'cli/lib/site-utils';
+import { stopPreparingAndUpdateServerFiles, takeSpareWordPress } from 'cli/lib/spare-wordpress';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import {
 	completeSourceImport,
@@ -224,8 +224,10 @@ export async function runCommand(
 		? new StaticSiteImportRun( sitePath, staticSiteImport, logger )
 		: undefined;
 
+	const createStartedAt = Date.now();
+
 	try {
-		const updated = await updateServerFiles();
+		const updated = await stopPreparingAndUpdateServerFiles();
 		if ( updated ) {
 			logger.reportSuccess( __( 'Dependencies updated' ) );
 		}
@@ -238,14 +240,13 @@ export async function runCommand(
 		}
 	}
 
-	const createStartedAt = Date.now();
-
 	try {
 		logger.reportStart( LoggerAction.VALIDATE, __( 'Validating site configuration…' ) );
 
 		const { exists: pathExistsResult, isWordPressDir: isWordPressDirResult } =
 			await validateSitePath( sitePath );
 
+		let usedSpareWordPress = false;
 		let blueprintUri: string | undefined;
 		let blueprint: Blueprint | undefined;
 		let blueprintCredentials: { adminUsername?: string; adminPassword?: string } | null = null;
@@ -313,7 +314,10 @@ export async function runCommand(
 			}
 
 			logger.reportStart( LoggerAction.SETUP_WORDPRESS, __( 'Copying bundled WordPress…' ) );
-			await recursiveCopyDirectory( bundledWPPath, sitePath );
+			usedSpareWordPress = ! pathExistsResult && ( await takeSpareWordPress( sitePath ) );
+			if ( ! usedSpareWordPress ) {
+				await recursiveCopyDirectory( bundledWPPath, sitePath );
+			}
 			logger.reportSuccess( __( 'WordPress files copied' ) );
 		} else if ( ! isWordPressDirResult ) {
 			logger.reportStart(
@@ -548,6 +552,7 @@ export async function runCommand(
 				custom_domain: !! options.customDomain,
 				ssl_enabled: !! options.enableHttps,
 				time_ms: Date.now() - createStartedAt,
+				used_spare_wordpress: process.platform === 'win32' ? usedSpareWordPress : undefined,
 				...( await getSiteTracksProps( { siteFolder: sitePath } ) ),
 			} );
 		} catch {

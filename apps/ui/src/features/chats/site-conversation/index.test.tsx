@@ -2,6 +2,7 @@ import { INSPECTOR_BRIDGE_PREFIX } from '@studio/agent/protocol/inspector/page-s
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { clearComposerDrafts, hasComposerDraft, saveComposerDraft } from '@/features/composer';
+import { composerText } from '@/test/composer-input';
 import { createFakeConnector, TEST_USER } from '@/test/fake-connector';
 import { deferred } from '@/test/deferred';
 import { createTestQueryClient, renderApp } from '@/test/render';
@@ -12,6 +13,7 @@ const channelList = < T, >( channels: T[] ) => ( { channels, addedThreads: [] } 
 
 const FIRST = '2026-12-22T21:30:18+00:00';
 const LATER = '2026-12-22T21:35:00+00:00';
+const LATEST = '2026-12-22T21:40:00+00:00';
 const messages: SiteConversation[ 'messages' ] = [
 	{ id: 'm1', role: 'user', text: 'Is the menu live?', author: 'Chris Huber' },
 	{ id: 'm2', role: 'assistant', text: 'It is live.', agent: 'site-agent' },
@@ -683,7 +685,7 @@ it( 'keeps your message on the right and another person’s on the left while th
 		} )
 	);
 	await waitFor( () =>
-		expect( heading.querySelector( 'img' ) ).toHaveAttribute(
+		expect( screen.getByText( 'Ana', { exact: true } ).querySelector( 'img' ) ).toHaveAttribute(
 			'src',
 			'https://example.test/ana.png'
 		)
@@ -739,6 +741,45 @@ it( 'shows the bot’s name, avatar and Bot label above its answer', async () =>
 	);
 } );
 
+it( 'mentions someone from their name, or shows them in the members', async () => {
+	const bot = { type: 'bot' as const, policy: {}, overrides: {} };
+	const { user } = await openKitchen(
+		{
+			viewer: 'user:17',
+			messages: [
+				{ id: 'peer', role: 'user', authorId: '42', author: 'Ana', text: 'Hi' },
+				messages[ 2 ],
+			],
+		},
+		() => ( {
+			canUpdate: true,
+			members: [
+				{ type: 'person', id: '42', name: 'Ana', inherited: false },
+				{ ...bot, id: 'franklin', name: 'Franklin' },
+				{ ...bot, id: 'site-agent', name: 'Baker Bot' },
+			],
+		} )
+	);
+	await user.click( await screen.findByRole( 'button', { name: 'Ana' } ) );
+	await user.click( await screen.findByRole( 'menuitem', { name: 'Mention' } ) );
+	const input = screen.getByRole( 'combobox' );
+	expect( composerText( input ) ).toBe( '@[Ana](user:42) ' );
+	await user.click( screen.getByRole( 'button', { name: 'Franklin Bot' } ) );
+	await user.click( await screen.findByRole( 'menuitem', { name: 'Mention' } ) );
+	expect( composerText( input ) ).toBe( '@[Ana](user:42) @[Franklin](bot:franklin) ' );
+	await user.click( screen.getByRole( 'button', { name: 'Franklin Bot' } ) );
+	await user.click( await screen.findByRole( 'menuitem', { name: 'When it answers' } ) );
+	const dialog = within( await screen.findByRole( 'dialog', { name: 'Members' } ) );
+	expect( await dialog.findByRole( 'button', { name: 'Franklin Bot' } ) ).toHaveAttribute(
+		'aria-expanded',
+		'true'
+	);
+	expect( dialog.getByRole( 'button', { name: 'Baker Bot Bot' } ) ).toHaveAttribute(
+		'aria-expanded',
+		'false'
+	);
+} );
+
 it( 'lists a site’s conversations, marks new messages unread, and follows an open one', async () => {
 	const { connector, receive, user } = setup();
 	await openEarlierChats( user );
@@ -779,6 +820,108 @@ it( 'preloads a listed chat once through the bot that listed it, without marking
 	expect( reads() ).toHaveLength( 1 );
 	expect( localStorage.getItem( seen ) ).not.toBeNull();
 } );
+
+it( 'preloads the two most recent chats of all sites together', async () => {
+	const { connector, user } = setup( { market: true } );
+	connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
+		if ( action === 'listChannels' )
+			return channelList(
+				input?.site === '456'
+					? [
+							{
+								id: '42',
+								name: 'Kitchen',
+								mainConversationId: 'main',
+								mainActivityAt: FIRST,
+								threads: [ { id: 'lunch', title: 'Lunch', updatedAt: '2026-12-22T21:40:00Z' } ],
+							},
+					  ]
+					: []
+			);
+		return action === 'readChannelConversation' ? { id: input?.conversation, messages } : null;
+	} );
+	connector.listSiteConversations.mockImplementation( async ( _provider, site ) => [
+		{ id: `old-${ site }`, title: `Old ${ site }`, updatedAt: FIRST },
+		...( site === 456 ? [ { id: 'new', title: 'Fresh bread', updatedAt: LATER } ] : [] ),
+	] );
+	await row( /^Earlier chats/ );
+	await pass( 2_000 );
+	// A folded site's chats aren't what someone opens next.
+	expect( connector.getSiteConversation.mock.calls.map( ( call ) => call[ 3 ] ) ).not.toContain(
+		'new'
+	);
+	connector.getSiteConversation.mockClear();
+	connector.runSitesAction.mockClear();
+	await user.click( await row( /^Market/ ) );
+	await waitFor( () =>
+		expect( screen.getAllByRole( 'button', { name: /^Earlier chats/ } ) ).toHaveLength( 2 )
+	);
+	await pass( 2_000 );
+	const reads = [
+		...connector.getSiteConversation.mock.calls.map( ( call ) => call[ 3 ] ),
+		...connector.runSitesAction.mock.calls.flatMap( ( [ , action, input ] ) =>
+			action === 'readChannelConversation' ? [ input?.conversation ] : []
+		),
+	];
+	expect( [ ...new Set( reads ) ].sort() ).toEqual( [ 'lunch', 'new' ] );
+} );
+
+it( 'offers to retry a site’s channels and chats, and keeps the ones it had', async () => {
+	const { connector, user } = setup( { hasChannels: true } );
+	const list = connector.listSiteConversations.getMockImplementation()!;
+	connector.listSiteConversations.mockRejectedValue( new Error( 'Offline' ) );
+	connector.runSitesAction.mockRejectedValue( new Error( 'Offline' ) );
+	const retry = await row( /^Retry loading site chats$/ );
+	connector.runSitesAction.mockImplementation( async ( _provider, action ) =>
+		action === 'listChannels'
+			? channelList( [ { id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] } ] )
+			: null
+	);
+	connector.listSiteConversations.mockImplementation( list );
+	await user.click( retry );
+	expect( await row( /^Kitchen$/ ) ).toBeVisible();
+	await user.click( await row( /^Earlier chats/ ) );
+	expect( await row( /^Spring menu/ ) ).toBeVisible();
+	expect( retry ).not.toBeInTheDocument();
+
+	connector.listSiteConversations.mockClear();
+	connector.listSiteConversations.mockImplementation( async ( _provider, _site, agentId ) => {
+		if ( agentId === 'site-agent' ) throw new Error( 'Offline' );
+		return [ { id: 'other', title: 'Other bot’s chat', updatedAt: LATER } ];
+	} );
+	await pass( 30_100 );
+	expect( await row( /^Other bot’s chat/ ) ).toBeVisible();
+	expect( await row( /^Spring menu/ ) ).toBeVisible();
+} );
+
+it.each( [ true, false ] )(
+	'removes a channel’s messages once the person loses access, but not when offline (%s)',
+	async ( refused ) => {
+		const { connector } = setup( { path: '/sites/wpcom:123/conversations/main' } );
+		let lost = false;
+		connector.getSiteConversation.mockRejectedValue( new Error( 'Not found' ) );
+		connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+			if ( action === 'listChannels' )
+				return channelList(
+					lost && refused
+						? []
+						: [ { id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] } ]
+				);
+			if ( action !== 'readChannelConversation' || ( lost && refused ) ) return null;
+			if ( lost ) throw new Error( 'Offline' );
+			return { id: 'main', channelId: '42', isMain: true, updatedAt: FIRST, messages };
+		} );
+		expect( await screen.findByText( 'Is the menu live?' ) ).toBeVisible();
+		lost = true;
+		await pass( 30_100 );
+		expect( await screen.findByRole( 'alert' ) ).toHaveTextContent(
+			refused
+				? 'You don’t have access to this conversation.'
+				: 'New messages could not load from the site.'
+		);
+		expect( screen.queryAllByText( 'Is the menu live?' ) ).toHaveLength( refused ? 0 : 1 );
+	}
+);
 
 it( 'shares an in-flight sidebar preload with the chat when opened', async () => {
 	const { connector, user } = setup();
@@ -1407,10 +1550,23 @@ it.each( [ false, true ] )(
 function setupReplies( {
 	race = false,
 	fail = false,
+	first,
 	answer,
-}: { race?: boolean; fail?: boolean; answer?: Promise< never > } = {} ) {
+}: {
+	race?: boolean;
+	fail?: boolean;
+	first?: Promise< never >;
+	answer?: Promise< never >;
+} = {} ) {
 	const app = setup( { path: mainPath, hasAgents: false, hasChannels: true } );
 	const source = { ...messages[ 0 ], author: 'Sam', authorId: '7' };
+	const other = {
+		id: 'other',
+		role: 'user' as const,
+		text: 'Dinner?',
+		author: 'Ana',
+		authorId: '8',
+	};
 	const thread = {
 		id: 'lunch',
 		title: 'Lunch plans',
@@ -1422,27 +1578,42 @@ function setupReplies( {
 	let openedThread = false;
 	let attempts = 0;
 	let posted: SiteConversation[ 'messages' ][ number ] | undefined;
+	let botAnswer: SiteConversation[ 'messages' ][ number ] | undefined;
+	const reply = ( text: string ) =>
+		( posted = { id: 'reply', role: 'user', text, author: 'Dana', authorId: '5' } );
 	app.connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
 		const summary = {
 			...thread,
 			id: race ? 'already-started' : thread.id,
 			messageCount: posted ? 2 : 1,
+			updatedAt: botAnswer ? LATEST : posted ? LATER : FIRST,
 		};
 		switch ( action ) {
 			case 'listChannels':
 				return channelList( [
-					{ id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] },
+					{
+						id: '42',
+						name: 'Kitchen',
+						mainConversationId: 'main',
+						threads: [
+							{ id: 'dinner', title: 'Dinner plans', updatedAt: FIRST },
+							...( posted ? [ summary ] : [] ),
+						],
+					},
 				] );
 			case 'listChannelThreads':
 				return { threads: [ { ...summary, joined: false } ], nextOffset: null };
 			case 'readChannelConversation':
 				if ( app.history.location.pathname.endsWith( summary.id ) ) openedThread = true;
+				if ( input?.conversation === 'dinner' )
+					return { id: 'dinner', channelId: '42', messages: [] };
 				return input?.conversation === summary.id
 					? {
 							id: summary.id,
 							channelId: '42',
+							updatedAt: summary.updatedAt,
 							origin: { conversationId: 'main', message: source, replyCount: posted ? 1 : 0 },
-							messages: posted ? [ source, posted ] : [ source ],
+							messages: [ source, posted, botAnswer ].filter( ( row ) => !! row ),
 					  }
 					: {
 							id: 'main',
@@ -1453,34 +1624,215 @@ function setupReplies( {
 							messages:
 								openedThread && ! input?.before
 									? [ messages[ 1 ] ]
-									: [ { ...source, thread: started ? summary : undefined } ],
+									: [
+											{ ...source, thread: started ? summary : undefined },
+											...( first ? [ other ] : [] ),
+									  ],
 					  };
 			case 'members':
 				return { canUpdate: false, members: [ { type: 'person', id: '5', name: 'Dana' } ] };
 			case 'startChannelThread':
+				if ( input?.message === other.id ) return { id: 'dinner' };
 				started = true;
 				return summary;
 			case 'postChannelMessage':
 				if ( ++attempts === 1 && fail ) throw new Error( 'Offline' );
-				posted = { id: 'reply', role: 'user', text: input!.text, author: 'Dana' };
+				if ( attempts === 1 && first ) return first;
+				if ( input?.conversation === summary.id ) reply( input.text );
 				return answer ?? true;
 			default:
 				return null;
 		}
 	} );
+	const calls = ( action: string ) =>
+		app.connector.runSitesAction.mock.calls.filter( ( [ , name ] ) => name === action );
 	return {
 		...app,
-		calls: ( action: string ) =>
-			app.connector.runSitesAction.mock.calls.filter( ( [ , name ] ) => name === action ),
+		calls,
+		reply,
+		answerAsBot: () =>
+			( botAnswer = { id: 'answer', role: 'assistant', text: 'Soup.', agent: 'franklin' } ),
+		posts: () =>
+			calls( 'postChannelMessage' ).map( ( [ , , input ] ) => [
+				input?.conversation,
+				input?.text,
+			] ),
 	};
 }
 
-async function replyInThread( user: ReturnType< typeof setup >[ 'user' ] ) {
-	await user.click( await screen.findByRole( 'button', { name: 'Reply in thread' } ) );
-	const composer = screen.getByRole( 'combobox', { name: 'Message this channel' } );
+async function replyInThread( user: ReturnType< typeof setup >[ 'user' ], name = 'Sam' ) {
+	const buttons = await screen.findAllByRole( 'button', { name: 'Reply in thread' } );
+	await user.click( buttons.at( name === 'Sam' ? 0 : -1 )! );
+	const composer = screen.getByRole( 'combobox', { name: `Reply to ${ name } in a thread` } );
 	await waitFor( () => expect( composer ).toHaveFocus() );
 	return composer;
 }
+
+type Replies = ReturnType< typeof setupReplies >;
+const goTo = ( { history }: Replies, path: string ) => act( () => history.push( path ) );
+
+it.each< [ string, ( app: Replies, fail: () => Promise< void > ) => Promise< Replies | void > ] >( [
+	[
+		'opening another chat and coming back',
+		async ( app ) => {
+			await goTo( app, '/sites/wpcom:123/conversations/dinner' );
+			await screen.findByRole( 'combobox', { name: 'Message this thread' } );
+			await goTo( app, mainPath );
+		},
+	],
+	[
+		'a reload',
+		async ( app ) => {
+			await pass( 500 );
+			app.unmount();
+			return setupReplies();
+		},
+	],
+	[
+		'leaving while it is sent, when that fails',
+		async ( app, fail ) => {
+			await app.user.keyboard( '{Enter}' );
+			await waitFor( () => expect( app.posts() ).toHaveLength( 1 ) );
+			await goTo( app, '/sites/wpcom:123/conversations/dinner' );
+			await fail();
+			await goTo( app, mainPath );
+		},
+	],
+	[
+		'pressing Escape while it is sent, when that fails',
+		async ( app, fail ) => {
+			await app.user.keyboard( '{Enter}' );
+			await waitFor( () => expect( app.posts() ).toHaveLength( 1 ) );
+			await app.user.keyboard( '{Escape}' );
+			await fail();
+		},
+	],
+] )( 'keeps a reply and its thread together after %s', async ( _case, interrupt ) => {
+	const first = deferred< never >();
+	let app = setupReplies( { first: first.promise } );
+	await replyInThread( app.user );
+	await app.user.keyboard( 'For the thread' );
+	const other = await interrupt( app, async () => {
+		await act( async () => first.reject( new Error( 'Offline' ) ) );
+		await screen.findByText( 'Couldn’t send the message' );
+	} );
+	app = other ?? app;
+	const composer = await screen.findByRole( 'combobox', { name: 'Reply to Sam in a thread' } );
+	expect( composer ).toHaveTextContent( 'For the thread' );
+	expect( screen.getByText( 'Replying to Sam in a thread' ) ).toBeVisible();
+	const before = app.posts().length;
+	await app.user.click( composer );
+	await app.user.keyboard( '{Enter}' );
+	await waitFor( () => expect( app.posts().length ).toBeGreaterThan( before ) );
+	expect( app.posts().at( -1 ) ).toEqual( [ 'lunch', 'For the thread' ] );
+} );
+
+it( 'sends a second reply, written while the first is sent, to its own target', async () => {
+	const first = deferred< never >();
+	const { user, posts, reply } = setupReplies( { first: first.promise } );
+	await replyInThread( user );
+	await user.keyboard( 'One{Enter}' );
+	expect( screen.queryByText( 'Replying to Sam in a thread' ) ).not.toBeInTheDocument();
+	expect( screen.getByRole( 'combobox', { name: 'Message this channel' } ) ).toHaveTextContent(
+		/^$/
+	);
+	await replyInThread( user, 'Ana' );
+	await user.keyboard( 'Two' );
+	await waitFor( () => expect( posts() ).toHaveLength( 1 ) );
+	reply( 'One' );
+	await screen.findByRole( 'link', { name: /Lunch plans.*1 reply/ }, { timeout: 5_000 } );
+	expect( screen.getByRole( 'combobox', { name: 'Reply to Ana in a thread' } ) ).toHaveTextContent(
+		'Two'
+	);
+	await user.keyboard( '{Enter}' );
+	await waitFor( () => expect( posts().at( -1 ) ).toEqual( [ 'dinner', 'Two' ] ) );
+} );
+
+it.each( [
+	{ to: 'main', late: false },
+	{ to: 'lunch', late: false },
+	{ to: 'lunch', late: true },
+] )(
+	'offers to send a failed message to $to again while the composer has another target (arrived late: $late)',
+	async ( { to, late } ) => {
+		const first = deferred< never >();
+		const { user, posts, reply } = setupReplies( { first: first.promise } );
+		const composer = await screen.findByRole( 'combobox', { name: 'Message this channel' } );
+		if ( to === 'lunch' ) await replyInThread( user );
+		await user.type( composer, 'Hello{Enter}' );
+		await waitFor( () => expect( posts() ).toEqual( [ [ to, 'Hello' ] ] ) );
+		await replyInThread( user, 'Ana' );
+		await act( async () => first.reject( new Error( 'Offline' ) ) );
+		const retry = await screen.findByRole( 'button', { name: 'Try again' } );
+		expect( composer ).toHaveTextContent( /^$/ );
+		if ( late ) reply( 'Hello' );
+		await user.click( retry );
+		await waitFor( () => expect( retry ).not.toBeInTheDocument() );
+		await pass( 1_000 );
+		expect( posts() ).toEqual( Array( late ? 1 : 2 ).fill( [ to, 'Hello' ] ) );
+		expect( screen.getByText( 'Replying to Ana in a thread' ) ).toBeVisible();
+	}
+);
+
+it( 'closes the list of people with the first Escape and cancels the reply with the next', async () => {
+	const { user } = setupReplies();
+	const composer = await replyInThread( user );
+	await user.keyboard( '@Dan' );
+	const option = await screen.findByRole( 'option', { name: /Dana/ } );
+	await user.keyboard( '{Escape}' );
+	await waitFor( () => expect( option ).not.toBeInTheDocument() );
+	expect( screen.getByText( 'Replying to Sam in a thread' ) ).toBeVisible();
+	await user.keyboard( '{Escape}' );
+	expect( screen.queryByText( 'Replying to Sam in a thread' ) ).not.toBeInTheDocument();
+	expect( composer ).toHaveTextContent( '@Dan' );
+} );
+
+it( 'keeps a thread read after your own reply and marks it unread when a bot answers', async () => {
+	const { user, answerAsBot } = setupReplies();
+	await replyInThread( user );
+	await user.keyboard( 'Which soup?{Enter}' );
+	await screen.findByRole( 'link', { name: /Lunch plans.*1 reply/ } );
+	await pass( 30_100 );
+	expect( await row( /^Lunch plans$/ ) ).toBeVisible();
+	answerAsBot();
+	await pass( 30_100 );
+	expect( await row( /^Lunch plans Unread$/ ) ).toBeVisible();
+} );
+
+it.each( [
+	{ earlier: 2, focused: 'Sure.' },
+	{ earlier: 1, focused: 'I checked too.' },
+] )(
+	'shows a bot’s original message as in the channel and focuses the first reply loaded ($earlier earlier)',
+	async ( { earlier, focused } ) => {
+		const { connector, run, user } = setupThreads( { path: threadPath } );
+		const source = {
+			id: 'm1',
+			role: 'assistant' as const,
+			text: 'The menu is **live**.',
+			agent: 'franklin',
+			author: 'Franklin',
+		};
+		const older = [ source, { id: 'm2', role: 'user' as const, text: 'Sure.', author: 'Ana' } ];
+		connector.runSitesAction.mockImplementation( async ( provider, action, input ) => {
+			const result = await run( provider, action, input );
+			if ( action !== 'readChannelConversation' ) return result;
+			return {
+				...result,
+				origin: { conversationId: 'main', message: source, replyCount: 2 },
+				messages: input?.before ? older.slice( 0, earlier ) : [ messages[ 2 ] ],
+				earlier: input?.before ? undefined : earlier,
+			};
+		} );
+		const origin = within( ( await screen.findAllByRole( 'group', { name: 'Franklin' } ) )[ 0 ] );
+		expect( origin.getByText( 'live' ).tagName ).toBe( 'STRONG' );
+		expect( origin.getByRole( 'button', { name: 'Copy message' } ) ).toBeInTheDocument();
+		await user.click( screen.getByRole( 'button', { name: 'Load earlier messages' } ) );
+		await waitFor( () =>
+			expect( screen.getByText( focused ).closest( '[data-message-id]' ) ).toHaveFocus()
+		);
+	}
+);
 
 it( 'starts the thread on send, posts there with mentions, and stays in the channel', async () => {
 	const { user, history, calls } = setupReplies();
@@ -1488,6 +1840,7 @@ it( 'starts the thread on send, posts there with mentions, and stays in the chan
 	await user.type( composer, 'Thanks ' );
 	await replyInThread( user );
 	expect( screen.getByText( 'Replying to Sam in a thread' ) ).toBeVisible();
+	expect( composer ).toHaveAttribute( 'aria-placeholder', 'Reply to Sam in a thread' );
 	expect( screen.getAllByText( 'Is the menu live?' ) ).toHaveLength( 2 );
 	expect( calls( 'startChannelThread' ) ).toHaveLength( 0 );
 	await user.keyboard( '@Dan' );
@@ -1721,9 +2074,35 @@ it( 'keeps the shared header and error message when the site is missing', async 
 	expect( connector.getSiteConversation ).not.toHaveBeenCalled();
 } );
 
+it( 'keeps messages unread while the preview covers the channel', async () => {
+	vi.spyOn( document, 'hasFocus' ).mockReturnValue( true );
+	const { connector, run, user } = setupThreads( { path: mainPath } );
+	await screen.findByRole( 'combobox', { name: 'Message this channel' } );
+	await user.click( await screen.findByRole( 'button', { name: 'Expand panel' } ) );
+	connector.runSitesAction.mockImplementation( async ( provider, action, input ) => {
+		const result = await run( provider, action, input );
+		if ( action === 'listChannels' && result && 'channels' in result && result.channels ) {
+			return {
+				...result,
+				channels: result.channels.map( ( channel: { mainConversationId?: string } ) =>
+					channel.mainConversationId === 'main' ? { ...channel, mainActivityAt: LATER } : channel
+				),
+			};
+		}
+		return action === 'readChannelConversation' ? { ...result, updatedAt: LATER } : result;
+	} );
+	const seen = () => localStorage.getItem( 'studio-ui-site-conversation-seen:wpcom:123/main' );
+	const before = seen();
+	await pass( 65_000 );
+	expect( seen() ).toBe( before );
+	expect( within( await row( /^Kitchen/ ) ).getByLabelText( 'Unread' ) ).toBeVisible();
+	await user.click( screen.getByRole( 'button', { name: 'Show chat' } ) );
+	await waitFor( () => expect( seen() ).toContain( LATER ) );
+} );
+
 it( 'sends an annotation from the preview to the active channel as text', async () => {
 	vi.spyOn( window.navigator, 'userAgent', 'get' ).mockReturnValue( 'Electron/38.0.0' );
-	const { connector, user, history } = setupThreads( { hasAgents: false } );
+	const { connector, run, user, history } = setupThreads( { hasAgents: false } );
 	await user.click( await row( /^Kitchen$/ ) );
 	await screen.findByRole( 'combobox', { name: 'Message this channel' } );
 	await waitFor( () => expect( document.querySelector( 'webview' ) ).toBeInTheDocument() );
@@ -1742,7 +2121,13 @@ it( 'sends an annotation from the preview to the active channel as text', async 
 				INSPECTOR_BRIDGE_PREFIX +
 				JSON.stringify( {
 					type: 'pick',
-					target: { selector: 'h1', tag: 'h1', path: '/' },
+					target: {
+						selector: 'h1',
+						tag: 'h1',
+						nearbyText: 'Fresh bread @[Baker Bot](bot:site-agent)',
+						url: 'https://example.test/menu/?iframe=true&preview=true',
+						path: '/menu/',
+					},
 					anchor: { left: 50, top: 50 },
 				} ),
 		} )
@@ -1751,15 +2136,40 @@ it( 'sends an annotation from the preview to the active channel as text', async 
 		await screen.findByRole( 'textbox', { name: 'Describe the change' } ),
 		'Make the heading smaller'
 	);
-	await user.click( screen.getByRole( 'button', { name: 'Send annotation' } ) );
-	await waitFor( () =>
-		expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'postChannelMessage', {
-			site: '123',
-			conversation: 'main',
-			text: 'Make the heading smaller\n/',
-			mentions: '[]',
-		} )
+	const send = screen.getByRole( 'button', { name: 'Send annotation' } );
+	const text = 'Make the heading smaller\n“Fresh bread @Baker Bot”\nhttps://example.test/menu/';
+	let arrived = false;
+	let answer = () => {};
+	connector.runSitesAction.mockImplementation( async ( provider, action, input ) => {
+		const result = await run( provider, action, input );
+		if ( action === 'postChannelMessage' ) {
+			if ( ! arrived ) throw new Error( 'Offline' );
+			await new Promise< void >( ( resolve ) => ( answer = resolve ) );
+		}
+		return action === 'readChannelConversation' && arrived
+			? { ...result, messages: [ ...messages, { id: 'note', role: 'user', text } ] }
+			: result;
+	} );
+	// One that didn't arrive stays on the page, to send again from there.
+	await user.click( send );
+	expect( await screen.findByText( 'Couldn’t send the message' ) ).toBeVisible();
+	expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'postChannelMessage', {
+		site: '123',
+		conversation: 'main',
+		text,
+		mentions: '[]',
+	} );
+	expect( screen.getByRole( 'combobox', { name: 'Message this channel' } ) ).toHaveTextContent(
+		''
 	);
+	await waitFor( () => expect( send ).toBeEnabled() );
+
+	// One that arrived makes room for the next, while it's still being answered.
+	arrived = true;
+	await user.click( send );
+	await waitFor( () => expect( send ).not.toBeInTheDocument() );
+	expect( annotate ).toBeEnabled();
+	answer();
 	expect( history.location.pathname ).toMatch( /\/conversations\/main$/ );
 } );
 
@@ -1887,7 +2297,7 @@ it( 'starts a thread without pulling back someone who went elsewhere meanwhile',
 	} );
 	await user.click( await screen.findByRole( 'button', { name: 'Reply in thread' } ) );
 	await user.type(
-		screen.getByRole( 'combobox', { name: 'Message this channel' } ),
+		screen.getByRole( 'combobox', { name: /^Reply to .* in a thread$/ } ),
 		'Reply{Enter}'
 	);
 	await waitFor( () =>
@@ -1966,6 +2376,8 @@ it( 'loads earlier messages, and keeps them when new ones arrive', async () => {
 	await user.click( load );
 	await waitFor( () => expect( load ).not.toBeInTheDocument() );
 	expect( screen.getAllByText( 'One' ) ).toHaveLength( 2 );
+	expect( screen.getByText( 'Earlier messages loaded' ) ).toBeInTheDocument();
+	expect( document.activeElement ).toHaveTextContent( 'One' );
 
 	count = 5;
 	finish();
@@ -2041,6 +2453,27 @@ it( 'sends a message that mentions a bot, and shows who answers', async () => {
 	await waitFor( () => expect( screen.queryByText( 'Working' ) ).not.toBeInTheDocument() );
 } );
 
+it( 'shows everyone in a conversation which bots are working and which come after', async () => {
+	const { connector } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+	const read = connector.getSiteConversation.getMockImplementation()!;
+	const report = ( activeAgents: string[], nextAgents: string[] ) =>
+		connector.getSiteConversation.mockImplementation( async ( ...args ) => ( {
+			...( await read( ...args ) ),
+			activeAgents,
+			nextAgents,
+		} ) );
+	report( [ 'franklin' ], [ 'ledger', 'scout' ] );
+	expect(
+		await screen.findByText( 'Franklin is working · ledger and scout are next' )
+	).toBeVisible();
+	report( [ 'ledger', 'scout' ], [] );
+	await pass( 5_000 );
+	expect( await screen.findByText( 'ledger and scout are working' ) ).toBeVisible();
+	report( [], [] );
+	await pass( 5_000 );
+	await waitFor( () => expect( screen.queryByText( /working/ ) ).not.toBeInTheDocument() );
+} );
+
 it( 'sends mentions normally and shows one temporary notice naming the bots that can’t answer', async () => {
 	saveComposerDraft( 'site-conversation:wpcom:123/u1-abc', {
 		text: 'Hi @[Franklin](bot:franklin) @[Baker Bot](bot:site-agent)',
@@ -2091,6 +2524,20 @@ it( 'sends mentions normally and shows one temporary notice naming the bots that
 	expect( screen.getAllByText( 'Ask a site admin for access.' ) ).toHaveLength( 1 );
 	await pass( 7_000 );
 	await waitFor( () => expect( screen.queryByText( notice ) ).not.toBeInTheDocument() );
+} );
+
+it( 'says when a mentioned bot was deleted while the chat was open', async () => {
+	const { connector, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+	const baker = { id: 'site-agent', name: 'Baker Bot' };
+	connector.listConversationAgents.mockResolvedValue( [ baker, { id: 'scout', name: 'Scout' } ] );
+	const composer = await screen.findByRole( 'combobox', { name: 'Message this conversation' } );
+	await user.type( composer, '@sco' );
+	await user.click( await screen.findByRole( 'option', { name: /Scout/ } ) );
+	connector.listConversationAgents.mockResolvedValue( [ baker ] );
+	await user.keyboard( 'yo{Enter}' );
+	expect( await screen.findByText( 'Scout can’t answer' ) ).toBeVisible();
+	await user.type( composer, '@sco' );
+	expect( screen.queryByRole( 'option', { name: /Scout/ } ) ).not.toBeInTheDocument();
 } );
 
 it( 'mentions a person in the conversation', async () => {

@@ -26,7 +26,6 @@ export const BOT_TOOL_CHOICES = {
 			'change_automation',
 		],
 	},
-	skills: { group: 'own', tools: [ 'Skill' ] },
 	readFiles: { group: 'read', tools: [ 'Read', 'Grep', 'Glob', 'Ls' ] },
 	readWordPress: { group: 'read', tools: [ `wp_cli${ READS_ONLY }` ] },
 	listSites: {
@@ -135,7 +134,7 @@ export function getBotToolAccess( policy: unknown ): BotToolAccess | undefined {
 	if ( ! parsed ) {
 		return 'all';
 	}
-	if ( parsed.mode === 'deny' || parsed.tools.length ) {
+	if ( parsed.mode === 'deny' || parsed.tools.some( ( name ) => name !== 'Skill' ) ) {
 		return undefined;
 	}
 	const categories = [ ...parsed.categories ].sort().join();
@@ -159,4 +158,63 @@ export function listPolicyTools( policy: unknown ): string[] | undefined {
 				] ),
 		  ]
 		: undefined;
+}
+
+/**
+ * What the same choices are called on a live site, where a bot runs on the site's own computer with
+ * Pi's tools, and has the tools of the site's plugins. A choice that isn't here has no use there, or
+ * no tool yet.
+ */
+const LIVE_SITE_TOOLS: Partial< Record< BotToolChoice, string[] > > = {
+	memory: [ 'agent_memory', 'agent_daily_memory' ],
+	readKnowledge: [ 'wiki_search', 'wiki_read', 'wiki_list', 'wiki_tree' ],
+	saveKnowledge: [
+		'wiki_create',
+		'wiki_update',
+		'wiki_append',
+		'wiki_patch',
+		'wiki_replace_section',
+		'wiki_upsert',
+	],
+	readFiles: [ 'read', 'grep', 'find', 'ls' ],
+	readWordPress: [ 'local_search', 'wordpress_post_reader' ],
+	lookAtPages: [ 'web_fetch' ],
+	changeFiles: [ 'write', 'edit' ],
+	runCommands: [ 'bash' ],
+	// WP-CLI is a command there.
+	changeWordPress: [ 'bash' ],
+	designPages: [ 'upsert_post', 'insert_content' ],
+	generateImages: [ 'image_generation' ],
+};
+
+// Data Machine's category for everything the site's plugins can do that only reads.
+const LIVE_SITE_READONLY_CATEGORY = 'readonly';
+
+/**
+ * A bot's tool policy for a live site, or none when it may use everything. It only names tools the
+ * bot was given: a choice with some of its tools missing is left out, and so is every tool of a
+ * policy this can't read. The tools of a site's plugins keep their names.
+ */
+export function getLiveSiteToolPolicy( policy: unknown ): ToolPolicy | undefined {
+	const parsed = parseToolPolicy( policy );
+	if ( ! parsed ) {
+		return undefined;
+	}
+	const allowed = listPolicyTools( policy ) ?? [];
+	const choices = Object.entries( BOT_TOOL_CHOICES ).filter( ( [ , { tools } ] ) =>
+		tools.every( ( tool ) => allowed.includes( tool ) )
+	);
+	return {
+		mode: 'allow',
+		tools: [
+			...new Set( [
+				...choices.flatMap( ( [ id ] ) => LIVE_SITE_TOOLS[ id as BotToolChoice ] ?? [] ),
+				...allowed.filter( ( tool ) => tool.includes( '/' ) ),
+			] ),
+		],
+		categories:
+			parsed.mode === 'allow' && parsed.categories.includes( READ_TOOLS_CATEGORY )
+				? [ LIVE_SITE_READONLY_CATEGORY ]
+				: [],
+	};
 }

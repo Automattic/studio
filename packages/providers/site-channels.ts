@@ -135,6 +135,8 @@ const sessionOutput = z.object( {
 	session: session.extend( {
 		is_main: z.boolean().optional(),
 		viewer: z.string().nullable().optional(),
+		active_agents: z.array( id ).optional(),
+		next_agents: z.array( id ).optional(),
 		parent_session_id: id.nullish(),
 		origin_item_id: id.nullish(),
 		owner_type: z.string(),
@@ -180,18 +182,28 @@ export function isSiteChannelAction( name: string ): name is SiteChannelAction {
 	return actions.includes( name );
 }
 
+// Whether the site answered that the person may not do this.
+function isRefused( output: unknown ) {
+	return [
+		'permission_denied',
+		'rest_ability_cannot_execute',
+		'ability_invalid_permissions',
+		'agents_conversation_session_forbidden',
+		'agents_conversation_session_owner_forbidden',
+		'agents_conversation_session_user_owner_forbidden',
+	].includes( siteAbilityError( output ) ?? '' );
+}
+
 function fail( output?: unknown ): never {
+	if ( isRefused( output ) ) {
+		throw new RemoteSiteError(
+			__( 'Your WordPress account can’t do this on the site.' ),
+			'site_channels'
+		);
+	}
 	const code = siteAbilityError( output );
 	let message: string;
 	switch ( code ) {
-		case 'permission_denied':
-		case 'rest_ability_cannot_execute':
-		case 'ability_invalid_permissions':
-		case 'agents_conversation_session_forbidden':
-		case 'agents_conversation_session_owner_forbidden':
-		case 'agents_conversation_session_user_owner_forbidden':
-			message = __( 'Your WordPress account can’t do this on the site.' );
-			break;
 		case 'outdated_agents_api':
 		case 'rest_ability_not_found':
 		case 'rest_no_route':
@@ -326,12 +338,13 @@ async function listChannels( run: RunAbility ): Promise< SiteChannels | null > {
 		const output = await run( 'agents/list-channels', { cursor: offset, limit } );
 		if (
 			offset === 0 &&
-			[
-				'outdated_agents_api',
-				'rest_ability_not_found',
-				'rest_no_route',
-				'agents_channel_store_unavailable',
-			].includes( siteAbilityError( output ) ?? '' )
+			( isRefused( output ) ||
+				[
+					'outdated_agents_api',
+					'rest_ability_not_found',
+					'rest_no_route',
+					'agents_channel_store_unavailable',
+				].includes( siteAbilityError( output ) ?? '' ) )
 		)
 			return null;
 		const page = parse( channelsOutput, output );
@@ -425,20 +438,20 @@ async function listChannelThreads(
 }
 
 // The latest messages, or the ones just before the first `before`.
+// Null when the site doesn't let the person read the conversation.
 async function readConversation(
 	conversation: string,
 	before: number | undefined,
 	run: RunAbility
-): Promise< SiteConversation > {
-	const read = async ( cursor?: number, count = limit ) =>
-		parse(
-			sessionOutput,
-			await run( 'agents/get-conversation-session', {
-				session_id: conversation,
-				limit: count,
-				...( cursor === undefined ? {} : { cursor } ),
-			} )
-		).session;
+): Promise< SiteConversation | null > {
+	const request = ( cursor?: number, count = limit ) =>
+		run( 'agents/get-conversation-session', {
+			session_id: conversation,
+			limit: count,
+			...( cursor === undefined ? {} : { cursor } ),
+		} );
+	const read = async ( cursor: number, count?: number ) =>
+		parse( sessionOutput, await request( cursor, count ) ).session;
 	const parseMessages = ( page: Awaited< ReturnType< typeof read > > ) =>
 		page.messages.flatMap( ( value ) => {
 			const parsed = message.safeParse( value );
@@ -461,7 +474,9 @@ async function readConversation(
 	let page: Awaited< ReturnType< typeof read > >;
 	let originMessage: SiteConversation[ 'messages' ][ number ] | undefined;
 	if ( before === undefined ) {
-		page = await read();
+		const latest = await request();
+		if ( isRefused( latest ) ) return null;
+		page = parse( sessionOutput, latest ).session;
 		start = page.next_cursor === null ? 0 : Math.max( 0, page.message_count - limit );
 		if ( page.parent_session_id && page.origin_item_id ) {
 			originMessage = parseMessages( page ).find( ( row ) => row.id === page.origin_item_id );
@@ -477,6 +492,8 @@ async function readConversation(
 		channelId: page.owner_key,
 		isMain: page.is_main,
 		viewer: page.viewer,
+		activeAgents: page.active_agents,
+		nextAgents: page.next_agents,
 		...( start && { earlier: start } ),
 		...( originMessage &&
 			page.parent_session_id && {

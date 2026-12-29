@@ -4,8 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
 	createRoute,
 	Outlet,
-	useMatches,
 	useNavigate,
+	useRouter,
 	useRouterState,
 } from '@tanstack/react-router';
 import { __, isRTL } from '@wordpress/i18n';
@@ -14,6 +14,7 @@ import {
 	useCallback,
 	useEffect,
 	useLayoutEffect,
+	useMemo,
 	useRef,
 	useState,
 	type ReactNode,
@@ -106,15 +107,20 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 		if ( hasProvider ) setProviderPromptOpen( false );
 	}, [ hasProvider ] );
 	const pathname = useRouterState( { select: ( state ) => state.location.pathname } );
-	const match = useMatches( { select: ( matches ) => matches.at( -1 ) } );
+	// From the path rather than useMatches(), which also changes with the search params: that rendered
+	// the whole layout for every settings section, and twice for every site.
+	const router = useRouter();
+	const { route, params } = useMemo( () => {
+		const [ , params, route ] = router.getMatchedRoutes( pathname );
+		return { route: route?.fullPath, params };
+	}, [ router, pathname ] );
 	const { data: preferences } = useUserPreferences();
-	const sessionId = match?.fullPath === '/sessions/$sessionId' ? match.params.sessionId : undefined;
-	const homeSiteId = match?.fullPath === '/sites/$siteId' ? match.params.siteId : undefined;
-	const newSessionSiteId =
-		match?.fullPath === '/sites/$siteId/new' ? match.params.siteId : undefined;
+	const sessionId = route === '/sessions/$sessionId' ? params.sessionId : undefined;
+	const homeSiteId = route === '/sites/$siteId' ? params.siteId : undefined;
+	const newSessionSiteId = route === '/sites/$siteId/new' ? params.siteId : undefined;
 	const conversation =
-		match?.fullPath === '/sites/$siteId/conversations/$conversationId' && preferences?.multiplayer
-			? match.params
+		route === '/sites/$siteId/conversations/$conversationId' && preferences?.multiplayer
+			? params
 			: undefined;
 	const conversationSiteId = conversation?.siteId;
 	const conversationId = conversation?.conversationId;

@@ -10,16 +10,20 @@ import { pathExists, recursiveCopyDirectory } from '@studio/common/lib/fs-utils'
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { isNetworkError } from '@studio/common/lib/network-utils';
 import { createPassword } from '@studio/common/lib/passwords';
+import { getRemoteSites, getSavedRemoteSites } from '@studio/common/lib/remote-sites';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
 import { listAiSessions } from '@studio/agent/node/sessions/store';
 import { updateConfig } from '@studio/common/lib/config/store';
+import type { BotSkill } from '@studio/common/sites/bot-skills';
 import {
 	getOrganizationDirectory,
 	getSessionsDirectory,
 } from '@studio/common/lib/well-known-paths';
 import { STUDIO_BOT, isBotOnSite } from '@studio/common/sites/bots';
+import { getLiveSiteToolPolicy } from '@studio/common/sites/bot-tools';
 import {
 	chatMemberPoliciesSchema,
+	getAboutYouPath,
 	isOrganizationListed,
 	readAutomations,
 	readOrganizationBots,
@@ -39,12 +43,17 @@ import {
 	withOrganizationLock as withLock,
 	type OrganizationChannelChange,
 } from '@studio/common/sites/organization-channels';
+import {
+	knowledgeResultSchema,
+	knowledgePageSummarySchema,
+	type KnowledgeRequest,
+} from '@studio/common/sites/knowledge';
 import type { LocalSiteBot } from '@studio/common/sites/site-agents';
 import { addBotToSite } from '@studio/common/sites/remote-sites';
 import { APP_CLIENT } from '@studio/agent/core/clients';
 import { parseRemoteSite } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { connectToDaemon, isProcessRunning, stopProcess } from 'cli/lib/daemon-client';
 import { installFromZip } from 'cli/lib/dependency-management/install-from-zip';
@@ -53,7 +62,7 @@ import { getAvailablePorts } from 'cli/lib/native-php/worker-ports';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { getProcessName, setUpSite, startHiddenServer } from 'cli/lib/wordpress-server-manager';
-import { ExpectedLoggerError } from 'cli/lib/logger-error';
+import { ExpectedLoggerError, PlainLoggerError } from 'cli/lib/logger-error';
 import { Logger } from 'cli/logger';
 import { HOME_HEADER, HOME_MU_PLUGIN } from './php';
 import type {
@@ -69,8 +78,8 @@ import type {
 export const PLUGINS = [
 	{
 		slug: 'data-machine',
-		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.284.0/data-machine.zip',
-		sha256: '59546eabce9567400c71ed0d65b462f2b70388dcb3917fc3c566b88d56f32f90',
+		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.287.0/data-machine.zip',
+		sha256: 'c07bb20fa5542f84374a5df45d8fbb263f23d5cc96b499d47378720b7a9bac14',
 	},
 	{
 		slug: 'intelligence',
@@ -341,6 +350,7 @@ async function askHome(
 			| 'export'
 			| 'moved'
 			| 'memory'
+			| 'save-skill'
 			| 'knowledge'
 			| 'automations'
 			| 'turn'
@@ -397,8 +407,30 @@ export async function deleteHomeBot( id: string ): Promise< OrganizationBot[] > 
 // Says which site a bot may be on already, for when its move is interrupted.
 const getMovePath = ( id: string ) => path.join( getOrganizationDirectory(), `moving-${ id }` );
 
+// The site of a move that hasn't finished, or nothing.
+const readMove = ( id: string ) => fs.readFile( getMovePath( id ), 'utf8' ).catch( () => '' );
+
+async function getSiteName( site: string ) {
+	const { provider, identifier } = parseRemoteSite( site );
+	const known = [
+		...( await getRemoteSites( provider ) ),
+		...( await getSavedRemoteSites( provider ) ),
+	];
+	return known.find( ( { id } ) => String( id ) === String( identifier ) )?.name ?? site;
+}
+
+async function describeUnfinishedMove( site: string ) {
+	return sprintf(
+		/* translators: %s: the name of a live site. */
+		__( 'This bot is already partly on %s. Move it there to finish.' ),
+		await getSiteName( site )
+	);
+}
+
 // Its automations stop with a bot that leaves the home.
-async function removeFromHome( input: { id: string; do: 'delete' | 'moved' } ) {
+async function removeFromHome(
+	input: { id: string; do: 'delete' } | { id: string; do: 'moved'; version: string }
+) {
 	const bots = await askForBots( input );
 	await fs.rm( getMovePath( input.id ), { force: true } );
 	if ( ( await readAutomations() ).some( ( { bot } ) => bot === input.id ) ) {
@@ -412,7 +444,20 @@ export async function changeAutomations( change: {
 	save?: Partial< Automation >;
 	pause?: { id: string; paused: boolean };
 	delete?: string;
+	// Pauses a bot's automations while it moves, unless they changed since that version of them.
+	hold?: { id: string; version: string };
+	// The bot whose held automations go on here.
+	release?: string;
 } ): Promise< Automation[] > {
+	if ( change.pause && ! change.pause.paused ) {
+		const { id } = change.pause;
+		const bot = ( await readAutomations() ).find( ( item ) => item.id === id )?.bot;
+		const site = bot && ( await readMove( bot ) );
+		if ( site ) {
+			// It may still run there.
+			throw new ExpectedLoggerError( await describeUnfinishedMove( site ) );
+		}
+	}
 	await ensureOrganizationHome( new Logger() );
 	return withLock( 'bots.lock', async () =>
 		saveAutomations( await askHome( { ...change, do: 'automations' } ) )
@@ -464,9 +509,17 @@ export function getBotAutomations( bot: string, chat: string ): Automations {
 }
 
 const exportSchema = z.object( {
-	bundle: z.record( z.string(), z.unknown() ),
+	bundle: z.looseObject( {
+		agent: z.looseObject( {
+			agent_config: z
+				.looseObject( { tool_policy: z.unknown().optional() } )
+				// PHP writes an empty one as a list.
+				.or( z.tuple( [] ).transform( () => ( { tool_policy: undefined } ) ) ),
+		} ),
+	} ),
 	running: z.array( z.string() ),
 	paused: z.array( z.string() ),
+	version: z.string(),
 } );
 
 /** Moves a bot to a live site. It answers here until it has said hello there. */
@@ -475,52 +528,162 @@ export async function moveHomeBot( id: string, site: string ): Promise< Organiza
 	if ( ! identifier ) {
 		throw new Error( `Not a live site: ${ site }` );
 	}
+	const record = getMovePath( id );
+	const started = await readMove( id );
+	if ( started && started !== site ) {
+		throw new ExpectedLoggerError( await describeUnfinishedMove( started ) );
+	}
 	// A home set up before automations could move is updated first.
 	await ensureOrganizationHome( new Logger() );
-	const record = getMovePath( id );
-	await addBotToSite(
-		getProviderServices( provider ),
-		identifier,
-		{
-			id,
-			arriving: ( await fs.readFile( record, 'utf8' ).catch( () => '' ) ) === site,
-			setArriving: ( arriving ) =>
-				arriving ? replaceFile( record, site ) : fs.rm( record, { force: true } ),
-			export: async () => exportSchema.parse( await askHome( { id, do: 'export' } ) ),
-		},
-		APP_CLIENT
-	);
-	return removeFromHome( { id, do: 'moved' } );
+	// The version of its automations that goes, and whether they're paused here for it.
+	let version = '';
+	let hasRunning = false;
+	let held = false;
+	try {
+		await addBotToSite(
+			getProviderServices( provider ),
+			identifier,
+			{
+				id,
+				arriving: started === site,
+				setArriving: ( arriving ) =>
+					arriving ? replaceFile( record, site ) : fs.rm( record, { force: true } ),
+				export: async () => {
+					const exported = exportSchema.parse( await askHome( { id, do: 'export' } ) );
+					version = exported.version;
+					hasRunning = exported.running.length > 0;
+					const { agent } = exported.bundle;
+					// The live site knows the tools it was given by other names.
+					const tool_policy = getLiveSiteToolPolicy( agent.agent_config.tool_policy );
+					const bundle = tool_policy
+						? {
+								...exported.bundle,
+								agent: { ...agent, agent_config: { ...agent.agent_config, tool_policy } },
+						  }
+						: exported.bundle;
+					return { ...exported, bundle };
+				},
+				holdAutomations: async () => {
+					held = hasRunning;
+					await changeAutomations( { hold: { id, version } } );
+				},
+				releaseAutomations: async () => {
+					await changeAutomations( { release: id } );
+					held = false;
+				},
+			},
+			APP_CLIENT
+		);
+		return await removeFromHome( { id, do: 'moved', version } );
+	} catch ( error ) {
+		if ( ! held ) throw error;
+		throw new PlainLoggerError(
+			sprintf(
+				/* translators: %s: the name of a live site. */
+				__(
+					'The move to %s didn’t finish, so this bot’s automations are paused here. Move it there again to finish.'
+				),
+				await getSiteName( site )
+			),
+			error
+		);
+	}
 }
 
-/** Changes a section of one of a bot's own files. */
+/** Changes a section of one of a bot's own files, or of what all bots know about the user. */
 export async function saveHomeBotMemory( id: string, change: MemoryChange ): Promise< void > {
 	// A home set up before bots could do this is updated first.
 	await ensureOrganizationHome( new Logger() );
 	await askForBots( { ...change, id, do: 'memory' } );
 }
 
-const knowledgeSchema = z.object( {
-	documents: z
-		.array( z.object( { id: z.number(), title: z.string(), excerpt: z.string().optional() } ) )
-		.optional(),
+export async function saveHomeBotSkill( id: string, skill: BotSkill ): Promise< void > {
+	await ensureOrganizationHome( new Logger() );
+	await askForBots( { id, skill, do: 'save-skill' } );
+}
+
+const knowledgeEntry = knowledgePageSummarySchema.extend( {
+	inside: z.string().optional(),
+	excerpt: z.string().optional(),
+} );
+const botKnowledgeSchema = z.object( {
+	pages: z.array( knowledgeEntry ).optional(),
+	more: z.boolean().optional(),
+	id: z.number().optional(),
 	title: z.string().optional(),
+	inside: z.string().optional(),
+	children: z.array( knowledgePageSummarySchema ).optional(),
 	content: z.string().optional(),
 	changed: z.string().optional(),
 	changedBy: z.string().optional(),
 } );
 
-/** The documents the home's bots share. What a bot changes there has its name on it. */
 export function getHomeKnowledge( { id, name }: { id: string; name: string } ): Knowledge {
 	const ask = async ( input: object ) => {
+		assertMultiplayerEnabled();
 		await ensureOrganizationHome( new Logger() );
-		return askHome( { ...input, id, name, do: 'knowledge' } );
+		return checkKnowledgeRefusal( await askHome( { ...input, id, name, do: 'knowledge' } ) );
 	};
 	return {
-		read: async ( input ) => knowledgeSchema.parse( await ask( input ) ),
+		read: async ( input ) => {
+			assertMultiplayerEnabled();
+			if ( ! ( await isOrganizationListed() ) ) {
+				if ( input.page ) throw new ExpectedLoggerError( __( 'This page was deleted.' ) );
+				return { pages: [] };
+			}
+			return botKnowledgeSchema.parse(
+				await ask( { ...input, action: input.page ? 'read' : 'list' } )
+			);
+		},
 		save: async ( change ) =>
-			z.object( { id: z.number(), title: z.string() } ).parse( await ask( change ) ),
+			z.object( { id: z.number(), title: z.string() } ).parse(
+				await ask( {
+					...change,
+					action: change.page ? 'save' : 'add',
+				} )
+			),
 	};
+}
+
+function checkKnowledgeRefusal( result: unknown ) {
+	const refusal = z.object( { refused: z.string() } ).safeParse( result );
+	if ( ! refusal.success ) return result;
+	const reasons: Record< string, string > = {
+		changed: __(
+			'This page changed while you were editing it. Copy your edits, then reopen the page to see the latest version.'
+		),
+		gone: __( 'This page was deleted.' ),
+		taken: __(
+			'There’s already a page with that title in this place. Choose another title or place.'
+		),
+		'place-gone': __( 'The place you picked is no longer available.' ),
+		cycle: __( 'A page can’t move into itself or a page inside it.' ),
+		choose: __( 'Choose whether to keep or delete the pages inside.' ),
+		'keep-taken': __(
+			'Can’t keep the pages inside because a page with the same title is already there. Rename one of those pages first.'
+		),
+		blank: __( 'Write some text to add a page.' ),
+		title: __( 'Enter a title for the page.' ),
+		match: __( 'The text to replace must appear exactly once on the page.' ),
+	};
+	throw new ExpectedLoggerError(
+		reasons[ refusal.data.refused ] ?? __( 'Couldn’t change the page.' )
+	);
+}
+
+export async function runHomeKnowledgeRequest(
+	request: KnowledgeRequest,
+	logger: Logger< string >
+) {
+	assertMultiplayerEnabled();
+	if ( request.action !== 'add' && ! ( await isOrganizationListed() ) ) {
+		if ( request.action === 'list' ) return { pages: [] };
+		throw new ExpectedLoggerError( __( 'This page was deleted.' ) );
+	}
+	await ensureOrganizationHome( logger );
+	return knowledgeResultSchema.parse(
+		checkKnowledgeRefusal( await askHome( { ...request, do: 'knowledge' } ) )
+	);
 }
 
 const homeTurnSchema = z.object( {
@@ -576,18 +739,21 @@ export async function changeHomeChannel(
 	assertMultiplayerEnabled();
 	const input = organizationChannelChangeSchema.parse( change );
 	await ensureOrganizationHome( logger );
-	return withLock( 'chat.lock', async () => {
-		const channel =
-			input.action === 'delete'
-				? ( await readOrganizationChannels() ).find( ( row ) => row.id === input.id )
-				: undefined;
-		const chats =
-			input.action === 'delete'
-				? ( await listAiSessions( getSessionsDirectory() ) ).filter(
-						( session ) => session.channelId === input.id
-				  )
-				: [];
-		const saved = await saveOrganizationChannels( await askHome( { ...input, do: 'channel' } ) );
+	if ( input.action !== 'delete' ) {
+		return withLock( 'chat.lock', async () =>
+			saveOrganizationChannels( await askHome( { ...input, do: 'channel' } ) )
+		);
+	}
+	const remove = async () => {
+		const channel = ( await readOrganizationChannels() ).find( ( row ) => row.id === input.id );
+		const chats = ( await listAiSessions( getSessionsDirectory() ) ).filter(
+			( session ) => session.channelId === input.id
+		);
+		const changed = await askHome( {
+			...input,
+			do: 'channel',
+			chats: chats.map( ( { id } ) => id ),
+		} );
 		if ( chats.length ) {
 			await updateConfig( ( { sessions } ) => {
 				for ( const { id, isChannelMain } of chats ) {
@@ -599,8 +765,12 @@ export async function changeHomeChannel(
 				}
 			} );
 		}
-		return saved;
-	} );
+		await saveAutomations( z.object( { automations: z.unknown() } ).parse( changed ).automations );
+		// Last, so the channel stays listed to try again if anything before this fails.
+		return saveOrganizationChannels( changed );
+	};
+	// The bots' lock first, as when an automation runs.
+	return withLock( 'bots.lock', () => withLock( 'chat.lock', remove ) );
 }
 
 async function assertChannelAvailable( id?: string ) {
@@ -628,7 +798,9 @@ export async function getHomeChatMembers(
 						{
 							policy: {
 								respond:
-									answers === 'rule'
+									input.channelId && id === STUDIO_BOT.id
+										? 'fallback'
+										: answers === 'rule'
 										? 'always'
 										: answers ?? ( id === STUDIO_BOT.id ? 'always' : 'mention' ),
 								criteria: rule,
@@ -696,14 +868,18 @@ export async function takeHomeTurn( input: {
 export async function readBotFiles(
 	bot: Pick< OrganizationBot, 'name' | 'files' >
 ): Promise< SiteBot > {
+	// A bot that lives on a site knows about the user here what the others do.
+	const about = await getAboutYouPath();
 	const files = await Promise.all(
-		bot.files.map( async ( file ) => ( {
-			filename: file.filename,
-			layer: file.layer,
-			content: (
-				file.content ?? ( await fs.readFile( file.path, 'utf8' ).catch( () => '' ) )
-			).trim(),
-		} ) )
+		bot.files.map( async ( file ) => {
+			const isAbout = about && file.filename === 'USER.md';
+			const read = () => fs.readFile( isAbout ? about : file.path, 'utf8' ).catch( () => '' );
+			return {
+				filename: file.filename,
+				layer: file.layer,
+				content: ( isAbout ? await read() : file.content ?? ( await read() ) ).trim(),
+			};
+		} )
 	);
 	return {
 		name: bot.name,

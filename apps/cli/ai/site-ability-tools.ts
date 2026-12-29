@@ -1,17 +1,27 @@
 import crypto from 'node:crypto';
-import { parseToolPolicy } from '@studio/common/sites/bot-tools';
+import { parseToolPolicy, READ_TOOLS_CATEGORY } from '@studio/common/sites/bot-tools';
 import type { SiteBotTool } from '@studio/agent/core/system-prompt';
 import type { SiteAbility } from '@studio/common/sites/site-abilities';
 
-// The abilities a bot's policy names, as the tools the model gets.
+// What the site's WordPress and plugins can do, as a bot's tools.
 
 // As many characters as every provider takes in a tool's name.
 const MAX_NAME = 64;
+
+// What runs the bots themselves. They have tools of their own for that, and hundreds of these would
+// crowd out the site's plugins in a search.
+const BOT_PLUMBING = /^(agents|datamachine)\//;
 
 /** The abilities a policy allows by name. */
 export function listPolicyAbilities( toolPolicy: unknown ): string[] {
 	const policy = parseToolPolicy( toolPolicy );
 	return policy?.mode === 'allow' ? policy.tools.filter( ( name ) => name.includes( '/' ) ) : [];
+}
+
+/** Whether a policy allows abilities it doesn't name, for the bot to search. */
+export function allowsMoreAbilities( toolPolicy: unknown ): boolean {
+	const policy = parseToolPolicy( toolPolicy );
+	return policy?.mode !== 'allow' || policy.categories.includes( READ_TOOLS_CATEGORY );
 }
 
 // WordPress's own name for it as a function.
@@ -76,10 +86,13 @@ function toParameters( input: unknown ): { parameters: Record< string, unknown >
 		: { parameters: { type: 'object', properties: { input: schema } }, wraps: true };
 }
 
-/** The tools for the abilities named, of those the site has, and what runs each. */
+/**
+ * The site's abilities as tools, and what runs each. The bot has those named from the start, and
+ * searches for the others: a site can have hundreds. Its policy still decides which it may use.
+ */
 export function createAbilityTools( abilities: SiteAbility[], names: string[] ) {
 	const chosen = abilities
-		.filter( ( { name } ) => names.includes( name ) )
+		.filter( ( { name } ) => names.includes( name ) || ! BOT_PLUMBING.test( name ) )
 		.map( ( ability ) => ( { ability, ...toParameters( ability.input ) } ) );
 	const tools: SiteBotTool[] = chosen.map(
 		( { ability: { name, label, description, readonly }, parameters } ) => ( {
@@ -89,6 +102,7 @@ export function createAbilityTools( abilities: SiteAbility[], names: string[] ) 
 			description,
 			parameters,
 			readonly,
+			deferred: ! names.includes( name ),
 		} )
 	);
 	return {

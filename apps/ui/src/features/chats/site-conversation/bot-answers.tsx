@@ -21,8 +21,14 @@ import styles from './style.module.css';
 import type { SiteBotPolicy, SiteMember } from '@studio/providers';
 
 type Bot = Extract< SiteMember, { type: 'bot' } >;
-type Preset = 'always' | 'rule' | 'mention' | 'never';
+type Preset = 'fallback' | 'always' | 'rule' | 'mention' | 'never';
 type Option = { value: string; label: string };
+
+// Only WordPress Studio in a local channel has this setup, until another is saved.
+const fallbackPreset = () => ( {
+	value: 'fallback',
+	label: __( 'Answers when no other bot does' ),
+} );
 
 const presets = () =>
 	[
@@ -49,7 +55,7 @@ export function effectiveAnswers( policy: SiteBotPolicy ): SiteBotPolicy {
 
 function presetFor( answers: SiteBotPolicy ): Preset | 'custom' {
 	const { respond, start, continue: following, criteria } = answers;
-	if ( respond === 'never' ) return 'never';
+	if ( respond === 'never' || respond === 'fallback' ) return respond;
 	if ( respond === 'always' && start === 'message' ) {
 		if ( following === 'judge' && typeof criteria === 'string' && criteria.trim() ) return 'rule';
 		if ( following === 'eligible' && criteria === '' ) return 'always';
@@ -80,7 +86,7 @@ function choosePreset( preset: Preset, answers: SiteBotPolicy ): SiteBotPolicy {
 	return {
 		...answers,
 		respond: preset === 'rule' ? 'always' : preset,
-		start: preset === 'mention' ? 'mention' : 'message',
+		start: preset === 'mention' || preset === 'fallback' ? 'mention' : 'message',
 		continue: preset === 'rule' ? 'judge' : 'eligible',
 		criteria: preset === 'rule' && typeof answers.criteria === 'string' ? answers.criteria : '',
 	};
@@ -365,6 +371,7 @@ export function BotAnswers( {
 	const preset = editingRule && isRuleDraft( answers ) ? 'rule' : presetFor( answers );
 	const rule = typeof answers.criteria === 'string' ? answers.criteria : '';
 	const flags = { readOnly, disabled };
+	const canFallBack = bot.policy.respond === 'fallback';
 	return (
 		<FieldGroup>
 			{ ! reset && (
@@ -372,7 +379,7 @@ export function BotAnswers( {
 					<AnswerChoice
 						label={ sprintf( /* translators: %s: bot name. */ __( 'When %s answers' ), bot.name ) }
 						value={ preset }
-						options={ presets() }
+						options={ canFallBack ? [ fallbackPreset(), ...presets() ] : presets() }
 						showLabel={ false }
 						{ ...flags }
 						onChange={ ( next ) =>
@@ -451,7 +458,9 @@ export function BotAnswers( {
 									key={ field }
 									label={ label }
 									value={ answers[ field ] }
-									options={ options }
+									options={
+										canFallBack && field === 'respond' ? [ fallbackPreset(), ...options ] : options
+									}
 									{ ...flags }
 									onChange={ ( value ) =>
 										onChange(

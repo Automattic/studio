@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { setComposerText } from '@/test/composer-input';
 import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
-import { promptEntry } from '@/test/session-entries';
+import { assistantTextEntry, promptEntry, turnClosedEntry } from '@/test/session-entries';
 
 it.each( [ true, false ] )(
 	'groups local, siteless and orphaned chats only with Multiplayer on (%s)',
@@ -186,4 +186,67 @@ it( 'adds the first channel, reopens its main chat after reload, and lists only 
 	expect(
 		within( reloadedThreads ).getByRole( 'button', { name: 'Draft the announcement' } )
 	).toHaveAttribute( 'aria-current', 'page' );
+} );
+
+it( 'opens a channel’s chat at once, and deletes it while another channel is busy', async () => {
+	let channels = [
+		{ id: '2', name: 'Planning' },
+		{ id: '3', name: 'Launch' },
+	];
+	let failed = false;
+	const main = ( id: string, channelId: string ) => ( {
+		summary: makeSession( { id, channelId, isChannelMain: true, firstPrompt: 'Our plan' } ),
+		entries: [
+			promptEntry( 'Our plan' ),
+			assistantTextEntry( 'Noted.' ),
+			turnClosedEntry( 'success' ),
+		],
+	} );
+	const connector = createFakeConnector(
+		{
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			sessions: [ main( 'planning', '2' ), main( 'launch', '3' ) ],
+		},
+		{
+			getOrganizationChannels: async () => channels,
+			changeOrganizationChannel: async ( change ) => {
+				if ( change.action !== 'delete' ) throw new Error( 'Expected a deletion' );
+				if ( ! failed ) {
+					failed = true;
+					throw new Error( 'Try again.' );
+				}
+				channels = channels.filter( ( { id } ) => id !== change.id );
+				return { channels };
+			},
+		}
+	);
+	const { user, history } = renderApp( { connector, path: '/sessions/launch' } );
+	await user.click( await screen.findByRole( 'button', { name: 'Planning' } ) );
+	await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/planning' ) );
+	expect( connector.createSession ).not.toHaveBeenCalled();
+	const reply = ( await screen.findByText( 'Noted.' ) ).closest< HTMLElement >(
+		'[data-message-id]'
+	)!;
+	await user.click( within( reply ).getByRole( 'button', { name: 'Message actions' } ) );
+	expect( await screen.findByRole( 'menuitem', { name: 'Branch in new chat' } ) ).toBeVisible();
+	await user.keyboard( '{Escape}' );
+	act( () =>
+		connector.emit( 'onAgentEvent', {
+			sessionId: 'launch',
+			runId: 'launch-run',
+			event: { type: 'run.started', timestamp: new Date().toISOString() },
+		} )
+	);
+
+	await user.click( screen.getByRole( 'button', { name: 'Channel actions for Planning' } ) );
+	await user.click( await screen.findByRole( 'menuitem', { name: 'Delete channel' } ) );
+	const dialog = within( await screen.findByRole( 'alertdialog' ) );
+	await user.click( dialog.getByRole( 'button', { name: 'Delete' } ) );
+	expect( await dialog.findByText( 'Try again.' ) ).toBeVisible();
+	await user.click( dialog.getByRole( 'button', { name: 'Delete' } ) );
+	await waitFor( () => expect( screen.queryByRole( 'alertdialog' ) ).not.toBeInTheDocument() );
+	expect( await screen.findByText( 'This channel was deleted' ) ).toBeInTheDocument();
+	expect( screen.queryByRole( 'button', { name: 'Message actions' } ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'button', { name: 'Reply in thread' } ) ).not.toBeInTheDocument();
 } );

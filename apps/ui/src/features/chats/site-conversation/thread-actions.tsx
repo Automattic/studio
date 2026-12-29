@@ -84,15 +84,17 @@ export function ThreadActions( {
 						} }
 					>
 						{ checking && <Spinner /> }
-						{ checking
-							? __( 'Checking access…' )
-							: ! access
-							? __( 'Couldn’t check access' )
-							: access.viewer || ( joined && access.legacy )
-							? __( 'Leave thread' )
-							: joined
-							? __( 'Unfollow thread' )
-							: __( 'No thread actions available' ) }
+						<span role="status">
+							{ checking
+								? __( 'Checking access…' )
+								: ! access
+								? __( 'Couldn’t check access' )
+								: access.viewer || ( joined && access.legacy )
+								? __( 'Leave thread' )
+								: joined
+								? __( 'Unfollow thread' )
+								: __( 'No thread actions available' ) }
+						</span>
 					</Menu.Item>
 				</Menu.Popup>
 			</Menu.Root>

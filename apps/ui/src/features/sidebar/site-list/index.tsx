@@ -14,7 +14,13 @@ import {
 	ThumbnailTooltipImage,
 } from '@studio/ds';
 import { useMediaQuery } from '@studio/ds/hooks';
-import { CollapseAllIcon, PlusIcon, SearchIcon, SquarePenIcon } from '@studio/ds/icons';
+import {
+	BookOpenIcon,
+	CollapseAllIcon,
+	PlusIcon,
+	SearchIcon,
+	SquarePenIcon,
+} from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useRouter, useRouterState } from '@tanstack/react-router';
 import { getProvider } from '@studio/providers';
@@ -36,7 +42,6 @@ import {
 	type ReactNode,
 	type RefObject,
 } from 'react';
-import { useSessionsBusy } from '@/data/agent-runs/use-agent-run';
 import { errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { isLiveSiteId, useWorkspaceSiteLists } from '@/data/queries/use-live-sites';
@@ -87,11 +92,17 @@ import {
 } from '@/features/sites';
 import { ChatRow, RetryLoadingChats } from './chat-row';
 import { LiveSiteSection } from './live-site-section';
-import { ChannelRow } from './native-channel-row';
+import { ChannelRow, isActiveSince } from './native-channel-row';
 import { DefaultChannelRow } from './default-channel-row';
 import { useProvideCollapseAll } from './collapse-all';
 import { SiteGroupMenu } from './custom-sections';
-import { EarlierChats, SiteMultiplayer, useSidebarMultiplayer } from './site-multiplayer';
+import {
+	EarlierChats,
+	SiteMultiplayer,
+	usePreloadRecentChats,
+	useSidebarMultiplayer,
+} from './site-multiplayer';
+import { AttentionMark, type Attention } from './attention-mark';
 import { SidebarSelection } from './selection';
 import { OrganizationSwitcher } from './organization-switcher';
 import type { SidebarOrganization } from './sidebar-organization';
@@ -322,6 +333,7 @@ export function SiteList( {
 		sessions: allSessions,
 		siteId: activeSiteId,
 		conversationId: params.conversationId,
+		chatHidden: !! panel?.chatHidden,
 	} );
 	const [ creatingChannel, setCreatingChannel ] = useState< {
 		site: SiteDetails;
@@ -377,6 +389,7 @@ export function SiteList( {
 		autoCollapseSites,
 		pathname === initialPath && ! activeChatIsShortcut
 	);
+	usePreloadRecentChats( orderedSites, siteContent, revealed, active );
 
 	const [ expandedChannels, setExpandedChannels ] = useState< ReadonlySet< string > >(
 		() => new Set()
@@ -396,13 +409,6 @@ export function SiteList( {
 		} );
 	};
 
-	const localChatsBusy = useSessionsBusy(
-		ownChannels
-			? ( allSessions ?? [] )
-					.filter( ( session ) => session.channelId && ! session.archived )
-					.map( ( session ) => session.id )
-			: []
-	);
 	const activeLocalThread =
 		ownChannels &&
 		allSessions?.find(
@@ -425,7 +431,18 @@ export function SiteList( {
 		site?: SiteDetails
 	) => {
 		const { href } = router.state.location;
-		const sessionId = await openOrganizationChat( channelId, main, site );
+		// Opening a new one can wait for the bots' WordPress.
+		const existing =
+			main &&
+			allSessions?.find(
+				( session ) =>
+					session.isChannelMain &&
+					! session.archived &&
+					( channelId
+						? session.channelId === channelId
+						: isDefaultChannelChat( session, orderedSites, site?.id ) )
+			);
+		const sessionId = existing ? existing.id : await openOrganizationChat( channelId, main, site );
 		// They went elsewhere meanwhile.
 		if ( router.state.location.href !== href ) return;
 		setChannelExpanded( site?.id ?? '', channelId ?? 'default', true );
@@ -690,6 +707,15 @@ export function SiteList( {
 		);
 	};
 
+	const hasUnread = ( chats: AiSessionSummary[] ) =>
+		multiplayer && chats.some( ( chat ) => chat.unread && chat.id !== activeSessionId );
+	const getAttention = ( hidden: SiteRow[] ): Attention => ( {
+		mentioned: hidden.some( ( { site } ) => siteContent.get( site.id )?.mentioned ),
+		unread: hidden.some(
+			( { site } ) =>
+				siteContent.get( site.id )?.unread || hasUnread( chatsBySite.get( site.id ) ?? NO_CHATS )
+		),
+	} );
 	const revealSiteInGroup = ( siteId: string ) => {
 		const sectionId = sectionBySite.get( siteId );
 		const pinned = pins.includes( sitePinKey( siteId ) );
@@ -912,7 +938,7 @@ export function SiteList( {
 			visibleLiveIds.has( site.id ) ||
 			site.id === activeSiteKey
 	);
-	const moreLiveSites = visibleSites.length < matching.length;
+	const hiddenLiveSites = matching.filter( ( row ) => ! visibleSites.includes( row ) );
 	let listContent: ReactNode;
 	const showSkeleton = localMachine && sitesLoading && ! orderedSites.length;
 	if ( showSkeleton ) {
@@ -931,7 +957,7 @@ export function SiteList( {
 		listContent = renderList(
 			visibleSites,
 			undefined,
-			moreLiveSites && (
+			hiddenLiveSites.length > 0 && (
 				<SidebarMenuItem>
 					<SidebarMenuButton
 						muted
@@ -943,6 +969,7 @@ export function SiteList( {
 						} }
 					>
 						<SidebarMenuLabel>{ __( 'Show more' ) }</SidebarMenuLabel>
+						<AttentionMark { ...getAttention( hiddenLiveSites ) } />
 					</SidebarMenuButton>
 				</SidebarMenuItem>
 			)
@@ -969,12 +996,43 @@ export function SiteList( {
 		</>
 	);
 
+	const knowledgeNavigation = multiplayer && localMachine && (
+		<SidebarMenu>
+			<SidebarMenuItem>
+				<SidebarMenuButton
+					active={ pathname === '/workspace/knowledge' }
+					aria-current={ pathname === '/workspace/knowledge' ? 'page' : undefined }
+					onClick={ () => {
+						onSiteOpen?.();
+						if ( pathname !== '/workspace/knowledge' )
+							void navigate( { to: '/workspace/knowledge' } );
+					} }
+				>
+					<BookOpenIcon />
+					<SidebarMenuLabel>{ __( 'Knowledge' ) }</SidebarMenuLabel>
+				</SidebarMenuButton>
+			</SidebarMenuItem>
+		</SidebarMenu>
+	);
+
 	const localChannelGroup = defaultChannels && ! siteIds && (
 		<SiteListGroup
 			id="channels"
 			openRef={ openChannels }
 			title={ __( 'Channels' ) }
 			itemKeys={ [ 'default', ...localChannels.map( ( channel ) => channel.id ) ] }
+			attention={ {
+				mentioned: false,
+				unread: hasUnread(
+					( allSessions ?? [] ).filter(
+						( session ) =>
+							! session.archived &&
+							( isDefaultChannelChat( session, orderedSites ) ||
+								( localChannels.some( ( { id } ) => id === session.channelId ) &&
+									( session.isChannelMain || isActiveSince( session, since ) ) ) )
+					)
+				),
+			} }
 			action={
 				ownChannels && (
 					<SidebarIconButton
@@ -1015,7 +1073,7 @@ export function SiteList( {
 								<ChannelActions
 									local={ {
 										name: channel.name,
-										busy: localChatsBusy,
+										sessionIds: chats.map( ( session ) => session.id ),
 										newThread: () => openLocalChat( channel.id, false ),
 										rename: async ( name ) => {
 											await changeOrganizationChannel( { action: 'rename', id: channel.id, name } );
@@ -1064,6 +1122,7 @@ export function SiteList( {
 		return (
 			<div className={ clsx( styles.root, className ) }>
 				{ organizationNavigation }
+				{ knowledgeNavigation }
 				{ localChannelGroup }
 				{ listContent }
 				{ localDialog }
@@ -1203,6 +1262,12 @@ export function SiteList( {
 		);
 	};
 
+	const pinnedRows = getAttention( pinnedItems.flatMap( ( { row } ) => row ?? [] ) );
+	const pinnedAttention = {
+		...pinnedRows,
+		unread:
+			pinnedRows.unread || hasUnread( pinnedItems.flatMap( ( { session } ) => session ?? [] ) ),
+	};
 	const groups: ReactElement< ComponentProps< typeof SiteListGroup > >[] = [
 		<SiteListGroup
 			id="pinned"
@@ -1210,6 +1275,7 @@ export function SiteList( {
 			title={ __( 'Pinned' ) }
 			hidden={ pinnedItems.length === 0 }
 			itemKeys={ loaded ? pinnedItems.map( ( item ) => item.key ) : undefined }
+			attention={ pinnedAttention }
 			onFold={ () =>
 				fold( pinnedItems.flatMap( ( item ) => ( item.row ? [ item.row.site.id ] : [] ) ) )
 			}
@@ -1252,6 +1318,7 @@ export function SiteList( {
 			openRef={ openSites }
 			title={ __( 'Sites' ) }
 			itemKeys={ loaded ? ungrouped.map( ( row ) => row.site.id ) : undefined }
+			attention={ getAttention( ungrouped ) }
 			onFold={ () => fold( ungrouped.map( ( row ) => row.site.id ) ) }
 			foldable={ sitesLoading || ungrouped.length > 0 || getFilter() !== 'all' }
 			action={ renderSiteGroupActions( ungrouped.length ) }
@@ -1280,6 +1347,7 @@ export function SiteList( {
 					} }
 					title={ section.name }
 					itemKeys={ loaded ? ids : undefined }
+					attention={ getAttention( members ) }
 					foldable={ !! ids.length || getFilter( section.id ) !== 'all' }
 					onFold={ () => fold( ids ) }
 					action={ renderSiteGroupActions( members.length, section ) }
@@ -1336,6 +1404,7 @@ export function SiteList( {
 	return (
 		<div ref={ listRef } className={ clsx( styles.root, className ) }>
 			{ organizationNavigation }
+			{ knowledgeNavigation }
 			<ThumbnailPreviewCard
 				handle={ thumbnailPreview }
 				className={ styles.siteThumbnail }

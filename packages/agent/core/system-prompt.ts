@@ -3,6 +3,7 @@ import { parseRemoteSite, type AgentClient } from '@studio/providers';
 import { formatActiveSite } from './site-selection';
 import { findLiveSkill, loadSkills } from './skills';
 import { AGENT_INTRO, STRUCTURED_CHANGES, WORKING_CADENCE } from './studio-agent-instructions';
+import type { BotSkill, BotSkills } from '@studio/common/sites/bot-skills';
 import type { SiteInfo } from './types';
 
 // How every bot's prompt opens. WordPress.com's AI proxy only accepts the Studio openings it lists,
@@ -12,8 +13,9 @@ const BOT_OPENING = 'You are WordPress Studio, built by Automattic.';
 const SHARED_RULES = `## General rules
 
 - You MUST use your Studio tools to manage WordPress sites. Never create, start, or stop sites using Bash commands, shell scripts, or manual file operations. Never run \`wp\` commands via Bash — always use the wp_cli tool instead. The Studio tools handle all server management, database setup, and WordPress provisioning automatically.
-- A request works on exactly one site, settled before any change: the active site, unless the prompt names another. With no active site and nothing to go on, ask whether to use an existing site or create a new one; create one only when the user asks for it.
-- Before changing a live site, load the skill the Active site context names.`;
+- A request works on exactly one site, settled before any change: the active site, unless the prompt names another. With no active site and nothing to go on, ask whether to use an existing site or create a new one; create one only when the user asks for it.`;
+const LIVE_SKILL_RULE =
+	'- Before changing a live site, load the skill the Active site context names.';
 
 // What a registered tool contributes to the prompt: its one-line entry in the
 // tool list. Only tools with a snippet are listed.
@@ -22,32 +24,37 @@ export interface ToolPromptContribution {
 	promptSnippet?: string;
 }
 
-// A section a bot changes in one of its own files.
+// A section a bot changes in one of its own files, or in what the bots know about the user.
 export interface MemoryChange {
-	file: 'MEMORY.md' | 'SOUL.md';
+	file: 'MEMORY.md' | 'SOUL.md' | 'USER.md';
 	section: string;
 	content: string;
 	mode: 'append' | 'set';
 }
 
-// A document the organization's bots share.
 interface KnowledgeChange {
-	document?: number;
+	page?: number;
 	title?: string;
+	inside?: number;
 	find?: string;
-	content: string;
+	content?: string;
 }
 
+type PageEntry = { id: number; title: string; parent: number };
 type KnowledgeResult = {
-	documents?: { id: number; title: string; excerpt?: string }[];
+	pages?: ( PageEntry & { inside?: string; excerpt?: string } )[];
+	more?: boolean;
+	id?: number;
 	title?: string;
+	inside?: string;
+	children?: PageEntry[];
 	content?: string;
 	changed?: string;
 	changedBy?: string;
 };
 
 export interface Knowledge {
-	read( input: { query?: string; document?: number } ): Promise< KnowledgeResult >;
+	read( input: { query?: string; page?: number } ): Promise< KnowledgeResult >;
 	save( change: KnowledgeChange ): Promise< { id: number; title: string } >;
 }
 
@@ -97,6 +104,11 @@ export interface Automations {
 // One of the organization's bots, which Studio's engine answers as.
 export interface SiteBot {
 	name: string;
+	// Present for bots from the organization's home, including ones with no skills.
+	skills?: BotSkills;
+	// The skills for all sites Studio's own agent has. All of them without it.
+	globalSkills?: string[];
+	saveSkill?( skill: BotSkill ): Promise< void >;
 	// Who it is and what it knows, in the order WordPress gives them. Those in the `agent` layer
 	// are its own; the others it shares with the organization's other bots.
 	files: { filename: string; layer: string; content: string }[];
@@ -126,6 +138,8 @@ export interface SiteBotTool {
 	// A JSON Schema.
 	parameters: Record< string, unknown >;
 	readonly: boolean;
+	// Left out of the model's tools until it finds it with tool_search.
+	deferred?: boolean;
 }
 
 /** How a bot decides whether a message that mentions no one is one it answers. */
@@ -149,7 +163,7 @@ export interface BuildSystemPromptOptions {
 	// The tools registered for this session; the prompt lists them instead of
 	// hand-writing the list.
 	tools?: ToolPromptContribution[];
-	// The user's global instructions (~/.studio/knowledge/instructions.md).
+	// The user’s global instructions (global-instructions.ts).
 	userInstructions?: string;
 	// Another agent (Codex, Claude Code, …) drives the Studio tools over MCP,
 	// with its own file tools and conversation.
@@ -167,6 +181,8 @@ export interface BuildSystemPromptOptions {
 // (see the runtime) rather than in the system prompt, so the prompt stays the
 // same for the whole conversation and its cache holds across turns.
 export interface TurnContextOptions {
+	// If set, name the live site runbook only when the bot can load it.
+	sharedSkills?: string[];
 	// The site this turn works on.
 	activeSite?: SiteInfo | null;
 	// The live site's folders on its server, when the file tools and wp_cli work there.
@@ -189,7 +205,8 @@ export function buildTurnContext( options: TurnContextOptions = {} ): string {
 		options.designPath,
 		options.emailPath,
 		options.facts,
-		options.liveSite
+		options.liveSite,
+		options.sharedSkills
 	);
 	return section ? `<studio-context>\n${ section }\n</studio-context>` : '';
 }
@@ -208,7 +225,7 @@ export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): str
 			options.bot.name
 		}, a bot in the user's organization.${ client }
 
-${ SHARED_RULES }
+${ SHARED_RULES }${ options.bot.skills ? '' : `\n${ LIVE_SKILL_RULE }` }
 
 ${ tools }${ userInstructions }${ buildBotSection( options.bot, options.tools ) }
 `;
@@ -221,6 +238,7 @@ ${ tools }${ userInstructions }${ buildBotSection( options.bot, options.tools ) 
 	return `${ intro }
 
 ${ SHARED_RULES }
+${ LIVE_SKILL_RULE }
 ${ STRUCTURED_CHANGES }
 
 ${ options.external ? '' : `${ WORKING_CADENCE }\n\n` }${ tools }${
@@ -235,7 +253,10 @@ function buildBotSection( bot: SiteBot, tools: ToolPromptContribution[] = [] ): 
 		? ' Your own files outlast this chat: when you learn something worth keeping, or the user asks you to remember it, save it with save_memory before you say you will remember it.'
 		: '';
 	const knowledge = has( 'read_knowledge' )
-		? ' What all the user’s bots know is in shared documents. When a request depends on the user’s business, clients, style or decisions, look there with read_knowledge first, even if your memory has an answer: your notes may be out of date, and the documents are right when they differ.'
+		? ' Look in Knowledge with read_knowledge first for the user’s business, clients, style or decisions. These pages take precedence over your memory.'
+		: '';
+	const abilities = has( 'tool_search' )
+		? ' The site’s plugins can do more than the tools listed here, such as look up its orders or visitors. When a request is about something a plugin handles, look for a tool for it with tool_search before you run commands or say you can’t.'
 		: '';
 	return `
 
@@ -243,7 +264,7 @@ function buildBotSection( bot: SiteBot, tools: ToolPromptContribution[] = [] ): 
 
 These files say who you are and what you know. You are ${
 		bot.name
-	}, whatever the tools are called.${ memory }${ knowledge }
+	}, whatever the tools are called.${ memory }${ knowledge }${ abilities }
 
 Others reply in this chat too. A <group_chat> note after each message says who wrote the reply to it.
 
@@ -262,7 +283,8 @@ function buildActiveSiteSection(
 	designPath?: string,
 	emailPath?: string,
 	facts: string[] = [],
-	liveSite?: { path: string; drafts: string }
+	liveSite?: { path: string; drafts: string },
+	sharedSkills?: string[]
 ): string {
 	if ( ! site ) {
 		return '';
@@ -279,7 +301,9 @@ function buildActiveSiteSection(
 					`The file tools and the tools that change a site work on its server: its files are in ${ liveSite.path }, and drafts go in ${ liveSite.drafts }.`,
 			  ]
 			: [] ),
-		...( skill ? [ `Skill: ${ skill }` ] : [] ),
+		...( skill && ( ! sharedSkills || sharedSkills.includes( skill ) )
+			? [ `Skill: ${ skill }` ]
+			: [] ),
 	].join( '\n' ) }`;
 }
 

@@ -4,6 +4,7 @@ import {
 	type AiModelId,
 	type ProviderId,
 } from '@studio/providers';
+import { __ } from '@wordpress/i18n';
 import { denyPrompts } from 'cli/ai/deny-prompts';
 import { emitEvent, type TurnCompletedStatus } from 'cli/ai/json-events';
 import { formatTosNoticeLines } from 'cli/lib/tos-notice';
@@ -67,6 +68,7 @@ export class JsonAdapter implements AiOutputAdapter {
 
 	private ipcMessageListener: ( ( message: unknown ) => void ) | null = null;
 	private activeSessionId = '';
+	private readonly interrupted = new AbortController();
 
 	start(): void {
 		// When forked from Studio, route the parent's IPC `interrupt` message
@@ -104,6 +106,7 @@ export class JsonAdapter implements AiOutputAdapter {
 				( message as { type?: string } ).type === 'interrupt'
 			) {
 				this.onInterrupt?.();
+				this.interrupted.abort();
 			}
 		};
 		process.on( 'message', this.ipcMessageListener );
@@ -220,6 +223,7 @@ export class JsonAdapter implements AiOutputAdapter {
 		throw new Error( 'waitForInput is not available in JSON mode' );
 	}
 
+	// Rejects when nobody will answer any more: the run was stopped, or the Studio app is gone.
 	async askUser( questions: AskUserQuestion[] ): Promise< Record< string, string > > {
 		// If a permission response was pre-supplied (e.g. from desktop app),
 		// return it immediately instead of pausing.
@@ -233,13 +237,33 @@ export class JsonAdapter implements AiOutputAdapter {
 			return denyPrompts( questions );
 		}
 
+		const { signal } = this.interrupted;
+		const stopped = () => new Error( __( 'Stopped before an answer.' ) );
+		if ( signal.aborted || process.connected === false ) {
+			throw stopped();
+		}
+
 		this.emitQuestions( questions );
 
 		// When forked from a Studio app, wait for answers to come back over the Node IPC
 		// channel. A standalone `--json` run (piped through a shell) has no one to answer,
 		// so the question is declined and the turn goes on.
 		if ( typeof process.send === 'function' ) {
-			return new Promise< Record< string, string > >( ( resolve ) => {
+			return new Promise< Record< string, string > >( ( resolve, reject ) => {
+				const stopListening = () => {
+					process.off( 'message', onMessage );
+					process.off( 'disconnect', onDisconnect );
+					signal.removeEventListener( 'abort', onStop );
+				};
+				const onStop = () => {
+					stopListening();
+					reject( stopped() );
+				};
+				const onDisconnect = () => {
+					// Ends the turn too, which nobody can follow or stop now.
+					this.onInterrupt?.();
+					onStop();
+				};
 				const onMessage = ( message: unknown ) => {
 					if (
 						message &&
@@ -247,11 +271,13 @@ export class JsonAdapter implements AiOutputAdapter {
 						( message as { type?: string } ).type === 'answer'
 					) {
 						const answers = ( message as { answers?: Record< string, string > } ).answers;
-						process.off( 'message', onMessage );
+						stopListening();
 						resolve( answers ?? {} );
 					}
 				};
 				process.on( 'message', onMessage );
+				process.on( 'disconnect', onDisconnect );
+				signal.addEventListener( 'abort', onStop );
 			} );
 		}
 

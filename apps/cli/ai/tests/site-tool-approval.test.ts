@@ -14,18 +14,20 @@ const HELD = {
 
 describe( 'settleHeldChange', () => {
 	it.each( [
-		[ 'Approve', false, 'accepted', /^Approved/ ],
-		[ 'Decline', false, 'rejected', /^Not approved/ ],
-		[ 'Make it 7 instead', false, 'rejected', /Make it 7 instead/ ],
-		[ 'Approve', true, 'rejected', /nobody is watching/ ],
+		[ 'Approve', false, 'accept', /Approved.*about-us/ ],
+		[ 'Decline', false, 'reject', /Not approved.*Nothing changed/ ],
+		[ 'Make it 7 instead', false, 'reject', /Make it 7 instead/ ],
+		[ 'Approve', true, 'reject', /nobody is watching/ ],
 	] )(
 		'gives the site the answer %s (unattended: %s)',
 		async ( answer, unattended, decision, told ) => {
 			const askUser = vi.fn( async ( [ { question } ]: AskUserQuestion[] ) => ( {
 				[ question ]: answer,
 			} ) );
-			const resolve = vi.fn( async () => undefined );
-			expect( await settleHeldChange( HELD, { askUser, resolve, unattended } ) ).toMatch( told );
+			const resolve = vi.fn( async () => ( { post_url: 'http://localhost/about-us' } ) );
+			expect(
+				JSON.stringify( await settleHeldChange( HELD, { askUser, resolve, unattended } ) )
+			).toMatch( told );
 			expect( askUser.mock.calls[ 0 ][ 0 ][ 0 ] ).toMatchObject( {
 				question: 'Approve: Edit “About”?',
 				confirmation: { details: [ 'Before: Open 9–5', 'After: Open 9–6' ] },
@@ -34,12 +36,40 @@ describe( 'settleHeldChange', () => {
 		}
 	);
 
+	it.each( [
+		[ 'Approve', false ],
+		[ 'Decline', false ],
+		[ 'Approve', true ],
+	] )(
+		'passes on why the site refused the answer %s (unattended: %s)',
+		async ( answer, unattended ) => {
+			const told = await settleHeldChange( HELD, {
+				askUser: async ( [ { question } ] ) => ( { [ question ]: answer } ),
+				resolve: vi.fn().mockRejectedValue( new Error( 'Already resolved.' ) ),
+				unattended,
+			} );
+			expect( told ).toMatch( /Already resolved\..*may have been made, or may still be waiting/ );
+			expect( told ).not.toContain( 'Nothing changed' );
+		}
+	);
+
+	it( 'asks nobody and declines when the turn was stopped while the site saved the change', async () => {
+		const askUser = vi.fn();
+		const resolve = vi.fn( async () => undefined );
+		const signal = AbortSignal.abort();
+		await expect(
+			settleHeldChange( HELD, { askUser, resolve, signal, unattended: false } )
+		).rejects.toThrow();
+		expect( askUser ).not.toHaveBeenCalled();
+		expect( resolve ).toHaveBeenCalledExactlyOnceWith( 'act_1', 'reject' );
+	} );
+
 	it( 'declines when the chat is stopped, and leaves other results alone', async () => {
 		const resolve = vi.fn( async () => undefined );
 		const askUser = vi.fn().mockRejectedValue( new Error( 'Stopped' ) );
 		const options = { askUser, resolve, unattended: false };
 		await expect( settleHeldChange( HELD, options ) ).rejects.toThrow( 'Stopped' );
-		expect( resolve ).toHaveBeenCalledExactlyOnceWith( 'act_1', 'rejected' );
+		expect( resolve ).toHaveBeenCalledExactlyOnceWith( 'act_1', 'reject' );
 
 		const result = { title: 'Opening night' };
 		expect( await settleHeldChange( result, options ) ).toBe( result );

@@ -27,7 +27,7 @@ import { createResultNotes } from '@studio/agent/node/result-notes';
 import { createAutomationTools } from '@studio/agent/node/tools/automations';
 import { createKnowledgeTools } from '@studio/agent/node/tools/knowledge';
 import { createSaveMemoryTool } from '@studio/agent/node/tools/save-memory';
-import { saveSkillTool } from '@studio/agent/node/tools/save-skill';
+import { createSaveBotSkillTool, saveSkillTool } from '@studio/agent/node/tools/save-skill';
 import { createPreviewTool } from './create-preview';
 import { createSiteTool } from './create-site';
 import { deletePreviewTool } from './delete-preview';
@@ -118,6 +118,7 @@ export function resolveConversationTools(
 ): AnyStudioAgentTool[] {
 	return bindConversationTools( studioToolDefinitions( host ), host, {
 		...options,
+		botSkills: bot?.skills,
 		chatTools: [
 			...( host.ui && chatScope && ! options.unattended
 				? [ createSearchChatsTool( chatScope ) ]
@@ -133,7 +134,11 @@ export function resolveConversationTools(
 					: [] ),
 			] as StudioToolDefinition[] ),
 		],
-		skillTools: [ saveSkillTool ],
+		skillTools: bot?.skills
+			? bot.saveSkill
+				? [ createSaveBotSkillTool( bot.saveSkill ) ]
+				: []
+			: [ saveSkillTool ],
 	} );
 }
 

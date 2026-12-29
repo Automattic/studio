@@ -293,6 +293,52 @@ describe( 'sidebar organizations', () => {
 		).toEqual( [ '41', '42' ] );
 	} );
 
+	it( 'forwards SSH bot replies to desktop alerts with the sidebar hidden', async () => {
+		const ssh = {
+			id: 'deploy@example.com:/srv/site',
+			name: 'SSH site',
+			url: 'https://example.com',
+			contentDir: '/srv/site/wp-content',
+			agents: [ helper ],
+		};
+		const notifySiteMentions = vi.fn( async () => {} );
+		const { connector, queryClient } = await setup( {
+			user: null,
+			preferences: { multiplayer: true },
+			methods: {
+				listAccountSites: async ( provider ) => ( provider === 'ssh' ? [ ssh ] : [] ),
+				notifySiteMentions,
+			},
+		} );
+		await waitFor( () =>
+			expect( connector.listSiteConversations ).toHaveBeenCalledWith( 'ssh', ssh.id, helper.id )
+		);
+		fireEvent.click( screen.getByRole( 'button', { name: 'Hide sidebar' } ) );
+		const finishedReply = { messageId: 'reply', createdAt: ago( 0 ), preview: 'Build ready.' };
+		connector.listSiteConversations.mockResolvedValue( [ { id: 'chat', finishedReply } ] );
+		await act( () =>
+			queryClient.refetchQueries( {
+				predicate: ( { queryKey } ) =>
+					queryKey.includes( `ssh:${ ssh.id }` ) && queryKey.includes( 'list' ),
+				type: 'active',
+			} )
+		);
+		expect( notifySiteMentions ).toHaveBeenCalledWith(
+			expect.objectContaining( {
+				siteId: `ssh:${ ssh.id }`,
+				account: null,
+				replies: [
+					{
+						...finishedReply,
+						conversationId: 'chat',
+						author: { displayName: helper.name, agentSlug: helper.id },
+						unseen: true,
+					},
+				],
+			} )
+		);
+	} );
+
 	it( 'drops a site reached only through channels when Multiplayer is turned off', async () => {
 		const { user, history } = await setup( {
 			user: TEST_USER,
@@ -957,6 +1003,60 @@ describe( 'sidebar site list', () => {
 		);
 		expect( await site.findByLabelText( 'You were mentioned' ) ).toBeVisible();
 		expect( site.queryByLabelText( 'Unread' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'shows a mention on a site behind “Show more” or in a folded section', async () => {
+		const sites = Array.from( { length: 11 }, ( _, index ) => ( {
+			id: index + 1,
+			name: `Site ${ index + 1 }`,
+			url: `https://site-${ index + 1 }.example`,
+			syncSupport: 'syncable',
+			agents: [ { id: 'helper', name: 'Site helper' } ],
+		} ) );
+		let refreshed = false;
+		const { queryClient, user } = await setup( {
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			methods: {
+				listAccountSites: async ( provider ) => ( provider === 'wpcom' ? sites : [] ) as never,
+				runSitesAction: async ( _provider, action, input ) => {
+					if ( action === 'listChannels' )
+						return {
+							channels: [ { id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] } ],
+							addedThreads: [],
+						};
+					if ( action === 'listMentions' )
+						return refreshed && input?.site === '11'
+							? [
+									{
+										conversationId: 'main',
+										messageId: 'new',
+										createdAt: ago( 0 ),
+										channel: { id: '42', name: 'Kitchen' },
+									},
+							  ]
+							: [];
+					return null;
+				},
+			},
+		} );
+		await siteButton( 'Site 1' );
+		const group = within( screen.getByRole( 'group', { name: 'Sites' } ) );
+		expect( group.queryByRole( 'button', { name: 'Site 11' } ) ).not.toBeInTheDocument();
+		await waitFor( () => expect( queryClient.isFetching() ).toBe( 0 ) );
+		refreshed = true;
+		await act( () =>
+			queryClient.refetchQueries( {
+				predicate: ( { queryKey } ) => queryKey.includes( 'mentions' ),
+			} )
+		);
+		expect(
+			await group.findByRole( 'button', { name: 'Show more You were mentioned' } )
+		).toBeVisible();
+		expect( group.getAllByLabelText( 'You were mentioned' ) ).toHaveLength( 1 );
+		await user.click( group.getByRole( 'button', { name: 'Sites', expanded: true } ) );
+		const header = group.getByRole( 'button', { name: 'Sites', expanded: false } ).parentElement!;
+		expect( within( header ).getByLabelText( 'You were mentioned' ) ).toBeVisible();
 	} );
 
 	it( 'shows unread and waiting marks on chats and their folded site', async () => {

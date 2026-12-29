@@ -20,8 +20,10 @@ import { pipeline } from 'node:stream/promises';
 import { recordAnnotationSubmitted } from '@studio/agent/node/annotation-tracks';
 import {
 	getGlobalInstructionsEnabled,
+	readAboutYou,
 	readGlobalInstructionsFile,
 	setGlobalInstructionsEnabled,
+	writeAboutYou,
 	writeGlobalInstructions,
 } from '@studio/agent/node/global-instructions';
 import { resolveLocalMediaFile } from '@studio/agent/node/local-media';
@@ -98,7 +100,9 @@ import {
 	chatMembersInputSchema,
 	saveOrganizationBot,
 	stopOrganizationWhenOff,
+	runOrganizationKnowledgeRequest,
 } from '@studio/common/sites/organization-bots';
+import { knowledgeRequestSchema } from '@studio/common/sites/knowledge';
 import {
 	getOrganizationChannels,
 	changeOrganizationChannel,
@@ -778,7 +782,26 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	// --- Agent instructions — the shared ~/.studio/knowledge/instructions.md --
+	api.get(
+		'/about-you',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( { content: await readAboutYou() } );
+		} )
+	);
+
+	api.put(
+		'/about-you',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			if ( typeof req.body?.content !== 'string' ) {
+				res.status( 400 ).json( { error: 'content required' } );
+				return;
+			}
+			await writeAboutYou( req.body.content );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	// --- Agent instructions — shared by the apps on this computer --
 	api.get(
 		'/agent-instructions',
 		asyncHandler( async ( _req: Request, res: Response ) => {
@@ -2887,7 +2910,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 400 ).json( { error: ( error as Error ).message } );
 				return;
 			}
-			const { runId } = runManager.startAgentRun( {
+			const input = {
 				sessionId: req.params.id,
 				prompt: expandSkillCommandPrompt( prompt ),
 				turnId: typeof req.body.turnId === 'string' ? req.body.turnId : undefined,
@@ -2896,14 +2919,18 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				images,
 				files,
 				visualAnnotations: validatedVisualAnnotations,
-			} );
+			};
+			const result =
+				req.body.threadEntryId !== undefined
+					? await runManager.startThreadReply( sessionsRoot, req.body.threadEntryId, input )
+					: { ...runManager.startAgentRun( input ), sessionId: undefined };
 			void recordAnnotationSubmitted( {
 				annotationCount: validatedVisualAnnotations?.length ?? 0,
 				sessionsRoot,
-				sessionId: req.params.id,
+				sessionId: result.sessionId ?? req.params.id,
 				record: options.recordTracksEvent,
 			} );
-			res.json( { runId } );
+			res.json( result );
 		} )
 	);
 
@@ -2960,6 +2987,15 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		'/organization/bots/:id',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			res.json( await deleteOrganizationBot( execute, req.params.id ) );
+		} )
+	);
+
+	api.post(
+		'/organization/knowledge',
+		asyncHandler( async ( req, res ) => {
+			res.json(
+				await runOrganizationKnowledgeRequest( execute, knowledgeRequestSchema.parse( req.body ) )
+			);
 		} )
 	);
 

@@ -21,6 +21,7 @@ import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import type { MemoryChange } from '@studio/agent/core/system-prompt';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
+// What the command printed, only when it succeeded.
 async function runWpCli(
 	site: ConfigSite,
 	args: string[],
@@ -49,9 +50,9 @@ async function runPhp(
 	env: NodeJS.ProcessEnv,
 	signal?: AbortSignal
 ): Promise< unknown > {
-	const output = await runWpCli( site, [ 'eval', php ], { env, signal } );
+	const stdout = await runWpCli( site, [ 'eval', php ], { env, signal } );
 	try {
-		return output && parseJsonFromPhpOutput( output );
+		return stdout && parseJsonFromPhpOutput( stdout );
 	} catch {
 		return undefined;
 	}
@@ -78,8 +79,8 @@ async function trustStudioCertificates(): Promise< void > {
 
 async function findAgentCard( site: ConfigSite, agentId: string, signal?: AbortSignal ) {
 	try {
-		const output = await runWpCli( site, siteAgentsCommand( getSiteUrl( site ) ), { signal } );
-		return parseSiteAgents( output ?? '' ).find( ( { id } ) => id === agentId )?.card;
+		const stdout = await runWpCli( site, siteAgentsCommand( getSiteUrl( site ) ), { signal } );
+		return parseSiteAgents( stdout ?? '' ).find( ( { id } ) => id === agentId )?.card;
 	} catch {
 		signal?.throwIfAborted();
 		return undefined;
@@ -272,27 +273,34 @@ if ( $user && $ability ) {
 $result = $user && $ability
 	? $ability->execute( json_decode( base64_decode( getenv( 'STUDIO_DECISION' ) ), true ) )
 	: new WP_Error( 'missing', 'The site can’t take this decision.' );
-echo json_encode( is_wp_error( $result ) ? array( 'error' => $result->get_error_message() ) : array( 'resolved' => true ) );`;
+echo json_encode( is_wp_error( $result ) ? array( 'error' => $result->get_error_message() ) : array( 'resolved' => true, 'result' => $result['result'] ?? null ) );`;
 
-/** Approves or declines a change the site held, as its administrator. */
-export async function resolveSiteApproval(
+/**
+ * Approves or declines a change the site held, as its administrator, and returns what the change
+ * gave. Throws the site's own reason when it refuses, which is for the bot.
+ */
+export async function resolveSiteBotApproval(
 	site: ConfigSite,
 	id: string,
-	decision: 'accepted' | 'rejected'
-): Promise< void > {
-	const { error, resolved } = z
-		.object( { error: z.string().optional(), resolved: z.boolean().optional() } )
+	decision: 'accept' | 'reject'
+): Promise< unknown > {
+	const input = { action_id: id, decision: `${ decision }ed` };
+	const { error, resolved, result } = z
+		.object( {
+			error: z.string().optional(),
+			resolved: z.boolean().optional(),
+			result: z.unknown().optional(),
+		} )
 		.parse(
 			( await runPhp( site, RESOLVE_APPROVAL, {
 				STUDIO_WP_USER: site.adminUsername ?? DEFAULT_ADMIN_USERNAME,
-				STUDIO_DECISION: Buffer.from( JSON.stringify( { action_id: id, decision } ) ).toString(
-					'base64'
-				),
+				STUDIO_DECISION: Buffer.from( JSON.stringify( input ) ).toString( 'base64' ),
 			} ) ) || {}
 		);
 	if ( ! resolved ) {
 		throw new Error( error || 'The site didn’t complete the request.' );
 	}
+	return result;
 }
 
 function assertSaved( result: unknown ) {

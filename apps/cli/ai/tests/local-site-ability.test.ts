@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { runLocalSiteAbility } from 'cli/ai/local-site-agent';
+import { resolveSiteBotApproval, runLocalSiteAbility } from 'cli/ai/local-site-agent';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
@@ -16,4 +16,21 @@ it.each( [
 	await expect(
 		runLocalSiteAbility( { path: '/site' } as ConfigSite, { ability: 'events/add', input: {} } )
 	).rejects.toThrow( reason );
+} );
+
+it( 'gives what an approved change made, or the site’s reason it was not', async () => {
+	const answer = ( stdout: string ) =>
+		vi.mocked( runWpCliCommand ).mockResolvedValueOnce( {
+			response: { exitCode: Promise.resolve( 0 ), stdoutText: Promise.resolve( stdout ) },
+			[ Symbol.dispose ]: () => {},
+		} as unknown as Awaited< ReturnType< typeof runWpCliCommand > > );
+	const site = { path: '/site' } as ConfigSite;
+
+	answer( '{"resolved":true,"result":{"post_id":5}}' );
+	expect( await resolveSiteBotApproval( site, 'act_1', 'accept' ) ).toEqual( { post_id: 5 } );
+
+	answer( '{"error":"This action was already resolved."}' );
+	await expect( resolveSiteBotApproval( site, 'act_1', 'reject' ) ).rejects.toThrow(
+		/^This action was already resolved\.$/
+	);
 } );

@@ -312,7 +312,7 @@ Other settings on the site include answering only certain people. WordPress Stud
 
 A bot also takes turns that nobody typed. An **automation** has three parts:
 
-1. **A trigger:** a schedule, or an event such as an order, a form or a webhook.
+1. **A trigger:** a schedule, or an event such as an order, a form or a webhook _(events are planned)_.
 2. **Optional steps:** work that needs no bot, such as fetching data. Many automations end here and never use a bot.
 3. **A dispatch:** a message to a bot. The bot answers it like any other message.
 
@@ -325,7 +325,7 @@ After the dispatch it's an ordinary conversation. People can read it, reply and 
 - **Named author.** The message shows the automation as its author, never a person who didn't write it.
 - **Permissions.** An automation has an owner. Its turns get the narrower of the bot's permissions and the owner's. If the owner leaves the site, the automation pauses until someone takes it over _(planned)_.
 - **Addressed.** A dispatch always names its bot, so the bot answers even under `mention`.
-- **Visible.** Every automation is listed on its bot, with its trigger, channel, last run and a way to pause it.
+- **Visible.** Every automation is listed on its bot, with its trigger, channel, last run and a way to pause it. For a live site's bots, this is _(planned)_.
 - **Limited.** An automation that keeps failing pauses, and the conversation says why. On a live site, each run counts toward the site's usage _(planned)_.
 - **Never silent.** When a run can't happen, for example because the site is out of AI credits, the conversation says so and how to fix it.
 
@@ -473,11 +473,11 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 **1. Everyday use.**
 
 - [ ] Each bot's owner and runtime in the Bots screen, and installing a bot from it
-- [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): what each change did to the site ([#6682](https://github.com/Automattic/studio/pull/6682), draft), and whether its pages still render ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
+- [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): what each change did to the site, and whether its pages still render ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
 - [ ] Approvals when a bot made in WordPress Studio uses a local site's tools
 - [ ] The same "are you sure?" check for every bot, using the decision model WordPress.com hosts
 - [ ] The **Knowledge** screen ([#7329](https://github.com/Automattic/studio/pull/7329)), first for bots on the person's computer, then for live sites
-- [ ] Automations on live sites: what happens when the owner leaves, and counting each run toward the site's usage
+- [ ] Automations on live sites: listing and managing them in the Bots screen, then pausing them when the owner leaves, then starting them from events, and counting each run toward the site's usage
 
 **2. Live sites and the team.**
 

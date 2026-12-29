@@ -598,6 +598,37 @@
 	--settings-icon-offset: 0px;
 }
 
+.botAccessList {
+	display: grid;
+	gap: 8px;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.botAccessList li,
+.botAccessName,
+.botAccessLoading {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.botAccessList li {
+	justify-content: space-between;
+}
+
+.botAccessName {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.botAccessNote {
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+	text-align: end;
+}
+
 .botAvatar > * {
 	width: var( --space-6 );
 	height: var( --space-6 );

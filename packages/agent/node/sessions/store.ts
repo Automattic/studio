@@ -235,6 +235,7 @@ export async function loadAiSession(
 }
 
 export interface CreateAiSessionOptions {
+	threadOrigin?: StudioCustomEntryDataMap[ 'studio.thread_origin' ];
 	channelId?: string;
 	isChannelMain?: boolean;
 	site?: {
@@ -307,6 +308,19 @@ export async function createAiSession(
 			},
 		};
 		entries.push( entry as SessionEntry );
+		lines.push( JSON.stringify( entry ) );
+	}
+
+	if ( options.threadOrigin ) {
+		const entry = {
+			type: 'custom' as const,
+			id: shortId(),
+			parentId: entries.at( -1 )?.id ?? null,
+			timestamp: isoTs,
+			customType: 'studio.thread_origin',
+			data: options.threadOrigin,
+		};
+		entries.push( entry );
 		lines.push( JSON.stringify( entry ) );
 	}
 

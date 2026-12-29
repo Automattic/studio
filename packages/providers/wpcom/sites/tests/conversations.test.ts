@@ -726,6 +726,41 @@ it( 'checks who can manage a channel without needing its main chat', async () =>
 	} );
 } );
 
+it( 'reads bot grants by GET and changes them by POST', async () => {
+	const run = ( action: string ) =>
+		wpcomSites.action!( config, action, { site: '123', agent: 'ledger', user_id: '5' } );
+	reply = { body: { code: 200, body: { data: { users: [] } } } };
+	await expect( run( 'listAgentUsers' ) ).resolves.toEqual( { people: [] } );
+	expect(
+		requests.map( ( { path } ) => {
+			const query = new URL( path!, 'https://example.test' ).searchParams;
+			expect( query.get( 'path' ) ).toContain( '/agents/list-agent-users/run/' );
+			return JSON.parse( query.get( 'query' )! ).input;
+		} )
+	).toEqual( [ { agent: 'ledger' }, { agent: '*' } ] );
+	reply = ( body ) => ( {
+		body: { code: 200, body: { data: body ? { granted: true } : { users: [] } } },
+	} );
+	await expect( run( 'grantAgentAccess' ) ).resolves.toEqual( { success: true } );
+	reply = { body: { code: 200, body: { data: { revoked: true } } } };
+	await expect( run( 'revokeAgentAccess' ) ).resolves.toEqual( { success: true } );
+	expect( requests.map( ( { method } ) => method ) ).toEqual( [
+		'GET',
+		'GET',
+		'GET',
+		'POST',
+		'POST',
+	] );
+	expect( requests[ 3 ].body ).toMatchObject( {
+		path: '/wp-abilities/v1/abilities/agents/grant-agent-access/run/',
+		body: JSON.stringify( { input: { agent: 'ledger', user_id: 5, role: 'operator' } } ),
+	} );
+	expect( requests[ 4 ].body ).toMatchObject( {
+		path: '/wp-abilities/v1/abilities/agents/revoke-agent-access/run/',
+		body: JSON.stringify( { input: { agent: 'ledger', user_id: 5 } } ),
+	} );
+} );
+
 it( 'reads who is in a conversation, and changes when a bot answers there', async () => {
 	const members = [ { member: 'user:5', name: 'Dana' } ];
 	reply = { body: { code: 200, body: { data: { members, can_update: true } } } };

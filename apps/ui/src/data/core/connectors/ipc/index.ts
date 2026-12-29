@@ -725,9 +725,14 @@ export function createIpcConnector(): Connector {
 			return await ipcApi.branchAiSession( sessionId, entryId );
 		},
 
-		async continueSession( sessionId, prompt, options ): Promise< { runId: string } > {
+		async continueSession(
+			sessionId,
+			prompt,
+			options
+		): Promise< { runId: string; sessionId?: string } > {
 			return ( await ipcApi.continueAiSession( sessionId, prompt, options ) ) as {
 				runId: string;
+				sessionId?: string;
 			};
 		},
 

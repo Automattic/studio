@@ -481,6 +481,15 @@ export async function main() {
 				return eventsCommandHandler( argv.listener );
 			},
 		} )
+		.command( {
+			command: '_prepare-spare-wordpress',
+			describe: false, // Hidden command
+			handler: async () => {
+				const { commandHandler } = await import( 'cli/commands/_prepare-spare-wordpress' );
+
+				return commandHandler();
+			},
+		} )
 		.demandCommand( 1, __( 'You must provide a valid command' ) )
 		.strict();
 

@@ -6,7 +6,6 @@ import {
 	Checkbox,
 	DialogDescription,
 	DialogFooter,
-	Input,
 	Spinner,
 } from '@studio/ds';
 import { useMutation } from '@tanstack/react-query';
@@ -14,7 +13,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
 import { memberKey, useSiteOrganizationMembers } from '@/data/queries/use-site-members';
-import { MemberName } from './member-name';
+import { MemberPicker } from './member-picker';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
 import type { SiteMember } from '@studio/providers';
@@ -63,14 +62,11 @@ export function AddMembers( {
 	onDone: () => void;
 } ) {
 	const roster = useSiteOrganizationMembers( site );
-	const [ search, setSearch ] = useState( '' );
 	const [ chosen, setChosen ] = useState< string[] >( [] );
 	const present = new Set( members.map( memberKey ) );
 	const candidates = ( roster.data?.members ?? [] )
 		.filter( ( member ) => ! present.has( memberKey( member ) ) )
 		.sort( ( a, b ) => a.name.localeCompare( b.name ) );
-	const query = search.trim().toLocaleLowerCase();
-	const shown = candidates.filter( ( { name } ) => name.toLocaleLowerCase().includes( query ) );
 	const selected = candidates.filter( ( member ) => chosen.includes( memberKey( member ) ) );
 	const bots = members.filter( ( member ) => member.type === 'bot' );
 	// The roster signals support, not who can manage a bot. The site checks that on grant.
@@ -140,50 +136,21 @@ export function AddMembers( {
 			) : ! candidates.length ? (
 				<p className={ styles.details }>{ __( 'Everyone on this site is already here.' ) }</p>
 			) : (
-				<>
-					<Input
-						type="search"
-						autoFocus
-						aria-label={ __( 'Search people and bots' ) }
-						placeholder={ __( 'Search people and bots' ) }
-						value={ search }
-						onChange={ ( event ) => setSearch( event.target.value ) }
-					/>
-					<div className={ styles.candidates } role="group" aria-label={ __( 'People and bots' ) }>
-						{ shown.map( ( member ) => {
-							const key = memberKey( member );
-							return (
-								<label key={ key }>
-									<Checkbox
-										checked={ chosen.includes( key ) }
-										disabled={ add.isPending }
-										onCheckedChange={ ( checked ) => {
-											setChosen(
-												checked ? [ ...chosen, key ] : chosen.filter( ( other ) => other !== key )
-											);
-											if (
-												! checked &&
-												member.type === 'person' &&
-												! selected.some(
-													( other ) => other.type === 'person' && other.id !== member.id
-												)
-											)
-												setGrantAccess( false );
-										} }
-									/>
-									<span className={ styles.name }>
-										<MemberName member={ member } />
-									</span>
-								</label>
-							);
-						} ) }
-						{ ! shown.length && (
-							<p role="status" className={ styles.details }>
-								{ __( 'Nobody matches your search.' ) }
-							</p>
-						) }
-					</div>
-				</>
+				<MemberPicker
+					candidates={ candidates }
+					chosen={ chosen }
+					disabled={ add.isPending }
+					onChoose={ ( member, checked ) => {
+						const key = memberKey( member );
+						setChosen( checked ? [ ...chosen, key ] : chosen.filter( ( other ) => other !== key ) );
+						if (
+							! checked &&
+							member.type === 'person' &&
+							! selected.some( ( other ) => other.type === 'person' && other.id !== member.id )
+						)
+							setGrantAccess( false );
+					} }
+				/>
 			) }
 			{ offerAccess && (
 				<div className={ styles.candidates }>

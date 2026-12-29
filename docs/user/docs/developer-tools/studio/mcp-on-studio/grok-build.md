@@ -14,7 +14,7 @@ The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named 
 ## Install the plugin from WordPress Studio
 
 1.  In WordPress Studio, open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux).
-2.  Select **Agents**.
+2.  Select **AI apps**.
 3.  Next to **Grok Build**, click **Add to Grok Build**. The row shows **Installed** when the plugin is in place.
 4.  Start a new Grok Build session.
 
@@ -57,9 +57,9 @@ Replace Coffee Shop and the address with your own. Previews need a WordPress.com
 
 ## Troubleshooting
 
-### Why does the Agents page say Not installed next to Grok Build?
+### Why does the AI apps page say Not installed next to Grok Build?
 
-WordPress Studio didn’t find the `grok` command. It looks in `~/.grok/bin`, then on the `PATH` of your login shell. Install Grok Build, then open the **Agents** page again, or install the plugin from the terminal.
+WordPress Studio didn’t find the `grok` command. It looks in `~/.grok/bin`, then on the `PATH` of your login shell. Install Grok Build, then open the **AI apps** page again, or install the plugin from the terminal.
 
 ### Why doesn’t Grok Build see WordPress Studio after I install the plugin?
 

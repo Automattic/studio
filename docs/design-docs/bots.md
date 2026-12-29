@@ -424,7 +424,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 - **Messages:** an author's name and avatar whenever a chat has more than one bot or person.
 - **Mentions:** when someone mentions you on a live site, the channel or thread gets a badge and your computer shows a notification. Opening the conversation clears the badge.
 - **Members:** each channel lists its people and bots together, and bots have a **Bot** label. The organization has the same list, with everyone in it, in the menu under its name. A filter shows only people or only bots. Someone who manages the channel adds and removes people and bots there, and selects a bot to choose which messages it answers. Local chats have the same list.
-- **Bots screen:** the organization's bots, each with its job, its model, which messages it answers and which sites it's on, and the **Add bot** action. A bot can use any model from a provider the person has connected. The bots on each live site are listed too, and that site's admins manage them in WordPress. Each bot has a picture: WordPress Studio's agent has the app's icon, and people pick one for their own bots _(planned)_. Without one, a bot shows its initial. A bot's owner, runtime and access join it later _(planned)_.
+- **Bots screen:** the organization's bots, each with its job, its model, which messages it answers and which sites it's on, and the **Add bot** action. A bot can use any model from a provider the person has connected. The bots on each live site are listed too, with who can chat with each one. That site's admins add and remove people there, and manage the rest in WordPress. Each bot has a picture: WordPress Studio's agent has the app's icon, and people pick one for their own bots _(planned)_. Without one, a bot shows its initial. A bot's owner and runtime join it later _(planned)_.
 
 Local chats use the same model of members, authors and policies, so a local chat and a site chat behave alike. WordPress Studio stays in sync by asking the site what changed since its last check. Live updates come later _(planned)_.
 
@@ -469,7 +469,6 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 
 **1. Everyday use.**
 
-- [ ] Who can chat with each live site's bot, in the Bots screen ([#7273](https://github.com/Automattic/studio/issues/7273))
 - [ ] Each bot's owner and runtime in the Bots screen, and installing a bot from it
 - [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): what each change did to the site ([#6682](https://github.com/Automattic/studio/pull/6682), draft), and whether its pages still render ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
 - [ ] Approvals when a bot made in WordPress Studio uses a local site's tools

@@ -20,7 +20,7 @@ import styles from './style.module.css';
 // save still feels immediate when the user pauses.
 const SAVE_DEBOUNCE_MS = 800;
 
-export function InstructionsEditor() {
+export function InstructionsEditor( { forBots }: { forBots?: boolean } ) {
 	const { data: saved } = useAgentInstructions();
 	const { mutate: save, isError } = useSaveAgentInstructions();
 	const [ edits, setEdits ] = useState< string | null >( null );
@@ -91,7 +91,9 @@ export function InstructionsEditor() {
 					</FieldDescription>
 				</div>
 				<FieldDescription width="full">
-					{ __( 'Add your own guidance for WordPress Studio.' ) }{ ' ' }
+					{ forBots
+						? __( 'Say how you want all your bots to work.' )
+						: __( 'Add your own guidance for WordPress Studio.' ) }{ ' ' }
 					<SettingsHelpLink docsLinksKey="docsStudioCode" />
 				</FieldDescription>
 			</FieldContent>

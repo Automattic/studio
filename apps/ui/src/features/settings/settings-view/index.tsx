@@ -600,15 +600,27 @@ export function AppearanceSettings() {
 	);
 }
 
-export function InstructionsSettings( { onManageSite }: { onManageSite?: () => void } ) {
+export function InstructionsSettings( {
+	forBots,
+	onManageSite,
+}: {
+	forBots?: boolean;
+	onManageSite?: () => void;
+} ) {
 	const { data: enabled } = useAgentInstructionsEnabled();
 	const setEnabled = useSetAgentInstructionsEnabled();
 	return (
 		<div className={ styles.preferencesPanel }>
-			<SettingsGroup title={ __( 'Across all sites' ) }>
+			<SettingsGroup title={ forBots ? __( 'For all bots' ) : __( 'Across all sites' ) }>
 				<SettingsRow
 					title={ __( 'Use custom instructions' ) }
-					description={ __( 'Apply your guidance to new chats across all sites.' ) }
+					description={
+						forBots
+							? __(
+									'Every bot follows these in new chats. What one bot does is in its own settings.'
+							  )
+							: __( 'Apply your guidance to new chats across all sites.' )
+					}
 					additionalContent={
 						onManageSite ? (
 							<SettingsSectionLink onClick={ onManageSite }>
@@ -625,7 +637,7 @@ export function InstructionsSettings( { onManageSite }: { onManageSite?: () => v
 						onChange={ ( value ) => setEnabled.mutate( value ) }
 					/>
 				</SettingsRow>
-				<InstructionsEditor />
+				<InstructionsEditor forBots={ forBots } />
 			</SettingsGroup>
 		</div>
 	);
@@ -633,7 +645,7 @@ export function InstructionsSettings( { onManageSite }: { onManageSite?: () => v
 
 export { ProvidersPanel } from './providers-panel';
 export { KeyboardPanel } from './keyboard-panel';
-export { BotsPanel } from './bots-panel';
+export { BotsSettings } from './bots-settings';
 export { ExternalAppsPanel } from './mcp-panel';
 export { SharingPanel } from './sharing-panel';
 export { SkillsPanel } from './skills-panel';

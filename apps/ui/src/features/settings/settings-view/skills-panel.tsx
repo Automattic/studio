@@ -26,9 +26,12 @@ import type { GlobalSkill, GlobalSkillSource, SkillDraft } from '@/data/core';
  * agents on this computer keep, which Studio links into its folder once switched on.
  */
 export function SkillsPanel( {
+	forBots,
 	onManageSite,
 	onCreateInChat,
 }: {
+	// Each bot has only the skills picked for it.
+	forBots?: boolean;
 	onManageSite?: () => void;
 	// Opens a chat where the agent writes the skill from what the user typed.
 	onCreateInChat?: ( draft: SkillDraft ) => void;
@@ -150,13 +153,17 @@ export function SkillsPanel( {
 						onChange={ setSource }
 						options={ [
 							{ value: 'studio', label: __( 'WordPress Studio' ), count: fromStudio.length },
-							{ value: 'agents', label: __( 'Other agents' ), count: fromAgents.length },
+							{ value: 'agents', label: __( 'Other AI apps' ), count: fromAgents.length },
 						] }
 					/>
 				) : null
 			}
-			title={ __( 'Skills for all sites' ) }
-			description={ __( 'Agents use these skills in any site’s chat.' ) }
+			title={ forBots ? __( 'Skills for your bots' ) : __( 'Skills for all sites' ) }
+			description={
+				forBots
+					? __( 'How to do certain tasks. Edit a bot to pick the ones it uses.' )
+					: __( 'Agents use these skills in any site’s chat.' )
+			}
 			link={
 				onManageSite ? (
 					<SettingsSectionLink onClick={ onManageSite }>

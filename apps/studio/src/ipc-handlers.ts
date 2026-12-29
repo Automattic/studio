@@ -141,7 +141,9 @@ import {
 	type AutomationChange,
 	type BotChange,
 	type ListedBot,
+	runOrganizationKnowledgeRequest,
 } from '@studio/common/sites/organization-bots';
+import type { KnowledgeRequest } from '@studio/common/sites/knowledge';
 import {
 	getOrganizationChannels as listOrganizationChannels,
 	changeOrganizationChannel as changeChannel,
@@ -691,6 +693,10 @@ export async function deleteOrganizationBot(
 	id: string
 ): Promise< ListedBot[] > {
 	return deleteBot( executeCliCommand, id );
+}
+
+export async function requestKnowledge( _event: IpcMainInvokeEvent, request: KnowledgeRequest ) {
+	return runOrganizationKnowledgeRequest( executeCliCommand, request );
 }
 
 export async function getOrganizationAutomations(

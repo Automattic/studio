@@ -505,6 +505,7 @@ export const Conversation = memo( function Conversation( {
 								onReply={ onReply }
 								text={ item.text }
 								messageText={ item.messageText }
+								agentId={ agent?.id }
 								agentName={ agent?.name || ( item.agent && ( item.agentName || item.agent ) ) }
 								agentIcon={ agent?.icon }
 								showAvatar={ byStudio || showAvatars }

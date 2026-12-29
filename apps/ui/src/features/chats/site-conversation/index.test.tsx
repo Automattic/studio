@@ -2,6 +2,7 @@ import { INSPECTOR_BRIDGE_PREFIX } from '@studio/agent/protocol/inspector/page-s
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { clearComposerDrafts, hasComposerDraft, saveComposerDraft } from '@/features/composer';
+import { composerText } from '@/test/composer-input';
 import { createFakeConnector, TEST_USER } from '@/test/fake-connector';
 import { deferred } from '@/test/deferred';
 import { createTestQueryClient, renderApp } from '@/test/render';
@@ -684,7 +685,7 @@ it( 'keeps your message on the right and another person’s on the left while th
 		} )
 	);
 	await waitFor( () =>
-		expect( heading.querySelector( 'img' ) ).toHaveAttribute(
+		expect( screen.getByText( 'Ana', { exact: true } ).querySelector( 'img' ) ).toHaveAttribute(
 			'src',
 			'https://example.test/ana.png'
 		)
@@ -737,6 +738,45 @@ it( 'shows the bot’s name, avatar and Bot label above its answer', async () =>
 	expect( screen.getByText( 'Baker', { exact: true } ).querySelector( 'img' ) ).toHaveAttribute(
 		'src',
 		'https://example.test/baker.png'
+	);
+} );
+
+it( 'mentions someone from their name, or shows them in the members', async () => {
+	const bot = { type: 'bot' as const, policy: {}, overrides: {} };
+	const { user } = await openKitchen(
+		{
+			viewer: 'user:17',
+			messages: [
+				{ id: 'peer', role: 'user', authorId: '42', author: 'Ana', text: 'Hi' },
+				messages[ 2 ],
+			],
+		},
+		() => ( {
+			canUpdate: true,
+			members: [
+				{ type: 'person', id: '42', name: 'Ana', inherited: false },
+				{ ...bot, id: 'franklin', name: 'Franklin' },
+				{ ...bot, id: 'site-agent', name: 'Baker Bot' },
+			],
+		} )
+	);
+	await user.click( await screen.findByRole( 'button', { name: 'Ana' } ) );
+	await user.click( await screen.findByRole( 'menuitem', { name: 'Mention' } ) );
+	const input = screen.getByRole( 'combobox' );
+	expect( composerText( input ) ).toBe( '@[Ana](user:42) ' );
+	await user.click( screen.getByRole( 'button', { name: 'Franklin Bot' } ) );
+	await user.click( await screen.findByRole( 'menuitem', { name: 'Mention' } ) );
+	expect( composerText( input ) ).toBe( '@[Ana](user:42) @[Franklin](bot:franklin) ' );
+	await user.click( screen.getByRole( 'button', { name: 'Franklin Bot' } ) );
+	await user.click( await screen.findByRole( 'menuitem', { name: 'When it answers' } ) );
+	const dialog = within( await screen.findByRole( 'dialog', { name: 'Members' } ) );
+	expect( await dialog.findByRole( 'button', { name: 'Franklin Bot' } ) ).toHaveAttribute(
+		'aria-expanded',
+		'true'
+	);
+	expect( dialog.getByRole( 'button', { name: 'Baker Bot Bot' } ) ).toHaveAttribute(
+		'aria-expanded',
+		'false'
 	);
 } );
 

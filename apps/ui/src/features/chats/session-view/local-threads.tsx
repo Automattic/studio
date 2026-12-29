@@ -61,7 +61,11 @@ export function LocalThreadOrigin( { origin }: { origin: Origin } ) {
 	const present = data && getFinishedThreadMessage( data.entries, origin.entryId );
 	return (
 		<ThreadOrigin
-			author={ { type: origin.author.type, name: threadAuthorName( origin.author ) } }
+			author={ {
+				type: origin.author.type,
+				id: origin.author.id,
+				name: threadAuthorName( origin.author ),
+			} }
 			text={ origin.text }
 		>
 			{ present && (

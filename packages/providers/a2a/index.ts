@@ -2,7 +2,6 @@ import { createAssistantMessageEventStream } from '@earendil-works/pi-ai/utils/e
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import { createRpcRequest, requestHeaders, type AgentFetch, type EndpointOptions } from './request';
-import { readSiteFiles } from '../site-conversation-files';
 import type { AgentClient, AiConnection, Mention, SiteConversationFile } from '../types';
 import type { AssistantMessage, TextContent, TranscriptContext } from '@earendil-works/pi-ai';
 
@@ -72,10 +71,9 @@ export async function readAgentCard( url: string | URL, options: RequestOptions 
 	return { ...card, url: endpointUrl.parse( supported.url ) };
 }
 
-const parts = z.array( z.looseObject( { text: z.string().nullish() } ) ).default( [] );
+const parts = z.array( z.object( { text: z.string().optional() } ) ).default( [] );
 const messageSchema = z.object( {
 	messageId: z.string().optional(),
-	role: z.string().optional(),
 	contextId: z.string().optional(),
 	taskId: z.string().optional(),
 	parts,
@@ -281,7 +279,7 @@ export function createA2AConnection( connection: ConnectionOptions ): AiConnecti
 		stream( model, context, options ) {
 			const stream = createAssistantMessageEventStream();
 			// The agent that answered, so the chat can say who wrote each reply.
-			const output: AssistantMessage & { agent?: string; files?: SiteConversationFile[] } = {
+			const output: AssistantMessage & { agent?: string } = {
 				role: 'assistant',
 				...( connection.agentId && { agent: connection.agentId } ),
 				content: [],
@@ -323,9 +321,7 @@ export function createA2AConnection( connection: ConnectionOptions ): AiConnecti
 				Object.assign( output.content[ contentIndex ], { agent } );
 			};
 			stream.push( { type: 'start', partial: output } );
-			void runTurn( connection, context, signal, write, endBlock, credit, ( files ) => {
-				output.files = files;
-			} )
+			void runTurn( connection, context, signal, write, endBlock, credit )
 				.then( () => {
 					signal?.throwIfAborted();
 					for ( const index of openBlocks ) endBlock( index );
@@ -371,8 +367,7 @@ async function runTurn(
 	signal: AbortSignal | undefined,
 	write: ( text: string, index: number ) => void,
 	endBlock: ( index: number ) => void,
-	credit: ( index: number, agent: string ) => void,
-	onFiles: ( files: SiteConversationFile[] ) => void
+	credit: ( index: number, agent: string ) => void
 ) {
 	signal?.throwIfAborted();
 	const endpoint = 'resolve' in connection ? await connection.resolve( signal ) : connection;
@@ -391,14 +386,9 @@ async function runTurn(
 		}
 		return response;
 	};
-	const files = new Map< string, SiteConversationFile >();
-	const collectFiles = ( parts: unknown[] ) => {
-		for ( const file of readSiteFiles( parts ) ?? [] ) files.set( file.url, file );
-	};
 	const replies: string[] = [];
 	const artifacts = new Map< string, number >();
 	const updateArtifact = ( value: Artifact, append = false, lastChunk = false ) => {
-		collectFiles( value.parts );
 		const known = artifacts.get( value.artifactId );
 		const text =
 			( append && known !== undefined ? replies[ known ] : '' ) + partsText( value.parts );
@@ -419,8 +409,6 @@ async function runTurn(
 	// An agent that edits a message, such as while it streams, sends it again under its ID.
 	const messages = new Map< string, number >();
 	const showMessage = ( message: Message | undefined ) => {
-		if ( message?.role === 'ROLE_USER' || message?.role === 'user' ) return;
-		collectFiles( message?.parts ?? [] );
 		const text = partsText( message?.parts ?? [] );
 		const id = message?.messageId;
 		const index = id === undefined ? undefined : messages.get( id );
@@ -445,7 +433,6 @@ async function runTurn(
 			artifacts.size === 1 &&
 			text.startsWith( replies[ 0 ] )
 		) {
-			collectFiles( current.message?.parts ?? [] );
 			write( text, 0 );
 		} else {
 			showMessage( current.message );
@@ -588,7 +575,6 @@ async function runTurn(
 			ended ??= await poll( taskId );
 		}
 		finish( ended );
-		if ( files.size ) onFiles( [ ...files.values() ] );
 		// The task carries the first reply; the others come only with who wrote them.
 		( ( connection.mentions && turn.responders ) || [] )
 			.filter( ( { reply } ) => reply )

@@ -2250,7 +2250,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 400 ).json( { error: 'Invalid message' } );
 				return;
 			}
-			const files = await sendSiteConversationMessage(
+			await sendSiteConversationMessage(
 				getProviderServices( provider ),
 				remoteSiteIdParam( provider, req ),
 				req.params.agentId,
@@ -2258,7 +2258,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				message.data,
 				APP_CLIENT
 			);
-			res.json( { files } );
+			res.json( {} );
 		} )
 	);
 	api.get(

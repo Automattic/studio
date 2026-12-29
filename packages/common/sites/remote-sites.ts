@@ -305,13 +305,13 @@ export async function sendSiteConversationMessage(
 	conversationId: string,
 	{ text, mentions, files }: SiteConversationMessage,
 	client: AgentClient
-) {
+): Promise< void > {
 	const { agent } = sites( provider );
 	if ( ! agent ) {
 		throw new Error( `${ getProvider( provider.id ).label } sites have no conversations.` );
 	}
 	const options = { agentId, sessionId: conversationId, client, mentions, files };
-	return sendToAgent( agent( await config( provider ), id, options ), text );
+	await sendToAgent( agent( await config( provider ), id, options ), text );
 }
 
 // Moves a bot to a live site, and resolves once it has said hello there.
@@ -325,9 +325,9 @@ export async function addBotToSite(
 	if ( ! addBot ) {
 		throw new Error( `${ getProvider( provider.id ).label } sites can't take a bot.` );
 	}
-	await addBot( await config( provider ), id, bot, async ( agentId, conversationId, message ) => {
-		await sendSiteConversationMessage( provider, id, agentId, conversationId, message, client );
-	} );
+	await addBot( await config( provider ), id, bot, ( agentId, conversationId, message ) =>
+		sendSiteConversationMessage( provider, id, agentId, conversationId, message, client )
+	);
 }
 
 export async function listConversationAgents(

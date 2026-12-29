@@ -374,8 +374,6 @@ function ViewerBody( {
 	const image = src ? (
 		<img
 			className={ styles.image }
-			crossOrigin={ item?.remote ? 'anonymous' : undefined }
-			referrerPolicy={ item?.remote ? 'no-referrer' : undefined }
 			src={ src }
 			alt={ item?.label }
 			onLoad={ measure }

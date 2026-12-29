@@ -2437,20 +2437,21 @@ it.each( [ 'Check this', '' ] )(
 		connector.runSitesAction.mockImplementation( async ( _provider, action ) =>
 			action === 'uploadConversationFile' ? upload.promise : null
 		);
+		// The bot is still answering when the chat has the message.
+		const answer = deferred< void >();
 		connector.sendSiteConversationMessage.mockImplementation( async () => {
 			receive( text );
-			if ( ! text ) {
-				const read = connector.getSiteConversation.getMockImplementation()!;
-				connector.getSiteConversation.mockImplementation( async ( ...args ) => {
-					const chat = await read( ...args );
-					return {
-						...chat,
-						messages: chat.messages.map( ( row ) =>
-							row.id === 'm4' ? { ...row, files: [ file ] } : row
-						),
-					};
-				} );
-			}
+			const read = connector.getSiteConversation.getMockImplementation()!;
+			connector.getSiteConversation.mockImplementation( async ( ...args ) => {
+				const chat = await read( ...args );
+				return {
+					...chat,
+					messages: chat.messages.map( ( row ) =>
+						row.id === 'm4' ? { ...row, files: [ file ] } : row
+					),
+				};
+			} );
+			await answer.promise;
 		} );
 		const composer = await screen.findByRole( 'combobox', { name: 'Message this conversation' } );
 		if ( text ) await user.type( composer, text );
@@ -2481,6 +2482,17 @@ it.each( [ 'Check this', '' ] )(
 		await waitFor( () =>
 			expect( screen.getByRole( 'link', { name: 'menu.csv' } ) ).toHaveAttribute( 'href', file.url )
 		);
+		await waitFor(
+			() => expect( screen.queryByText( /anyone with the link/i ) ).not.toBeInTheDocument(),
+			{
+				timeout: 8000,
+			}
+		);
+		await user.type( composer, 'Next' );
+		await waitFor( () =>
+			expect( screen.getByRole( 'button', { name: 'Send message' } ) ).toBeEnabled()
+		);
+		answer.resolve();
 	}
 );
 

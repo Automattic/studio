@@ -10,7 +10,7 @@ import { AttachmentChip, AttachmentChipTrigger } from '@studio/ds';
 import { MessageSquareTextIcon, AttachmentIcon, ClockIcon, CodeIcon } from '@studio/ds/icons';
 import { isSiteFileUrl, type SiteConversationFile } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
-import { memo, type ComponentProps, type ReactNode } from 'react';
+import { memo, useState, type ComponentProps, type ReactNode } from 'react';
 import { MessageActions, type MessageMenuProps } from './message-menu';
 import { Markdown } from '@/features/chats/markdown';
 import { ImageGallery } from '../image-gallery';
@@ -126,6 +126,22 @@ function ReferenceChip( {
 	);
 }
 
+// The file's link stays below, so an image this computer can't load isn't an error.
+function FileImage( { url, label }: { url: string; label: string } ) {
+	const [ failed, setFailed ] = useState( false );
+	return failed ? null : (
+		<img
+			className={ styles.fileImage }
+			src={ url }
+			alt={ label }
+			loading="lazy"
+			decoding="async"
+			referrerPolicy="no-referrer"
+			onError={ () => setFailed( true ) }
+		/>
+	);
+}
+
 export function MessageAttachments( { files }: { files?: SiteConversationFile[] } ) {
 	const safe = files?.filter( ( file ) => isSiteFileUrl( file.url ) );
 	if ( ! safe?.length ) return null;
@@ -133,13 +149,7 @@ export function MessageAttachments( { files }: { files?: SiteConversationFile[] 
 		<ul className={ styles.userAttachments } aria-label={ __( 'Attachments' ) }>
 			{ safe.map( ( { url, filename, mediaType }, index ) => (
 				<li key={ index }>
-					{ mediaType.startsWith( 'image/' ) && (
-						<ImageGallery
-							compact
-							inline
-							images={ [ { src: url, label: filename, remote: true } ] }
-						/>
-					) }
+					{ mediaType.startsWith( 'image/' ) && <FileImage url={ url } label={ filename } /> }
 					<AttachmentChip
 						render={ <a href={ url } target="_blank" rel="noopener noreferrer" /> }
 						className={ styles.userAttachment }

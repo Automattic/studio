@@ -11,7 +11,6 @@ export type GalleryImage = {
 	label: string;
 	image?: string | null;
 	src?: string | null;
-	remote?: boolean;
 	name?: string;
 };
 
@@ -35,8 +34,6 @@ export function Preview( {
 	const { src, filename, loading, setFailed } = useImage( item );
 	return src ? (
 		<img
-			crossOrigin={ item.remote ? 'anonymous' : undefined }
-			referrerPolicy={ item.remote ? 'no-referrer' : undefined }
 			src={ src }
 			alt={ item.label }
 			decoding="async"

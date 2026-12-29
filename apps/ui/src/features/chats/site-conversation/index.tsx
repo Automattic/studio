@@ -836,7 +836,13 @@ export function SiteConversationView( {
 								setFileError( undefined );
 								if ( options?.siteAttachments?.length ) {
 									try {
-										await onSend( prompt, options.thread, undefined, options.siteAttachments );
+										// Once the chat has the message, the composer is free while the bot answers.
+										await new Promise< void >( ( resolve, reject ) => {
+											onSend( prompt, options.thread, resolve, options.siteAttachments ).then(
+												() => resolve(),
+												reject
+											);
+										} );
 									} catch ( error ) {
 										setFileError( {
 											key: draftKey,

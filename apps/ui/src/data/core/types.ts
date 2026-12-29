@@ -88,7 +88,6 @@ import type {
 	NewSite,
 	SiteConversation,
 	SiteConversationMessage,
-	SiteConversationFile,
 	SiteConversationSummary,
 	SiteMention,
 	SiteCreationVisibility,
@@ -479,7 +478,7 @@ export interface Connector {
 		agentId: string,
 		conversationId: string,
 		message: SiteConversationMessage
-	): Promise< SiteConversationFile[] | void >;
+	): Promise< void >;
 	// The site's agents that can take part in its conversations.
 	listConversationAgents( provider: SitesProviderId, id: string | number ): Promise< SiteAgent[] >;
 	getSiteConversation(

@@ -347,6 +347,7 @@ export function createInMemoryConnector(
 		captureSitePreview: async () => null,
 		getSiteDesign: async () => null,
 		getSiteAgents: async () => [],
+		getSiteAbilities: async () => [],
 		fixSiteDesignDrift: async () => null,
 		exportFullSite: async () => null,
 		exportDatabase: async () => null,

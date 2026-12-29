@@ -421,6 +421,9 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		async getSiteAgents( siteId ) {
 			return api( `/sites/${ encodeURIComponent( siteId ) }/agents` );
 		},
+		async getSiteAbilities( siteId ) {
+			return api( `/sites/${ encodeURIComponent( siteId ) }/abilities` );
+		},
 		async fixSiteDesignDrift( siteId, fixes ) {
 			return api( `/sites/${ encodeURIComponent( siteId ) }/design/fixes`, {
 				method: 'POST',

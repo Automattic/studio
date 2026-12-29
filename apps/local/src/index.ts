@@ -245,6 +245,7 @@ import {
 	listSiteEmails,
 	readSiteEmail,
 } from '@studio/common/sites/site-email';
+import { readSiteAbilities } from '@studio/common/sites/site-abilities';
 import { readSiteAgents } from '@studio/common/sites/site-agents';
 import { siteStyles } from '@studio/common/sites/site-identity';
 import { sshAgentHost } from '@studio/common/lib/ssh-agent-host';
@@ -1277,6 +1278,13 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		'/sites/:id/agents',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			res.json( await readSiteAgents( execute, req.params.id ) );
+		} )
+	);
+
+	api.get(
+		'/sites/:id/abilities',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( await readSiteAbilities( execute, req.params.id ) );
 		} )
 	);
 

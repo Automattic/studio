@@ -5,15 +5,16 @@ import type { TSchema } from 'typebox';
 // As much of a result as the model gets.
 const MAX_RESULT = 50_000;
 
-/** The tools a bot has on the site it lives on. The site runs each as the bot, or refuses it. */
+/** The tools a bot has on the chat's site. The site runs each, or refuses it. */
 export function createSiteBotTools( {
 	siteTools = [],
 	runSiteTool,
-}: SiteBot ): AgentTool< TSchema >[] {
+}: SiteBot ): ( AgentTool< TSchema > & { ability?: string } )[] {
 	return ! runSiteTool
 		? []
-		: siteTools.map( ( { name, label, description, parameters, readonly } ) => ( {
+		: siteTools.map( ( { name, ability, label, description, parameters, readonly } ) => ( {
 				name,
+				ability,
 				label,
 				description,
 				parameters: parameters as unknown as TSchema,

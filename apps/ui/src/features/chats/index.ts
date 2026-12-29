@@ -10,6 +10,7 @@ export {
 	entriesToTranscriptItems,
 	type TranscriptItem,
 } from './session-view/conversation/transcript-items';
+export { ChannelBreadcrumb } from './session-view/channel-breadcrumb';
 export { SessionHeader } from './session-view/session-header';
 export { getSessionTitle } from './session-view/session-chat-actions';
 export { SiteConversationView } from './site-conversation';

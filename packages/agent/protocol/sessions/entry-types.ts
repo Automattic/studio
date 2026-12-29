@@ -133,7 +133,7 @@ export interface StudioBotTurnData {
 
 export interface StudioCustomEntryDataMap {
 	'studio.site_selected': StudioSiteSelectedData;
-	'studio.channel_selected': { channelId: string; isChannelMain?: boolean };
+	'studio.channel_selected': { channelId?: string; isChannelMain?: boolean };
 	'studio.tool_progress': StudioToolProgressData;
 	// While the turn saves a checkpoint of this site, its first when `first`. Only in the UI's
 	// cache, never in a session file.

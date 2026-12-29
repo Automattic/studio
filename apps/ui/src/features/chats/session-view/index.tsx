@@ -14,8 +14,8 @@ import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-si
 import { canUsePaidAiModels } from '@studio/common/lib/studio-assistant-quota';
 import { Button, IconButton, Spinner, VisuallyHidden } from '@studio/ds';
 import { getRemoteEditNotice, getSiteType, siteIcons } from '@/data/site-environment';
-import { ArrowDownIcon, ChevronRightIcon, HashIcon } from '@studio/ds/icons';
-import { Link, useNavigate, useRouter } from '@tanstack/react-router';
+import { ArrowDownIcon } from '@studio/ds/icons';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { createPortal } from 'react-dom';
@@ -105,7 +105,7 @@ import { SessionFrame } from './session-frame';
 import { SessionHeader } from './session-header';
 import { MembersButton, MembersDialog } from '../site-conversation/members';
 import { SelectionReply } from './selection-reply';
-import breadcrumbStyles from '../site-conversation/style.module.css';
+import { ChannelBreadcrumb } from './channel-breadcrumb';
 import styles from './style.module.css';
 import { useAnchoredScroll } from './use-anchored-scroll';
 import { useMarkChatRead } from './use-mark-chat-read';
@@ -270,13 +270,6 @@ function SessionViewContent( {
 	const channelId = multiplayer ? sessionSummary?.channelId : undefined;
 	const { data: channels } = useOrganizationChannels( !! channelId );
 	const channel = channels?.find( ( { id } ) => id === channelId );
-	const channelMain = sessions?.find(
-		( session ) => session.isChannelMain && session.channelId === channelId
-	);
-	const threadTitle =
-		sessionSummary && ! sessionSummary.isChannelMain
-			? sessionSummary.title || sessionSummary.firstPrompt
-			: undefined;
 	const deletedChannel = !! channelId && !! channels && ! channel;
 	// With multiplayer on, a new chat on this computer is with the organization's bots. One started
 	// with a site's own agent stays with that site's agents.
@@ -957,26 +950,7 @@ function SessionViewContent( {
 				) : (
 					<SessionHeader
 						start={ headerStart }
-						context={
-							channel && (
-								<div className={ breadcrumbStyles.breadcrumb }>
-									<HashIcon aria-hidden="true" />
-									{ sessionSummary?.isChannelMain || ! channelMain ? (
-										<span>{ channel.name }</span>
-									) : (
-										<Link to="/sessions/$sessionId" params={ { sessionId: channelMain.id } }>
-											{ channel.name }
-										</Link>
-									) }
-									{ threadTitle && (
-										<>
-											<ChevronRightIcon aria-hidden="true" />
-											<span aria-current="page">{ threadTitle }</span>
-										</>
-									) }
-								</div>
-							)
-						}
+						context={ <ChannelBreadcrumb session={ sessionSummary } site={ ownerSite } /> }
 						siteName={ data?.summary.ownerSiteName }
 						site={ ownerSite }
 						live={ isLiveSiteId( sessionSummary?.ownerSiteId ) }

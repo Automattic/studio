@@ -122,6 +122,17 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	);
 }
 
+/* A lone hidden action leaves the label where it is in rows with two. */
+.siteRow:not(
+		:hover,
+		:focus-within,
+		[data-popup-open],
+		:has( + .siteActions:is( :hover, :focus-within ) ),
+		:has( + .siteActions [data-popup-open] )
+	):has( + .siteActions[data-show-on-hover] > :only-child:not( [aria-busy='true'] ) ) {
+	padding-inline-end: var( --control-padding-inline );
+}
+
 .siteActions {
 	align-items: center;
 }

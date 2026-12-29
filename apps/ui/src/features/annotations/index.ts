@@ -33,6 +33,7 @@ export {
 	annotationSubmission,
 	buildAnnotationSubmission,
 	getAnnotationsAttachment,
+	truncateText,
 } from './submission';
 export { AnnotationReviewChip } from './review-chip';
 export { AnnotationInlineThumbnails } from './inline-thumbnail';

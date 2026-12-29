@@ -35,13 +35,21 @@
 .headerEnd {
 	display: flex;
 	align-items: center;
+	flex: none;
 	gap: var( --space-1 );
-	min-inline-size: 0;
-	max-inline-size: 55%;
 }
 
 .headerEnd > button {
 	min-inline-size: var( --control-size );
+	/* A linked site's name can be any length. */
+	max-inline-size: 160px;
+}
+
+/* Beside the preview, the names in the header need the room more than the buttons' labels. */
+@container site-header ( max-width: 680px ) {
+	.headerEnd > button > span {
+		display: none;
+	}
 }
 
 @container site-header ( max-width: 460px ) {
@@ -53,15 +61,6 @@
 
 	.breadcrumb > :is( a, button ),
 	.breadcrumb > :is( a, button ) + svg {
-		display: none;
-	}
-
-	.headerEnd {
-		flex: none;
-		max-inline-size: none;
-	}
-
-	.headerEnd > button > span {
 		display: none;
 	}
 }

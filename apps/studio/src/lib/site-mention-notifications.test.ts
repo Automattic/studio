@@ -61,6 +61,7 @@ beforeEach( () => {
 } );
 
 afterEach( () => {
+	chatHidden = false;
 	vi.unstubAllEnvs();
 	rmSync( configDir, { recursive: true, force: true } );
 } );
@@ -76,17 +77,25 @@ const old = {
 	unseen: true,
 };
 const fresh = { ...old, messageId: 'new', createdAt: '2026-12-22T21:31:00Z' };
+let chatHidden = false;
 const poll = ( ...mentions: ( typeof old )[] ) =>
-	notifySiteMentions( {} as IpcMainInvokeEvent, { siteId: 'wpcom:1', account: 1, mentions } );
+	notifySiteMentions( {} as IpcMainInvokeEvent, {
+		siteId: 'wpcom:1',
+		account: 1,
+		chatHidden,
+		mentions,
+	} );
 
 it.each( [
-	[ 'file:///app/index.html#/', true, 1 ],
-	[ 'file:///app/index.html#/sites/wpcom%3A1/conversations/chat', true, 0 ],
-	[ 'http://localhost:8080/sites/wpcom:1/conversations/chat', true, 0 ],
-	[ 'file:///app/index.html#/', false, 0 ],
+	[ 'file:///app/index.html#/', true, 1, false ],
+	[ 'file:///app/index.html#/sites/wpcom%3A1/conversations/chat', true, 1, true ],
+	[ 'file:///app/index.html#/sites/wpcom%3A1/conversations/chat', true, 0, false ],
+	[ 'http://localhost:8080/sites/wpcom:1/conversations/chat', true, 0, false ],
+	[ 'file:///app/index.html#/', false, 0, false ],
 ] as const )(
-	'alerts for unseen mentions outside the focused chat (%s, %s)',
-	async ( url, unseen, count ) => {
+	'alerts for unseen mentions outside the focused chat (%s, unseen %s, %s alerts, covered by the preview %s)',
+	async ( url, unseen, count, hidden ) => {
+		chatHidden = hidden;
 		await poll( old );
 		expect( notifications ).not.toHaveBeenCalled();
 		window.webContents.getURL.mockReturnValue( url );

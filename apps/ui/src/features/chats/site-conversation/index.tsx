@@ -1,7 +1,7 @@
 import { getMentions, mentionPattern } from '@studio/agent/protocol/bot-mention';
 import { getMessagePreview } from '@studio/agent/protocol/reply-reference';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
-import { Button, IconButton, ToolbarButton } from '@studio/ds';
+import { Button, IconButton, ToolbarButton, VisuallyHidden } from '@studio/ds';
 import { ChevronRightIcon, GlobeIcon, MessageSquareTextIcon, XIcon } from '@studio/ds/icons';
 import { DEFAULT_PROVIDER_ID, getDefaultAiModel, normalizeChannelSiteUrl } from '@studio/providers';
 import { Link, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
@@ -20,6 +20,7 @@ import {
 import { createPortal } from 'react-dom';
 import { errorMessage, showToast, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { getWpcomPageUrl } from '@/data/live-preview';
 import {
 	useSiteExists,
 	useWorkspaceSites,
@@ -49,8 +50,10 @@ import { getSiteDisplayName } from '@/data/site-display-name';
 import { useOpenSite } from '@/data/use-open-site';
 import {
 	getSiteAnnotations,
+	type PreviewAnnotation,
 	removeAnnotations,
 	subscribeAnnotationSend,
+	truncateText,
 } from '@/features/annotations';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
 import conversationStyles from '@/features/chats/session-view/conversation/style.module.css';
@@ -183,6 +186,21 @@ function groupMessages( messages: Message[], identifyPeople: boolean ) {
 	return groups;
 }
 
+// Says what a note is about, as the text of what was clicked. The page's own text mentions nobody.
+function describeTarget( { nearbyText, tag }: PreviewAnnotation ) {
+	const text = nearbyText?.replace( mentionPattern, '@$1' ).trim();
+	if ( text ) return `“${ truncateText( text, 120 ) }”`;
+	return tag && `<${ tag }>`;
+}
+
+// The preview's own parameters, such as a private share code, aren't part of the page's address.
+function getPageUrl( { url, path }: PreviewAnnotation, site: SiteDetails | undefined ) {
+	const remote = site?.liveRemote;
+	return url && remote?.provider === 'wpcom'
+		? getWpcomPageUrl( url, remote.site.preview?.shareUrl )
+		: url || path;
+}
+
 const getMessageTop = ( scrollNode: HTMLElement | null, id: string ) =>
 	Array.from( scrollNode?.querySelectorAll< HTMLElement >( '[data-message-id]' ) ?? [] )
 		.find( ( node ) => node.dataset.messageId === id )
@@ -226,18 +244,28 @@ function EarlierMessages( {
 } ) {
 	const load = useLoadEarlierMessages( site, conversationId );
 	const [ loading, setLoading ] = useState( false );
-	const held = useRef< { id: string; top: number } | null >( null );
+	const held = useRef< { id: string; top: number; refocus: boolean } | null >( null );
+	const button = useRef< HTMLButtonElement >( null );
+	const [ loaded, setLoaded ] = useState( false );
 	// What someone was reading stays in place when messages appear above it.
 	useLayoutEffect( () => {
 		const transcript = scrollNode?.querySelector( '[data-chat-transcript]' );
 		if ( ! held.current || held.current.id === firstId || ! transcript ) return;
-		const { id, top } = held.current;
+		const { id, top, refocus } = held.current;
 		held.current = null;
 		const hold = () => {
 			const now = getMessageTop( scrollNode, id );
 			if ( now !== undefined ) scrollNode?.scrollBy?.( { top: now - top, behavior: 'instant' } );
 		};
 		hold();
+		// The button goes away with the first messages, so the keyboard moves on to them.
+		if ( refocus && ! button.current ) {
+			const first = scrollNode?.querySelector< HTMLElement >( `[data-message-id="${ firstId }"]` );
+			if ( first ) {
+				first.tabIndex = -1;
+				first.focus( { preventScroll: true } );
+			}
+		}
 		// Messages get their real height only once they're drawn, in the next frames.
 		const observer = new ResizeObserver( hold );
 		observer.observe( transcript );
@@ -251,12 +279,19 @@ function EarlierMessages( {
 	}, [ firstId, scrollNode ] );
 	const loadPage = async () => {
 		if ( ! earlier || loading ) return;
+		const focused = document.activeElement === button.current;
 		setLoading( true );
+		setLoaded( false );
 		try {
 			await load( earlier, () => {
 				const top = firstId ? getMessageTop( scrollNode, firstId ) : undefined;
-				if ( ! reveal && firstId && top !== undefined ) held.current = { id: firstId, top };
+				const { activeElement, body } = document;
+				const refocus = focused && ( activeElement === button.current || activeElement === body );
+				if ( ! reveal && firstId && top !== undefined ) {
+					held.current = { id: firstId, top, refocus };
+				}
 			} );
+			setLoaded( true );
 		} catch ( error ) {
 			toast.error( __( 'Couldn’t load earlier messages' ), { description: errorMessage( error ) } );
 		} finally {
@@ -276,11 +311,24 @@ function EarlierMessages( {
 		attemptedReveal.current = { id: reveal, before: earlier };
 		void loadForReveal();
 	}, [ reveal, earlier, loading ] );
-	if ( ! earlier ) return null;
+	const status = (
+		<VisuallyHidden role="status">
+			{ loaded ? __( 'Earlier messages loaded' ) : null }
+		</VisuallyHidden>
+	);
+	if ( ! earlier ) return status;
 	return (
-		<Button className={ styles.earlier } loading={ loading } onClick={ () => void loadPage() }>
-			{ __( 'Load earlier messages' ) }
-		</Button>
+		<>
+			{ status }
+			<Button
+				ref={ button }
+				className={ styles.earlier }
+				loading={ loading }
+				onClick={ () => void loadPage() }
+			>
+				{ __( 'Load earlier messages' ) }
+			</Button>
+		</>
 	);
 }
 
@@ -304,7 +352,7 @@ export function SiteConversationView( {
 } ) {
 	const sites = useWorkspaceSites();
 	const site = sites?.find( ( candidate ) => candidate.id === siteId );
-	const query = useSiteConversation( site, conversationId );
+	const query = useSiteConversation( site, conversationId, paused );
 	const { data, isError, isFetching, refetch } = query;
 	const siteExists = useSiteExists( siteId );
 	const { live } = useWorkspaceSiteLists();
@@ -418,7 +466,8 @@ export function SiteConversationView( {
 		loaded: targetLoaded && ! paused,
 	} );
 	const draftKey = `site-conversation:${ siteId }/${ conversationId }`;
-	const onSend = async ( prompt: string, source?: typeof reply ) => {
+	// A note stays on the preview until the conversation has it, so it's sent again from there.
+	const onSend = async ( prompt: string, source?: typeof reply, onNoteArrived?: () => void ) => {
 		const mentions = getMentions( prompt );
 		const blockedBots = multiplayer
 			? members?.filter(
@@ -464,52 +513,65 @@ export function SiteConversationView( {
 		const id = crypto.randomUUID();
 		prepareSend( id );
 		// The composer is free for the next message while the agents answer this one.
-		return send( id, message ).catch( ( error: unknown ) => {
-			if ( ! isCached() ) return;
-			const arrived = error instanceof SendError && error.arrived;
-			// The text goes back in the composer, unless the next message is already there.
-			// Another failed message, of any chat, can be on its way to a composer.
-			const keepsText =
-				! arrived && ( hasComposerDraft( draftKey ) || !! pendingComposerDraftSlot.getSnapshot() );
-			showToast( {
-				// Each unsent message needs its own notice to be sent again from.
-				id: keepsText ? id : undefined,
-				intent: 'error',
-				title: arrived ? __( 'No answer from the site' ) : __( 'Couldn’t send the message' ),
-				description: getErrorMessage( error ),
-				action: keepsText
-					? {
-							label: __( 'Try again' ),
-							onClick: async () => {
-								if ( ! isCached() ) return;
-								if ( error instanceof SendError && ( await error.checkArrived() ) ) return;
-								if ( ! isCached() ) return;
-								void onSend( prompt );
-							},
-					  }
-					: undefined,
-			} );
-			if ( ! arrived && ! keepsText ) {
-				pendingComposerDraftSlot.set( { draftKey, text: prompt } );
+		return send( id, message, onNoteArrived ).then(
+			() => onNoteArrived?.(),
+			( error: unknown ) => {
+				if ( ! isCached() ) return;
+				const arrived = error instanceof SendError && error.arrived;
+				if ( arrived ) onNoteArrived?.();
+				// The text goes back in the composer, unless the next message is already there.
+				// Another failed message, of any chat, can be on its way to a composer.
+				const keepsText =
+					! arrived &&
+					! onNoteArrived &&
+					( hasComposerDraft( draftKey ) || !! pendingComposerDraftSlot.getSnapshot() );
+				showToast( {
+					// Each unsent message needs its own notice to be sent again from.
+					id: keepsText ? id : undefined,
+					intent: 'error',
+					title: arrived ? __( 'No answer from the site' ) : __( 'Couldn’t send the message' ),
+					description: getErrorMessage( error ),
+					action: keepsText
+						? {
+								label: __( 'Try again' ),
+								onClick: async () => {
+									if ( ! isCached() ) return;
+									if ( error instanceof SendError && ( await error.checkArrived() ) ) return;
+									if ( ! isCached() ) return;
+									void onSend( prompt );
+								},
+						  }
+						: undefined,
+				} );
+				if ( ! arrived && ! keepsText && ! onNoteArrived ) {
+					pendingComposerDraftSlot.set( { draftKey, text: prompt } );
+				}
 			}
-		} );
+		);
 	};
 	const sendNotes = useEffectEvent( ( noteIds?: string[] ) => {
 		const notes = getSiteAnnotations( siteId ).notes.filter(
-			( note ) => ( ! noteIds || noteIds.includes( note.id ) ) && note.comment.trim()
+			( note ) =>
+				( ! noteIds || noteIds.includes( note.id ) ) && note.comment.trim() && ! note.images.length
 		);
 		if ( ! notes.length ) return;
 		const text = notes
 			.map( ( note ) =>
-				[ note.comment.trim(), note.url || note.path ].filter( Boolean ).join( '\n' )
+				[ note.comment.trim(), describeTarget( note ), getPageUrl( note, site ) ]
+					.filter( Boolean )
+					.join( '\n' )
 			)
 			.join( '\n\n' );
-		return onSend( text ).then( () =>
-			removeAnnotations(
-				siteId,
-				notes.map( ( note ) => note.id )
-			)
-		);
+		// Notes can be added again once this one is in the conversation, while bots still answer it.
+		return new Promise< void >( ( resolve ) => {
+			void onSend( text, undefined, () => {
+				removeAnnotations(
+					siteId,
+					notes.map( ( note ) => note.id )
+				);
+				resolve();
+			} ).finally( resolve );
+		} );
 	} );
 	const canSendNotes = !! ( hideHeader && site && data );
 	useEffect( () => {

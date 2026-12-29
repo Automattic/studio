@@ -331,7 +331,11 @@ function NoteEditor( {
 		needsFullEditor,
 	] );
 
-	const hasContent = textOnly ? !! note.comment.trim() : hasAnnotationContent( note );
+	// The note can come from a chat that takes images.
+	const unsendableImages = textOnly && note.images.length > 0;
+	const hasContent = textOnly
+		? !! note.comment.trim() && ! unsendableImages
+		: hasAnnotationContent( note );
 	const { data: preferences } = useUserPreferences();
 	const batchByDefault = preferences?.batchAnnotations ?? true;
 	const shouldBatch = ( modified: boolean ) => ! directSendOnly && batchByDefault !== modified;
@@ -398,7 +402,11 @@ function NoteEditor( {
 					) ) }
 				</ul>
 			) : null }
-			{ attachmentError && <FieldError className={ styles.error }>{ attachmentError }</FieldError> }
+			{ ( attachmentError || unsendableImages ) && (
+				<FieldError className={ styles.error }>
+					{ attachmentError ?? __( 'Images can’t be sent here' ) }
+				</FieldError>
+			) }
 			<div className={ styles.composer }>
 				<Textarea
 					className={ styles.input }

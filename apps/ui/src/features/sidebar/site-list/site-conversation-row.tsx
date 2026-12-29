@@ -21,6 +21,7 @@ export function SiteConversationRow( {
 	siteId,
 	conversation,
 	active,
+	viewed = active,
 	mentioned,
 	onOpen,
 	thread,
@@ -30,6 +31,8 @@ export function SiteConversationRow( {
 	siteId: string;
 	conversation: SiteConversationSummary;
 	active: boolean;
+	// False when it's open but the preview covers it.
+	viewed?: boolean;
 	mentioned?: boolean;
 	onOpen?: () => void;
 	thread?: boolean;
@@ -58,11 +61,11 @@ export function SiteConversationRow( {
 				{ conversation.title ||
 					( thread ? __( 'Untitled thread' ) : __( 'Untitled conversation' ) ) }
 			</SidebarMenuLabel>
-			{ ! active && mentioned ? (
+			{ ! viewed && mentioned ? (
 				<Badge variant="accent" size="count" role="img" aria-label={ __( 'You were mentioned' ) }>
 					@
 				</Badge>
-			) : ! active && isSiteConversationUnread( siteId, conversation, thread ) ? (
+			) : ! viewed && isSiteConversationUnread( siteId, conversation, thread ) ? (
 				<NotificationDot position="end" label={ __( 'Unread' ) } />
 			) : null }
 		</SidebarMenuButton>

@@ -177,11 +177,13 @@ function LiveChannelActions( {
 					{ ! access?.canUpdate && ! viewer && (
 						<Menu.Item disabled>
 							{ checking && <Spinner /> }
-							{ checking
-								? __( 'Checking access…' )
-								: access
-								? __( 'No channel actions available' )
-								: __( 'Couldn’t check access' ) }
+							<span role="status">
+								{ checking
+									? __( 'Checking access…' )
+									: access
+									? __( 'No channel actions available' )
+									: __( 'Couldn’t check access' ) }
+							</span>
 						</Menu.Item>
 					) }
 				</Menu.Popup>

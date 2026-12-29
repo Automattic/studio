@@ -530,6 +530,8 @@ export interface Connector {
 	notifySiteMentions?( batch: {
 		siteId: string;
 		account: number | null;
+		// The preview covers the open conversation, so its mentions alert too.
+		chatHidden: boolean;
 		mentions: ( SiteMention & { unseen: boolean } )[];
 	} ): Promise< void >;
 	onOpenSiteConversation?(

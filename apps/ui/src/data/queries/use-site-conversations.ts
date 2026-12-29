@@ -1019,7 +1019,12 @@ export function useSiteConversationIntent( siteId: string, id: string | null, ac
 const openedConversations = new WeakSet< object >();
 
 // An open conversation, followed as messages arrive.
-export function useSiteConversation( site: SiteDetails | undefined, conversationId: string ) {
+export function useSiteConversation(
+	site: SiteDetails | undefined,
+	conversationId: string,
+	// The preview can cover the chat, so nobody reads it.
+	hidden = false
+) {
 	const connector = useConnector();
 	const client = useQueryClient();
 	const multiplayer = useUserPreferences().data?.multiplayer;
@@ -1041,13 +1046,14 @@ export function useSiteConversation( site: SiteDetails | undefined, conversation
 			.getQueryCache()
 			.find( { queryKey: conversationKey( siteId, conversationId ) } );
 		if ( cached ) openedConversations.add( cached );
+		if ( hidden ) return;
 		const read = () => markSeen( siteId, conversationId, data.updatedAt ?? '' );
 		if ( ! data.channelId || document.hasFocus() ) read();
 		if ( data.channelId ) {
 			window.addEventListener( 'focus', read );
 			return () => window.removeEventListener( 'focus', read );
 		}
-	}, [ client, options.enabled, siteId, conversationId, data ] );
+	}, [ client, options.enabled, siteId, conversationId, data, hidden ] );
 	return query;
 }
 
@@ -1057,7 +1063,7 @@ function withEarlierMessages(
 	shown: SiteConversation | undefined
 ): SiteConversation {
 	const start = shown?.messages.findIndex( ( { id } ) => id === latest.messages[ 0 ]?.id ) ?? -1;
-	if ( ! shown || start < 1 ) return latest;
+	if ( ! shown || start < 0 ) return latest;
 	return {
 		...latest,
 		earlier: shown.earlier,
@@ -1132,15 +1138,20 @@ export function useSendToSiteConversation(
 	const connector = useConnector();
 	const client = useQueryClient();
 	const remote = site?.liveRemote;
-	const [ sending, setSending ] = useState< { id: string; text: string; known: Set< string > }[] >(
-		[]
-	);
+	const [ sending, setSending ] = useState<
+		{ id: string; text: string; known: Set< string >; onArrived?: () => void }[]
+	>( [] );
 	const isSending = sending.length > 0;
 	useEffect( () => {
 		if ( ! isSending ) return;
 		const timer = setInterval( () => void refetch(), SENDING_REFRESH_MS );
 		return () => clearInterval( timer );
 	}, [ isSending, refetch ] );
+	useEffect( () => {
+		for ( const { text, known, onArrived } of sending ) {
+			if ( hasMessage( data, text, known ) ) onArrived?.();
+		}
+	}, [ data, sending ] );
 
 	return {
 		sending: sending.map(
@@ -1205,11 +1216,12 @@ export function useSendToSiteConversation(
 			}
 			refresh();
 		},
-		// Rejects with whether the conversation has the message anyway.
-		async send( id: string, message: SiteConversationMessage ) {
+		// Resolves when the answers are done, and calls `onArrived` as soon as the conversation has the
+		// message. Rejects with whether the conversation has it anyway.
+		async send( id: string, message: SiteConversationMessage, onArrived?: () => void ) {
 			if ( ! remote || ! data ) return;
 			const known = new Set( data.messages.map( ( { id } ) => id ) );
-			setSending( ( current ) => [ ...current, { id, text: message.text, known } ] );
+			setSending( ( current ) => [ ...current, { id, text: message.text, known, onArrived } ] );
 			try {
 				await postSiteMessage( connector, remote, data.id, message, data.agentId );
 				await refetch();

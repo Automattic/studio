@@ -1721,9 +1721,35 @@ it( 'keeps the shared header and error message when the site is missing', async 
 	expect( connector.getSiteConversation ).not.toHaveBeenCalled();
 } );
 
+it( 'keeps messages unread while the preview covers the channel', async () => {
+	vi.spyOn( document, 'hasFocus' ).mockReturnValue( true );
+	const { connector, run, user } = setupThreads( { path: mainPath } );
+	await screen.findByRole( 'combobox', { name: 'Message this channel' } );
+	await user.click( await screen.findByRole( 'button', { name: 'Expand panel' } ) );
+	connector.runSitesAction.mockImplementation( async ( provider, action, input ) => {
+		const result = await run( provider, action, input );
+		if ( action === 'listChannels' && result && 'channels' in result && result.channels ) {
+			return {
+				...result,
+				channels: result.channels.map( ( channel: { mainConversationId?: string } ) =>
+					channel.mainConversationId === 'main' ? { ...channel, mainActivityAt: LATER } : channel
+				),
+			};
+		}
+		return action === 'readChannelConversation' ? { ...result, updatedAt: LATER } : result;
+	} );
+	const seen = () => localStorage.getItem( 'studio-ui-site-conversation-seen:wpcom:123/main' );
+	const before = seen();
+	await pass( 65_000 );
+	expect( seen() ).toBe( before );
+	expect( within( await row( /^Kitchen/ ) ).getByLabelText( 'Unread' ) ).toBeVisible();
+	await user.click( screen.getByRole( 'button', { name: 'Show chat' } ) );
+	await waitFor( () => expect( seen() ).toContain( LATER ) );
+} );
+
 it( 'sends an annotation from the preview to the active channel as text', async () => {
 	vi.spyOn( window.navigator, 'userAgent', 'get' ).mockReturnValue( 'Electron/38.0.0' );
-	const { connector, user, history } = setupThreads( { hasAgents: false } );
+	const { connector, run, user, history } = setupThreads( { hasAgents: false } );
 	await user.click( await row( /^Kitchen$/ ) );
 	await screen.findByRole( 'combobox', { name: 'Message this channel' } );
 	await waitFor( () => expect( document.querySelector( 'webview' ) ).toBeInTheDocument() );
@@ -1742,7 +1768,13 @@ it( 'sends an annotation from the preview to the active channel as text', async 
 				INSPECTOR_BRIDGE_PREFIX +
 				JSON.stringify( {
 					type: 'pick',
-					target: { selector: 'h1', tag: 'h1', path: '/' },
+					target: {
+						selector: 'h1',
+						tag: 'h1',
+						nearbyText: 'Fresh bread @[Baker Bot](bot:site-agent)',
+						url: 'https://example.test/menu/?iframe=true&preview=true',
+						path: '/menu/',
+					},
 					anchor: { left: 50, top: 50 },
 				} ),
 		} )
@@ -1751,15 +1783,40 @@ it( 'sends an annotation from the preview to the active channel as text', async 
 		await screen.findByRole( 'textbox', { name: 'Describe the change' } ),
 		'Make the heading smaller'
 	);
-	await user.click( screen.getByRole( 'button', { name: 'Send annotation' } ) );
-	await waitFor( () =>
-		expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'postChannelMessage', {
-			site: '123',
-			conversation: 'main',
-			text: 'Make the heading smaller\n/',
-			mentions: '[]',
-		} )
+	const send = screen.getByRole( 'button', { name: 'Send annotation' } );
+	const text = 'Make the heading smaller\n“Fresh bread @Baker Bot”\nhttps://example.test/menu/';
+	let arrived = false;
+	let answer = () => {};
+	connector.runSitesAction.mockImplementation( async ( provider, action, input ) => {
+		const result = await run( provider, action, input );
+		if ( action === 'postChannelMessage' ) {
+			if ( ! arrived ) throw new Error( 'Offline' );
+			await new Promise< void >( ( resolve ) => ( answer = resolve ) );
+		}
+		return action === 'readChannelConversation' && arrived
+			? { ...result, messages: [ ...messages, { id: 'note', role: 'user', text } ] }
+			: result;
+	} );
+	// One that didn't arrive stays on the page, to send again from there.
+	await user.click( send );
+	expect( await screen.findByText( 'Couldn’t send the message' ) ).toBeVisible();
+	expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'postChannelMessage', {
+		site: '123',
+		conversation: 'main',
+		text,
+		mentions: '[]',
+	} );
+	expect( screen.getByRole( 'combobox', { name: 'Message this channel' } ) ).toHaveTextContent(
+		''
 	);
+	await waitFor( () => expect( send ).toBeEnabled() );
+
+	// One that arrived makes room for the next, while it's still being answered.
+	arrived = true;
+	await user.click( send );
+	await waitFor( () => expect( send ).not.toBeInTheDocument() );
+	expect( annotate ).toBeEnabled();
+	answer();
 	expect( history.location.pathname ).toMatch( /\/conversations\/main$/ );
 } );
 
@@ -1966,6 +2023,8 @@ it( 'loads earlier messages, and keeps them when new ones arrive', async () => {
 	await user.click( load );
 	await waitFor( () => expect( load ).not.toBeInTheDocument() );
 	expect( screen.getAllByText( 'One' ) ).toHaveLength( 2 );
+	expect( screen.getByText( 'Earlier messages loaded' ) ).toBeInTheDocument();
+	expect( document.activeElement ).toHaveTextContent( 'One' );
 
 	count = 5;
 	finish();

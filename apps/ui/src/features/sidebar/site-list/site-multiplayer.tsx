@@ -33,6 +33,8 @@ type SiteContent = {
 	addedThreads: SiteConversationSummary[];
 	botChats: SiteConversationSummary[];
 	activeThread?: { channelId: string; conversation: SiteConversationSummary };
+	// The open conversation, unless the preview covers it.
+	viewedId?: string;
 	mentions?: SiteMention[];
 	hasItems: boolean;
 	hasActiveConversation: boolean;
@@ -50,6 +52,7 @@ export function useSidebarMultiplayer( {
 	sessions,
 	siteId,
 	conversationId,
+	chatHidden,
 }: {
 	sites: SiteDetails[];
 	// The sites the sidebar shows, when that's not all of them.
@@ -58,6 +61,8 @@ export function useSidebarMultiplayer( {
 	sessions?: AiSessionSummary[];
 	siteId?: string;
 	conversationId?: string;
+	// The preview covers the open conversation.
+	chatHidden: boolean;
 } ) {
 	const showing = useSidebarOpen() && active;
 	const sites = siteIds ? allSites.filter( ( { id } ) => siteIds.has( id ) ) : allSites;
@@ -82,7 +87,8 @@ export function useSidebarMultiplayer( {
 			return listing
 				? listing.channels.length || listing.addedThreads.length
 				: agents?.length || hasChannels;
-		} )
+		} ),
+		chatHidden
 	);
 	const cached = useCachedSiteConversation( siteId, conversationId );
 	const siteContent = new Map< string, SiteContent >();
@@ -91,6 +97,7 @@ export function useSidebarMultiplayer( {
 		const listing = listings.get( site.id );
 		const { channels = [], addedThreads = [] } = listing ?? {};
 		const activeId = site.id === siteId ? conversationId : undefined;
+		const viewedId = chatHidden ? undefined : activeId;
 		const activeConversation = activeId ? cached : undefined;
 		const channelConversations = new Set( [
 			...addedThreads.map( ( { id } ) => id ),
@@ -125,12 +132,13 @@ export function useSidebarMultiplayer( {
 		}
 		const siteMentions = mentions.get( site.id );
 		const unreadThread = ( thread: SiteConversationSummary ) =>
-			thread.id !== activeId && isSiteConversationUnread( site.id, thread, true );
+			thread.id !== viewedId && isSiteConversationUnread( site.id, thread, true );
 		siteContent.set( site.id, {
 			channels,
 			addedThreads,
 			botChats: chats,
 			activeThread,
+			viewedId,
 			mentions: siteMentions,
 			hasItems: !! ( channels.length || addedThreads.length || chats.length ),
 			hasActiveConversation:
@@ -141,15 +149,15 @@ export function useSidebarMultiplayer( {
 			unread:
 				channels.some(
 					( channel ) =>
-						( channel.mainConversationId !== activeId &&
+						( channel.mainConversationId !== viewedId &&
 							isChannelMainUnread( site.id, channel ) ) ||
 						channel.threads.some(
 							( thread ) => isActiveSince( thread, since ) && unreadThread( thread )
 						)
 				) ||
 				addedThreads.some( unreadThread ) ||
-				chats.some( ( chat ) => chat.id !== activeId && isSiteConversationUnread( site.id, chat ) ),
-			mentioned: !! siteMentions?.some( ( mention ) => mention.conversationId !== activeId ),
+				chats.some( ( chat ) => chat.id !== viewedId && isSiteConversationUnread( site.id, chat ) ),
+			mentioned: !! siteMentions?.some( ( mention ) => mention.conversationId !== viewedId ),
 			canCreateChannel: !! listing && !! ( site.agents?.length || channels.length ),
 			since,
 		} );
@@ -201,6 +209,7 @@ export function SiteMultiplayer( {
 						site={ site }
 						channel={ channel }
 						activeId={ activeId }
+						viewedId={ content.viewedId }
 						activeThread={
 							activeId && content.activeThread?.channelId === channel.id
 								? content.activeThread.conversation
@@ -224,6 +233,7 @@ export function SiteMultiplayer( {
 						( mention ) => mention.conversationId === thread.id
 					) }
 					active={ activeId === thread.id }
+					viewed={ content.viewedId === thread.id }
 					onOpen={ openChat }
 					thread
 					standalone
@@ -235,7 +245,7 @@ export function SiteMultiplayer( {
 				onOpen={ onOpen }
 				active={ content.botChats.some( ( chat ) => chat.id === activeId ) }
 				unread={ content.botChats.some(
-					( chat ) => chat.id !== activeId && isSiteConversationUnread( site.id, chat )
+					( chat ) => chat.id !== content.viewedId && isSiteConversationUnread( site.id, chat )
 				) }
 				extra={ content.botChats.map( ( chat ) => (
 					<SiteConversationRow
@@ -246,6 +256,7 @@ export function SiteMultiplayer( {
 							( mention ) => mention.conversationId === chat.id
 						) }
 						active={ activeId === chat.id }
+						viewed={ content.viewedId === chat.id }
 						onOpen={ openChat }
 						standalone
 					/>

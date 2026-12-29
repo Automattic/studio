@@ -48,3 +48,17 @@ export function useChangeSiteAutomation( { id, liveRemote }: SiteDetails ) {
 		onSettled: () => queryClient.invalidateQueries( { queryKey: automationsKey( id ) } ),
 	} );
 }
+
+/** Changes an automation's name, or what it asks. */
+export function useEditSiteAutomation( { id, liveRemote }: SiteDetails ) {
+	const connector = useConnector();
+	const queryClient = useQueryClient();
+	return useMutation( {
+		mutationFn: ( input: { automation: string; step: string; name?: string; message?: string } ) =>
+			connector.runSitesAction( liveRemote!.provider, 'editAutomation', {
+				site: String( liveRemote!.site.id ),
+				...input,
+			} ),
+		onSettled: () => queryClient.invalidateQueries( { queryKey: automationsKey( id ) } ),
+	} );
+}

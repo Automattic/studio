@@ -36,6 +36,7 @@ import {
 	NoAccessError,
 	SendError,
 	useConversationAgents,
+	useFindMissingAgents,
 	useConversationChannel,
 	useOpenChannel,
 	useSendToSiteConversation,
@@ -409,6 +410,7 @@ export function SiteConversationView( {
 	const [ browsing, setBrowsing ] = useState< string >();
 	const { sending, send, sendThreadReply } = useSendToSiteConversation( site, query );
 	const agents = useConversationAgents( site );
+	const findMissingAgents = useFindMissingAgents( site );
 	const locale = useUserLocale() ?? 'en';
 	const members = useSiteConversationMembers( site, conversationId, !! data );
 	const people = members?.filter( ( member ) => member.type === 'person' );
@@ -503,6 +505,25 @@ export function SiteConversationView( {
 				),
 				{ description: __( 'Ask a site admin for access.' ) }
 			);
+		}
+		if ( multiplayer ) {
+			const asked = mentions.filter(
+				( { type, id } ) => type === 'agent' && ! blockedBots.some( ( bot ) => bot.id === id )
+			);
+			const names = new Map(
+				asked.map( ( { id } ) => [ id, findAuthor( 'bot', id )?.name || id ] )
+			);
+			void findMissingAgents( [ ...names.keys() ] ).then( ( missing ) => {
+				if ( ! missing.length ) return;
+				toast.info(
+					sprintf(
+						/* translators: %s: names of mentioned bots, separated by commas. */
+						__( '%s can’t answer' ),
+						missing.map( ( id ) => names.get( id ) ).join( ', ' )
+					),
+					{ description: __( 'No longer on this site, or you lost access.' ) }
+				);
+			} );
 		}
 		const message = { text: prompt.replace( mentionPattern, '@$1' ), mentions };
 		const id = crypto.randomUUID();

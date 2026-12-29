@@ -2526,6 +2526,20 @@ it( 'sends mentions normally and shows one temporary notice naming the bots that
 	await waitFor( () => expect( screen.queryByText( notice ) ).not.toBeInTheDocument() );
 } );
 
+it( 'says when a mentioned bot was deleted while the chat was open', async () => {
+	const { connector, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+	const baker = { id: 'site-agent', name: 'Baker Bot' };
+	connector.listConversationAgents.mockResolvedValue( [ baker, { id: 'scout', name: 'Scout' } ] );
+	const composer = await screen.findByRole( 'combobox', { name: 'Message this conversation' } );
+	await user.type( composer, '@sco' );
+	await user.click( await screen.findByRole( 'option', { name: /Scout/ } ) );
+	connector.listConversationAgents.mockResolvedValue( [ baker ] );
+	await user.keyboard( 'yo{Enter}' );
+	expect( await screen.findByText( 'Scout can’t answer' ) ).toBeVisible();
+	await user.type( composer, '@sco' );
+	expect( screen.queryByRole( 'option', { name: /Scout/ } ) ).not.toBeInTheDocument();
+} );
+
 it( 'mentions a person in the conversation', async () => {
 	const { connector, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
 	connector.runSitesAction.mockImplementation( async ( _provider, action ) =>

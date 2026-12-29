@@ -1,5 +1,6 @@
 import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
 import { findReplyImage, type ReplyImage } from '@/data/image-reply';
+import { linkTypedMentions } from '@studio/agent/protocol/bot-mention';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { type ThinkingSetting } from '@studio/agent/protocol/thinking';
 import {
@@ -573,11 +574,19 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		textareaRef.current?.focus();
 	}, [ draftKey, pendingDraft, draftAttachments, restoreAttachments ] );
 
+	// A name typed in full mentions its bot or person too, as when picked from the list.
+	const message = useMemo(
+		() =>
+			linkTypedMentions( value.trim(), [
+				...( bots ?? [] ).map( ( { id, name } ) => ( { type: 'bot' as const, id, name } ) ),
+				...( people ?? [] ).map( ( { id, name } ) => ( { type: 'user' as const, id, name } ) ),
+			] ),
+		[ value, bots, people ]
+	);
+
 	const finishDraftEdit = useCallback(
 		( save: boolean ) => {
-			const original = draftEdit.finish(
-				save ? { text: value.trim(), attachments, reply } : undefined
-			);
+			const original = draftEdit.finish( save ? { text: message, attachments, reply } : undefined );
 			if ( original ) {
 				resetEditAttachments( [] );
 				setValue( original.text );
@@ -585,7 +594,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			}
 			textareaRef.current?.focus();
 		},
-		[ draftEdit, value, attachments, reply, resetEditAttachments ]
+		[ draftEdit, message, attachments, reply, resetEditAttachments ]
 	);
 
 	const {
@@ -623,14 +632,13 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 
 	const send = useCallback(
 		async ( delivery?: 'steer' ) => {
-			const trimmed = value.trim();
 			// Read at send time: the preview may have staged notes a moment ago.
 			const sentNotes = draftEdit.editing ? [] : getStagedAnnotations( annotationSiteId );
 			if (
 				sending ||
 				savingConfirmations ||
 				isAttachingFile ||
-				( ! trimmed &&
+				( ! message &&
 					attachments.length === 0 &&
 					sentNotes.length === 0 &&
 					! draftEdit.hasAnnotationComments )
@@ -644,7 +652,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			let submission;
 			try {
 				submission = composerSubmission(
-					trimmed,
+					message,
 					reference && ! sentNotes.length ? [ ...attachments, reference ] : attachments,
 					sentNotes,
 					contextImage
@@ -718,6 +726,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		},
 		[
 			value,
+			message,
 			draftKey,
 			sending,
 			savingConfirmations,

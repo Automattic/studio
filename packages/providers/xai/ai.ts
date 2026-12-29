@@ -1,5 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import { NotConnectedError } from '../errors';
+import { refusedCredentials } from '../refused-credentials';
 import { xaiCatalog } from './catalog';
 import { generateXaiImages } from './images';
 import type { XaiConfig } from './config';
@@ -9,7 +10,6 @@ import type { AiConnection, ProviderServices } from '../types';
 const getErrors = ( method: XaiConfig[ 'method' ] ): Record< number, string > =>
 	method === 'grok'
 		? {
-				401: __( 'Your Grok sign-in no longer works. Connect xAI again in Settings.' ),
 				402: __(
 					'This Grok account has no credits left. Add credits or get SuperGrok on grok.com.'
 				),
@@ -17,8 +17,6 @@ const getErrors = ( method: XaiConfig[ 'method' ] ): Record< number, string > =>
 				429: __( 'You reached your Grok plan’s usage limit. Check your usage on grok.com.' ),
 		  }
 		: {
-				400: __( 'xAI rejected the API key. Connect xAI again in Settings.' ),
-				401: __( 'xAI rejected the API key. Connect xAI again in Settings.' ),
 				402: __( 'This xAI account has no credits left. Add credits in the xAI Console.' ),
 				403: __( 'xAI refused the API key. Check its permissions and credits in the xAI Console.' ),
 		  };
@@ -37,6 +35,20 @@ export const xaiAi: NonNullable< ProviderServices< XaiConfig >[ 'ai' ] > = {
 			apiKey: config.method === 'grok' ? config.accessToken : config.apiKey,
 			rewriteError: ( message ) => {
 				const status = message.match( /^xai API error \((\d+)\)/ )?.[ 1 ];
+				if ( config.method === 'grok' && status === '401' ) {
+					return refusedCredentials(
+						'xai',
+						'sign-in',
+						__( 'Your Grok sign-in no longer works. Connect xAI again in Settings.' )
+					);
+				}
+				// xAI answers a key it doesn't know with a 400.
+				if (
+					config.method === 'api-key' &&
+					( status === '401' || ( status === '400' && /incorrect api key/i.test( message ) ) )
+				) {
+					return refusedCredentials( 'xai', 'api-key' );
+				}
 				return status ? getErrors( config.method )[ Number( status ) ] : undefined;
 			},
 			model,

@@ -340,7 +340,11 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 								parentId: null,
 								timestamp: event.timestamp,
 								customType: 'studio.turn_closed',
-								data: { status: 'error', errorMessage: failure.message },
+								data: {
+									status: 'error',
+									errorMessage: failure.message,
+									refusedBy: failure.refusedBy,
+								},
 							} as SessionEntry,
 						] );
 						return;

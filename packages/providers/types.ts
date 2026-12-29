@@ -551,7 +551,7 @@ export interface SiteChannel {
 	direct?: boolean;
 	mainConversationId: string | null;
 	mainActivityAt?: string | null;
-	threads: SiteConversationSummary[];
+	threads: SiteThreadSummary[];
 }
 
 export interface SiteChannels {

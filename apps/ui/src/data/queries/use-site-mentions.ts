@@ -1,5 +1,5 @@
 import { useQueries } from '@tanstack/react-query';
-import { useEffect, useReducer } from 'react';
+import { useEffect, useReducer, useRef } from 'react';
 import { useConnector } from '@/data/core';
 import { createStoredMap } from '@/lib/stored-map';
 import { useAuthUser } from './use-auth-user';
@@ -10,11 +10,64 @@ import {
 } from './use-site-conversations';
 import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 import type { SiteConversationSummary, SiteDetails } from '@/data/core';
-import type { SiteMention } from '@studio/providers';
+import type { SiteChannel, SiteMention } from '@studio/providers';
 
 const baseline = createStoredMap< { at: string; ids: string[] } >(
 	'studio-ui-site-mentions-baseline:'
 );
+
+export function useNotifyThreadReplies( chatHidden: boolean ) {
+	const { notifySiteMentions } = useConnector();
+	const user = useAuthUser().data?.id ?? null;
+	// The latest finished reply of each thread, by site. The first list only sets the baseline.
+	const known = useRef(
+		new Map< string, { newest: string; replies: Map< string, string | undefined > } >()
+	);
+	if ( ! notifySiteMentions ) return;
+	return ( site: SiteDetails, channels: SiteChannel[] ) => {
+		const account = site.liveRemote?.provider === 'ssh' ? null : user;
+		const scope = JSON.stringify( [ account, site.id ] );
+		const previous = known.current.get( scope );
+		const current = {
+			newest: previous?.newest ?? '',
+			replies: new Map< string, string | undefined >(),
+		};
+		known.current.set( scope, current );
+		const threadReplies = channels.flatMap( ( channel ) =>
+			channel.threads.flatMap( ( { id, title, updatedAt = '', finishedReply } ) => {
+				const last = previous?.replies.get( id );
+				current.replies.set( id, finishedReply?.messageId ?? last );
+				if ( updatedAt > current.newest ) current.newest = updatedAt;
+				if ( ! previous || ! finishedReply || finishedReply.messageId === last ) return [];
+				// Following an older thread isn't news.
+				if ( ! previous.replies.has( id ) && updatedAt <= previous.newest ) return [];
+				const { messageId, createdAt, preview, author, agentId } = finishedReply;
+				return [
+					{
+						conversationId: id,
+						conversationTitle: title ?? '',
+						channel: { name: channel.name },
+						messageId,
+						createdAt,
+						preview,
+						author: {
+							displayName: author || site.agents?.find( ( agent ) => agent.id === agentId )?.name,
+							agentSlug: agentId,
+						},
+						unseen:
+							Date.parse( createdAt ) >
+							( Date.parse( siteConversationSeenAt( site.id, id ) ?? '' ) || 0 ),
+					},
+				];
+			} )
+		);
+		if ( threadReplies.length ) {
+			void notifySiteMentions( { siteId: site.id, account, chatHidden, threadReplies } ).catch(
+				() => {}
+			);
+		}
+	};
+}
 
 export function useSiteMentions( sites: SiteDetails[], chatHidden: boolean ) {
 	const connector = useConnector();

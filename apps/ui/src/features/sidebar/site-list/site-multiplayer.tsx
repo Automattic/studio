@@ -11,7 +11,7 @@ import {
 	useSiteBotChats,
 	useSiteChannels,
 } from '@/data/queries/use-site-conversations';
-import { useSiteMentions } from '@/data/queries/use-site-mentions';
+import { useNotifyThreadReplies, useSiteMentions } from '@/data/queries/use-site-mentions';
 import { useSidebarOpen } from '@/data/use-sidebar-collapsed';
 import { useRevealSiteChat } from '@/data/use-open-site';
 import { AttentionMark } from './attention-mark';
@@ -72,7 +72,12 @@ export function useSidebarMultiplayer( {
 		const timer = setInterval( update, 60_000 );
 		return () => clearInterval( timer );
 	}, [ showing ] );
-	const listings = useSiteChannels( sites, showing );
+	const notifyThreadReplies = useNotifyThreadReplies( chatHidden );
+	const listings = useSiteChannels(
+		notifyThreadReplies ? allSites : sites,
+		showing,
+		notifyThreadReplies
+	);
 	// Alerts keep refreshing even when the sidebar or the site's organization is hidden.
 	const { mentions, notifyReplies } = useSiteMentions(
 		allSites.filter( ( { id, agents, hasChannels } ) => {

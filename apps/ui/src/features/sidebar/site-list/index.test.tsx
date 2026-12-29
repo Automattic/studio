@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { remoteSitesQueryKey } from '@/data/queries/use-remote-sites';
 import { siteThumbnailQueryKey } from '@/data/queries/use-site-thumbnail';
 import { USER_PREFERENCES_QUERY_KEY } from '@/data/queries/use-user-preferences';
+import { SITE_CONVERSATIONS_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import { rememberVisit } from '@/features/sidebar/last-visited';
 import { deferred } from '@/test/deferred';
 import type { SiteAgent } from '@studio/providers';
@@ -15,7 +16,7 @@ import {
 	type FakeConnectorInitialState,
 } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
-import type { UserPreferences } from '@/data/core';
+import type { Connector, UserPreferences } from '@/data/core';
 import type { SyncActivity } from '@/data/sync-activity';
 
 const mySite = makeSite( { id: 'one', name: 'My site', path: '/sites/my-site' } );
@@ -337,6 +338,79 @@ describe( 'sidebar organizations', () => {
 				],
 			} )
 		);
+	} );
+
+	it( 'checks followed thread replies with the sidebar hidden, without fetching transcripts', async () => {
+		const ssh = {
+			id: 'deploy@example.com:/srv/site',
+			name: 'SSH site',
+			url: 'https://example.com',
+			contentDir: '/srv/site/wp-content',
+			hasChannels: true,
+		};
+		const siteId = `ssh:${ ssh.id }`;
+		const notifySiteMentions = vi.fn< NonNullable< Connector[ 'notifySiteMentions' ] > >(
+			async () => {}
+		);
+		const thread = ( id: string, minute: number, messageId?: string ) => {
+			const updatedAt = `2026-12-22T21:${ minute }:00Z`;
+			return {
+				id,
+				updatedAt,
+				...( messageId && {
+					finishedReply: { messageId, createdAt: updatedAt, preview: 'Done.', agentId: helper.id },
+				} ),
+			};
+		};
+		let threads = [ thread( 'history', 30, 'old' ), thread( 'working', 30 ) ];
+		const queryClient = new QueryClient();
+		const { connector } = await setup( {
+			queryClient,
+			user: null,
+			preferences: { multiplayer: true },
+			methods: {
+				listAccountSites: async ( provider ) => ( provider === 'ssh' ? [ ssh ] : [] ),
+				runSitesAction: async ( _provider, action ) =>
+					action === 'listChannels'
+						? {
+								channels: [ { id: '1', name: 'Builds', mainConversationId: null, threads } ],
+								addedThreads: [],
+						  }
+						: null,
+				notifySiteMentions,
+			},
+		} );
+		const channelKey = [ ...SITE_CONVERSATIONS_QUERY_KEY, siteId, 'channels' ];
+		await waitFor( () => expect( queryClient.getQueryData( channelKey ) ).toBeDefined() );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Hide sidebar' } ) );
+		const alerts = async ( ...next: typeof threads ) => {
+			threads = next;
+			notifySiteMentions.mockClear();
+			await act( () =>
+				queryClient.refetchQueries( { queryKey: channelKey, exact: true, type: 'active' } )
+			);
+			return notifySiteMentions.mock.calls.flatMap( ( [ batch ] ) =>
+				( batch.threadReplies ?? [] ).map( ( { conversationId, messageId } ) => [
+					conversationId,
+					messageId,
+				] )
+			);
+		};
+		const history = thread( 'history', 30, 'old' );
+		expect( await alerts( history, thread( 'working', 31 ) ) ).toEqual( [] );
+		const done = thread( 'working', 32, 'new' );
+		expect( await alerts( history, done ) ).toEqual( [ [ 'working', 'new' ] ] );
+		// A thread started since the last list alerts, and an older one just followed doesn't.
+		const started = thread( 'started', 33, 'first' );
+		expect( await alerts( history, done, started, thread( 'older', 29, 'past' ) ) ).toEqual( [
+			[ 'started', 'first' ],
+		] );
+		expect( await alerts( history, done, started ) ).toEqual( [] );
+		expect(
+			connector.runSitesAction.mock.calls.filter(
+				( [ , action ] ) => action === 'readChannelConversation'
+			)
+		).toEqual( [] );
 	} );
 
 	it( 'drops a site reached only through channels when Multiplayer is turned off', async () => {

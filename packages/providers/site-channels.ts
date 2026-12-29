@@ -91,10 +91,13 @@ const threadSummary = session.extend( {
 			author: authorMetadata,
 			preview: z.string(),
 			created_gmt: z.string().nullish(),
+			message_id: id.nullish().catch( undefined ),
 		} )
 		.nullish()
 		.catch( undefined ),
 	participants: z.array( authorMetadata ).nullish().catch( undefined ),
+	active_agents: z.array( id ).optional().catch( undefined ),
+	next_agents: z.array( id ).optional().catch( undefined ),
 } );
 const threadsOutput = z.object( {
 	sessions: z.array(
@@ -266,8 +269,26 @@ function summary( row: z.infer< typeof session > ) {
 
 function threadDetails( row: z.infer< typeof threadSummary > ) {
 	const last = row.last_message;
+	const details = summary( row );
+	// Older sites don't say whether a bot is still writing, so their replies are left out.
+	const finished =
+		last?.role === 'assistant' &&
+		last.message_id &&
+		last.preview.trim() &&
+		details.updatedAt &&
+		row.active_agents?.length === 0 &&
+		row.next_agents?.length === 0;
 	return {
-		...summary( row ),
+		...details,
+		...( finished && {
+			finishedReply: {
+				messageId: last.message_id!,
+				createdAt: details.updatedAt!,
+				preview: last.preview,
+				author: last.author.author_display_name ?? undefined,
+				agentId: last.author.agent_slug ?? undefined,
+			},
+		} ),
 		...( row.origin_item_id && { originMessageId: row.origin_item_id } ),
 		...( last !== undefined && {
 			lastMessage: last && {
@@ -368,7 +389,7 @@ async function listChannels( run: RunAbility ): Promise< SiteChannels | null > {
 	}
 	const listed = await Promise.all(
 		[ ...channels.values() ].map( async ( channel ) => {
-			const threads = new Map< string, ReturnType< typeof summary > >();
+			const threads = new Map< string, z.infer< typeof threadsOutput >[ 'sessions' ][ number ] >();
 			for ( let offset = 0; ; offset += limit ) {
 				const { sessions } = parse(
 					threadsOutput,
@@ -380,11 +401,21 @@ async function listChannels( run: RunAbility ): Promise< SiteChannels | null > {
 					} )
 				);
 				const previousSize = threads.size;
-				for ( const row of sessions ) threads.set( row.session_id, summary( row ) );
+				for ( const row of sessions ) threads.set( row.session_id, row );
 				if ( sessions.length < limit ) break;
 				if ( threads.size === previousSize ) fail();
 			}
-			return { ...channel, threads: [ ...threads.values() ] };
+			return {
+				...channel,
+				threads: [ ...threads.values() ]
+					.filter(
+						( row ) =>
+							! row.is_main &&
+							row.is_following !== false &&
+							row.session_id !== channel.mainConversationId
+					)
+					.map( threadDetails ),
+			};
 		} )
 	);
 	const addedThreads = await listAddedThreads( run, channels ).catch( () => [] );

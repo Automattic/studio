@@ -176,12 +176,15 @@ const retryFirstLoad = ( {
 }: Pick< UseQueryResult, 'data' | 'isError' | 'refetch' > ) =>
 	isError && data === undefined ? () => void refetch() : undefined;
 
-function useSiteChannelOptions( showing: boolean ) {
+type NotifyThreadReplies = ( site: SiteDetails, channels: SiteChannel[] ) => void;
+
+function useSiteChannelOptions( showing: boolean, watchInBackground = false ) {
 	const connector = useConnector();
 	const client = useQueryClient();
 	const multiplayer = useUserPreferences().data?.multiplayer;
 	return ( site?: SiteDetails ) => {
 		const agents = siteAgents( site, multiplayer, true );
+		const watching = !! agents && ( showing || watchInBackground );
 		return queryOptions( {
 			queryKey: channelsKey( site?.id ),
 			queryFn: async () => {
@@ -219,8 +222,9 @@ function useSiteChannelOptions( showing: boolean ) {
 				}
 				return data;
 			},
-			enabled: showing && !! agents,
-			refetchInterval: listRefresh( showing && !! agents ),
+			enabled: watching,
+			refetchInterval: listRefresh( watching ),
+			refetchIntervalInBackground: watchInBackground,
 			staleTime: LIST_REFRESH_MS,
 			retry: false,
 			meta: { persist: false },
@@ -228,9 +232,42 @@ function useSiteChannelOptions( showing: boolean ) {
 	};
 }
 
-export function useSiteChannels( sites: SiteDetails[], showing: boolean ) {
-	const options = useSiteChannelOptions( showing );
+export function useSiteChannels(
+	sites: SiteDetails[],
+	showing: boolean,
+	notifyThreadReplies?: NotifyThreadReplies
+) {
+	const options = useSiteChannelOptions( showing, !! notifyThreadReplies );
 	const multiplayer = useUserPreferences().data?.multiplayer;
+	const client = useQueryClient();
+	const onRefresh = useEffectEvent( ( siteId: unknown, data: SiteChannels | null ) => {
+		const site = sites.find( ( site ) => site.id === siteId );
+		if (
+			data &&
+			site &&
+			siteAgents( site, multiplayer, true ) &&
+			! client.isMutating( { mutationKey: membershipKey( site.id ) } )
+		) {
+			notifyThreadReplies?.( site, data.channels );
+		}
+	} );
+	const watching = !! notifyThreadReplies;
+	useEffect( () => {
+		if ( ! watching ) return;
+		// The open chat can also refresh this list. Ignore optimistic membership writes.
+		return client.getQueryCache().subscribe( ( event ) => {
+			if ( event.type !== 'updated' || event.action.type !== 'success' || event.action.manual )
+				return;
+			const key = event.query.queryKey;
+			if (
+				key.length === channelsKey().length &&
+				key[ 0 ] === SITE_CONVERSATIONS_QUERY_KEY[ 0 ] &&
+				key.at( -1 ) === 'channels'
+			) {
+				onRefresh( key.at( -2 ), event.action.data as SiteChannels | null );
+			}
+		} );
+	}, [ client, watching ] );
 	const results = useQueries( { queries: sites.map( options ) } );
 	return new Map(
 		results.flatMap( ( result, index ) => {

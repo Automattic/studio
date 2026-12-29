@@ -14,7 +14,12 @@ import { useNavigate } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState } from 'react';
 import { errorMessage, knownErrorDescription } from '@/data/app-messages';
-import { useAutomations, useChangeAutomation } from '@/data/queries/use-organization-bots';
+import { useLiveBotSites } from '@/data/queries/use-live-sites';
+import {
+	useAutomations,
+	useChangeAutomation,
+	useOrganizationBots,
+} from '@/data/queries/use-organization-bots';
 import { useSessions } from '@/data/queries/use-sessions';
 import { useChangeSiteAutomation, useSiteAutomations } from '@/data/queries/use-site-automations';
 import { useConversationAgents } from '@/data/queries/use-site-conversations';
@@ -26,7 +31,7 @@ import { describeSchedule } from './automation-schedule';
 import { BotAvatar } from './bot-avatar';
 import { SettingsGroup, SettingsRow, SettingsToggle } from './rows';
 import styles from './style.module.css';
-import type { Automation, OrganizationBot, SiteDetails } from '@/data/core';
+import type { Automation, SiteDetails } from '@/data/core';
 import type { SiteAutomation } from '@studio/providers';
 import type { ReactNode } from 'react';
 
@@ -215,23 +220,25 @@ function AutomationRow( {
 	);
 }
 
-/** What the bots do on a schedule. They're added by asking a bot in a chat. */
-export function AutomationsGroup( { bots }: { bots: OrganizationBot[] } ) {
+// Added by asking a bot in a chat.
+function LocalAutomations() {
+	const { data: bots } = useOrganizationBots( { enabled: true } );
 	const { data: automations } = useAutomations();
 	const { data: sessions } = useSessions();
 	const change = useChangeAutomation();
 	const navigate = useNavigate();
-	if ( ! automations?.length ) {
-		return null;
-	}
 	return (
 		<SettingsGroup
-			title={ __( 'Automations' ) }
-			description={ __(
-				'What your bots do on a schedule while WordPress Studio is open. Ask a bot in a chat to add or change one.'
-			) }
+			title={ __( 'On this computer' ) }
+			description={ __( 'What your bots do on a schedule while WordPress Studio is open.' ) }
 		>
-			{ automations.map( ( automation ) => {
+			<SettingsRow
+				title={ __( 'Add an automation' ) }
+				description={ __(
+					'Ask a bot in a chat, for example “Every Monday, list my drafts.” Ask it to change one, too.'
+				) }
+			/>
+			{ automations?.map( ( automation ) => {
 				const { id } = automation;
 				const chat = sessions?.find( ( session ) => session.id === automation.chat );
 				const changed = change.variables?.id === id;
@@ -239,7 +246,7 @@ export function AutomationsGroup( { bots }: { bots: OrganizationBot[] } ) {
 					<AutomationRow
 						key={ id }
 						automation={ automation }
-						bot={ bots.find( ( candidate ) => candidate.id === automation.bot ) }
+						bot={ bots?.find( ( candidate ) => candidate.id === automation.bot ) }
 						when={ automation.when }
 						details={
 							chat && (
@@ -326,16 +333,16 @@ function SiteAutomationRow( {
 	);
 }
 
-/** What bots do by themselves on live sites. Each site lists its own to the people it lets manage them. */
-export function SiteAutomationsGroup( { sites }: { sites: SiteDetails[] } ) {
-	const listings = useSiteAutomations( sites );
+// Each site lists its own to the people it lets manage them.
+function SiteAutomations() {
+	const listings = useSiteAutomations( useLiveBotSites() );
 	const shown = listings.filter( ( { data, error } ) => data?.length || error );
 	if ( ! shown.length ) {
 		return null;
 	}
 	return (
 		<SettingsGroup
-			title={ __( 'Automations on your live sites' ) }
+			title={ __( 'On your live sites' ) }
 			description={ __( 'These run on the site, also when your computer is off.' ) }
 		>
 			{ shown.map( ( { site, data, isFetching, refetch } ) =>
@@ -361,5 +368,15 @@ export function SiteAutomationsGroup( { sites }: { sites: SiteDetails[] } ) {
 				)
 			) }
 		</SettingsGroup>
+	);
+}
+
+/** What the bots do by themselves, on this computer and on live sites. */
+export function AutomationsPanel() {
+	return (
+		<div className={ styles.preferencesPanel }>
+			<LocalAutomations />
+			<SiteAutomations />
+		</div>
 	);
 }

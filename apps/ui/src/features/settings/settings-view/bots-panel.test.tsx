@@ -7,6 +7,7 @@ import { getVisibleToasts } from '@/data/app-messages';
 import { useSiteMembers } from '@/data/queries/use-site-members';
 import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
+import { AutomationsPanel } from './automations-panel';
 import { BotsPanel } from './bots-panel';
 import { SkillsPanel } from './skills-panel';
 import type { Automation, AutomationChange, OrganizationBot, SyncSite } from '@/data/core';
@@ -396,7 +397,6 @@ it( 'lists the bots that live on each live site', async () => {
 							{ ...LIVE_SITE, agents: [ { id: 'site-agent', name: 'Franklin Jr.' } ] },
 					  ] as SyncSite[] )
 					: [],
-			runSitesAction: async () => [],
 			listConversationAgents: async () => [
 				{ id: 'franklin', name: 'Franklin Jr.' },
 				{ id: 'ledger', name: 'Ledger' },
@@ -588,7 +588,7 @@ it( 'lists automations, and pauses and deletes one', async () => {
 			changeOrganizationAutomation: change,
 		}
 	);
-	const { history } = renderWithProviders( <BotsPanel />, { connector } );
+	const { history } = renderWithProviders( <AutomationsPanel />, { connector } );
 	const toggle = await screen.findByRole( 'switch', { name: 'Run Overdue invoices' } );
 	expect( await screen.findByText( 'Ledger · Every Monday at 9:00' ) ).toBeVisible();
 	expect( await screen.findByText( 'Replies in “Books”' ) ).toBeVisible();
@@ -661,10 +661,8 @@ it( 'lists a live site’s automations, and pauses and deletes one', async () =>
 			},
 		}
 	);
-	const { history } = renderWithProviders( <BotsPanel />, { connector } );
-	const group = within(
-		await screen.findByRole( 'group', { name: 'Automations on your live sites' } )
-	);
+	const { history } = renderWithProviders( <AutomationsPanel />, { connector } );
+	const group = within( await screen.findByRole( 'group', { name: 'On your live sites' } ) );
 	const toggle = await group.findByRole( 'switch', { name: 'Run Overdue invoices' } );
 	expect( await group.findByText( 'Ledger · Every Monday and Friday' ) ).toBeVisible();
 	expect( group.getByText( 'Reads what’s new at https://example.com/feed' ) ).toBeVisible();

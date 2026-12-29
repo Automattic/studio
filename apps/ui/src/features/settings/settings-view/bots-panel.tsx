@@ -45,7 +45,7 @@ import {
 	useIsUpdatingOrganizationBots,
 	useUpdateOrganizationBots,
 } from '@/data/queries/use-organization-bots';
-import { isLiveSiteId, useWorkspaceSites } from '@/data/queries/use-live-sites';
+import { isLiveSiteId, useLiveBotSites, useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { useConversationAgents } from '@/data/queries/use-site-conversations';
 import { useSites } from '@/data/queries/use-sites';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
@@ -54,7 +54,6 @@ import { useModelAccess } from '@/features/composer';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { AgentAvatar } from '@/lib/agent-avatar';
-import { AutomationsGroup, SiteAutomationsGroup } from './automations-group';
 import { BotAvatar } from './bot-avatar';
 import { BotAccessDialog } from './bot-access-dialog';
 import { useBotSkillsField } from './bot-skills-field';
@@ -808,9 +807,7 @@ export function BotsPanel() {
 	const isUpdating = useIsUpdatingOrganizationBots();
 	const sites = useBotSites();
 	const workspaceSites = useWorkspaceSites();
-	const liveSites = workspaceSites?.filter(
-		( { id, agents } ) => isLiveSiteId( id ) && agents?.length
-	);
+	const liveSites = useLiveBotSites();
 	const botHosts = workspaceSites?.filter( canTakeBots ) ?? [];
 	const [ dialog, setDialog ] = useState< {
 		bot?: OrganizationBot;
@@ -986,8 +983,7 @@ export function BotsPanel() {
 					) }
 				</SettingsRow>
 			</SettingsGroup>
-			<AutomationsGroup bots={ data ?? [] } />
-			{ !! liveSites?.length && (
+			{ !! liveSites.length && (
 				<SettingsGroup
 					title={ __( 'On your live sites' ) }
 					description={ __( 'Each site’s admins manage its bots in WordPress.' ) }
@@ -997,7 +993,6 @@ export function BotsPanel() {
 					) ) }
 				</SettingsGroup>
 			) }
-			<SiteAutomationsGroup sites={ liveSites ?? [] } />
 			{ dialog?.bot && dialog.action === 'delete' ? (
 				<DeleteBotDialog bot={ dialog.bot } onClose={ close } />
 			) : dialog?.bot && dialog.action === 'move' ? (

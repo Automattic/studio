@@ -6,6 +6,7 @@ import {
 } from '@studio/common/lib/experimental-features-list';
 import {
 	CircleHelpIcon,
+	ClockIcon,
 	InstructionsIcon,
 	SettingsIcon,
 	AppearanceIcon,
@@ -45,6 +46,7 @@ const STUDIO_SECTIONS = [
 	'hosting',
 	'usage',
 	'bots',
+	'automations',
 	'sharing',
 	'skills',
 	'instructions',
@@ -64,7 +66,7 @@ export type SettingsSectionId =
 	| 'ai'
 	| ( typeof SITE_SECTIONS )[ number ];
 // What every bot shares shows inside Bots, where there are bots.
-const BOTS_SECTIONS: SettingsSectionId[] = [ 'bots', 'skills', 'instructions' ];
+const BOTS_SECTIONS: SettingsSectionId[] = [ 'bots', 'automations', 'skills', 'instructions' ];
 
 /** The section whose entry in the list leads to this one. */
 export const getListedSection = (
@@ -507,6 +509,12 @@ function getStudioSections(
 			],
 		},
 		{
+			id: 'automations',
+			label: __( 'Automations' ),
+			icon: ClockIcon,
+			settings: [],
+		},
+		{
 			id: 'hosting',
 			label: __( 'Hosting' ),
 			aliases: [ __( 'Hosting providers' ), __( 'Hosts' ) ],
@@ -885,7 +893,7 @@ export function getSections(
 	const shown = ( id = '' ) =>
 		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) &&
 		( globalSkills || id !== 'skills' ) &&
-		( bots || id !== 'bots' ) &&
+		( bots || ( id !== 'bots' && id !== 'automations' ) ) &&
 		( checkpoints || ! CHECKPOINT_IDS.has( id ) ) &&
 		( followUpPreference || id !== 'follow-up-behavior' ) &&
 		( chatArchivePreference || id !== 'confirm-chat-archive' );

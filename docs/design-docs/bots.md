@@ -328,7 +328,7 @@ After the dispatch it's an ordinary conversation. People can read it, reply and 
 - **Visible.** Every automation is listed in **Settings → Bots → Automations**, with its bot, trigger, channel and last run. People can edit it, change its schedule, run it now, pause it, resume it or delete it there. The list covers this computer and the live sites that are connected.
 - **Limited.** An automation that keeps failing pauses, and the conversation says why. On a live site, each run counts toward the site's usage _(planned)_.
 - **Never silent.** When a run can't happen, for example because the site is out of AI credits, the conversation says so and how to fix it.
-- **Inside the app.** Automations and bots don't send email or Discord notices to get someone's attention. The mobile app will reach people who are away from WordPress Studio _(planned)_.
+- **Inside the app, for now.** Automations and bots don't yet notify people who are away from WordPress Studio. Email and the mobile app come later _(planned)_.
 
 **Creating one:** ask a bot in chat. It shows the schedule, the channel and the job, and a person confirms before it's switched on. It runs as the person who confirms it, so on a live site that has to be someone who can manage automations there and is in the conversation.
 
@@ -491,6 +491,7 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] Conversations with several bots and people on WordPress.com sites. The site decides who answers and WordPress.com runs each bot; this is on for a test site only
 - [ ] Automations that post in a site's own channels
 - [ ] The mobile app ([#6731](https://github.com/Automattic/studio/pull/6731), draft), with notifications
+- [ ] Email notifications from bots and automations
 - [ ] Sites and accounts that aren't WordPress, starting with GitHub, then the social accounts [Data Machine Socials](https://github.com/Extra-Chill/data-machine-socials) can already post to
 
 **3. Skills for each bot.**
@@ -573,4 +574,4 @@ Settled in December 2026. Changing one takes a reason, recorded here.
 21. **WordPress Studio's agent is a bot like any other, and no bot inherits its instructions.** Every bot shares a short prompt about its tools and sites. Everything else belongs to one bot. Skills are picked for each bot, one by one, and a bot can have its own.
 22. **WordPress Studio's opinions are defaults.** How people use channels, threads, members and bots is theirs to change. Only permissions are fixed, by each site.
 23. **Bots in WordPress Studio run on Pi by default,** on a computer and on WordPress.com. Running turns in PHP on the site stays an option for background tasks, customer-facing bots and similar work. External bots keep their own runtime.
-24. **Notifications stay in the app.** Automations and bots don't notify people by email or Discord. The mobile app is how WordPress Studio will reach them elsewhere.
+24. **Notifications stay in the app for now.** The core features come first. Email and the mobile app come later.

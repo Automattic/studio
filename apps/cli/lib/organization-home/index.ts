@@ -620,7 +620,7 @@ export async function runHomeDocumentRequest(
 	assertMultiplayerEnabled();
 	if ( request.action !== 'add' && ! ( await isOrganizationListed() ) ) {
 		if ( request.action === 'list' ) return { documents: [] };
-		throw new ExpectedLoggerError( __( 'That document is no longer available.' ) );
+		throw new ExpectedLoggerError( __( 'This document was deleted.' ) );
 	}
 	await ensureOrganizationHome( logger );
 	const result = await askHome( {
@@ -628,11 +628,20 @@ export async function runHomeDocumentRequest(
 		do: 'knowledge',
 		delete: request.action === 'delete',
 	} );
-	if ( z.object( { conflict: z.literal( true ) } ).safeParse( result ).success ) {
+	const refusal = z
+		.object( { refused: z.enum( [ 'changed', 'gone', 'taken' ] ) } )
+		.safeParse( result );
+	if ( refusal.success ) {
 		throw new ExpectedLoggerError(
-			__(
-				'This document changed while you were editing it. Copy your edits, then close and reopen the document to see the latest version.'
-			)
+			{
+				changed: __(
+					'This document changed while you were editing it. Copy your edits, then close and reopen the document to see the latest version.'
+				),
+				gone: __( 'This document was deleted.' ),
+				taken: __(
+					'There’s already a document with that title. Open it, or choose another title.'
+				),
+			}[ refusal.data.refused ]
 		);
 	}
 	return sharedDocumentResultSchema.parse( result );

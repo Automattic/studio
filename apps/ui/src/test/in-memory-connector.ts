@@ -753,7 +753,7 @@ export function createInMemoryConnector(
 					content: request.content,
 					modified,
 					changed,
-					changedBy: __( 'the user' ),
+					changedBy: null,
 				} );
 				return { id, title: request.title };
 			}
@@ -770,7 +770,7 @@ export function createInMemoryConnector(
 				content: request.content,
 				modified,
 				changed,
-				changedBy: __( 'the user' ),
+				changedBy: null,
 			} );
 			return { id: doc.id, title: doc.title };
 		},

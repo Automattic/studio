@@ -43,7 +43,7 @@ it( 'searches by title, opens a document with its last editor, and saves Markdow
 	expect( await screen.findByRole( 'textbox', { name: 'Text (Markdown)' } ) ).toHaveValue(
 		content
 	);
-	expect( screen.getByText( /Last changed .* by the user/ ) ).toBeVisible();
+	expect( screen.getByText( /Last changed .* by you/ ) ).toBeVisible();
 } );
 
 it( 'adds a document and deletes it only after confirmation', async () => {

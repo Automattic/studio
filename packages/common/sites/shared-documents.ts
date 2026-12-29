@@ -26,7 +26,8 @@ const documentDetails = z.object( {
 	content: z.string(),
 	changed: z.string(),
 	modified: z.string(),
-	changedBy: z.string(),
+	// The bot's name, or null when a person changed it.
+	changedBy: z.string().nullable(),
 } );
 export type SharedDocumentSummary = z.infer< typeof documentSummary >;
 export type SharedDocument = z.infer< typeof documentDetails >;

@@ -858,8 +858,9 @@ export interface Connector {
 	// Adds a bot, or changes the one with the draft's id. Both writes return the bots there are then.
 	saveOrganizationBot( draft: BotChange ): Promise< OrganizationBot[] >;
 	deleteOrganizationBot( id: string ): Promise< OrganizationBot[] >;
-	// What the bots do on a schedule. A change returns the automations there are then.
+	// The documents that the bots on this computer share.
 	requestSharedDocuments( request: SharedDocumentRequest ): Promise< SharedDocumentResult >;
+	// What the bots do on a schedule. A change returns the automations there are then.
 	getOrganizationAutomations(): Promise< Automation[] >;
 	changeOrganizationAutomation( change: AutomationChange ): Promise< Automation[] >;
 	// Moves a bot to a live site, and resolves with the bots left once it has said hello there.

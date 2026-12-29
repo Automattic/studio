@@ -453,6 +453,13 @@ function studio_use_knowledge( $input ) {
 	$document = (string) ( $input['document'] ?? '' );
 	$all      = static fn() => array_map( static fn( $post ) => array( 'id' => $post->ID, 'title' => $post->post_title ), get_posts( array( 'post_type' => 'wiki', 'numberposts' => $by_bot ? 200 : -1, 'orderby' => 'title', 'order' => 'ASC' ) ) );
 
+	// A deleted document stays in the trash, where Intelligence still finds it by its number.
+	if ( '' !== $document && 'publish' !== get_post_status( (int) $document ) ) {
+		if ( ! $by_bot ) {
+			return array( 'refused' => 'gone' );
+		}
+		throw new Exception( 'There is no document ' . $document . '.' );
+	}
 	if ( ! $by_bot && ! empty( $input['delete'] ) ) {
 		studio_run_wiki( 'delete', array( 'slug' => $document ) );
 		return array( 'success' => true );
@@ -461,7 +468,7 @@ function studio_use_knowledge( $input ) {
 		if ( '' !== $document ) {
 			$article = studio_run_wiki( 'read', array( 'slug' => $document ) )['article'];
 			$editor  = $article['last_editor'] ?? array();
-			return array( 'title' => $article['title'], 'content' => $article['content'], 'changed' => $by_bot ? $article['modified'] : studio_document_version( $article ), 'changedBy' => $editor['bot']['label'] ?? ( $by_bot ? 'the user' : __( 'the user' ) ) ) + ( $by_bot ? array() : array( 'modified' => $article['modified'] ) );
+			return array( 'title' => $article['title'], 'content' => $article['content'], 'changed' => $by_bot ? $article['modified'] : studio_document_version( $article ), 'changedBy' => $editor['bot']['label'] ?? ( $by_bot ? 'the user' : null ) ) + ( $by_bot ? array() : array( 'modified' => $article['modified'] ) );
 		}
 		$query = trim( $input['query'] ?? '' );
 		$found = '' === $query ? array() : studio_run_wiki( 'search', array( 'query' => $query, 'limit' => 20 ) )['results'];
@@ -474,6 +481,9 @@ function studio_use_knowledge( $input ) {
 		}
 		foreach ( $all() as $known ) {
 			if ( 0 === strcasecmp( $known['title'], $title ) ) {
+				if ( ! $by_bot ) {
+					return array( 'refused' => 'taken' );
+				}
 				throw new Exception( 'Document ' . $known['id'] . ' already has that title. Change it instead.' );
 			}
 		}
@@ -481,7 +491,7 @@ function studio_use_knowledge( $input ) {
 	} elseif ( ! $by_bot ) {
 		$article = studio_run_wiki( 'read', array( 'slug' => $document ) )['article'];
 		if ( studio_document_version( $article ) !== ( $input['changed'] ?? null ) ) {
-			return array( 'conflict' => true );
+			return array( 'refused' => 'changed' );
 		}
 		$saved = studio_run_wiki( 'update', array( 'slug' => $document, 'content' => $input['content'] ) );
 	} elseif ( isset( $input['find'] ) ) {

@@ -65,12 +65,18 @@ function DocumentForm( {
 					<DialogTitle>{ initial?.title ?? __( 'Add document' ) }</DialogTitle>
 					<DialogDescription>
 						{ initial && date && Number.isFinite( date.getTime() )
-							? sprintf(
-									/* translators: 1: date and time, 2: who changed the document. */
-									__( 'Last changed %1$s by %2$s' ),
-									date.toLocaleString(),
-									initial.changedBy
-							  )
+							? initial.changedBy
+								? sprintf(
+										/* translators: 1: date and time, 2: name of the bot that changed the document. */
+										__( 'Last changed %1$s by %2$s' ),
+										date.toLocaleString(),
+										initial.changedBy
+								  )
+								: sprintf(
+										/* translators: %s: date and time. */
+										__( 'Last changed %s by you' ),
+										date.toLocaleString()
+								  )
 							: __( 'Write the document in Markdown.' ) }
 					</DialogDescription>
 				</DialogHeader>

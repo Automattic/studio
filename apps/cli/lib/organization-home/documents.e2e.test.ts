@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -43,6 +43,7 @@ namespace {
 		function is_registered() { return false; }
 		function register( $id, $data ) { $GLOBALS['bots'][$id] = $data; }
 	}
+	function get_post_status( $id ) { return $GLOBALS['article'] && 1 === $id ? 'publish' : 'trash'; }
 	function get_posts() {
 		return $GLOBALS['article'] ? array( (object) array( 'ID' => 1, 'post_title' => $GLOBALS['article']['title'] ) ) : array();
 	}
@@ -114,65 +115,71 @@ it( 'lists nothing without setting up or reaching the home', async () => {
 	await expect( fs.stat( getOrganizationDirectory() ) ).rejects.toMatchObject( { code: 'ENOENT' } );
 } );
 
-it( 'shares long Markdown with bots, refuses stale edits, attributes a fresh save to the user, and deletes', async () => {
-	let php = 'php';
-	if ( spawnSync( php, [ '-n', '-r', 'exit(PHP_VERSION_ID < 80100 ? 1 : 0);' ] ).status !== 0 ) {
+it(
+	'shares long Markdown with bots, refuses stale edits, attributes a fresh save to the user, and deletes',
+	{ tags: [ 'e2e' ], timeout: 120_000 },
+	async () => {
 		await ensurePhpBinaryAvailable( DEFAULT_PHP_VERSION );
-		php = getPhpBinaryPath( DEFAULT_PHP_VERSION );
+		const php = getPhpBinaryPath( DEFAULT_PHP_VERSION );
+		const home = getOrganizationDirectory();
+		await fs.mkdir( home, { recursive: true } );
+		const setup = createHash( 'sha256' )
+			.update( JSON.stringify( [ PLUGINS, HOME_MU_PLUGIN ] ) )
+			.digest( 'hex' );
+		await Promise.all( [
+			fs.writeFile( path.join( home, 'ready.json' ), JSON.stringify( { setup } ) ),
+			fs.writeFile(
+				path.join( home, 'server.json' ),
+				JSON.stringify( { port: 12345, secret: 'test' } )
+			),
+			fs.writeFile( path.join( home, 'bots.json' ), '[]' ),
+			fs.writeFile( path.join( home, 'fixture.php' ), FIXTURE ),
+			fs.writeFile( path.join( home, 'home.php' ), HOME_MU_PLUGIN ),
+		] );
+		vi.stubGlobal(
+			'fetch',
+			async ( _url: string, request: RequestInit ) =>
+				new Response(
+					execFileSync( php, [ '-n', path.join( home, 'fixture.php' ) ], {
+						input: String( request.body ),
+						encoding: 'utf8',
+					} ),
+					{ headers: { [ HOME_HEADER ]: '1' } }
+				)
+		);
+		const markdown = '# Handbook\n\n' + '- Keep `C:\\notes` private.\n'.repeat( 6000 );
+		const bot = getHomeKnowledge( { id: 'editor', name: 'Copy editor' } );
+		await run( { action: 'add', title: 'Handbook', content: markdown } );
+		expect( await run( { action: 'list' } ) ).toEqual( {
+			documents: [ { id: 1, title: 'Handbook' } ],
+		} );
+		await expect( run( { action: 'add', title: 'handbook', content: 'Again' } ) ).rejects.toThrow(
+			'already a document with that title'
+		);
+		expect( await bot.read( { document: 1 } ) ).toMatchObject( {
+			content: markdown,
+			changedBy: 'the user',
+			changed: '2026-11-20 12:00:00',
+		} );
+		const read = async () =>
+			( await run( { action: 'read', document: 1 } ) ) as { changed: string };
+		const { changed } = await read();
+		await bot.save( { document: 1, content: 'Bot edit' } );
+		const current = await read();
+		expect( current ).toMatchObject( { content: 'Bot edit', changedBy: 'Copy editor' } );
+		const save = ( version: string ) =>
+			run( { action: 'save', document: 1, changed: version, content: 'Human edit' } );
+		await expect( save( changed ) ).rejects.toThrow(
+			'This document changed while you were editing it.'
+		);
+		expect( await read() ).toEqual( current );
+		await save( current.changed );
+		expect( await bot.read( { document: 1 } ) ).toMatchObject( {
+			content: 'Human edit',
+			changedBy: 'the user',
+		} );
+		await run( { action: 'delete', document: 1 } );
+		await expect( save( current.changed ) ).rejects.toThrow( 'This document was deleted.' );
+		expect( await run( { action: 'list' } ) ).toEqual( { documents: [] } );
 	}
-	const home = getOrganizationDirectory();
-	await fs.mkdir( home, { recursive: true } );
-	const setup = createHash( 'sha256' )
-		.update( JSON.stringify( [ PLUGINS, HOME_MU_PLUGIN ] ) )
-		.digest( 'hex' );
-	await Promise.all( [
-		fs.writeFile( path.join( home, 'ready.json' ), JSON.stringify( { setup } ) ),
-		fs.writeFile(
-			path.join( home, 'server.json' ),
-			JSON.stringify( { port: 12345, secret: 'test' } )
-		),
-		fs.writeFile( path.join( home, 'bots.json' ), '[]' ),
-		fs.writeFile( path.join( home, 'fixture.php' ), FIXTURE ),
-		fs.writeFile( path.join( home, 'home.php' ), HOME_MU_PLUGIN ),
-	] );
-	vi.stubGlobal(
-		'fetch',
-		async ( _url: string, request: RequestInit ) =>
-			new Response(
-				execFileSync( php, [ '-n', path.join( home, 'fixture.php' ) ], {
-					input: String( request.body ),
-					encoding: 'utf8',
-				} ),
-				{ headers: { [ HOME_HEADER ]: '1' } }
-			)
-	);
-	const markdown = '# Handbook\n\n' + '- Keep `C:\\notes` private.\n'.repeat( 6000 );
-	const bot = getHomeKnowledge( { id: 'editor', name: 'Copy editor' } );
-	await run( { action: 'add', title: 'Handbook', content: markdown } );
-	expect( await run( { action: 'list' } ) ).toEqual( {
-		documents: [ { id: 1, title: 'Handbook' } ],
-	} );
-	expect( await bot.read( { document: 1 } ) ).toMatchObject( {
-		content: markdown,
-		changedBy: 'the user',
-		changed: '2026-11-20 12:00:00',
-	} );
-	const read = async () => ( await run( { action: 'read', document: 1 } ) ) as { changed: string };
-	const { changed } = await read();
-	await bot.save( { document: 1, content: 'Bot edit' } );
-	const current = await read();
-	expect( current ).toMatchObject( { content: 'Bot edit', changedBy: 'Copy editor' } );
-	const save = ( version: string ) =>
-		run( { action: 'save', document: 1, changed: version, content: 'Human edit' } );
-	await expect( save( changed ) ).rejects.toThrow(
-		'This document changed while you were editing it.'
-	);
-	expect( await read() ).toEqual( current );
-	await save( current.changed );
-	expect( await bot.read( { document: 1 } ) ).toMatchObject( {
-		content: 'Human edit',
-		changedBy: 'the user',
-	} );
-	await run( { action: 'delete', document: 1 } );
-	expect( await run( { action: 'list' } ) ).toEqual( { documents: [] } );
-} );
+);

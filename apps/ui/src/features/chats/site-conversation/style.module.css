@@ -171,39 +171,15 @@
 	font-weight: var( --font-weight-medium );
 }
 
-.replyContext {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var( --space-2 );
-	padding-inline: var( --space-2 );
-	color: var( --muted-foreground );
-	font-size: var( --text-xs );
-}
-
-.replyContextText {
-	display: grid;
-	min-inline-size: 0;
-}
-
 .threadOrigin {
 	display: grid;
 	gap: var( --space-2 );
-	padding: var( --space-3 );
-	border-inline-start: 2px solid var( --border );
-	background: var( --muted );
-	border-radius: var( --radius-md );
 }
 
-.threadOrigin a {
+.threadOrigin > a {
 	justify-self: start;
 	color: var( --accent-text );
 	font-size: var( --text-xs );
-	overflow-wrap: anywhere;
-}
-
-.originText {
-	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
 

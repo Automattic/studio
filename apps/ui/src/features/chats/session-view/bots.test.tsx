@@ -272,6 +272,35 @@ it( 'mentions WordPress Studio in a channel, and changes how it answers there', 
 	);
 } );
 
+it( 'mentions a bot in a channel when its name is typed without picking it', async () => {
+	const connector = createFakeConnector(
+		{
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			sessions: [
+				{
+					summary: makeSession( { id: 'main', channelId: '2', isChannelMain: true } ),
+					entries: [],
+				},
+			],
+		},
+		{
+			getOrganizationChannels: async () => [ { id: '2', name: 'Planning' } ],
+			getOrganizationBots: async () => [ { id: 'scout', name: 'Scout' }, STUDIO_BOT ],
+		}
+	);
+	renderApp( { connector, path: '/sessions/main' } );
+	const input = await screen.findByRole( 'combobox' );
+	setComposerText( input, '@sco' );
+	await screen.findByRole( 'option', { name: /Scout/ } );
+	setComposerText( input, '@Scout are you there?' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+	expect( JSON.stringify( connector.continueSession.mock.calls[ 0 ] ) ).toContain(
+		'@[Scout](bot:scout) are you there?'
+	);
+} );
+
 const AGENTS = [
 	{ id: 'ledger', name: 'Ledger', icon: ICON },
 	{ id: 'editor', name: 'Editor' },

@@ -298,6 +298,7 @@ The rules:
 - In a live site's conversation, everyone sees which bots are working and which ones are next.
 - By default a bot's reply wakes another bot only by mentioning it, and the chain has a limit, so bots can't loop.
 - In a live site's conversation, a bot can split a job between other bots. It hears back once, when they have all finished, and can sum up the results.
+- _(planned)_ A bot can also send a message to another channel or thread, or start a thread, and mention the bots that should work there. It hears back where it was asked, so one bot can run a project across several threads. It can only post where both it and the person asking may post, and the chain limit covers all the conversations together. Each thread shows where it came from, to people who can read that conversation.
 - Mentioning a bot that isn't a member adds it with the `mention` policy, if the person has access to that bot.
 - A bot has one turn at a time in each conversation. Messages sent to it while it works are answered together in its next turn.
 
@@ -480,6 +481,7 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 
 **2. Live sites and the team.**
 
+- [ ] Bots that send messages to other channels and threads, start threads, and hear back ([agents-api#783](https://github.com/Automattic/agents-api/issues/783)), first on live sites
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)
 - [ ] The team channel, and invites from the conversation, which also let the person read the organization's knowledge
 - [ ] Changing a bot's answering settings by asking it, in local chats

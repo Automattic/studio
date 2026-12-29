@@ -1339,16 +1339,28 @@ export async function runCommand( options: {
 				bot.saveSkill = ( skill ) => saveHomeBotSkill( runs.id, skill );
 			}
 			const agentId = runs?.agentId;
-			const settle = ( heldBy: ConfigSite, result: unknown ) =>
-				settleHeldChange( result, {
-					askUser: askUserAndPersistAnswers,
-					resolve: ( approval, decision ) => resolveSiteBotApproval( heldBy, approval, decision ),
-					unattended: ui instanceof JsonAdapter && ui.unattended,
-				} );
+			const addSiteTools = (
+				heldBy: ConfigSite,
+				tools: SiteBotTool[],
+				run: NonNullable< typeof bot.runSiteTool >
+			) => {
+				bot.siteTools = tools;
+				bot.runSiteTool = async ( name, parameters, signal ) => {
+					// Ended midway, the site could keep a change waiting that Studio has no ID to decline by.
+					const canEnd = tools.some( ( tool ) => tool.name === name && tool.readonly );
+					const result = await run( name, parameters, canEnd ? signal : undefined );
+					return settleHeldChange( result, {
+						askUser: askUserAndPersistAnswers,
+						resolve: ( approval, decision ) => resolveSiteBotApproval( heldBy, approval, decision ),
+						signal,
+						unattended: ui instanceof JsonAdapter && ui.unattended,
+					} );
+				};
+			};
 			if ( agentId && siteData ) {
-				bot.siteTools = runs.tools;
-				bot.runSiteTool = async ( name, parameters, signal ) =>
-					settle( siteData, await runSiteBotTool( siteData, agentId, name, parameters, signal ) );
+				addSiteTools( siteData, runs.tools ?? [], ( name, parameters, signal ) =>
+					runSiteBotTool( siteData, agentId, name, parameters, signal )
+				);
 			}
 			// A bot from the home has the site's abilities its policy names.
 			const abilities = agentId ? [] : listPolicyAbilities( runs?.toolPolicy );
@@ -1357,12 +1369,9 @@ export async function runCommand( options: {
 					await readLocalSiteAbilities( siteData ),
 					abilities
 				);
-				bot.siteTools = tools;
-				bot.runSiteTool = async ( name, parameters, signal ) =>
-					settle(
-						siteData,
-						await runLocalSiteAbility( siteData, resolve( name, parameters ), signal )
-					);
+				addSiteTools( siteData, tools, ( name, parameters, signal ) =>
+					runLocalSiteAbility( siteData, resolve( name, parameters ), signal )
+				);
 			}
 		}
 		if ( bot && runs?.id === STUDIO_BOT.id ) {

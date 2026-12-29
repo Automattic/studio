@@ -103,10 +103,10 @@ vi.mock( '@studio/common/sites/site-agents', async ( importOriginal ) => ( {
 	readSiteBots: vi.fn( async () => [] ),
 } ) );
 vi.mock( 'cli/ai/local-site-agent', async ( importOriginal ) => {
-	const { resolveLocalSiteAgent } =
-		await importOriginal< typeof import('cli/ai/local-site-agent') >();
+	const original = await importOriginal< typeof import('cli/ai/local-site-agent') >();
 	return {
-		resolveLocalSiteAgent: vi.fn( resolveLocalSiteAgent ),
+		...original,
+		resolveLocalSiteAgent: vi.fn( original.resolveLocalSiteAgent ),
 		saveSiteBotReply: vi.fn( async () => {} ),
 	};
 } );
@@ -754,6 +754,56 @@ describe( 'AI runCommand — group chat', () => {
 			'session-id.booker',
 			'@Booker when?',
 			'Over to @WordPress Studio.'
+		);
+	} );
+
+	it( 'declines a change the site was still saving when the turn was stopped', async () => {
+		( readSiteBots as Mock ).mockResolvedValueOnce( [
+			{
+				id: 'site-1-booker',
+				name: 'Booker',
+				agentId: 'booker',
+				card: 'http://localhost/card.json',
+				policy: {},
+				run: {
+					model: '',
+					files: [],
+					tools: [
+						{ name: 'edit_page', label: '', description: '', parameters: {}, readonly: false },
+					],
+				},
+			},
+		] );
+		const site = { id: 'site-1', name: 'Shop', path: '/shop' };
+		( findSiteById as Mock ).mockResolvedValue( site );
+		( isSiteRunning as Mock ).mockResolvedValue( true );
+		( takeHomeTurn as Mock )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: turn( 'site-1-booker' ) } )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: null } );
+		await runCommand( {
+			adapter: new JsonAdapter(),
+			initialMessage: '@[Booker](bot:site-1-booker) edit it',
+			activeSite: site,
+		} );
+
+		const stop = new AbortController();
+		const payload = { action_id: 'act_1', summary: 'Edit “About”', preview: null, apply_input: {} };
+		const held = { result: { type: 'approval_required', payload } };
+		( runWpCliCommand as Mock ).mockReset().mockImplementation( async () => {
+			stop.abort();
+			return {
+				response: {
+					exitCode: Promise.resolve( 0 ),
+					stdoutText: Promise.resolve( JSON.stringify( held ) ),
+					stderrText: Promise.resolve( '' ),
+				},
+				[ Symbol.dispose ]: vi.fn(),
+			};
+		} );
+		const { bot } = ( runStudioAgentTurn as Mock ).mock.calls[ 0 ][ 1 ];
+		await expect( bot.runSiteTool( 'edit_page', {}, stop.signal ) ).rejects.toThrow();
+		expect( ( runWpCliCommand as Mock ).mock.calls.at( -1 )![ 1 ] ).toEqual(
+			expect.arrayContaining( [ 'pending-actions', 'reject', 'act_1' ] )
 		);
 	} );
 

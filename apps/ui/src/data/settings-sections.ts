@@ -63,6 +63,15 @@ export type SettingsSectionId =
 	| ( typeof STUDIO_SECTIONS )[ number ]
 	| 'ai'
 	| ( typeof SITE_SECTIONS )[ number ];
+// What every bot shares shows inside Bots, where there are bots.
+const BOTS_SECTIONS: SettingsSectionId[] = [ 'bots', 'skills', 'instructions' ];
+
+/** The section whose entry in the list leads to this one. */
+export const getListedSection = (
+	id: SettingsSectionId,
+	{ bots }: SectionCapabilities
+): SettingsSectionId => ( bots && BOTS_SECTIONS.includes( id ) ? 'bots' : id );
+
 export type SettingsScope = 'studio' | 'site';
 
 export const AVAILABLE_MODEL_PROVIDERS = 'available-model-providers';

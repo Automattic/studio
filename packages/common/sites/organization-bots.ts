@@ -48,6 +48,7 @@ const organizationBotsSchema = z.array(
 			// Which tools it may use, as the Agents API writes it (bot-tools.ts). All of them without it.
 			toolPolicy: z.unknown().optional(),
 			files: z.array( botFileSchema ),
+			// The skills picked for it. Studio's own agent has all of the user's without them.
 			sharedSkills: z.array( z.string() ).optional(),
 			ownSkills: z.array( botSkillSchema ).optional(),
 		} )
@@ -191,6 +192,9 @@ const botModelSchema = z.object( {
 	provider: z.string().min( 1 ).optional(),
 	model: z.string().min( 1 ).optional(),
 } );
+const sharedSkillsSchema = z
+	.array( z.string().max( SKILL_NAME_MAX_LENGTH ).regex( SKILL_NAME_PATTERN ) )
+	.optional();
 /** A bot to add, or with an id, one to change. */
 const botDraftSchema = botModelSchema.extend( {
 	id: z.string().optional(),
@@ -209,9 +213,7 @@ const botDraftSchema = botModelSchema.extend( {
 	sites: z.array( z.string().min( 1 ) ).min( 1 ).optional(),
 	// What it may use stays as it is without it.
 	tools: z.union( [ z.enum( BOT_TOOL_ACCESS ), z.array( z.string().min( 1 ) ) ] ).optional(),
-	sharedSkills: z
-		.array( z.string().max( SKILL_NAME_MAX_LENGTH ).regex( SKILL_NAME_PATTERN ) )
-		.optional(),
+	sharedSkills: sharedSkillsSchema,
 	// Apply only edits made in the dialog; a chat may save another skill while it is open.
 	ownSkillChanges: z
 		.object( {
@@ -230,9 +232,12 @@ const botAnswersSchema = z.discriminatedUnion( 'answers', [
 		rule: z.string().trim().min( 1 ).max( 1000 ),
 	} ),
 ] );
-/** The model Studio's own agent runs on, the only thing to edit there. */
-const studioModelSchema = botModelSchema.extend( { id: z.literal( 'studio' ) } );
-export const botChangeSchema = z.union( [ botAnswersSchema, botDraftSchema, studioModelSchema ] );
+/** What there is to edit of Studio's own agent. Its skills stay as they are without them. */
+const studioDraftSchema = botModelSchema.extend( {
+	id: z.literal( 'studio' ),
+	sharedSkills: sharedSkillsSchema,
+} );
+export const botChangeSchema = z.union( [ botAnswersSchema, botDraftSchema, studioDraftSchema ] );
 export type BotChange = z.infer< typeof botChangeSchema >;
 
 const toListedBot = ( { files: _files, ...bot }: OrganizationBot ): ListedBot => bot;

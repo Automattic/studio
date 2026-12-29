@@ -179,36 +179,57 @@ function StudioBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () 
 	const failure = __( 'Couldn’t save bot' );
 	const save = useDialogUpdate( failure );
 	const { choice, field } = useBotModelField( bot, save.isPending );
+	const skills = useBotSkillsField( {
+		isStudio: true,
+		shared: bot.sharedSkills,
+		sites: [],
+		disabled: save.isPending,
+	} );
 	return (
-		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
+		<Dialog
+			open
+			onOpenChange={ ( open, details ) => {
+				if ( open ) return;
+				if ( skills.leaveSkills && details.reason === 'escape-key' ) skills.leaveSkills();
+				else onClose();
+			} }
+		>
 			<DialogContent layout="compact">
-				<DialogHeader>
-					<DialogTitle>{ __( 'Edit bot' ) }</DialogTitle>
-					<DialogDescription>
-						{ __( 'The model WordPress Studio uses in your chats.' ) }
-					</DialogDescription>
-				</DialogHeader>
-				<form
-					className={ styles.providerDialogForm }
-					onSubmit={ ( event ) => {
-						event.preventDefault();
-						if ( ! save.isPending ) {
-							save.mutate( { id: STUDIO_BOT.id, ...choice }, { onSuccess: onClose } );
-						}
-					} }
-				>
-					{ field }
-					<SetupProgress bots={ [ bot ] } saving={ save.isPending } />
-					<SaveError title={ failure } error={ save.error } />
-					<DialogFooter>
-						<DialogClose render={ <Button /> } disabled={ save.isPending }>
-							{ __( 'Cancel' ) }
-						</DialogClose>
-						<Button variant="accent" type="submit" loading={ save.isPending }>
-							{ __( 'Save' ) }
-						</Button>
-					</DialogFooter>
-				</form>
+				{ skills.picker || (
+					<>
+						<DialogHeader>
+							<DialogTitle>{ __( 'Edit bot' ) }</DialogTitle>
+							<DialogDescription>
+								{ __( 'The model and skills WordPress Studio uses in your chats.' ) }
+							</DialogDescription>
+						</DialogHeader>
+						<form
+							className={ styles.providerDialogForm }
+							onSubmit={ ( event ) => {
+								event.preventDefault();
+								if ( ! save.isPending ) {
+									save.mutate(
+										{ id: STUDIO_BOT.id, ...choice, sharedSkills: skills.sharedSkills },
+										{ onSuccess: onClose }
+									);
+								}
+							} }
+						>
+							{ field }
+							{ skills.field }
+							<SetupProgress bots={ [ bot ] } saving={ save.isPending } />
+							<SaveError title={ failure } error={ save.error } />
+							<DialogFooter>
+								<DialogClose render={ <Button /> } disabled={ save.isPending }>
+									{ __( 'Cancel' ) }
+								</DialogClose>
+								<Button variant="accent" type="submit" loading={ save.isPending }>
+									{ __( 'Save' ) }
+								</Button>
+							</DialogFooter>
+						</form>
+					</>
+				) }
 			</DialogContent>
 		</Dialog>
 	);

@@ -64,6 +64,13 @@ function ActionButtons( {
 			onClick: onReply,
 		} );
 	}
+	if ( threadAction ) {
+		actions.push( {
+			label: threadAction.open ? __( 'Open thread' ) : __( 'Reply in thread' ),
+			icon: <ReplyIcon className={ styles.replyIcon } />,
+			onClick: threadAction.run,
+		} );
+	}
 	if ( onBranch ) {
 		actions.push( {
 			label: __( 'Branch in new chat' ),
@@ -80,16 +87,9 @@ function ActionButtons( {
 			onClick: onRestore,
 		} );
 	}
-	if ( threadAction ) {
-		actions.push( {
-			label: threadAction.open ? __( 'Open thread' ) : __( 'Start thread' ),
-			icon: <BranchIcon />,
-			onClick: threadAction.run,
-		} );
-	}
 	if ( ! text && ! actions.length ) return null;
 
-	let inlineCount = onReply ? 1 : 0;
+	let inlineCount = onReply || threadAction ? 1 : 0;
 	if ( compact ) {
 		const slots = text ? 1 : 2;
 		inlineCount = actions.length > slots ? slots - 1 : actions.length;

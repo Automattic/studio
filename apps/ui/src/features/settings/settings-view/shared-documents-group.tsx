@@ -112,7 +112,7 @@ function DocumentForm( {
 							id={ id }
 							autoFocus={ !! initial }
 							sizing="fixed"
-							rows={ 8 }
+							rows={ 14 }
 							value={ content }
 							disabled={ save.isPending }
 							onChange={ ( event ) => setContent( event.target.value ) }

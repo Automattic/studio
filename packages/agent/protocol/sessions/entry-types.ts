@@ -67,6 +67,8 @@ export interface StudioTurnClosedData {
 	// Raw error text for `status: 'error'` turns, so the transcript can
 	// render an in-flow failure marker after reload. Absent on older entries.
 	errorMessage?: string;
+	// The provider that refused the key or sign-in, for the transcript to offer connecting it again.
+	refusedBy?: string;
 }
 
 // `provider` marks an explicit user pin; the CLI's per-turn records carry

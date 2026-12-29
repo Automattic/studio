@@ -1,12 +1,13 @@
 import { OPENROUTER_MODELS } from '@earendil-works/pi-ai/providers/openrouter.models';
 import { __ } from '@wordpress/i18n';
 import { NotConnectedError } from '../errors';
+import { isUnauthorizedError, refusedCredentials } from '../refused-credentials';
 import { OPENROUTER_API_URL, OPENROUTER_HEADERS } from './api';
 import { listOpenrouterModels, selectOpenrouterModels } from './catalog';
 import { OPENROUTER_MODEL_PREFIX } from './descriptor';
 import type { OpenrouterConfig, OpenrouterPickedModel } from './config';
 import type { AiModelId } from '../models';
-import type { AiConnection, ProviderServices } from '../types';
+import type { AiConnection, ProviderServices, RefusedCredentials } from '../types';
 import type { Api, Model } from '@earendil-works/pi-ai';
 
 const CONTEXT_WINDOW = 200_000;
@@ -35,7 +36,6 @@ function findModel( slug: string, picked?: OpenrouterPickedModel ): Model< Api >
 // Errors by HTTP status, said for the user. pi starts a stream error's message
 // with the status.
 const getErrors = (): Record< number, string > => ( {
-	401: __( 'OpenRouter rejected the API key. Connect OpenRouter again in Settings.' ),
 	402: __(
 		'Your OpenRouter credits ran out, or this key reached its credit limit. Add credits on openrouter.ai.'
 	),
@@ -43,7 +43,10 @@ const getErrors = (): Record< number, string > => ( {
 	429: __( 'OpenRouter is limiting requests on your key. Try again shortly.' ),
 } );
 
-export function rewriteOpenrouterError( message: string ): string | undefined {
+export function rewriteOpenrouterError( message: string ): string | RefusedCredentials | undefined {
+	if ( isUnauthorizedError( message ) ) {
+		return refusedCredentials( 'openrouter', 'api-key' );
+	}
 	const status = message.match( /^(\d{3})\b/ )?.[ 1 ];
 	return status ? getErrors()[ Number( status ) ] : undefined;
 }

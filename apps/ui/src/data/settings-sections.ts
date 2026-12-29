@@ -76,6 +76,12 @@ export type SettingsScope = 'studio' | 'site';
 
 export const AVAILABLE_MODEL_PROVIDERS = 'available-model-providers';
 
+// The setting of a model provider's connection: the ones people sign in to with a plan have a row
+// of their own.
+export function getProviderSettingId( provider: ProviderId, method?: string ) {
+	return `${ method === 'chatgpt' || method === 'grok' ? method : provider }-provider`;
+}
+
 export function getAppSettingLabels() {
 	return {
 		codeEditor: __( 'Code editor' ),

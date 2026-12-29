@@ -46,11 +46,7 @@ function rightHandle() {
 }
 
 function pointer( edge: HTMLElement, type: string, clientX = 100 ) {
-	// jsdom's PointerEvent shim is MouseEvent and otherwise drops pointerId.
-	fireEvent(
-		edge,
-		Object.assign( new MouseEvent( type, { bubbles: true, clientX } ), { pointerId: 1 } )
-	);
+	fireEvent( edge, new PointerEvent( type, { bubbles: true, clientX, pointerId: 1 } ) );
 }
 
 describe( 'responsive preview telemetry', () => {

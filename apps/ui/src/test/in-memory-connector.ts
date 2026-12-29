@@ -249,7 +249,15 @@ export function createInMemoryConnector(
 	let agentInstructionsEnabled = true;
 
 	// Studio Cloud's own: a test that needs them passes them in.
-	const methods: Omit< Methods, 'exportAccountData' | 'deleteAccountData' > = {
+	const methods: Omit<
+		Methods,
+		| 'exportAccountData'
+		| 'deleteAccountData'
+		| 'getOrganizationChatMembers'
+		| 'notifySiteMentions'
+		| 'getOrganizationChannels'
+		| 'changeOrganizationChannel'
+	> = {
 		init: async () => {},
 		getAuthUser: async () => state.user,
 		authenticate: async () => {
@@ -338,6 +346,8 @@ export function createInMemoryConnector(
 		},
 		captureSitePreview: async () => null,
 		getSiteDesign: async () => null,
+		getSiteAgents: async () => [],
+		getSiteAbilities: async () => [],
 		fixSiteDesignDrift: async () => null,
 		exportFullSite: async () => null,
 		exportDatabase: async () => null,
@@ -349,7 +359,7 @@ export function createInMemoryConnector(
 		generateProposedSiteName: async () => 'Blue Note',
 		generateNumberedSiteName: async ( name ) => name,
 		selectSiteFolder: async () => null,
-		comparePaths: async ( a, b ) => a === b,
+		findSamePath: async ( paths, path ) => paths.indexOf( path ),
 		getWordPressVersions: async () => [],
 		getWpVersion: async () => '6.9',
 		getFilePath: async ( file ) => `/files/${ file.name }`,
@@ -379,6 +389,12 @@ export function createInMemoryConnector(
 			localChanged: null,
 			previewChanged: null,
 		} ),
+		listSiteConversations: async () => [],
+		sendSiteConversationMessage: async () => undefined,
+		listConversationAgents: async () => [],
+		getSiteConversation: async () => {
+			throw new Error( 'Mock the conversation to open it in this test.' );
+		},
 		getSiteVisibility: async () => {
 			throw new Error( 'Visibility unavailable' );
 		},
@@ -434,10 +450,21 @@ export function createInMemoryConnector(
 			session.summary = { ...session.summary, ...patch };
 			return session.summary;
 		},
-		createSession: async ( siteId, remoteSite ) => {
+		createSession: async ( siteId, remoteSite, channelId, isChannelMain ) => {
+			if ( isChannelMain ) {
+				const existing = state.sessions.find(
+					( { summary } ) =>
+						summary.isChannelMain &&
+						summary.channelId === channelId &&
+						summary.ownerSiteId === ( remoteSite?.id ?? siteId )
+				);
+				if ( existing ) return existing.summary;
+			}
 			const site = state.sites.find( ( entry ) => entry.id === siteId );
 			const summary = makeSession( {
 				id: `session-${ nextId++ }`,
+				...( channelId && { channelId } ),
+				...( isChannelMain && { isChannelMain } ),
 				ownerSiteId: remoteSite?.id ?? site?.id,
 				ownerSitePath: site?.path,
 				ownerSiteName: remoteSite?.name ?? site?.name,
@@ -461,6 +488,7 @@ export function createInMemoryConnector(
 				...source.summary,
 				id: `session-${ nextId++ }`,
 				skipConfirmations: undefined,
+				isChannelMain: undefined,
 				title: undefined,
 			} );
 			const entries = source.entries.slice(
@@ -532,9 +560,15 @@ export function createInMemoryConnector(
 			sidebarSiteNameChange,
 			pinnedModelChange,
 			pinnedEffortChange,
+			experimentalFeatureChange,
 			...partial
 		} ) => {
 			const preferences = { ...state.preferences, ...partial };
+			if ( experimentalFeatureChange ) {
+				const { id, enabled } = experimentalFeatureChange;
+				preferences.experimentalFeatures = { ...preferences.experimentalFeatures, [ id ]: enabled };
+				if ( id === 'multiplayer' ) preferences.multiplayer = enabled;
+			}
 			if (
 				preferences.sidebarSections &&
 				( 'sidebarSiteSort' in partial ||
@@ -693,6 +727,12 @@ export function createInMemoryConnector(
 			files: [ 'SKILL.md' ],
 		} ),
 		updateSkill: async ( _siteId, id ) => id,
+		getOrganizationBots: async () => [],
+		saveOrganizationBot: async () => [],
+		deleteOrganizationBot: async () => [],
+		getOrganizationAutomations: async () => [],
+		changeOrganizationAutomation: async () => [],
+		moveOrganizationBot: async () => [],
 		getSiteAgentFiles: async () => [],
 		setSiteAgentFileEnabled: async () => {},
 		removeSiteAgentFile: async () => {},
@@ -713,6 +753,7 @@ export function createInMemoryConnector(
 		onNewChat: subscribe( 'onNewChat' ),
 		onOpenFolder: subscribe( 'onOpenFolder' ),
 		onOpenSite: subscribe( 'onOpenSite' ),
+		onOpenSiteConversation: subscribe( 'onOpenSiteConversation' ),
 		onPullSite: subscribe( 'onPullSite' ),
 		onAddSiteWithBlueprint: subscribe( 'onAddSiteWithBlueprint' ),
 		readyForDeeplinks: () => {},
@@ -740,6 +781,7 @@ export function createInMemoryConnector(
 		capabilities: {
 			nativeFolderPicker: true,
 			chatMentions: true,
+			selectionReplyShortcut: true,
 			studioLogs: true,
 			loopbackSignIn: true,
 			localMachine: true,

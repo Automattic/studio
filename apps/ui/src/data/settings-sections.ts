@@ -1,5 +1,10 @@
 import { AGENT_APP_IDS, AGENT_APP_NAMES } from '@studio/common/lib/agent-apps';
 import {
+	EXPERIMENTAL_FEATURES,
+	EXPERIMENTAL_FEATURE_IDS,
+	type ExperimentalFeatureId,
+} from '@studio/common/lib/experimental-features-list';
+import {
 	CircleHelpIcon,
 	InstructionsIcon,
 	SettingsIcon,
@@ -17,6 +22,7 @@ import {
 	SkillsIcon,
 	TerminalIcon,
 	UsageGaugeIcon,
+	UsersIcon,
 } from '@studio/ds/icons';
 import {
 	AI_PROVIDER_IDS,
@@ -38,6 +44,7 @@ const STUDIO_SECTIONS = [
 	'providers',
 	'hosting',
 	'usage',
+	'bots',
 	'mcp',
 	'sharing',
 	'skills',
@@ -116,6 +123,8 @@ export type Section = {
 	aliases?: string[];
 };
 
+export const experimentalSettingId = ( id: ExperimentalFeatureId ) => `experimental-${ id }`;
+
 const setting = (
 	palette: SettingPalette,
 	title: string,
@@ -143,7 +152,10 @@ export function getAgentAppDescription( id: AgentAppId ): string {
 	}
 }
 
-function getStudioSections( signedIn: boolean ): Section[] {
+function getStudioSections(
+	signedIn: boolean,
+	experimentalFeatures: readonly ExperimentalFeatureId[] = EXPERIMENTAL_FEATURE_IDS
+): Section[] {
 	const labels = getAppSettingLabels();
 	const previewSettings = [
 		{
@@ -333,6 +345,15 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					),
 					aliases: [ __( 'WordPress Studio CLI for terminal' ) ],
 				},
+				...experimentalFeatures.map( ( id ) => ( {
+					...setting(
+						'navigate',
+						EXPERIMENTAL_FEATURES[ id ].name(),
+						EXPERIMENTAL_FEATURES[ id ].description(),
+						experimentalSettingId( id )
+					),
+					aliases: [ __( 'Experimental' ) ],
+				} ) ),
 				setting(
 					'action',
 					__( 'Documentation' ),
@@ -461,6 +482,19 @@ function getStudioSections( signedIn: boolean ): Section[] {
 						loopbackOnly: account?.methods.every( needsHost ),
 					};
 				} ),
+			],
+		},
+		{
+			id: 'bots',
+			label: __( 'Bots' ),
+			icon: UsersIcon,
+			settings: [
+				setting(
+					'navigate',
+					__( 'Add bot' ),
+					__( 'Give a bot a name and a job, then mention it in a chat.' ),
+					'add-bot'
+				),
 			],
 		},
 		{
@@ -779,6 +813,7 @@ const LOCAL_MACHINE_IDS = new Set( [
 	'chatgpt-provider',
 	'grok-provider',
 	...SETTINGS_AI_PROVIDER_IDS.map( ( id ) => `${ id }-provider` ),
+	...EXPERIMENTAL_FEATURE_IDS.map( experimentalSettingId ),
 ] );
 
 const CHECKPOINT_IDS = new Set( [
@@ -796,8 +831,12 @@ export interface SectionCapabilities {
 	globalSkills?: boolean;
 	// The host saves and restores sites' checkpoints.
 	checkpoints?: boolean;
+	// Chats can have several bots, so there's a place to add them.
+	bots?: boolean;
 	chatArchivePreference?: boolean;
 	followUpPreference?: boolean;
+	// The experimental features the host offers; the others are left out.
+	experimentalFeatures?: Partial< Record< ExperimentalFeatureId, boolean > >;
 }
 
 export function getSections(
@@ -809,17 +848,26 @@ export function getSections(
 		loopbackSignIn = true,
 		globalSkills = true,
 		checkpoints = true,
+		bots = false,
 		chatArchivePreference = true,
 		followUpPreference = true,
+		experimentalFeatures = {},
 	}: SectionCapabilities = {}
 ): Section[] {
-	const sections = scope === 'studio' ? getStudioSections( signedIn ) : getSiteSections();
+	const sections =
+		scope === 'studio'
+			? getStudioSections(
+					signedIn,
+					EXPERIMENTAL_FEATURE_IDS.filter( ( id ) => id in experimentalFeatures )
+			  )
+			: getSiteSections();
 	if (
 		hasAiProviderChoice &&
 		localMachine &&
 		loopbackSignIn &&
 		globalSkills &&
 		checkpoints &&
+		bots &&
 		followUpPreference &&
 		chatArchivePreference
 	) {
@@ -828,6 +876,7 @@ export function getSections(
 	const shown = ( id = '' ) =>
 		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) &&
 		( globalSkills || id !== 'skills' ) &&
+		( bots || id !== 'bots' ) &&
 		( checkpoints || ! CHECKPOINT_IDS.has( id ) ) &&
 		( followUpPreference || id !== 'follow-up-behavior' ) &&
 		( chatArchivePreference || id !== 'confirm-chat-archive' );

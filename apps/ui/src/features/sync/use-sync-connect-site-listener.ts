@@ -8,7 +8,7 @@ import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } fro
 import { dismissToast, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import {
-	accountSitesQueryKey,
+	accountSitesQuery,
 	publishTargetQueryKey,
 	remotePublishTargetKey,
 	remoteSitesQueryKey,
@@ -78,8 +78,7 @@ export function useSyncConnectSiteListener(): AutoPushRequest | null {
 
 	const listSites = () =>
 		queryClient.fetchQuery( {
-			queryKey: accountSitesQueryKey( 'wpcom' ),
-			queryFn: async () => ( await connector.listAccountSites( 'wpcom' ) ) as SyncSite[],
+			...accountSitesQuery( connector, 'wpcom' ),
 			staleTime: 0,
 		} );
 	const findNewSite = async ( remoteSiteId: number, noticeId: string ) => {

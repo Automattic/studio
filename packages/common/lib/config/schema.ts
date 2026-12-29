@@ -75,8 +75,8 @@ const preferencesSchema = z.looseObject( {
 	selectedSkills: optional( z.array( z.string() ) ),
 	// False when the user switched their global agent instructions off.
 	globalInstructionsEnabled: optional( z.boolean() ),
-	// False when the user switched WordPress.com pulls back to a Jetpack Backup.
-	reprintPull: optional( z.boolean() ),
+	// The experimental features the user turned on or off, by id (`../experimental-features.ts`).
+	experimentalFeatures: optional( z.record( z.string(), z.boolean() ) ),
 	onboardingCompleted: optional( z.boolean() ),
 	// The person has seen that usage statistics are linked to their WordPress.com account, at
 	// onboarding or in the one-time notice. Until then, logged-in events stay anonymous.
@@ -198,9 +198,12 @@ const promptResultSchema = z.object( {
 	dontAskAgain: z.boolean(),
 } );
 
-// State only the Desktop app reads.
+// State only the Desktop app writes.
 const desktopSchema = z.looseObject( {
 	windowBounds: optional( windowBoundsSchema ),
+	siteMentionCursors: optional(
+		z.record( z.string(), z.object( { at: z.string(), ids: z.array( z.string() ) } ) )
+	),
 	devToolsOpen: optional( z.boolean() ),
 	wapuuScore: optional( z.number() ),
 	lastNightlyUpdateCheck: optional( z.number() ),

@@ -46,6 +46,12 @@ interface LiveAgentEvents {
 	reorderQueuedPrompts: ( ids: string[] ) => void;
 	sendQueuedPrompt: ( prompt: QueuedPrompt ) => Promise< void >;
 	sendMessage: ( prompt: string, options?: SendMessageOptions ) => Promise< void >;
+	// Starts or queues a message in another chat, such as a thread of this one.
+	sendToSession: (
+		sessionId: string,
+		prompt: string,
+		options?: SendMessageOptions
+	) => Promise< void >;
 	interrupt: () => Promise< void >;
 	// True when the host accepted this answer.
 	answerQuestions: ( answers: Record< string, string > ) => Promise< boolean >;
@@ -79,11 +85,8 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 	const { phase, startedAt, isInterrupting, pendingQuestions, pendingAnswers, queuedPrompts } =
 		state;
 
-	const sendMessage = useCallback(
-		async ( prompt: string, options: SendMessageOptions = {} ) => {
-			if ( ! sessionId ) {
-				throw new Error( 'No session selected' );
-			}
+	const sendToSession = useCallback(
+		async ( sessionId: string, prompt: string, options: SendMessageOptions = {} ) => {
 			const live = stateStore.getState()[ sessionId ] ?? initialAgentRunState;
 			// A message held behind a run is the first sign the run may be over without saying so.
 			if ( live.runId && ! live.pendingQuestions.length ) void syncActiveRuns();
@@ -163,7 +166,16 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 				} );
 			}
 		},
-		[ connector, dispatchSession, stateStore, sessionId, startRun, syncActiveRuns ]
+		[ connector, dispatchSession, stateStore, startRun, syncActiveRuns ]
+	);
+	const sendMessage = useCallback(
+		async ( prompt: string, options?: SendMessageOptions ) => {
+			if ( ! sessionId ) {
+				throw new Error( 'No session selected' );
+			}
+			return sendToSession( sessionId, prompt, options );
+		},
+		[ sessionId, sendToSession ]
 	);
 
 	const interrupt = useCallback( async () => {
@@ -268,6 +280,7 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 			}
 		},
 		sendMessage,
+		sendToSession,
 		interrupt,
 		answerQuestion,
 		answerQuestions,

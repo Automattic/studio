@@ -27,10 +27,10 @@ Every agent below uses the same server: a stdio server named `wordpress-studio` 
 
 ```json
 {
-  "wordpress-studio": {
-    "command": "studio",
-    "args": ["mcp"]
-  }
+	"wordpress-studio": {
+		"command": "studio",
+		"args": [ "mcp" ]
+	}
 }
 ```
 
@@ -47,12 +47,12 @@ Use this configuration for regular chats in the Claude desktop app. For the **Co
 
 ```json
 {
-  "mcpServers": {
-    "wordpress-studio": {
-      "command": "studio",
-      "args": ["mcp"]
-    }
-  }
+	"mcpServers": {
+		"wordpress-studio": {
+			"command": "studio",
+			"args": [ "mcp" ]
+		}
+	}
 }
 ```
 
@@ -94,10 +94,11 @@ An answer without a WordPress Studio tool call doesn’t confirm the connection.
 - “Build a WordPress site for my bakery, with a menu page and opening hours.”
 - “Start my site Coffee Shop and take a screenshot of its home page.”
 - “Install WooCommerce on Coffee Shop and add three sample products.”
+- “Redesign Coffee Shop with the work-of-art skill.”
 - “Run an SEO audit on the home page of Coffee Shop.”
 - “Check how fast the home page of Coffee Shop loads.”
 
-Replace Coffee Shop with the name of one of your sites.
+Replace Coffee Shop with the name of one of your sites. The work-of-art skill needs a provider that generates images and a model that can see them, both connected in WordPress Studio, and uses the credits of the accounts it runs on.
 
 ## Troubleshooting
 

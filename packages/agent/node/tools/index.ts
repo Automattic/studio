@@ -2,6 +2,7 @@ import '@studio/agent/node/platform';
 import {
 	bindConversationTools,
 	bindStudioTools,
+	bindWorkOfArtTools,
 	type ConversationToolsOptions,
 	type StudioToolsOptions,
 } from '@studio/agent/core/tools';
@@ -23,7 +24,10 @@ import { validateBlocksTool } from '@studio/agent/core/tools/validate-blocks';
 import { runWpCliTool } from '@studio/agent/core/tools/wp-cli';
 import { createWpcomRequestTool } from '@studio/agent/core/tools/wpcom-request';
 import { createResultNotes } from '@studio/agent/node/result-notes';
-import { saveSkillTool } from '@studio/agent/node/tools/save-skill';
+import { createAutomationTools } from '@studio/agent/node/tools/automations';
+import { createKnowledgeTools } from '@studio/agent/node/tools/knowledge';
+import { createSaveMemoryTool } from '@studio/agent/node/tools/save-memory';
+import { createSaveBotSkillTool, saveSkillTool } from '@studio/agent/node/tools/save-skill';
 import { createPreviewTool } from './create-preview';
 import { createSiteTool } from './create-site';
 import { deletePreviewTool } from './delete-preview';
@@ -49,6 +53,7 @@ import type {
 	StudioToolDefinition,
 } from '@studio/agent/core/tools/define-tool';
 import type { StudioAgentHost } from '@studio/agent/core/host';
+import type { SiteBot } from '@studio/agent/core/system-prompt';
 
 export { withChatArtifactEmission, type StudioToolsOptions } from '@studio/agent/core/tools';
 
@@ -70,7 +75,6 @@ export function studioToolDefinitions( host: StudioAgentHost ): StudioToolDefini
 		scaffoldThemeTool,
 		pickDesignTool,
 		composeSectionsTool,
-		validateBlocksTool,
 		takeScreenshotTool,
 		inspectDesignTool,
 		generateImagesTool,
@@ -105,14 +109,36 @@ export function resolveConversationTools(
 	host: StudioAgentHost,
 	{
 		chatScope,
+		bot,
 		...options
-	}: ConversationToolsOptions & { chatScope?: { siteId: string; sessionId: string } }
+	}: ConversationToolsOptions & {
+		chatScope?: { siteId: string; sessionId: string };
+		bot?: SiteBot;
+	}
 ): AnyStudioAgentTool[] {
 	return bindConversationTools( studioToolDefinitions( host ), host, {
 		...options,
-		chatTools:
-			host.ui && chatScope && ! options.unattended ? [ createSearchChatsTool( chatScope ) ] : [],
-		skillTools: [ saveSkillTool ],
+		botSkills: bot?.skills,
+		chatTools: [
+			...( host.ui && chatScope && ! options.unattended
+				? [ createSearchChatsTool( chatScope ) ]
+				: [] ),
+			...( [
+				...( bot?.saveMemory ? [ createSaveMemoryTool( bot.saveMemory ) ] : [] ),
+				...( bot?.knowledge ? createKnowledgeTools( bot.knowledge ) : [] ),
+				...( bot?.automations
+					? createAutomationTools(
+							bot.automations,
+							options.unattended ? undefined : options.onAskUser
+					  )
+					: [] ),
+			] as StudioToolDefinition[] ),
+		],
+		skillTools: bot?.skills
+			? bot.saveSkill
+				? [ createSaveBotSkillTool( bot.saveSkill ) ]
+				: []
+			: [ saveSkillTool ],
 	} );
 }
 
@@ -137,6 +163,7 @@ export function resolveExternalTools(
 ): AnyStudioAgentTool[] {
 	const tools = [
 		...resolveStudioTools( host, options ),
+		bindTool( validateBlocksTool, host ),
 		bindTool(
 			createPresentDesignOptionsTool( {
 				imageLink: options.imageLink,
@@ -145,6 +172,7 @@ export function resolveExternalTools(
 			} ),
 			host
 		),
+		...bindWorkOfArtTools( host, options ),
 	] as AnyStudioAgentTool[];
 	const notes = createResultNotes();
 	return [ bindTool( createStudioInstructionsTool( tools, hostSkills ), host ), ...tools ].map(

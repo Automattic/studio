@@ -10,7 +10,13 @@ export {
 	undoGalleryEdit,
 } from '@studio/agent/core/gallery-references';
 export { createAgent, type StudioAgent } from './agent';
-export type { HostRemoteSite, HostSite, StudioAgentHost } from '@studio/agent/core/host';
+export { createCompleter, type Completer } from '@studio/agent/core/completion';
+export type {
+	HostDesignModel,
+	HostRemoteSite,
+	HostSite,
+	StudioAgentHost,
+} from '@studio/agent/core/host';
 export type { AskUserHandler, AskUserQuestion, SiteInfo } from '@studio/agent/core/types';
 export type { ImageGenerator } from '@studio/agent/core/image-generation';
 export type { DesignTracksContext } from '@studio/agent/core/design-tracks';

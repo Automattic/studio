@@ -8,6 +8,7 @@ import { createGenerateImagesTool, generateImagesTool } from './generate-images'
 import { createInspectDesignTool, inspectDesignTool } from './inspect-design';
 import { auditPerformanceTool } from './need-for-speed';
 import { offerNewChatTool } from './offer-new-chat';
+import { answerDesignTool, WORK_OF_ART_TOOLS } from './work-of-art';
 import { createPickDesignTool, pickDesignTool } from './pick-design';
 import { createPresentDesignOptionsTool } from './present-design-options';
 import { auditSeoTool } from './rank-me-up';
@@ -16,7 +17,6 @@ import { scaffoldThemeTool } from './scaffold-theme';
 import { sendFeedbackTool } from './send-feedback';
 import { createSkillTool } from './skill';
 import { createTakeScreenshotTool, takeScreenshotTool } from './take-screenshot';
-import { validateBlocksTool } from './validate-blocks';
 import { createWpCliTool, runWpCliTool } from './wp-cli';
 import { WPCOM_REQUEST_TOOL_NAME } from './wpcom-request';
 import type {
@@ -27,6 +27,7 @@ import type {
 import type { DesignTracksContext } from '@studio/agent/core/design-tracks';
 import type { StudioAgentHost, StudioAgentUi } from '@studio/agent/core/host';
 import type { AskUserHandler, ShowQuestionsHandler } from '@studio/agent/core/types';
+import type { BotSkills } from '@studio/common/sites/bot-skills';
 import type { UserSkill } from '@studio/common/lib/user-skills';
 import type { LiveSiteAccess } from '@studio/providers';
 
@@ -37,7 +38,6 @@ export const SITE_TOOL_DEFINITIONS: StudioToolDefinition[] = [
 	scaffoldThemeTool,
 	pickDesignTool,
 	composeSectionsTool,
-	validateBlocksTool,
 	takeScreenshotTool,
 	inspectDesignTool,
 	generateImagesTool,
@@ -87,6 +87,7 @@ export interface ConversationToolsOptions
 	tracks: DesignTracksContext;
 	// The user's own skills, for the active site and for all sites, offered next to Studio's.
 	userSkills?: UserSkill[];
+	botSkills?: BotSkills;
 }
 
 // The tools bound to `host`. Visual results show in the conversation
@@ -142,6 +143,18 @@ export function bindStudioTools(
 	} );
 }
 
+// The steps of the work-of-art skill, for a host that has images and model calls.
+export function bindWorkOfArtTools(
+	host: StudioAgentHost,
+	{ tracks, liveSite }: Pick< StudioToolsOptions, 'tracks' | 'liveSite' > = {}
+): AnyStudioAgentTool[] {
+	return host.completer && host.imageGenerator
+		? [ ...WORK_OF_ART_TOOLS, ...( host.agentDesigns ? [ answerDesignTool ] : [] ) ].map(
+				( tool ) => bindTool( tool as StudioToolDefinition, host, tracks, liveSite )
+		  )
+		: [];
+}
+
 // The tools of a conversation with the model: Studio's, the questions when the
 // user can answer them, and the skills.
 export function bindConversationTools(
@@ -156,6 +169,7 @@ export function bindConversationTools(
 		unlaunchedPreview,
 		tracks,
 		userSkills,
+		botSkills,
 		chatTools = [],
 		skillTools = [],
 		...options
@@ -167,7 +181,11 @@ export function bindConversationTools(
 	}
 ): AnyStudioAgentTool[] {
 	// The feedback skill only works through send_feedback.
-	const skillTool = createSkillTool( host.sendFeedback ? [] : [ 'feedback' ], userSkills );
+	const skillTool = createSkillTool(
+		host.sendFeedback ? [] : [ 'feedback' ],
+		userSkills,
+		botSkills
+	);
 	const canAskUser = Boolean( onAskUser ) && ! unattended;
 	return [
 		...bindStudioTools( definitions, host, { ...options, canAskUser, tracks } ),
@@ -180,6 +198,10 @@ export function bindConversationTools(
 						host
 					),
 			  ]
+			: [] ),
+		// Every step looks at what the one before painted.
+		...( options.imageGeneration && options.visionEnabled !== false
+			? bindWorkOfArtTools( host, { tracks, liveSite: options.liveSite } )
 			: [] ),
 		...chatTools.map( ( tool ) => bindTool( tool, host ) ),
 		...( onAskUser
@@ -205,11 +227,8 @@ export function bindConversationTools(
 					),
 			  ]
 			: [] ),
-		...( skillTool
-			? [ skillTool, ...skillTools ].map( ( tool ) =>
-					bindTool( tool as StudioToolDefinition, host )
-			  )
-			: [] ),
+		...( skillTool ? [ bindTool( skillTool, host ) ] : [] ),
+		...skillTools.map( ( tool ) => bindTool( tool, host ) ),
 	] as AnyStudioAgentTool[];
 }
 

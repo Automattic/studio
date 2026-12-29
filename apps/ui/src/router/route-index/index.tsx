@@ -7,8 +7,10 @@ import {
 	fetchWorkspaceLiveSites,
 	isLiveSiteId,
 } from '@/data/queries/use-live-sites';
-import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
+import { hasDefaultChannel } from '@/data/queries/use-organization-channels';
+import { primeSessionQueryData, SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
 import { SITES_QUERY_KEY } from '@/data/queries/use-sites';
+import { userPreferencesQuery } from '@/data/queries/use-user-preferences';
 import { readLastVisited, resumeChat } from '@/features/sidebar';
 import { DashboardLayout, dashboardLayoutRoute } from '../layout-dashboard';
 import { NoSites } from '../route-no-sites';
@@ -47,6 +49,12 @@ async function openLastVisited( {
 } ): Promise< void > {
 	const lastVisited = readLastVisited();
 	const { queryClient, connector } = context;
+	const multiplayer = (
+		await queryClient.ensureQueryData( userPreferencesQuery( connector ) ).catch( () => undefined )
+	)?.multiplayer;
+	if ( lastVisited.sitesScreen && multiplayer ) {
+		throw redirect( { to: '/workspace/sites', search } );
+	}
 	const liveSite =
 		lastVisited.siteId && isLiveSiteId( lastVisited.siteId )
 			? await fetchLiveSite( queryClient, connector, lastVisited.siteId )
@@ -66,6 +74,16 @@ async function openLastVisited( {
 		: localSites?.length
 		? localSites
 		: await fetchWorkspaceLiveSites( queryClient, connector ).catch( () => [] );
+	const openGeneral = async ( site?: ( typeof sites )[ number ] ) => {
+		const summary = await connector.createSession(
+			site?.liveRemote ? undefined : site?.id,
+			site?.liveRemote ? { id: site.id, name: site.name, url: site.url ?? '' } : undefined,
+			undefined,
+			true
+		);
+		primeSessionQueryData( queryClient, summary );
+		throw redirect( { to: '/sessions/$sessionId', params: { sessionId: summary.id }, search } );
+	};
 	// The empty workspace welcomes a first launch, or offers to load the sites again.
 	if ( ! sites.length ) {
 		if ( stayWhenEmpty ) return;
@@ -83,6 +101,25 @@ async function openLastVisited( {
 			queryKey: SESSIONS_QUERY_KEY,
 			queryFn: () => context.connector.getSessions(),
 		} ) );
+
+	if ( multiplayer ) {
+		const remembered = sessions.find(
+			( chat ) =>
+				chat.id === lastVisited.chats?.[ targetSite.id ] &&
+				! chat.archived &&
+				aiSessionBelongsToSite( chat, targetSite )
+		);
+		if ( remembered )
+			throw redirect( {
+				to: '/sessions/$sessionId',
+				params: { sessionId: remembered.id },
+				search,
+			} );
+		if ( connector.capabilities.localMachine && hasDefaultChannel( targetSite ) )
+			return openGeneral( targetSite );
+		if ( targetSite.liveRemote )
+			throw redirect( { to: '/sites/$siteId', params: { siteId: targetSite.id }, search } );
+	}
 
 	// Sessions arrive sorted newest-first, so without a chat to return to
 	// the site opens its most recently updated active one.

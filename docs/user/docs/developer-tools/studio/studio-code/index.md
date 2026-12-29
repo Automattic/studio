@@ -175,7 +175,7 @@ In a chat on a local site, the agent can still reach your WordPress.com sites, s
 
 ### Chat with a site’s own agent
 
-Some live sites come with their own agent, such as a WordPress.com site’s agent. For these sites, the composer has an **Agent** menu that lists **Studio** and each of the site’s agents by name. A new chat starts with the site’s first agent. Pick the agent before you send the first message: the choice stays with the chat. The model menu follows the agent you pick: it lists your models for **Studio**, and is hidden for a site agent that doesn’t offer a choice of models.
+Some sites come with their own agent, such as a WordPress.com site’s agent, or a local site with a plugin that adds one through Agents API. For these sites, the composer has an **Agent** menu that lists **Studio** and each of the site’s agents by name. A new chat on a live site starts with the site’s first agent, and on a local site with **Studio**. A local site’s agents show while the site is running. Pick the agent before you send the first message: the choice stays with the chat. The model menu follows the agent you pick: it lists your models for **Studio**, and is hidden for a site agent that doesn’t offer a choice of models.
 
 When the agent edits a block theme’s template, template part, or styles that you’ve customized in the WordPress Site Editor, it makes the change in your customized copy too, keeps your other edits, and tells you.
 
@@ -225,7 +225,7 @@ To switch tiers, including mid-conversation:
 - **Desktop:** click the model button in the composer, which shows the current tier, such as **Fast**. You can also type `/model` and choose **Choose model**.
 - **Terminal:** run `/model`.
 
-With another provider, the model menu lists that provider’s models by name instead, such as **Sonnet 5.5** and **Opus 5.5** for Anthropic. For those models, **Effort** in the same menu sets how long the model thinks before it answers in this chat: **Off**, **Low**, **Medium** (the default), or **High**. In the terminal, run `/thinking`.
+With another provider, the model menu lists that provider’s models by name instead, such as **Sonnet 5.6** and **Opus 5.6** for Anthropic. For those models, **Effort** in the same menu sets how long the model thinks before it answers in this chat: **Off**, **Low**, **Medium** (the default), or **High**. In the terminal, run `/thinking`.
 
 ## AI providers
 
@@ -262,6 +262,12 @@ To reply to a specific part of a conversation:
 
 - **Desktop:** hover over any message and click **Reply**, or select text in an assistant reply, right-click, and choose **Quote in composer**. Click the reply chip in the composer or above a sent message to jump back to the original message.
 - **Terminal:** run `/reply` (or `/reply <search text>`) to pick a message to reply to.
+
+### Reply in a thread in a local channel
+
+With Multiplayer mode on, hover over a finished message in a local channel or a site’s **#General**, then choose **Reply in thread**. The composer shows the message you’re replying to. Send your reply to start or continue that message’s thread without leaving the channel. To cancel, press **Esc** or click **Cancel reply**; your draft and attachments stay in the composer.
+
+Click the thread row beneath the message to open the thread. The original message appears at the top, with a link back to it in the channel when it’s still available.
 
 ### Branch a conversation
 
@@ -326,6 +332,7 @@ In the desktop app, type `/` in the composer to list the commands and skills tha
 | `/thinking`         | Set how long the model thinks in this chat: `default`, `off`, `low`, `medium`, or `high`. In the desktop app, use **Effort** in the model menu                                                                                                                                                                                          | Terminal             |
 | `/swag`             | Treat yourself to some WordPress swag                                                                                                                                                                                                                                                                                                   | Terminal             |
 | `/taxonomist`       | Optimize your category taxonomy                                                                                                                                                                                                                                                                                                         | Terminal and desktop |
+| `/work-of-art`      | Redesign a whole site with a bolder, custom design. It takes longer and can use more AI credits than a regular redesign                                                                                                                                                                                                                 | Terminal and desktop |
 
 ## Terminal-specific guidance
 

@@ -4,7 +4,8 @@ import { createStoredMap } from '@/lib/stored-map';
 import type { QueuedPrompt } from '@/data/agent-runs/store';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
-import type { AiModelId } from '@/data/core';
+import { isLiveSiteId } from '@/data/queries/use-live-sites';
+import type { AiModelId, SiteDetails } from '@/data/core';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { ProviderId, SiteAgent } from '@studio/providers';
 import type { SiteAgentSelection } from '@studio/agent/protocol/sessions/types';
@@ -13,7 +14,8 @@ interface SiteChatDraft {
 	model?: AiModelId;
 	provider?: ProviderId;
 	thinking?: ThinkingSetting;
-	// Null selects Studio; an untouched draft defaults to the first site agent.
+	// Null selects Studio. An untouched draft defaults to a live site's first agent, and to Studio on
+	// a local site.
 	siteAgent?: SiteAgentSelection | null;
 	skipConfirmations?: boolean;
 	sessionId?: string;
@@ -38,9 +40,18 @@ const failedDrafts = createStoredMap<
 		} ),
 } );
 
-export function resolveDraftSiteAgent( agents: SiteAgent[] | undefined, draft: SiteChatDraft ) {
-	if ( draft.siteAgent === null ) return;
-	const agent = agents?.find( ( item ) => item.id === draft.siteAgent?.agentId ) ?? agents?.[ 0 ];
+export function resolveDraftSiteAgent(
+	site: Pick< SiteDetails, 'id' | 'agentsOnly' > | undefined,
+	agents: SiteAgent[] | undefined,
+	draft: SiteChatDraft
+): SiteAgentSelection | undefined {
+	if ( draft.siteAgent === null && ! site?.agentsOnly ) return;
+	const isLive = isLiveSiteId( site?.id );
+	// A stopped local site's agents may not be known; the pick still stands.
+	if ( ! isLive && ! agents ) return draft.siteAgent ?? undefined;
+	const agent =
+		agents?.find( ( item ) => item.id === draft.siteAgent?.agentId ) ??
+		( isLive ? agents?.[ 0 ] : undefined );
 	if ( ! agent ) return;
 	const pickedModel = draft.siteAgent?.agentId === agent.id ? draft.siteAgent.model : undefined;
 	const model =

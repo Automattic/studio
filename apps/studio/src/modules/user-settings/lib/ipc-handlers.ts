@@ -40,11 +40,13 @@ import {
 	writeUserPreferences,
 	type UserPreferencesPatch,
 } from '@studio/common/lib/user-settings/user-preferences';
+import { stopOrganizationWhenOff } from '@studio/common/sites/organization-bots';
 import { AI_PROVIDER_IDS, normalizeProviderId, type CatalogModel } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { getUserLocaleWithFallback, loadLocaleData, setMacAppLanguage } from 'src/lib/locale-node';
 import { refreshSpotlightIndex } from 'src/lib/spotlight';
 import { recordTracksEvent, TRACKS_EVENTS } from 'src/lib/tracks';
+import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
 import { readDesktopState } from 'src/storage/desktop-state';
 import { defaultSitePath, getBundledNodeBinaryPath, getCliPath } from 'src/storage/paths';
 
@@ -80,6 +82,12 @@ export async function setUserPreferences(
 ): Promise< void > {
 	const parsed = userPreferencesPatchSchema.parse( patch );
 	await writeUserPreferences( parsed, { sitesRoot: defaultSitePath, recordTracksEvent } );
+	if ( parsed.experimentalFeatureChange ) {
+		if ( parsed.experimentalFeatureChange.id === 'multiplayer' ) {
+			void import( 'src/menu' ).then( ( { setupMenu } ) => setupMenu() );
+		}
+		void stopOrganizationWhenOff( executeCliCommand ).catch( ( error ) => console.error( error ) );
+	}
 	if ( parsed.colorScheme !== undefined ) {
 		nativeTheme.themeSource = parsed.colorScheme ?? DEFAULT_COLOR_SCHEME;
 	}
@@ -142,7 +150,12 @@ export async function startProviderConnect(
 	requested: string,
 	method: string
 ) {
-	return startConnect( getProviderServices( parseProviderId( requested ) ), method );
+	const provider = parseProviderId( requested );
+	return startConnect(
+		getProviderServices( provider ),
+		method,
+		provider === 'spacefast' ? 'wp-studio://auth/spacefast' : undefined
+	);
 }
 
 export async function cancelProviderConnect(

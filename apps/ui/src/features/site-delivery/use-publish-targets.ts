@@ -9,6 +9,7 @@ import { previewStatusQuery } from '@/data/queries/use-preview-status';
 import {
 	remoteSitesQueryKey,
 	accountSitesQueryKey,
+	fetchAccountSites,
 	publishTargetQueryKey,
 	remotePublishTargetKey,
 	useConnectedHostingProviders,
@@ -60,7 +61,7 @@ function usePublishDestinations( siteId: string, open: boolean ) {
 	const accountSites = useQueries( {
 		queries: providers.map( ( provider ) => ( {
 			queryKey: accountSitesQueryKey( provider ),
-			queryFn: () => connector.listAccountSites( provider ),
+			queryFn: () => fetchAccountSites( connector, provider ),
 			enabled: open && !! accounts.data?.accounts[ provider ].connected,
 			staleTime: 30_000,
 			refetchOnWindowFocus: 'always' as const,

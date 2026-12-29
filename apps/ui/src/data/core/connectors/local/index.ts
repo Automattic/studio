@@ -418,6 +418,12 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		async getSiteDesign( siteId ) {
 			return api( `/sites/${ encodeURIComponent( siteId ) }/design` );
 		},
+		async getSiteAgents( siteId ) {
+			return api( `/sites/${ encodeURIComponent( siteId ) }/agents` );
+		},
+		async getSiteAbilities( siteId ) {
+			return api( `/sites/${ encodeURIComponent( siteId ) }/abilities` );
+		},
 		async fixSiteDesignDrift( siteId, fixes ) {
 			return api( `/sites/${ encodeURIComponent( siteId ) }/design/fixes`, {
 				method: 'POST',
@@ -494,12 +500,12 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		async trustCertificate() {
 			await api( '/certificate/trust', { method: 'POST' } );
 		},
-		async comparePaths( path1, path2 ) {
-			const { equal } = await api< { equal: boolean } >( '/paths/compare', {
+		async findSamePath( paths, path ) {
+			const { index } = await api< { index: number } >( '/paths/find-same', {
 				method: 'POST',
-				body: JSON.stringify( { path1, path2 } ),
+				body: JSON.stringify( { paths, path } ),
 			} );
-			return equal;
+			return index;
 		},
 
 		// Delete a site via the CLI; `deleteFiles` defaults to true (the CLI's
@@ -709,6 +715,31 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				body: JSON.stringify( { step } ),
 			} );
 		},
+		async listSiteConversations( provider, id, agentId ) {
+			return api(
+				`/remote-sites/${ provider }/${ encodeURIComponent( id ) }/agents/${ encodeURIComponent(
+					agentId
+				) }/conversations`
+			);
+		},
+		async sendSiteConversationMessage( provider, id, agentId, conversationId, message ) {
+			await api(
+				`/remote-sites/${ provider }/${ encodeURIComponent( id ) }/agents/${ encodeURIComponent(
+					agentId
+				) }/conversations/${ encodeURIComponent( conversationId ) }/messages`,
+				{ method: 'POST', body: JSON.stringify( message ) }
+			);
+		},
+		async listConversationAgents( provider, id ) {
+			return api( `/remote-sites/${ provider }/${ encodeURIComponent( id ) }/conversation-agents` );
+		},
+		async getSiteConversation( provider, id, agentId, conversationId ) {
+			return api(
+				`/remote-sites/${ provider }/${ encodeURIComponent( id ) }/agents/${ encodeURIComponent(
+					agentId
+				) }/conversations/${ encodeURIComponent( conversationId ) }`
+			);
+		},
 		async getSiteVisibility( provider, id ) {
 			return api( `/remote-sites/${ provider }/${ encodeURIComponent( id ) }/visibility` );
 		},
@@ -883,10 +914,15 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				body: JSON.stringify( patch ),
 			} );
 		},
-		async createSession( siteId, remoteSite ): Promise< AiSessionSummary > {
+		async createSession(
+			siteId,
+			remoteSite,
+			channelId,
+			isChannelMain
+		): Promise< AiSessionSummary > {
 			return api< AiSessionSummary >( '/sessions', {
 				method: 'POST',
-				body: JSON.stringify( { siteId, remoteSite } ),
+				body: JSON.stringify( { siteId, remoteSite, channelId, isChannelMain } ),
 			} );
 		},
 		undoGalleryEdit( sessionId, id ) {
@@ -911,19 +947,27 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			} );
 		},
 
-		async continueSession( sessionId, prompt, options ): Promise< { runId: string } > {
-			return api< { runId: string } >( `/sessions/${ encodeURIComponent( sessionId ) }/messages`, {
-				method: 'POST',
-				body: JSON.stringify( {
-					prompt,
-					turnId: options?.turnId,
-					reply: options?.reply,
-					displayMessage: options?.displayMessage,
-					images: options?.images,
-					files: options?.files,
-					visualAnnotations: options?.visualAnnotations,
-				} ),
-			} );
+		async continueSession(
+			sessionId,
+			prompt,
+			options
+		): Promise< { runId: string; sessionId?: string } > {
+			return api< { runId: string; sessionId?: string } >(
+				`/sessions/${ encodeURIComponent( sessionId ) }/messages`,
+				{
+					method: 'POST',
+					body: JSON.stringify( {
+						prompt,
+						turnId: options?.turnId,
+						threadEntryId: options?.threadEntryId,
+						reply: options?.reply,
+						displayMessage: options?.displayMessage,
+						images: options?.images,
+						files: options?.files,
+						visualAnnotations: options?.visualAnnotations,
+					} ),
+				}
+			);
 		},
 		async getActiveAgentRuns(): Promise< ActiveAgentRun[] > {
 			return api< ActiveAgentRun[] >( '/runs/active' );
@@ -1232,6 +1276,24 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			);
 			return saved.id;
 		},
+		getOrganizationChannels: () => api( '/organization/channels' ),
+		changeOrganizationChannel: ( change ) =>
+			api( '/organization/channels', { method: 'PUT', body: JSON.stringify( change ) } ),
+		getOrganizationBots: () => api( '/organization/bots' ),
+		getOrganizationChatMembers: ( input ) =>
+			api( '/organization/chat-members', { method: 'POST', body: JSON.stringify( input ) } ),
+		saveOrganizationBot: ( draft ) =>
+			api( '/organization/bots', { method: 'PUT', body: JSON.stringify( draft ) } ),
+		deleteOrganizationBot: ( id ) =>
+			api( `/organization/bots/${ encodeURIComponent( id ) }`, { method: 'DELETE' } ),
+		getOrganizationAutomations: () => api( '/organization/automations' ),
+		changeOrganizationAutomation: ( change ) =>
+			api( '/organization/automations', { method: 'PUT', body: JSON.stringify( change ) } ),
+		moveOrganizationBot: ( id, site ) =>
+			api( `/organization/bots/${ encodeURIComponent( id ) }/move`, {
+				method: 'POST',
+				body: JSON.stringify( { site } ),
+			} ),
 		async getSiteAgentFiles( siteId, kind ) {
 			return api< SiteAgentFile[] >(
 				`/sites/${ encodeURIComponent( siteId ) }/agent-files/${ kind }`

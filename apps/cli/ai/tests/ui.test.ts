@@ -25,7 +25,10 @@ function renderedContainerText( container: Container ): string {
 	return stripAnsi( container.render( 120 ).join( '\n' ) );
 }
 
-vi.mock( '@studio/common/lib/config/store', () => ( { readConfig: vi.fn() } ) );
+vi.mock( '@studio/common/lib/config/store', () => ( {
+	readConfig: vi.fn(),
+	readConfigSync: () => ( { preferences: {} } ),
+} ) );
 
 vi.mock( 'cli/lib/cli-config/sites', async ( importOriginal ) => {
 	const actual = await importOriginal< typeof import('cli/lib/cli-config/sites') >();

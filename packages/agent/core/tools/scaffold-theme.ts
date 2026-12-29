@@ -30,12 +30,17 @@ async function activateTheme(
 	}
 }
 
-function deriveSlug( input: string ): string {
+export function deriveSlug( input: string ): string {
 	return input
 		.toLowerCase()
+		.normalize( 'NFKD' )
+		.replace( /\p{M}/gu, '' )
 		.replace( /[^a-z0-9]+/g, '-' )
 		.replace( /^-+|-+$/g, '' );
 }
+
+// In the style.css header of every theme Studio makes, where take_screenshot looks for it.
+export const SCAFFOLDED_BY_STUDIO = 'scaffolded by Studio Code';
 
 const MAX_THEME_NAME_LENGTH = 100;
 
@@ -53,10 +58,10 @@ function validateThemeName( name: string ): void {
 	}
 }
 
-function renderStyleCss( name: string, slug: string ): string {
+function renderStyleCss( name: string, slug: string, description: string ): string {
 	return `/*
 Theme Name: ${ name }
-Description: A custom block theme scaffolded by Studio Code.
+Description: ${ description }
 Requires at least: 6.7
 Tested up to: 7.2
 Requires PHP: 7.2
@@ -94,7 +99,7 @@ Tags: full-site-editing, block-patterns, block-styles, wide-blocks, accessibilit
 function renderChildStyleCss( name: string, slug: string, parentSlug: string ): string {
 	return `/*
 Theme Name: ${ name }
-Description: A child theme of ${ parentSlug }, scaffolded by Studio Code.
+Description: A child theme of ${ parentSlug }, ${ SCAFFOLDED_BY_STUDIO }.
 Template: ${ parentSlug }
 Requires at least: 6.7
 Tested up to: 7.2
@@ -158,6 +163,92 @@ function childThemeJson(): ThemeJson {
 
 function renderThemeJson( data: ThemeJson ): string {
 	return JSON.stringify( data, null, '\t' ) + '\n';
+}
+
+// A Chinese, Japanese, or Korean font has over a hundred files per weight.
+const MAX_SHOWN_FONT_FACES = 24;
+
+/** theme.json as the agent sees it, where a long list of font files is only counted. */
+function shownThemeJson( content: string ): { content: string; shortened: boolean } {
+	let shortened = false;
+	const shown = JSON.parse( content, ( key, value ) => {
+		if ( key !== 'fontFace' || ! Array.isArray( value ) || value.length <= MAX_SHOWN_FONT_FACES ) {
+			return value;
+		}
+		shortened = true;
+		return `(${ value.length } font files, left out here)`;
+	} ) as ThemeJson;
+	return { content: shortened ? renderThemeJson( shown ) : content, shortened };
+}
+
+/** A base theme.json filled from the site's DESIGN.md, with its fonts downloaded into the theme. */
+async function themeJsonOf( site: SiteAccess, themeDir: string, baseJson: ThemeJson ) {
+	const tokens =
+		( await site.files.type( 'DESIGN.md' ) ) === 'file'
+			? parseDesignMd( toText( await site.files.read( 'DESIGN.md' ) ) )
+			: undefined;
+	let design = tokens && themeJsonFromDesign( tokens, baseJson );
+	let fontsError: string | undefined;
+	if ( tokens && design?.fontsUrl ) {
+		try {
+			design = themeJsonFromDesign(
+				tokens,
+				baseJson,
+				await downloadThemeFonts( design.fontsUrl, themeDir, site.files.write )
+			);
+		} catch ( error ) {
+			fontsError = error instanceof Error ? error.message : String( error );
+		}
+	}
+	return { themeJson: design?.themeJson ?? baseJson, design, fontsError };
+}
+
+/** Writes a minimal block theme, its theme.json filled from the site's DESIGN.md. */
+export async function writeBlockTheme(
+	site: SiteAccess,
+	{
+		name,
+		slug,
+		description = `A custom block theme ${ SCAFFOLDED_BY_STUDIO }.`,
+		layout,
+	}: {
+		name: string;
+		slug: string;
+		description?: string;
+		layout?: { contentSize: string; wideSize: string };
+	}
+) {
+	const themeDir = join( 'wp-content', 'themes', slug );
+	const base = baseThemeJson();
+	const filled = await themeJsonOf(
+		site,
+		themeDir,
+		layout ? { ...base, settings: { ...base.settings, layout } } : base
+	);
+	for ( const folder of [ 'patterns', 'assets/fonts' ] ) {
+		await site.files.mkdir( join( themeDir, folder ) );
+	}
+	const files: Array< [ string, string ] > = [
+		[ 'style.css', renderStyleCss( name, slug, description ) ],
+		[ 'theme.json', renderThemeJson( filled.themeJson ) ],
+		[ 'functions.php', renderFunctionsPhp( name, slug ) ],
+		[ 'templates/index.html', TEMPLATE_INDEX ],
+		[ 'templates/single.html', TEMPLATE_SINGLE ],
+		[ 'templates/page.html', TEMPLATE_PAGE ],
+		[ 'templates/page-no-title.html', TEMPLATE_PAGE_NO_TITLE ],
+		[ 'templates/archive.html', TEMPLATE_ARCHIVE ],
+		[ 'templates/404.html', TEMPLATE_404 ],
+		[ 'parts/header.html', PART_HEADER ],
+		[ 'parts/footer.html', PART_FOOTER ],
+	];
+	await writeFiles( site, themeDir, files );
+	return { ...filled, files };
+}
+
+async function writeFiles( site: SiteAccess, folder: string, files: Array< [ string, string ] > ) {
+	for ( const [ relPath, content ] of files ) {
+		await site.files.write( join( folder, relPath ), content );
+	}
 }
 
 function renderFunctionsPhp( name: string, slug: string ): string {
@@ -389,7 +480,7 @@ export const scaffoldThemeTool = defineTool(
 		'Drops in style.css (theme header, a reset zeroing the default block gap between top-level template sections, and default vertical padding on main that full-bleed templates opt out of with the is-flush class), ' +
 		'theme.json (appearanceTools, a content/wide layout width, and root-padding-aware horizontal padding so content never touches the viewport edge), ' +
 		'functions.php (frontend + editor style enqueue), default templates (index, single, page, archive, 404), ' +
-		'a registered page-no-title template to assign to designed pages whose content carries its own heading, ' +
+		'a registered page-no-title template that wp_cli saves a page with when its content has its own h1, ' +
 		'header/footer parts, and empty assets/fonts and patterns directories. ' +
 		'The result holds the content of every file it wrote, so edit them without reading them first. ' +
 		'When the site has a DESIGN.md, theme.json is filled from its tokens — palette, font families and sizes, spacing, rounded, and root, heading, link, button and form field styles under the same names — and its Google Fonts are downloaded to assets/fonts and declared in theme.json. ' +
@@ -487,59 +578,23 @@ export const scaffoldThemeTool = defineTool(
 				);
 			}
 
-			const baseJson = parentSlug !== undefined ? childThemeJson() : baseThemeJson();
-			const tokens =
-				( await site.files.type( 'DESIGN.md' ) ) === 'file'
-					? parseDesignMd( toText( await site.files.read( 'DESIGN.md' ) ) )
-					: undefined;
-			let design = tokens && themeJsonFromDesign( tokens, baseJson );
-			let fontsError: string | undefined;
-			if ( tokens && design?.fontsUrl ) {
-				try {
-					design = themeJsonFromDesign(
-						tokens,
-						baseJson,
-						await downloadThemeFonts( design.fontsUrl, themeDir, site.files.write )
-					);
-				} catch ( error ) {
-					fontsError = error instanceof Error ? error.message : String( error );
-				}
-			}
-			const themeJson = design?.themeJson ?? baseJson;
-
-			let themeFiles: Array< [ string, string ] >;
+			let theme: Awaited< ReturnType< typeof writeBlockTheme > >;
 			if ( parentSlug !== undefined ) {
 				// A block child theme inherits templates, parts, patterns, theme.json
 				// settings, and styles from the parent by path resolution — the child
 				// only needs the three root files until the agent adds overrides.
-				themeFiles = [
+				const filled = await themeJsonOf( site, themeDir, childThemeJson() );
+				const files: Array< [ string, string ] > = [
 					[ 'style.css', renderChildStyleCss( trimmedName, slug, parentSlug ) ],
-					[ 'theme.json', renderThemeJson( themeJson ) ],
+					[ 'theme.json', renderThemeJson( filled.themeJson ) ],
 					[ 'functions.php', renderChildFunctionsPhp( trimmedName, slug, parentSlug ) ],
 				];
+				await writeFiles( site, themeDir, files );
+				theme = { ...filled, files };
 			} else {
-				for ( const folder of [ 'patterns', 'assets/fonts' ] ) {
-					await site.files.mkdir( join( themeDir, folder ) );
-				}
-
-				themeFiles = [
-					[ 'style.css', renderStyleCss( trimmedName, slug ) ],
-					[ 'theme.json', renderThemeJson( themeJson ) ],
-					[ 'functions.php', renderFunctionsPhp( trimmedName, slug ) ],
-					[ 'templates/index.html', TEMPLATE_INDEX ],
-					[ 'templates/single.html', TEMPLATE_SINGLE ],
-					[ 'templates/page.html', TEMPLATE_PAGE ],
-					[ 'templates/page-no-title.html', TEMPLATE_PAGE_NO_TITLE ],
-					[ 'templates/archive.html', TEMPLATE_ARCHIVE ],
-					[ 'templates/404.html', TEMPLATE_404 ],
-					[ 'parts/header.html', PART_HEADER ],
-					[ 'parts/footer.html', PART_FOOTER ],
-				];
+				theme = await writeBlockTheme( site, { name: trimmedName, slug } );
 			}
-
-			for ( const [ relPath, content ] of themeFiles ) {
-				await site.files.write( join( themeDir, relPath ), content );
-			}
+			const { design, fontsError, files: themeFiles } = theme;
 
 			const shouldActivate = args.activate ?? true;
 			const activation = shouldActivate ? await activateTheme( site, slug ) : null;
@@ -579,12 +634,21 @@ export const scaffoldThemeTool = defineTool(
 				);
 			}
 
+			let fontFilesLeftOut = false;
+			const shownFiles = themeFiles.map( ( [ relPath, content ] ) => {
+				if ( relPath !== 'theme.json' ) {
+					return `\n<file path="${ relPath }">\n${ content }</file>`;
+				}
+				const shown = shownThemeJson( content );
+				fontFilesLeftOut = shown.shortened;
+				return `\n<file path="${ relPath }">\n${ shown.content }</file>`;
+			} );
 			summaryLines.push(
 				'',
-				'The files it wrote, in full: Edit or overwrite them without reading them first.',
-				...themeFiles.map(
-					( [ relPath, content ] ) => `\n<file path="${ relPath }">\n${ content }</file>`
-				)
+				fontFilesLeftOut
+					? 'The files it wrote: Edit or overwrite them without reading them first, except theme.json, shown without its long fontFace lists. Change it with Edit, since overwriting it would lose the fonts.'
+					: 'The files it wrote, in full: Edit or overwrite them without reading them first.',
+				...shownFiles
 			);
 
 			return textResult( summaryLines.join( '\n' ) );

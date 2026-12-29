@@ -12,6 +12,7 @@ import {
 } from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
 import { CheckIcon, DuplicateIcon } from '@studio/ds/icons';
+import { getConnectMethod, type PendingConnect, type ProviderId } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -19,7 +20,6 @@ import { errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useCopyText } from '@/data/host/use-copy-text';
 import styles from './style.module.css';
-import type { PendingConnect, ProviderId } from '@studio/providers';
 
 function SignInCode( { code }: { code: string } ) {
 	const codeId = useId();
@@ -78,7 +78,9 @@ export function ProviderConnectDialog( {
 	const attempted = useRef< PendingConnect | null >( null );
 	const code = pending?.code;
 	const url = pending?.url;
-	const loadingCode = ! explicitCancel && isPending && ! url && ! error;
+	const loading = isPending && ! url && ! error;
+	const loadingCode = loading && ! explicitCancel && getConnectMethod( provider ).kind === 'device';
+	const showContinue = url || ( loading && ! explicitCancel );
 	const waiting = !! pending && pending === opened;
 	const openSignIn = useCallback(
 		( attempt: PendingConnect ) => {
@@ -145,27 +147,25 @@ export function ProviderConnectDialog( {
 						</Button>
 						<VisuallyHidden role="status">{ __( 'Getting your sign-in code…' ) }</VisuallyHidden>
 					</>
-				) : isPending && ! url ? (
-					<div role="status">
-						{ explicitCancel ? __( 'Preparing sign-in…' ) : __( 'Getting your sign-in code…' ) }
-					</div>
+				) : loading ? (
+					<div role="status">{ __( 'Preparing sign-in…' ) }</div>
 				) : null }
 				{ url && ! error && waiting && (
 					<VisuallyHidden role="status">{ __( 'Waiting for approval…' ) }</VisuallyHidden>
 				) }
-				{ url || error || explicitCancel || loadingCode ? (
+				{ showContinue || error || explicitCancel ? (
 					<DialogFooter>
 						{ explicitCancel && (
 							<Button variant="outline" onClick={ onClose }>
 								{ __( 'Cancel' ) }
 							</Button>
 						) }
-						{ ( url || loadingCode ) && ! error ? (
+						{ showContinue && ! error ? (
 							<Button
 								variant="neutral"
 								size={ explicitCancel ? undefined : 'xl' }
 								className={ explicitCancel ? undefined : styles.continueButton }
-								disabled={ offline || loadingCode }
+								disabled={ offline || loading }
 								onClick={ () => pending && openSignIn( pending ) }
 							>
 								{ explicitCancel

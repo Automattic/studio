@@ -1,3 +1,4 @@
+import { z } from 'zod';
 // The provider isn't connected, or its config no longer works; the message is for the user.
 export class NotConnectedError extends Error {
 	constructor( message: string ) {
@@ -35,4 +36,9 @@ export class RemoteSiteError extends Error {
 		this.name = 'RemoteSiteError';
 		this.cause = options?.cause;
 	}
+}
+
+// The error code the site refused with, if it said why.
+export function siteAbilityError( output: unknown ): string | undefined {
+	return z.object( { error: z.string() } ).safeParse( output ).data?.error;
 }

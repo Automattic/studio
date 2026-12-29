@@ -29,11 +29,21 @@ export interface AgentClient {
 	label: string;
 }
 
+// A person or one of the site's agents, as Agents API names who a message mentions.
+export interface Mention {
+	type: 'user' | 'agent';
+	id: string;
+}
+
 export interface SiteAgentOptions {
 	agentId: string;
 	sessionId: string;
 	model?: string;
 	client?: AgentClient;
+	// Who the message mentions.
+	mentions?: Mention[];
+	// What others said in the chat since the agent's last reply, which its site doesn't have.
+	missed?: string;
 }
 
 export interface ProviderConfigs {
@@ -110,7 +120,7 @@ export type ConnectMethod = {
 	| { kind: 'redirect' }
 	// Signing in on the provider's site, which redirects back to an address on
 	// this computer where Studio listens.
-	| { kind: 'loopback' }
+	| { kind: 'loopback'; callbackPath?: string }
 	// Approving a code on the provider's site while Studio waits.
 	| { kind: 'device' }
 );
@@ -317,6 +327,9 @@ export interface ProviderSitesInfo< Site extends RemoteSite = RemoteSite > {
 	// Whether the agent works on the account's site directly, which live mode lists. Without it,
 	// live mode leaves the provider out.
 	live?( site: Site ): boolean;
+	// Whether the account can chat with the site's own agents but not change the site, so Studio's
+	// agent can't work there.
+	agentsOnly?( site: Site ): boolean;
 	// What the user does on the provider before the agent can work on one of the sites `live` lists,
 	// which its chats show in place of sending.
 	liveIssue?( site: Site ): { message: string; link: SiteLink } | undefined;
@@ -358,6 +371,8 @@ export interface Provider< Config = unknown, Site extends RemoteSite = RemoteSit
 		defaultModel: AiModelId;
 		// The default when the account has paid AI credits left.
 		paidDefaultModel?: AiModelId;
+		// The model that designs a site, whatever model the chat is on; the chat's without one.
+		designModel?: AiModelId;
 		// Whether the account generates images; without it, the provider doesn't.
 		generatesImages?( config: Config ): boolean;
 		// The provider runs more models than it lists: the account's owner picks which to offer
@@ -395,9 +410,19 @@ export interface AiConnection {
 	) => AssistantMessageEventStream;
 }
 
+// A picture an image request paints from.
+export interface ImageReference {
+	bytes: Uint8Array;
+	mediaType: string;
+}
+
 export interface GenerateImageRequest {
 	prompt: string;
 	aspectRatio?: string;
+	// Pixels, `<width>x<height>`; a provider paints the nearest canvas it renders.
+	size?: string;
+	quality?: 'low' | 'medium' | 'high';
+	references?: ImageReference[];
 }
 
 export interface GenerateImageResult {
@@ -460,6 +485,8 @@ export interface RemoteSite {
 	id: string | number;
 	name: string;
 	url: string;
+	// Whether the site can have channels independently of the user's access to a bot.
+	hasChannels?: boolean;
 	// The agents the site runs, which a chat can talk to in place of Studio's
 	// (`SitesServices.agent`).
 	agents?: SiteAgent[];
@@ -475,6 +502,152 @@ export interface SiteAgent {
 	// The models the agent offers to run on, when the site lets the user pick one.
 	models?: { id: string; name: string }[];
 	defaultModel?: string;
+}
+
+// A conversation a site's agent keeps on the site. The id is also the id of the Studio chat it
+// belongs to, if it started in one.
+export interface SiteConversationSummary {
+	id: string;
+	title?: string;
+	// When its latest message was written.
+	updatedAt?: string;
+	channelId?: string;
+}
+
+export type SiteChannelBotReplies = 'per-message' | 'none' | 'existing-only';
+
+export interface SiteChannelSettings {
+	name: string;
+	visibility: 'members' | 'site';
+	botReplies: SiteChannelBotReplies | null;
+	siteUrl?: string | null;
+}
+
+export interface SiteChannel {
+	id: string;
+	name: string;
+	visibility?: SiteChannelSettings[ 'visibility' ];
+	botReplies?: SiteChannelSettings[ 'botReplies' ];
+	effectiveBotReplies?: SiteChannelBotReplies | null;
+	siteUrl?: SiteChannelSettings[ 'siteUrl' ];
+	parentId?: string | null;
+	// Between two members, which can't change.
+	direct?: boolean;
+	mainConversationId: string | null;
+	mainActivityAt?: string | null;
+	threads: SiteConversationSummary[];
+}
+
+export interface SiteChannels {
+	channels: SiteChannel[];
+	addedThreads: SiteConversationSummary[];
+}
+
+export interface SiteThreadSummary extends SiteConversationSummary {
+	messageCount?: number;
+	originMessageId?: string;
+	lastMessage?: {
+		role: 'user' | 'assistant';
+		author?: string;
+		authorId?: string;
+		agent?: string;
+		preview: string;
+		createdAt?: string;
+	} | null;
+	participants?: { type: 'person' | 'bot'; id: string; name?: string }[];
+}
+
+export interface SiteChannelThread extends SiteThreadSummary {
+	joined: boolean;
+}
+
+export interface SiteChannelThreadsPage {
+	threads: SiteChannelThread[];
+	nextOffset: number | null;
+}
+
+export interface SiteMention {
+	conversationId: string;
+	conversationTitle: string;
+	channel: { id: string; name: string } | null;
+	messageId: string;
+	author: { id?: string; displayName?: string; isBot?: boolean; agentSlug?: string };
+	preview: string;
+	createdAt: string;
+}
+
+export type SiteChannelAction =
+	| 'listMentions'
+	| 'listChannels'
+	| 'openChannel'
+	| 'createChannel'
+	| 'updateChannel'
+	| 'canDeleteChannel'
+	| 'deleteChannel'
+	| 'newChannelThread'
+	| 'startChannelThread'
+	| 'postChannelMessage'
+	| 'readChannelConversation'
+	| 'listChannelThreads'
+	| 'setThreadJoined';
+
+export interface SiteConversation {
+	id: string;
+	title?: string;
+	updatedAt?: string;
+	channelId?: string;
+	isMain?: boolean;
+	// Older sites omit the reader's identity; null means there is no identified reader.
+	viewer?: string | null;
+	// The ids of the agents working on an answer now, and of those whose turn comes after.
+	// Older sites omit both.
+	activeAgents?: string[];
+	nextAgents?: string[];
+	// How many messages came before these, when the site has more.
+	earlier?: number;
+	origin?: {
+		conversationId: string;
+		message: SiteTranscriptMessage;
+		replyCount: number;
+	};
+	messages: SiteTranscriptMessage[];
+}
+
+interface SiteTranscriptMessage {
+	id: string;
+	role: 'user' | 'assistant';
+	text: string;
+	// The name and WordPress user ID of the person who wrote it.
+	author?: string;
+	authorId?: string;
+	// The id of the agent that wrote it.
+	agent?: string;
+	thread?: SiteThreadSummary & { messageCount: number };
+}
+
+export interface SiteConversationMessage {
+	text: string;
+	mentions: Mention[];
+}
+
+// A bot on its way to a live site.
+export interface MovingBot {
+	id: string;
+	// Whether an earlier move that was interrupted may have put it on the site already.
+	arriving: boolean;
+	setArriving( arriving: boolean ): Promise< void >;
+	// Everything it is and knows by now, as Data Machine exports it. It keeps learning until it's moved.
+	// Its automations are in the bundle, paused, and the lists have the chats they write in here: of
+	// those to turn on there, and of those to leave paused.
+	export(): Promise< {
+		bundle: { files?: Record< string, string > } & Record< string, unknown >;
+		running: string[];
+		paused: string[];
+	} >;
+	// Pauses its automations here, before any runs on the site. Fails when they changed since the export.
+	holdAutomations(): Promise< void >;
+	// Turns those on again, once none of them can run on the site.
+	releaseAutomations(): Promise< void >;
 }
 
 // A temporary site a provider built from a local site.
@@ -608,7 +781,8 @@ interface LiveSiteGrep {
 
 // The files of a live site, as the agent's file tools reach them. Paths are absolute, on the server.
 export interface LiveSiteFiles {
-	// Throws when the file isn't there or can't be read, or with `write`, changed.
+	// Throws when the file isn't there, with the code `ENOENT`, or can't be read, or with `write`,
+	// changed.
 	read( file: string, write?: boolean ): Promise< Uint8Array >;
 	// Makes the file's folder when it's missing.
 	write( file: string, content: string | Uint8Array ): Promise< void >;
@@ -673,6 +847,34 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		id: Site[ 'id' ],
 		options: SiteAgentOptions & { agentId: SiteAgent[ 'id' ] }
 	): AiConnection;
+	// The conversations one of the site's agents keeps on the site, for the user to read.
+	conversations?: {
+		// The agents that can take part, under the ids the conversations use.
+		agents?( config: Config | undefined, id: Site[ 'id' ] ): Promise< SiteAgent[] >;
+		list(
+			config: Config | undefined,
+			id: Site[ 'id' ],
+			agentId: SiteAgent[ 'id' ]
+		): Promise< SiteConversationSummary[] >;
+		get(
+			config: Config | undefined,
+			id: Site[ 'id' ],
+			agentId: SiteAgent[ 'id' ],
+			conversationId: string
+		): Promise< SiteConversation >;
+	};
+	// Adds a bot to the site, where it runs from then on, and resolves once it has said hello there.
+	// `send` puts a message in one of the site's conversations and waits for the replies.
+	addBot?(
+		config: Config | undefined,
+		id: Site[ 'id' ],
+		bot: MovingBot,
+		send: (
+			agentId: SiteAgent[ 'id' ],
+			conversationId: string,
+			message: SiteConversationMessage
+		) => Promise< void >
+	): Promise< void >;
 	// The sites the account can sync with. A deleted site stays in the list
 	// while it is connected (`connectedIds`).
 	list(
@@ -683,11 +885,12 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 	// descriptor's `connect` form, once the provider reached it.
 	resolve?( config: Config | undefined, from: ResolveFrom ): Promise< Site >;
 	// What the provider's connect form (`@studio/providers/ui`) asks of the computer, by name, such
-	// as the hosts of the user's SSH config.
+	// as the hosts of the user's SSH config. An action about a site the user keeps gets that site.
 	action?(
 		config: Config | undefined,
 		name: string,
-		input: Record< string, string >
+		input: Record< string, string >,
+		site?: Site
 	): Promise< unknown >;
 	// A new site to push to, for a provider that can create one.
 	create?( config: Config | undefined, site: NewSite ): Promise< Site >;
@@ -703,7 +906,11 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		// The connected site as Studio stored it; a preview update knows only its id.
 		site: Pick< Site, 'id' | 'name' > & Partial< Site >,
 		content: PushContent,
-		options: PushSyncOptions & { preview?: PreviewOptions },
+		options: PushSyncOptions & {
+			preview?: PreviewOptions;
+			// The stored config, renewed if needed, for a push that outlasts its credential.
+			renewConfig?: () => Promise< Config | undefined >;
+		},
 		onStatus: ( status: PushStatus ) => void,
 		signal?: AbortSignal
 	): Promise< void | { launchError: string } >;
@@ -857,3 +1064,107 @@ export interface ProviderServices< Config = unknown, Site extends RemoteSite = R
 	sites?: SitesServices< Config, Site >;
 	account?: AccountServices< Config >;
 }
+
+// An invite to a channel on a site and the bots named with it, as the site's Agents API returns it.
+export interface SiteInvite {
+	id: number;
+	channel_id: number;
+	agents: string[];
+	role: string;
+	// The only address that can accept. Empty for a link anyone can use.
+	email: string;
+	expires_gmt: string;
+}
+
+export interface SiteInviteChannel {
+	id: number;
+	name: string;
+}
+
+// In place of agent ids, every agent people can chat with on the site, now or later.
+export const ALL_SITE_AGENTS = '*';
+
+// The channels the user can invite people to, the bots to name, and the invites still open.
+export interface SiteInvites {
+	agents: Pick< SiteAgent, 'id' | 'name' >[];
+	// Whether the user can give access to all bots, including ones added later.
+	canInviteToAll: boolean;
+	channels: SiteInviteChannel[];
+	invites: SiteInvite[];
+}
+
+export interface CreatedSiteInvite {
+	invite: SiteInvite;
+	url: string;
+	email_sent: boolean;
+}
+
+export type SiteInviteAction = 'invites' | 'createChannel' | 'createInvite' | 'cancelInvite';
+
+// Response settings are open-ended: a newer site can send fields or values we don't know yet.
+export type SiteBotPolicy = Record< string, unknown >;
+
+export interface SitePerson {
+	type: 'person';
+	id: string;
+	name: string;
+	avatar?: string;
+}
+
+export type SiteMember = {
+	// False when added right there, true when they come from the channel or are there by default.
+	// Older sites don't say.
+	inherited?: boolean;
+} & (
+	| SitePerson
+	| {
+			type: 'bot';
+			id: string;
+			name: string;
+			avatar?: string;
+			/** Whether the reader can chat with this bot. Older sites omit this. */
+			canChat?: boolean;
+			// What applies in the conversation, and the part of it set there. The rest is inherited.
+			policy: SiteBotPolicy;
+			overrides: SiteBotPolicy;
+	  }
+);
+
+export interface SiteMembers {
+	members: SiteMember[];
+	// Whether the user can add and remove members, and change when the bots answer.
+	canUpdate: boolean;
+}
+
+export interface SiteBotAccess {
+	people: { id: string; allBots: boolean }[];
+}
+
+export type SiteMemberAction =
+	| 'members'
+	| 'organizationMembers'
+	| 'updateMember'
+	| 'addMember'
+	| 'removeMember'
+	| 'listAgentUsers'
+	| 'grantAgentAccess'
+	| 'revokeAgentAccess';
+
+export interface SiteApprovalChange {
+	// What the text is or where it goes, when it doesn't replace any.
+	label?: string;
+	// Empty when the text is added.
+	before?: string;
+	after: string;
+}
+
+// Something a bot asks to do, waiting for a decision.
+export interface SiteApproval {
+	id: string;
+	summary: string;
+	changes: SiteApprovalChange[];
+	canApprove: boolean;
+	canDecline: boolean;
+}
+
+export type SiteApprovalAction = 'approvals' | 'resolveApproval';

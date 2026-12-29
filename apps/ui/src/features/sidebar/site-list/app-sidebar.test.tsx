@@ -124,7 +124,8 @@ describe( 'Sidebar in the Studio workspace', () => {
 				name: 'Saved chat',
 			} )
 		).toBeVisible();
-		expect( history.location.pathname ).toBe( '/sessions/slow-chat' );
+		expect( history.location.pathname ).toBe( '/sites/one/new' );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/slow-chat' ) );
 		await waitFor( () => expect( connector.getSession ).toHaveBeenCalledWith( 'slow-chat' ) );
 		fireEvent.click(
 			within( screen.getByRole( 'main' ) ).getByRole( 'button', { name: 'Site menu' } )
@@ -156,8 +157,8 @@ describe( 'Sidebar in the Studio workspace', () => {
 		unsubscribe();
 	} );
 
-	it( 'navigates immediately on successive site clicks and keeps the last site expanded', async () => {
-		const { history, ready } = setup( {
+	it( 'opens only the last of several sites clicked before the first one opens', async () => {
+		const { connector, history, ready } = setup( {
 			path: '/sites/one/new',
 			sites: [
 				site(),
@@ -183,9 +184,7 @@ describe( 'Sidebar in the Studio workspace', () => {
 		await ready();
 		await screen.findByRole( 'button', { name: 'Third chat' } );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Second site' } ) );
-		expect( history.location.pathname ).toBe( '/sessions/second-chat' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Third site' } ) );
-		expect( history.location.pathname ).toBe( '/sessions/third-chat' );
 		expect( screen.getByRole( 'button', { name: 'Second site' } ) ).toHaveAttribute(
 			'aria-expanded',
 			'false'
@@ -200,6 +199,8 @@ describe( 'Sidebar in the Studio workspace', () => {
 				'page'
 			)
 		);
+		expect( history.location.pathname ).toBe( '/sessions/third-chat' );
+		expect( connector.getSession ).not.toHaveBeenCalledWith( 'second-chat' );
 	} );
 
 	it( 'collapses site groups through the palette while preserving the chat and draft', async () => {

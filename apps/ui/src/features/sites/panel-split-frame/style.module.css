@@ -164,21 +164,28 @@ main[data-sidebar-flyout-over-header] .contentColumn:has( [data-sidebar-flyout-h
 	transform: translateX( 4px );
 }
 
-.rootWithHeader .contentColumn {
+.rootWithHeader {
 	--workspace-header-height: var( --band-height );
-	inset-block-start: var( --band-height );
+}
+
+@media ( width < 440px ) {
+	.rootWithHeader:has(
+			> [data-conversation]:not( [data-panel-open] ) [data-conversation-actions]:not( :empty )
+		) {
+		--workspace-header-height: calc( 2 * var( --band-height ) );
+	}
+}
+
+.rootWithHeader .contentColumn {
+	inset-block-start: var( --workspace-header-height );
 }
 
 .rootWithHeader .contentColumn:has( [data-chat-frame] ) {
 	inset-block-start: 0;
 }
 
-.rootWithHeader .panelSlot {
-	--workspace-header-height: var( --band-height );
-}
-
 .rootWithHeader .panelResizeHandle {
-	inset-block-start: var( --band-height );
+	inset-block-start: var( --workspace-header-height );
 }
 
 .panelResizeHandle[inert] {

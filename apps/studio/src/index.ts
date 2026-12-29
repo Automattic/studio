@@ -22,6 +22,7 @@ import { ConfigTooNewError, getConfigPath, readConfig } from '@studio/common/lib
 import { refreshAgentPlugins } from '@studio/common/lib/connect-agent-app';
 import { prepareErrorEvent, setErrorReporter } from '@studio/common/lib/error-reporting';
 import { getOrCreateSentryUserId, readSentryUserId } from '@studio/common/lib/install';
+import { startAutomations } from 'src/modules/ai-agent/run-manager';
 import { getSentryReleaseInfo } from '@studio/common/lib/sentry-release';
 import { runStartupTasks } from '@studio/common/lib/startup-tasks';
 import { suppressPunycodeWarning } from '@studio/common/lib/suppress-punycode-warning';
@@ -59,12 +60,14 @@ import {
 import { handOffToRunningUpdateInstall } from 'src/lib/macos-update-install';
 import { setSentryWpcomUserIdMain } from 'src/lib/main-sentry-utils';
 import { maybePromptNightlySwitch, startNightlyPromptPoller } from 'src/lib/nightly-prompt';
-import { canAnnotateWebview } from 'src/lib/preview-browser';
+import { canAnnotateWebview, canAttachWebviewImage } from 'src/lib/preview-browser';
 import { forwardPreviewShortcut, isPreviewFindShortcut } from 'src/lib/preview-shortcuts';
 import { parseWebUrl } from 'src/lib/shell-open-external-wrapper';
 import { getSites, stopAllServers } from 'src/lib/sites';
+import { prepareSpareWordPress } from 'src/lib/spare-wordpress';
 import { refreshSpotlightIndex, setupSpotlight } from 'src/lib/spotlight';
 import { recordTracksEvent, TRACKS_EVENTS } from 'src/lib/tracks';
+import { getDefenderPromptAnswer } from 'src/lib/windows-helpers';
 import { setupLogging } from 'src/logging';
 import {
 	createMainWindow,
@@ -151,10 +154,14 @@ function handleSitePreviewPopups( contents: WebContents ) {
 				} );
 			if ( image )
 				group(
-					{
-						label: __( 'Attach image to chat' ),
-						click: () => sendPreviewAction( { action: 'attach-image', url: srcURL } ),
-					},
+					...( canAttachWebviewImage( contents )
+						? [
+								{
+									label: __( 'Attach image to chat' ),
+									click: () => sendPreviewAction( { action: 'attach-image', url: srcURL } ),
+								},
+						  ]
+						: [] ),
 					{ label: __( 'Save image as…' ), click: () => contents.downloadURL( srcURL ) },
 					{
 						label: __( 'Copy image' ),
@@ -702,11 +709,13 @@ async function appBoot() {
 		await initializeTour();
 
 		await createMainWindow();
+		startAutomations();
 
 		void setupSentryUserId().catch( Sentry.captureException );
 
 		void maybePromptNightlySwitch().catch( Sentry.captureException );
 		startNightlyPromptPoller();
+		prepareSpareWordPress();
 
 		// The app's first run is when no stat was ever bumped.
 		const isFirstLaunch = ! Object.keys( ( await readConfig() ).stats.lastBump ).length;
@@ -736,6 +745,7 @@ async function appBoot() {
 		// dedicated flag, or it will silently report true on every launch. See the analytics design doc.
 		void recordTracksEvent( TRACKS_EVENTS.APP_LAUNCH, {
 			is_first_launch: isFirstLaunch,
+			defender_prompt_answer: await getDefenderPromptAnswer(),
 		} ).catch( ( err ) => Sentry.captureException( err ) );
 
 		await autoInstallWindowsCliIfNeeded();

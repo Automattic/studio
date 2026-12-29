@@ -3,7 +3,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { readAuthToken } from '@studio/common/lib/auth-token';
-import { readProviderConfig } from '@studio/common/lib/provider-config';
+import { readFreshProviderConfig } from '@studio/common/lib/provider-config';
 import { getRemoteSites, recordRemoteSitePublish } from '@studio/common/lib/remote-sites';
 import { RemoteSiteError, type PushContent, type PushStatus } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
@@ -19,7 +19,7 @@ import { Logger } from 'cli/logger';
 import { runCommand } from '../push';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { Snapshot } from '@studio/common/types/snapshot';
-import type { SyncSite } from '@studio/common/types/sync';
+import type { SyncOption, SyncSite } from '@studio/common/types/sync';
 import type { Readable } from 'stream';
 
 vi.mock( '@studio/common/lib/auth-token', async ( importActual ) => ( {
@@ -39,7 +39,7 @@ vi.mock( '@studio/common/lib/config/store', () => {
 vi.mock( '@studio/common/lib/remote-sites' );
 vi.mock( '@studio/common/lib/provider-config', async ( importActual ) => ( {
 	...( await importActual< typeof import('@studio/common/lib/provider-config') >() ),
-	readProviderConfig: vi.fn(),
+	readFreshProviderConfig: vi.fn(),
 } ) );
 vi.mock( 'cli/lib/static-content' );
 vi.mock( '@studio/common/lib/deploy-ignore' );
@@ -243,6 +243,7 @@ describe( 'CLI: studio push', () => {
 	] as const )( 'says users aren’t published: $options', async ( { options, warns } ) => {
 		const logger = new Logger();
 		const notice = vi.spyOn( logger, 'reportWarning' );
+		vi.spyOn( fs, 'readdirSync' ).mockReturnValue( [] );
 
 		await runCommand( site.path, [ ...options ], String( remoteSite.id ), logger );
 
@@ -323,6 +324,31 @@ describe( 'CLI: studio push', () => {
 		fs.rmSync( sitePath, { recursive: true, force: true } );
 	} );
 
+	it.each( [
+		{ options: [ 'themes' ], paths: [ 'themes' ] },
+		{ options: [ 'plugins' ], paths: [ 'plugins' ] },
+		{ options: [ 'sqls', 'uploads' ], paths: [ 'uploads' ] },
+		{ options: [ 'contents' ], paths: [ 'index.php', 'mu-plugins' ] },
+		{ options: [ 'all' ], paths: undefined },
+	] as { options: SyncOption[]; paths?: string[] }[] )(
+		'archives only the wp-content folders that $options picks',
+		async ( { options, paths } ) => {
+			const sitePath = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-push-test' ) );
+			const wpContent = path.join( sitePath, 'wp-content' );
+			for ( const folder of [ 'mu-plugins', 'plugins', 'themes', 'uploads' ] ) {
+				fs.mkdirSync( path.join( wpContent, folder ), { recursive: true } );
+			}
+			fs.writeFileSync( path.join( wpContent, 'index.php' ), '<?php' );
+			vi.mocked( getSiteByFolder ).mockResolvedValue( { ...site, path: sitePath } );
+
+			await runCommand( sitePath, options, String( remoteSite.id ) );
+
+			const exported = vi.mocked( getExporter ).mock.calls[ 0 ][ 0 ].specificSelectionPaths;
+			expect( exported?.sort() ).toEqual( paths );
+			fs.rmSync( sitePath, { recursive: true, force: true } );
+		}
+	);
+
 	it( 'explains a database the live site failed to import', async () => {
 		pushes(
 			[ { phase: 'applyingChanges' } ],
@@ -361,7 +387,8 @@ describe( 'CLI: studio push to a provider that publishes a static copy', () => {
 		vi.mocked( getSiteVersion ).mockResolvedValue( 'before-upload' );
 		vi.mocked( onCancel ).mockReturnValue( () => true );
 		vi.mocked( getSiteByFolder ).mockResolvedValue( { ...site, name: 'My Site' } );
-		vi.mocked( readProviderConfig ).mockResolvedValue( { apiKey: 'sfa_key' } as never );
+		vi.mocked( readFreshProviderConfig ).mockResolvedValue( { apiKey: 'sfa_key' } );
+		vi.mocked( spacefastSites.list ).mockResolvedValue( [] );
 		vi.mocked( exportStaticContent ).mockImplementation(
 			async ( _path, _url, _output, beforeExport, onStep ) => {
 				expect( getSiteVersion ).not.toHaveBeenCalled();
@@ -422,6 +449,24 @@ describe( 'CLI: studio push to a provider that publishes a static copy', () => {
 			provider: 'spacefast',
 			remoteSiteId: 'spc_2',
 		} );
+	} );
+
+	it( 'publishes for the current address of a connected site renamed since the last push', async () => {
+		const renamed = { ...space, url: 'https://renamed.space.fast', slug: 'renamed' };
+		vi.mocked( spacefastSites.list ).mockResolvedValue( [ renamed ] );
+		vi.mocked( getRemoteSites ).mockResolvedValue( [
+			{ ...space, localSiteId: site.id, lastPushTimestamp: null, lastPullTimestamp: null },
+		] );
+
+		await runCommand( site.path, undefined, 'spacefast' );
+
+		expect( vi.mocked( exportStaticContent ).mock.calls[ 0 ][ 1 ] ).toBe( renamed.url );
+		expect( recordRemoteSitePublish ).toHaveBeenCalledWith(
+			'spacefast',
+			site.id,
+			expect.objectContaining( { url: renamed.url } ),
+			'before-upload'
+		);
 	} );
 
 	it( 'asks which site when several are connected and there is no terminal to pick one in', async () => {

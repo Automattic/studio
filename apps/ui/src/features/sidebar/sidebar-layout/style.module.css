@@ -58,13 +58,13 @@
 }
 
 /* Keep the toggle clear of the name and make room for back/forward when available. */
-.root:has( > .brand ):not( :has( [data-sidebar-header-slot] > [role='group'] ) ) > .main {
+.brand ~ .main:not( :has( [data-sidebar-header-slot] > [role='group'] ) ) {
 	--sidebar-toggle-start: calc(
 		var( --sidebar-width ) - var( --band-inset ) - var( --control-size )
 	);
 }
 
-.root:has( [data-sidebar-header-slot] > [role='group'] ) > .brand {
+.brand:has( ~ .main [data-sidebar-header-slot] > [role='group'] ) {
 	display: none;
 }
 
@@ -93,7 +93,6 @@
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
-	-webkit-app-region: drag;
 	transition: width var( --sidebar-duration ) var( --motion-ease-layout );
 }
 
@@ -119,6 +118,11 @@
 	transition:
 		width var( --sidebar-duration ) var( --motion-ease-layout ),
 		opacity var( --sidebar-duration ) var( --motion-ease-layout );
+}
+
+/* Electron still hit-tests the full-width contents of a clipped sidebar. */
+.sidebarFrame:not( [aria-hidden='true'] ) {
+	-webkit-app-region: drag;
 }
 
 .root[data-sidebar-settling] {
@@ -211,7 +215,7 @@
 	opacity: 0;
 }
 
-.root:has( > .sidebarResizing ) > .main::after,
+.sidebarResizing + .main::after,
 .main:has( > .resizeHandle:hover:not( :focus-visible ) )::after {
 	opacity: 1;
 }
@@ -221,7 +225,7 @@
 		transition: opacity var( --motion-duration-surface ) ease-out;
 	}
 
-	.root:not( :has( > .sidebarResizing ) ) > .main:has( > .resizeHandle:hover )::after {
+	:not( .sidebarResizing ) + .main:has( > .resizeHandle:hover )::after {
 		transition-delay: var( --motion-duration-feedback );
 	}
 }

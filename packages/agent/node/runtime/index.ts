@@ -2,6 +2,7 @@ import '@studio/agent/node/platform';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { type AgentMessage, type AgentTool } from '@earendil-works/pi-agent-core';
 import {
 	isContextOverflow,
@@ -46,15 +47,19 @@ import {
 	type PendingWork,
 } from '@studio/agent/core/pending-work';
 import { createResultNotes } from '@studio/agent/node/result-notes';
-import { createLiveFileTools } from '@studio/agent/node/runtime/live-file-tools';
+import { withBlockMarkupReview } from '@studio/agent/core/block-markup-review';
+import { createLiveFileTools, serverPath } from '@studio/agent/node/runtime/live-file-tools';
 import { findActiveSiteDesign, readSiteFacts } from '@studio/agent/node/site-facts';
 import {
 	buildSystemPrompt,
 	buildTurnContext,
+	type SiteBot,
 	type ToolPromptContribution,
 } from '@studio/agent/core/system-prompt';
+import { applyToolPolicy } from '@studio/agent/core/tool-policy';
 import { assertToolCallAllowed } from '@studio/agent/node/tool-safety';
 import { resolveConversationTools } from '@studio/agent/node/tools';
+import { createSiteBotTools } from '@studio/agent/node/tools/site-bot-tools';
 import {
 	findLastAssistant,
 	getAgentEndTurnResult,
@@ -191,6 +196,8 @@ export interface StudioAgentTurnConfig {
 	// How much the model thinks; without it, Studio's default.
 	thinking?: ThinkingLevel;
 	activeSite?: SiteInfo | null;
+	// The bot that answers in Multiplayer mode.
+	bot?: SiteBot;
 	// Where the user talks to Studio Code from (`@studio/agent/core/clients`).
 	client?: AgentClient;
 	onAskUser?: AskUserHandler;
@@ -349,7 +356,11 @@ async function runAgentSessionTurn(
 		controller.signal.throwIfAborted();
 		const context = { host: config.host, liveSite: live };
 		photo = await prepareLiveGalleryEdit( context, config.images, config.liveGalleryEdit );
-		const media = await chatMediaContext( context, config.activeSite, config.images );
+		// A local site's own agent gets the images themselves: importing them is Studio's agent's work.
+		const importsMedia = !! remoteSite || ! config.ai.stream;
+		const media = importsMedia
+			? await chatMediaContext( context, config.activeSite, config.images )
+			: '';
 		// Pi awaits agent listeners before persisting a message and calling the model.
 		// A queued correction may never reach message_start.
 		let initial = true;
@@ -360,7 +371,7 @@ async function runAgentSessionTurn(
 				return;
 			}
 			const images = steering.shift();
-			if ( ! images?.length ) return;
+			if ( ! importsMedia || ! images?.length ) return;
 			const context = await chatMediaContext(
 				{ host: config.host, liveSite: live },
 				config.activeSite,
@@ -456,20 +467,32 @@ async function createStudioAgentSession(
 ): Promise< AgentSession > {
 	const { model } = config.ai;
 	const visionEnabled = model.input.includes( 'image' );
-	const [ userInstructions, imageGenerationEnabled, designPath, userSkills, autoMode, siteFacts ] =
-		await Promise.all( [
-			readGlobalInstructions(),
-			config.host.imageGenerator?.().then( Boolean ) ?? false,
-			findActiveSiteDesign( config.activeSite ),
-			// A WordPress.com site has no folder of its own skills, only the global ones.
-			readSkillsForAgent(
-				config.activeSite && ! config.activeSite.remoteSite ? config.activeSite.path : undefined
-			),
-			readAgentAutoMode( config.session.getSessionId() ),
-			config.activeSite && ! config.activeSite.remoteSite
-				? readSiteFacts( config.activeSite.path )
-				: [],
-		] );
+	const localSite = config.activeSite?.remoteSite ? undefined : config.activeSite;
+	const [
+		userInstructions,
+		imageGenerationEnabled,
+		designPath,
+		userSkills,
+		autoMode,
+		siteFacts,
+		siteUrl,
+	] = await Promise.all( [
+		readGlobalInstructions(),
+		config.host.imageGenerator?.().then( Boolean ) ?? false,
+		findActiveSiteDesign( config.activeSite ),
+		// A WordPress.com site has no folder of its own skills, only the global ones.
+		config.bot?.skills && ! config.bot.skills.shared.length
+			? []
+			: readSkillsForAgent( localSite?.path ),
+		readAgentAutoMode( config.session.getSessionId() ),
+		localSite ? readSiteFacts( localSite.path ) : [],
+		localSite
+			? config.host.sites
+					.findByFolder( localSite.path )
+					.then( ( site ) => site?.url )
+					.catch( () => undefined )
+			: undefined,
+	] );
 
 	const tools = buildAgentTools(
 		config,
@@ -483,9 +506,14 @@ async function createStudioAgentSession(
 		userInstructions,
 		tools: tools.map( toolPromptContribution ),
 		client: config.client,
+		bot: config.bot,
 	} );
 	const turnContext = buildTurnContext( {
-		activeSite: config.activeSite,
+		sharedSkills: config.bot?.skills && [
+			...config.bot.skills.shared,
+			...config.bot.skills.own.map( ( { name } ) => name ),
+		],
+		activeSite: localSite ? { ...localSite, url: siteUrl } : config.activeSite,
 		liveSite: live && { path: live.path, drafts: live.drafts },
 		designPath,
 		emailPath:
@@ -690,14 +718,20 @@ function filesRoot( { activeSite, host }: ResolvedStudioAgentTurnConfig ): strin
 	return activeSite && ! activeSite.remoteSite ? activeSite.path : host.sitesRoot;
 }
 
-// Where pi's file tools put a path: without a leading `@`, with `~` expanded.
+// Where pi's file tools put a path: with `~` expanded, where a `file://` URL points, or, on Windows,
+// on the drive a shell path such as `/c/Users` names.
 function resolveToolPath( root: string, file: string ): string {
-	const withoutAt = file.replace( /^@/, '' );
-	const expanded =
-		withoutAt === '~' || withoutAt.startsWith( '~/' )
-			? path.join( os.homedir(), withoutAt.slice( 1 ) )
-			: withoutAt;
-	return path.resolve( root, expanded );
+	if ( file.startsWith( 'file://' ) ) {
+		return fileURLToPath( file );
+	}
+	if ( process.platform === 'win32' ) {
+		file = file.replace(
+			/^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/([^\\]*))?$/i,
+			( _, drive: string, name = '' ) => `${ drive }:/${ name }`
+		);
+	}
+	const inHome = file === '~' || /^~[/\\]/.test( file );
+	return path.resolve( root, inHome ? path.join( os.homedir(), file.slice( 1 ) ) : file );
 }
 
 // Whether the site preview shows a page from before a change the turn made. A stale preview
@@ -784,6 +818,7 @@ function buildAgentTools(
 	const siteId = config.activeSite?.remoteSite ?? config.activeSite?.id;
 	const conversationTools = resolveConversationTools( host, {
 		chatScope: siteId ? { siteId, sessionId: config.session.getSessionId() } : undefined,
+		bot: config.bot,
 		imageGeneration: imageGenerationEnabled,
 		visionEnabled,
 		onAskUser: config.onAskUser,
@@ -795,5 +830,25 @@ function buildAgentTools(
 		userSkills,
 		liveSite: live,
 	} ) as unknown as AgentToolAny[];
-	return [ ...conversationTools, ...piTools ];
+	const siteTools = config.bot ? createSiteBotTools( config.bot ) : [];
+	const studioTools: AgentToolAny[] = [
+		...conversationTools,
+		...piTools.map( ( tool ) =>
+			tool.name === 'Write' || tool.name === 'Edit'
+				? withBlockMarkupReview( tool, { host, liveSite: live }, ( file ) => {
+						const resolved = resolveToolPath( root, file );
+						return live ? serverPath( resolved ) : resolved;
+				  } )
+				: tool
+		),
+	];
+	// A policy the site wrote means the site's tool when both have one of that name.
+	const tools = [
+		...studioTools.filter( ( { name } ) => ! siteTools.some( ( tool ) => tool.name === name ) ),
+		...siteTools,
+	];
+	return ( config.bot?.toolPolicies ?? [] ).reduce< AgentToolAny[] >(
+		( left, policy ) => applyToolPolicy( left, policy, !! config.bot?.skills ),
+		tools
+	);
 }

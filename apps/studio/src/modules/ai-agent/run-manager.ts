@@ -1,5 +1,8 @@
+import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { APP_CLIENT } from '@studio/agent/core/clients';
+import { runAutomationsWhenDue } from '@studio/agent/node/automations';
 import { createAgentRunManager } from '@studio/agent/node/run-manager';
+import { getExistingMainWindow } from 'src/main-window';
 import { getTracksOriginEnv } from 'src/modules/cli/lib/execute-command';
 import { getBundledNodeBinaryPath, getCliPath } from 'src/storage/paths';
 import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
@@ -30,7 +33,8 @@ const runManager = createAgentRunManager( {
 	// Resolved per run; without it the CLI child attributes desktop chat to `channel: studio-cli`.
 	getTracksOrigin: getTracksOriginEnv,
 	emit: ( output ) => {
-		const webContents = runWebContents.get( output.runId );
+		// Nobody started an automation's run, so it shows in the window there is.
+		const webContents = runWebContents.get( output.runId ) ?? getExistingMainWindow()?.webContents;
 		if ( webContents && ! webContents.isDestroyed() ) {
 			webContents.send( 'ai-agent-event', output.event );
 		}
@@ -52,9 +56,12 @@ export interface StartAgentRunOptions {
 	files?: StudioChatFileAttachment[];
 	visualAnnotations?: StudioVisualAnnotationSummary[];
 	webContents: WebContents;
+	threadEntryId?: string;
 }
 
-export function startAgentRun( options: StartAgentRunOptions ): { runId: string } {
+export async function startAgentRun(
+	options: StartAgentRunOptions
+): Promise< { runId: string; sessionId?: string } > {
 	const {
 		sessionId,
 		prompt,
@@ -71,7 +78,7 @@ export function startAgentRun( options: StartAgentRunOptions ): { runId: string 
 	// after a successful start — keyed by the unique runId — is in time, and a
 	// rejected start (e.g. a concurrent run on the same session) never touches
 	// another run's routing.
-	const result = runManager.startAgentRun( {
+	const input = {
 		sessionId,
 		prompt,
 		displayMessage,
@@ -80,12 +87,26 @@ export function startAgentRun( options: StartAgentRunOptions ): { runId: string 
 		visualAnnotations,
 		turnId,
 		reply,
-	} );
-	runWebContents.set( result.runId, webContents );
-	// Abort the run if the window that started it goes away.
-	webContents.once( 'destroyed', () => runManager.interruptAgentRun( result.runId ) );
+	};
+	const route = ( runId: string ) => {
+		runWebContents.set( runId, webContents );
+		webContents.once( 'destroyed', () => runManager.interruptAgentRun( runId ) );
+	};
+	if ( options.threadEntryId !== undefined ) {
+		return runManager.startThreadReply(
+			getSessionsDirectory(),
+			options.threadEntryId,
+			input,
+			route
+		);
+	}
+	const result = runManager.startAgentRun( input );
+	route( result.runId );
 	return result;
 }
+
+/** Runs the bots' automations when they're due, until the app quits. */
+export const startAutomations = () => runAutomationsWhenDue( runManager, runManager.startAgentRun );
 
 export function listActiveAgentRuns(): ActiveAgentRun[] {
 	return runManager.listActiveAgentRuns();

@@ -1,9 +1,13 @@
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { ModelRegistry, SessionManager } from '@earendil-works/pi-coding-agent';
 import { findAiModel } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAgent } from '@studio/agent/node/agent';
+import { validateBlocks } from '@studio/agent/core/block-validator';
 import { createFakeHost, fakeSite } from '../../tests/fake-host';
 import type { AgentSessionEvent, CreateAgentSessionOptions } from '@earendil-works/pi-coding-agent';
 import type { StudioAgentTurnConfig } from '@studio/agent/node/runtime';
@@ -38,14 +42,19 @@ vi.mock( '@earendil-works/pi-coding-agent', async ( importOriginal ) => {
 			mocks.readToolRoots.push( root );
 			return stub( 'Read' );
 		},
-		createWriteTool: () => stub( 'Write' ),
-		createEditTool: () => stub( 'Edit' ),
+		createWriteTool: actual.createWriteTool,
+		createEditTool: actual.createEditTool,
 		createBashTool: () => stub( 'Bash' ),
 		createGrepTool: () => stub( 'Grep' ),
 		createFindTool: () => stub( 'Glob' ),
 		createLsTool: () => stub( 'Ls' ),
 	};
 } );
+
+vi.mock( '@studio/agent/core/block-validator', async ( importOriginal ) => ( {
+	...( await importOriginal< object >() ),
+	validateBlocks: vi.fn(),
+} ) );
 
 const host = createFakeHost( mocks.studioRoot );
 const agent = createAgent( { host } );
@@ -538,6 +547,144 @@ describe( 'pi runtime', () => {
 		expect( mocks.customMessages ).toEqual( [] );
 	} );
 
+	it( 'gives a bot only the tools each of its policies allows', async () => {
+		const runSiteTool = vi.fn( async () => ( { title: 'Opening night' } ) );
+		await runRuntime( {
+			prompt: 'hello',
+			model: 'fast',
+			session: newSession(),
+			bot: {
+				name: 'Ledger',
+				files: [],
+				toolPolicies: [
+					{ mode: 'allow', tools: [ 'Read', 'Bash', 'get_event', 'edit_event' ] },
+					{ mode: 'deny', tools: [ 'Bash' ] },
+				],
+				siteTools: [ 'get_event', 'edit_event', 'delete_event' ].map( ( name ) => ( {
+					name,
+					label: name,
+					description: '',
+					parameters: { type: 'object' },
+					readonly: name === 'get_event',
+				} ) ),
+				runSiteTool,
+			},
+		} );
+		const { customTools, tools } = mocks.createdSessions[ 0 ].options;
+		const allowed = [ 'Read', 'edit_event', 'get_event' ];
+		expect( customTools?.map( ( tool ) => tool.name ).sort() ).toEqual( allowed );
+		expect( [ ...( tools ?? [] ) ].sort() ).toEqual( allowed );
+		// Changes are asked about one at a time.
+		expect(
+			customTools
+				?.filter( ( { executionMode } ) => executionMode === 'sequential' )
+				.map( ( { name } ) => name )
+		).toEqual( [ 'edit_event' ] );
+
+		// The site runs its own tools.
+		const getEvent = customTools?.find( ( tool ) => tool.name === 'get_event' ) as unknown as {
+			execute: ( id: string, params: unknown ) => Promise< { content: unknown } >;
+		};
+		expect( await getEvent.execute( '1', { id: 5 } ) ).toMatchObject( {
+			content: [ { type: 'text', text: '{"title":"Opening night"}' } ],
+		} );
+		expect( runSiteTool ).toHaveBeenCalledWith( 'get_event', { id: 5 }, undefined );
+	} );
+
+	it( 'loads only the bot’s picked and private skills, without changing WordPress Studio’s catalog', async () => {
+		const skill = {
+			name: 'annotate',
+			description: 'Private annotations',
+			instructions: 'Review the private ledger.',
+		};
+		const own = { ...skill, name: 'private-ledger' };
+		const sitePath = await mkdtemp( path.join( os.tmpdir(), 'studio-bot-skills-' ) );
+		for ( const name of [ 'picked-site-skill', 'unpicked-site-skill' ] ) {
+			const folder = path.join( sitePath, '.agents', 'skills', name );
+			await mkdir( folder, { recursive: true } );
+			await writeFile(
+				path.join( folder, 'SKILL.md' ),
+				`---\ndescription: A site workflow.\n---\nFollow the site workflow.`
+			);
+		}
+		const saveSkill = vi.fn();
+		const session = newSession();
+		vi.mocked( host.sites.findByFolder ).mockResolvedValueOnce( { ...fakeSite, path: sitePath } );
+		await runRuntime( {
+			prompt: 'hello',
+			model: 'fast',
+			session,
+			activeSite: { ...fakeSite, path: sitePath, running: true, url: undefined },
+			bot: {
+				name: 'Ledger',
+				files: [],
+				saveSkill,
+				skills: {
+					shared: [ 'annotate', 'domains', 'missing', 'picked-site-skill' ],
+					own: [ skill, own ],
+				},
+				toolPolicies: [ { mode: 'allow', tools: [ 'save_skill' ] } ],
+			},
+		} );
+		await rm( sitePath, { recursive: true, force: true } );
+		expect( mocks.customMessages ).toContainEqual( {
+			message: {
+				customType: 'studio.turn_context',
+				content: expect.stringContaining( `(running at ${ fakeSite.url })` ),
+				display: false,
+			},
+			options: { deliverAs: 'nextTurn' },
+		} );
+		const tool = getCreatedTool( 'Skill' );
+		expect( tool.description ).toContain( 'domains:' );
+		expect( tool.description ).toContain( 'picked-site-skill:' );
+		expect( tool.description ).not.toMatch( /missing:|build-site:|unpicked-site-skill:/ );
+		await expect( tool.execute( 'own', { name: own.name } ) ).resolves.toMatchObject( {
+			content: [ { text: own.instructions } ],
+		} );
+		await expect( tool.execute( 'skill', { name: 'annotate' } ) ).resolves.toMatchObject( {
+			content: [ { text: skill.instructions } ],
+		} );
+		await getCreatedTool( 'save_skill' ).execute( 'save', skill );
+		expect( saveSkill ).toHaveBeenCalledWith( skill );
+
+		await runRuntime( {
+			prompt: 'hello',
+			model: 'fast',
+			session,
+			bot: {
+				name: 'Other',
+				files: [],
+				skills: { shared: [], own: [] },
+				saveSkill,
+				toolPolicies: [ { mode: 'allow', tools: [ 'Skill' ] } ],
+			},
+		} );
+		const other = mocks.createdSessions[ 1 ].options;
+		expect( other.tools ).not.toContain( 'Skill' );
+		expect( other.tools ).not.toContain( 'save_skill' );
+		expect( other.resourceLoader?.getSystemPrompt() ).not.toMatch( /skill|private ledger/i );
+
+		await runRuntime( {
+			prompt: 'hello',
+			model: 'fast',
+			session,
+			bot: { name: 'Reviewer', files: [], skills: { shared: [ 'annotate', own.name ], own: [] } },
+		} );
+		const reviewer = mocks.createdSessions[ 2 ].options.customTools?.find(
+			( item ) => item.name === 'Skill'
+		);
+		expect( reviewer?.description ).toContain( 'annotate:' );
+		expect( reviewer?.description ).not.toMatch( /private-ledger|Private annotations/ );
+
+		await runRuntime( { prompt: 'hello', model: 'fast', session: newSession() } );
+		const studio = mocks.createdSessions[ 3 ].options.customTools?.find(
+			( item ) => item.name === 'Skill'
+		);
+		expect( studio?.description ).toMatch( /build-site:/ );
+		expect( studio?.description ).not.toContain( skill.description );
+	} );
+
 	it( 'offers generate_images only when the host has an image generator', async () => {
 		const toolNames = ( index: number ) =>
 			( ( mocks.createdSessions[ index ].options.customTools ?? [] ) as { name: string }[] ).map(
@@ -694,6 +841,221 @@ describe( 'pi runtime', () => {
 		expect( result.content[ 0 ].text ).toBe( 'Blog' );
 	} );
 
+	it( 'checks local theme patterns and preserves their PHP header when fixing markup', async () => {
+		const dir = await mkdtemp( path.join( os.tmpdir(), 'studio-pattern-' ) );
+		const file = path.join( dir, 'wp-content/themes/acme/patterns/intro.php' );
+		const header = '<?php\n/**\n * Title: Intro\n * Slug: acme/intro\n */\n?>\n';
+		const original = '<!-- wp:paragraph --><p class="extra">Welcome</p><!-- /wp:paragraph -->';
+		const fixed = original.replace( ' class="extra"', '' );
+		const valid = { totalBlocks: 1, validBlocks: 1, invalidBlocks: 0, results: [] };
+		vi.mocked( validateBlocks ).mockResolvedValueOnce( {
+			...valid,
+			validBlocks: 0,
+			invalidBlocks: 1,
+			proposedFix: { fixedContent: fixed, report: valid },
+		} );
+		const sites = vi.spyOn( host.sites, 'all' ).mockResolvedValue( [ { ...fakeSite, path: dir } ] );
+		const prompt = vi.spyOn( FakeSession.prototype, 'prompt' ).mockImplementationOnce( async () => {
+			const result = await getCreatedTool( 'Write' ).execute( '1', {
+				path: file,
+				content: header + original,
+			} );
+			expect( result.content.some( ( part ) => part.text.includes( `+${ fixed }` ) ) ).toBe( true );
+			expect( await readFile( file, 'utf8' ) ).toBe( header + fixed );
+			expect( validateBlocks ).toHaveBeenCalledExactlyOnceWith(
+				original,
+				fakeSite.url,
+				expect.objectContaining( { siteCertificate: true } )
+			);
+		} );
+		try {
+			expect(
+				await runRuntime( { prompt: 'Add a theme pattern', model: 'fast', session: newSession() } )
+			).toEqual( [] );
+		} finally {
+			prompt.mockRestore();
+			sites.mockRestore();
+			vi.mocked( validateBlocks ).mockReset();
+			await rm( dir, { recursive: true, force: true } );
+		}
+	} );
+
+	describe( 'foreground block review in live chat', () => {
+		const path = '/var/www/html';
+		const drafts = '/home/deploy/.studio-sync/drafts';
+		const part = `${ path }/wp-content/themes/acme/parts/header.html`;
+		const url = 'https://acme.test';
+		const original = '<!-- wp:paragraph {"align":"center"} --><p>Keep me</p><!-- /wp:paragraph -->';
+		const fixed = original.replace( '<p>', '<p class="has-text-align-center">' );
+		const valid = { totalBlocks: 1, validBlocks: 1, invalidBlocks: 0, results: [] };
+		const invalid = {
+			...valid,
+			validBlocks: 0,
+			invalidBlocks: 1,
+			results: [
+				{
+					blockName: 'core/paragraph',
+					isValid: false,
+					issues: [ 'Unexpected paragraph markup.' ],
+					originalContent: original,
+				},
+			],
+		};
+		const files = new Map< string, string >();
+		const wpCli = vi.fn< LiveSiteAccess[ 'wpCli' ] >();
+
+		async function inChat( run: () => Promise< void > ) {
+			const serverPath = ( file: string ) =>
+				file.replace( /\\/g, '/' ).replace( /^[A-Za-z]:(?=\/)/, '' );
+			host.openLiveSite = async () => ( {
+				path,
+				drafts,
+				url,
+				wpCli,
+				files: {
+					mkdir: async () => undefined,
+					read: async ( file ) => {
+						const content = files.get( serverPath( file ) );
+						if ( content === undefined )
+							throw Object.assign( new Error( 'Not found' ), { code: 'ENOENT' } );
+						return Buffer.from( content );
+					},
+					write: async ( file, content ) => {
+						files.set( serverPath( file ), Buffer.from( content ).toString( 'utf8' ) );
+					},
+					remove: async ( file ) => {
+						files.delete( serverPath( file ) );
+					},
+					check: async () => undefined,
+					type: async ( file ) => ( files.has( serverPath( file ) ) ? 'file' : undefined ),
+					list: async () => [],
+					glob: async () => [],
+					grep: async () => '',
+				},
+				close: async () => undefined,
+			} );
+			const prompt = vi.spyOn( FakeSession.prototype, 'prompt' ).mockImplementationOnce( run );
+			try {
+				const id = 'ssh:deploy@acme.test:/var/www/html';
+				expect(
+					await runRuntime( {
+						prompt: 'Edit this site',
+						model: 'fast',
+						session: newSession(),
+						activeSite: { id, remoteSite: id, path: '', name: 'Acme', running: false, url },
+					} )
+				).toEqual( [] );
+			} finally {
+				prompt.mockRestore();
+				delete host.openLiveSite;
+				vi.mocked( validateBlocks ).mockReset();
+				wpCli.mockReset();
+				files.clear();
+			}
+		}
+
+		const write = ( file = part ) =>
+			getCreatedTool( 'Write' ).execute( '1', { path: file, content: original } );
+		const text = ( result: Awaited< ReturnType< RuntimeTool[ 'execute' ] > > ) =>
+			result.content.map( ( item ) => item.text ).join( '\n' );
+
+		it( 'reports invalid markup on the Write result for a page draft', () =>
+			inChat( async () => {
+				vi.mocked( validateBlocks ).mockResolvedValue( invalid );
+				expect( text( await write( `${ drafts }/page.html` ) ) ).toContain(
+					'Unexpected paragraph markup.'
+				);
+				expect( validateBlocks ).toHaveBeenCalledWith(
+					original,
+					url,
+					expect.objectContaining( { siteCertificate: false, signIn: expect.any( Function ) } )
+				);
+			} ) );
+
+		it( 'applies a text-preserving fix and returns the CSS-review diff on Write', () =>
+			inChat( async () => {
+				vi.mocked( validateBlocks ).mockResolvedValue( {
+					...invalid,
+					proposedFix: { fixedContent: fixed, report: valid },
+				} );
+				const result = text( await write() );
+				expect( files.get( part ) ).toBe( fixed );
+				expect( result ).toContain( `+${ fixed }` );
+			} ) );
+
+		it( 'leaves text-dropping fixes unapplied and reports the text', () =>
+			inChat( async () => {
+				vi.mocked( validateBlocks ).mockResolvedValue( {
+					...invalid,
+					proposedFix: { fixedContent: fixed.replace( 'Keep me', '' ), report: valid },
+				} );
+				const result = text( await write() );
+				expect( files.get( part ) ).toBe( original );
+				expect( result ).toContain( 'drops visible text' );
+				expect( result ).toContain( 'Written: "Keep me"' );
+			} ) );
+
+		it( 'only checks the changed top-level block on Edit', () =>
+			inChat( async () => {
+				const untouched = '<!-- wp:heading --><h1>Existing invalid block</h1><!-- /wp:heading -->';
+				files.set( part, `${ untouched }\n\n${ original }` );
+				vi.mocked( validateBlocks ).mockResolvedValue( invalid );
+				const changed = original.replace( 'Keep me', 'Edited' );
+				const result = await getCreatedTool( 'Edit' ).execute( '1', {
+					path: part,
+					edits: [ { oldText: 'Keep me', newText: 'Edited' } ],
+				} );
+				expect( text( result ) ).toContain( 'Unexpected paragraph markup.' );
+				expect( validateBlocks ).toHaveBeenCalledExactlyOnceWith( changed, url, expect.anything() );
+				expect( files.get( part ) ).toBe( `${ untouched }\n\n${ changed }` );
+			} ) );
+
+		it( 'does not offer manual validation in chat', () =>
+			inChat( async () => {
+				expect(
+					mocks.createdSessions[ 0 ].options.customTools?.map( ( tool ) => tool.name )
+				).not.toContain( 'validate_blocks' );
+			} ) );
+
+		it.each( [ 'file', 'inline' ] )(
+			'checks changed post blocks before WP-CLI update (%s)',
+			( source ) =>
+				inChat( async () => {
+					const file = `${ drafts }/page.html`;
+					const untouched =
+						'<!-- wp:heading --><h1>Existing invalid block</h1><!-- /wp:heading -->';
+					const next = `${ untouched }\n${ original }`;
+					files.set( file, next );
+					vi.mocked( validateBlocks ).mockResolvedValue( {
+						...invalid,
+						proposedFix: { fixedContent: fixed, report: valid },
+					} );
+					wpCli.mockImplementation( async ( args ) => {
+						if ( args[ 1 ] === 'get' ) return { exitCode: 0, stdout: untouched, stderr: '' };
+						expect( validateBlocks ).toHaveBeenCalledExactlyOnceWith(
+							original,
+							url,
+							expect.anything()
+						);
+						expect( args[ 2 ] ).toBe( '42' );
+						expect(
+							source === 'file'
+								? files.get( args[ 3 ] )
+								: args[ 3 ].slice( '--post_content='.length )
+						).toBe( `${ untouched }\n${ fixed }` );
+						return { exitCode: 0, stdout: 'Updated post 42.', stderr: '' };
+					} );
+					const result = await getCreatedTool( 'wp_cli' ).execute( '1', {
+						nameOrPath: 'Acme',
+						command: `post update 42 ${ source === 'file' ? file : `--post_content='${ next }'` }`,
+					} );
+					expect( text( result ) ).toContain( `+${ fixed }` );
+					expect( files.get( file ) ).toBe( next );
+					expect( files.size ).toBe( 1 );
+				} )
+		);
+	} );
+
 	it( 'advertises image input per model rather than per family', async () => {
 		await runRuntime( {
 			prompt: 'hello',
@@ -764,7 +1126,21 @@ describe( 'pi runtime', () => {
 		).rejects.toThrow( /single-call safety limit/ );
 	} );
 
-	const edit = [ 'Edit', { path: '/tmp/studio/site/style.css', edits: [] } ] as const;
+	it.each( [
+		'@/../../studio-ai-pi-runtime-config/config.json',
+		pathToFileURL( `${ mocks.configRoot }/config.json` ).href,
+	] )( 'keeps Read out of Studio’s settings through %s', async ( file ) => {
+		await runRuntime( { prompt: 'hello', model: 'balanced', session: newSession() } );
+
+		await expect( getCreatedTool( 'Read' ).execute( 'call', { path: file } ) ).rejects.toThrow(
+			/settings folder/
+		);
+	} );
+
+	const edit = [
+		'Write',
+		{ path: path.join( os.tmpdir(), 'studio-preview-reload', 'style.css' ), content: 'a {}' },
+	] as const;
 	const wpCli = ( command: string ) => [ 'wp_cli', { nameOrPath: 'My Site', command } ] as const;
 
 	it.each( [

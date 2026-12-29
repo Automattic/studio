@@ -10,6 +10,7 @@ const STOPPED_MESSAGE = 'The PHP worker pool stopped';
 
 type Worker = {
 	busy: boolean;
+	started?: boolean;
 	port?: number;
 	child?: ChildProcess;
 	ready?: Promise< number >;
@@ -73,6 +74,7 @@ export class PhpWorkerPool {
 			} );
 			await once( child, 'spawn' );
 			await waitForListener( port, signal );
+			worker.started = true;
 			return port;
 		} catch ( error ) {
 			if ( ! this.controller.signal.aborted || worker.port !== undefined ) {
@@ -92,9 +94,11 @@ export class PhpWorkerPool {
 			return worker;
 		};
 		const candidates = primary ? this.workers.slice( 0, 1 ) : this.workers;
-		const idle =
-			candidates.find( ( worker ) => ! worker.busy && worker.ready ) ??
-			candidates.find( ( worker ) => ! worker.busy );
+		// A starting worker takes seconds on Windows; a busy warm one usually frees up sooner.
+		const idle = candidates.some( ( worker ) => worker.started )
+			? candidates.find( ( worker ) => ! worker.busy && worker.started )
+			: candidates.find( ( worker ) => ! worker.busy && worker.ready ) ??
+			  candidates.find( ( worker ) => ! worker.busy );
 		let assigned: Promise< Worker >;
 		if ( this.controller.signal.aborted ) {
 			assigned = Promise.reject( new Error( STOPPED_MESSAGE ) );
@@ -105,6 +109,7 @@ export class PhpWorkerPool {
 				waiter = { primary, assign: ( worker ) => resolve( claim( worker ) ), reject };
 				this.waiting.push( waiter );
 			} );
+			this.warmSpareWorker( candidates );
 		}
 		return {
 			ready: assigned.then( ( worker ) => this.startWorker( worker ) ),
@@ -122,6 +127,21 @@ export class PhpWorkerPool {
 				this.noteActivity();
 			},
 		};
+	}
+
+	private warmSpareWorker( candidates: Worker[] ): void {
+		const spare = candidates.find( ( worker ) => ! worker.busy && ! worker.ready );
+		if ( ! spare ) {
+			return;
+		}
+		this.startWorker( spare ).then(
+			() => {
+				if ( ! spare.busy ) {
+					this.free( spare );
+				}
+			},
+			() => {}
+		);
 	}
 
 	private free( worker: Worker ): void {
@@ -161,6 +181,7 @@ export class PhpWorkerPool {
 		worker.child = undefined;
 		worker.port = undefined;
 		worker.ready = undefined;
+		worker.started = false;
 		if ( child ) {
 			await stopPhpChild( child, STOP_TIMEOUT_MS, this.logError );
 		}

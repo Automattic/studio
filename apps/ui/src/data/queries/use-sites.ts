@@ -17,6 +17,7 @@ import {
 import { useConnector } from '@/data/core';
 import { PortConflictError } from '@/data/core/port-conflict';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
+import { updateSiteAgents } from '@/data/queries/use-site-agents';
 import { WP_VERSION_QUERY_KEY } from '@/data/queries/use-wordpress-versions';
 import { updateResponsivePreview } from '@/data/responsive-preview';
 import {
@@ -56,6 +57,7 @@ export const EXPORT_DATABASE_MUTATION_KEY = [ 'exportDatabase' ] as const;
 export async function fetchSites( connector: Connector, queryClient: QueryClient ) {
 	const sites = await connector.getSites();
 	for ( const site of sites ) {
+		if ( ! site.running ) updateSiteAgents( queryClient, site.id, false );
 		if ( ! site.running && ! isSiteRestarting( queryClient, site.id ) )
 			updateResponsivePreview( site.id, { enabled: false } );
 	}
@@ -506,6 +508,24 @@ function isSiteMutating(
 	);
 }
 
+/** Waits for a start or restart of the site that's under way in this window. */
+export async function waitForSiteStart( queryClient: QueryClient, siteId: string ) {
+	await new Promise< void >( ( resolve ) => {
+		const check = () => {
+			if (
+				isSiteMutating( queryClient, START_SITE_MUTATION_KEY, siteId ) ||
+				isSiteMutating( queryClient, RESTART_SITE_MUTATION_KEY, siteId )
+			) {
+				return;
+			}
+			unsubscribe();
+			resolve();
+		};
+		const unsubscribe = queryClient.getMutationCache().subscribe( check );
+		check();
+	} );
+}
+
 /**
  * Why an action on this site failed, worded from the operation on the cached
  * record. Only ever used to phrase an error that already happened, so a cache
@@ -576,6 +596,9 @@ export function useIsSiteBusy( site: SiteDetails | undefined ): boolean {
  * have, or a create or delete, which change which sites there are.
  */
 function applySiteEvent( queryClient: QueryClient, event: SiteEvent ): boolean {
+	if ( event.event === SITE_EVENTS.UPDATED ) {
+		updateSiteAgents( queryClient, event.siteId, event.running );
+	}
 	if (
 		event.event === SITE_EVENTS.UPDATED &&
 		! event.running &&

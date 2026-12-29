@@ -1,0 +1,7 @@
+---
+title: "Picture wall"
+description: "A slim panel on the left holds the name, the navigation, the headline, and the button, and the rest of the first screen is a wall of large photographs with only a hairline between them: two side by side, and one or more wide ones under them. Down the page the wall returns whenever there is something to look at, and the text keeps to its panel."
+compositions: "The composed sections use the full width between the walls."
+---
+Build: the hero is an `alignfull` grid, `grid-template-columns: clamp(260px, 25vw, 380px) minmax(0, 1fr)`, `gap: 0`, one viewport high, with no header above it: the panel is a flex column with `justify-content: space-between` that carries the site name and navigation at the top, the message in the middle, and one real detail at the foot. The wall is a group with the grid layout in its markup (`"layout":{"type":"grid","columnCount":6}`) and a 2–4px gap: two pictures over about 60% of the height in unequal widths, then one wide picture or a row of three. Pictures reach the top, right, and bottom edges. After the hero the panel is over; a slim header with the name and navigation takes its place as the visitor scrolls. Two later sections are a panel and a wall again, with the panel on the other side or the wall in one row. Inner pages open with the panel and one picture.
+Fallback: on mobile the panel becomes the header and a text block, and the wall follows with one wide picture and a pair.

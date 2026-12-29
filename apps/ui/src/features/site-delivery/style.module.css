@@ -321,6 +321,7 @@
 	overflow: hidden;
 }
 .publishFilesList {
+	flex-shrink: 1;
 	max-height: 420px;
 	min-height: 72px;
 	overflow-y: auto;

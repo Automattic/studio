@@ -28,6 +28,7 @@ import {
 	GlobeIcon,
 	PencilIcon,
 	TrashIcon,
+	UsersIcon,
 } from '@studio/ds/icons';
 import {
 	AI_PROVIDER_IDS,
@@ -56,6 +57,7 @@ import { AgentAvatar } from '@/lib/agent-avatar';
 import { SharedDocumentsGroup } from './shared-documents-group';
 import { AutomationsGroup } from './automations-group';
 import { BotAvatar } from './bot-avatar';
+import { BotAccessDialog } from './bot-access-dialog';
 import { useBotSkillsField } from './bot-skills-field';
 import { useBotToolsField } from './bot-tools-field';
 import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
@@ -719,14 +721,57 @@ function MoveBotDialog( {
 // The bots that live on a site, which its WordPress manages.
 function SiteBotRows( { site }: { site: SiteDetails } ) {
 	return useConversationAgents( site )?.map( ( bot ) => (
+		<SiteBotRow key={ bot.id } site={ site } bot={ bot } />
+	) );
+}
+
+function SiteBotRow( {
+	site,
+	bot,
+}: {
+	site: SiteDetails;
+	bot: { id: string; name: string; icon?: string };
+} ) {
+	const trigger = useRef< HTMLButtonElement >( null );
+	const [ open, setOpen ] = useState( false );
+	return (
 		<SettingsRow
-			key={ bot.id }
 			title={ bot.name }
 			showCopyLink={ false }
 			icon={ <BotAvatar name={ bot.name } icon={ bot.icon } /> }
 			description={ getRemoteSiteName( site ) }
-		/>
-	) );
+		>
+			<Menu.Root>
+				<Menu.Trigger
+					render={
+						<IconButton
+							ref={ trigger }
+							icon={ <EllipsisVerticalIcon /> }
+							label={ sprintf(
+								/* translators: %s: a bot's name. */
+								__( 'Actions for %s' ),
+								bot.name
+							) }
+						/>
+					}
+				/>
+				<Menu.Popup side="bottom" align="end">
+					<Menu.Item onClick={ () => setOpen( true ) }>
+						<UsersIcon />
+						{ __( 'Who can chat' ) }
+					</Menu.Item>
+				</Menu.Popup>
+			</Menu.Root>
+			{ open && (
+				<BotAccessDialog
+					site={ site }
+					bot={ bot }
+					returnFocus={ trigger }
+					onClose={ () => setOpen( false ) }
+				/>
+			) }
+		</SettingsRow>
+	);
 }
 
 /** The bots in the chats on this computer: Studio's own agent, and the ones the user added. */

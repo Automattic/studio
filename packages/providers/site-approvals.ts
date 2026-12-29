@@ -1,4 +1,4 @@
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { RemoteSiteError, siteAbilityError } from './errors';
 import type { RunAbility } from './site-members';
@@ -8,6 +8,12 @@ import type { SiteApproval, SiteApprovalAction, SiteApprovalChange } from './typ
 // who may, and makes the change itself.
 
 const changeSchema = z.object( { originalContent: z.string(), replacementContent: z.string() } );
+
+// Where a text that replaces nothing goes.
+const additionSchema = z.object( {
+	position: z.string(),
+	target_paragraph_text: z.string().optional(),
+} );
 
 const requestSchema = z.object( {
 	action_id: z.string(),
@@ -33,6 +39,20 @@ export function isSiteApprovalAction( name: string ): name is SiteApprovalAction
 	return ACTIONS.includes( name );
 }
 
+function additionLabel( input: unknown ): string {
+	const { position, target_paragraph_text: target } = additionSchema.safeParse( input ).data ?? {};
+	if ( position === 'beginning' ) {
+		return __( 'Add at the beginning' );
+	}
+	if ( position === 'end' ) {
+		return __( 'Add at the end' );
+	}
+	return position === 'after_paragraph' && target
+		? /* translators: %s is some of the text of a paragraph. */
+		  sprintf( __( 'Add after the paragraph with “%s”' ), target )
+		: __( 'Add' );
+}
+
 // The texts a change replaces, or everything the action runs with when it doesn't replace text.
 function readChanges( preview: unknown, input: unknown ): SiteApprovalChange[] {
 	const items = z.object( { items: z.array( changeSchema ).min( 1 ) } ).safeParse( preview );
@@ -40,6 +60,7 @@ function readChanges( preview: unknown, input: unknown ): SiteApprovalChange[] {
 	const replaced = items.success ? items.data.items : single.success ? [ single.data ] : [];
 	if ( replaced.length ) {
 		return replaced.map( ( { originalContent, replacementContent } ) => ( {
+			...( ! originalContent && { label: additionLabel( input ) } ),
 			before: originalContent,
 			after: replacementContent,
 		} ) );
@@ -51,6 +72,20 @@ function readChanges( preview: unknown, input: unknown ): SiteApprovalChange[] {
 		label,
 		after: text( value ),
 	} ) );
+}
+
+/** What a tool answers with when the site holds its change until someone approves it. */
+export function readHeldChange(
+	result: unknown
+): Pick< SiteApproval, 'id' | 'summary' | 'changes' > | undefined {
+	const held = z
+		.object( { type: z.literal( 'approval_required' ), payload: requestSchema } )
+		.safeParse( result );
+	if ( ! held.success ) {
+		return undefined;
+	}
+	const { action_id, summary, preview, apply_input } = held.data.payload;
+	return { id: action_id, summary, changes: readChanges( preview, apply_input ) };
 }
 
 function failureMessage( code: string | undefined ): string {

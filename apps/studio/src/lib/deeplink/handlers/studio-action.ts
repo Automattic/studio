@@ -27,6 +27,9 @@ export async function handleStudioActionDeeplink( url: URL ): Promise< void > {
 				...( wpUser ? { wpUser } : {} ),
 			},
 		} );
+	} else if ( target.action === 'open-site-conversation' ) {
+		const { siteId, conversationId } = target;
+		await sendIpcEventToRenderer( 'open-site-conversation', { siteId, conversationId } );
 	} else if ( target.action === 'pull-site' ) {
 		await sendIpcEventToRenderer( 'pull-site', { remoteSiteId: target.remoteSiteId } );
 	} else {

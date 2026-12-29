@@ -10,7 +10,7 @@ import {
 } from '@/features/sites';
 import { BulkMenu, useIsBulkTarget } from './selection';
 import { getSiteRowName } from './site-order';
-import type { MouseEvent, PointerEvent, ReactElement, ReactNode } from 'react';
+import type { MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
 
 type RowMenuProps = {
 	actions: SiteActions | ReturnType< typeof useLiveSiteActions >;
@@ -61,13 +61,18 @@ export function SiteRowActionsMenu( {
 	onOpenChange,
 	children,
 	'data-state': state,
-}: RowMenuProps & { 'data-state'?: 'running' } ) {
+	triggerRef,
+}: RowMenuProps & {
+	'data-state'?: 'running';
+	triggerRef?: RefObject< HTMLButtonElement | null >;
+} ) {
 	const name = getSiteRowName( actions.site );
 	return (
 		<Menu.Root modal={ false } open={ open } onOpenChange={ onOpenChange }>
 			<Menu.Trigger
 				render={
 					<SidebarIconButton
+						ref={ triggerRef }
 						icon={ <EllipsisVerticalIcon /> }
 						label={ sprintf( __( 'Actions for %s' ), name ) }
 						data-state={ state }

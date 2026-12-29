@@ -99,6 +99,7 @@ interface SitePreviewProps {
 	// or only `noteIds`, straight away.
 	onSendAnnotations?: ( siteId: string, noteIds?: string[] ) => void;
 	onStartAnnotating?: () => boolean;
+	textOnlyAnnotations?: boolean;
 	onAttachPreviewImage?: ( siteId: string, file: File | string ) => void;
 	// Called when the user navigates within the preview (link clicks,
 	// back/forward) so the parent can keep its `path` in sync without
@@ -123,6 +124,7 @@ function SitePreviewContent( {
 	onSendAnnotations,
 	onStartAnnotating,
 	onAttachPreviewImage,
+	textOnlyAnnotations = false,
 	onPathChange,
 	collapsed = false,
 	inactive = false,
@@ -380,7 +382,8 @@ function SitePreviewContent( {
 		availableSize.height,
 		setAnnotationAnchor,
 	] );
-	const pageTools = activeSurfaceKey === 'site' || activeSurfaceKey === 'design';
+	const pageTools =
+		! textOnlyAnnotations && ( activeSurfaceKey === 'site' || activeSurfaceKey === 'design' );
 	const annotationTools = useAnnotationTools( {
 		siteId: site.id,
 		enabled: canAnnotate && pageTools && ! inactive && ! collapsed,
@@ -722,6 +725,7 @@ function SitePreviewContent( {
 											url={ frameSrc }
 											followRedirects={ live }
 											colorScheme={ previewBrowser.colorScheme }
+											allowImageAttachment={ !! onAttachPreviewImage }
 											reloadNonce={ surface.reloadNonce }
 											// phpMyAdmin isn't an annotation target, so the
 											// inspector never goes near it, nor a live site's page
@@ -739,7 +743,7 @@ function SitePreviewContent( {
 													: undefined
 											}
 											{ ...inspectorProps }
-											annotationTool={ annotationTools.tool }
+											annotationTool={ textOnlyAnnotations ? 'select' : annotationTools.tool }
 											clearSelection={ annotationTools.clearSelection }
 											browserCommand={ surface.browserCommand }
 											onBrowserStateChange={ publishBrowserState }
@@ -755,7 +759,7 @@ function SitePreviewContent( {
 										<FrameSurface
 											inspector={ key === 'site' && ! inactive }
 											{ ...inspectorProps }
-											annotationTool={ annotationTools.tool }
+											annotationTool={ textOnlyAnnotations ? 'select' : annotationTools.tool }
 											clearSelection={ annotationTools.clearSelection }
 											onOpenLinkInTab={
 												! inactive && ! collapsed && active ? onOpenLinkInTab : undefined
@@ -832,6 +836,8 @@ function SitePreviewContent( {
 					/>
 					{ ! inactive && ! blank && canAnnotateSurface ? (
 						<AnnotationOverlay
+							textOnly={ textOnlyAnnotations }
+							directSendOnly={ textOnlyAnnotations }
 							toolsRef={ annotationToolsRef }
 							siteId={ site.id }
 							anchor={ annotationAnchor }

@@ -13,7 +13,7 @@ import { isSqliteIntegrationInstalled } from 'cli/lib/sqlite-integration';
 import { getWpCliPhpIniArgs } from 'cli/lib/wp-cli-php-ini';
 import { ensurePhpBinaryAvailable } from '../dependency-management/php-binary';
 import { runPhpCommand } from './php-process';
-import { getFullyResolvedTmpDirPath } from './tmp-dir';
+import { getSiteRuntimeDirectory } from './site-runtime';
 import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 import type { ServerConfig } from 'cli/lib/types/wordpress-server-ipc';
 
@@ -158,7 +158,7 @@ export function writeSiteUrlPrependFile(
 	originalAutoPrependFile?: string,
 	openBasedir: string[] = []
 ): string {
-	const dir = path.join( getFullyResolvedTmpDirPath(), `studio-siteurl-prepend-${ siteId }` );
+	const dir = getSiteRuntimeDirectory( siteId );
 	fs.mkdirSync( dir, { recursive: true } );
 	const prependPath = path.join( dir, 'prepend.php' );
 	fs.writeFileSync(

@@ -11,7 +11,13 @@
 	color: var( --muted-foreground );
 }
 
-.breadcrumb > :is( span, a ) {
+.breadcrumb > button {
+	min-inline-size: 0;
+}
+
+.breadcrumb > :is( span, a ),
+.breadcrumb > button > span,
+.headerEnd > button > span {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -26,6 +32,48 @@
 	text-decoration: underline;
 }
 
+.headerEnd {
+	display: flex;
+	align-items: center;
+	flex: none;
+	gap: var( --space-1 );
+}
+
+.headerEnd > button {
+	min-inline-size: var( --control-size );
+	/* A linked site's name can be any length. */
+	max-inline-size: 160px;
+}
+
+/* Beside the preview, the names in the header need the room more than the buttons' labels. */
+@container site-header ( max-width: 680px ) {
+	.headerEnd > button > span {
+		display: none;
+	}
+}
+
+@container site-header ( max-width: 460px ) {
+	/* The name of what's open comes first; its channel is in the sidebar. */
+	.breadcrumb {
+		flex: none;
+		max-inline-size: 65%;
+	}
+
+	.breadcrumb > :is( a, button ),
+	.breadcrumb > :is( a, button ) + svg {
+		display: none;
+	}
+}
+
+@media ( width < 440px ) {
+	.headerEnd {
+		position: absolute;
+		inset-block-start: var( --band-height );
+		inset-inline-end: var( --band-inset );
+		block-size: var( --band-height );
+	}
+}
+
 .author {
 	align-self: flex-end;
 	color: var( --muted-foreground );
@@ -33,20 +81,120 @@
 }
 
 .threadLink {
-	display: grid;
-	gap: var( --space-1 );
+	position: relative;
 	align-self: flex-end;
-	max-inline-size: 100%;
-	padding: var( --space-2 ) var( --space-3 );
-	border: 1px solid var( --border );
+	max-inline-size: calc( 100% - var( --space-5 ) );
+	margin-inline-end: var( --space-5 );
+	padding: var( --space-1 ) var( --space-2 );
 	border-radius: var( --radius-md );
 	color: var( --foreground );
-	font-size: var( --text-sm );
-	overflow-wrap: anywhere;
+	text-decoration: none;
 }
 
 .threadLink[data-leading] {
 	align-self: flex-start;
+	margin-inline: var( --space-5 ) 0;
+}
+
+.threadLink::before {
+	position: absolute;
+	inset-block-start: calc( -1 * var( --space-2 ) );
+	inset-inline-end: calc( -1 * var( --space-3 ) );
+	inline-size: var( --space-3 );
+	block-size: var( --space-5 );
+	border-block-end: 1px solid color-mix( in srgb, var( --muted-foreground ) 60%, transparent );
+	border-inline-end: 1px solid color-mix( in srgb, var( --muted-foreground ) 60%, transparent );
+	border-end-end-radius: var( --radius-md );
+	content: '';
+	pointer-events: none;
+}
+
+.threadLink[data-leading]::before {
+	inset-inline: calc( -1 * var( --space-3 ) ) auto;
+	border-inline-start: 1px solid color-mix( in srgb, var( --muted-foreground ) 60%, transparent );
+	border-inline-end: 0;
+	border-end-end-radius: 0;
+	border-end-start-radius: var( --radius-md );
+}
+
+.threadListItem {
+	justify-content: flex-start;
+	text-align: start;
+	padding-block: var( --space-2 );
+}
+
+.threadSummary {
+	display: grid;
+	min-inline-size: 0;
+	gap: var( --space-1 );
+}
+
+.threadHeadline,
+.threadActivity,
+.threadFaces {
+	display: flex;
+	align-items: center;
+	gap: var( --space-2 );
+	min-inline-size: 0;
+}
+
+.threadActivity {
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+
+.threadActivity bdi,
+.threadDetails,
+.threadFaces {
+	flex: none;
+	white-space: nowrap;
+}
+
+.threadFaces {
+	gap: var( --space-1 );
+}
+
+.threadFaces > span {
+	display: flex;
+}
+
+.threadTitle,
+.threadPreview {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.threadTitle {
+	font-size: var( --text-sm );
+	font-weight: var( --font-weight-medium );
+}
+
+.threadOrigin {
+	display: grid;
+	gap: var( --space-2 );
+}
+
+.threadOrigin > a {
+	justify-self: start;
+	color: var( --accent-text );
+	font-size: var( --text-xs );
+	overflow-wrap: anywhere;
+}
+
+.replyDivider {
+	display: flex;
+	align-items: center;
+	gap: var( --space-2 );
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+
+.replyDivider::after {
+	flex: 1;
+	border-block-end: 1px solid var( --border );
+	content: '';
 }
 
 .speakerName {
@@ -56,7 +204,11 @@
 
 .threadLink:hover,
 .threadLink:focus-visible {
-	background: var( --muted );
+	background: var( --hover );
+}
+
+.threadLink:focus-visible {
+	outline: var( --focus-width ) solid var( --ring );
 }
 
 .threadDetails {
@@ -72,8 +224,7 @@
 }
 
 .channelForm {
-	display: grid;
-	gap: var( --space-4 );
+	display: contents;
 }
 
 .channelOptions {
@@ -203,4 +354,8 @@
 
 .changes ins {
 	text-decoration: none;
+}
+
+.earlier {
+	align-self: center;
 }

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it, vi } from 'vitest';
-import { runSiteApprovalAction } from '../site-approvals';
+import { readHeldChange, runSiteApprovalAction } from '../site-approvals';
 
 const request = ( id: string, values: object = {} ) => ( {
 	action_id: id,
@@ -50,6 +50,28 @@ it( 'lists the conversation’s requests with what each would change', async () 
 	);
 	expect( runAbility ).toHaveBeenCalledWith( 'agents/list-pending-actions', {
 		filters: { session_id: 'c1', status: 'pending' },
+	} );
+} );
+
+it.each( [
+	[ { position: 'beginning' }, 'Add at the beginning' ],
+	[ { position: 'end', target_paragraph_text: '' }, 'Add at the end' ],
+	[
+		{ position: 'after_paragraph', target_paragraph_text: 'Our story' },
+		'Add after the paragraph with “Our story”',
+	],
+	[ null, 'Add' ],
+] )( 'says where a held change adds text: %j', ( apply_input, label ) => {
+	const preview = { items: [ { originalContent: '', replacementContent: 'New' } ] };
+	expect(
+		readHeldChange( {
+			type: 'approval_required',
+			payload: request( 'insert', { preview, apply_input } ),
+		} )
+	).toEqual( {
+		id: 'insert',
+		summary: 'Request insert',
+		changes: [ { label, before: '', after: 'New' } ],
 	} );
 } );
 

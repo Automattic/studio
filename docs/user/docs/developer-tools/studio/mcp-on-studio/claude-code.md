@@ -9,7 +9,7 @@ The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named 
 ## Before you start
 
 - Claude Code, installed and signed in.
-- To install from the terminal, Node.js 22 or later on your `PATH`. A plugin installed from the WordPress Studio app runs with the app’s own Node.js.
+- To install from the terminal, Node.js 22.15 or later on your `PATH`. A plugin installed from the WordPress Studio app runs with the app’s own Node.js.
 
 ## Install the plugin from WordPress Studio
 

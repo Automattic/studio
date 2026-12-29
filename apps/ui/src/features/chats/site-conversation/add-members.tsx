@@ -11,8 +11,8 @@ import {
 } from '@studio/ds';
 import { useMutation } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
-import { useId, useState, type FormEvent } from 'react';
-import { errorMessage } from '@/data/app-messages';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { errorMessage, toast } from '@/data/app-messages';
 import { memberKey, useSiteOrganizationMembers } from '@/data/queries/use-site-members';
 import { MemberName } from './member-name';
 import styles from './style.module.css';
@@ -35,6 +35,21 @@ export interface ManageMembers {
 	onRemove: ( member: SiteMember ) => Promise< unknown >;
 	canRemove: ( member: SiteMember ) => boolean;
 }
+
+const failedTitle = ( failed: { member: SiteMember }[] ) =>
+	sprintf(
+		/* translators: %s: names of people and bots, separated by commas. */
+		__( 'Couldn’t add %s' ),
+		failed.map( ( { member } ) => member.name ).join( ', ' )
+	);
+
+const deniedText = ( { member, bots }: BotAccessFailure ) =>
+	sprintf(
+		/* translators: %1$s: person’s name. %2$s: bot names, separated by commas. */
+		__( '%1$s still can’t talk to: %2$s.' ),
+		member.name,
+		bots.map( ( bot ) => bot.name ).join( ', ' )
+	);
 
 export function AddMembers( {
 	manage: { site, thread, onAdd },
@@ -66,10 +81,30 @@ export function AddMembers( {
 	const [ grantAccess, setGrantAccess ] = useState( false );
 	const botNamesId = useId();
 	const [ denied, setDenied ] = useState< BotAccessFailure[] >( [] );
+	const closed = useRef( false );
+	useEffect( () => {
+		closed.current = false;
+		return () => {
+			closed.current = true;
+		};
+	}, [] );
 	const add = useMutation( {
 		mutationFn: ( { added, grant }: { added: SiteMember[]; grant: SiteMember[] } ) =>
 			onAdd( added, grant ),
 		onSuccess: ( result ) => {
+			if ( closed.current ) {
+				if ( result.failed.length ) {
+					toast.error( failedTitle( result.failed ), {
+						description: errorMessage( result.failed[ 0 ].error ),
+					} );
+				}
+				if ( result.denied.length ) {
+					toast.warning( __( 'Added without full bot access' ), {
+						description: result.denied.map( deniedText ).join( ' ' ),
+					} );
+				}
+				return;
+			}
 			if ( result.denied.length ) setDenied( ( previous ) => [ ...previous, ...result.denied ] );
 			setChosen( result.failed.map( ( { member } ) => memberKey( member ) ) );
 			if ( ! result.failed.some( ( { member } ) => member.type === 'person' ) ) {
@@ -174,28 +209,15 @@ export function AddMembers( {
 				<Alert variant="warning">
 					<AlertTitle>{ __( 'Added without full bot access' ) }</AlertTitle>
 					<AlertDescription>
-						{ denied.map( ( { member, bots: deniedBots } ) => (
-							<p key={ member.id }>
-								{ sprintf(
-									/* translators: %1$s: person’s name. %2$s: bot names, separated by commas. */
-									__( '%1$s still can’t talk to: %2$s.' ),
-									member.name,
-									deniedBots.map( ( bot ) => bot.name ).join( ', ' )
-								) }
-							</p>
+						{ denied.map( ( failure ) => (
+							<p key={ failure.member.id }>{ deniedText( failure ) }</p>
 						) ) }
 					</AlertDescription>
 				</Alert>
 			) }
 			{ failed.length > 0 && (
 				<Alert variant="destructive">
-					<AlertTitle>
-						{ sprintf(
-							/* translators: %s: names of people and bots, separated by commas. */
-							__( 'Couldn’t add %s' ),
-							failed.map( ( { member } ) => member.name ).join( ', ' )
-						) }
-					</AlertTitle>
+					<AlertTitle>{ failedTitle( failed ) }</AlertTitle>
 					<AlertDescription>{ errorMessage( failed[ 0 ].error ) }</AlertDescription>
 				</Alert>
 			) }

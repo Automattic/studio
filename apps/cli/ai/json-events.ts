@@ -9,7 +9,10 @@ export function emitEvent( event: JsonEvent ): void {
 	// code sessions resume … --json` in a shell) `process.send` is undefined
 	// and we fall back to NDJSON on stdout — the public contract is unchanged.
 	if ( typeof process.send === 'function' ) {
-		process.send( event );
+		// Once the app is gone nobody reads events, and sending one would end the process.
+		if ( process.connected !== false ) {
+			process.send( event );
+		}
 		return;
 	}
 	process.stdout.write( JSON.stringify( event ) + '\n' );

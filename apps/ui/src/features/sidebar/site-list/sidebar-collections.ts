@@ -77,10 +77,16 @@ function byMostRecent( a: AiSessionSummary, b: AiSessionSummary ): number {
 }
 
 // Drafts stay in the site's workspace until the first message is sent.
+// With Multiplayer mode off, the default channel's main chat is listed like any other chat, and
+// the chats of other channels aren't.
 export function getListedSessions(
-	sessions: AiSessionSummary[] | undefined
+	sessions: AiSessionSummary[] | undefined,
+	multiplayer?: boolean
 ): AiSessionSummary[] | undefined {
-	return sessions?.filter( ( session ) => session.firstPrompt );
+	return sessions?.filter(
+		( session ) =>
+			session.firstPrompt && ! ( multiplayer ? session.isChannelMain : session.channelId )
+	);
 }
 
 export function createSiteRows(
@@ -243,11 +249,14 @@ export function toggleRevealedSite(
 export function hasSeveralUnfoldedSites(
 	siteRows: SiteRow[],
 	chatsBySite: Map< string, AiSessionSummary[] >,
-	revealed: ReadonlySet< string >
+	revealed: ReadonlySet< string >,
+	hasExtraContent?: ( siteId: string ) => boolean
 ): boolean {
 	return (
 		siteRows.filter(
-			( row ) => revealed.has( row.site.id ) && ( chatsBySite.get( row.site.id )?.length ?? 0 ) > 0
+			( row ) =>
+				revealed.has( row.site.id ) &&
+				( !! chatsBySite.get( row.site.id )?.length || hasExtraContent?.( row.site.id ) )
 		).length > 1
 	);
 }

@@ -35,7 +35,7 @@ The WordPress Studio CLI lets you:
 
 ## Requirements
 
-`wp-studio` requires Node.js 22 or higher. You can download the appropriate version from the [Node.js website](https://nodejs.org/en/download).
+`wp-studio` requires Node.js 22.15 or higher. You can download the appropriate version from the [Node.js website](https://nodejs.org/en/download).
 
 ## Installation
 

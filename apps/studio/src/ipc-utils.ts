@@ -19,6 +19,7 @@ export interface IpcEvents {
 	'new-chat': [ void ];
 	'open-folder': [ void ];
 	'open-site': [ { siteId: string } ];
+	'open-site-conversation': [ { siteId: string; conversationId: string } ];
 	'preview-action': [
 		| { guestId: number; action: 'open-link' | 'attach-image'; url: string }
 		| { guestId: number; action: 'annotate'; x: number; y: number },

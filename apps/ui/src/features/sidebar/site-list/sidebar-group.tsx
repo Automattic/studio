@@ -8,6 +8,7 @@ import {
 	type ReactNode,
 } from 'react';
 import { useStoredFlag } from '@/lib/stored-map';
+import { AttentionMark, type Attention } from './attention-mark';
 import styles from './style.module.css';
 
 // Opens a collapsed group when something is added to it, e.g. a new site.
@@ -36,6 +37,7 @@ export function SiteListGroup( {
 	hidden = false,
 	onFold,
 	openRef,
+	attention,
 	children,
 }: {
 	id: string;
@@ -47,6 +49,8 @@ export function SiteListGroup( {
 	// An empty group stays mounted, hidden, so its first item still opens it.
 	hidden?: boolean;
 	openRef?: Ref< () => void >;
+	// Shows on the title while the group is folded.
+	attention?: Attention;
 	onFold?: () => void;
 	children: ReactNode;
 } ) {
@@ -131,6 +135,7 @@ export function SiteListGroup( {
 				>
 					{ title }
 				</SidebarGroupLabel>
+				{ ! expanded && attention && <AttentionMark { ...attention } /> }
 				{ action }
 			</SidebarGroupHeader>
 			<CollapsiblePanel ref={ panelRef } open={ expanded } className={ styles.groupPanel }>

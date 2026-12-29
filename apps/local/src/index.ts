@@ -88,7 +88,10 @@ import {
 import { undoSessionImage } from '@studio/common/sites/gallery-edit';
 import {
 	botChangeSchema,
+	automationChangeSchema,
+	changeOrganizationAutomation,
 	deleteOrganizationBot,
+	getOrganizationAutomations,
 	moveOrganizationBot,
 	getOrganizationBots,
 	getOrganizationChatMembers,
@@ -96,6 +99,11 @@ import {
 	saveOrganizationBot,
 	stopOrganizationWhenOff,
 } from '@studio/common/sites/organization-bots';
+import {
+	getOrganizationChannels,
+	changeOrganizationChannel,
+	organizationChannelChangeSchema,
+} from '@studio/common/sites/organization-channels';
 import { CliCommandError, createCliRunner, runCliCommand } from '@studio/common/lib/cli-process';
 import {
 	connectAgentApp,
@@ -237,6 +245,7 @@ import {
 	listSiteEmails,
 	readSiteEmail,
 } from '@studio/common/sites/site-email';
+import { readSiteAbilities } from '@studio/common/sites/site-abilities';
 import { readSiteAgents } from '@studio/common/sites/site-agents';
 import { siteStyles } from '@studio/common/sites/site-identity';
 import { sshAgentHost } from '@studio/common/lib/ssh-agent-host';
@@ -1269,6 +1278,13 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		'/sites/:id/agents',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			res.json( await readSiteAgents( execute, req.params.id ) );
+		} )
+	);
+
+	api.get(
+		'/sites/:id/abilities',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( await readSiteAbilities( execute, req.params.id ) );
 		} )
 	);
 
@@ -2644,8 +2660,10 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			// Bind the new chat to the requested local site (the same way the
 			// desktop does), so "new chat" on a site is placed under it, or to
 			// the remote site it works on directly.
-			const { siteId, remoteSite } = req.body as {
+			const { siteId, remoteSite, channelId, isChannelMain } = req.body as {
 				siteId?: string;
+				channelId?: string;
+				isChannelMain?: boolean;
 				remoteSite?: RemoteSessionSite;
 			};
 			let site;
@@ -2660,6 +2678,8 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				summary = await createHydratedAiSession( sessionsRoot, {
 					site,
 					remoteSite,
+					channelId,
+					isChannelMain: isChannelMain === true,
 				} );
 			} catch ( error ) {
 				res.status( 400 ).json( { error: ( error as Error ).message } );
@@ -2906,6 +2926,24 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
+	api.get(
+		'/organization/channels',
+		asyncHandler( async ( _req, res ) => {
+			res.json( await getOrganizationChannels() );
+		} )
+	);
+	api.put(
+		'/organization/channels',
+		asyncHandler( async ( req, res ) => {
+			res.json(
+				await changeOrganizationChannel(
+					execute,
+					organizationChannelChangeSchema.parse( req.body )
+				)
+			);
+		} )
+	);
+
 	api.post(
 		'/organization/chat-members',
 		asyncHandler( async ( req: Request, res: Response ) => {
@@ -2922,6 +2960,25 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		'/organization/bots/:id',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			res.json( await deleteOrganizationBot( execute, req.params.id ) );
+		} )
+	);
+
+	api.get(
+		'/organization/automations',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( await getOrganizationAutomations() );
+		} )
+	);
+
+	api.put(
+		'/organization/automations',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const change = automationChangeSchema.safeParse( req.body );
+			if ( ! change.success ) {
+				res.status( 400 ).json( { error: 'Invalid automation change' } );
+				return;
+			}
+			res.json( await changeOrganizationAutomation( execute, change.data ) );
 		} )
 	);
 

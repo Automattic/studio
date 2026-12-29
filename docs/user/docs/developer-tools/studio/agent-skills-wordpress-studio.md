@@ -58,6 +58,12 @@ You can create a skill from **Settings → Skills** (**Add skill**) or directly 
 
 In the WordPress Studio Code composer, type `/` or `$` to pick a skill. Accepted skills appear as clickable labels that open the skill’s name and description.
 
+## Choose skills for a bot
+
+In Multiplayer mode, open **Settings → Bots** and add or edit a bot. Open **Skills** below **Tools** to pick which WordPress Studio, site, and global skills it can use. A site skill is available only in chats on that site. If a picked skill is removed, it stays selected but is unavailable until it comes back.
+
+Use **Add skill** under **This bot’s skills** to write instructions only that bot can load. Its own skill takes precedence over a shared one with the same name. If the bot can save skills, you can also ask it to save or update its own skills in chat. The built-in WordPress Studio agent can still use all its usual skills.
+
 ## Where skills are stored
 
 - **For all sites:** `~/.studio/skills/<skill-folder>/SKILL.md` (with disabled skills moved to `~/.studio/disabled-skills/`). Skills linked from `~/.agents/skills/` remain symlinked there.

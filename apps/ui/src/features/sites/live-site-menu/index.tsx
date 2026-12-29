@@ -37,7 +37,7 @@ import { getRemoteSiteName } from '@/data/remote-site-name';
 import { sitePinKey, useSidebarPreferences, useSidebarPins } from '@/data/queries/use-sidebar-pins';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
-import { useOpenNewChat } from '@/data/use-open-site';
+import { canStartSiteChat, useOpenNewChat } from '@/data/use-open-site';
 import { CopyLinkMenuItem } from '@/features/clipboard';
 import { getRemoteSiteScreenshot, SiteCard } from '@/features/site-card';
 import { useItemShortcuts } from '@/features/sites/use-item-shortcuts';
@@ -295,7 +295,9 @@ export function LiveSiteMenuItems( {
 	const deleteBlocked = useDeleteBlockedReason( [ actions.site ], busy );
 	return (
 		<div className={ styles.items }>
-			{ showNewChat && <SiteNewChatMenuItem newChat={ actions.newChat } /> }
+			{ showNewChat && canStartSiteChat( actions.site ) && (
+				<SiteNewChatMenuItem newChat={ actions.newChat } />
+			) }
 			<Menu.Item onClick={ actions.openSite }>
 				<ExternalLinkIcon />
 				{ __( 'Open in Browser' ) }

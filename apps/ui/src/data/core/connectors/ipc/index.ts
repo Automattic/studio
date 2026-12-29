@@ -402,6 +402,9 @@ export function createIpcConnector(): Connector {
 		async getSiteAgents( siteId ) {
 			return ipcApi.getSiteAgents( siteId );
 		},
+		async getSiteAbilities( siteId ) {
+			return ipcApi.getSiteAbilities( siteId );
+		},
 		async fixSiteDesignDrift( siteId, fixes ) {
 			return ipcApi.fixSiteDesignDrift( siteId, fixes );
 		},
@@ -575,6 +578,16 @@ export function createIpcConnector(): Connector {
 			await ipcApi.connectRemoteSite( provider, localSiteId, site );
 		},
 
+		async notifySiteMentions( batch ) {
+			await unwrapIpcError( ipcApi.notifySiteMentions( batch ) );
+		},
+		onOpenSiteConversation( listener ) {
+			return ipcListener.subscribe(
+				'open-site-conversation',
+				( _event: unknown, payload: { siteId: string; conversationId: string } ) =>
+					listener( payload )
+			);
+		},
 		async runSitesAction( provider, action, input ) {
 			return unwrapIpcError( ipcApi.runSitesAction( provider, action, input ) );
 		},
@@ -692,8 +705,15 @@ export function createIpcConnector(): Connector {
 			return ( await ipcApi.updateAiSessionMetadata( sessionId, patch ) ) as AiSessionSummary;
 		},
 
-		async createSession( siteId, remoteSite ): Promise< AiSessionSummary > {
-			return ( await ipcApi.createAiSession( siteId, remoteSite ) ) as AiSessionSummary;
+		async createSession(
+			siteId,
+			remoteSite,
+			channelId,
+			isChannelMain
+		): Promise< AiSessionSummary > {
+			return ( await unwrapIpcError(
+				ipcApi.createAiSession( siteId, remoteSite, channelId, isChannelMain )
+			) ) as AiSessionSummary;
 		},
 
 		getChatQueues: () => ipcApi.listAiSessionQueues(),
@@ -1034,11 +1054,17 @@ export function createIpcConnector(): Connector {
 		async updateSkill( siteId, id, draft ) {
 			return unwrapIpcError( ipcApi.updateSkill( siteId, id, draft ) );
 		},
+		getOrganizationChannels: () => ipcApi.getOrganizationChannels(),
+		changeOrganizationChannel: ( change ) =>
+			unwrapIpcError( ipcApi.changeOrganizationChannel( change ) ),
 		getOrganizationBots: () => ipcApi.getOrganizationBots(),
 		getOrganizationChatMembers: ( input ) =>
 			unwrapIpcError( ipcApi.getOrganizationChatMembers( input ) ),
 		saveOrganizationBot: ( draft ) => unwrapIpcError( ipcApi.saveOrganizationBot( draft ) ),
 		deleteOrganizationBot: ( id ) => unwrapIpcError( ipcApi.deleteOrganizationBot( id ) ),
+		getOrganizationAutomations: () => ipcApi.getOrganizationAutomations(),
+		changeOrganizationAutomation: ( change ) =>
+			unwrapIpcError( ipcApi.changeOrganizationAutomation( change ) ),
 		moveOrganizationBot: ( id, site ) => unwrapIpcError( ipcApi.moveOrganizationBot( id, site ) ),
 		async getSiteAgentFiles( siteId, kind ) {
 			return ( await ipcApi.getSiteAgentFiles( siteId, kind ) ) as SiteAgentFile[];

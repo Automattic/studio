@@ -5,10 +5,15 @@ import { DEFAULT_ADMIN_USERNAME } from '@studio/common/lib/passwords';
 import { resolveSupportedPhpVersion } from '@studio/common/lib/php-binary-metadata';
 import { parseJsonFromPhpOutput } from '@studio/common/lib/php-output-parser';
 import { ROOT_CA_CERT_PATH } from '@studio/common/lib/root-ca-trust';
+import {
+	parseSiteAbilities,
+	SITE_ABILITIES_PHP,
+	type SiteAbility,
+} from '@studio/common/sites/site-abilities';
 import { parseSiteAgents, siteAgentsCommand } from '@studio/common/sites/site-agents';
 import { getSiteUrl } from '@studio/common/sites/site-url';
 import { RemoteSiteError, type AiConnection, type SiteAgentOptions } from '@studio/providers';
-import { abilityPhp, runSiteAbilities } from '@studio/providers/site-abilities';
+import { abilityPhp, runSiteAbilities, runSiteAbility } from '@studio/providers/site-abilities';
 import { createSiteAgentConnection } from '@studio/providers/site-agent';
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
@@ -16,11 +21,12 @@ import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import type { MemoryChange } from '@studio/agent/core/system-prompt';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
+// `stdout` only when the command succeeded.
 async function runWpCli(
 	site: ConfigSite,
 	args: string[],
 	{ env, signal }: { env?: NodeJS.ProcessEnv; signal?: AbortSignal } = {}
-): Promise< string | undefined > {
+): Promise< { stdout?: string; stderr: string } > {
 	signal?.throwIfAborted();
 	using command = await runWpCliCommand( site, args, {
 		phpVersion: resolveSupportedPhpVersion( site.phpVersion ),
@@ -29,10 +35,10 @@ async function runWpCli(
 	const stop = () => command[ Symbol.dispose ]();
 	signal?.addEventListener( 'abort', stop, { once: true } );
 	try {
-		const { exitCode, stdoutText } = command.response;
-		const [ code, stdout ] = await Promise.all( [ exitCode, stdoutText ] );
+		const { exitCode, stdoutText, stderrText } = command.response;
+		const [ code, stdout, stderr ] = await Promise.all( [ exitCode, stdoutText, stderrText ] );
 		signal?.throwIfAborted();
-		return code === 0 ? stdout : undefined;
+		return { stdout: code === 0 ? stdout : undefined, stderr };
 	} finally {
 		signal?.removeEventListener( 'abort', stop );
 	}
@@ -44,9 +50,9 @@ async function runPhp(
 	env: NodeJS.ProcessEnv,
 	signal?: AbortSignal
 ): Promise< unknown > {
-	const output = await runWpCli( site, [ 'eval', php ], { env, signal } );
+	const { stdout } = await runWpCli( site, [ 'eval', php ], { env, signal } );
 	try {
-		return output && parseJsonFromPhpOutput( output );
+		return stdout && parseJsonFromPhpOutput( stdout );
 	} catch {
 		return undefined;
 	}
@@ -73,8 +79,8 @@ async function trustStudioCertificates(): Promise< void > {
 
 async function findAgentCard( site: ConfigSite, agentId: string, signal?: AbortSignal ) {
 	try {
-		const output = await runWpCli( site, siteAgentsCommand( getSiteUrl( site ) ), { signal } );
-		return parseSiteAgents( output ?? '' ).find( ( { id } ) => id === agentId )?.card;
+		const { stdout } = await runWpCli( site, siteAgentsCommand( getSiteUrl( site ) ), { signal } );
+		return parseSiteAgents( stdout ?? '' ).find( ( { id } ) => id === agentId )?.card;
 	} catch {
 		signal?.throwIfAborted();
 		return undefined;
@@ -180,6 +186,112 @@ echo json_encode( $run( 'datamachine/update-agent-memory', array( 'agent_id' => 
 		( php ) => runPhp( site, php, { STUDIO_WP_USER: site.adminUsername ?? DEFAULT_ADMIN_USERNAME } )
 	);
 	assertSaved( result );
+}
+
+/** Runs a tool a site's bot has there, as that bot. The site refuses one its policy leaves out. */
+export async function runSiteBotTool(
+	site: ConfigSite,
+	agentId: string,
+	tool: string,
+	parameters: Record< string, unknown >,
+	signal?: AbortSignal
+): Promise< unknown > {
+	const result = await runSiteAbility(
+		'datamachine/run-agent-tool',
+		{ agent_slug: agentId, tool, parameters },
+		( php ) =>
+			runPhp( site, php, { STUDIO_WP_USER: site.adminUsername ?? DEFAULT_ADMIN_USERNAME }, signal )
+	);
+	const { success, error, ...rest } = z
+		.object( {
+			success: z.boolean().optional(),
+			error: z.string().optional(),
+			result: z.unknown().optional(),
+		} )
+		.loose()
+		.parse( result ?? { error: 'The site didn’t answer.' } );
+	if ( error || success === false ) {
+		throw new Error( error ?? 'The tool failed.' );
+	}
+	return rest.result ?? rest;
+}
+
+/** What the site can do. None when it can't say. */
+export async function readLocalSiteAbilities( site: ConfigSite ): Promise< SiteAbility[] > {
+	try {
+		return parseSiteAbilities( await runPhp( site, SITE_ABILITIES_PHP, {} ) );
+	} catch {
+		return [];
+	}
+}
+
+const RUN_ABILITY = `$user = get_user_by( 'login', getenv( 'STUDIO_WP_USER' ) );
+wp_set_current_user( $user ? $user->ID : 0 );
+$call = json_decode( base64_decode( getenv( 'STUDIO_ABILITY_CALL' ) ), true );
+$ability = wp_get_ability( $call['ability'] );
+$input = $call['input'] ?? null;
+// WordPress refuses even an empty input for an ability that takes none.
+if ( array() === $input && $ability && ! $ability->get_input_schema() ) {
+	$input = null;
+}
+$result = $ability ? $ability->execute( $input ) : new WP_Error( 'missing', 'The site no longer has this ability.' );
+echo json_encode( is_wp_error( $result ) ? array( 'error' => $result->get_error_message() ) : array( 'result' => $result ) );`;
+
+/** Runs one of the site's abilities as its administrator. The ability still checks that user. */
+export async function runLocalSiteAbility(
+	site: ConfigSite,
+	call: { ability: string; input: unknown },
+	signal?: AbortSignal
+): Promise< unknown > {
+	const { error, result } = z
+		.object( { error: z.string().optional(), result: z.unknown().optional() } )
+		.parse(
+			( await runPhp(
+				site,
+				RUN_ABILITY,
+				{
+					STUDIO_WP_USER: site.adminUsername ?? DEFAULT_ADMIN_USERNAME,
+					STUDIO_ABILITY_CALL: Buffer.from( JSON.stringify( call ) ).toString( 'base64' ),
+				},
+				signal
+			) ) || { error: 'The site didn’t answer.' }
+		);
+	if ( error !== undefined ) {
+		throw new Error( error || 'The ability failed.' );
+	}
+	return result ?? null;
+}
+
+/**
+ * Approves or declines a change the site held, as its administrator, and returns what the change
+ * gave. Throws the site's own reason when it refuses, which is for the bot.
+ */
+export async function resolveSiteBotApproval(
+	site: ConfigSite,
+	id: string,
+	decision: 'accept' | 'reject'
+): Promise< unknown > {
+	// Agents API takes a decision only from someone signed in, which PHP run here isn't. This command
+	// is Data Machine's way to decide as a user from the site's own computer.
+	const { stdout, stderr } = await runWpCli( site, [
+		'datamachine',
+		'pending-actions',
+		decision,
+		id,
+		`--user=${ site.adminUsername ?? DEFAULT_ADMIN_USERNAME }`,
+		...( decision === 'accept' ? [ '--format=json' ] : [] ),
+	] );
+	if ( stdout === undefined ) {
+		// WP-CLI's own error comes last, after any PHP warnings.
+		const reason = stderr.match( /^Error: ([\s\S]+)/m )?.[ 1 ].trim();
+		throw new Error( reason || 'The site didn’t complete the request.' );
+	}
+	try {
+		return z.object( { result: z.unknown() } ).parse( parseJsonFromPhpOutput( stdout ) ).result;
+	} catch {
+		// The site did it, and what it gave can't be read.
+		return undefined;
+	}
 }
 
 function assertSaved( result: unknown ) {

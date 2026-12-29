@@ -172,7 +172,10 @@ export function SidebarLayout( {
 		activeSiteId: sessionSiteId ?? siteId,
 	} );
 	const workspaceLoaded = local.isSuccess && ! live.isPending;
-	const emptyWorkspace = workspaceLoaded && ! local.data.length && ! live.data?.length;
+	// In Multiplayer, the local sidebar also starts channels without a site.
+	const canAddChannel = organization.enabled && !! connector.changeOrganizationChannel;
+	const emptyWorkspace =
+		workspaceLoaded && ! local.data.length && ! live.data?.length && ! canAddChannel;
 
 	const [ flyout, setFlyout ] = useState< SidebarFlyout >( { state: 'closed' } );
 	const [ retainFlyout, setRetainFlyout ] = useState( false );

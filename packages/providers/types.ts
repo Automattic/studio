@@ -485,6 +485,8 @@ export interface RemoteSite {
 	id: string | number;
 	name: string;
 	url: string;
+	// Whether the site can have channels independently of the user's access to a bot.
+	hasChannels?: boolean;
 	// The agents the site runs, which a chat can talk to in place of Studio's
 	// (`SitesServices.agent`).
 	agents?: SiteAgent[];
@@ -529,7 +531,10 @@ export interface SiteChannel {
 	effectiveBotReplies?: SiteChannelBotReplies | null;
 	siteUrl?: SiteChannelSettings[ 'siteUrl' ];
 	parentId?: string | null;
+	// Between two members, which can't change.
+	direct?: boolean;
 	mainConversationId: string | null;
+	mainActivityAt?: string | null;
 	threads: SiteConversationSummary[];
 }
 
@@ -538,8 +543,21 @@ export interface SiteChannels {
 	addedThreads: SiteConversationSummary[];
 }
 
-export interface SiteChannelThread extends SiteConversationSummary {
+export interface SiteThreadSummary extends SiteConversationSummary {
 	messageCount?: number;
+	originMessageId?: string;
+	lastMessage?: {
+		role: 'user' | 'assistant';
+		author?: string;
+		authorId?: string;
+		agent?: string;
+		preview: string;
+		createdAt?: string;
+	} | null;
+	participants?: { type: 'person' | 'bot'; id: string; name?: string }[];
+}
+
+export interface SiteChannelThread extends SiteThreadSummary {
 	joined: boolean;
 }
 
@@ -548,14 +566,27 @@ export interface SiteChannelThreadsPage {
 	nextOffset: number | null;
 }
 
+export interface SiteMention {
+	conversationId: string;
+	conversationTitle: string;
+	channel: { id: string; name: string } | null;
+	messageId: string;
+	author: { id?: string; displayName?: string; isBot?: boolean; agentSlug?: string };
+	preview: string;
+	createdAt: string;
+}
+
 export type SiteChannelAction =
+	| 'listMentions'
 	| 'listChannels'
 	| 'openChannel'
 	| 'createChannel'
 	| 'updateChannel'
 	| 'canDeleteChannel'
 	| 'deleteChannel'
+	| 'newChannelThread'
 	| 'startChannelThread'
+	| 'postChannelMessage'
 	| 'readChannelConversation'
 	| 'listChannelThreads'
 	| 'setThreadJoined';
@@ -568,17 +599,30 @@ export interface SiteConversation {
 	isMain?: boolean;
 	// Older sites omit the reader's identity; null means there is no identified reader.
 	viewer?: string | null;
-	messages: {
-		id: string;
-		role: 'user' | 'assistant';
-		text: string;
-		// The name and WordPress user ID of the person who wrote it.
-		author?: string;
-		authorId?: string;
-		// The id of the agent that wrote it.
-		agent?: string;
-		thread?: SiteConversationSummary & { messageCount: number };
-	}[];
+	// The ids of the agents working on an answer now, and of those whose turn comes after.
+	// Older sites omit both.
+	activeAgents?: string[];
+	nextAgents?: string[];
+	// How many messages came before these, when the site has more.
+	earlier?: number;
+	origin?: {
+		conversationId: string;
+		message: SiteTranscriptMessage;
+		replyCount: number;
+	};
+	messages: SiteTranscriptMessage[];
+}
+
+interface SiteTranscriptMessage {
+	id: string;
+	role: 'user' | 'assistant';
+	text: string;
+	// The name and WordPress user ID of the person who wrote it.
+	author?: string;
+	authorId?: string;
+	// The id of the agent that wrote it.
+	agent?: string;
+	thread?: SiteThreadSummary & { messageCount: number };
 }
 
 export interface SiteConversationMessage {
@@ -586,10 +630,24 @@ export interface SiteConversationMessage {
 	mentions: Mention[];
 }
 
-// A bot on its way to a live site: its id and everything it is and knows, as Data Machine exports it.
+// A bot on its way to a live site.
 export interface MovingBot {
 	id: string;
-	bundle: Record< string, unknown >;
+	// Whether an earlier move that was interrupted may have put it on the site already.
+	arriving: boolean;
+	setArriving( arriving: boolean ): Promise< void >;
+	// Everything it is and knows by now, as Data Machine exports it. It keeps learning until it's moved.
+	// Its automations are in the bundle, paused, and the lists have the chats they write in here: of
+	// those to turn on there, and of those to leave paused.
+	export(): Promise< {
+		bundle: { files?: Record< string, string > } & Record< string, unknown >;
+		running: string[];
+		paused: string[];
+	} >;
+	// Pauses its automations here, before any runs on the site. Fails when they changed since the export.
+	holdAutomations(): Promise< void >;
+	// Turns those on again, once none of them can run on the site.
+	releaseAutomations(): Promise< void >;
 }
 
 // A temporary site a provider built from a local site.
@@ -1087,8 +1145,9 @@ export type SiteMemberAction =
 	| 'grantAgentAccess';
 
 export interface SiteApprovalChange {
-	// What the text is, when it isn't a replacement.
+	// What the text is or where it goes, when it doesn't replace any.
 	label?: string;
+	// Empty when the text is added.
 	before?: string;
 	after: string;
 }

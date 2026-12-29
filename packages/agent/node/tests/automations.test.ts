@@ -49,7 +49,12 @@ describe( 'runAutomationsWhenDue', () => {
 			{ ...automation, id: 'later', next: automation.next + 3600 },
 			{ ...automation, id: 'paused', paused: true },
 			{ ...automation, id: 'waits', chat: 'busy' },
+			{ ...automation, id: 'waits for another app', chat: 'elsewhere' },
 		] );
+		const lock = path.join( directory, 'organization', 'chat-elsewhere.lock' );
+		await fs.mkdir( lock );
+		// Still refreshed by the app that holds it.
+		await fs.utimes( lock, automation.next + 3600, automation.next + 3600 );
 		const stop = runAutomationsWhenDue( { listActiveAgentRuns: () => busy }, start );
 		const check = async () => {
 			vi.advanceTimersByTime( 30_000 );
@@ -60,6 +65,8 @@ describe( 'runAutomationsWhenDue', () => {
 		expect( await check() ).toEqual( [ 'invoices' ] );
 		busy.length = 0;
 		expect( await check() ).toEqual( [ 'waits' ] );
+		await fs.rmdir( lock );
+		expect( await check() ).toEqual( [ 'waits for another app' ] );
 		expect( await check() ).toEqual( [] );
 		vi.stubEnv( 'STUDIO_MULTIPLAYER', '' );
 		vi.setSystemTime( NOW + 3600_000 );
@@ -86,16 +93,67 @@ describe( 'save_automation', () => {
 		const tools = createAutomationTools(
 			{
 				list: async () => [],
-				preview: async () => [ automation.next, automation.next + every ],
+				sources: async () => [],
+				preview: async () => ( { next: [ automation.next, automation.next + every ] } ),
 				save,
 				pause: vi.fn(),
 				delete: vi.fn(),
 			},
 			answer ? async ( [ { question } ] ) => ( { [ question ]: answer } ) : undefined
 		);
-		await bindTool( tools[ 1 ], createFakeHost() )
+		await bindTool( tools[ 2 ], createFakeHost() )
 			.rawHandler( change as never )
 			.catch( () => undefined );
 		expect( save ).toHaveBeenCalledTimes( saves );
+	} );
+
+	it( 'says that a changed one stays paused', async () => {
+		const ask = vi.fn( async ( [ { question } ]: { question: string }[] ) => ( {
+			[ question ]: 'Approve',
+		} ) );
+		const tools = createAutomationTools(
+			{
+				list: async () => [ { ...automation, paused: true } ],
+				sources: vi.fn(),
+				preview: async () => ( { next: [ automation.next, automation.next + WEEK ], details: [] } ),
+				save: vi.fn(),
+				pause: vi.fn(),
+				delete: vi.fn(),
+			},
+			ask as never
+		);
+		const result = await bindTool( tools[ 2 ], createFakeHost() ).rawHandler( {
+			...change,
+			automation: automation.id,
+		} as never );
+		expect( JSON.stringify( ask.mock.calls ) ).toContain( 'It stays paused until you resume it.' );
+		expect( JSON.stringify( [ ask.mock.calls, result ] ) ).not.toMatch( /Next run|runs next/ );
+	} );
+
+	it( 'shows what it reads, once that can be read', async () => {
+		const source = { type: 'rss', settings: { feed_url: 'https://example.com/feed/' } };
+		const save = vi.fn();
+		const preview = vi.fn( async () => ( {
+			next: [ automation.next ],
+			reads: source.settings.feed_url,
+			details: [ 'Include Keywords: bread' ],
+		} ) );
+		const ask = vi.fn( async ( [ { question } ]: { question: string }[] ) => ( {
+			[ question ]: 'Approve',
+		} ) );
+		const [ , , tool ] = createAutomationTools(
+			{ list: async () => [], sources: vi.fn(), preview, save, pause: vi.fn(), delete: vi.fn() },
+			ask
+		);
+		const run = () =>
+			bindTool( tool, createFakeHost() ).rawHandler( { ...change, source } as never );
+
+		await run();
+		expect( JSON.stringify( ask.mock.calls ) ).toMatch( /example\.com\/feed\/.*Keywords: bread/ );
+		expect( save ).toHaveBeenCalledWith( undefined, { ...change, source } );
+
+		preview.mockRejectedValue( new Error( 'Not found' ) );
+		await run().catch( () => undefined );
+		expect( ask ).toHaveBeenCalledTimes( 1 );
 	} );
 } );

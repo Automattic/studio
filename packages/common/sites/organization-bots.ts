@@ -1,11 +1,16 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import os from 'node:os';
 import { runCliCommand, type ExecuteCliCommand } from '@studio/common/lib/cli-process';
 import { pathExists } from '@studio/common/lib/fs-utils';
+import { isFileLocked, lockFileAsync, unlockFileAsync } from '@studio/common/lib/lockfile';
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
+import { BOT_TOOL_ACCESS } from '@studio/common/sites/bot-tools';
 import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { z } from 'zod';
+import { SKILL_NAME_PATTERN, SKILL_NAME_MAX_LENGTH } from '@studio/common/lib/skill-draft';
+import { botSkillSchema } from './bot-skills';
 
 // An organization lives in one WordPress, its home. For someone alone in WordPress Studio, that's
 // a hidden WordPress on their computer. It says which bots there are and where their files are;
@@ -38,7 +43,11 @@ const organizationBotsSchema = z.array(
 			fallback: z.object( { provider: z.string(), model: z.string() } ).optional(),
 			// The ids of the only sites whose chats it's in. Without them, it's in every chat.
 			sites: z.array( z.string() ).optional(),
+			// Which tools it may use, as the Agents API writes it (bot-tools.ts). All of them without it.
+			toolPolicy: z.unknown().optional(),
 			files: z.array( botFileSchema ),
+			sharedSkills: z.array( z.string() ).optional(),
+			ownSkills: z.array( botSkillSchema ).optional(),
 		} )
 		.transform( ( bot ) => ( bot.id === STUDIO_BOT.id ? { ...bot, ...STUDIO_BOT } : bot ) )
 );
@@ -65,6 +74,15 @@ const automationsSchema = z.array(
 		chat: z.string(),
 		// Its message to the bot on each run.
 		message: z.string(),
+		// What it reads first, and that in words. It sends the bot what's new there, and nothing when
+		// nothing is.
+		source: z
+			.object( {
+				type: z.string(),
+				settings: z.record( z.string(), z.union( [ z.string(), z.number(), z.boolean() ] ) ),
+			} )
+			.nullish(),
+		reads: z.string().nullish(),
 		// When it runs: a cron expression on the person's clock, and the same in words.
 		schedule: z.string(),
 		when: z.string(),
@@ -91,10 +109,36 @@ export async function readAutomations(): Promise< Automation[] > {
 	}
 }
 
+/** Changes an automation from outside its chat. A bot adds them and changes what they do. */
+export const automationChangeSchema = z.object( {
+	id: z.string().min( 1 ),
+	action: z.enum( [ 'pause', 'resume', 'delete' ] ),
+} );
+export type AutomationChange = z.infer< typeof automationChangeSchema >;
+
 export async function saveAutomations( listed: unknown ): Promise< Automation[] > {
 	const automations = automationsSchema.parse( listed );
 	await replaceFile( getAutomationsPath(), JSON.stringify( automations, null, '\t' ) );
 	return automations;
+}
+
+const getChatLock = ( chat: string ) =>
+	path.join( getOrganizationDirectory(), `chat-${ chat }.lock` );
+
+/** Whether any app is answering in the chat. */
+export const isChatHeld = ( chat: string ) => isFileLocked( getChatLock( chat ) );
+
+/** Tells the other apps that this process is answering in the chat, until the returned function runs. */
+export async function holdChat( chat: string ): Promise< () => Promise< void > > {
+	const lock = getChatLock( chat );
+	if ( ! isMultiplayerEnabled() ) return async () => {};
+	try {
+		await lockFileAsync( lock, { wait: 0 } );
+	} catch {
+		// There's no organization, or another process holds it.
+		return async () => {};
+	}
+	return () => unlockFileAsync( lock );
 }
 
 /** Whether the home is set up and has listed its bots, even if it has none yet. */
@@ -125,7 +169,19 @@ export async function saveOrganizationBots( listed: unknown ): Promise< Organiza
 // What the apps show of a bot.
 export type ListedBot = Pick<
 	OrganizationBot,
-	'id' | 'name' | 'icon' | 'job' | 'answers' | 'rule' | 'provider' | 'model' | 'fallback' | 'sites'
+	| 'id'
+	| 'name'
+	| 'icon'
+	| 'job'
+	| 'answers'
+	| 'rule'
+	| 'provider'
+	| 'model'
+	| 'fallback'
+	| 'sites'
+	| 'toolPolicy'
+	| 'sharedSkills'
+	| 'ownSkills'
 >;
 
 // The home's default model without them.
@@ -149,6 +205,18 @@ const botDraftSchema = botModelSchema.extend( {
 		.optional(),
 	// All sites without it.
 	sites: z.array( z.string().min( 1 ) ).min( 1 ).optional(),
+	// What it may use stays as it is without it.
+	tools: z.union( [ z.enum( BOT_TOOL_ACCESS ), z.array( z.string().min( 1 ) ) ] ).optional(),
+	sharedSkills: z
+		.array( z.string().max( SKILL_NAME_MAX_LENGTH ).regex( SKILL_NAME_PATTERN ) )
+		.optional(),
+	// Apply only edits made in the dialog; a chat may save another skill while it is open.
+	ownSkillChanges: z
+		.object( {
+			save: z.array( botSkillSchema ),
+			remove: z.array( z.string() ),
+		} )
+		.optional(),
 } );
 /** Which messages a bot answers, Studio's own agent included. Saved on its own. */
 const botAnswersSchema = z.discriminatedUnion( 'answers', [
@@ -212,6 +280,24 @@ export async function getOrganizationChatMembers(
 	);
 }
 
+/** The bots' automations, for the apps. None unless multiplayer is on. */
+export const getOrganizationAutomations = async (): Promise< Automation[] > =>
+	isMultiplayerEnabled() ? readAutomations() : [];
+
+/** Pauses, resumes or deletes an automation, and resolves with those there are now. */
+export async function changeOrganizationAutomation(
+	execute: ExecuteCliCommand,
+	{ id, action }: AutomationChange
+): Promise< Automation[] > {
+	return isMultiplayerEnabled()
+		? runCliCommand(
+				execute,
+				[ 'code', 'organization-automation', action, `--id=${ id }` ],
+				automationsSchema
+		  )
+		: [];
+}
+
 let updatingHome: Promise< unknown > | undefined;
 
 /**
@@ -246,14 +332,22 @@ export async function stopOrganizationWhenOff( execute: ExecuteCliCommand ): Pro
 }
 
 /** Adds or changes a bot, and resolves with the bots there are now. */
-export const saveOrganizationBot = ( execute: ExecuteCliCommand, change: BotChange ) =>
-	runOrganizationCommand( execute, [
-		'organization-bot',
-		'save',
-		...Object.entries( change ).flatMap( ( [ key, value ] ) =>
-			value === undefined ? [] : [ `--${ key }=${ value }` ]
-		),
-	] );
+export async function saveOrganizationBot( execute: ExecuteCliCommand, change: BotChange ) {
+	if ( ! isMultiplayerEnabled() ) return [];
+	// Markdown and pictures can exceed the operating system's argument size limit.
+	const directory = await fs.mkdtemp( path.join( os.tmpdir(), 'studio-bot-' ) );
+	const input = path.join( directory, 'input.json' );
+	try {
+		await fs.writeFile( input, JSON.stringify( change ), { mode: 0o600 } );
+		return await runOrganizationCommand( execute, [
+			'organization-bot',
+			'save',
+			`--input-file=${ input }`,
+		] );
+	} finally {
+		await fs.rm( directory, { recursive: true, force: true } );
+	}
+}
 
 /** Moves a bot to a live site, and resolves with the bots left once it has said hello there. */
 export const moveOrganizationBot = ( execute: ExecuteCliCommand, id: string, site: string ) =>

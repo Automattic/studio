@@ -7,12 +7,18 @@ import { DEFAULT_PHP_VERSION, DEFAULT_WORDPRESS_VERSION } from '@studio/common/c
 import { type ConfigSite } from '@studio/common/lib/config/schema';
 import { downloadFile } from '@studio/common/lib/download-file';
 import { pathExists, recursiveCopyDirectory } from '@studio/common/lib/fs-utils';
-import { lockFileAsync, unlockFileAsync } from '@studio/common/lib/lockfile';
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { isNetworkError } from '@studio/common/lib/network-utils';
 import { createPassword } from '@studio/common/lib/passwords';
+import { getRemoteSites, getSavedRemoteSites } from '@studio/common/lib/remote-sites';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
-import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
+import { listAiSessions } from '@studio/agent/node/sessions/store';
+import { updateConfig } from '@studio/common/lib/config/store';
+import type { BotSkill } from '@studio/common/sites/bot-skills';
+import {
+	getOrganizationDirectory,
+	getSessionsDirectory,
+} from '@studio/common/lib/well-known-paths';
 import { STUDIO_BOT, isBotOnSite } from '@studio/common/sites/bots';
 import {
 	chatMemberPoliciesSchema,
@@ -28,12 +34,19 @@ import {
 	type ChatMembersInput,
 	type OrganizationBot,
 } from '@studio/common/sites/organization-bots';
+import {
+	organizationChannelChangeSchema,
+	saveOrganizationChannels,
+	readOrganizationChannels,
+	withOrganizationLock as withLock,
+	type OrganizationChannelChange,
+} from '@studio/common/sites/organization-channels';
 import type { LocalSiteBot } from '@studio/common/sites/site-agents';
 import { addBotToSite } from '@studio/common/sites/remote-sites';
 import { APP_CLIENT } from '@studio/agent/core/clients';
 import { parseRemoteSite } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { connectToDaemon, isProcessRunning, stopProcess } from 'cli/lib/daemon-client';
 import { installFromZip } from 'cli/lib/dependency-management/install-from-zip';
@@ -42,7 +55,7 @@ import { getAvailablePorts } from 'cli/lib/native-php/worker-ports';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { getProcessName, setUpSite, startHiddenServer } from 'cli/lib/wordpress-server-manager';
-import { ExpectedLoggerError } from 'cli/lib/logger-error';
+import { ExpectedLoggerError, PlainLoggerError } from 'cli/lib/logger-error';
 import { Logger } from 'cli/logger';
 import { HOME_HEADER, HOME_MU_PLUGIN } from './php';
 import type {
@@ -55,16 +68,16 @@ import type {
 // The plugins WordPress.com installs for a site's agent too. Data Machine brings the Agents API,
 // which keeps the bots, the chats' members and who answers. Intelligence keeps the knowledge the
 // bots share.
-const PLUGINS = [
+export const PLUGINS = [
 	{
 		slug: 'data-machine',
-		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.273.0/data-machine.zip',
-		sha256: '0d5751c1e87424eff08c36dae3288170e8ffcff1434b5fa4d8f8ebf4f880e6a5',
+		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.287.0/data-machine.zip',
+		sha256: 'c07bb20fa5542f84374a5df45d8fbb263f23d5cc96b499d47378720b7a9bac14',
 	},
 	{
 		slug: 'intelligence',
-		url: 'https://github.com/Automattic/intelligence/releases/download/v2.0.1/intelligence.zip',
-		sha256: '8976a047f0945bce69a5a8fe979908e5e53957eb6c7b9411db320b8a9d73fc66',
+		url: 'https://github.com/Automattic/intelligence/releases/download/v2.0.2/intelligence.zip',
+		sha256: '0b07492376d5082e3ee14c9c2a9e83c35fba202f6d0c932bd1fa4d095931c16a',
 	},
 ];
 
@@ -171,7 +184,6 @@ async function setUpHome( logger: Logger< string > ) {
 			);
 			await keepSqliteIntegrationUpdated( site.path );
 			await setUpSite(
-				// Data Machine names the site's default agent after its administrator.
 				{ ...site, adminUsername: 'studio', adminPassword: createPassword() },
 				logger,
 				{ wpVersion: DEFAULT_WORDPRESS_VERSION }
@@ -196,6 +208,32 @@ async function setUpHome( logger: Logger< string > ) {
 	if ( exitCode !== 0 ) {
 		throw new Error( `The organization's plugins didn't start: ${ stderr.trim() }` );
 	}
+	// Studio's own agent, which a home that is being updated already has.
+	if ( ( await runHomeWp( [ 'datamachine', 'agents', 'show', 'studio' ] ) ).exitCode !== 0 ) {
+		const created = await runHomeWp( [
+			'datamachine',
+			'agents',
+			'create',
+			'studio',
+			'--name=WordPress Studio',
+			'--owner=1',
+		] );
+		if ( created.exitCode !== 0 ) {
+			throw new Error(
+				`The organization's Studio agent wasn't created: ${ created.stderr.trim() }`
+			);
+		}
+	}
+	// Automations saved with an earlier Data Machine can't run until their steps have today's name.
+	const migration = await runHomeWp( [
+		'datamachine',
+		'migrate',
+		'run',
+		'--id=flows.message-step',
+	] );
+	if ( migration.exitCode !== 0 ) {
+		throw new Error( `The automations couldn't be updated: ${ migration.stderr.trim() }` );
+	}
 	await replaceFile(
 		getReadyPath(),
 		JSON.stringify( { setup: SETUP, plugins: PLUGINS.map( ( { sha256 } ) => sha256 ) } )
@@ -216,18 +254,6 @@ async function readReady(): Promise< z.infer< typeof readySchema > > {
 /** Whether the home is set up, as this version of Studio does it, and has listed its bots. */
 export const isHomeReady = async () =>
 	( await readReady() ).setup === SETUP && ( await isOrganizationListed() );
-
-async function withLock< T >( name: string, run: () => Promise< T > ): Promise< T > {
-	await fs.mkdir( getOrganizationDirectory(), { recursive: true } );
-	const lock = path.join( getOrganizationDirectory(), name );
-	// Another process may be setting it up, which takes about a minute.
-	await lockFileAsync( lock, { wait: 5 * 60_000 } );
-	try {
-		return await run();
-	} finally {
-		await unlockFileAsync( lock );
-	}
-}
 
 const withHomeLock = < T >( run: () => Promise< T > ) => withLock( 'setup.lock', run );
 
@@ -317,10 +343,12 @@ async function askHome(
 			| 'export'
 			| 'moved'
 			| 'memory'
+			| 'save-skill'
 			| 'knowledge'
 			| 'automations'
 			| 'turn'
-			| 'members';
+			| 'members'
+			| 'channel';
 	} & Record< string, unknown >
 ) {
 	const { port, secret } = await getServer( new Logger() );
@@ -369,9 +397,35 @@ export async function deleteHomeBot( id: string ): Promise< OrganizationBot[] > 
 	return removeFromHome( { id, do: 'delete' } );
 }
 
+// Says which site a bot may be on already, for when its move is interrupted.
+const getMovePath = ( id: string ) => path.join( getOrganizationDirectory(), `moving-${ id }` );
+
+// The site of a move that hasn't finished, or nothing.
+const readMove = ( id: string ) => fs.readFile( getMovePath( id ), 'utf8' ).catch( () => '' );
+
+async function getSiteName( site: string ) {
+	const { provider, identifier } = parseRemoteSite( site );
+	const known = [
+		...( await getRemoteSites( provider ) ),
+		...( await getSavedRemoteSites( provider ) ),
+	];
+	return known.find( ( { id } ) => String( id ) === String( identifier ) )?.name ?? site;
+}
+
+async function describeUnfinishedMove( site: string ) {
+	return sprintf(
+		/* translators: %s: the name of a live site. */
+		__( 'This bot is already partly on %s. Move it there to finish.' ),
+		await getSiteName( site )
+	);
+}
+
 // Its automations stop with a bot that leaves the home.
-async function removeFromHome( input: { id: string; do: 'delete' | 'moved' } ) {
+async function removeFromHome(
+	input: { id: string; do: 'delete' } | { id: string; do: 'moved'; version: string }
+) {
 	const bots = await askForBots( input );
+	await fs.rm( getMovePath( input.id ), { force: true } );
 	if ( ( await readAutomations() ).some( ( { bot } ) => bot === input.id ) ) {
 		await changeAutomations( {} );
 	}
@@ -383,7 +437,20 @@ export async function changeAutomations( change: {
 	save?: Partial< Automation >;
 	pause?: { id: string; paused: boolean };
 	delete?: string;
+	// Pauses a bot's automations while it moves, unless they changed since that version of them.
+	hold?: { id: string; version: string };
+	// The bot whose held automations go on here.
+	release?: string;
 } ): Promise< Automation[] > {
+	if ( change.pause && ! change.pause.paused ) {
+		const { id } = change.pause;
+		const bot = ( await readAutomations() ).find( ( item ) => item.id === id )?.bot;
+		const site = bot && ( await readMove( bot ) );
+		if ( site ) {
+			// It may still run there.
+			throw new ExpectedLoggerError( await describeUnfinishedMove( site ) );
+		}
+	}
 	await ensureOrganizationHome( new Logger() );
 	return withLock( 'bots.lock', async () =>
 		saveAutomations( await askHome( { ...change, do: 'automations' } ) )
@@ -401,11 +468,21 @@ export function getBotAutomations( bot: string, chat: string ): Automations {
 	};
 	return {
 		list: async () => ( await readAutomations() ).filter( ( item ) => item.bot === bot ),
-		preview: async ( schedule ) => {
+		sources: async () => {
 			await ensureOrganizationHome( new Logger() );
 			return z
-				.array( z.number() )
-				.parse( await askHome( { preview: schedule, do: 'automations' } ) );
+				.array( z.looseObject( { type: z.string() } ) )
+				.parse( await askHome( { sources: true, do: 'automations' } ) );
+		},
+		preview: async ( schedule, source ) => {
+			await ensureOrganizationHome( new Logger() );
+			return z
+				.object( {
+					next: z.array( z.number() ),
+					reads: z.string().optional(),
+					details: z.array( z.string() ).optional(),
+				} )
+				.parse( await askHome( { preview: schedule, source, do: 'automations' } ) );
 		},
 		save: async ( id, change ) => {
 			if ( id ) await find( id );
@@ -424,15 +501,77 @@ export function getBotAutomations( bot: string, chat: string ): Automations {
 	};
 }
 
+const exportSchema = z.object( {
+	bundle: z.record( z.string(), z.unknown() ),
+	running: z.array( z.string() ),
+	paused: z.array( z.string() ),
+	version: z.string(),
+} );
+
 /** Moves a bot to a live site. It answers here until it has said hello there. */
 export async function moveHomeBot( id: string, site: string ): Promise< OrganizationBot[] > {
 	const { provider, identifier } = parseRemoteSite( site );
 	if ( ! identifier ) {
 		throw new Error( `Not a live site: ${ site }` );
 	}
-	const bundle = z.record( z.string(), z.unknown() ).parse( await askHome( { id, do: 'export' } ) );
-	await addBotToSite( getProviderServices( provider ), identifier, { id, bundle }, APP_CLIENT );
-	return removeFromHome( { id, do: 'moved' } );
+	const record = getMovePath( id );
+	const started = await readMove( id );
+	if ( started && started !== site ) {
+		throw new ExpectedLoggerError( await describeUnfinishedMove( started ) );
+	}
+	// A home set up before automations could move is updated first.
+	await ensureOrganizationHome( new Logger() );
+	// A live site runs its bots with every tool, whatever was chosen for them here.
+	const bots = await listOrganizationBots();
+	if ( bots.some( ( bot ) => bot.id === id && bot.toolPolicy ) ) {
+		throw new ExpectedLoggerError(
+			__( 'Live sites can’t limit a bot’s tools yet, so this bot stays on this computer.' )
+		);
+	}
+	// The version of its automations that goes, and whether they're paused here for it.
+	let version = '';
+	let hasRunning = false;
+	let held = false;
+	try {
+		await addBotToSite(
+			getProviderServices( provider ),
+			identifier,
+			{
+				id,
+				arriving: started === site,
+				setArriving: ( arriving ) =>
+					arriving ? replaceFile( record, site ) : fs.rm( record, { force: true } ),
+				export: async () => {
+					const exported = exportSchema.parse( await askHome( { id, do: 'export' } ) );
+					version = exported.version;
+					hasRunning = exported.running.length > 0;
+					return exported;
+				},
+				holdAutomations: async () => {
+					held = hasRunning;
+					await changeAutomations( { hold: { id, version } } );
+				},
+				releaseAutomations: async () => {
+					await changeAutomations( { release: id } );
+					held = false;
+				},
+			},
+			APP_CLIENT
+		);
+		return await removeFromHome( { id, do: 'moved', version } );
+	} catch ( error ) {
+		if ( ! held ) throw error;
+		throw new PlainLoggerError(
+			sprintf(
+				/* translators: %s: the name of a live site. */
+				__(
+					'The move to %s didn’t finish, so this bot’s automations are paused here. Move it there again to finish.'
+				),
+				await getSiteName( site )
+			),
+			error
+		);
+	}
 }
 
 /** Changes a section of one of a bot's own files. */
@@ -440,6 +579,11 @@ export async function saveHomeBotMemory( id: string, change: MemoryChange ): Pro
 	// A home set up before bots could do this is updated first.
 	await ensureOrganizationHome( new Logger() );
 	await askForBots( { ...change, id, do: 'memory' } );
+}
+
+export async function saveHomeBotSkill( id: string, skill: BotSkill ): Promise< void > {
+	await ensureOrganizationHome( new Logger() );
+	await askForBots( { id, skill, do: 'save-skill' } );
 }
 
 const knowledgeSchema = z.object( {
@@ -491,8 +635,10 @@ const nextTurnSchema = z.object( {
 	turn: homeTurnSchema.nullable(),
 	// Whether Studio's agent answers when no bot does.
 	studioFallback: z.boolean(),
-	// For an automation: whether it was due, and whether it's paused now because it keeps failing.
+	// For an automation: whether it was due, whether what it reads couldn't be reached, and whether it's
+	// paused now because it keeps failing.
 	due: z.boolean().optional(),
+	unread: z.boolean().optional(),
 	paused: z.boolean().optional(),
 	automations: z.unknown().optional(),
 } );
@@ -509,8 +655,55 @@ export async function prepareHome(): Promise< void > {
 	}
 }
 
+export async function changeHomeChannel(
+	change: OrganizationChannelChange,
+	logger: Logger< string >
+) {
+	assertMultiplayerEnabled();
+	const input = organizationChannelChangeSchema.parse( change );
+	await ensureOrganizationHome( logger );
+	if ( input.action !== 'delete' ) {
+		return withLock( 'chat.lock', async () =>
+			saveOrganizationChannels( await askHome( { ...input, do: 'channel' } ) )
+		);
+	}
+	const remove = async () => {
+		const channel = ( await readOrganizationChannels() ).find( ( row ) => row.id === input.id );
+		const chats = ( await listAiSessions( getSessionsDirectory() ) ).filter(
+			( session ) => session.channelId === input.id
+		);
+		const changed = await askHome( {
+			...input,
+			do: 'channel',
+			chats: chats.map( ( { id } ) => id ),
+		} );
+		if ( chats.length ) {
+			await updateConfig( ( { sessions } ) => {
+				for ( const { id, isChannelMain } of chats ) {
+					sessions[ id ] = {
+						...sessions[ id ],
+						archived: true,
+						...( isChannelMain && channel && { title: channel.name } ),
+					};
+				}
+			} );
+		}
+		await saveAutomations( z.object( { automations: z.unknown() } ).parse( changed ).automations );
+		// Last, so the channel stays listed to try again if anything before this fails.
+		return saveOrganizationChannels( changed );
+	};
+	// The bots' lock first, as when an automation runs.
+	return withLock( 'bots.lock', () => withLock( 'chat.lock', remove ) );
+}
+
+async function assertChannelAvailable( id?: string ) {
+	if ( id && ! ( await readOrganizationChannels() ).some( ( channel ) => channel.id === id ) ) {
+		throw new Error( __( 'That channel is no longer available.' ) );
+	}
+}
+
 export async function getHomeChatMembers(
-	input: ChatMembersInput & { chat?: string; siteBots: LocalSiteBot[] }
+	input: ChatMembersInput & { chat?: string; channelId?: string; siteBots: LocalSiteBot[] }
 ): Promise< ChatMemberPolicies > {
 	assertMultiplayerEnabled();
 	const siteBots = input.siteBots.map( ( { id, policy } ) => ( { id, policy } ) );
@@ -528,7 +721,9 @@ export async function getHomeChatMembers(
 						{
 							policy: {
 								respond:
-									answers === 'rule'
+									input.channelId && id === STUDIO_BOT.id
+										? 'fallback'
+										: answers === 'rule'
 										? 'always'
 										: answers ?? ( id === STUDIO_BOT.id ? 'always' : 'mention' ),
 								criteria: rule,
@@ -543,9 +738,11 @@ export async function getHomeChatMembers(
 			] )
 		);
 	}
-	const run = async () =>
-		chatMemberPoliciesSchema.parse( await askHome( { ...input, siteBots, do: 'members' } ) );
-	return input.changes ? withLock( 'chat.lock', run ) : run();
+	const run = async () => {
+		await assertChannelAvailable( input.channelId );
+		return chatMemberPoliciesSchema.parse( await askHome( { ...input, siteBots, do: 'members' } ) );
+	};
+	return input.changes || input.channelId ? withLock( 'chat.lock', run ) : run();
 }
 
 /**
@@ -555,6 +752,7 @@ export async function getHomeChatMembers(
 export async function takeHomeTurn( input: {
 	chat?: string;
 	session?: string;
+	channelId?: string;
 	ended?: EndedHomeTurn;
 	message?: string;
 	automation?: string;
@@ -565,8 +763,9 @@ export async function takeHomeTurn( input: {
 	siteBots?: { id: string; name: string; policy: Record< string, unknown > }[];
 } ): Promise< z.infer< typeof nextTurnSchema > > {
 	const ask = () =>
-		withLock( 'chat.lock', async () =>
-			nextTurnSchema.parse(
+		withLock( 'chat.lock', async () => {
+			await assertChannelAvailable( input.channelId );
+			return nextTurnSchema.parse(
 				await askHome( {
 					...input,
 					do: 'turn',
@@ -575,8 +774,8 @@ export async function takeHomeTurn( input: {
 						input.siteBots?.map( ( { id, name, policy } ) => ( { id, name, policy } ) ) ?? [],
 					ended: input.ended && { ...input.ended, mentions: input.ended.mentions ?? [] },
 				} )
-			)
-		);
+			);
+		} );
 	if ( ! input.automation ) {
 		return ask();
 	}

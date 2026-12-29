@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { readConfig } from '@studio/common/lib/config/store';
 import { getPhpBinaryPath } from 'cli/lib/dependency-management/paths';
 
 // The folders holding nearly every file WordPress loads to install itself and to render a
@@ -20,6 +21,16 @@ const PHP_PROCESSES = 4;
 
 const OPEN_FILES_FROM_STDIN =
 	'while ( ( $file = fgets( STDIN ) ) !== false ) { $handle = @fopen( rtrim( $file ), "rb" ); if ( $handle ) { fclose( $handle ); } }';
+
+async function isPhpExcludedFromDefender(): Promise< boolean > {
+	try {
+		const { promptWindowsSpeedUpResult: answer } = ( await readConfig() ).desktop;
+		// An older yes covered only the app.
+		return answer?.response === 'yes' && answer.includesPhp === true;
+	} catch {
+		return false;
+	}
+}
 
 async function listPhpFiles( folder: string, recursive: boolean ): Promise< string[] > {
 	try {
@@ -41,15 +52,16 @@ async function listPhpFiles( folder: string, recursive: boolean ): Promise< stri
  * reboot, it spends most of a site start waiting. Later opens of a scanned file don't wait.
  * Runs alongside the site start: PHP benefits from every file this reaches first.
  *
- * PHP opens the files, not Node, because Studio's Defender prompt excludes PHP: people who
- * accepted it would otherwise get scans that they don't have today.
+ * People who accepted Studio's Defender prompt have PHP excluded from scanning, so this would
+ * only cost them time. PHP opens the files, not Node, so that an exclusion added any other
+ * way covers this too.
  */
 export async function scanWordPressFilesAhead(
 	sitePath: string,
 	phpVersion: Parameters< typeof getPhpBinaryPath >[ 0 ],
 	signal: AbortSignal
 ): Promise< void > {
-	if ( process.platform !== 'win32' ) {
+	if ( process.platform !== 'win32' || ( await isPhpExcludedFromDefender() ) ) {
 		return;
 	}
 

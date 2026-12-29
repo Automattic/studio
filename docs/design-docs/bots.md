@@ -294,6 +294,8 @@ The rules:
 
 - Mentioned bots answer. With no mention, `always` bots answer.
 - Several bots answer one after another, and each sees the replies before it.
+- In a live site's conversation, everyone sees which bot is working and which ones are next.
+- Bots mentioned in one message start together _(planned)_.
 - By default a bot's reply wakes another bot only by mentioning it, and the chain has a limit, so bots can't loop.
 - Mentioning a bot that isn't a member adds it with the `mention` policy, if the person has access to that bot.
 - A message sent while a bot is working waits for the next turn.

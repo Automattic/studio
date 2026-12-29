@@ -57,6 +57,8 @@ it( 'lists what messages a bot', async () => {
 		{
 			id: '1',
 			name: 'Flow 1',
+			message: 'Go',
+			step: 'step_1',
 			bot: 'ledger',
 			conversation: 'c1',
 			schedule: '0 9 * * 1',
@@ -70,6 +72,8 @@ it( 'lists what messages a bot', async () => {
 		{
 			id: '2',
 			name: 'Flow 2',
+			message: 'Go',
+			step: 'step_0',
 			schedule: 'webhook',
 			paused: false,
 			next: Date.UTC( 2027, 0, 1, 0, 48, 45 ) / 1000,
@@ -99,4 +103,25 @@ it( 'changes one, and says why the site didn’t', async () => {
 	await expect( runSiteAutomationAction( 'changeAutomation', input, runAbility ) ).rejects.toThrow(
 		'no longer on the site'
 	);
+} );
+
+it( 'edits only what changed', async () => {
+	const runAbility = vi.fn().mockResolvedValue( { success: true } );
+	const edit = ( values: Record< string, string > ) =>
+		runSiteAutomationAction(
+			'editAutomation',
+			{ automation: '7', step: 'step_0', ...values },
+			runAbility
+		);
+	await edit( { message: 'Say "hi"\n\\o/' } );
+	await edit( { name: 'Greeting' } );
+	expect( runAbility.mock.calls ).toEqual( [
+		[
+			'datamachine/update-flow-step',
+			{ flow_step_id: 'step_0', flow_step_settings: { message: 'Say "hi"\n\\o/' } },
+		],
+		[ 'datamachine/update-flow', { flow_id: 7, flow_name: 'Greeting' } ],
+	] );
+	runAbility.mockResolvedValue( { error: 'flow_step_not_found' } );
+	await expect( edit( { message: 'Hi' } ) ).rejects.toThrow( 'no longer on the site' );
 } );

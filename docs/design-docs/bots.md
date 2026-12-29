@@ -325,11 +325,12 @@ After the dispatch it's an ordinary conversation. People can read it, reply and 
 - **Named author.** The message shows the automation as its author, never a person who didn't write it.
 - **Permissions.** An automation has an owner. Its turns get the narrower of the bot's permissions and the owner's. If the owner leaves the site, the automation pauses at its next run, and whoever resumes it becomes its owner. WordPress Studio shows why it paused.
 - **Addressed.** A dispatch always names its bot, so the bot answers even under `mention`.
-- **Visible.** Every automation is listed in **Settings → Bots → Automations**, with its bot, trigger, channel and last run. People can pause, resume or delete it there. The list covers this computer and the live sites that are connected.
+- **Visible.** Every automation is listed in **Settings → Bots → Automations**, with its bot, trigger, channel and last run. People can edit it, change its schedule, run it now, pause it, resume it or delete it there. The list covers this computer and the live sites that are connected.
 - **Limited.** An automation that keeps failing pauses, and the conversation says why. On a live site, each run counts toward the site's usage _(planned)_.
 - **Never silent.** When a run can't happen, for example because the site is out of AI credits, the conversation says so and how to fix it.
+- **Inside the app.** Automations and bots don't send email or Discord notices to get someone's attention. The mobile app will reach people who are away from WordPress Studio _(planned)_.
 
-**Creating one:** ask a bot in chat. It shows the schedule, the channel and the job, and a person confirms before it's switched on.
+**Creating one:** ask a bot in chat. It shows the schedule, the channel and the job, and a person confirms before it's switched on. It runs as the person who confirms it, so on a live site that has to be someone who can manage automations there and is in the conversation.
 
 Data Machine runs the triggers and steps, and Agents API dispatches the message. A reply can go to a chat on the site or out through a bridge such as Discord, and into a site's own channels _(planned)_.
 
@@ -572,3 +573,4 @@ Settled in December 2026. Changing one takes a reason, recorded here.
 21. **WordPress Studio's agent is a bot like any other, and no bot inherits its instructions.** Every bot shares a short prompt about its tools and sites. Everything else belongs to one bot. Skills are picked for each bot, one by one, and a bot can have its own.
 22. **WordPress Studio's opinions are defaults.** How people use channels, threads, members and bots is theirs to change. Only permissions are fixed, by each site.
 23. **Bots in WordPress Studio run on Pi by default,** on a computer and on WordPress.com. Running turns in PHP on the site stays an option for background tasks, customer-facing bots and similar work. External bots keep their own runtime.
+24. **Notifications stay in the app.** Automations and bots don't notify people by email or Discord. The mobile app is how WordPress Studio will reach them elsewhere.

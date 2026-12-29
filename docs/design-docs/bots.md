@@ -116,7 +116,7 @@ A bot's prompt has two parts. WordPress Studio builds it this way for the bots p
 
 **No bot inherits another's instructions.** A bookkeeping bot is never told how to design a homepage. Skills carry guidance for a kind of work, such as building a site, and a bot loads one when its job calls for it.
 
-**Skills are chosen for each bot, one by one** _(planned)_ ([data-machine#4672](https://github.com/Extra-Chill/data-machine/issues/4672)):
+**Skills are chosen for each bot, one by one,** in the Bots screen. A new bot has none:
 
 - **A bot can have skills of its own.** They belong to it like its memory does, and no other bot sees them.
 - **Shared skills are picked per bot.** That covers WordPress Studio's skills and the ones people save for a site or for all sites. A bot has only those picked for it, and a new shared skill reaches no bot until someone picks it. WordPress Studio's agent has all of them.
@@ -491,7 +491,6 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 
 **3. Skills for each bot.**
 
-- [ ] A bot's own skills, and picking shared ones for it ([data-machine#4672](https://github.com/Extra-Chill/data-machine/issues/4672))
 - [ ] WordPress Studio's building skills on live sites, for the bots people pick them for: screenshots of the site's pages, block checks and design guidance, then images and audits
 
 [External bots](#external-bots) come after all of this. Blueprints, live updates, direct messages and channels in WP Admin have no place in the order yet.

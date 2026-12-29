@@ -33,7 +33,7 @@ import {
 	getPhpMyAdminPath,
 	installBundledPhpMyAdmin,
 } from './lib/dependency-management/phpmyadmin';
-import { scanWordPressFilesAhead } from './lib/native-php/antivirus-scan';
+import { scanWordPressFiles } from './lib/native-php/antivirus-scan';
 import { whilePreinstallingWpOrgPackages } from './lib/native-php/blueprint-preinstall';
 import { runBlueprint } from './lib/native-php/blueprints';
 import { containsPath, dropCoveredPaths } from './lib/native-php/open-basedir';
@@ -551,7 +551,7 @@ export async function startServer(
 	// configured credentials, and no Blueprint ran after it that could change them.
 	let credentialsJustInstalled = false;
 
-	void scanWordPressFilesAhead( config.sitePath, phpVersion, stopSignal );
+	void scanWordPressFiles( config.sitePath, phpVersion, stopSignal );
 
 	try {
 		stopSignal.throwIfAborted();
@@ -882,7 +882,7 @@ async function ipcMessageHandler( packet: unknown ) {
 				const blueprintPhpVersion = resolveSupportedPhpVersion( blueprintConfig.phpVersion ?? '' );
 				const blueprint = blueprintConfig.blueprint;
 				const setUpSignal = abortController.signal;
-				void scanWordPressFilesAhead( blueprintConfig.sitePath, blueprintPhpVersion, setUpSignal );
+				void scanWordPressFiles( blueprintConfig.sitePath, blueprintPhpVersion, setUpSignal );
 				await preinstallingBlueprintPackages( blueprintConfig, blueprint, setUpSignal, async () => {
 					await ensureWpConfig(
 						blueprintConfig.sitePath,

@@ -1190,6 +1190,8 @@ export interface SiteAutomation {
 	// The web address it reads first.
 	reads?: string;
 	paused: boolean;
+	// Paused because the person it ran as left the site. Whoever resumes it takes their place.
+	ownerLeft?: boolean;
 	// In seconds.
 	next: number | null;
 	last: number | null;

@@ -291,7 +291,7 @@ function SiteAutomationRow( {
 	const agents = useConversationAgents( site );
 	const locale = useUserLocale();
 	const navigate = useNavigate();
-	const { id, bot, conversation, schedule, paused, next, failed } = automation;
+	const { id, bot, conversation, schedule, paused, ownerLeft, next, failed } = automation;
 	return (
 		<AutomationRow
 			automation={ automation }
@@ -300,6 +300,13 @@ function SiteAutomationRow( {
 			details={
 				<>
 					<Line>{ getRemoteSiteName( site ) }</Line>
+					{ ownerLeft && (
+						<Line>
+							{ __(
+								'Paused because its owner left the site. If you resume it, it runs with your permissions.'
+							) }
+						</Line>
+					) }
 					{ next && ! paused && (
 						<Line>
 							{ sprintf(

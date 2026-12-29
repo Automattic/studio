@@ -647,7 +647,6 @@ function MoveBotDialog( {
 	const failure = __( 'Couldn’t move bot' );
 	const move = useDialogUpdate( failure );
 	const [ site, setSite ] = useState( sites[ 0 ].id );
-	const limited = !! bot.toolPolicy;
 	return (
 		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
 			<DialogContent layout="compact">
@@ -660,13 +659,9 @@ function MoveBotDialog( {
 						) }
 					</DialogTitle>
 					<DialogDescription>
-						{ limited
-							? __(
-									'You chose which tools this bot can use, and live sites can’t limit a bot’s tools yet. It stays on this computer until they can.'
-							  )
-							: __(
-									'It keeps running when your computer is off, and the site’s team can chat with it. Its instructions, memory and automations go with it. Your chats stay here, and it can’t reach this computer’s sites and files from there.'
-							  ) }
+						{ __(
+							'It keeps running when your computer is off, and the site’s team can chat with it. Its instructions, memory and automations go with it. Your chats stay here, and it can’t reach this computer’s sites and files from there.'
+						) }
 					</DialogDescription>
 				</DialogHeader>
 				<form
@@ -701,7 +696,7 @@ function MoveBotDialog( {
 								value: id,
 								label: getSiteDisplayName( name ),
 							} ) ) }
-							disabled={ move.isPending || limited }
+							disabled={ move.isPending }
 							onChange={ setSite }
 						/>
 					</Field>
@@ -719,7 +714,7 @@ function MoveBotDialog( {
 						<DialogClose render={ <Button /> } disabled={ move.isPending }>
 							{ __( 'Cancel' ) }
 						</DialogClose>
-						<Button variant="accent" type="submit" loading={ move.isPending } disabled={ limited }>
+						<Button variant="accent" type="submit" loading={ move.isPending }>
 							{ __( 'Move' ) }
 						</Button>
 					</DialogFooter>

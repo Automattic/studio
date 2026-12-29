@@ -72,7 +72,7 @@ export function useCommandSheet( {
 	const { data: sessions } = useSessions();
 	const { capabilities } = useConnector();
 	const mention =
-		( onlyMembers || ( capabilities.chatMentions && siteId ) ) && ! addSearch
+		( onlyMembers || ( capabilities.chatMentions && ( siteId || bots?.length ) ) ) && ! addSearch
 			? getChatFragment( value, skills )
 			: undefined;
 	const query = mention?.slice( 1 ).toLocaleLowerCase() ?? '';
@@ -85,7 +85,7 @@ export function useCommandSheet( {
 		  } )
 		: undefined;
 	const chats =
-		mention && ! onlyMembers
+		mention && siteId && ! onlyMembers
 			? ( sessions ?? [] ).flatMap( ( chat ) => {
 					if (
 						chat.ownerSiteId !== siteId ||

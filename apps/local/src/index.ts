@@ -20,8 +20,10 @@ import { pipeline } from 'node:stream/promises';
 import { recordAnnotationSubmitted } from '@studio/agent/node/annotation-tracks';
 import {
 	getGlobalInstructionsEnabled,
+	readAboutYou,
 	readGlobalInstructionsFile,
 	setGlobalInstructionsEnabled,
+	writeAboutYou,
 	writeGlobalInstructions,
 } from '@studio/agent/node/global-instructions';
 import { resolveLocalMediaFile } from '@studio/agent/node/local-media';
@@ -780,7 +782,26 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	// --- Agent instructions — the shared ~/.studio/knowledge/instructions.md --
+	api.get(
+		'/about-you',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( { content: await readAboutYou() } );
+		} )
+	);
+
+	api.put(
+		'/about-you',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			if ( typeof req.body?.content !== 'string' ) {
+				res.status( 400 ).json( { error: 'content required' } );
+				return;
+			}
+			await writeAboutYou( req.body.content );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	// --- Agent instructions — shared by the apps on this computer --
 	api.get(
 		'/agent-instructions',
 		asyncHandler( async ( _req: Request, res: Response ) => {

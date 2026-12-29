@@ -428,6 +428,9 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		setAgentInstructionsEnabled,
 		saveAgentInstructions,
 
+		getAboutYou: async () => null,
+		saveAboutYou: local( 'saveAboutYou' ),
+
 		getAiSettings: async () => readAiSettings(),
 		connectProvider: local( 'connectProvider' ),
 		startProviderConnect: local( 'startProviderConnect' ),

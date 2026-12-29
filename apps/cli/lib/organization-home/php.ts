@@ -262,8 +262,25 @@ function studio_read_answers( $policy ) {
 	return '' === $rule ? array( 'answers' => $policy['respond'] ) : array( 'answers' => 'rule', 'rule' => $rule );
 }
 
+// All but the rules for every bot, which are the person's instructions: every chat gets those.
 function studio_list_files( $agent_id ) {
-	return studio_run( 'datamachine/list-injectable-memory-files', array( 'agent_id' => $agent_id, 'user_id' => get_current_user_id() ) );
+	$files = studio_run( 'datamachine/list-injectable-memory-files', array( 'agent_id' => $agent_id, 'user_id' => get_current_user_id() ) )['files'] ?? array();
+	return array_values( array_filter( $files, static fn( $file ) => 'RULES.md' !== $file['filename'] ) );
+}
+
+// Where the rules for every bot are. They start as the instructions the person wrote before.
+function studio_get_rules_path() {
+	$path  = ( new DataMachine\\Core\\FilesRepository\\DirectoryManager() )->get_shared_directory() . '/RULES.md';
+	$rules = is_file( $path ) ? file_get_contents( $path ) : '';
+	// Data Machine's starter text. A person who cleared theirs has an empty file.
+	if ( ! is_file( $path ) || str_starts_with( $rules, "# Site Rules\\n\\nHow every agent on " ) ) {
+		$written = dirname( ABSPATH, 2 ) . '/knowledge/instructions.md';
+		wp_mkdir_p( dirname( $path ) );
+		if ( false === file_put_contents( $path, is_file( $written ) ? file_get_contents( $written ) : '' ) ) {
+			throw new Exception( 'The instructions could not be saved.' );
+		}
+	}
+	return $path;
 }
 
 function studio_list_bots() {
@@ -292,7 +309,7 @@ function studio_list_bots() {
 			'name'  => $bot['agent_name'],
 			'job'   => studio_read_instructions( $bot['agent_id'], 'Job' ),
 			'icon'  => $icon( $config['icon_url'] ?? '' ),
-			'files' => $files['files'] ?? array(),
+			'files' => $files,
 			'sharedSkills' => $config['datamachine_subagent']['skill_policy']['allowed'] ?? array(),
 			'ownSkills' => studio_read_bot_skills( $bot['agent_id'] ),
 		) + studio_read_bot_model( $config )
@@ -308,7 +325,7 @@ function studio_list_bots() {
 	}
 	$config = studio_read_config( $studio['agent_id'] );
 	$skills = $config['datamachine_subagent']['skill_policy']['allowed'] ?? null;
-	$listed[] = array( 'id' => 'studio', 'name' => 'WordPress Studio', 'files' => studio_list_files( $studio['agent_id'] )['files'] ?? array() )
+	$listed[] = array( 'id' => 'studio', 'name' => 'WordPress Studio', 'files' => studio_list_files( $studio['agent_id'] ), 'rules' => studio_get_rules_path() )
 		+ studio_read_bot_model( $config )
 		+ ( is_array( $skills ) ? array( 'sharedSkills' => $skills ) : array() )
 		+ studio_read_answers( $policies['agent:studio'] );
@@ -399,7 +416,7 @@ function studio_save_memory( $input ) {
 	if ( ! $bot ) {
 		throw new Exception( 'That bot is no longer there.' );
 	}
-	studio_run( 'datamachine/update-agent-memory', array( 'agent_id' => $bot['agent_id'] ) + array_intersect_key( $input, array_flip( array( 'file', 'section', 'content', 'mode' ) ) ) );
+	studio_run( 'datamachine/update-agent-memory', array( 'agent_id' => $bot['agent_id'], 'user_id' => get_current_user_id() ) + array_intersect_key( $input, array_flip( array( 'file', 'section', 'content', 'mode' ) ) ) );
 	return studio_list_bots();
 }
 

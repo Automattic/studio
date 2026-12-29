@@ -24,9 +24,9 @@ export interface ToolPromptContribution {
 	promptSnippet?: string;
 }
 
-// A section a bot changes in one of its own files.
+// A section a bot changes in one of its own files, or in what the bots know about the user.
 export interface MemoryChange {
-	file: 'MEMORY.md' | 'SOUL.md';
+	file: 'MEMORY.md' | 'SOUL.md' | 'USER.md';
 	section: string;
 	content: string;
 	mode: 'append' | 'set';
@@ -163,7 +163,7 @@ export interface BuildSystemPromptOptions {
 	// The tools registered for this session; the prompt lists them instead of
 	// hand-writing the list.
 	tools?: ToolPromptContribution[];
-	// The user's global instructions (~/.studio/knowledge/instructions.md).
+	// The user’s global instructions (global-instructions.ts).
 	userInstructions?: string;
 	// Another agent (Codex, Claude Code, …) drives the Studio tools over MCP,
 	// with its own file tools and conversation.

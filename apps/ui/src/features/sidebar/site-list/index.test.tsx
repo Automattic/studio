@@ -293,6 +293,52 @@ describe( 'sidebar organizations', () => {
 		).toEqual( [ '41', '42' ] );
 	} );
 
+	it( 'forwards SSH bot replies to desktop alerts with the sidebar hidden', async () => {
+		const ssh = {
+			id: 'deploy@example.com:/srv/site',
+			name: 'SSH site',
+			url: 'https://example.com',
+			contentDir: '/srv/site/wp-content',
+			agents: [ helper ],
+		};
+		const notifySiteMentions = vi.fn( async () => {} );
+		const { connector, queryClient } = await setup( {
+			user: null,
+			preferences: { multiplayer: true },
+			methods: {
+				listAccountSites: async ( provider ) => ( provider === 'ssh' ? [ ssh ] : [] ),
+				notifySiteMentions,
+			},
+		} );
+		await waitFor( () =>
+			expect( connector.listSiteConversations ).toHaveBeenCalledWith( 'ssh', ssh.id, helper.id )
+		);
+		fireEvent.click( screen.getByRole( 'button', { name: 'Hide sidebar' } ) );
+		const finishedReply = { messageId: 'reply', createdAt: ago( 0 ), preview: 'Build ready.' };
+		connector.listSiteConversations.mockResolvedValue( [ { id: 'chat', finishedReply } ] );
+		await act( () =>
+			queryClient.refetchQueries( {
+				predicate: ( { queryKey } ) =>
+					queryKey.includes( `ssh:${ ssh.id }` ) && queryKey.includes( 'list' ),
+				type: 'active',
+			} )
+		);
+		expect( notifySiteMentions ).toHaveBeenCalledWith(
+			expect.objectContaining( {
+				siteId: `ssh:${ ssh.id }`,
+				account: null,
+				replies: [
+					{
+						...finishedReply,
+						conversationId: 'chat',
+						author: { displayName: helper.name, agentSlug: helper.id },
+						unseen: true,
+					},
+				],
+			} )
+		);
+	} );
+
 	it( 'drops a site reached only through channels when Multiplayer is turned off', async () => {
 		const { user, history } = await setup( {
 			user: TEST_USER,

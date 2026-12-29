@@ -1403,9 +1403,12 @@ export async function runCommand( options: {
 			bot.knowledge = getHomeKnowledge( runs );
 			// Nobody is here to notice when what others wrote gets the bot to change what it does later.
 			if ( ! automation?.source ) {
-				// A bot that lives on the site keeps its memory there.
+				// A bot that lives on the site keeps its memory there. What it learns about the user
+				// goes where all their bots read it.
 				bot.saveMemory = ( change ) =>
-					runs.agentId && siteData
+					change.file === 'USER.md'
+						? saveHomeBotMemory( STUDIO_BOT.id, change )
+						: runs.agentId && siteData
 						? saveSiteBotMemory( siteData, runs.agentId, change )
 						: saveHomeBotMemory( runs.id, change );
 				bot.automations = getBotAutomations( runs.id, sessionId );

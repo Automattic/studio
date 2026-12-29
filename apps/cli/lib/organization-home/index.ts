@@ -23,6 +23,7 @@ import { STUDIO_BOT, isBotOnSite } from '@studio/common/sites/bots';
 import { getLiveSiteToolPolicy } from '@studio/common/sites/bot-tools';
 import {
 	chatMemberPoliciesSchema,
+	getAboutYouPath,
 	isOrganizationListed,
 	readAutomations,
 	readOrganizationBots,
@@ -589,7 +590,7 @@ export async function moveHomeBot( id: string, site: string ): Promise< Organiza
 	}
 }
 
-/** Changes a section of one of a bot's own files. */
+/** Changes a section of one of a bot's own files, or of what all bots know about the user. */
 export async function saveHomeBotMemory( id: string, change: MemoryChange ): Promise< void > {
 	// A home set up before bots could do this is updated first.
 	await ensureOrganizationHome( new Logger() );
@@ -867,14 +868,18 @@ export async function takeHomeTurn( input: {
 export async function readBotFiles(
 	bot: Pick< OrganizationBot, 'name' | 'files' >
 ): Promise< SiteBot > {
+	// A bot that lives on a site knows about the user here what the others do.
+	const about = await getAboutYouPath();
 	const files = await Promise.all(
-		bot.files.map( async ( file ) => ( {
-			filename: file.filename,
-			layer: file.layer,
-			content: (
-				file.content ?? ( await fs.readFile( file.path, 'utf8' ).catch( () => '' ) )
-			).trim(),
-		} ) )
+		bot.files.map( async ( file ) => {
+			const isAbout = about && file.filename === 'USER.md';
+			const read = () => fs.readFile( isAbout ? about : file.path, 'utf8' ).catch( () => '' );
+			return {
+				filename: file.filename,
+				layer: file.layer,
+				content: ( isAbout ? await read() : file.content ?? ( await read() ) ).trim(),
+			};
+		} )
 	);
 	return {
 		name: bot.name,

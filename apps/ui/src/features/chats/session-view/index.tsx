@@ -698,19 +698,20 @@ function SessionViewContent( {
 		: sessionId
 		? resolveSessionThinking( data?.entries ?? [], currentModel )
 		: draft.thinking ?? pinnedThinking;
+	// Returns nothing when there is nothing to wait for, so a message sends or queues at once.
 	const startSiteForSend = useCallback(
-		async ( prompt: string ) => {
+		( prompt: string ): Promise< unknown > | undefined => {
 			// A bot that lives on the site can only answer once it runs.
 			const mentionsSiteBot = getMentions( prompt ).some(
 				( { id } ) => organizationBots?.some( ( bot ) => bot.siteName && bot.id === id )
 			);
 			if ( mentionsSiteBot && ownerSite && ! startsOnSend ) {
-				await waitForSiteStart( queryClient, ownerSite.id );
-			} else if ( startsOnSend && ( hasSiteAgent || mentionsSiteBot ) ) {
-				await startSiteAsync( ownerSite.id );
-			} else if ( startsOnSend ) {
-				startSite( ownerSite.id );
+				return waitForSiteStart( queryClient, ownerSite.id );
 			}
+			if ( startsOnSend && ( hasSiteAgent || mentionsSiteBot ) ) {
+				return startSiteAsync( ownerSite.id );
+			}
+			if ( startsOnSend ) startSite( ownerSite.id );
 		},
 		[
 			startsOnSend,
@@ -724,7 +725,8 @@ function SessionViewContent( {
 	);
 	const sendWithAutoStart = useCallback(
 		async ( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
-			await startSiteForSend( prompt );
+			const starting = startSiteForSend( prompt );
+			if ( starting ) await starting;
 			const id = crypto.randomUUID();
 			prepareSend( id );
 			const payload =

@@ -261,23 +261,37 @@ export async function runLocalSiteAbility(
 	return result ?? null;
 }
 
+// Agents API takes a decision only from someone signed in, which PHP run here isn't. This says who
+// decided: the site's administrator, who answered in WordPress Studio.
+const RESOLVE_APPROVAL = `$user = get_user_by( 'login', getenv( 'STUDIO_WP_USER' ) );
+wp_set_current_user( $user ? $user->ID : 0 );
+$ability = wp_get_ability( 'agents/resolve-pending-action' );
+if ( $user && $ability ) {
+	add_filter( 'agents_api_execution_principal', static fn() => AgentsAPI\\AI\\WP_Agent_Execution_Principal::user_session( $user->ID, '__wordpress_user__', 'cli' ), PHP_INT_MAX );
+}
+$result = $user && $ability
+	? $ability->execute( json_decode( base64_decode( getenv( 'STUDIO_DECISION' ) ), true ) )
+	: new WP_Error( 'missing', 'The site can’t take this decision.' );
+echo json_encode( is_wp_error( $result ) ? array( 'error' => $result->get_error_message() ) : array( 'resolved' => true ) );`;
+
 /** Approves or declines a change the site held, as its administrator. */
-export async function resolveSiteBotApproval(
+export async function resolveSiteApproval(
 	site: ConfigSite,
 	id: string,
-	decision: 'accept' | 'reject'
+	decision: 'accepted' | 'rejected'
 ): Promise< void > {
-	// Agents API takes a decision only from someone signed in, which PHP run here isn't. This command
-	// is Data Machine's way to decide as a user from the site's own computer.
-	const output = await runWpCli( site, [
-		'datamachine',
-		'pending-actions',
-		decision,
-		id,
-		`--user=${ site.adminUsername ?? DEFAULT_ADMIN_USERNAME }`,
-	] );
-	if ( output === undefined ) {
-		throw new Error( 'The site didn’t complete the request.' );
+	const { error, resolved } = z
+		.object( { error: z.string().optional(), resolved: z.boolean().optional() } )
+		.parse(
+			( await runPhp( site, RESOLVE_APPROVAL, {
+				STUDIO_WP_USER: site.adminUsername ?? DEFAULT_ADMIN_USERNAME,
+				STUDIO_DECISION: Buffer.from( JSON.stringify( { action_id: id, decision } ) ).toString(
+					'base64'
+				),
+			} ) ) || {}
+		);
+	if ( ! resolved ) {
+		throw new Error( error || 'The site didn’t complete the request.' );
 	}
 }
 

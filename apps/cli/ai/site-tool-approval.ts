@@ -3,7 +3,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import type { AskUserHandler } from '@studio/agent/core/types';
 
 /**
- * Some of a site's tools don't make their change: the site holds it until a person approves. Shows
+ * Some of a site's tools and abilities don't make their change: the site holds it until a person approves. Shows
  * that change on Studio's confirmation card, gives the site the answer, and returns what the bot is
  * told. Any other result is returned as it is.
  */
@@ -15,7 +15,7 @@ export async function settleHeldChange(
 		unattended,
 	}: {
 		askUser: AskUserHandler;
-		resolve: ( id: string, decision: 'accept' | 'reject' ) => Promise< void >;
+		resolve: ( id: string, decision: 'accepted' | 'rejected' ) => Promise< void >;
 		// Nobody is there to answer: the card is recorded, and declined.
 		unattended: boolean;
 	}
@@ -25,7 +25,7 @@ export async function settleHeldChange(
 		return result;
 	}
 	// The site keeps a change it couldn't be told about waiting, and doesn't make it.
-	const decline = () => resolve( held.id, 'reject' ).catch( () => undefined );
+	const decline = () => resolve( held.id, 'rejected' ).catch( () => undefined );
 	const approve = __( 'Approve' );
 	/* translators: %s is a change a bot wants to make, such as "Edit the About page". */
 	const question = sprintf( __( 'Approve: %s?' ), held.summary.replace( /[.?]$/, '' ) );
@@ -60,7 +60,7 @@ export async function settleHeldChange(
 		throw error;
 	}
 	if ( ! unattended && answer === approve ) {
-		await resolve( held.id, 'accept' );
+		await resolve( held.id, 'accepted' );
 		return 'Approved. The site made the change.';
 	}
 	await decline();

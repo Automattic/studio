@@ -1420,6 +1420,38 @@ describe( 'AI runCommand — prompt checkpoints', () => {
 		expect( await listCheckpoints( site.id ) ).toHaveLength( 1 );
 	} );
 
+	it( 'asks one question at a time when tools ask at once', async () => {
+		const adapter = new JsonAdapter();
+		const answers: Array< ( answers: Record< string, string > ) => void > = [];
+		const askUser = vi
+			.spyOn( adapter, 'askUser' )
+			.mockImplementation( () => new Promise( ( resolve ) => answers.push( resolve ) ) );
+		( runStudioAgentTurn as Mock ).mockImplementationOnce(
+			( _host: unknown, { onAskUser }: { onAskUser: AskUserCallback } ) => ( {
+				result: Promise.all(
+					[ 'First?', 'Second?' ].map( ( question ) =>
+						onAskUser( [ { question, options: [], multiSelect: false } ] )
+					)
+				),
+				interrupt: vi.fn(),
+				hasTool: () => true,
+			} )
+		);
+		const command = runCommand( {
+			adapter,
+			initialMessage: 'Make two changes',
+			activeSite: { name: site.name, path: site.path },
+		} );
+		await vi.waitFor( () => expect( answers ).toHaveLength( 1 ) );
+		await new Promise( ( resolve ) => setTimeout( resolve, 50 ) );
+		expect( askUser ).toHaveBeenCalledOnce();
+
+		answers[ 0 ]( { 'First?': 'Yes' } );
+		await vi.waitFor( () => expect( answers ).toHaveLength( 2 ) );
+		answers[ 1 ]( { 'Second?': 'Yes' } );
+		await command;
+	} );
+
 	it( 'records the most recent checkpoint, adding none, for a prompt on a site unchanged since it', async () => {
 		await prompt( 'Which color should the header be?' );
 		const [ asked ] = await listCheckpoints( site.id );

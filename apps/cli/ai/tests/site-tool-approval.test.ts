@@ -3,8 +3,6 @@ import { settleHeldChange } from 'cli/ai/site-tool-approval';
 import type { AskUserQuestion } from '@studio/agent/core/types';
 
 const HELD = {
-	staged: true,
-	action_id: 'act_1',
 	type: 'approval_required',
 	payload: {
 		action_id: 'act_1',
@@ -16,10 +14,10 @@ const HELD = {
 
 describe( 'settleHeldChange', () => {
 	it.each( [
-		[ 'Approve', false, 'accept', /^Approved/ ],
-		[ 'Decline', false, 'reject', /^Not approved/ ],
-		[ 'Make it 7 instead', false, 'reject', /Make it 7 instead/ ],
-		[ 'Approve', true, 'reject', /nobody is watching/ ],
+		[ 'Approve', false, 'accepted', /^Approved/ ],
+		[ 'Decline', false, 'rejected', /^Not approved/ ],
+		[ 'Make it 7 instead', false, 'rejected', /Make it 7 instead/ ],
+		[ 'Approve', true, 'rejected', /nobody is watching/ ],
 	] )(
 		'gives the site the answer %s (unattended: %s)',
 		async ( answer, unattended, decision, told ) => {
@@ -41,7 +39,7 @@ describe( 'settleHeldChange', () => {
 		const askUser = vi.fn().mockRejectedValue( new Error( 'Stopped' ) );
 		const options = { askUser, resolve, unattended: false };
 		await expect( settleHeldChange( HELD, options ) ).rejects.toThrow( 'Stopped' );
-		expect( resolve ).toHaveBeenCalledExactlyOnceWith( 'act_1', 'reject' );
+		expect( resolve ).toHaveBeenCalledExactlyOnceWith( 'act_1', 'rejected' );
 
 		const result = { title: 'Opening night' };
 		expect( await settleHeldChange( result, options ) ).toBe( result );

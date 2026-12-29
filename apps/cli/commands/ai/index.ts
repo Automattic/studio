@@ -93,7 +93,7 @@ import {
 	readLocalSiteAbilities,
 	resolveLocalSiteAgent,
 	runLocalSiteAbility,
-	resolveSiteBotApproval,
+	resolveSiteApproval,
 	runSiteBotTool,
 	saveSiteBotMemory,
 	saveSiteBotReply,
@@ -139,6 +139,7 @@ import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
 import type { SessionEntry, SessionManager } from '@earendil-works/pi-coding-agent';
 import type { SiteBotTool } from '@studio/agent/core/system-prompt';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type {
 	StudioCustomEntryDataMap,
 	StudioCustomEntryType,
@@ -786,7 +787,17 @@ export async function runCommand( options: {
 		}
 	}
 
-	async function askUserAndPersistAnswers(
+	// Tools can run at the same time, and an answer goes to whatever is waiting for one.
+	let lastAsked: Promise< unknown > = Promise.resolve();
+	function askUserAndPersistAnswers(
+		questions: AskUserQuestion[]
+	): Promise< Record< string, string > > {
+		const asked = lastAsked.then( () => askAndPersist( questions ) );
+		lastAsked = asked.catch( () => undefined );
+		return asked;
+	}
+
+	async function askAndPersist(
 		questions: AskUserQuestion[]
 	): Promise< Record< string, string > > {
 		await persistQuestions( questions );
@@ -1302,15 +1313,16 @@ export async function runCommand( options: {
 		if ( bot ) {
 			bot.toolPolicies = [ runs?.toolPolicy, ...( replier?.limits ?? [] ) ];
 			const agentId = runs?.agentId;
+			const settle = ( result: unknown, site: ConfigSite ) =>
+				settleHeldChange( result, {
+					askUser: askUserAndPersistAnswers,
+					resolve: ( approval, decision ) => resolveSiteApproval( site, approval, decision ),
+					unattended: ui instanceof JsonAdapter && ui.unattended,
+				} );
 			if ( agentId && siteData ) {
 				bot.siteTools = runs.tools;
 				bot.runSiteTool = async ( name, parameters, signal ) =>
-					settleHeldChange( await runSiteBotTool( siteData, agentId, name, parameters, signal ), {
-						askUser: askUserAndPersistAnswers,
-						resolve: ( approval, decision ) =>
-							resolveSiteBotApproval( siteData, approval, decision ),
-						unattended: ui instanceof JsonAdapter && ui.unattended,
-					} );
+					settle( await runSiteBotTool( siteData, agentId, name, parameters, signal ), siteData );
 			}
 			// A bot from the home has the site's abilities its policy names.
 			const abilities = agentId ? [] : listPolicyAbilities( runs?.toolPolicy );
@@ -1321,7 +1333,10 @@ export async function runCommand( options: {
 				);
 				bot.siteTools = tools;
 				bot.runSiteTool = async ( name, parameters, signal ) =>
-					runLocalSiteAbility( siteData, resolve( name, parameters ), signal );
+					settle(
+						await runLocalSiteAbility( siteData, resolve( name, parameters ), signal ),
+						siteData
+					);
 			}
 		}
 		if ( bot && runs?.id === STUDIO_BOT.id ) {

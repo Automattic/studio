@@ -53,12 +53,12 @@ function readChanges( preview: unknown, input: unknown ): SiteApprovalChange[] {
 	} ) );
 }
 
-/** What a tool answers with when the site holds its change until someone approves it. */
+/** What a tool or an ability answers with when the site holds its change until someone approves it. */
 export function readHeldChange(
 	result: unknown
 ): Pick< SiteApproval, 'id' | 'summary' | 'changes' > | undefined {
 	const held = z
-		.object( { staged: z.literal( true ), payload: requestSchema } )
+		.object( { type: z.literal( 'approval_required' ), payload: requestSchema } )
 		.safeParse( result );
 	if ( ! held.success ) {
 		return undefined;

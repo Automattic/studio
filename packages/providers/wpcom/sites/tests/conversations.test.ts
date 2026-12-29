@@ -2,6 +2,7 @@
 import { once } from 'node:events';
 import { createServer, type IncomingHttpHeaders } from 'node:http';
 import { json } from 'node:stream/consumers';
+import { normalizeContext } from '@earendil-works/pi-ai';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { wpcomSites } from '../index';
 import type { SiteConversation } from '../../../types';
@@ -916,4 +917,174 @@ it( 'reads who is in a conversation, and changes when a bot answers there', asyn
 	};
 	await expect( run( 'updateMember', change ) ).rejects.toThrow( 'can’t do this' );
 	expect( requests.map( ( { method } ) => method ) ).toEqual( [ 'GET', 'POST', 'POST' ] );
+} );
+
+const question = {
+	text: 'Which site?',
+	choices: [ { label: 'Staging', description: 'Test here' } ],
+	multiple: false,
+	allow_text: true,
+	max_files: 1,
+	state: 'open',
+};
+
+it( 'reads questions and answer references from chat history and ignores malformed questions', async () => {
+	reply = {
+		body: {
+			result: {
+				tasks: [
+					{
+						contextId: 'direct',
+						status: {},
+						history: [
+							{
+								messageId: 'q',
+								role: 'agent',
+								taskId: 'direct',
+								parts: [],
+								metadata: { input_required: question },
+							},
+							{
+								messageId: 'answer',
+								role: 'user',
+								parts: [ { text: 'Staging' } ],
+								metadata: { answer_to: 'q' },
+							},
+							{
+								messageId: 'bad',
+								role: 'agent',
+								parts: [ { text: 'Fallback' } ],
+								metadata: { input_required: { ...question, multiple: 'yes' } },
+							},
+						],
+					},
+				],
+			},
+		},
+	};
+	const result = await wpcomSites.conversations!.get( config, 123, 'ledger', 'direct' );
+	expect(
+		result.messages.map( ( { id, question, answerTo, text } ) => [ id, question, answerTo, text ] )
+	).toEqual( [
+		[ 'q', question, undefined, '' ],
+		[ 'answer', undefined, 'q', 'Staging' ],
+		[ 'bad', undefined, undefined, 'Fallback' ],
+	] );
+} );
+
+it( 'uses the run already in a channel thread transcript when answering', async () => {
+	const task = { id: 'asking-run', contextId: 'thread', status: { state: 'TASK_STATE_WORKING' } };
+	reply = ( body ) =>
+		( body as { method?: string } ).method === 'SendMessage'
+			? { status: 202, body: { result: { task } } }
+			: {
+					body: {
+						code: 200,
+						body: {
+							session: {
+								session_id: 'thread',
+								owner_type: 'channel',
+								owner_key: '42',
+								title: '',
+								agent_slug: '',
+								message_count: 1,
+								next_cursor: null,
+								viewer: 'user:17',
+								messages: [
+									{
+										id: 'q',
+										role: 'assistant',
+										metadata: {
+											input_required: question,
+											_agents_chat_run_id: task.id,
+											agent_slug: 'ledger',
+										},
+									},
+								],
+							},
+						},
+					},
+			  };
+	const result = ( await wpcomSites.action!( config, 'readChannelConversation', {
+		site: '123',
+		conversation: 'thread',
+	} ) ) as SiteConversation;
+	const [ message ] = result.messages;
+	expect( message ).toMatchObject( {
+		id: 'q',
+		agent: 'ledger',
+		question: { ...question, taskId: task.id },
+	} );
+	const file = {
+		url: 'https://example.test/menu.csv',
+		filename: 'menu.csv',
+		mediaType: 'text/csv',
+	};
+	const ai = await wpcomSites.agent!( config, 123, {
+		agentId: 'ledger',
+		sessionId: result.id,
+		files: [ file ],
+		answer: { messageId: message.id, taskId: message.question?.taskId },
+	} );
+	const output = await ai.stream!(
+		ai.model,
+		normalizeContext( {
+			messages: [ { role: 'user', content: 'Staging', timestamp: 0 } ],
+		} )
+	).result();
+	expect( output.stopReason ).toBe( 'stop' );
+	expect( requests.map( ( { body } ) => ( body as { method?: string } ).method ) ).toEqual( [
+		undefined,
+		'SendMessage',
+	] );
+	expect( requests[ 1 ].body ).toMatchObject( {
+		params: {
+			message: {
+				contextId: 'thread',
+				taskId: 'asking-run',
+				metadata: { answer_to: 'q' },
+				parts: [ { text: 'Staging' }, file ],
+			},
+		},
+	} );
+} );
+
+it( 'finds the matching waiting task and reports when the question closes before sending', async () => {
+	reply = ( body ) =>
+		( body as { method: string } ).method === 'ListTasks'
+			? {
+					body: {
+						result: {
+							tasks: [ 'other', 'q' ].map( ( messageId ) => ( {
+								id: `run-${ messageId }`,
+								contextId: 'direct',
+								status: {
+									state: 'TASK_STATE_INPUT_REQUIRED',
+									message: { messageId, taskId: `run-${ messageId }` },
+								},
+							} ) ),
+						},
+					},
+			  }
+			: { body: { error: { code: -32004, message: 'Unsupported operation' } } };
+	const ai = await wpcomSites.agent!( config, 123, {
+		agentId: 'ledger',
+		sessionId: 'direct',
+		answer: { messageId: 'q' },
+	} );
+	const output = await ai.stream!(
+		ai.model,
+		normalizeContext( {
+			messages: [ { role: 'user', content: 'Custom', timestamp: 0 } ],
+		} )
+	).result();
+	expect( output.errorMessage ).toBe( 'This question is no longer open.' );
+	expect( requests.map( ( { body } ) => body ) ).toMatchObject( [
+		{ method: 'ListTasks', params: { contextId: 'direct', status: 'TASK_STATE_INPUT_REQUIRED' } },
+		{
+			method: 'SendMessage',
+			params: { message: { taskId: 'run-q', metadata: { answer_to: 'q' } } },
+		},
+	] );
+	expect( requests[ 0 ].headers[ 'a2a-version' ] ).toBe( '1.0' );
 } );

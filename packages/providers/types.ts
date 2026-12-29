@@ -43,6 +43,7 @@ export interface SiteAgentOptions {
 	// Who the message mentions.
 	mentions?: Mention[];
 	files?: SiteConversationFile[];
+	answer?: SiteQuestionAnswer;
 	// What others said in the chat since the agent's last reply, which its site doesn't have.
 	missed?: string;
 }
@@ -635,6 +636,21 @@ export interface SiteConversationFile {
 	mediaType: string;
 }
 
+interface SiteQuestion {
+	text: string;
+	choices: { label: string; description?: string }[];
+	multiple: boolean;
+	allow_text: boolean;
+	max_files: number;
+	state: 'open' | 'answered' | 'cancelled';
+	taskId?: string;
+}
+
+export interface SiteQuestionAnswer {
+	messageId: string;
+	taskId?: string;
+}
+
 interface SiteTranscriptMessage {
 	id: string;
 	role: 'user' | 'assistant';
@@ -648,12 +664,15 @@ interface SiteTranscriptMessage {
 	// The conversation a bot was in when it sent this one. Only for people who can read that one.
 	sentFrom?: string;
 	thread?: SiteThreadSummary & { messageCount: number };
+	question?: SiteQuestion;
+	answerTo?: string;
 }
 
 export interface SiteConversationMessage {
 	text: string;
 	mentions: Mention[];
 	files?: SiteConversationFile[];
+	answer?: SiteQuestionAnswer;
 }
 
 // A bot on its way to a live site.
@@ -1222,3 +1241,5 @@ export interface SiteAutomation {
 }
 
 export type SiteAutomationAction = 'automations' | 'changeAutomation' | 'editAutomation';
+
+export type SiteBotToolsAction = 'botTools' | 'setBotTools';

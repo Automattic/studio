@@ -303,14 +303,14 @@ export async function sendSiteConversationMessage(
 	id: Site[ 'id' ],
 	agentId: string,
 	conversationId: string,
-	{ text, mentions, files }: SiteConversationMessage,
+	{ text, mentions, files, answer }: SiteConversationMessage,
 	client: AgentClient
 ): Promise< void > {
 	const { agent } = sites( provider );
 	if ( ! agent ) {
 		throw new Error( `${ getProvider( provider.id ).label } sites have no conversations.` );
 	}
-	const options = { agentId, sessionId: conversationId, client, mentions, files };
+	const options = { agentId, sessionId: conversationId, client, mentions, files, answer };
 	await sendToAgent( agent( await config( provider ), id, options ), text );
 }
 

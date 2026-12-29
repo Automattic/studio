@@ -1,3 +1,4 @@
+import { getLiveSiteToolPolicy } from '@studio/common/sites/bot-tools';
 import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { RemoteSiteError } from '@studio/providers';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -547,6 +548,69 @@ it( 'explains a refused removal without changing or reloading the list', async (
 			.map( ( [ , action ] ) => action )
 			.filter( ( action ) => action === 'listAgentUsers' )
 	).toHaveLength( 1 );
+} );
+
+it( 'shows and changes the tools of a bot on a live site', async () => {
+	// Saved by a move from this computer, with a tool this version doesn't list.
+	let policy: unknown = {
+		mode: 'allow',
+		tools: [ 'read', 'grep', 'find', 'ls', 'shop/refund' ],
+		categories: [],
+	};
+	const refusal = 'Your WordPress account can’t do this on the site.';
+	const runSitesAction = vi.fn( async ( _provider, action, input ) => {
+		if ( action === 'setBotTools' ) {
+			if ( runSitesAction.mock.calls.filter( ( [ , name ] ) => name === action ).length === 1 )
+				throw new RemoteSiteError( refusal, 'site_bot_tools' );
+			policy = JSON.parse( input.policy );
+		}
+		return { policy };
+	} );
+	const connector = createFakeConnector(
+		{ user: TEST_USER, preferences: { multiplayer: true } },
+		{
+			listAccountSites: async ( provider ) =>
+				provider === 'wpcom'
+					? ( [ { ...LIVE_SITE, agents: [ { id: 'ledger', name: 'Ledger' } ] } ] as SyncSite[] )
+					: [],
+			listConversationAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
+			runSitesAction,
+		}
+	);
+	renderWithProviders( <BotsPanel />, { connector } );
+	const open = async () => {
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Tools' } ) );
+		return within( await screen.findByRole( 'dialog', { name: 'What Ledger can use' } ) );
+	};
+	let dialog = await open();
+	expect( await dialog.findByRole( 'checkbox', { name: 'Read and search files' } ) ).toBeChecked();
+	expect( dialog.getByRole( 'checkbox', { name: 'shop/refund' } ) ).toBeChecked();
+	expect( dialog.queryByRole( 'checkbox', { name: 'Create sites' } ) ).not.toBeInTheDocument();
+	fireEvent.click(
+		dialog.getByRole( 'checkbox', { name: 'Look things up with the site’s plugins' } )
+	);
+	fireEvent.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+	expect( await dialog.findByText( refusal ) ).toBeVisible();
+	fireEvent.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	expect( policy ).toEqual( {
+		mode: 'allow',
+		tools: [ 'read', 'grep', 'find', 'ls', 'shop/refund' ],
+		categories: [ 'readonly' ],
+	} );
+
+	// What a move saves for a shortcut is that shortcut here too.
+	for ( const [ label, categories ] of [
+		[ 'Read-only', [ 'studio-own', 'studio-read' ] ],
+		[ 'Chat only', [ 'studio-own' ] ],
+	] as const ) {
+		policy = getLiveSiteToolPolicy( { mode: 'allow', tools: [], categories } );
+		dialog = await open();
+		expect( await dialog.findByRole( 'combobox', { name: 'Tools' } ) ).toHaveTextContent( label );
+		fireEvent.click( dialog.getByRole( 'button', { name: 'Cancel' } ) );
+		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	}
 } );
 
 const AUTOMATION: Automation = {

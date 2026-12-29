@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { normalizeChannelSiteUrl } from './channel-site-url';
 import { RemoteSiteError, siteAbilityError } from './errors';
 import { readSiteFiles, siteFileSchema, SITE_CHAT_MAX_FILES } from './site-conversation-files';
+import { siteQuestionMetadata } from './site-questions';
 import type { RunAbility } from './site-members';
 import type {
 	SiteChannel,
@@ -165,9 +166,11 @@ const message = z.object( {
 	metadata: z
 		.object( {
 			author_id: z.string().optional().catch( undefined ),
-			author_display_name: z.string().optional(),
-			agent_slug: z.string().optional(),
+			author_display_name: z.string().nullish().catch( undefined ),
+			agent_slug: z.string().nullish().catch( undefined ),
+			_agents_chat_run_id: z.string().min( 1 ).optional().catch( undefined ),
 			origin: z.object( { session_id: id } ).optional().catch( undefined ),
+			...siteQuestionMetadata,
 		} )
 		.optional()
 		.catch( undefined ),
@@ -498,14 +501,28 @@ async function readConversation(
 			if ( ! parsed.success ) return [];
 			const { id, role, content, metadata, thread, attachments } = parsed.data;
 			const files = readSiteFiles( attachments ?? [] );
-			if ( ! content?.trim() && ! files && ! thread && id !== page.origin_item_id ) return [];
+			const question = role === 'assistant' ? metadata?.input_required : undefined;
+			// Session reads preserve the asking run ID; legacy A2A history only has the session ID.
+			const taskId = metadata?._agents_chat_run_id;
+			const answerTo = role === 'user' ? metadata?.answer_to : undefined;
+			if (
+				! content?.trim() &&
+				! files &&
+				! thread &&
+				! question &&
+				! answerTo &&
+				id !== page.origin_item_id
+			)
+				return [];
 			return [
 				{
 					id,
 					role,
 					text: content ?? '',
 					...( files && { files } ),
-					author: metadata?.author_display_name,
+					...( question && { question: { ...question, ...( taskId && { taskId } ) } } ),
+					...( answerTo && { answerTo } ),
+					author: metadata?.author_display_name ?? undefined,
 					authorId: metadata?.author_id,
 					agent: metadata?.agent_slug || page.agent_slug || undefined,
 					sentFrom: metadata?.origin?.session_id,

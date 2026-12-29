@@ -11,10 +11,11 @@ import {
 import {
 	BOT_TOOL_CHOICES,
 	getBotToolAccess,
+	listLivePolicyTools,
 	listPolicyTools,
-	OWN_TOOLS,
+	LIVE_SITE_TOOL_CHOICES,
 	parseToolPolicy,
-	READ_TOOLS,
+	toLivePolicy,
 	type BotToolAccess,
 	type BotToolChoice,
 } from '@studio/common/sites/bot-tools';
@@ -27,12 +28,66 @@ import type { SiteDetails } from '@/data/core';
 
 type Picked = BotToolAccess | string[];
 
-const CHOICES = Object.entries( BOT_TOOL_CHOICES ).map( ( [ id, choice ] ) => ( {
+interface Choice {
+	id: BotToolChoice | 'readPlugins';
+	group: 'own' | 'read' | 'change';
+	tools: string[];
+	anything: boolean;
+}
+
+const LOCAL_CHOICES: Choice[] = Object.entries( BOT_TOOL_CHOICES ).map( ( [ id, choice ] ) => ( {
 	id: id as BotToolChoice,
 	anything: false,
 	...choice,
 } ) );
-const ALL_TOOLS = CHOICES.flatMap( ( { tools } ) => tools );
+
+/** The tools behind each shortcut. */
+const getAccessTools = ( choices: Choice[], access: BotToolAccess ) =>
+	choices
+		.filter(
+			( { group } ) =>
+				access === 'all' || group === 'own' || ( access === 'read' && group === 'read' )
+		)
+		.flatMap( ( { tools } ) => tools );
+
+const sameNames = ( a: string[], b: string[] ) =>
+	[ ...new Set( a ) ].sort().join() === [ ...new Set( b ) ].sort().join();
+
+// What a live bot's limits are in this list. None for ones it can't show.
+function readLivePolicy( policy: unknown ): Picked | undefined {
+	if ( ! parseToolPolicy( policy ) ) return 'all';
+	const names = listLivePolicyTools( policy );
+	return (
+		names &&
+		( ( [ 'read', 'chat' ] as const ).find( ( access ) =>
+			sameNames( names, getAccessTools( LIVE_SITE_TOOL_CHOICES, access ) )
+		) ??
+			names )
+	);
+}
+
+const getLiveAccessOptions = () => [
+	{
+		value: 'all' as const,
+		label: __( 'Everything' ),
+		description: __( 'It can change the site and its files, and run commands.' ),
+	},
+	{
+		value: 'read' as const,
+		label: __( 'Read-only' ),
+		description: __( 'It can read the site and its files, but not change them.' ),
+	},
+	{
+		value: 'chat' as const,
+		label: __( 'Chat only' ),
+		description: __( 'It has its memory, and what the site’s bots share.' ),
+	},
+	{
+		value: 'custom' as const,
+		label: __( 'Custom' ),
+		description: __( 'You pick each tool.' ),
+	},
+];
 
 const getAccessOptions = () => [
 	{
@@ -63,7 +118,8 @@ const getGroupLabels = () => ( {
 	change: __( 'Make changes' ),
 } );
 
-const getChoiceLabels = (): Record< BotToolChoice, string > => ( {
+const getChoiceLabels = (): Record< Choice[ 'id' ], string > => ( {
+	readPlugins: __( 'Look things up with the site’s plugins' ),
 	memory: __( 'Save to its memory' ),
 	readKnowledge: __( 'Read what your bots share' ),
 	saveKnowledge: __( 'Add to what your bots share' ),
@@ -96,26 +152,48 @@ const getChoiceLabels = (): Record< BotToolChoice, string > => ( {
 	sendFeedback: __( 'Send feedback to the Studio team' ),
 } );
 
+const getLiveChoiceLabels = () => ( {
+	...getChoiceLabels(),
+	readKnowledge: __( 'Read what the site’s bots share' ),
+	saveKnowledge: __( 'Add to what the site’s bots share' ),
+	readWordPress: __( 'Look up the site’s content' ),
+	runCommands: __( 'Run commands on the site' ),
+	designPages: __( 'Write and edit posts and pages' ),
+} );
+
 // The names to start picking from: what the bot can use now.
-function getStartingTools( picked: Picked | undefined, policy: unknown ): string[] {
+function getStartingTools(
+	choices: Choice[],
+	picked: Picked | undefined,
+	policy: unknown
+): string[] {
 	if ( Array.isArray( picked ) ) return picked;
-	if ( picked === 'all' ) return ALL_TOOLS;
-	if ( picked ) return picked === 'read' ? [ ...OWN_TOOLS, ...READ_TOOLS ] : OWN_TOOLS;
+	if ( picked ) return getAccessTools( choices, picked );
 	const denied = parseToolPolicy( policy );
 	return denied?.mode === 'deny' && ! denied.categories.length
-		? ALL_TOOLS.filter( ( tool ) => ! denied.tools.includes( tool ) )
+		? getAccessTools( choices, 'all' ).filter( ( tool ) => ! denied.tools.includes( tool ) )
 		: [];
 }
 
-/** What a bot may use: one of the shortcuts, or each tool by itself, with those of its sites. */
-export function useBotToolsField( policy: unknown, sites: SiteDetails[], disabled: boolean ) {
+/**
+ * What a bot may use: one of the shortcuts, or each tool by itself, with those of its sites. A bot
+ * that lives on a live site has the tools it has there.
+ */
+export function useBotToolsField(
+	policy: unknown,
+	sites: SiteDetails[],
+	disabled: boolean,
+	live = false
+) {
+	const choices = live ? LIVE_SITE_TOOL_CHOICES : LOCAL_CHOICES;
 	const id = useId();
 	const [ search, setSearch ] = useState( '' );
 	// Limits this list can't show, such as ones that name what a bot can't use, stay until changed.
-	const [ picked, setPicked ] = useState< Picked | undefined >(
-		() =>
-			getBotToolAccess( policy ) ??
-			listPolicyTools( policy )?.filter( ( name ) => name !== 'Skill' )
+	const [ picked, setPicked ] = useState< Picked | undefined >( () =>
+		live
+			? readLivePolicy( policy )
+			: getBotToolAccess( policy ) ??
+			  listPolicyTools( policy )?.filter( ( name ) => name !== 'Skill' )
 	);
 	const [ changed, setChanged ] = useState( false );
 	const pick = ( next: Picked ) => {
@@ -129,28 +207,30 @@ export function useBotToolsField( policy: unknown, sites: SiteDetails[], disable
 	const toggle = ( names: string[], checked: boolean ) => {
 		const kept = ( tools ?? [] ).filter( ( tool ) => ! names.includes( tool ) );
 		// A tool two choices share stays while the other has it.
-		const shared = CHOICES.filter( ( choice ) => choice.tools !== names && has( choice ) ).flatMap(
-			( choice ) => choice.tools
-		);
+		const shared = choices
+			.filter( ( choice ) => choice.tools !== names && has( choice ) )
+			.flatMap( ( choice ) => choice.tools );
 		pick( [ ...new Set( [ ...kept, ...shared, ...( checked ? names : [] ) ] ) ] );
 	};
-	const labels = getChoiceLabels();
+	const labels = live ? getLiveChoiceLabels() : getChoiceLabels();
 	const query = search.trim().toLocaleLowerCase();
 	const matches = ( ...texts: string[] ) =>
 		texts.some( ( text ) => text.toLocaleLowerCase().includes( query ) );
 	const covered = [
-		...CHOICES.filter( has ).flatMap( ( choice ) => choice.tools ),
+		...choices.filter( has ).flatMap( ( choice ) => choice.tools ),
 		...abilities.map( ( { name } ) => name ),
 	];
 	const groups = [
 		...Object.entries( getGroupLabels() ).map( ( [ group, title ] ) => ( {
 			title,
-			items: CHOICES.filter( ( choice ) => choice.group === group ).map( ( choice ) => ( {
-				...choice,
-				label: labels[ choice.id ],
-				details: '',
-				checked: has( choice ),
-			} ) ),
+			items: choices
+				.filter( ( choice ) => choice.group === group )
+				.map( ( choice ) => ( {
+					...choice,
+					label: labels[ choice.id ],
+					details: '',
+					checked: has( choice ),
+				} ) ),
 		} ) ),
 		...[ ...new Set( abilities.map( ( { category } ) => category ) ) ]
 			.sort()
@@ -191,10 +271,17 @@ export function useBotToolsField( policy: unknown, sites: SiteDetails[], disable
 			items: items.filter( ( item ) => matches( title, item.label, item.details, ...item.tools ) ),
 		} ) )
 		.filter( ( { items } ) => items.length );
-	const canDoAnything = CHOICES.some( ( choice ) => choice.anything && has( choice ) );
+	const canDoAnything = choices.some( ( choice ) => choice.anything && has( choice ) );
 	return {
 		// Only what was changed is saved.
 		tools: changed ? picked : undefined,
+		// The same for a live bot, as its site keeps it: null when it may use everything.
+		livePolicy:
+			! changed || ! picked
+				? undefined
+				: picked === 'all'
+				? null
+				: toLivePolicy( getStartingTools( choices, picked, policy ) ),
 		field: (
 			<>
 				<Field orientation="horizontal">
@@ -202,10 +289,10 @@ export function useBotToolsField( policy: unknown, sites: SiteDetails[], disable
 					<SettingsSelect
 						label={ __( 'Tools' ) }
 						value={ typeof picked === 'string' ? picked : 'custom' }
-						options={ getAccessOptions() }
+						options={ live ? getLiveAccessOptions() : getAccessOptions() }
 						disabled={ disabled }
 						onChange={ ( value ) =>
-							pick( value === 'custom' ? getStartingTools( picked, policy ) : value )
+							pick( value === 'custom' ? getStartingTools( choices, picked, policy ) : value )
 						}
 					/>
 				</Field>
@@ -266,9 +353,13 @@ export function useBotToolsField( policy: unknown, sites: SiteDetails[], disable
 						) }
 						{ canDoAnything && (
 							<FieldDescription role="status">
-								{ __(
-									'A bot with a full access tool can do anything on this computer, whatever else you leave out.'
-								) }
+								{ live
+									? __(
+											'A bot with a full access tool can do anything on the site, whatever else you leave out.'
+									  )
+									: __(
+											'A bot with a full access tool can do anything on this computer, whatever else you leave out.'
+									  ) }
 							</FieldDescription>
 						) }
 					</Field>

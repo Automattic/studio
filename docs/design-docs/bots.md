@@ -212,7 +212,7 @@ Memory is what one bot has learned. **Knowledge** is what the whole organization
 - A page can be limited to certain people, such as one that holds client records.
 - A file such as a PDF can be added, and becomes a page people and bots can search. The organization's AI model reads the PDF. The original file can usually be opened by anyone who has its link, even when the knowledge is private.
 - Joining an organization lets a person read its knowledge _(planned)_.
-- WordPress Studio has a **Knowledge** screen, opened from the sidebar, to read, edit, add and delete pages _(in review)_. It starts with the knowledge that bots on the person's computer share. Live sites, a page's history, limiting who can read a page and adding PDFs join it later _(planned)_.
+- WordPress Studio has a **Knowledge** screen, opened from the sidebar, to read, edit, add and delete pages. It holds the knowledge that bots on the person's computer share. Live sites, a page's history, limiting who can read a page and adding PDFs join it later _(planned)_.
 
 [Intelligence](https://github.com/Automattic/intelligence) provides it. It's a WordPress plugin that keeps the pages as a wiki in the home, stored as WordPress posts, and gives every bot the same search and read tools. It can also search outside sources that the organization connects. It is its own plugin, installed when a home is set up, so it works on sites that don't use WordPress Studio.
 
@@ -419,7 +419,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 
 ## In WordPress Studio
 
-- **Sidebar:** the organization at the top, then its own channels, then its sites. Each site has its chats and its channels inside it, and each channel has its threads. Sites look the same as without bots, with an icon for a live site and another for one on this computer. Someone with several organizations switches between them at the top. Bots and people aren't listed in the sidebar. Bots are added and changed in the Bots screen. A one-to-one chat with a bot or a person gets its own row once it's started _(planned)_. **Knowledge** opens from the sidebar too _(in review)_.
+- **Sidebar:** the organization at the top, then its own channels, then its sites. Each site has its chats and its channels inside it, and each channel has its threads. Sites look the same as without bots, with an icon for a live site and another for one on this computer. Someone with several organizations switches between them at the top. Bots and people aren't listed in the sidebar. Bots are added and changed in the Bots screen. A one-to-one chat with a bot or a person gets its own row once it's started _(planned)_. **Knowledge** opens from the sidebar too.
 - **Sites:** a screen with every site the organization manages, where people add a site and open it. It becomes **Sites and accounts** once the first kind of account can be connected, so the name never promises something that isn't there.
 - **Organization switcher:** appears only for someone who belongs to two or more.
 - **Conversation header:** the conversation's members, each bot with its policy. Whether each bot is online is _(planned)_.
@@ -476,7 +476,7 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): whether a site's pages still render after a change ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
 - [ ] Approvals when a bot made in WordPress Studio uses a local site's tools
 - [ ] The same "are you sure?" check for every bot, using the decision model WordPress.com hosts
-- [ ] The **Knowledge** screen ([#7329](https://github.com/Automattic/studio/pull/7329)), first for bots on the person's computer, then for live sites
+- [ ] The **Knowledge** screen for live sites, then a page's history, limiting who can read a page, and adding PDFs
 - [ ] Automations on live sites: listing and managing them in the Bots screen, then pausing them when the owner leaves, then starting them from events, and counting each run toward the site's usage
 
 **2. Live sites and the team.**

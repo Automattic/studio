@@ -521,6 +521,13 @@ export async function moveHomeBot( id: string, site: string ): Promise< Organiza
 	}
 	// A home set up before automations could move is updated first.
 	await ensureOrganizationHome( new Logger() );
+	// A live site runs its bots with every tool, whatever was chosen for them here.
+	const bots = await listOrganizationBots();
+	if ( bots.some( ( bot ) => bot.id === id && bot.toolPolicy ) ) {
+		throw new ExpectedLoggerError(
+			__( 'Live sites can’t limit a bot’s tools yet, so this bot stays on this computer.' )
+		);
+	}
 	// The version of its automations that goes, and whether they're paused here for it.
 	let version = '';
 	let hasRunning = false;

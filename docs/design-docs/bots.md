@@ -89,17 +89,17 @@ What people may see and do isn't a default. Sites decide that, and no setting in
 
 ## What a bot is made of
 
-| Part         | What it holds                                 | Where it lives               |
-| ------------ | --------------------------------------------- | ---------------------------- |
-| Identity     | Slug, name, description, avatar               | Home                         |
-| Owner        | The person responsible for it                 | Home                         |
-| Instructions | Its role and how it works                     | Home                         |
-| Memory       | What it has learned                           | Home                         |
-| Tools        | What it may use                               | Home, offered by its runtime |
-| Access       | Who can talk to it, and at what level         | Home                         |
-| Runtime      | Where its turns run, and on which model       | Set in the home              |
-| Knowledge    | Documents it shares with the other bots there | Home                         |
-| Policies     | When it answers, per channel or thread        | Home                         |
+| Part         | What it holds                             | Where it lives               |
+| ------------ | ----------------------------------------- | ---------------------------- |
+| Identity     | Slug, name, description, avatar           | Home                         |
+| Owner        | The person responsible for it             | Home                         |
+| Instructions | Its role and how it works                 | Home                         |
+| Memory       | What it has learned                       | Home                         |
+| Tools        | What it may use                           | Home, offered by its runtime |
+| Access       | Who can talk to it, and at what level     | Home                         |
+| Runtime      | Where its turns run, and on which model   | Set in the home              |
+| Knowledge    | Pages it shares with the other bots there | Home                         |
+| Policies     | When it answers, per channel or thread    | Home                         |
 
 **Each bot has its own model,** set in WordPress with its other settings. A bot without one uses its home's default. WordPress Studio's agent works the same way, and the message box has no model switcher in any chat. Until Studio's own site exists, the agent runs on WordPress Studio's usual model.
 
@@ -202,18 +202,19 @@ While it is only on one computer, its bots don't follow the person to their phon
 
 ## Shared knowledge
 
-Memory is what one bot has learned. **Knowledge** is what the whole organization knows: how the business works, its clients, its style, its decisions. Every bot there reads the same documents, so nobody explains the business to each bot in turn.
+Memory is what one bot has learned. **Knowledge** is what the whole organization knows: how the business works, its clients, its style, its decisions. Every bot there reads the same pages, so nobody explains the business to each bot in turn.
 
-- It's kept in the home WordPress, as documents people can read and edit.
+- It's kept in the home WordPress, as pages people can read and edit.
+- Pages form a tree: a page can have others inside it, such as **Clients**, then **Acme**, then **Pricing**. People and bots see the same tree, and a bot puts a new page where it belongs.
 - It's private unless the organization makes it public, and access is checked on every read.
 - Bots can add to it. Every change records the person and the bot that made it.
-- A bot sees only the documents the person asking may see.
-- A document can be limited to certain people, such as one that holds client records.
-- A file such as a PDF can be added, and becomes a document people and bots can search. The organization's AI model reads the PDF. The original file can usually be opened by anyone who has its link, even when the knowledge is private.
-- Joining an organization lets a person read its documents _(planned)_.
-- WordPress Studio has a place to read, edit and add documents _(planned)_.
+- A bot sees only the pages the person asking may see.
+- A page can be limited to certain people, such as one that holds client records.
+- A file such as a PDF can be added, and becomes a page people and bots can search. The organization's AI model reads the PDF. The original file can usually be opened by anyone who has its link, even when the knowledge is private.
+- Joining an organization lets a person read its knowledge _(planned)_.
+- WordPress Studio has a **Knowledge** screen, opened from the sidebar, to read, edit, add and delete pages _(in review)_. It starts with the knowledge that bots on the person's computer share. Live sites, a page's history, limiting who can read a page and adding PDFs join it later _(planned)_.
 
-[Intelligence](https://github.com/Automattic/intelligence) provides it. It's a WordPress plugin that keeps the documents as a wiki in the home, stored as WordPress posts, and gives every bot the same search and read tools. It can also search outside sources that the organization connects. It is its own plugin, installed when a home is set up, so it works on sites that don't use WordPress Studio.
+[Intelligence](https://github.com/Automattic/intelligence) provides it. It's a WordPress plugin that keeps the pages as a wiki in the home, stored as WordPress posts, and gives every bot the same search and read tools. It can also search outside sources that the organization connects. It is its own plugin, installed when a home is set up, so it works on sites that don't use WordPress Studio.
 
 ## Channels and threads
 
@@ -417,7 +418,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 
 ## In WordPress Studio
 
-- **Sidebar:** the organization at the top, then its own channels, then its sites. Each site has its chats and its channels inside it, and each channel has its threads. Sites look the same as without bots, with an icon for a live site and another for one on this computer. Someone with several organizations switches between them at the top. Bots and people aren't listed in the sidebar. Bots are added and changed in the Bots screen. A one-to-one chat with a bot or a person gets its own row once it's started _(planned)_.
+- **Sidebar:** the organization at the top, then its own channels, then its sites. Each site has its chats and its channels inside it, and each channel has its threads. Sites look the same as without bots, with an icon for a live site and another for one on this computer. Someone with several organizations switches between them at the top. Bots and people aren't listed in the sidebar. Bots are added and changed in the Bots screen. A one-to-one chat with a bot or a person gets its own row once it's started _(planned)_. **Knowledge** opens from the sidebar too _(in review)_.
 - **Sites:** a screen with every site the organization manages, where people add a site and open it. It becomes **Sites and accounts** once the first kind of account can be connected, so the name never promises something that isn't there.
 - **Organization switcher:** appears only for someone who belongs to two or more.
 - **Conversation header:** the conversation's members, each bot with its policy. Whether each bot is online is _(planned)_.
@@ -435,7 +436,7 @@ Local chats use the same model of members, authors and policies, so a local chat
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | **Agents API**       | Bot registration, channels, members, policies, transcripts, access, search, the A2A server                                          |
 | **Data Machine**     | The bots themselves: creating and installing them, instructions, memory, tools, models, automations, and running turns in PHP       |
-| **Intelligence**     | Shared knowledge: the organization's documents, and searching them                                                                  |
+| **Intelligence**     | Shared knowledge: the organization's pages, and searching them                                                                      |
 | **WP Coding Agents** | Runtimes: queueing turns, runtimes that collect them, calls to remote bots, bridges. Setting up a site for its bot with one command |
 | **WordPress Studio** | The interface, and the runtime for the bots on a person's computer, including its own                                               |
 | **WordPress.com**    | Hosting: running a site's bot in the cloud                                                                                          |
@@ -474,13 +475,13 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): what each change did to the site ([#6682](https://github.com/Automattic/studio/pull/6682), draft), and whether its pages still render ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
 - [ ] Approvals when a bot made in WordPress Studio uses a local site's tools
 - [ ] The same "are you sure?" check for every bot, using the decision model WordPress.com hosts
-- [ ] A place for people to read, edit and add shared documents
+- [ ] The **Knowledge** screen ([#7329](https://github.com/Automattic/studio/pull/7329)), first for bots on the person's computer, then for live sites
 - [ ] Automations on live sites: what happens when the owner leaves, and counting each run toward the site's usage
 
 **2. Live sites and the team.**
 
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)
-- [ ] The team channel, and invites from the conversation, which also let the person read shared documents
+- [ ] The team channel, and invites from the conversation, which also let the person read the organization's knowledge
 - [ ] Changing a bot's answering settings by asking it, in local chats
 - [ ] Channels linked to several sites and accounts
 - [ ] **Add bot** on a live site
@@ -564,7 +565,7 @@ Settled in December 2026. Changing one takes a reason, recorded here.
 16. **Start with the basics and iterate.** Extra screens, such as one list of everything waiting for approval, wait until people are using the basics.
 17. **Being in an organization means having been added to it.** An account on the home isn't enough, so a public site's subscribers and customers never see its channels.
 18. **Threads work like Discord's.** They are named conversations listed under their channel. People start them. By default a bot answers where it was asked, and a channel can choose a thread per answer instead.
-19. **The sidebar lists places:** the organization's channels, then its sites with their channels and threads. Only a channel has a `#`. Bots and people are together in each channel's member list, with a filter for either. In the sidebar, a list of them would grow with the team and only be a shortcut to starting a chat.
+19. **The sidebar lists places:** the organization's channels, then its sites with their channels and threads. Knowledge has an entry of its own. Only a channel has a `#`. Bots and people are together in each channel's member list, with a filter for either. In the sidebar, a list of them would grow with the team and only be a shortcut to starting a chat.
 20. **External bots come last.** The plumbing supports them, and WordPress Studio has no screen for adding one. See [External bots](#external-bots).
 21. **WordPress Studio's agent is a bot like any other, and no bot inherits its instructions.** Every bot shares a short prompt about its tools and sites. Everything else belongs to one bot. Skills are picked for each bot, one by one, and a bot can have its own.
 22. **WordPress Studio's opinions are defaults.** How people use channels, threads, members and bots is theirs to change. Only permissions are fixed, by each site.

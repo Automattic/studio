@@ -24,9 +24,9 @@ export interface ToolPromptContribution {
 	promptSnippet?: string;
 }
 
-// A section a bot changes in one of its own files.
+// A section a bot changes in one of its own files, or in what the bots know about the user.
 export interface MemoryChange {
-	file: 'MEMORY.md' | 'SOUL.md';
+	file: 'MEMORY.md' | 'SOUL.md' | 'USER.md';
 	section: string;
 	content: string;
 	mode: 'append' | 'set';

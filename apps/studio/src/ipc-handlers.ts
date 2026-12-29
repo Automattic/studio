@@ -316,6 +316,7 @@ export {
 
 export {
 	connectAgentApp,
+	getAboutYou,
 	getAgentApps,
 	getAiSettings,
 	getGlobalAgentInstructions,
@@ -329,6 +330,7 @@ export {
 	selectAiProviderModels,
 	startProviderConnect,
 	cancelProviderConnect,
+	saveAboutYou,
 	saveGlobalAgentInstructions,
 	saveOnboardingHints,
 	saveWapuuScore,

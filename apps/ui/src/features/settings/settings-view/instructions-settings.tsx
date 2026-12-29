@@ -3,6 +3,7 @@ import {
 	useAgentInstructionsEnabled,
 	useSetAgentInstructionsEnabled,
 } from '@/data/queries/use-agent-instructions';
+import { AboutYou } from './about-you';
 import { InstructionsEditor } from './instructions-editor';
 import { SettingsGroup, SettingsRow, SettingsSectionLink, SettingsToggle } from './rows';
 import styles from './style.module.css';
@@ -46,6 +47,7 @@ export function InstructionsSettings( {
 				</SettingsRow>
 				<InstructionsEditor forBots={ forBots } />
 			</SettingsGroup>
+			{ forBots && <AboutYou /> }
 		</div>
 	);
 }

@@ -846,6 +846,13 @@ export function createIpcConnector(): Connector {
 			await ipcApi.saveGlobalAgentInstructions( content, options );
 		},
 
+		async getAboutYou() {
+			return ( await ipcApi.getAboutYou() ) as string | null;
+		},
+		async saveAboutYou( content ) {
+			await ipcApi.saveAboutYou( content );
+		},
+
 		async getAiSettings(): Promise< AiSettings > {
 			return ( await ipcApi.getAiSettings() ) as AiSettings;
 		},

@@ -21,6 +21,9 @@ export type PortConflict = {
 // What a host answers in place of the started site, so the UI can offer to close the holder.
 export type PortConflictResult = { error: string; portConflict: PortConflict };
 
+// Windows itself, which listens for IIS and other services that share its web server.
+const WINDOWS_SYSTEM_PID = 4;
+
 const TERMINATE_GRACE_MS = 2000;
 const POLL_INTERVAL_MS = 100;
 
@@ -174,7 +177,7 @@ async function getWindowsProcessName( pid: number ): Promise< string | undefined
 
 /**
  * The process that listens on `port`. Nothing when the port is free, or when the process belongs
- * to another user and the system hides it.
+ * to another user and the system hides it, or is Windows itself, which must never be closed.
  */
 export async function findPortHolder( port: number ): Promise< PortHolder | undefined > {
 	const pid = await findListenerPid( port );
@@ -182,6 +185,9 @@ export async function findPortHolder( port: number ): Promise< PortHolder | unde
 		return undefined;
 	}
 	if ( process.platform === 'win32' ) {
+		if ( pid === WINDOWS_SYSTEM_PID ) {
+			return undefined;
+		}
 		const name = await getWindowsProcessName( pid );
 		return name ? { pid, name } : undefined;
 	}

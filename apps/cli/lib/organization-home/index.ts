@@ -12,9 +12,7 @@ import { isNetworkError } from '@studio/common/lib/network-utils';
 import { createPassword } from '@studio/common/lib/passwords';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
 import { listAiSessions } from '@studio/agent/node/sessions/store';
-import { readConfig, updateConfig } from '@studio/common/lib/config/store';
-import { readSkillsForAgent } from '@studio/common/lib/global-skills';
-import { loadSkills } from '@studio/agent/core/skills';
+import { updateConfig } from '@studio/common/lib/config/store';
 import type { BotSkill } from '@studio/common/sites/bot-skills';
 import {
 	getOrganizationDirectory,
@@ -72,8 +70,8 @@ import type {
 export const PLUGINS = [
 	{
 		slug: 'data-machine',
-		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.286.0/data-machine.zip',
-		sha256: '4e57e1c90fdb3211c6ab46aa1ece06ab51ee3b115b8b5f0f25417f9074a01658',
+		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.287.0/data-machine.zip',
+		sha256: 'c07bb20fa5542f84374a5df45d8fbb263f23d5cc96b499d47378720b7a9bac14',
 	},
 	{
 		slug: 'intelligence',
@@ -390,26 +388,7 @@ export async function listOrganizationBots(): Promise< OrganizationBot[] > {
 
 /** Adds a bot, or changes the one with that id. Resolves with the bots there are now. */
 export async function saveHomeBot( change: BotChange ): Promise< OrganizationBot[] > {
-	if ( ! ( 'name' in change ) || change.id === STUDIO_BOT.id ) {
-		return askForBots( { ...change, do: 'save' } );
-	}
-	const picked =
-		change.sharedSkills ??
-		( change.id
-			? ( await readOrganizationBots() ).find( ( bot ) => bot.id === change.id )?.sharedSkills
-			: undefined );
-	if ( ! picked?.length ) return askForBots( { ...change, hasSharedSkills: false, do: 'save' } );
-	const sites = ( await readConfig() ).sites.filter(
-		( site ) => ! change.sites || change.sites.includes( site.id )
-	);
-	const skills = await Promise.all( [
-		readSkillsForAgent(),
-		...sites.map( ( site ) => readSkillsForAgent( site.path ) ),
-	] );
-	const hasSharedSkills =
-		loadSkills().some( ( { name } ) => picked.includes( name ) ) ||
-		skills.flat().some( ( { name, description } ) => description && picked.includes( name ) );
-	return askForBots( { ...change, hasSharedSkills, do: 'save' } );
+	return askForBots( { ...change, do: 'save' } );
 }
 
 /** Deletes a bot, its instructions and its memory. Resolves with the bots left. */

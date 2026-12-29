@@ -189,9 +189,6 @@ function studio_save_bot_config( $agent_id, $input ) {
 	$skills = isset( $input['sharedSkills'] )
 		? array( 'skill_policy' => array( 'mode' => 'explicit', 'allowed' => $input['sharedSkills'] ) )
 		: array();
-	if ( $skills || isset( $input['ownSkillChanges'] ) || isset( $input['tools'] ) ) {
-		studio_set_skill_tool( $wanted, ! empty( $input['hasSharedSkills'] ) || studio_own_skills( $agent_id ) );
-	}
 	if ( isset( $input['icon'] ) ) {
 		unset( $wanted['icon_url'] );
 		if ( '' !== $input['icon'] ) {
@@ -241,28 +238,8 @@ function studio_change_bot_skills( $agent_id, $input ) {
 	}
 }
 
-// The catalog decides whether Studio offers this tool, even for a custom allow or deny list.
-function studio_set_skill_tool( &$config, $has_skills ) {
-	if ( ! isset( $config['tool_policy']['mode'] ) ) {
-		return;
-	}
-	$policy = &$config['tool_policy'];
-	$tools  = array_values( array_diff( $policy['tools'] ?? array(), array( 'Skill' ) ) );
-	if ( ( 'allow' === $policy['mode'] && $has_skills ) || ( 'deny' === $policy['mode'] && ! $has_skills ) ) {
-		$tools[] = 'Skill';
-	}
-	$policy['tools'] = $tools;
-}
-
 function studio_save_bot_skill( $input ) {
-	$agent_id = studio_find_bot( $input['id'] )['agent_id'];
-	studio_write_bot_skill( $agent_id, $input['skill'] );
-	$config = studio_read_config( $agent_id );
-	$wanted = $config;
-	studio_set_skill_tool( $wanted, true );
-	if ( $wanted != $config ) {
-		studio_run( 'datamachine/update-agent', array( 'agent_id' => $agent_id, 'agent_config' => $wanted ) );
-	}
+	studio_write_bot_skill( studio_find_bot( $input['id'] )['agent_id'], $input['skill'] );
 	return studio_list_bots();
 }
 

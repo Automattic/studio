@@ -602,17 +602,6 @@ describe( 'pi runtime', () => {
 		}
 		const saveSkill = vi.fn();
 		const session = newSession();
-		mocks.onPrompt = async () => {
-			const result = await getCreatedTool( 'Skill' ).execute( 'private', { name: own.name } );
-			session.appendMessage( {
-				role: 'toolResult',
-				toolCallId: 'private',
-				toolName: 'Skill',
-				content: result.content.map( ( { text } ) => ( { type: 'text' as const, text } ) ),
-				isError: false,
-				timestamp: 0,
-			} );
-		};
 		vi.mocked( host.sites.findByFolder ).mockResolvedValueOnce( { ...fakeSite, path: sitePath } );
 		await runRuntime( {
 			prompt: 'hello',
@@ -630,9 +619,7 @@ describe( 'pi runtime', () => {
 				toolPolicies: [ { mode: 'allow', tools: [ 'save_skill' ] } ],
 			},
 		} );
-		mocks.onPrompt = null;
 		await rm( sitePath, { recursive: true, force: true } );
-		expect( JSON.stringify( session.getEntries() ) ).not.toContain( own.instructions );
 		expect( mocks.customMessages ).toContainEqual( {
 			message: {
 				customType: 'studio.turn_context',

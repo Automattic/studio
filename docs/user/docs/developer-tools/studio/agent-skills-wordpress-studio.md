@@ -18,14 +18,14 @@ An Agent Skill is a `SKILL.md` file that tells an agent how to approach one area
 
 <span id="available-skills-in-wordpress-studio"></span>WordPress Studio includes these skills for each site. The folder name each one installs into is in parentheses.
 
-| Skill                  | Folder                  | What it covers                                                    |
-| ---------------------- | ----------------------- | ----------------------------------------------------------------- |
-| **Studio CLI**         | `studio-cli`            | WordPress development workflows that use the WordPress Studio CLI |
-| **Plugin Development** | `wp-plugin-development` | Hooks, settings API, security, and packaging                      |
-| **Block Development**  | `wp-block-development`  | `block.json`, attributes, rendering, and deprecations             |
-| **Block Themes**       | `wp-block-themes`       | `theme.json`, templates, patterns, and style variations           |
-| **REST API**           | `wp-rest-api`           | Routes, endpoints, schema, and authentication                     |
-| **WP-CLI & Ops**       | `wp-wpcli-and-ops`      | CLI commands, automation, and search-replace                      |
+| Skill | Folder | What it covers |
+| --- | --- | --- |
+| **Studio CLI** | `studio-cli` | WordPress development workflows that use the WordPress Studio CLI |
+| **Plugin Development** | `wp-plugin-development` | Hooks, settings API, security, and packaging |
+| **Block Development** | `wp-block-development` | `block.json`, attributes, rendering, and deprecations |
+| **Block Themes** | `wp-block-themes` | `theme.json`, templates, patterns, and style variations |
+| **REST API** | `wp-rest-api` | Routes, endpoints, schema, and authentication |
+| **WP-CLI & Ops** | `wp-wpcli-and-ops` | CLI commands, automation, and search-replace |
 
 ## Manage skills for all sites
 

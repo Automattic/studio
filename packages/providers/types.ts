@@ -599,6 +599,10 @@ export interface SiteConversation {
 	isMain?: boolean;
 	// Older sites omit the reader's identity; null means there is no identified reader.
 	viewer?: string | null;
+	// The ids of the agents working on an answer now, and of those whose turn comes after.
+	// Older sites omit both.
+	activeAgents?: string[];
+	nextAgents?: string[];
 	// How many messages came before these, when the site has more.
 	earlier?: number;
 	origin?: {

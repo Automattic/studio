@@ -76,12 +76,15 @@ it( 'reads a WordPress.com site’s conversations', async () => {
 	const history = [
 		{ messageId: 'm1', role: 'user', parts: [ { kind: 'text', text: 'Hello' } ], metadata: null },
 	];
-	reply = { body: { result: { tasks: [ { ...task, history } ] } } };
+	const metadata = { ...task.metadata, activeAgents: [ 'franklin' ], nextAgents: [ 'ledger' ] };
+	reply = { body: { result: { tasks: [ { ...task, metadata, history } ] } } };
 	await expect(
 		wpcomSites.conversations!.get( config, 123, 'site-agent', 'u1-abc' )
 	).resolves.toEqual( {
 		id: 'u1-abc',
 		updatedAt: '2026-12-22T21:30:18+00:00',
+		activeAgents: [ 'franklin' ],
+		nextAgents: [ 'ledger' ],
 		messages: [ { id: 'm1', role: 'user', text: 'Hello', author: undefined, agent: undefined } ],
 	} );
 
@@ -274,6 +277,8 @@ it.each( [
 			session_id: 'main',
 			is_main: true,
 			viewer: 'user:17',
+			active_agents: [ 'franklin' ],
+			next_agents: [ 'ledger' ],
 			owner_type: 'channel',
 			owner_key: '42',
 			title: '',
@@ -299,6 +304,8 @@ it.each( [
 			id: 'main',
 			isMain: true,
 			viewer: 'user:17',
+			activeAgents: [ 'franklin' ],
+			nextAgents: [ 'ledger' ],
 			channelId: '42',
 			messages: [
 				{

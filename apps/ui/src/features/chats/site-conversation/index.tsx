@@ -5,7 +5,7 @@ import { Button, IconButton, ToolbarButton } from '@studio/ds';
 import { ChevronRightIcon, GlobeIcon, MessageSquareTextIcon, XIcon } from '@studio/ds/icons';
 import { DEFAULT_PROVIDER_ID, getDefaultAiModel, normalizeChannelSiteUrl } from '@studio/providers';
 import { Link, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import {
 	Fragment,
@@ -43,6 +43,7 @@ import {
 	useStartChannelThread,
 } from '@/data/queries/use-site-conversations';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
+import { useUserLocale } from '@/data/queries/use-user-locale';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { useOpenSite } from '@/data/use-open-site';
@@ -186,6 +187,27 @@ const getMessageTop = ( scrollNode: HTMLElement | null, id: string ) =>
 	Array.from( scrollNode?.querySelectorAll< HTMLElement >( '[data-message-id]' ) ?? [] )
 		.find( ( node ) => node.dataset.messageId === id )
 		?.getBoundingClientRect().top;
+
+function describeActivity( working: string[], next: string[], locale: string ) {
+	if ( ! working.length ) return;
+	const list = new Intl.ListFormat( locale );
+	const now = sprintf(
+		/* translators: %s: The names of the bots writing an answer, such as "Ada and Max". */
+		_n( '%s is working', '%s are working', working.length ),
+		list.format( working )
+	);
+	if ( ! next.length ) return now;
+	return sprintf(
+		/* translators: %1$s: Who is working, such as "Ada is working". %2$s: Who comes after, such as "Max is next". */
+		__( '%1$s · %2$s' ),
+		now,
+		sprintf(
+			/* translators: %s: The names of the bots that answer after the ones working now. */
+			_n( '%s is next', '%s are next', next.length ),
+			list.format( next )
+		)
+	);
+}
 
 function EarlierMessages( {
 	site,
@@ -340,6 +362,7 @@ export function SiteConversationView( {
 	const [ browsing, setBrowsing ] = useState< string >();
 	const { sending, send, sendThreadReply } = useSendToSiteConversation( site, query );
 	const agents = useConversationAgents( site );
+	const locale = useUserLocale() ?? 'en';
 	const members = useSiteConversationMembers( site, conversationId, !! data );
 	const people = members?.filter( ( member ) => member.type === 'person' );
 	const multiplayer = useUserPreferences().data?.multiplayer;
@@ -366,6 +389,12 @@ export function SiteConversationView( {
 		const agent = type === 'bot' ? findAgent( id ) : undefined;
 		return agent && { name: agent.name, avatar: agent.icon };
 	};
+	const agentNames = ( ids: string[] = [] ) =>
+		ids.map( ( id ) => findAuthor( 'bot', id )?.name || id );
+	// The site says who is working, whoever asked. An older one doesn't, or it hasn't started yet.
+	const activity =
+		describeActivity( agentNames( data?.activeAgents ), agentNames( data?.nextAgents ), locale ) ??
+		( sending.length ? __( 'Working' ) : undefined );
 	const messageName = ( message: Message ) => {
 		const person = message.role === 'user';
 		const member = findAuthor(
@@ -880,7 +909,7 @@ export function SiteConversationView( {
 									/>
 								</div>
 							) ) }
-						{ sending.length ? <StartingActivity label={ __( 'Working' ) } /> : null }
+						{ activity && <StartingActivity label={ activity } /> }
 					</div>
 				</div>
 			) : unreadable ? null : (

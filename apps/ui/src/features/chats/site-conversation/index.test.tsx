@@ -22,7 +22,8 @@ const messages: SiteConversation[ 'messages' ] = [
 beforeEach( () => {
 	localStorage.clear();
 	clearComposerDrafts();
-	vi.useFakeTimers( { shouldAdvanceTime: true } );
+	// The sidebar hides threads that have been quiet for a week, so today can't be any later date.
+	vi.useFakeTimers( { shouldAdvanceTime: true, now: new Date( '2026-12-23T12:00:00Z' ) } );
 } );
 afterEach( () => {
 	vi.useRealTimers();

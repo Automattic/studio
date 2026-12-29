@@ -102,7 +102,7 @@ export async function listHydratedAiSessions(
 		listAiSessions( rootDirectory ),
 		readSessionsMetadata(),
 	] );
-	const channels = sessions.some( ( session ) => session.isChannelMain )
+	const channels = sessions.some( ( session ) => session.isChannelMain && session.channelId )
 		? await readOrganizationChannels()
 		: [];
 	const titles = new Map( channels.map( ( { id, name } ) => [ id, name ] ) );
@@ -116,7 +116,7 @@ export async function listHydratedAiSessions(
 }
 
 async function readMainChannelTitle( summary: AiSessionSummary ) {
-	if ( ! summary.isChannelMain ) return;
+	if ( ! summary.isChannelMain || ! summary.channelId ) return;
 	return ( await readOrganizationChannels() ).find(
 		( channel ) => channel.id === summary.channelId
 	)?.name;
@@ -228,14 +228,33 @@ export async function createHydratedAiSession(
 			return hydrateAiSessionSummary( summary, metadata, isChannelMain ? channel.name : undefined );
 		} );
 	}
+	if ( isChannelMain ) {
+		return withOrganizationLock( 'chat.lock', async () => {
+			const owner = remoteSite?.id ?? site?.id;
+			const main = ( await listHydratedAiSessions( rootDirectory ) ).find(
+				( session ) => session.isChannelMain && ! session.channelId && session.ownerSiteId === owner
+			);
+			return main ?? createStudioChat( rootDirectory, site, remoteSite, true );
+		} );
+	}
+	return createStudioChat( rootDirectory, site, remoteSite );
+}
+
+async function createStudioChat(
+	rootDirectory: string,
+	site?: SessionSite,
+	remoteSite?: RemoteSessionSite,
+	isChannelMain?: boolean
+) {
 	if ( remoteSite ) {
-		return createRemoteAiSession( rootDirectory, remoteSite );
+		return createRemoteAiSession( rootDirectory, remoteSite, isChannelMain );
 	}
 	if ( ! site ) {
-		return hydrateAiSessionSummary( await createAiSession( rootDirectory ) );
+		return hydrateAiSessionSummary( await createAiSession( rootDirectory, { isChannelMain } ) );
 	}
 
 	const created = await createAiSession( rootDirectory, {
+		isChannelMain,
 		site: { id: site.id, name: site.name, path: site.path },
 	} );
 	const placement = await setAiSessionSitePlacement( created.id, {
@@ -248,7 +267,8 @@ export async function createHydratedAiSession(
 
 async function createRemoteAiSession(
 	rootDirectory: string,
-	{ id, name, url, siteAgent }: RemoteSessionSite
+	{ id, name, url, siteAgent }: RemoteSessionSite,
+	isChannelMain?: boolean
 ): Promise< AiSessionSummary > {
 	if (
 		! parseRemoteSite( String( id ) ).identifier ||
@@ -258,6 +278,7 @@ async function createRemoteAiSession(
 		throw new Error( `Unsupported remote site: ${ id }` );
 	}
 	const created = await createAiSession( rootDirectory, {
+		isChannelMain,
 		site: { id, name, path: '', remoteSite: id, url },
 	} );
 	if ( siteAgent ) {

@@ -57,6 +57,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	conversationUnread,
 	conversationActive,
 	multiplayerContent,
+	channelLayout,
 	onNewChannel,
 }: {
 	rowLabel: string;
@@ -82,6 +83,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	conversationUnread?: boolean;
 	conversationActive?: boolean;
 	multiplayerContent?: ReactNode;
+	channelLayout?: boolean;
 	onNewChannel?: ( focus: RefObject< HTMLButtonElement | null > ) => void;
 } ) {
 	const { site } = row;
@@ -228,7 +230,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 										<TriangleAlertIcon />
 									</Badge>
 								) : null }
-								{ ( ! showUnread || canStartSiteChat( site ) ) && (
+								{ ! channelLayout && ( ! showUnread || canStartSiteChat( site ) ) && (
 									<SidebarIconButton
 										icon={ <SquarePenIcon /> }
 										label={ sprintf( __( 'New chat for %s' ), rowLabel ) }
@@ -245,7 +247,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 			{ actions.renameDialog }
 			{ actions.removeDialog }
 			{ showContent && multiplayerContent }
-			{ expanded && ( hasChats || loadError ) && (
+			{ ! channelLayout && expanded && ( hasChats || loadError ) && (
 				<SiteChats
 					site={ site }
 					chats={ chats }

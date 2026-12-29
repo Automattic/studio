@@ -51,7 +51,12 @@ import {
 	requestAnnotationSend,
 	setAnnotating,
 } from '@/features/annotations';
-import { pendingPreviewChat, SiteWorkspace, SessionHeader } from '@/features/chats';
+import {
+	ChannelBreadcrumb,
+	pendingPreviewChat,
+	SiteWorkspace,
+	SessionHeader,
+} from '@/features/chats';
 import { CommandPalette } from '@/features/commands';
 import { pendingComposerFilesSlot } from '@/features/composer';
 import { SidebarLayout, HeaderSidebarToggle, rememberVisit } from '@/features/sidebar';
@@ -586,12 +591,16 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 											start={ <HeaderSidebarToggle /> }
 											site={ routeSite }
 											context={
-												conversation && (
+												conversation ? (
 													<div
 														ref={ setChatBreadcrumb }
 														className={ styles.headerSlot }
 														hidden={ chatHidden }
 													/>
+												) : (
+													! chatHidden && (
+														<ChannelBreadcrumb session={ sessionSummary } site={ sessionSite } />
+													)
 												)
 											}
 											end={
@@ -645,9 +654,9 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 			</SiteHeaderActionsProvider>
 			<CommandPalette
 				site={ routeLocalSite }
+				threadSite={ routeSite }
 				session={ sessionSummary }
 				draftSiteId={ newSessionSiteId ? routeSite?.id : undefined }
-				previewSite={ conversation ? routeSite : undefined }
 				panelShown={ panelVisible }
 			/>
 		</SidebarLayout>

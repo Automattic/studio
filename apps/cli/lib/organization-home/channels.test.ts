@@ -45,6 +45,29 @@ afterEach( async () => {
 	await fs.rm( directory, { recursive: true, force: true } );
 } );
 
+it( 'creates one default main conversation per owner without setting up WordPress', async () => {
+	const root = getSessionsDirectory();
+	const site = { id: 'one', name: 'My site', path: path.join( directory, 'site' ) };
+	for ( const owner of [ undefined, site ] ) {
+		const open = () => createHydratedAiSession( root, { site: owner, isChannelMain: true } );
+		const [ main, concurrent ] = await Promise.all( [ open(), open() ] );
+		expect( concurrent.id ).toBe( main.id );
+		const { summary } = await loadHydratedAiSession( root, main.id );
+		expect( summary.isChannelMain ).toBe( true );
+		expect( summary.ownerSiteId ).toBe( owner?.id );
+		expect( summary.channelId ).toBeUndefined();
+		await expect(
+			updateHydratedAiSessionMetadata( root, main.id, { title: 'Renamed' } )
+		).rejects.toThrow();
+		await expect( deleteHydratedAiSession( root, main.id ) ).rejects.toThrow();
+	}
+	expect( await listHydratedAiSessions( root ) ).toHaveLength( 2 );
+	await expect(
+		fs.stat( path.join( getOrganizationDirectory(), 'wordpress' ) )
+	).rejects.toMatchObject( { code: 'ENOENT' } );
+	expect( await getOrganizationChannels() ).toEqual( [] );
+} );
+
 it( 'leaves no listed channel if home setup fails', async () => {
 	vi.mocked( downloadFile ).mockRejectedValue( new Error( 'Download failed' ) );
 	await expect(

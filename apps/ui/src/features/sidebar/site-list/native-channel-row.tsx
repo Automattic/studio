@@ -137,6 +137,8 @@ export function ChannelRow< Thread extends { id: string; updatedAt?: string } >(
 	preload,
 	mentionedIds = [],
 	since,
+	includeOlder = false,
+	working,
 	unread,
 	isThreadUnread,
 	onSelect,
@@ -153,15 +155,19 @@ export function ChannelRow< Thread extends { id: string; updatedAt?: string } >(
 	preload?: ComponentProps< typeof SidebarMenuButton >;
 	mentionedIds?: string[];
 	since: number;
+	includeOlder?: boolean;
+	working?: boolean;
 	unread?: boolean;
 	isThreadUnread?: ( thread: Thread ) => boolean;
 	onSelect: () => Promise< void >;
-	actions: ReactNode;
+	actions?: ReactNode;
 	renderThread: ( thread: Thread ) => ReactNode;
 } ) {
 	const [ opening, setOpening ] = useState( false );
 	const [ count, setCount ] = useState( 5 );
-	const recent = threads.filter( ( thread ) => isActiveSince( thread, since ) );
+	const recent = includeOlder
+		? threads
+		: threads.filter( ( thread ) => isActiveSince( thread, since ) );
 	const listed = new Set( recent.slice( 0, count ).map( ( thread ) => thread.id ) );
 	const visible = threads.filter(
 		( { id } ) => listed.has( id ) || id === activeId || mentionedIds.includes( id )
@@ -200,7 +206,9 @@ export function ChannelRow< Thread extends { id: string; updatedAt?: string } >(
 					} }
 				>
 					<HashIcon />
-					<SidebarMenuLabel>{ name }</SidebarMenuLabel>
+					<SidebarMenuLabel className={ working ? 'studio-shimmer' : undefined }>
+						{ name }
+					</SidebarMenuLabel>
 					{ mentioned ? (
 						<Badge
 							variant="accent"

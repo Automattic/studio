@@ -68,10 +68,7 @@ import type {
 	BotChange,
 	ListedBot as OrganizationBot,
 } from '@studio/common/sites/organization-bots';
-import type {
-	SharedDocumentRequest,
-	SharedDocumentResult,
-} from '@studio/common/sites/shared-documents';
+import type { KnowledgeRequest, KnowledgeResult } from '@studio/common/sites/knowledge';
 import type { ListedSiteAbility } from '@studio/common/sites/site-abilities';
 import type {
 	OrganizationChannel,
@@ -858,8 +855,8 @@ export interface Connector {
 	// Adds a bot, or changes the one with the draft's id. Both writes return the bots there are then.
 	saveOrganizationBot( draft: BotChange ): Promise< OrganizationBot[] >;
 	deleteOrganizationBot( id: string ): Promise< OrganizationBot[] >;
-	// The documents that the bots on this computer share.
-	requestSharedDocuments( request: SharedDocumentRequest ): Promise< SharedDocumentResult >;
+	// The Knowledge pages that the bots on this computer share.
+	requestKnowledge( request: KnowledgeRequest ): Promise< KnowledgeResult >;
 	// What the bots do on a schedule. A change returns the automations there are then.
 	getOrganizationAutomations(): Promise< Automation[] >;
 	changeOrganizationAutomation( change: AutomationChange ): Promise< Automation[] >;

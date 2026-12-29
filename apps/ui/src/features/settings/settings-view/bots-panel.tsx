@@ -54,7 +54,6 @@ import { useModelAccess } from '@/features/composer';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { AgentAvatar } from '@/lib/agent-avatar';
-import { SharedDocumentsGroup } from './shared-documents-group';
 import { AutomationsGroup } from './automations-group';
 import { BotAvatar } from './bot-avatar';
 import { BotAccessDialog } from './bot-access-dialog';
@@ -959,7 +958,6 @@ export function BotsPanel() {
 					) }
 				</SettingsRow>
 			</SettingsGroup>
-			<SharedDocumentsGroup />
 			<AutomationsGroup bots={ data ?? [] } />
 			{ !! liveSites?.length && (
 				<SettingsGroup

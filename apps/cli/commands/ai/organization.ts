@@ -14,7 +14,7 @@ import {
 	readOrganizationBots,
 } from '@studio/common/sites/organization-bots';
 import { organizationChannelChangeSchema } from '@studio/common/sites/organization-channels';
-import { sharedDocumentRequestSchema } from '@studio/common/sites/shared-documents';
+import { knowledgeRequestSchema } from '@studio/common/sites/knowledge';
 import { RemoteSiteError } from '@studio/providers/errors';
 import { __ } from '@wordpress/i18n';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
@@ -29,7 +29,7 @@ import {
 	runOrganizationWpCli,
 	saveHomeBot,
 	stopOrganizationHome,
-	runHomeDocumentRequest,
+	runHomeKnowledgeRequest,
 } from 'cli/lib/organization-home';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
 import { ExpectedLoggerError, PlainLoggerError } from 'cli/lib/logger-error';
@@ -247,38 +247,37 @@ export const registerAutomationCommand = ( yargs: StudioArgv ) =>
 		},
 	} );
 
-export const registerDocumentCommand = ( yargs: StudioArgv ) =>
+export const registerKnowledgeCommand = ( yargs: StudioArgv ) =>
 	yargs.command( {
-		command: 'organization-document <action>',
+		command: 'organization-knowledge <action>',
 		describe: false,
 		builder: ( args ) =>
 			args
 				.positional( 'action', {
-					choices: sharedDocumentRequestSchema.options.map(
-						( schema ) => schema.shape.action.value
-					),
+					choices: knowledgeRequestSchema.options.map( ( schema ) => schema.shape.action.value ),
 					demandOption: true,
 				} )
 				.option( 'input-file', { type: 'string', demandOption: true, hidden: true } )
 				.option( 'path', { hidden: true } ),
 		handler: async ( { action, inputFile } ) => {
 			try {
-				const input = sharedDocumentRequestSchema.parse( {
+				const input = knowledgeRequestSchema.parse( {
 					...JSON.parse( await readFile( inputFile, 'utf8' ) ),
 					action,
 				} );
-				logger.reportResult( await runHomeDocumentRequest( input, logger ) );
+				logger.reportResult( await runHomeKnowledgeRequest( input, logger ) );
 			} catch ( error ) {
 				logger.reportError(
 					error instanceof LoggerError
 						? error
 						: new PlainLoggerError(
 								{
-									list: __( 'Couldn’t load shared documents.' ),
-									read: __( 'Couldn’t open the document.' ),
-									add: __( 'Couldn’t add the document.' ),
-									save: __( 'Couldn’t save the document.' ),
-									delete: __( 'Couldn’t delete the document.' ),
+									list: __( 'Couldn’t load pages.' ),
+									read: __( 'Couldn’t open the page.' ),
+									add: __( 'Couldn’t add the page.' ),
+									save: __( 'Couldn’t save the page.' ),
+									move: __( 'Couldn’t move the page.' ),
+									delete: __( 'Couldn’t delete the page.' ),
 								}[ action ],
 								error
 						  )

@@ -239,7 +239,7 @@ const api: IpcApi = {
 	getOrganizationChatMembers: ( input ) => ipcRendererInvoke( 'getOrganizationChatMembers', input ),
 	saveOrganizationBot: ( draft ) => ipcRendererInvoke( 'saveOrganizationBot', draft ),
 	deleteOrganizationBot: ( id ) => ipcRendererInvoke( 'deleteOrganizationBot', id ),
-	requestSharedDocuments: ( request ) => ipcRendererInvoke( 'requestSharedDocuments', request ),
+	requestKnowledge: ( request ) => ipcRendererInvoke( 'requestKnowledge', request ),
 	getOrganizationAutomations: () => ipcRendererInvoke( 'getOrganizationAutomations' ),
 	changeOrganizationAutomation: ( change ) =>
 		ipcRendererInvoke( 'changeOrganizationAutomation', change ),

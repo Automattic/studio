@@ -9,11 +9,7 @@ import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
 import { BOT_TOOL_ACCESS } from '@studio/common/sites/bot-tools';
 import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { __ } from '@wordpress/i18n';
-import {
-	sharedDocumentRequestSchema,
-	sharedDocumentResultSchema,
-	type SharedDocumentRequest,
-} from './shared-documents';
+import { knowledgeRequestSchema, knowledgeResultSchema, type KnowledgeRequest } from './knowledge';
 import { z } from 'zod';
 import { SKILL_NAME_PATTERN, SKILL_NAME_MAX_LENGTH } from '@studio/common/lib/skill-draft';
 import { botSkillSchema } from './bot-skills';
@@ -345,23 +341,23 @@ export async function saveOrganizationBot( execute: ExecuteCliCommand, change: B
 	);
 }
 
-export async function runOrganizationDocumentRequest(
+export async function runOrganizationKnowledgeRequest(
 	execute: ExecuteCliCommand,
-	request: SharedDocumentRequest
+	request: KnowledgeRequest
 ) {
-	const input = sharedDocumentRequestSchema.parse( request );
+	const input = knowledgeRequestSchema.parse( request );
 	if (
 		input.action === 'list' &&
 		( ! isMultiplayerEnabled() || ! ( await isOrganizationListed() ) )
 	) {
-		return { documents: [] };
+		return { pages: [] };
 	}
 	if ( ! isMultiplayerEnabled() ) throw new Error( __( 'Multiplayer mode is off.' ) );
 	return withOrganizationInput( input, ( file ) =>
 		runCliCommand(
 			execute,
-			[ 'code', 'organization-document', input.action, file ],
-			sharedDocumentResultSchema
+			[ 'code', 'organization-knowledge', input.action, file ],
+			knowledgeResultSchema
 		)
 	);
 }

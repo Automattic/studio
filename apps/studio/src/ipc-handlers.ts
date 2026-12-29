@@ -141,9 +141,9 @@ import {
 	type AutomationChange,
 	type BotChange,
 	type ListedBot,
-	runOrganizationDocumentRequest,
+	runOrganizationKnowledgeRequest,
 } from '@studio/common/sites/organization-bots';
-import type { SharedDocumentRequest } from '@studio/common/sites/shared-documents';
+import type { KnowledgeRequest } from '@studio/common/sites/knowledge';
 import {
 	getOrganizationChannels as listOrganizationChannels,
 	changeOrganizationChannel as changeChannel,
@@ -695,11 +695,8 @@ export async function deleteOrganizationBot(
 	return deleteBot( executeCliCommand, id );
 }
 
-export async function requestSharedDocuments(
-	_event: IpcMainInvokeEvent,
-	request: SharedDocumentRequest
-) {
-	return runOrganizationDocumentRequest( executeCliCommand, request );
+export async function requestKnowledge( _event: IpcMainInvokeEvent, request: KnowledgeRequest ) {
+	return runOrganizationKnowledgeRequest( executeCliCommand, request );
 }
 
 export async function getOrganizationAutomations(

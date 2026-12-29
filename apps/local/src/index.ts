@@ -98,9 +98,9 @@ import {
 	chatMembersInputSchema,
 	saveOrganizationBot,
 	stopOrganizationWhenOff,
-	runOrganizationDocumentRequest,
+	runOrganizationKnowledgeRequest,
 } from '@studio/common/sites/organization-bots';
-import { sharedDocumentRequestSchema } from '@studio/common/sites/shared-documents';
+import { knowledgeRequestSchema } from '@studio/common/sites/knowledge';
 import {
 	getOrganizationChannels,
 	changeOrganizationChannel,
@@ -2970,13 +2970,10 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	);
 
 	api.post(
-		'/organization/documents',
+		'/organization/knowledge',
 		asyncHandler( async ( req, res ) => {
 			res.json(
-				await runOrganizationDocumentRequest(
-					execute,
-					sharedDocumentRequestSchema.parse( req.body )
-				)
+				await runOrganizationKnowledgeRequest( execute, knowledgeRequestSchema.parse( req.body ) )
 			);
 		} )
 	);

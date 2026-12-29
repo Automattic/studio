@@ -448,6 +448,11 @@
 	display: contents;
 }
 
+/* Room for a long message. */
+.automationDialog {
+	max-width: 640px;
+}
+
 .providerChoices {
 	display: grid;
 	gap: var( --space-2 );

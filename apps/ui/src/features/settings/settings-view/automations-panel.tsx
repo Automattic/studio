@@ -1,18 +1,28 @@
 import {
 	AlertDialog,
+	Alert,
+	AlertDescription,
+	AlertTitle,
 	Button,
+	Dialog,
+	DialogClose,
 	DialogContent,
 	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
+	Field,
+	FieldDescription,
+	FieldLabel,
 	IconButton,
+	Input,
 	Menu,
+	Textarea,
 } from '@studio/ds';
-import { ChatIcon, EllipsisVerticalIcon, TrashIcon } from '@studio/ds/icons';
+import { ChatIcon, EllipsisVerticalIcon, PencilIcon, TrashIcon } from '@studio/ds/icons';
 import { useNavigate } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { errorMessage, knownErrorDescription } from '@/data/app-messages';
 import { useLiveBotSites } from '@/data/queries/use-live-sites';
 import {
@@ -21,7 +31,11 @@ import {
 	useOrganizationBots,
 } from '@/data/queries/use-organization-bots';
 import { useSessions } from '@/data/queries/use-sessions';
-import { useChangeSiteAutomation, useSiteAutomations } from '@/data/queries/use-site-automations';
+import {
+	useChangeSiteAutomation,
+	useEditSiteAutomation,
+	useSiteAutomations,
+} from '@/data/queries/use-site-automations';
 import { useConversationAgents } from '@/data/queries/use-site-conversations';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { getRemoteSiteName } from '@/data/remote-site-name';
@@ -98,6 +112,7 @@ function AutomationRow( {
 	change,
 	onChange,
 	onOpenChat,
+	onEdit,
 }: {
 	automation: Pick< Automation, 'name' | 'reads' | 'last' | 'paused' >;
 	bot?: { name: string; icon?: string };
@@ -107,6 +122,7 @@ function AutomationRow( {
 	change: AutomationChangeState;
 	onChange: ( action: 'pause' | 'resume' | 'delete' ) => void;
 	onOpenChat?: () => void;
+	onEdit?: () => void;
 } ) {
 	const [ deleting, setDeleting ] = useState( false );
 	// Shows the choice while the bots' WordPress saves it.
@@ -194,15 +210,19 @@ function AutomationRow( {
 					}
 				/>
 				<Menu.Popup side="bottom" align="end">
-					{ onOpenChat && (
-						<>
-							<Menu.Item onClick={ onOpenChat }>
-								<ChatIcon />
-								{ __( 'Open chat' ) }
-							</Menu.Item>
-							<Menu.Separator />
-						</>
+					{ onEdit && (
+						<Menu.Item onClick={ onEdit }>
+							<PencilIcon />
+							{ __( 'Edit' ) }
+						</Menu.Item>
 					) }
+					{ onOpenChat && (
+						<Menu.Item onClick={ onOpenChat }>
+							<ChatIcon />
+							{ __( 'Open chat' ) }
+						</Menu.Item>
+					) }
+					{ ( onEdit || onOpenChat ) && <Menu.Separator /> }
 					<Menu.Item destructive onClick={ () => setDeleting( true ) }>
 						<TrashIcon />
 						{ __( 'Delete' ) }
@@ -280,6 +300,109 @@ function LocalAutomations() {
 	);
 }
 
+function EditSiteAutomationDialog( {
+	site,
+	automation,
+	onClose,
+}: {
+	site: SiteDetails;
+	automation: SiteAutomation;
+	onClose: () => void;
+} ) {
+	const id = useId();
+	const save = useEditSiteAutomation( site );
+	const [ initial ] = useState( automation );
+	const [ name, setName ] = useState( initial.name );
+	const [ message, setMessage ] = useState( initial.message );
+	const changes = {
+		...( name.trim() !== initial.name && { name: name.trim() } ),
+		...( message !== initial.message && { message } ),
+	};
+	const canSave = !! name.trim() && !! message.trim() && Object.keys( changes ).length > 0;
+	return (
+		<Dialog open onOpenChange={ ( open ) => ! open && ! save.isPending && onClose() }>
+			<DialogContent layout="compact" className={ styles.automationDialog }>
+				<DialogHeader>
+					<DialogTitle>{ __( 'Edit automation' ) }</DialogTitle>
+					<DialogDescription>
+						{ sprintf(
+							/* translators: %s: a site's name. */
+							__( 'Runs on %s. Changes apply from the next run.' ),
+							getRemoteSiteName( site )
+						) }
+					</DialogDescription>
+				</DialogHeader>
+				<form
+					className={ styles.providerDialogForm }
+					onSubmit={ ( event ) => {
+						event.preventDefault();
+						if ( canSave && ! save.isPending ) {
+							save.mutate(
+								{ automation: initial.id, step: initial.step, ...changes },
+								{ onSuccess: onClose }
+							);
+						}
+					} }
+				>
+					<Field>
+						<FieldLabel htmlFor={ `${ id }-name` }>{ __( 'Name' ) }</FieldLabel>
+						<Input
+							id={ `${ id }-name` }
+							autoComplete="off"
+							value={ name }
+							disabled={ save.isPending }
+							onChange={ ( event ) => setName( event.target.value ) }
+						/>
+					</Field>
+					<Field>
+						<FieldLabel htmlFor={ `${ id }-message` }>
+							{ __( 'What should the bot do?' ) }
+						</FieldLabel>
+						<Textarea
+							id={ `${ id }-message` }
+							autoFocus
+							sizing="fixed"
+							rows={ 16 }
+							value={ message }
+							disabled={ save.isPending }
+							aria-describedby={ `${ id }-hint` }
+							onChange={ ( event ) => setMessage( event.target.value ) }
+						/>
+						<FieldDescription id={ `${ id }-hint` }>
+							{ initial.message.includes( '{{' )
+								? __(
+										'The bot gets this message on each run. Parts like {{content}} are filled in with what came in.'
+								  )
+								: __( 'The bot gets this message on each run.' ) }
+						</FieldDescription>
+					</Field>
+					{ save.error && (
+						<Alert variant="destructive">
+							<AlertTitle>{ __( 'Couldn’t save automation' ) }</AlertTitle>
+							<AlertDescription>
+								{ knownErrorDescription( save.error ) ?? errorMessage( save.error ) }
+							</AlertDescription>
+						</Alert>
+					) }
+					<DialogFooter>
+						<DialogClose render={ <Button /> } disabled={ save.isPending }>
+							{ __( 'Cancel' ) }
+						</DialogClose>
+						<Button
+							variant="accent"
+							type="submit"
+							loading={ save.isPending }
+							disabled={ ! canSave }
+						>
+							{ __( 'Save' ) }
+						</Button>
+					</DialogFooter>
+				</form>
+			</DialogContent>
+		</Dialog>
+	);
+}
+
 function SiteAutomationRow( {
 	site,
 	automation,
@@ -291,52 +414,63 @@ function SiteAutomationRow( {
 	const agents = useConversationAgents( site );
 	const locale = useUserLocale();
 	const navigate = useNavigate();
+	const [ editing, setEditing ] = useState( false );
 	const { id, bot, conversation, schedule, paused, ownerLeft, next, failed } = automation;
 	return (
-		<AutomationRow
-			automation={ automation }
-			bot={ agents?.find( ( agent ) => agent.id === bot ) }
-			when={ describeSchedule( schedule, locale ) }
-			details={
-				<>
-					<Line>{ getRemoteSiteName( site ) }</Line>
-					{ ownerLeft && (
-						<Line>
-							{ __(
-								'Paused because its owner left the site. If you resume it, it runs with your permissions.'
-							) }
-						</Line>
-					) }
-					{ next && ! paused && (
-						<Line>
-							{ sprintf(
-								/* translators: %s: a day and time, like "Mon, Jan 4, 9:00 AM". */
-								__( 'Next run: %s' ),
-								new Intl.DateTimeFormat( locale, {
-									weekday: 'short',
-									month: 'short',
-									day: 'numeric',
-									hour: 'numeric',
-									minute: 'numeric',
-								} ).format( next * 1000 )
-							) }
-						</Line>
-					) }
-				</>
-			}
-			failed={ failed }
-			change={ { action: change.variables?.change, ...change } }
-			onChange={ ( action ) => change.mutate( { automation: id, change: action } ) }
-			onOpenChat={
-				conversation
-					? () =>
-							void navigate( {
-								to: '/sites/$siteId/conversations/$conversationId',
-								params: { siteId: site.id, conversationId: conversation },
-							} )
-					: undefined
-			}
-		/>
+		<>
+			<AutomationRow
+				automation={ automation }
+				bot={ agents?.find( ( agent ) => agent.id === bot ) }
+				when={ describeSchedule( schedule, locale ) }
+				details={
+					<>
+						<Line>{ getRemoteSiteName( site ) }</Line>
+						{ ownerLeft && (
+							<Line>
+								{ __(
+									'Paused because its owner left the site. If you resume it, it runs with your permissions.'
+								) }
+							</Line>
+						) }
+						{ next && ! paused && (
+							<Line>
+								{ sprintf(
+									/* translators: %s: a day and time, like "Mon, Jan 4, 9:00 AM". */
+									__( 'Next run: %s' ),
+									new Intl.DateTimeFormat( locale, {
+										weekday: 'short',
+										month: 'short',
+										day: 'numeric',
+										hour: 'numeric',
+										minute: 'numeric',
+									} ).format( next * 1000 )
+								) }
+							</Line>
+						) }
+					</>
+				}
+				failed={ failed }
+				change={ { action: change.variables?.change, ...change } }
+				onChange={ ( action ) => change.mutate( { automation: id, change: action } ) }
+				onOpenChat={
+					conversation
+						? () =>
+								void navigate( {
+									to: '/sites/$siteId/conversations/$conversationId',
+									params: { siteId: site.id, conversationId: conversation },
+								} )
+						: undefined
+				}
+				onEdit={ () => setEditing( true ) }
+			/>
+			{ editing && (
+				<EditSiteAutomationDialog
+					site={ site }
+					automation={ automation }
+					onClose={ () => setEditing( false ) }
+				/>
+			) }
+		</>
 	);
 }
 

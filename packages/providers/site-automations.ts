@@ -14,21 +14,32 @@ const ABILITIES = {
 };
 
 const REFUSED = [ 'ability_invalid_permissions', 'rest_ability_cannot_execute', 'rest_forbidden' ];
+const GONE = [ 'flows_not_found', 'flow_not_found', 'flow_step_not_found' ];
 const MISSING = [ 'outdated_agents_api', 'rest_ability_not_found', 'rest_no_route' ];
 
+const automation = z
+	.string()
+	.regex( /^[1-9]\d*$/ )
+	.transform( Number );
+
 const changeInput = z.object( {
-	automation: z
-		.string()
-		.regex( /^[1-9]\d*$/ )
-		.transform( Number ),
+	automation,
 	change: z.enum( [ 'pause', 'resume', 'delete' ] ),
+} );
+
+// Only what the person changed.
+const editInput = z.object( {
+	automation,
+	step: z.string().min( 1 ),
+	name: z.string().trim().min( 1 ).optional(),
+	message: z.string().trim().min( 1 ).optional(),
 } );
 
 const text = z.string().nullish();
 
 const messageSchema = z.object( {
 	step_type: z.literal( 'message' ),
-	flow_step_settings: z.object( { agent: text, session_id: text } ),
+	flow_step_settings: z.object( { message: text, agent: text, session_id: text } ),
 } );
 
 const readsSchema = z.object( {
@@ -64,6 +75,7 @@ const flowSchema = z.object( {
 const ACTIONS: readonly string[] = [
 	'automations',
 	'changeAutomation',
+	'editAutomation',
 ] satisfies SiteAutomationAction[];
 
 export function isSiteAutomationAction( name: string ): name is SiteAutomationAction {
@@ -72,13 +84,18 @@ export function isSiteAutomationAction( name: string ): name is SiteAutomationAc
 
 function toAutomation( flow: z.infer< typeof flowSchema > ): SiteAutomation | [] {
 	const steps = Object.values( flow.flow_config );
-	const message = steps.map( ( step ) => messageSchema.safeParse( step ).data ).find( Boolean );
-	if ( ! message ) return [];
+	const [ step, settings ] =
+		Object.entries( flow.flow_config )
+			.map( ( [ id, value ] ) => [ id, messageSchema.safeParse( value ).data ] as const )
+			.find( ( [ , data ] ) => data ) ?? [];
+	if ( ! step || ! settings ) return [];
 	const { interval, cron_expression, webhook_enabled, paused_reason } = flow.scheduling_config;
-	const { agent, session_id } = message.flow_step_settings;
+	const { message, agent, session_id } = settings.flow_step_settings;
 	return {
 		id: flow.flow_id,
 		name: flow.flow_name,
+		message: message ?? '',
+		step,
 		bot: agent || undefined,
 		conversation: session_id || undefined,
 		schedule: cron_expression || ( webhook_enabled ? 'webhook' : interval || 'manual' ),
@@ -96,26 +113,42 @@ function toAutomation( flow: z.infer< typeof flowSchema > ): SiteAutomation | []
 	};
 }
 
+async function change( runAbility: RunAbility, ability: string, input: Record< string, unknown > ) {
+	const output = await runAbility( ability, input );
+	if ( z.object( { success: z.literal( true ) } ).safeParse( output ).success ) return;
+	const code = siteAbilityError( output );
+	throw new RemoteSiteError(
+		code && GONE.includes( code )
+			? __( 'This automation is no longer on the site.' )
+			: code && REFUSED.includes( code )
+			? __( 'Your WordPress account can’t do this on the site.' )
+			: __( 'The site didn’t complete the request.' ),
+		'site_automations'
+	);
+}
+
 export async function runSiteAutomationAction(
 	action: SiteAutomationAction,
 	input: Record< string, string >,
 	runAbility: RunAbility
 ): Promise< SiteAutomation[] | { success: true } > {
 	if ( action === 'changeAutomation' ) {
-		const { automation, change } = changeInput.parse( input );
-		const output = await runAbility( ABILITIES[ change ], { flow_id: automation } );
-		if ( z.object( { success: z.literal( true ) } ).safeParse( output ).success ) {
-			return { success: true };
+		const parsed = changeInput.parse( input );
+		await change( runAbility, ABILITIES[ parsed.change ], { flow_id: parsed.automation } );
+		return { success: true };
+	}
+	if ( action === 'editAutomation' ) {
+		const { automation: id, step, name, message } = editInput.parse( input );
+		if ( message ) {
+			await change( runAbility, 'datamachine/update-flow-step', {
+				flow_step_id: step,
+				flow_step_settings: { message },
+			} );
 		}
-		const code = siteAbilityError( output );
-		throw new RemoteSiteError(
-			code === 'flows_not_found' || code === 'flow_not_found'
-				? __( 'This automation is no longer on the site.' )
-				: code && REFUSED.includes( code )
-				? __( 'Your WordPress account can’t do this on the site.' )
-				: __( 'The site didn’t complete the request.' ),
-			'site_automations'
-		);
+		if ( name ) {
+			await change( runAbility, 'datamachine/update-flow', { flow_id: id, flow_name: name } );
+		}
+		return { success: true };
 	}
 	// Older versions ignore the step type and return every flow.
 	const output = await runAbility( 'datamachine/get-flows', { step_type: 'message', per_page: 0 } );

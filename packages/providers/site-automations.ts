@@ -53,6 +53,7 @@ const flowSchema = z.object( {
 		interval: text,
 		cron_expression: text,
 		webhook_enabled: z.boolean().nullish(),
+		paused_reason: text,
 	} ),
 	enabled: z.boolean(),
 	last_run: time,
@@ -73,7 +74,7 @@ function toAutomation( flow: z.infer< typeof flowSchema > ): SiteAutomation | []
 	const steps = Object.values( flow.flow_config );
 	const message = steps.map( ( step ) => messageSchema.safeParse( step ).data ).find( Boolean );
 	if ( ! message ) return [];
-	const { interval, cron_expression, webhook_enabled } = flow.scheduling_config;
+	const { interval, cron_expression, webhook_enabled, paused_reason } = flow.scheduling_config;
 	const { agent, session_id } = message.flow_step_settings;
 	return {
 		id: flow.flow_id,
@@ -88,6 +89,7 @@ function toAutomation( flow: z.infer< typeof flowSchema > ): SiteAutomation | []
 				( value ): value is string => typeof value === 'string' && /^https?:\/\//.test( value )
 			),
 		paused: ! flow.enabled,
+		ownerLeft: ! flow.enabled && paused_reason === 'owner_left' ? true : undefined,
 		next: flow.next_run,
 		last: flow.last_run,
 		failed: !! flow.last_run_status?.startsWith( 'failed' ),

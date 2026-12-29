@@ -35,7 +35,11 @@ it( 'lists what messages a bot', async () => {
 					message( { agent: 'ledger', session_id: 'c1' } ),
 				],
 				{
-					scheduling_config: { interval: 'cron', cron_expression: '0 9 * * 1' },
+					scheduling_config: {
+						interval: 'cron',
+						cron_expression: '0 9 * * 1',
+						paused_reason: 'owner_left',
+					},
 					enabled: false,
 					last_run: '2026-12-28 14:00:04',
 					last_run_status: 'failed - no answer',
@@ -58,6 +62,7 @@ it( 'lists what messages a bot', async () => {
 			schedule: '0 9 * * 1',
 			reads: 'https://example.com/feed',
 			paused: true,
+			ownerLeft: true,
 			next: null,
 			last: Date.UTC( 2026, 11, 28, 14, 0, 4 ) / 1000,
 			failed: true,

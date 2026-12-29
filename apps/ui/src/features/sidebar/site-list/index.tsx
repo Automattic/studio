@@ -14,7 +14,13 @@ import {
 	ThumbnailTooltipImage,
 } from '@studio/ds';
 import { useMediaQuery } from '@studio/ds/hooks';
-import { CollapseAllIcon, PlusIcon, SearchIcon, SquarePenIcon } from '@studio/ds/icons';
+import {
+	BookOpenIcon,
+	CollapseAllIcon,
+	PlusIcon,
+	SearchIcon,
+	SquarePenIcon,
+} from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useRouter, useRouterState } from '@tanstack/react-router';
 import { getProvider } from '@studio/providers';
@@ -990,6 +996,25 @@ export function SiteList( {
 		</>
 	);
 
+	const knowledgeNavigation = multiplayer && localMachine && (
+		<SidebarMenu>
+			<SidebarMenuItem>
+				<SidebarMenuButton
+					active={ pathname === '/workspace/knowledge' }
+					aria-current={ pathname === '/workspace/knowledge' ? 'page' : undefined }
+					onClick={ () => {
+						onSiteOpen?.();
+						if ( pathname !== '/workspace/knowledge' )
+							void navigate( { to: '/workspace/knowledge' } );
+					} }
+				>
+					<BookOpenIcon />
+					<SidebarMenuLabel>{ __( 'Knowledge' ) }</SidebarMenuLabel>
+				</SidebarMenuButton>
+			</SidebarMenuItem>
+		</SidebarMenu>
+	);
+
 	const localChannelGroup = defaultChannels && ! siteIds && (
 		<SiteListGroup
 			id="channels"
@@ -1097,6 +1122,7 @@ export function SiteList( {
 		return (
 			<div className={ clsx( styles.root, className ) }>
 				{ organizationNavigation }
+				{ knowledgeNavigation }
 				{ localChannelGroup }
 				{ listContent }
 				{ localDialog }
@@ -1378,6 +1404,7 @@ export function SiteList( {
 	return (
 		<div ref={ listRef } className={ clsx( styles.root, className ) }>
 			{ organizationNavigation }
+			{ knowledgeNavigation }
 			<ThumbnailPreviewCard
 				handle={ thumbnailPreview }
 				className={ styles.siteThumbnail }

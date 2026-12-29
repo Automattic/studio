@@ -98,7 +98,9 @@ import {
 	chatMembersInputSchema,
 	saveOrganizationBot,
 	stopOrganizationWhenOff,
+	runOrganizationKnowledgeRequest,
 } from '@studio/common/sites/organization-bots';
+import { knowledgeRequestSchema } from '@studio/common/sites/knowledge';
 import {
 	getOrganizationChannels,
 	changeOrganizationChannel,
@@ -2964,6 +2966,15 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		'/organization/bots/:id',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			res.json( await deleteOrganizationBot( execute, req.params.id ) );
+		} )
+	);
+
+	api.post(
+		'/organization/knowledge',
+		asyncHandler( async ( req, res ) => {
+			res.json(
+				await runOrganizationKnowledgeRequest( execute, knowledgeRequestSchema.parse( req.body ) )
+			);
 		} )
 	);
 

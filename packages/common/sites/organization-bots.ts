@@ -8,6 +8,8 @@ import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
 import { BOT_TOOL_ACCESS } from '@studio/common/sites/bot-tools';
 import { STUDIO_BOT } from '@studio/common/sites/bots';
+import { __ } from '@wordpress/i18n';
+import { knowledgeRequestSchema, knowledgeResultSchema, type KnowledgeRequest } from './knowledge';
 import { z } from 'zod';
 import { SKILL_NAME_PATTERN, SKILL_NAME_MAX_LENGTH } from '@studio/common/lib/skill-draft';
 import { botSkillSchema } from './bot-skills';
@@ -334,16 +336,39 @@ export async function stopOrganizationWhenOff( execute: ExecuteCliCommand ): Pro
 /** Adds or changes a bot, and resolves with the bots there are now. */
 export async function saveOrganizationBot( execute: ExecuteCliCommand, change: BotChange ) {
 	if ( ! isMultiplayerEnabled() ) return [];
+	return withOrganizationInput( change, ( input ) =>
+		runOrganizationCommand( execute, [ 'organization-bot', 'save', input ] )
+	);
+}
+
+export async function runOrganizationKnowledgeRequest(
+	execute: ExecuteCliCommand,
+	request: KnowledgeRequest
+) {
+	const input = knowledgeRequestSchema.parse( request );
+	if (
+		input.action === 'list' &&
+		( ! isMultiplayerEnabled() || ! ( await isOrganizationListed() ) )
+	) {
+		return { pages: [] };
+	}
+	if ( ! isMultiplayerEnabled() ) throw new Error( __( 'Multiplayer mode is off.' ) );
+	return withOrganizationInput( input, ( file ) =>
+		runCliCommand(
+			execute,
+			[ 'code', 'organization-knowledge', input.action, file ],
+			knowledgeResultSchema
+		)
+	);
+}
+
+async function withOrganizationInput< T >( data: unknown, run: ( arg: string ) => Promise< T > ) {
 	// Markdown and pictures can exceed the operating system's argument size limit.
-	const directory = await fs.mkdtemp( path.join( os.tmpdir(), 'studio-bot-' ) );
+	const directory = await fs.mkdtemp( path.join( os.tmpdir(), 'studio-organization-' ) );
 	const input = path.join( directory, 'input.json' );
 	try {
-		await fs.writeFile( input, JSON.stringify( change ), { mode: 0o600 } );
-		return await runOrganizationCommand( execute, [
-			'organization-bot',
-			'save',
-			`--input-file=${ input }`,
-		] );
+		await fs.writeFile( input, JSON.stringify( data ), { mode: 0o600 } );
+		return await run( `--input-file=${ input }` );
 	} finally {
 		await fs.rm( directory, { recursive: true, force: true } );
 	}

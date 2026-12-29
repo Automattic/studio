@@ -32,24 +32,29 @@ export interface MemoryChange {
 	mode: 'append' | 'set';
 }
 
-// A document the organization's bots share.
 interface KnowledgeChange {
-	document?: number;
+	page?: number;
 	title?: string;
+	inside?: number;
 	find?: string;
-	content: string;
+	content?: string;
 }
 
+type PageEntry = { id: number; title: string; parent: number };
 type KnowledgeResult = {
-	documents?: { id: number; title: string; excerpt?: string }[];
+	pages?: ( PageEntry & { inside?: string; excerpt?: string } )[];
+	more?: boolean;
+	id?: number;
 	title?: string;
+	inside?: string;
+	children?: PageEntry[];
 	content?: string;
 	changed?: string;
 	changedBy?: string;
 };
 
 export interface Knowledge {
-	read( input: { query?: string; document?: number } ): Promise< KnowledgeResult >;
+	read( input: { query?: string; page?: number } ): Promise< KnowledgeResult >;
 	save( change: KnowledgeChange ): Promise< { id: number; title: string } >;
 }
 
@@ -246,7 +251,7 @@ function buildBotSection( bot: SiteBot, tools: ToolPromptContribution[] = [] ): 
 		? ' Your own files outlast this chat: when you learn something worth keeping, or the user asks you to remember it, save it with save_memory before you say you will remember it.'
 		: '';
 	const knowledge = has( 'read_knowledge' )
-		? ' What all the user’s bots know is in shared documents. When a request depends on the user’s business, clients, style or decisions, look there with read_knowledge first, even if your memory has an answer: your notes may be out of date, and the documents are right when they differ.'
+		? ' Look in Knowledge with read_knowledge first for the user’s business, clients, style or decisions. These pages take precedence over your memory.'
 		: '';
 	const abilities = has( 'tool_search' )
 		? ' The site’s plugins can do more than the tools listed here, such as look up its orders or visitors. When a request is about something a plugin handles, look for a tool for it with tool_search before you run commands or say you can’t.'

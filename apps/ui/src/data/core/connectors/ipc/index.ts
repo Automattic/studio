@@ -1051,6 +1051,7 @@ export function createIpcConnector(): Connector {
 			unwrapIpcError( ipcApi.getOrganizationChatMembers( input ) ),
 		saveOrganizationBot: ( draft ) => unwrapIpcError( ipcApi.saveOrganizationBot( draft ) ),
 		deleteOrganizationBot: ( id ) => unwrapIpcError( ipcApi.deleteOrganizationBot( id ) ),
+		requestKnowledge: ( request ) => unwrapIpcError( ipcApi.requestKnowledge( request ) ),
 		getOrganizationAutomations: () => ipcApi.getOrganizationAutomations(),
 		changeOrganizationAutomation: ( change ) =>
 			unwrapIpcError( ipcApi.changeOrganizationAutomation( change ) ),

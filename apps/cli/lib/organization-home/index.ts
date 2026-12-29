@@ -42,6 +42,11 @@ import {
 	withOrganizationLock as withLock,
 	type OrganizationChannelChange,
 } from '@studio/common/sites/organization-channels';
+import {
+	knowledgeResultSchema,
+	knowledgePageSummarySchema,
+	type KnowledgeRequest,
+} from '@studio/common/sites/knowledge';
 import type { LocalSiteBot } from '@studio/common/sites/site-agents';
 import { addBotToSite } from '@studio/common/sites/remote-sites';
 import { APP_CLIENT } from '@studio/agent/core/clients';
@@ -596,27 +601,88 @@ export async function saveHomeBotSkill( id: string, skill: BotSkill ): Promise< 
 	await askForBots( { id, skill, do: 'save-skill' } );
 }
 
-const knowledgeSchema = z.object( {
-	documents: z
-		.array( z.object( { id: z.number(), title: z.string(), excerpt: z.string().optional() } ) )
-		.optional(),
+const knowledgeEntry = knowledgePageSummarySchema.extend( {
+	inside: z.string().optional(),
+	excerpt: z.string().optional(),
+} );
+const botKnowledgeSchema = z.object( {
+	pages: z.array( knowledgeEntry ).optional(),
+	more: z.boolean().optional(),
+	id: z.number().optional(),
 	title: z.string().optional(),
+	inside: z.string().optional(),
+	children: z.array( knowledgePageSummarySchema ).optional(),
 	content: z.string().optional(),
 	changed: z.string().optional(),
 	changedBy: z.string().optional(),
 } );
 
-/** The documents the home's bots share. What a bot changes there has its name on it. */
 export function getHomeKnowledge( { id, name }: { id: string; name: string } ): Knowledge {
 	const ask = async ( input: object ) => {
+		assertMultiplayerEnabled();
 		await ensureOrganizationHome( new Logger() );
-		return askHome( { ...input, id, name, do: 'knowledge' } );
+		return checkKnowledgeRefusal( await askHome( { ...input, id, name, do: 'knowledge' } ) );
 	};
 	return {
-		read: async ( input ) => knowledgeSchema.parse( await ask( input ) ),
+		read: async ( input ) => {
+			assertMultiplayerEnabled();
+			if ( ! ( await isOrganizationListed() ) ) {
+				if ( input.page ) throw new ExpectedLoggerError( __( 'This page was deleted.' ) );
+				return { pages: [] };
+			}
+			return botKnowledgeSchema.parse(
+				await ask( { ...input, action: input.page ? 'read' : 'list' } )
+			);
+		},
 		save: async ( change ) =>
-			z.object( { id: z.number(), title: z.string() } ).parse( await ask( change ) ),
+			z.object( { id: z.number(), title: z.string() } ).parse(
+				await ask( {
+					...change,
+					action: change.page ? 'save' : 'add',
+				} )
+			),
 	};
+}
+
+function checkKnowledgeRefusal( result: unknown ) {
+	const refusal = z.object( { refused: z.string() } ).safeParse( result );
+	if ( ! refusal.success ) return result;
+	const reasons: Record< string, string > = {
+		changed: __(
+			'This page changed while you were editing it. Copy your edits, then reopen the page to see the latest version.'
+		),
+		gone: __( 'This page was deleted.' ),
+		taken: __(
+			'There’s already a page with that title in this place. Choose another title or place.'
+		),
+		'place-gone': __( 'The place you picked is no longer available.' ),
+		cycle: __( 'A page can’t move into itself or a page inside it.' ),
+		choose: __( 'Choose whether to keep or delete the pages inside.' ),
+		'keep-taken': __(
+			'Can’t keep the pages inside because a page with the same title is already there. Rename one of those pages first.'
+		),
+		blank: __( 'Write some text to add a page.' ),
+		title: __( 'Enter a title for the page.' ),
+		match: __( 'The text to replace must appear exactly once on the page.' ),
+	};
+	throw new ExpectedLoggerError(
+		reasons[ refusal.data.refused ] ?? __( 'Couldn’t change the page.' )
+	);
+}
+
+export async function runHomeKnowledgeRequest(
+	request: KnowledgeRequest,
+	logger: Logger< string >
+) {
+	assertMultiplayerEnabled();
+	if ( request.action !== 'add' && ! ( await isOrganizationListed() ) ) {
+		if ( request.action === 'list' ) return { pages: [] };
+		throw new ExpectedLoggerError( __( 'This page was deleted.' ) );
+	}
+	await ensureOrganizationHome( logger );
+	return knowledgeResultSchema.parse(
+		checkKnowledgeRefusal( await askHome( { ...request, do: 'knowledge' } ) )
+	);
 }
 
 const homeTurnSchema = z.object( {

@@ -22,7 +22,7 @@ import {
 	INSPECTOR_COMMAND_EVENT,
 } from '@studio/common/lib/preview-shortcuts-script';
 import { PLUS_ICON, RENAME_ICON } from '@studio/ds/icons/paths';
-import { createDrawingGeometry } from './drawing';
+import { createDrawingGeometry } from './drawing.ts';
 import {
 	ANNOTATION_PEN_WIDTH,
 	MAX_DRAWING_POINTS,
@@ -30,8 +30,8 @@ import {
 	isSameRegionDocument,
 	parseInspectorSelection,
 	type InspectorSelection,
-} from './selection';
-import { getAnnotationToolShortcut, type AnnotationTool } from './shortcuts';
+} from './selection.ts';
+import { getAnnotationToolShortcut, type AnnotationTool } from './shortcuts.ts';
 import type { VisualAnnotationTarget } from '@studio/agent/protocol/visual-annotations';
 
 export const INSPECTOR_BRIDGE_PREFIX = '__studio-inspector__:';

@@ -473,7 +473,7 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 **1. Everyday use.**
 
 - [ ] Each bot's owner and runtime in the Bots screen, and installing a bot from it
-- [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): what each change did to the site, and whether its pages still render ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
+- [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): whether a site's pages still render after a change ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
 - [ ] Approvals when a bot made in WordPress Studio uses a local site's tools
 - [ ] The same "are you sure?" check for every bot, using the decision model WordPress.com hosts
 - [ ] The **Knowledge** screen ([#7329](https://github.com/Automattic/studio/pull/7329)), first for bots on the person's computer, then for live sites

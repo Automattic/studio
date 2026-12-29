@@ -13,6 +13,7 @@ import { createPassword } from '@studio/common/lib/passwords';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
 import { listAiSessions } from '@studio/agent/node/sessions/store';
 import { updateConfig } from '@studio/common/lib/config/store';
+import type { BotSkill } from '@studio/common/sites/bot-skills';
 import {
 	getOrganizationDirectory,
 	getSessionsDirectory,
@@ -69,8 +70,8 @@ import type {
 export const PLUGINS = [
 	{
 		slug: 'data-machine',
-		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.284.0/data-machine.zip',
-		sha256: '59546eabce9567400c71ed0d65b462f2b70388dcb3917fc3c566b88d56f32f90',
+		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.287.0/data-machine.zip',
+		sha256: 'c07bb20fa5542f84374a5df45d8fbb263f23d5cc96b499d47378720b7a9bac14',
 	},
 	{
 		slug: 'intelligence',
@@ -341,6 +342,7 @@ async function askHome(
 			| 'export'
 			| 'moved'
 			| 'memory'
+			| 'save-skill'
 			| 'knowledge'
 			| 'automations'
 			| 'turn'
@@ -498,6 +500,11 @@ export async function saveHomeBotMemory( id: string, change: MemoryChange ): Pro
 	// A home set up before bots could do this is updated first.
 	await ensureOrganizationHome( new Logger() );
 	await askForBots( { ...change, id, do: 'memory' } );
+}
+
+export async function saveHomeBotSkill( id: string, skill: BotSkill ): Promise< void > {
+	await ensureOrganizationHome( new Logger() );
+	await askForBots( { id, skill, do: 'save-skill' } );
 }
 
 const knowledgeSchema = z.object( {

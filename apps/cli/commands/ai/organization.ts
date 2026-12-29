@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { loadAiSession } from '@studio/agent/node/sessions/store';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
@@ -124,6 +125,8 @@ export async function runBotCommand(
 		model?: string;
 		sites?: string[];
 		tools?: string | string[];
+		sharedSkills?: unknown;
+		ownSkillChanges?: unknown;
 	}
 ): Promise< void > {
 	await ensureOrganizationHome( logger );
@@ -245,6 +248,7 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 					choices: [ 'save', 'delete', 'move' ] as const,
 					demandOption: true,
 				} )
+				.option( 'input-file', { type: 'string', hidden: true } )
 				.option( 'id', { type: 'string' } )
 				.option( 'name', { type: 'string' } )
 				.option( 'job', { type: 'string' } )
@@ -273,8 +277,16 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 			sites,
 			tools,
 			site,
+			inputFile,
 		} ) => {
 			try {
+				if ( action === 'save' && inputFile ) {
+					await runBotCommand(
+						action,
+						botChangeSchema.parse( JSON.parse( await readFile( inputFile, 'utf8' ) ) )
+					);
+					return;
+				}
 				await runBotCommand( action, {
 					id,
 					name,

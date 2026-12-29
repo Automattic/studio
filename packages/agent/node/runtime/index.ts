@@ -481,9 +481,9 @@ async function createStudioAgentSession(
 		config.host.imageGenerator?.().then( Boolean ) ?? false,
 		findActiveSiteDesign( config.activeSite ),
 		// A WordPress.com site has no folder of its own skills, only the global ones.
-		readSkillsForAgent(
-			config.activeSite && ! config.activeSite.remoteSite ? config.activeSite.path : undefined
-		),
+		config.bot?.skills && ! config.bot.skills.shared.length
+			? []
+			: readSkillsForAgent( localSite?.path ),
 		readAgentAutoMode( config.session.getSessionId() ),
 		localSite ? readSiteFacts( localSite.path ) : [],
 		localSite
@@ -509,6 +509,10 @@ async function createStudioAgentSession(
 		bot: config.bot,
 	} );
 	const turnContext = buildTurnContext( {
+		sharedSkills: config.bot?.skills && [
+			...config.bot.skills.shared,
+			...config.bot.skills.own.map( ( { name } ) => name ),
+		],
 		activeSite: localSite ? { ...localSite, url: siteUrl } : config.activeSite,
 		liveSite: live && { path: live.path, drafts: live.drafts },
 		designPath,
@@ -844,7 +848,7 @@ function buildAgentTools(
 		...siteTools,
 	];
 	return ( config.bot?.toolPolicies ?? [] ).reduce< AgentToolAny[] >(
-		( left, policy ) => applyToolPolicy( left, policy ),
+		( left, policy ) => applyToolPolicy( left, policy, !! config.bot?.skills ),
 		tools
 	);
 }

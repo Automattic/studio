@@ -27,6 +27,7 @@ import type {
 import type { DesignTracksContext } from '@studio/agent/core/design-tracks';
 import type { StudioAgentHost, StudioAgentUi } from '@studio/agent/core/host';
 import type { AskUserHandler, ShowQuestionsHandler } from '@studio/agent/core/types';
+import type { BotSkills } from '@studio/common/sites/bot-skills';
 import type { UserSkill } from '@studio/common/lib/user-skills';
 import type { LiveSiteAccess } from '@studio/providers';
 
@@ -86,6 +87,7 @@ export interface ConversationToolsOptions
 	tracks: DesignTracksContext;
 	// The user's own skills, for the active site and for all sites, offered next to Studio's.
 	userSkills?: UserSkill[];
+	botSkills?: BotSkills;
 }
 
 // The tools bound to `host`. Visual results show in the conversation
@@ -167,6 +169,7 @@ export function bindConversationTools(
 		unlaunchedPreview,
 		tracks,
 		userSkills,
+		botSkills,
 		chatTools = [],
 		skillTools = [],
 		...options
@@ -178,7 +181,11 @@ export function bindConversationTools(
 	}
 ): AnyStudioAgentTool[] {
 	// The feedback skill only works through send_feedback.
-	const skillTool = createSkillTool( host.sendFeedback ? [] : [ 'feedback' ], userSkills );
+	const skillTool = createSkillTool(
+		host.sendFeedback ? [] : [ 'feedback' ],
+		userSkills,
+		botSkills
+	);
 	const canAskUser = Boolean( onAskUser ) && ! unattended;
 	return [
 		...bindStudioTools( definitions, host, { ...options, canAskUser, tracks } ),
@@ -220,11 +227,8 @@ export function bindConversationTools(
 					),
 			  ]
 			: [] ),
-		...( skillTool
-			? [ skillTool, ...skillTools ].map( ( tool ) =>
-					bindTool( tool as StudioToolDefinition, host )
-			  )
-			: [] ),
+		...( skillTool ? [ bindTool( skillTool, host ) ] : [] ),
+		...skillTools.map( ( tool ) => bindTool( tool, host ) ),
 	] as AnyStudioAgentTool[];
 }
 

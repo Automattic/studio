@@ -21,6 +21,54 @@ const LIVE_SITE = {
 	hostingFeatures: true,
 };
 
+it( 'saves shared picks and a private skill from the bot dialog', async () => {
+	const saveOrganizationBot = vi.fn( async () => [ STUDIO_BOT ] );
+	const connector = createFakeConnector(
+		{ user: TEST_USER },
+		{
+			getOrganizationBots: async () => [
+				STUDIO_BOT,
+				{ id: 'ledger', name: 'Ledger', sharedSkills: [ 'retired-skill' ] },
+			],
+			saveOrganizationBot,
+		}
+	);
+	renderWithProviders( <BotsPanel />, { connector } );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
+	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Edit' } ) );
+	expect( screen.queryByRole( 'searchbox', { name: 'Search skills' } ) ).not.toBeInTheDocument();
+	click( 'Skills 1 skill' );
+	expect( await screen.findByText( 'Unavailable' ) ).toBeVisible();
+	type( 'Search skills', 'annotate' );
+	fireEvent.click( screen.getByRole( 'checkbox', { name: 'annotate' } ) );
+	click( 'Add skill' );
+	type( 'Skill name', 'Check invoices' );
+	type( 'Description', 'Check for unpaid invoices.' );
+	type( 'Instructions', 'Read the ledger.' );
+	click( 'Add skill' );
+	click( 'Done' );
+	expect( screen.getByRole( 'button', { name: 'Skills 3 skills' } ) ).toHaveFocus();
+	click( 'Save' );
+	await waitFor( () =>
+		expect( saveOrganizationBot ).toHaveBeenCalledWith(
+			expect.objectContaining( {
+				id: 'ledger',
+				sharedSkills: [ 'retired-skill', 'annotate' ],
+				ownSkillChanges: {
+					save: [
+						{
+							name: 'check-invoices',
+							description: 'Check for unpaid invoices.',
+							instructions: 'Read the ledger.',
+						},
+					],
+					remove: [],
+				},
+			} )
+		)
+	);
+} );
+
 it( 'adds, changes and deletes a bot', async () => {
 	let bots: OrganizationBot[] = [ { ...STUDIO_BOT, answers: 'always' } ];
 	const picture = 'data:image/png;base64,aWNvbg==';

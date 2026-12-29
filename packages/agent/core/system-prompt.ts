@@ -3,6 +3,7 @@ import { parseRemoteSite, type AgentClient } from '@studio/providers';
 import { formatActiveSite } from './site-selection';
 import { findLiveSkill, loadSkills } from './skills';
 import { AGENT_INTRO, STRUCTURED_CHANGES, WORKING_CADENCE } from './studio-agent-instructions';
+import type { BotSkill, BotSkills } from '@studio/common/sites/bot-skills';
 import type { SiteInfo } from './types';
 
 // How every bot's prompt opens. WordPress.com's AI proxy only accepts the Studio openings it lists,
@@ -12,8 +13,9 @@ const BOT_OPENING = 'You are WordPress Studio, built by Automattic.';
 const SHARED_RULES = `## General rules
 
 - You MUST use your Studio tools to manage WordPress sites. Never create, start, or stop sites using Bash commands, shell scripts, or manual file operations. Never run \`wp\` commands via Bash — always use the wp_cli tool instead. The Studio tools handle all server management, database setup, and WordPress provisioning automatically.
-- A request works on exactly one site, settled before any change: the active site, unless the prompt names another. With no active site and nothing to go on, ask whether to use an existing site or create a new one; create one only when the user asks for it.
-- Before changing a live site, load the skill the Active site context names.`;
+- A request works on exactly one site, settled before any change: the active site, unless the prompt names another. With no active site and nothing to go on, ask whether to use an existing site or create a new one; create one only when the user asks for it.`;
+const LIVE_SKILL_RULE =
+	'- Before changing a live site, load the skill the Active site context names.';
 
 // What a registered tool contributes to the prompt: its one-line entry in the
 // tool list. Only tools with a snippet are listed.
@@ -97,6 +99,9 @@ export interface Automations {
 // One of the organization's bots, which Studio's engine answers as.
 export interface SiteBot {
 	name: string;
+	// Present for bots from the organization's home, including ones with no skills.
+	skills?: BotSkills;
+	saveSkill?( skill: BotSkill ): Promise< void >;
 	// Who it is and what it knows, in the order WordPress gives them. Those in the `agent` layer
 	// are its own; the others it shares with the organization's other bots.
 	files: { filename: string; layer: string; content: string }[];
@@ -167,6 +172,8 @@ export interface BuildSystemPromptOptions {
 // (see the runtime) rather than in the system prompt, so the prompt stays the
 // same for the whole conversation and its cache holds across turns.
 export interface TurnContextOptions {
+	// If set, name the live site runbook only when the bot can load it.
+	sharedSkills?: string[];
 	// The site this turn works on.
 	activeSite?: SiteInfo | null;
 	// The live site's folders on its server, when the file tools and wp_cli work there.
@@ -189,7 +196,8 @@ export function buildTurnContext( options: TurnContextOptions = {} ): string {
 		options.designPath,
 		options.emailPath,
 		options.facts,
-		options.liveSite
+		options.liveSite,
+		options.sharedSkills
 	);
 	return section ? `<studio-context>\n${ section }\n</studio-context>` : '';
 }
@@ -208,7 +216,7 @@ export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): str
 			options.bot.name
 		}, a bot in the user's organization.${ client }
 
-${ SHARED_RULES }
+${ SHARED_RULES }${ options.bot.skills ? '' : `\n${ LIVE_SKILL_RULE }` }
 
 ${ tools }${ userInstructions }${ buildBotSection( options.bot, options.tools ) }
 `;
@@ -221,6 +229,7 @@ ${ tools }${ userInstructions }${ buildBotSection( options.bot, options.tools ) 
 	return `${ intro }
 
 ${ SHARED_RULES }
+${ LIVE_SKILL_RULE }
 ${ STRUCTURED_CHANGES }
 
 ${ options.external ? '' : `${ WORKING_CADENCE }\n\n` }${ tools }${
@@ -262,7 +271,8 @@ function buildActiveSiteSection(
 	designPath?: string,
 	emailPath?: string,
 	facts: string[] = [],
-	liveSite?: { path: string; drafts: string }
+	liveSite?: { path: string; drafts: string },
+	sharedSkills?: string[]
 ): string {
 	if ( ! site ) {
 		return '';
@@ -279,7 +289,9 @@ function buildActiveSiteSection(
 					`The file tools and the tools that change a site work on its server: its files are in ${ liveSite.path }, and drafts go in ${ liveSite.drafts }.`,
 			  ]
 			: [] ),
-		...( skill ? [ `Skill: ${ skill }` ] : [] ),
+		...( skill && ( ! sharedSkills || sharedSkills.includes( skill ) )
+			? [ `Skill: ${ skill }` ]
+			: [] ),
 	].join( '\n' ) }`;
 }
 

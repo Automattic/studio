@@ -67,6 +67,7 @@
 		left: 50%;
 		z-index: 0;
 		display: grid;
+		grid-template-columns: minmax( 0, 1fr );
 		gap: var( --space-4 );
 		width: calc( 100% - 2rem );
 		max-width: 384px;

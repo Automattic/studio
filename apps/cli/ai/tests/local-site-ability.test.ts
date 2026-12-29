@@ -19,21 +19,17 @@ it.each( [
 } );
 
 it( 'gives what an approved change made, or the site’s reason it was not', async () => {
-	const answer = ( code: number, stdout: string, stderr: string ) =>
+	const answer = ( stdout: string ) =>
 		vi.mocked( runWpCliCommand ).mockResolvedValueOnce( {
-			response: {
-				exitCode: Promise.resolve( code ),
-				stdoutText: Promise.resolve( stdout ),
-				stderrText: Promise.resolve( stderr ),
-			},
+			response: { exitCode: Promise.resolve( 0 ), stdoutText: Promise.resolve( stdout ) },
 			[ Symbol.dispose ]: () => {},
 		} as unknown as Awaited< ReturnType< typeof runWpCliCommand > > );
 	const site = { path: '/site' } as ConfigSite;
 
-	answer( 0, 'Success: Pending action accepted.\n{"result":{"post_id":5}}\n', '' );
+	answer( '{"resolved":true,"result":{"post_id":5}}' );
 	expect( await resolveSiteBotApproval( site, 'act_1', 'accept' ) ).toEqual( { post_id: 5 } );
 
-	answer( 1, '', 'PHP Warning: Old code.\nError: This action was already resolved.\n' );
+	answer( '{"error":"This action was already resolved."}' );
 	await expect( resolveSiteBotApproval( site, 'act_1', 'reject' ) ).rejects.toThrow(
 		/^This action was already resolved\.$/
 	);

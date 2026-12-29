@@ -42,6 +42,7 @@ export interface SiteAgentOptions {
 	client?: AgentClient;
 	// Who the message mentions.
 	mentions?: Mention[];
+	files?: SiteConversationFile[];
 	// What others said in the chat since the agent's last reply, which its site doesn't have.
 	missed?: string;
 }
@@ -628,10 +629,17 @@ export interface SiteConversation {
 	messages: SiteTranscriptMessage[];
 }
 
+export interface SiteConversationFile {
+	url: string;
+	filename: string;
+	mediaType: string;
+}
+
 interface SiteTranscriptMessage {
 	id: string;
 	role: 'user' | 'assistant';
 	text: string;
+	files?: SiteConversationFile[];
 	// The name and WordPress user ID of the person who wrote it.
 	author?: string;
 	authorId?: string;
@@ -643,6 +651,7 @@ interface SiteTranscriptMessage {
 export interface SiteConversationMessage {
 	text: string;
 	mentions: Mention[];
+	files?: SiteConversationFile[];
 }
 
 // A bot on its way to a live site.

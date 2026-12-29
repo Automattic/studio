@@ -1,6 +1,7 @@
 import { isSiteApprovalAction, runSiteApprovalAction } from './site-approvals';
 import { isSiteAutomationAction, runSiteAutomationAction } from './site-automations';
 import { isSiteChannelAction, runSiteChannelAction } from './site-channels';
+import { uploadSiteConversationFile } from './site-file-upload';
 import { isSiteMemberAction, runSiteMemberAction, type RunAbility } from './site-members';
 import type {
 	SiteApprovalAction,
@@ -14,10 +15,12 @@ export type SiteConversationAction =
 	| SiteMemberAction
 	| SiteApprovalAction
 	| SiteAutomationAction
-	| SiteChannelAction;
+	| SiteChannelAction
+	| 'uploadConversationFile';
 
 export function isSiteConversationAction( name: string ): name is SiteConversationAction {
 	return (
+		name === 'uploadConversationFile' ||
 		isSiteMemberAction( name ) ||
 		isSiteApprovalAction( name ) ||
 		isSiteAutomationAction( name ) ||
@@ -31,6 +34,7 @@ export function runSiteConversationAction(
 	runAbility: RunAbility,
 	hasAbility: ( name: string ) => Promise< boolean >
 ) {
+	if ( action === 'uploadConversationFile' ) return uploadSiteConversationFile( input, runAbility );
 	if ( isSiteChannelAction( action ) )
 		return runSiteChannelAction( action, input, runAbility, hasAbility );
 	if ( isSiteAutomationAction( action ) )

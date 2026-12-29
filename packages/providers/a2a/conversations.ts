@@ -1,6 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import { RemoteSiteError } from '../errors';
+import { readSiteFiles } from '../site-conversation-files';
 import { createRpcRequest, type EndpointOptions } from './request';
 import type { SiteConversation, SiteConversationSummary } from '../types';
 
@@ -9,7 +10,7 @@ const ids = z.array( z.string() ).optional().catch( undefined );
 const message = z.object( {
 	messageId: z.string(),
 	role: z.enum( [ 'user', 'agent' ] ),
-	parts: z.array( z.object( { kind: text, text } ) ),
+	parts: z.array( z.looseObject( { kind: text, text } ) ),
 	metadata: z.object( { author: text, agent: text } ).nullish(),
 } );
 const listResult = z.object( {
@@ -125,13 +126,21 @@ export async function getConversation(
 		nextAgents: task.metadata?.nextAgents,
 		messages: ( task.history ?? [] )
 			.filter( ( entry ) => entry !== null )
-			.map( ( { messageId, role, parts, metadata } ) => ( {
-				id: messageId,
-				role: role === 'agent' ? ( 'assistant' as const ) : role,
-				text: parts.map( ( part ) => part.text ?? '' ).join( '' ),
-				author: metadata?.author || undefined,
-				agent: metadata?.agent || undefined,
-			} ) )
-			.filter( ( entry ) => entry.text.trim() ),
+			.flatMap( ( { messageId, role, parts, metadata } ) => {
+				const text = parts.map( ( part ) => part.text ?? '' ).join( '' );
+				const files = readSiteFiles( parts );
+				return text.trim() || files
+					? [
+							{
+								id: messageId,
+								role: role === 'agent' ? ( 'assistant' as const ) : role,
+								text,
+								...( files && { files } ),
+								author: metadata?.author || undefined,
+								agent: metadata?.agent || undefined,
+							},
+					  ]
+					: [];
+			} ),
 	};
 }

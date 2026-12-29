@@ -96,6 +96,19 @@
 	max-width: 100%;
 }
 
+.assistantText .userAttachments {
+	align-items: flex-start;
+	margin-block-start: var( --space-1 );
+}
+
+.fileImage {
+	display: block;
+	max-width: 100%;
+	max-height: 240px;
+	margin-block-end: var( --space-1 );
+	border-radius: var( --radius-lg );
+}
+
 .userAttachment {
 	max-width: min( 100%, 80cqw, 240px );
 }

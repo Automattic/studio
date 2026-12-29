@@ -559,8 +559,12 @@ function SiteAutomationRow( {
 						: undefined
 				}
 				onEdit={ () => setEditing( true ) }
-				// With its owner gone, it would run with nobody's permissions.
-				onRun={ ownerLeft ? undefined : () => change.mutate( { automation: id, change: 'run' } ) }
+				// It would have nobody's permissions, or nothing from the service that starts it.
+				onRun={
+					ownerLeft || schedule === 'webhook'
+						? undefined
+						: () => change.mutate( { automation: id, change: 'run' } )
+				}
 			/>
 			{ editing && (
 				<EditSiteAutomationDialog

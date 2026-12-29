@@ -6,7 +6,8 @@ import { __ } from '@wordpress/i18n';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { getWpcomFrameUrl, getWpcomPageUrl } from '@/data/live-preview';
-import { previewTabsKey, usePreviewTabs } from '@/data/preview-tabs';
+import { previewTabsKey } from '@/data/preview-tabs';
+import { usePreviewTabs } from '@/data/use-session-ui';
 import { useFrontendAdminBar } from '@/data/queries/use-frontend-admin-bar';
 import { useSiteDesign } from '@/data/queries/use-site-design';
 import {

@@ -7,11 +7,12 @@ import { useAgentRunStore } from '@/data/agent-runs/context';
 import { useConnector } from '@/data/core';
 import {
 	closeTabs,
+	initialWorkspace,
 	openPath,
 	patchTab,
 	previewTabsKey,
 	selectTab,
-	usePreviewTabsControl,
+	type PreviewTabChange,
 	type PreviewTabWorkspace,
 } from '@/data/preview-tabs';
 import { fetchLiveSite, isLiveSiteId } from '@/data/queries/use-live-sites';
@@ -24,7 +25,7 @@ import { ACCOUNT_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import { isSettingsSection, isSiteSection, SETTINGS_SECTION_IDS } from '@/data/settings-sections';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { runPreviewBrowserCommand } from '@/data/preview-browser';
-import { useSessionPreviewActions } from '@/data/use-session-ui';
+import { useSessionUIStore } from '@/data/use-session-ui';
 import {
 	DATABASE_HOME_PATH,
 	EMAIL_PREVIEW_PATH,
@@ -54,18 +55,22 @@ const KIND_PATHS: Record< UiTabKind, string > = {
 
 // How long a window keeps its claim on a request, so a slower window can't run it too.
 const CLAIM_MS = 1000;
-// A window the user can't see lets one they can go first.
+// A window that doesn't show the chat's site to the user lets one that does go first.
 const HIDDEN_WINDOW_DELAY_MS = 150;
 const CHAT_LIST_LIMIT = 100;
 
 const wait = ( ms: number ) => new Promise( ( resolve ) => setTimeout( resolve, ms ) );
 
-// Several windows can show the same chat and each gets the request: only one runs it.
-async function claim( requestId: string, run: () => Promise< void > ): Promise< void > {
+// Every window gets the request and only one runs it: first a window that shows the chat's site.
+async function claim(
+	requestId: string,
+	inFront: () => Promise< boolean >,
+	run: () => Promise< void >
+): Promise< void > {
 	if ( ! navigator.locks ) {
 		return run();
 	}
-	if ( document.visibilityState !== 'visible' ) {
+	if ( document.visibilityState !== 'visible' || ! ( await inFront() ) ) {
 		await wait( HIDDEN_WINDOW_DELAY_MS );
 	}
 	await navigator.locks.request(
@@ -93,44 +98,52 @@ const tabsKey = ( site: SiteDetails ) =>
 	previewTabsKey( site.id, isLiveSiteId( site.id ) ? site.url?.replace( /\/+$/, '' ) : undefined );
 
 /**
- * Runs what the agent asks of the app (the `ui.request` agent event) with the code the app's own
- * controls run, and answers with what it did. Mounted once for the window, so it also works after
- * the agent took the user away from its chat.
+ * Runs what the agent asks of the app (the `ui.request` agent event) and answers with what it did.
+ * It changes the app's UI store with the actions the app's own controls dispatch, and only the
+ * part of the app that is beside the asking chat.
  */
 export function useAgentUiControl(): void {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	const router = useRouter();
 	const navigate = useNavigate();
-	const preview = useSessionPreviewActions();
-	const tabs = usePreviewTabsControl();
+	const ui = useSessionUIStore();
 	const { stateStore } = useAgentRunStore();
 	const openSettings = useOpenSettings();
 	const openAddSite = useOpenAddSite();
 	const { mutateAsync: updateSession } = useUpdateSessionMetadata();
 
-	const run = async ( action: UiControlAction ): Promise< unknown > => {
-		if ( ! preview ) {
-			throw new Error( 'The app is not ready.' );
+	// The sites and chats are read when the agent asks, from what the app already loaded: a
+	// window that gets no request loads nothing for this.
+	const findSite = async ( id: string | null | undefined ) => {
+		if ( ! id ) {
+			return undefined;
 		}
-		const shown = () => preview.current();
-		// The sites and chats are read when the agent asks, from what the app already loaded: a
-		// window that gets no request loads nothing for this.
-		const findSite = async ( id: string | null | undefined ) => {
-			if ( ! id ) {
-				return undefined;
-			}
-			if ( isLiveSiteId( id ) ) {
-				return fetchLiveSite( queryClient, connector, id );
-			}
-			const local =
-				queryClient.getQueryData< SiteDetails[] >( SITES_QUERY_KEY ) ??
-				( await fetchSites( connector, queryClient ) );
-			return local.find( ( candidate ) => candidate.id === id );
-		};
-		const readSessions = async () =>
-			queryClient.getQueryData< AiSessionSummary[] >( SESSIONS_QUERY_KEY ) ??
-			connector.getSessions();
+		if ( isLiveSiteId( id ) ) {
+			return fetchLiveSite( queryClient, connector, id );
+		}
+		const local =
+			queryClient.getQueryData< SiteDetails[] >( SITES_QUERY_KEY ) ??
+			( await fetchSites( connector, queryClient ) );
+		return local.find( ( candidate ) => candidate.id === id );
+	};
+	const readSessions = async () =>
+		queryClient.getQueryData< AiSessionSummary[] >( SESSIONS_QUERY_KEY ) ?? connector.getSessions();
+	// The site on screen when the asking chat is one of its chats. A chat the user left for
+	// another site changes nothing they see.
+	const siteBesideChat = async ( sessionId: string ) => {
+		const site = await findSite( ui.getState().preview.siteId );
+		if ( ! site ) {
+			return undefined;
+		}
+		const isChat = ( session: AiSessionSummary ) => session.id === sessionId;
+		const chat =
+			( await readSessions() ).find( isChat ) ?? ( await connector.getSessions() ).find( isChat );
+		return chat && aiSessionBelongsToSite( chat, site ) ? site : undefined;
+	};
+
+	const run = async ( action: UiControlAction, sessionId: string ): Promise< unknown > => {
+		const shown = () => ui.getState().preview;
 		const siteOf = async ( siteId: string | undefined ): Promise< SiteDetails > => {
 			const site = await findSite( siteId ?? shown().siteId );
 			if ( ! site ) {
@@ -140,18 +153,19 @@ export function useAgentUiControl(): void {
 			}
 			return site;
 		};
-		// The tabs beside the chat are the site on screen's: another site's would replace the chat.
 		const siteOnScreen = async (): Promise< SiteDetails > => {
-			const site = await findSite( shown().siteId );
+			const site = await siteBesideChat( sessionId );
 			if ( ! site ) {
-				throw new Error( 'This chat has no site beside it, so there are no tabs here.' );
+				throw new Error(
+					'This chat’s site is not on screen now. The app changes only what the user sees beside this chat.'
+				);
 			}
 			return site;
 		};
 		const sessionOnScreen = () =>
 			( router.state.matches.at( -1 )?.params as { sessionId?: string } | undefined )?.sessionId;
-		const isBusy = ( sessionId: string ) => {
-			const state = stateStore.getState()[ sessionId ];
+		const isBusy = ( id: string ) => {
+			const state = stateStore.getState()[ id ];
 			return (
 				!! state &&
 				( state.phase !== 'idle' || !! state.queueSubmissionId || state.queuedPrompts.length > 0 )
@@ -172,7 +186,20 @@ export function useAgentUiControl(): void {
 			}
 			return live ? path : getRealmNavigationPath( path, getSiteUrl( site ) );
 		};
-		const reveal = ( site: SiteDetails ) => preview.setOpen( true, { siteId: site.id } );
+		const tabsOf = ( site: SiteDetails ) =>
+			ui.getState().tabs[ tabsKey( site ) ] ?? initialWorkspace( tabsKey( site ) );
+		const changeTabs = ( site: SiteDetails, change: PreviewTabChange ) => {
+			ui.dispatch( { type: 'tabs/change', key: tabsKey( site ), change } );
+			return { tabs: describeTabs( tabsOf( site ) ) };
+		};
+		const tabOf = ( site: SiteDetails, id: string ) => {
+			if ( ! tabsOf( site ).tabs.some( ( tab ) => tab.id === id ) ) {
+				throw new Error( `No tab has the id ${ id }. Read ui_state.` );
+			}
+			return id;
+		};
+		const setPanel = ( site: SiteDetails, open: boolean ) =>
+			ui.dispatch( { type: 'panel/set-open', value: open, siteId: site.id } );
 		// Starting a site is the agent's site_start: here it would be a side effect, and the app
 		// can hide the chat when a site starts.
 		const requireRunning = ( site: SiteDetails ) => {
@@ -183,15 +210,15 @@ export function useAgentUiControl(): void {
 
 		switch ( action.type ) {
 			case 'state.get': {
-				const { siteId, open, chatHiddenBySiteId } = shown();
-				const site = await findSite( siteId );
+				const site = await siteOnScreen();
+				const { open, chatHiddenBySiteId } = shown();
 				const search = router.state.location.search as { settings?: string };
 				return {
-					siteId,
-					siteName: site?.name ?? null,
+					siteId: site.id,
+					siteName: site.name,
 					sessionId: sessionOnScreen() ?? null,
-					panel: ! open ? 'closed' : siteId && chatHiddenBySiteId[ siteId ] ? 'fullscreen' : 'open',
-					tabs: site && open ? describeTabs( tabs.read( tabsKey( site ) ) ) : [],
+					panel: ! open ? 'closed' : chatHiddenBySiteId[ site.id ] ? 'fullscreen' : 'open',
+					tabs: open ? describeTabs( tabsOf( site ) ) : [],
 					settings: search.settings ?? null,
 				} satisfies UiState;
 			}
@@ -200,64 +227,46 @@ export function useAgentUiControl(): void {
 				const path = action.path ?? KIND_PATHS[ action.kind ?? 'frontend' ];
 				const location = locationOf( site, path, action.kind );
 				requireRunning( site );
-				const after = tabs.apply(
-					tabsKey( site ),
-					openPath( location, { background: action.background } )
-				);
-				reveal( site );
-				return { tabs: describeTabs( after ) };
+				setPanel( site, true );
+				return changeTabs( site, openPath( location, { background: action.background } ) );
 			}
 			case 'tabs.close': {
 				const site = await siteOnScreen();
-				const before = tabs.read( tabsKey( site ) );
+				const before = tabsOf( site ).tabs.map( ( tab ) => tab.id );
 				const ids = action.all
-					? before.tabs.map( ( tab ) => tab.id )
-					: action.tabIds ?? [ before.selectedId ];
-				const unknown = ids.filter( ( id ) => ! before.tabs.some( ( tab ) => tab.id === id ) );
-				if ( unknown.length ) {
-					throw new Error( `No tab has the id ${ unknown.join( ', ' ) }. Read ui_state.` );
-				}
-				const after = tabs.apply( tabsKey( site ), closeTabs( ids ) );
+					? before
+					: ( action.tabIds ?? [ tabsOf( site ).selectedId ] ).map( ( id ) => tabOf( site, id ) );
+				const closed = changeTabs( site, closeTabs( ids ) );
 				// As in the tab strip: closing the last tab closes the panel.
-				if ( before.tabs.every( ( tab ) => ids.includes( tab.id ) ) ) {
-					preview.setOpen( false, { siteId: site.id } );
+				if ( before.every( ( id ) => ids.includes( id ) ) ) {
+					setPanel( site, false );
 					return { tabs: [], panel: 'closed' };
 				}
-				return { tabs: describeTabs( after ) };
+				return closed;
 			}
 			case 'tabs.focus': {
 				const site = await siteOnScreen();
-				if ( ! tabs.read( tabsKey( site ) ).tabs.some( ( tab ) => tab.id === action.tabId ) ) {
-					throw new Error( `No tab has the id ${ action.tabId }. Read ui_state.` );
-				}
-				const after = tabs.apply( tabsKey( site ), selectTab( action.tabId ) );
-				reveal( site );
-				return { tabs: describeTabs( after ) };
+				const id = tabOf( site, action.tabId );
+				setPanel( site, true );
+				return changeTabs( site, selectTab( id ) );
 			}
 			case 'tabs.navigate': {
 				const site = await siteOnScreen();
-				const before = tabs.read( tabsKey( site ) );
-				const tabId = action.tabId ?? before.selectedId;
-				if ( ! before.tabs.some( ( tab ) => tab.id === tabId ) ) {
-					throw new Error( `No tab has the id ${ tabId }. Read ui_state.` );
-				}
+				const id = tabOf( site, action.tabId ?? tabsOf( site ).selectedId );
 				const location = locationOf( site, action.path );
 				requireRunning( site );
-				const after = tabs.apply(
-					tabsKey( site ),
-					patchTab( tabId, { path: location, title: null } )
-				);
-				reveal( site );
-				return { tabs: describeTabs( after ) };
+				setPanel( site, true );
+				return changeTabs( site, patchTab( id, { path: location, title: null } ) );
 			}
 			case 'tabs.browser': {
-				if ( ! shown().siteId || ! shown().open ) {
+				await siteOnScreen();
+				if ( ! shown().open ) {
 					throw new Error( 'No tab is on screen. Open one first.' );
 				}
 				if ( ! runPreviewBrowserCommand( action.command ) ) {
 					throw new Error(
 						action.command === 'reload'
-							? 'The tab on screen can\u2019t reload.'
+							? 'The tab on screen can’t reload.'
 							: `The tab on screen has no page to go ${ action.command } to.`
 					);
 				}
@@ -268,16 +277,15 @@ export function useAgentUiControl(): void {
 					throw new Error( 'The panel can be open or closed.' );
 				}
 				const site = await siteOnScreen();
-				if ( action.panel === 'closed' ) {
-					preview.setOpen( false, { siteId: site.id } );
-				} else {
+				if ( action.panel === 'open' ) {
 					requireRunning( site );
-					preview.setOpen( true, { siteId: site.id } );
-					preview.setChatHidden( false, site.id );
+					ui.dispatch( { type: 'panel/set-fullscreen', value: false, siteId: site.id } );
 				}
+				setPanel( site, action.panel === 'open' );
 				return { panel: action.panel };
 			}
 			case 'dialogs.open': {
+				await siteOnScreen();
 				if ( action.dialog === 'add-site' ) {
 					openAddSite();
 					return undefined;
@@ -298,6 +306,7 @@ export function useAgentUiControl(): void {
 				return undefined;
 			}
 			case 'dialogs.close':
+				await siteOnScreen();
 				await navigate( {
 					to: '.',
 					search: ( previous: Record< string, unknown > ) => ( {
@@ -395,13 +404,13 @@ export function useAgentUiControl(): void {
 	};
 
 	// The listener stays subscribed while the state the actions read moves on.
-	const latest = useRef( run );
+	const latest = useRef( { run, siteBesideChat } );
 	useLayoutEffect( () => {
-		latest.current = run;
+		latest.current = { run, siteBesideChat };
 	} );
 
 	useEffect( () => {
-		return connector.onAgentEvent( ( { runId, event } ) => {
+		return connector.onAgentEvent( ( { runId, sessionId, event } ) => {
 			// The agent saved settings in the config file: every window reads them again.
 			if ( event.type === 'settings.changed' ) {
 				void queryClient.invalidateQueries( { queryKey: USER_PREFERENCES_QUERY_KEY } );
@@ -418,10 +427,11 @@ export function useAgentUiControl(): void {
 				return;
 			}
 			const { requestId, action } = event;
-			void claim( requestId, async () => {
+			const inFront = async () => !! ( await latest.current.siteBesideChat( sessionId ) );
+			void claim( requestId, inFront, async () => {
 				let result: UiControlResult;
 				try {
-					const data = await latest.current( action );
+					const data = await latest.current.run( action, sessionId );
 					result = data === undefined ? { ok: true } : { ok: true, data };
 				} catch ( error ) {
 					result = { ok: false, error: error instanceof Error ? error.message : String( error ) };

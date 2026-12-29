@@ -23,6 +23,7 @@ async function setup(
 				{ summary: makeSession( { id: 'chat', ownerSiteId: 'one', title: 'Now' } ), entries: [] },
 				{ summary: makeSession( { id: 'old', ownerSiteId: 'one', title: 'Before' } ), entries: [] },
 				{ summary: makeSession( { id: 'busy', ownerSiteId: 'one', title: 'Busy' } ), entries: [] },
+				{ summary: makeSession( { id: 'far', ownerSiteId: 'two', title: 'Far' } ), entries: [] },
 			],
 		},
 		overrides
@@ -38,9 +39,9 @@ async function setup(
 			} as AgentRunEvent )
 		);
 	let requests = 0;
-	const ask = async ( action: UiControlAction ) => {
+	const ask = async ( action: UiControlAction, sessionId = 'chat' ) => {
 		const requestId = `request-${ ++requests }`;
-		send( { type: 'ui.request', timestamp: NOW, requestId, action } );
+		send( { type: 'ui.request', timestamp: NOW, requestId, action }, sessionId );
 		const answers = connector.answerAgentUiRequest!.mock.calls;
 		await waitFor( () =>
 			expect( answers.some( ( call ) => call[ 1 ] === requestId ) ).toBe( true )
@@ -205,6 +206,28 @@ it( 'does not start a stopped site to open a tab, which could hide the chat', as
 	expect( connector.state.sites[ 0 ].running ).toBe( false );
 	expect( history.location.pathname ).toBe( '/sessions/chat' );
 	expect( screen.getByRole( 'combobox', { name: /^Message/ } ) ).toBeVisible();
+} );
+
+it( 'changes nothing on screen for a chat whose site the user is not looking at', async () => {
+	const { ask } = await setup( {}, [
+		makeSite( { id: 'one', name: 'First', running: true } ),
+		makeSite( { id: 'two', name: 'Second', running: true } ),
+	] );
+	const refused = { ok: false, error: expect.stringContaining( 'not on screen' ) };
+
+	expect( await ask( { type: 'tabs.open', kind: 'email' }, 'far' ) ).toMatchObject( refused );
+	expect( await ask( { type: 'layout.set', panel: 'closed' }, 'far' ) ).toMatchObject( refused );
+	expect( await ask( { type: 'dialogs.open', dialog: 'add-site' }, 'far' ) ).toMatchObject(
+		refused
+	);
+	expect( await ask( { type: 'state.get' }, 'far' ) ).toMatchObject( refused );
+	expect( tabNames() ).not.toContain( 'Email log' );
+	expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
+
+	// What is not on screen still works: its own title.
+	expect(
+		await ask( { type: 'chats.update', sessionId: 'far', patch: { title: 'Renamed' } }, 'far' )
+	).toMatchObject( { ok: true, data: { title: 'Renamed' } } );
 } );
 
 it( 'leaves the app alone where the agent has no way to drive it', async () => {

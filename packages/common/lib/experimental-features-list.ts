@@ -6,7 +6,7 @@ import { __ } from '@wordpress/i18n';
  * or it is deleted. See `docs/design-docs/experimental-features.md`.
  */
 
-export const EXPERIMENTAL_FEATURE_IDS = [ 'multiplayer', 'reprintPull' ] as const;
+export const EXPERIMENTAL_FEATURE_IDS = [ 'multiplayer', 'reprintPull', 'terminal' ] as const;
 
 export type ExperimentalFeatureId = ( typeof EXPERIMENTAL_FEATURE_IDS )[ number ];
 
@@ -36,5 +36,12 @@ export const EXPERIMENTAL_FEATURES: Record< ExperimentalFeatureId, ExperimentalF
 			__( 'Pull WordPress.com sites with Reprint instead of from a Jetpack Backup.' ),
 		owner: 'chubes4',
 		envVar: 'STUDIO_ENABLE_PULL_REPRINT',
+	},
+	terminal: {
+		name: () => __( 'Terminal' ),
+		description: () =>
+			__( 'Open a terminal next to a site’s preview. Studio Code can run commands in it.' ),
+		owner: 'senadir',
+		envVar: 'STUDIO_TERMINAL',
 	},
 };

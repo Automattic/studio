@@ -9,6 +9,11 @@ import { isDevRun } from '@studio/common/lib/dev-run';
 import { captureException } from '@studio/common/lib/error-reporting';
 import { updateSessionMetadata } from '@studio/common/lib/session-metadata';
 import { recordAgentRun, recordAgentSend, type AgentSurface } from '@studio/agent/node/agent-stats';
+import {
+	AGENT_TERMINALS_ENV,
+	answerTerminalRequest,
+	isTerminalRequest,
+} from '@studio/agent/node/terminal-channel';
 import type { AgentClient } from '@studio/providers';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
 import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
@@ -22,6 +27,7 @@ import type {
 } from '@studio/agent/protocol/chat-images';
 import type { JsonEvent } from '@studio/agent/protocol/json-events';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
+import type { AgentTerminals } from '@studio/common/lib/terminal/types';
 
 /**
  * Runs the Studio Code agent as a CLI child process: forks the CLI
@@ -68,6 +74,9 @@ export interface AgentRunManagerConfig {
 	// `STUDIO_TRACKS_ORIGIN` for the forked CLI, which emits the chat events; without it they fall
 	// back to `channel: studio-cli`. Called per fork, as the renderer can change. Unset by `studio ui`.
 	getTracksOrigin?: () => string;
+	// The app's terminals, which the agent then works in. Called per fork, as the user can turn
+	// them off. Unset by `studio ui`, which has none.
+	getTerminals?: () => AgentTerminals | undefined;
 }
 
 interface StartAgentRunOptions {
@@ -119,7 +128,7 @@ function writeInputPayloadFile( payload: StudioAiSessionInputPayload ): {
 }
 
 export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRunManager {
-	const { cliBinary, nodeBinary, surface, client, getTracksOrigin } = config;
+	const { cliBinary, nodeBinary, surface, client, getTracksOrigin, getTerminals } = config;
 
 	// Two subprocesses resuming the same session id would race on the JSONL
 	// recorder, so we reject the second one here.
@@ -206,6 +215,7 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		if ( displayMessage && ! inputPayload ) {
 			args.push( '--display-message', displayMessage );
 		}
+		const terminals = getTerminals?.();
 		const child = fork( cliBinary, args, {
 			// Agent events arrive over the Node IPC channel (via `process.send`
 			// in the child). stdout/stderr are ignored — the child's `emitEvent`
@@ -221,6 +231,7 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			env: {
 				...process.env,
 				...( getTracksOrigin ? { STUDIO_TRACKS_ORIGIN: getTracksOrigin() } : {} ),
+				[ AGENT_TERMINALS_ENV ]: terminals ? '1' : '',
 			},
 		} );
 
@@ -247,6 +258,16 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		} );
 
 		child.on( 'message', ( message ) => {
+			if ( isTerminalRequest( message ) ) {
+				if ( terminals ) {
+					void answerTerminalRequest( terminals, message ).then( ( response ) => {
+						if ( child.connected ) {
+							child.send( response );
+						}
+					} );
+				}
+				return;
+			}
 			// The CLI's `Logger` also writes to this IPC channel with a different
 			// shape (`{ action, status, message }`) on error paths. Forward only
 			// messages that look like the CLI JSON transport envelope.

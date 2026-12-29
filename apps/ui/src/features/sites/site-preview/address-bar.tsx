@@ -15,11 +15,13 @@ import {
 	GlobeIcon,
 	PaperPlaneIcon,
 	SlidersVerticalIcon,
+	TerminalIcon,
 	WordPressIcon,
 } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useId, useRef, useState } from 'react';
 import { getSiteType, siteIcons } from '@/data/site-environment';
+import { getTerminalId } from '@/data/terminals';
 import styles from './address-bar.module.css';
 import { getHistoryEntryPath, getPreviewWebUrl } from './browser-state';
 import { PREVIEW_HISTORY_CLEARED_EVENT, recentPreviewLocations } from './preview-browser-settings';
@@ -44,7 +46,7 @@ function resolveSitePath( path: string, siteUrl: string ): URL {
 	);
 }
 
-export type PreviewRealm = 'frontend' | 'admin' | 'database' | 'email' | 'design';
+export type PreviewRealm = 'frontend' | 'admin' | 'database' | 'email' | 'design' | 'terminal';
 
 export function isWordPressAuthPath( path: string ): boolean {
 	if ( path.startsWith( 'http' ) ) path = getHistoryEntryPath( path );
@@ -70,6 +72,9 @@ export function getPreviewRealm( path: string ): PreviewRealm {
 	if ( path === EMAIL_PREVIEW_PATH ) {
 		return 'email';
 	}
+	if ( getTerminalId( path ) ) {
+		return 'terminal';
+	}
 	let target = path.startsWith( 'http' ) ? getHistoryEntryPath( path ) : path;
 	if ( path.startsWith( '/studio-auto-login' ) ) {
 		const query = path.split( '?' )[ 1 ] ?? '';
@@ -85,7 +90,10 @@ export function getPreviewRealm( path: string ): PreviewRealm {
 	return 'frontend';
 }
 
-const REALM_OPEN_EVENTS: Record< PreviewRealm, TracksEventName > = {
+// A terminal tab has no event yet: the terminal is an experimental feature.
+type TrackedRealm = Exclude< PreviewRealm, 'terminal' >;
+
+const REALM_OPEN_EVENTS: Record< TrackedRealm, TracksEventName > = {
 	frontend: TRACKS_EVENTS.SITE_OPEN_IN_BROWSER,
 	admin: TRACKS_EVENTS.SITE_OPEN_WP_ADMIN,
 	database: TRACKS_EVENTS.SITE_OPEN_PHPMYADMIN,
@@ -93,7 +101,7 @@ const REALM_OPEN_EVENTS: Record< PreviewRealm, TracksEventName > = {
 	design: TRACKS_EVENTS.SITE_OPEN_DESIGN_SYSTEM,
 };
 
-export function getRealmOpenEvent( realm: PreviewRealm ): TracksEventName {
+export function getRealmOpenEvent( realm: TrackedRealm ): TracksEventName {
 	return REALM_OPEN_EVENTS[ realm ];
 }
 
@@ -216,6 +224,7 @@ function storeRecentLocation(
 
 function getDisplayUrl( siteUrl: string, path: string, remote = false ): string {
 	if ( path === EMAIL_PREVIEW_PATH ) return __( 'Email log' );
+	if ( getTerminalId( path ) ) return __( 'Terminal' );
 	if ( path === DESIGN_SYSTEM_PREVIEW_PATH ) {
 		return __( 'Design System' );
 	}
@@ -361,6 +370,7 @@ export function PreviewAddressBar( {
 		database: DatabaseIcon,
 		email: PaperPlaneIcon,
 		design: DesignSystemIcon,
+		terminal: TerminalIcon,
 	};
 	const recentGroups: CommandGroup[] = [
 		{

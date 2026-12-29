@@ -7,15 +7,19 @@ import {
 	GlobeIcon,
 	PaperPlaneIcon,
 	PlayIcon,
+	TerminalIcon,
 	WordPressIcon,
 } from '@studio/ds/icons';
 import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useId, useMemo, useRef } from 'react';
+import { showToast } from '@/data/app-messages';
+import { useConnector } from '@/data/core';
 import { previewTabsKey, useOpenPreviewTab } from '@/data/preview-tabs';
 import { useSiteDesign } from '@/data/queries/use-site-design';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { getSiteType, siteIcons } from '@/data/site-environment';
+import { terminalPath, useTerminalsAvailable } from '@/data/terminals';
 import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
@@ -32,7 +36,9 @@ import { isDialogOpen, isTextEntry } from '@/lib/keyboard';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
 
-export function getSiteTool( id: 'frontend' | 'admin' | 'database' | 'email' | 'design' ) {
+export function getSiteTool(
+	id: 'frontend' | 'admin' | 'database' | 'email' | 'design' | 'terminal'
+) {
 	return (
 		{
 			frontend: { label: __( 'Browser' ), Icon: GlobeIcon, shortcut: 'B', action: 'openBrowser' },
@@ -50,6 +56,12 @@ export function getSiteTool( id: 'frontend' | 'admin' | 'database' | 'email' | '
 				shortcut: 'S',
 				action: 'openDesignSystem',
 			},
+			terminal: {
+				label: __( 'Terminal' ),
+				Icon: TerminalIcon,
+				shortcut: 'T',
+				action: 'openTerminal',
+			},
 		} as const
 	 )[ id ];
 }
@@ -64,6 +76,7 @@ export function useSiteToolActions(
 	const openTab = useOpenPreviewTab( previewTabsKey( site.id, liveUrl ) );
 	const runLayoutTransition = useUserWorkspaceLayoutTransition( site.id );
 	const trackOpen = usePreviewOpenTracks();
+	const terminals = useConnector().terminals;
 	const open = async ( path: string ) => {
 		const location = liveUrl ? path : getRealmNavigationPath( path, getSiteUrl( site ) );
 		if ( onNavigate ) onNavigate( location );
@@ -91,6 +104,17 @@ export function useSiteToolActions(
 		},
 		openEmail: () => void open( EMAIL_PREVIEW_PATH ),
 		openDesignSystem: () => void open( DESIGN_SYSTEM_PREVIEW_PATH ),
+		// Each call starts a shell of its own, in the site's folder.
+		openTerminal: () =>
+			void terminals
+				?.open( site.id )
+				.then( ( terminal ) => open( terminalPath( terminal.id ) ) )
+				.catch( () =>
+					showToast( {
+						title: __( 'WordPress Studio could not open a terminal.' ),
+						intent: 'error',
+					} )
+				),
 		openPath: ( path: string ) => void open( path ),
 	};
 }
@@ -112,11 +136,13 @@ function useAvailableSiteTools( site: SiteDetails, live: boolean ) {
 	}, [ design ] );
 	// A live site's preview shows its pages and, where it signs in, its dashboard.
 	const liveAdmin = useLivePreviewCanSignIn( site.id );
-	return ( [ 'frontend', 'admin', 'design', 'database', 'email' ] as const )
+	const terminalsAvailable = useTerminalsAvailable();
+	return ( [ 'frontend', 'admin', 'design', 'database', 'email', 'terminal' ] as const )
 		.filter(
 			( id ) =>
 				( ! live || id === 'frontend' || ( id === 'admin' && liveAdmin ) ) &&
-				( id !== 'design' || designAvailable )
+				( id !== 'design' || designAvailable ) &&
+				( id !== 'terminal' || terminalsAvailable )
 		)
 		.map( ( id ) => ( {
 			id,

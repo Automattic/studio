@@ -5,6 +5,7 @@ import type { AgentRunEvent } from '@studio/agent/protocol/agent-events';
 import type { Blueprint } from '@studio/blueprints';
 import type { StoredAuthToken } from '@studio/common/lib/auth-token';
 import type { SyncEvent } from '@studio/common/lib/sync/activity';
+import type { TerminalEvent } from '@studio/common/lib/terminal/types';
 import type { WorkspaceLayout } from '@studio/common/types/workspace-layout';
 
 interface AddSitePayload {
@@ -46,6 +47,7 @@ export interface IpcEvents {
 	'user-settings': [ { settingId?: string } ];
 	'window-fullscreen-change': [ boolean ];
 	'ai-agent-event': [ AgentRunEvent ];
+	'terminal-event': [ TerminalEvent ];
 	'app-update-status': [ AppUpdateStatus ];
 	'app-update-not-available': [ { currentVersion: string } ];
 }

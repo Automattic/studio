@@ -3,6 +3,7 @@ import { runAutomationsWhenDue } from '@studio/agent/node/automations';
 import { createAgentRunManager } from '@studio/agent/node/run-manager';
 import { getExistingMainWindow } from 'src/main-window';
 import { getTracksOriginEnv } from 'src/modules/cli/lib/execute-command';
+import { agentTerminalsEnabled, getAgentTerminals } from 'src/modules/terminal/terminals';
 import { getBundledNodeBinaryPath, getCliPath } from 'src/storage/paths';
 import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
@@ -31,6 +32,7 @@ const runManager = createAgentRunManager( {
 	client: APP_CLIENT,
 	// Resolved per run; without it the CLI child attributes desktop chat to `channel: studio-cli`.
 	getTracksOrigin: getTracksOriginEnv,
+	getTerminals: () => ( agentTerminalsEnabled() ? getAgentTerminals() : undefined ),
 	emit: ( output ) => {
 		// Nobody started an automation's run, so it shows in the window there is.
 		const webContents = runWebContents.get( output.runId ) ?? getExistingMainWindow()?.webContents;

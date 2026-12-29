@@ -6,12 +6,14 @@ import {
 	useContext,
 	useEffect,
 	useMemo,
+	useRef,
 	useState,
 	type ReactNode,
 } from 'react';
 import { useConnector } from '@/data/core';
 import { NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
 import { isSiteRestarting } from '@/data/site-restarts';
+import { applyTerminalEvent, getTerminalId, terminalPath } from '@/data/terminals';
 
 export interface PreviewTab {
 	thumbnail?: { path: string; image: string };
@@ -77,6 +79,48 @@ export function PreviewTabsProvider( { children }: { children: ReactNode } ) {
 			} ),
 		[ connector, queryClient ]
 	);
+	useEffect(
+		() =>
+			connector.terminals?.onEvent( ( event ) => {
+				if ( queryClient ) applyTerminalEvent( queryClient, event );
+				if ( event.type === 'closed' ) {
+					const path = terminalPath( event.id );
+					setWorkspaces( ( current ) => {
+						const entry = Object.entries( current ).find( ( [ , workspace ] ) =>
+							workspace.tabs.some( ( tab ) => tab.path === path )
+						);
+						if ( ! entry ) return current;
+						const [ key, workspace ] = entry;
+						const ids = workspace.tabs
+							.filter( ( tab ) => tab.path === path )
+							.map( ( tab ) => tab.id );
+						return { ...current, [ key ]: closeTabs( ids )( workspace ) };
+					} );
+				} else if ( event.type === 'opened' && event.terminal.openedBy === 'agent' ) {
+					// The agent's terminal gets a tab, so the user watches what it runs.
+					const key = previewTabsKey( event.terminal.siteId );
+					const open = openPath( terminalPath( event.terminal.id ) );
+					setWorkspaces( ( current ) => ( {
+						...current,
+						[ key ]: open( current[ key ] ?? initialWorkspace( key ) ),
+					} ) );
+				}
+			} ),
+		[ connector, queryClient ]
+	);
+	// A terminal lives as long as a tab shows it.
+	const shownTerminals = useRef( new Set< string >() );
+	useEffect( () => {
+		const shown = new Set(
+			Object.values( workspaces )
+				.flatMap( ( workspace ) => workspace.tabs )
+				.flatMap( ( tab ) => getTerminalId( tab.path ) ?? [] )
+		);
+		for ( const id of shownTerminals.current ) {
+			if ( ! shown.has( id ) ) void connector.terminals?.close( id );
+		}
+		shownTerminals.current = shown;
+	}, [ workspaces, connector ] );
 	const update = useCallback(
 		(
 			key: string,
@@ -117,6 +161,32 @@ function openPath( path: string | null, { reuse = false, background = false } = 
 			tabs: [ ...current.tabs, { id, path, title: null } ],
 			selectedId: background ? current.selectedId : id,
 			focusRequest: current.focusRequest + ( background ? 0 : 1 ),
+		};
+	};
+}
+
+function closeTabs( ids: readonly string[] ) {
+	const replacementId = crypto.randomUUID();
+	return ( current: PreviewTabWorkspace ): PreviewTabWorkspace => {
+		const index = current.tabs.findIndex( ( tab ) => tab.id === current.selectedId );
+		const tabs = current.tabs.filter( ( tab ) => ! ids.includes( tab.id ) );
+		if ( tabs.length === current.tabs.length ) return current;
+		if ( ! tabs.length ) {
+			return {
+				...current,
+				tabs: [ { id: replacementId, path: null, title: null } ],
+				selectedId: replacementId,
+			};
+		}
+		return {
+			...current,
+			tabs,
+			selectedId: ids.includes( current.selectedId )
+				? (
+						current.tabs.slice( index + 1 ).find( ( tab ) => ! ids.includes( tab.id ) ) ??
+						tabs.at( -1 )!
+				  ).id
+				: current.selectedId,
 		};
 	};
 }
@@ -169,31 +239,7 @@ export function usePreviewTabs( key: string, initialPath = '/' ) {
 				? current
 				: { ...current, selectedId: id }
 		);
-	const closeMany = ( ids: readonly string[] ) => {
-		const replacementId = crypto.randomUUID();
-		update( ( current ) => {
-			const index = current.tabs.findIndex( ( tab ) => tab.id === current.selectedId );
-			const tabs = current.tabs.filter( ( tab ) => ! ids.includes( tab.id ) );
-			if ( tabs.length === current.tabs.length ) return current;
-			if ( ! tabs.length ) {
-				return {
-					...current,
-					tabs: [ { id: replacementId, path: null, title: null } ],
-					selectedId: replacementId,
-				};
-			}
-			return {
-				...current,
-				tabs,
-				selectedId: ids.includes( current.selectedId )
-					? (
-							current.tabs.slice( index + 1 ).find( ( tab ) => ! ids.includes( tab.id ) ) ??
-							tabs.at( -1 )!
-					  ).id
-					: current.selectedId,
-			};
-		} );
-	};
+	const closeMany = ( ids: readonly string[] ) => update( closeTabs( ids ) );
 	return {
 		workspace,
 		selected: workspace.tabs.find( ( tab ) => tab.id === workspace.selectedId )!,

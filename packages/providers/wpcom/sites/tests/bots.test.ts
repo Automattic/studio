@@ -213,3 +213,14 @@ it.each( [
 	);
 	expect( inputs( 'datamachine/resume-flow' ) ).toEqual( readable ? [ { flow_id: 4 } ] : [] );
 } );
+
+it( 'leaves a bot of the same name alone when the site refuses the import', async () => {
+	const { move, names } = stubSite( {
+		...runsMessages,
+		'datamachine/list-agents': onSite[ 'datamachine/list-agents' ],
+		'datamachine/import-agent': { success: false },
+	} );
+	await expect( move( { running: [] } ) ).rejects.toThrow();
+	expect( names() ).toContain( 'datamachine/import-agent' );
+	expect( names() ).not.toContain( 'datamachine/delete-agent' );
+} );

@@ -339,6 +339,7 @@ export async function moveBotToSite(
 		}
 		return agent_id;
 	};
+	let imported = false;
 	try {
 		if ( arrived ) {
 			await takeAutomationsOff();
@@ -349,6 +350,7 @@ export async function moveBotToSite(
 			{ bundle, slug: bot.id, on_conflict: arrived ? 'upgrade' : 'error' },
 			z.object( { success: z.literal( true ), agent_id: z.number() } )
 		);
+		imported = true;
 		const memory = bundle.files?.[ 'MEMORY.md' ];
 		if ( arrived && memory ) {
 			// An upgrade leaves out what it learned on the computer since.
@@ -377,6 +379,8 @@ export async function moveBotToSite(
 			await bot.releaseAutomations();
 			if ( arrived ) return;
 			if ( agent_id !== undefined ) {
+				// It may be someone else's with the same name.
+				if ( ! imported ) return;
 				await runAbility(
 					auth,
 					'datamachine/delete-agent',

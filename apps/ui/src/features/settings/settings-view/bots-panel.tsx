@@ -99,7 +99,7 @@ function useBotModels( bot?: OrganizationBot ) {
 				value: saved,
 				provider: bot.provider ?? '',
 				model: bot.model,
-				label: findAiModel( bot.model )?.model.label() ?? bot.model,
+				label: getModelLabel( bot.model ),
 				icon: undefined,
 				description: __( 'Not available now, so it uses the default model.' ),
 			},
@@ -107,6 +107,8 @@ function useBotModels( bot?: OrganizationBot ) {
 	}
 	return models;
 }
+
+const getModelLabel = ( model: string ) => findAiModel( model )?.model.label() ?? model;
 
 const getModelValue = ( bot?: OrganizationBot ) =>
 	bot?.model ? `${ bot.provider }:${ bot.model }` : '';
@@ -799,6 +801,8 @@ export function BotsPanel() {
 	const liveSites = workspaceSites?.filter(
 		( { id, agents } ) => isLiveSiteId( id ) && agents?.length
 	);
+	const { isSuccess: knowsModels } = useAiSettings();
+	const models = useBotModels();
 	const botHosts = workspaceSites?.filter( canTakeBots ) ?? [];
 	const [ dialog, setDialog ] = useState< {
 		bot?: OrganizationBot;
@@ -819,6 +823,17 @@ export function BotsPanel() {
 					names.join( ', ' )
 			  )
 			: __( 'Not on any site' );
+	};
+	const describeModel = ( bot: OrganizationBot ) => {
+		if ( ! bot.model ) return __( 'Default model' );
+		const label = getModelLabel( bot.model );
+		return ! knowsModels || models.some( ( { value } ) => value === getModelValue( bot ) )
+			? label
+			: sprintf(
+					/* translators: %s: the name of an AI model. */
+					__( '%s isn’t available now, so it uses the default model' ),
+					label
+			  );
 	};
 	// Which messages a bot answers when they mention no one.
 	const renderAnswers = ( bot: OrganizationBot ) => (
@@ -912,7 +927,12 @@ export function BotsPanel() {
 					title={ STUDIO_BOT.name }
 					showCopyLink={ false }
 					icon={ <BotAvatar { ...STUDIO_BOT } /> }
-					description={ __( 'Builds and changes your sites.' ) }
+					description={
+						<>
+							<span className={ styles.botJob }>{ __( 'Builds and changes your sites.' ) }</span>
+							{ studio && <span className={ styles.botJob }>{ describeModel( studio ) }</span> }
+						</>
+					}
 					error={ studio && getAnswersError( studio ) }
 				>
 					{ studio && (
@@ -931,14 +951,13 @@ export function BotsPanel() {
 						showCopyLink={ false }
 						icon={ <BotAvatar name={ bot.name } icon={ bot.icon } /> }
 						description={
-							( bot.job || bot.sites ) && (
-								<>
-									{ bot.job && <span className={ styles.botJob }>{ bot.job }</span> }
-									{ bot.sites && (
-										<span className={ styles.botJob }>{ describeSites( bot.sites ) }</span>
-									) }
-								</>
-							)
+							<>
+								{ bot.job && <span className={ styles.botJob }>{ bot.job }</span> }
+								<span className={ styles.botJob }>{ describeModel( bot ) }</span>
+								{ bot.sites && (
+									<span className={ styles.botJob }>{ describeSites( bot.sites ) }</span>
+								) }
+							</>
 						}
 					>
 						{ renderAnswers( bot ) }

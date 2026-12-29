@@ -132,6 +132,22 @@ it( 'shows who uses each skill, and leaves WordPress Studio every skill until so
 	expect( saveOrganizationBot.mock.lastCall?.[ 0 ].sharedSkills ).toEqual( [ 'newsletter' ] );
 } );
 
+it( 'says when a bot’s model isn’t available', async () => {
+	const connector = createFakeConnector(
+		{ user: TEST_USER },
+		{
+			getOrganizationBots: async () => [
+				STUDIO_BOT,
+				{ id: 'writer', name: 'Writer', provider: 'gone', model: 'old-model' },
+			],
+		}
+	);
+	renderWithProviders( <BotsPanel />, { connector } );
+	expect(
+		await screen.findByText( 'old-model isn’t available now, so it uses the default model' )
+	).toBeVisible();
+} );
+
 it( 'adds, changes and deletes a bot', async () => {
 	let bots: OrganizationBot[] = [ { ...STUDIO_BOT, answers: 'always' } ];
 	const picture = 'data:image/png;base64,aWNvbg==';
@@ -241,6 +257,8 @@ it( 'adds, changes and deletes a bot', async () => {
 	click( 'Save' );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	expect( bots[ 0 ] ).toMatchObject( { answers: 'always', provider: 'wpcom', model: 'fast' } );
+	expect( studioRow ).toHaveTextContent( 'Fast' );
+	expect( ledgerRow ).toHaveTextContent( 'Default model' );
 
 	await choose( 'Edit' );
 	expect(

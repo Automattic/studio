@@ -6,6 +6,15 @@ import type { StudioAgentHost } from '@studio/agent/core/host';
 
 const CORE_ROOT_FILE = /^(index|xmlrpc|wp-(?!config\b)[a-z-]+)\.php$/;
 
+/** Why a write to this file of a WordPress install, by its `/`-separated path in it, would be lost. */
+export function coreFileRefusal( relativePath: string ): string | undefined {
+	return relativePath.startsWith( 'wp-includes/' ) ||
+		relativePath.startsWith( 'wp-admin/' ) ||
+		CORE_ROOT_FILE.test( relativePath )
+		? `${ relativePath } is this Studio site's copy of WordPress core, which a WordPress update replaces. Read it as reference. Make the change in wp-content/ (a theme, child theme, or plugin).`
+		: undefined;
+}
+
 /** The WordPress install a file is in, if any: the nearest folder with wp-includes/ and wp-content/. */
 async function findWordPressRoot( filePath: string ): Promise< string | undefined > {
 	for (
@@ -45,14 +54,8 @@ export async function getFileWriteRefusal(
 		return undefined;
 	}
 	const relativePath = path.relative( root, absolutePath ).split( path.sep ).join( '/' );
-	const isCore =
-		relativePath.startsWith( 'wp-includes/' ) ||
-		relativePath.startsWith( 'wp-admin/' ) ||
-		CORE_ROOT_FILE.test( relativePath );
-	if ( ! isCore || ! ( await host.sites.findByFolder( root ) ) ) {
-		return undefined;
-	}
-	return `Not run: ${ relativePath } is this Studio site's copy of WordPress core, which a WordPress update replaces. Read it as reference. Make the change in wp-content/ (a theme, child theme, or plugin).`;
+	const refusal = coreFileRefusal( relativePath );
+	return refusal && ( await host.sites.findByFolder( root ) ) ? `Not run: ${ refusal }` : undefined;
 }
 
 // The folders of Studio's settings directory the agent works in: payload files,

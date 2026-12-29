@@ -24,6 +24,7 @@
 		"@earendil-works/pi-agent-core": "1.11.0",
 		"@earendil-works/pi-ai": "1.11.0",
 		"@earendil-works/pi-coding-agent": "1.11.0",
+		"@modelcontextprotocol/client": "^2.6.0",
 		"@studio/blocks-engine": "file:../blocks-engine",
 		"@studio/common": "file:../common",
 		"@studio/design-md": "file:../design-md",

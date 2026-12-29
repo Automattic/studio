@@ -96,6 +96,7 @@ function toHostSite( site: ConfigSite ): HostSite {
 		phpVersion: site.phpVersion,
 		adminUsername: site.adminUsername,
 		adminPassword: site.adminPassword && decodePassword( site.adminPassword ),
+		enableDebugLog: site.enableDebugLog,
 	};
 }
 

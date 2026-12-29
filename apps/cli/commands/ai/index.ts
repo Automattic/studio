@@ -23,6 +23,7 @@ import {
 import { CLI_CLIENT } from '@studio/agent/core/clients';
 import { judgeMessage } from '@studio/agent/core/judge-message';
 import { STUDIO_AGENT_FILE } from '@studio/agent/core/studio-agent-instructions';
+import { formatThreadContext, getThreadOrigin } from '@studio/agent/protocol/sessions/thread';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import {
@@ -1208,6 +1209,17 @@ export async function runCommand( options: {
 
 	async function appendPrompt( data: StudioUserPromptData ) {
 		await append( ( s ) => appendStudioEntry( s, 'studio.user_prompt', data ) );
+		if (
+			data.source === 'prompt' &&
+			typeof process.send === 'function' &&
+			getThreadOrigin( ( await ensureSession() ).getEntries() )
+		) {
+			emitEvent( {
+				type: 'prompt.saved',
+				timestamp: new Date().toISOString(),
+				inputId: data.inputId,
+			} );
+		}
 		if ( data.automation && data.inputId ) {
 			// The app shows what's typed there by itself, but not this.
 			emitEvent( {
@@ -1399,6 +1411,8 @@ export async function runCommand( options: {
 			? replier?.message ??
 			  formatReplyPrompt( siteAgent ? prompt.replace( mentionPattern, '@$1' ) : prompt, reply )
 			: 'It’s your turn to reply in this chat.';
+
+		enrichedPrompt += formatThreadContext( getThreadOrigin( sm.getEntries() ) );
 
 		// Non-image files ride as absolute-path references the agent reads with
 		// its file tools (images travel separately as multimodal content blocks).

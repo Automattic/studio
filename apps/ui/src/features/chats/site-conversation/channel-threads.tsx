@@ -14,8 +14,8 @@ import { __ } from '@wordpress/i18n';
 import { useId, type ComponentProps, type RefObject } from 'react';
 import { errorMessage } from '@/data/app-messages';
 import { useChannelThreads } from '@/data/queries/use-site-conversations';
-import { ThreadDetails } from './thread-details';
-import styles from './style.module.css';
+import { ThreadDetails } from '../threads/thread-details';
+import threadStyles from '../threads/style.module.css';
 import type { SiteDetails } from '@/data/core';
 
 export function ChannelThreads( {
@@ -61,7 +61,7 @@ export function ChannelThreads( {
 								<Button
 									key={ thread.id }
 									variant="ghost"
-									className={ styles.threadListItem }
+									className={ threadStyles.threadListItem }
 									aria-label={ thread.title || __( 'Untitled thread' ) }
 									aria-describedby={ `${ descriptionId }-count ${ descriptionId }-activity ${ descriptionId }-joined` }
 									onClick={ () => {

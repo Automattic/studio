@@ -195,7 +195,7 @@ function shouldShellFocusTextarea( target: EventTarget ) {
 
 const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function ComposerContent(
 	{
-		busy,
+		busy: chatBusy,
 		contextImage,
 		startingChat = false,
 		steeringAvailable = false,
@@ -261,7 +261,11 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const draftEdit = useComposerDraftEdit( draftKey );
 	const [ value, setValue ] = useState( initialDraft.text );
 	const [ reply, setReply ] = useState( initialDraft.reply );
-	const [ thread, setThread ] = useState( initialDraft.thread );
+	const [ draftThread, setThread ] = useState( initialDraft.thread );
+	// A queued message being edited isn't the draft that answers in a thread.
+	const thread = draftEdit.editing ? undefined : draftThread;
+	// A thread reply doesn't wait for the chat's own run.
+	const busy = chatBusy && ! thread;
 	const [ submitting, setSending ] = useState( false );
 	const sending = startingChat || submitting;
 	const [ validationError, setValidationError ] = useState< {
@@ -694,10 +698,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					text: currentDraft.text || value,
 					attachments: [ ...attachments, ...currentDraft.attachments ],
 					reply: currentDraft.reply ?? reply,
+					thread: currentDraft.thread ?? thread,
 				} );
 				setValue( ( current ) => current || value );
 				restoreAttachments( ( current ) => [ ...attachments, ...current ] );
 				setReply( ( current ) => current ?? reply );
+				setThread( ( current ) => current ?? thread );
 				showSubmitError();
 				return;
 			} finally {
@@ -739,7 +745,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 
 	useComposerHandle( ref, {
 		editDraft( edit ) {
-			draftEdit.begin( { text: value, attachments, reply }, edit );
+			draftEdit.begin( { text: value, attachments, reply, thread }, edit );
 			resetEditAttachments( edit.draft.attachments );
 			setValue( edit.draft.text );
 			setReply( edit.draft.reply );

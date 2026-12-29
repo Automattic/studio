@@ -1,3 +1,5 @@
+import { getFinishedThreadMessage } from '@studio/agent/protocol/sessions/thread';
+import { LocalThreadOrigin, LocalThreadRow, threadAuthorName } from './local-threads';
 import { gallerySubmission, pendingGalleryEdit } from './conversation/image-gallery/versions';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getMentions } from '@studio/agent/protocol/bot-mention';
@@ -361,6 +363,7 @@ function SessionViewContent( {
 		sendingAnswers,
 		questionRequestId,
 		sendMessage: sendSessionMessage,
+		sendToSession,
 		interrupt,
 		answerQuestion,
 		answerQuestions,
@@ -497,6 +500,72 @@ function SessionViewContent( {
 	// in state lets the scroll effects re-run when it appears; a ref can't.
 	const [ scrollNode, setScrollNode ] = useState< HTMLDivElement | null >( null );
 	const composerRef = useRef< ComposerHandle >( null );
+	const canReplyInThread =
+		multiplayer &&
+		! deletedChannel &&
+		connector.capabilities.localMachine &&
+		effectiveEnvironment === 'local' &&
+		sessionSummary?.isChannelMain;
+	const findThread = ( entryId: string ) =>
+		sessions?.find(
+			( row ) =>
+				! row.archived &&
+				row.threadOrigin?.sessionId === sessionId &&
+				row.threadOrigin?.entryId === entryId
+		);
+	const selectThreadReply = ( entryId: string ) => {
+		const message = data && getFinishedThreadMessage( data.entries, entryId );
+		if ( message )
+			composerRef.current?.setThread( {
+				id: message.entryId,
+				text: message.text,
+				name: threadAuthorName( message.author ),
+			} );
+	};
+	const sendThreadReply = async (
+		entryId: string,
+		prompt: string,
+		options?: Parameters< typeof sendMessage >[ 1 ]
+	) => {
+		if ( ! canReplyInThread || ! sessionId )
+			throw new Error( __( 'This channel is no longer available.' ) );
+		await startSiteForSend( prompt );
+		const thread = findThread( entryId );
+		// Its own queue holds the reply while a bot is still answering there.
+		if ( thread ) return sendToSession( thread.id, prompt, options );
+		try {
+			const { sessionId: threadId } = await connector.continueSession( sessionId, prompt, {
+				...options,
+				threadEntryId: entryId,
+			} );
+			if ( threadId )
+				void queryClient.invalidateQueries( {
+					queryKey: [ ...SESSIONS_QUERY_KEY, threadId ],
+					refetchType: 'all',
+				} );
+			await queryClient.invalidateQueries( { queryKey: SESSIONS_QUERY_KEY, exact: true } );
+		} catch ( error ) {
+			toast.error( __( 'Couldn’t send the thread reply' ), {
+				description: getErrorMessage( error ),
+			} );
+			throw error;
+		}
+	};
+	const renderThreadRow = ( entryId: string ) => {
+		const thread = findThread( entryId );
+		return (
+			thread && (
+				<LocalThreadRow
+					thread={ thread }
+					findAuthor={ ( type, id ) => {
+						if ( type === 'person' ) return { name: __( 'You' ) };
+						const bot = repliers?.find( ( candidate ) => candidate.id === id );
+						return bot && { name: bot.name, avatar: bot.icon };
+					} }
+				/>
+			)
+		);
+	};
 	const canSendImages =
 		!! siteAgent || modelSupportsImages( aiSettings, sessionProvider, currentModel ) !== false;
 	const { dock, target: gallery } = useGalleryComposer( canSendImages );
@@ -629,24 +698,20 @@ function SessionViewContent( {
 		: sessionId
 		? resolveSessionThinking( data?.entries ?? [], currentModel )
 		: draft.thinking ?? pinnedThinking;
-	const sendWithAutoStart = useCallback(
-		async ( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
+	// Returns nothing when there is nothing to wait for, so a message sends or queues at once.
+	const startSiteForSend = useCallback(
+		( prompt: string ): Promise< unknown > | undefined => {
 			// A bot that lives on the site can only answer once it runs.
 			const mentionsSiteBot = getMentions( prompt ).some(
 				( { id } ) => organizationBots?.some( ( bot ) => bot.siteName && bot.id === id )
 			);
 			if ( mentionsSiteBot && ownerSite && ! startsOnSend ) {
-				await waitForSiteStart( queryClient, ownerSite.id );
-			} else if ( startsOnSend && ( hasSiteAgent || mentionsSiteBot ) ) {
-				await startSiteAsync( ownerSite.id );
-			} else if ( startsOnSend ) {
-				startSite( ownerSite.id );
+				return waitForSiteStart( queryClient, ownerSite.id );
 			}
-			const id = crypto.randomUUID();
-			prepareSend( id );
-			const payload =
-				galleryPhoto && attachments ? gallerySubmission( attachments, galleryPhoto ) : attachments;
-			return sendMessage( prompt, { ...payload, turnId: id } );
+			if ( startsOnSend && ( hasSiteAgent || mentionsSiteBot ) ) {
+				return startSiteAsync( ownerSite.id );
+			}
+			if ( startsOnSend ) startSite( ownerSite.id );
 		},
 		[
 			startsOnSend,
@@ -654,12 +719,21 @@ function SessionViewContent( {
 			organizationBots,
 			queryClient,
 			ownerSite,
-			sendMessage,
 			startSite,
 			startSiteAsync,
-			prepareSend,
-			galleryPhoto,
 		]
+	);
+	const sendWithAutoStart = useCallback(
+		async ( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
+			const starting = startSiteForSend( prompt );
+			if ( starting ) await starting;
+			const id = crypto.randomUUID();
+			prepareSend( id );
+			const payload =
+				galleryPhoto && attachments ? gallerySubmission( attachments, galleryPhoto ) : attachments;
+			return sendMessage( prompt, { ...payload, turnId: id } );
+		},
+		[ startSiteForSend, sendMessage, prepareSend, galleryPhoto ]
 	);
 	const composerPlaceholder = ownerSite
 		? sprintf(
@@ -1049,7 +1123,11 @@ function SessionViewContent( {
 							steeringAvailable={ steeringAvailable }
 							isInterrupting={ isInterrupting }
 							model={ currentModel }
-							onSend={ sendWithAutoStart }
+							onSend={ ( prompt, options ) =>
+								options?.thread
+									? sendThreadReply( options.thread.id, prompt, options )
+									: sendWithAutoStart( prompt, options )
+							}
 							onOpenReply={ openMessage }
 							onInterrupt={ interrupt }
 							sessionId={ sessionId }
@@ -1150,6 +1228,14 @@ function SessionViewContent( {
 					<PendingTurn { ...firstSend } onOpenChat={ switchSession } />
 				) : data ? (
 					<Conversation
+						origin={
+							multiplayer &&
+							data.summary.threadOrigin && (
+								<LocalThreadOrigin origin={ data.summary.threadOrigin } />
+							)
+						}
+						onThreadReply={ canReplyInThread ? selectThreadReply : undefined }
+						threadRow={ canReplyInThread ? renderThreadRow : undefined }
 						data={ data }
 						siteAgents={ repliers }
 						showAvatars={ multiplayer }

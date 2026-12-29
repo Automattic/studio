@@ -2,7 +2,7 @@ import { Checkbox, Input } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { useState } from 'react';
 import { memberKey } from '@/data/queries/use-site-members';
-import { MemberName } from './member-name';
+import { MemberName } from '../member-name';
 import styles from './style.module.css';
 import type { SiteMember } from '@studio/providers';
 

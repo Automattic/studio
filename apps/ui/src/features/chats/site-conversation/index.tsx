@@ -84,6 +84,7 @@ import {
 	type ThreadTarget,
 } from '@/features/composer';
 import { ApprovalCard } from './approval-card';
+import { SiteQuestion } from './question';
 import { ChannelActions } from './channel-actions';
 import { ChannelThreads } from './channel-threads';
 import { AuthorActionsContext, AuthorMenu, type GetAuthorActions } from '../author-menu';
@@ -418,7 +419,10 @@ export function SiteConversationView( {
 	const [ openingChannel, setOpeningChannel ] = useState( false );
 	const threadsButton = useRef< HTMLButtonElement >( null );
 	const [ browsing, setBrowsing ] = useState< string >();
-	const { sending, send, sendThreadReply, uploadFiles } = useSendToSiteConversation( site, query );
+	const { sending, send, sendThreadReply, uploadFiles, answer } = useSendToSiteConversation(
+		site,
+		query
+	);
 	const agents = useConversationAgents( site );
 	const findMissingAgents = useFindMissingAgents( site );
 	const locale = useUserLocale() ?? 'en';
@@ -466,10 +470,29 @@ export function SiteConversationView( {
 	};
 	const agentNames = ( ids: string[] = [] ) =>
 		ids.map( ( id ) => findAuthor( 'bot', id )?.name || id );
-	// The site says who is working, whoever asked. An older one doesn't, or it hasn't started yet.
+	const answers = new Map(
+		data?.messages.flatMap( ( message ) =>
+			message.role === 'user' && message.answerTo
+				? ( [ [ message.answerTo, message ] ] as const )
+				: []
+		)
+	);
+	const openQuestions =
+		data?.messages.filter(
+			( message ) =>
+				message.question?.state === 'open' &&
+				! answers.has( message.id ) &&
+				message.id !== data.origin?.message.id
+		) ?? [];
+	const waiting = new Set( openQuestions.map( ( message ) => message.agent || data?.agentId ) );
 	const activity =
-		describeActivity( agentNames( data?.activeAgents ), agentNames( data?.nextAgents ), locale ) ??
-		( sending.length ? __( 'Working' ) : undefined );
+		describeActivity(
+			agentNames(
+				data?.activeAgents?.filter( ( id ) => ! waiting.has( id ) && ! waiting.has( undefined ) )
+			),
+			agentNames( data?.nextAgents ),
+			locale
+		) ?? ( sending.length && ! waiting.size ? __( 'Working' ) : undefined );
 	const messageName = ( message: Message ) => {
 		const person = message.role === 'user';
 		const member = findAuthor(
@@ -496,6 +519,80 @@ export function SiteConversationView( {
 	} );
 	const draftKey = `site-conversation:${ siteId }/${ conversationId }`;
 	const [ fileError, setFileError ] = useState< { key: string; message: string } >();
+	const answerInFlight = useRef( false );
+	const [ pendingAnswer, setPendingAnswer ] = useState< string >();
+	const [ acceptedAnswer, setAcceptedAnswer ] = useState< string >();
+	const answerKey = ( id: string ) => `${ draftKey }/${ id }`;
+	const answerAgent = ( message: Message ) =>
+		data && 'fromChannel' in data ? message.agent || data.agentId : data?.agentId || message.agent;
+	const canAnswer = ( message: Message ) => {
+		const agent = answerAgent( message );
+		const bot = agent && membersByKey.get( `agent:${ agent }` );
+		return (
+			!! agent &&
+			( data?.viewer === undefined || !! data.viewer?.startsWith( 'user:' ) ) &&
+			! ( bot && bot.type === 'bot' && bot.canChat === false )
+		);
+	};
+	const textQuestion = openQuestions
+		.filter(
+			( message ) =>
+				message.question?.allow_text &&
+				canAnswer( message ) &&
+				acceptedAnswer !== answerKey( message.id )
+		)
+		.at( -1 );
+	const textQuestionAgent = textQuestion && answerAgent( textQuestion );
+	const answering = pendingAnswer === draftKey;
+	const sendAnswer = async (
+		message: Message,
+		text: string,
+		attachments: ComposerAttachment[] = []
+	) => {
+		const agent = answerAgent( message );
+		const question = message.question;
+		if (
+			answerInFlight.current ||
+			! agent ||
+			! question ||
+			! canAnswer( message ) ||
+			acceptedAnswer === answerKey( message.id )
+		) {
+			throw new Error( __( 'This question is no longer open.' ) );
+		}
+		answerInFlight.current = true;
+		setPendingAnswer( draftKey );
+		try {
+			if ( attachments.length > question.max_files ) {
+				throw new Error(
+					question.max_files
+						? sprintf(
+								_n(
+									'You can attach up to %d file to this answer.',
+									'You can attach up to %d files to this answer.',
+									question.max_files
+								),
+								question.max_files
+						  )
+						: __( 'This answer can’t include files.' )
+				);
+			}
+			const files = attachments.length ? await uploadFiles( attachments, agent ) : undefined;
+			await answer( agent, {
+				text,
+				mentions: [],
+				...( files && { files } ),
+				answer: { messageId: message.id, ...( question.taskId && { taskId: question.taskId } ) },
+			} );
+			setAcceptedAnswer( answerKey( message.id ) );
+		} catch ( error ) {
+			toast.error( __( 'Couldn’t send the message' ), { description: getErrorMessage( error ) } );
+			throw error;
+		} finally {
+			answerInFlight.current = false;
+			setPendingAnswer( undefined );
+		}
+	};
 	// A note stays on the preview until the conversation has it, so it's sent again from there.
 	const onSend = async (
 		prompt: string,
@@ -802,7 +899,10 @@ export function SiteConversationView( {
 			scrollRef={ setScrollNode }
 			composer={
 				data ? (
-					<div className={ clsx( sessionStyles.column, sessionStyles.composerColumn ) }>
+					<div
+						className={ clsx( sessionStyles.column, sessionStyles.composerColumn ) }
+						inert={ answering }
+					>
 						<Composer
 							ref={ composer }
 							siteFiles
@@ -831,9 +931,29 @@ export function SiteConversationView( {
 							people={ people }
 							environment="live"
 							busy={ false }
-							placeholder={ __( 'Message everyone, or @ someone' ) }
+							placeholder={
+								textQuestionAgent
+									? sprintf(
+											/* translators: %s: name of the bot that asked a question. */
+											__( 'Answer %s' ),
+											findAuthor( 'bot', textQuestionAgent )?.name || textQuestionAgent
+									  )
+									: __( 'Message everyone, or @ someone' )
+							}
 							onSend={ async ( prompt, options ) => {
 								setFileError( undefined );
+								if ( answering ) throw new Error( __( 'Sending answer…' ) );
+								// A message to someone else is not an answer.
+								const answersQuestion = getMentions( prompt ).every(
+									( { type, id } ) => type === 'agent' && id === textQuestionAgent
+								);
+								if ( ! options?.thread && textQuestion && answersQuestion ) {
+									return sendAnswer(
+										textQuestion,
+										prompt.replace( mentionPattern, '@$1' ),
+										options?.siteAttachments
+									);
+								}
 								if ( options?.siteAttachments?.length ) {
 									try {
 										// Once the chat has the message, the composer is free while the bot answers.
@@ -957,7 +1077,8 @@ export function SiteConversationView( {
 										) : person && ! identifyPeople && first.author ? (
 											<span className={ styles.author }>{ first.author }</span>
 										) : null }
-										{ [ first, ...rest ].map( ( { id, role, text, thread, files } ) => {
+										{ [ first, ...rest ].map( ( message ) => {
+											const { id, role, text, thread, files, question } = message;
 											const threadAction =
 												multiplayer && isChannel
 													? {
@@ -976,6 +1097,28 @@ export function SiteConversationView( {
 															files={ files }
 															text={ text }
 															threadAction={ threadAction }
+														/>
+													) : question ? (
+														<SiteQuestion
+															key={ answerKey( id ) }
+															message={ { ...message, question } }
+															answer={ answers.get( id ) }
+															accepted={ acceptedAnswer === answerKey( id ) }
+															sending={ answering }
+															onSend={
+																canAnswer( message )
+																	? ( text, attachments ) => {
+																			void sendAnswer( message, text, attachments ).catch(
+																				() => undefined
+																			);
+																	  }
+																	: undefined
+															}
+															onWrite={
+																textQuestion?.id === id
+																	? () => composer.current?.focus()
+																	: undefined
+															}
 														/>
 													) : (
 														<AssistantText

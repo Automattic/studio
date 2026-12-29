@@ -2238,6 +2238,9 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			const message = z
 				.object( {
 					text: z.string(),
+					answer: z
+						.object( { messageId: z.string().min( 1 ), taskId: z.string().min( 1 ).optional() } )
+						.optional(),
 					mentions: z.array( z.object( { type: z.enum( [ 'user', 'agent' ] ), id: z.string() } ) ),
 					files: z
 						.array( z.object( { url: z.string(), filename: z.string(), mediaType: z.string() } ) )

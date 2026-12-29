@@ -1253,7 +1253,10 @@ export function useSendToSiteConversation(
 				arrived: !! findSent( data, message, known ),
 			} )
 		),
-		async uploadFiles( attachments: ComposerAttachment[] ): Promise< SiteConversationFile[] > {
+		async uploadFiles(
+			attachments: ComposerAttachment[],
+			agentId = data?.agentId
+		): Promise< SiteConversationFile[] > {
 			if ( ! remote || ! data ) throw new Error( __( 'This chat is no longer available.' ) );
 			if ( attachments.length > SITE_CHAT_MAX_FILES )
 				throw new Error( __( 'You can attach up to 8 files per message.' ) );
@@ -1271,7 +1274,7 @@ export function useSendToSiteConversation(
 						throw new Error( __( 'This file could not be read.' ) );
 					uploaded = ( await connector.runSitesAction( remote.provider, 'uploadConversationFile', {
 						site: String( remote.site.id ),
-						...( data.agentId && { agentId: data.agentId } ),
+						...( agentId && { agentId } ),
 						filename: item.name,
 						data: item.siteDataBase64,
 					} ) ) as SiteConversationFile;
@@ -1351,6 +1354,14 @@ export function useSendToSiteConversation(
 				void posting.catch( onUnanswered ).finally( refresh );
 			}
 			refresh();
+		},
+		async answer( agentId: string, message: SiteConversationMessage ) {
+			if ( ! remote || ! data ) throw new Error( __( 'This chat is no longer available.' ) );
+			try {
+				await postSiteMessage( connector, remote, data.id, message, agentId );
+			} finally {
+				await refetch();
+			}
 		},
 		// Resolves when the answers are done, and calls `onArrived` as soon as the conversation has the
 		// message. Rejects with whether the conversation has it anyway.

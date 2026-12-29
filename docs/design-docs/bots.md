@@ -296,6 +296,7 @@ The rules:
 - In a live site's conversation, bots mentioned in one message start together. Everywhere else, several bots answer one after another, and each sees the replies before it.
 - In a live site's conversation, everyone sees which bots are working and which ones are next.
 - By default a bot's reply wakes another bot only by mentioning it, and the chain has a limit, so bots can't loop.
+- In a live site's conversation, a bot can split a job between other bots. It hears back once, when they have all finished, and can sum up the results.
 - Mentioning a bot that isn't a member adds it with the `mention` policy, if the person has access to that bot.
 - A bot has one turn at a time in each conversation. Messages sent to it while it works are answered together in its next turn.
 

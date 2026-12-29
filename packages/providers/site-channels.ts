@@ -167,6 +167,7 @@ const message = z.object( {
 			author_id: z.string().optional().catch( undefined ),
 			author_display_name: z.string().optional(),
 			agent_slug: z.string().optional(),
+			origin: z.object( { session_id: id } ).optional().catch( undefined ),
 		} )
 		.optional()
 		.catch( undefined ),
@@ -507,6 +508,7 @@ async function readConversation(
 					author: metadata?.author_display_name,
 					authorId: metadata?.author_id,
 					agent: metadata?.agent_slug || page.agent_slug || undefined,
+					sentFrom: metadata?.origin?.session_id,
 					thread: thread && { ...threadDetails( thread ), messageCount: thread.message_count },
 				},
 			];

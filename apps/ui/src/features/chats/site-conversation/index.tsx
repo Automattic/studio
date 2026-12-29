@@ -186,6 +186,26 @@ function ThreadLink( {
 	);
 }
 
+// Where a bot was when it sent a message here, so people can see why it did.
+function SentFrom( { site, conversationId }: { site: SiteDetails; conversationId: string } ) {
+	const { channel, addedThread } = useConversationChannel( site, conversationId );
+	const isMain = channel?.mainConversationId === conversationId;
+	const thread = channel?.threads.find( ( { id } ) => id === conversationId ) ?? addedThread;
+	return (
+		<Link
+			className={ threadStyles.sentFrom }
+			to="/sites/$siteId/conversations/$conversationId"
+			params={ { siteId: site.id, conversationId } }
+		>
+			{ isMain
+				? sprintf( /* translators: %s: channel name. */ __( 'Sent from #%s' ), channel.name )
+				: thread?.title
+				? sprintf( /* translators: %s: thread title. */ __( 'Sent from “%s”' ), thread.title )
+				: __( 'Sent from another conversation' ) }
+		</Link>
+	);
+}
+
 // Consecutive messages from the same person or agent read as one group.
 function groupMessages( messages: Message[], identifyPeople: boolean ) {
 	const groups: Message[][] = [];
@@ -484,6 +504,12 @@ export function SiteConversationView( {
 	const origin = multiplayer && isThread ? data?.origin : undefined;
 	// The message a thread started from shows above it.
 	const shown = data?.messages.filter( ( row ) => row.id !== origin?.message.id ) ?? [];
+	// A thread already links to the channel it's in.
+	const sentFromElsewhere = ( { sentFrom }: Message ) =>
+		multiplayer && sentFrom !== conversationId && sentFrom !== origin?.conversationId
+			? sentFrom
+			: undefined;
+	const originSentFrom = origin && sentFromElsewhere( origin.message );
 	const hash = useLocation( { select: ( location ) => location.hash } );
 	const messageId =
 		multiplayer && isChannel && hash.startsWith( 'message-' ) ? hash.slice( 8 ) : undefined;
@@ -889,6 +915,10 @@ export function SiteConversationView( {
 													: origin.message.agent
 											)?.avatar,
 										} }
+										above={
+											site &&
+											originSentFrom && <SentFrom site={ site } conversationId={ originSentFrom } />
+										}
 									>
 										<MessageAttachments files={ origin.message.files } />
 										{ channel && (
@@ -957,7 +987,9 @@ export function SiteConversationView( {
 										) : person && ! identifyPeople && first.author ? (
 											<span className={ styles.author }>{ first.author }</span>
 										) : null }
-										{ [ first, ...rest ].map( ( { id, role, text, thread, files } ) => {
+										{ [ first, ...rest ].map( ( message ) => {
+											const { id, role, text, thread, files } = message;
+											const sentFrom = sentFromElsewhere( message );
 											const threadAction =
 												multiplayer && isChannel
 													? {
@@ -967,6 +999,9 @@ export function SiteConversationView( {
 													: undefined;
 											return (
 												<Fragment key={ id }>
+													{ site && sentFrom && (
+														<SentFrom site={ site } conversationId={ sentFrom } />
+													) }
 													{ role === 'user' ? (
 														<UserTurn
 															entryId={ id }

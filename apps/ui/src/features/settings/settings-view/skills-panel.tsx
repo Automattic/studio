@@ -174,7 +174,7 @@ export function SkillsPanel( {
 						onChange={ setSource }
 						options={ [
 							{ value: 'studio', label: __( 'WordPress Studio' ), count: fromStudio.length },
-							{ value: 'agents', label: __( 'Other agents' ), count: fromAgents.length },
+							{ value: 'agents', label: __( 'Other AI apps' ), count: fromAgents.length },
 						] }
 					/>
 				) : null

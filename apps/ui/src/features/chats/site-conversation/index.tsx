@@ -254,7 +254,7 @@ function SentTo( {
 				  )
 				: sprintf(
 						/* translators: %s: channel, such as #Launch, or thread title. */
-						__( 'Sent to %s' ),
+						__( 'Sent a message to %s' ),
 						target
 				  ) }
 		</Link>

@@ -34,7 +34,7 @@ it( 'saves shared picks and a private skill from the bot dialog', async () => {
 		{
 			getOrganizationBots: async () => [
 				STUDIO_BOT,
-				{ id: 'ledger', name: 'Ledger', sharedSkills: [ 'retired-skill', 'annotate' ] },
+				{ id: 'ledger', name: 'Ledger', sharedSkills: [ 'retired-skill' ] },
 			],
 			getGlobalSkills: async () => [
 				{
@@ -54,10 +54,9 @@ it( 'saves shared picks and a private skill from the bot dialog', async () => {
 	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Edit' } ) );
 	expect( screen.queryByRole( 'searchbox', { name: 'Search skills' } ) ).not.toBeInTheDocument();
-	// The built-in ones are for WordPress Studio's own agent, also when picked before.
 	click( 'Skills 1 skill' );
 	expect( await screen.findByText( 'Unavailable' ) ).toBeVisible();
-	expect( screen.queryByRole( 'checkbox', { name: 'annotate' } ) ).not.toBeInTheDocument();
+	fireEvent.click( screen.getByRole( 'checkbox', { name: 'annotate' } ) );
 	type( 'Search skills', 'news' );
 	fireEvent.click( screen.getByRole( 'checkbox', { name: 'newsletter' } ) );
 	click( 'Add skill' );
@@ -66,13 +65,13 @@ it( 'saves shared picks and a private skill from the bot dialog', async () => {
 	type( 'Instructions', 'Read the ledger.' );
 	click( 'Add skill' );
 	click( 'Done' );
-	expect( screen.getByRole( 'button', { name: 'Skills 3 skills' } ) ).toHaveFocus();
+	expect( screen.getByRole( 'button', { name: 'Skills 4 skills' } ) ).toHaveFocus();
 	click( 'Save' );
 	await waitFor( () =>
 		expect( saveOrganizationBot ).toHaveBeenCalledWith(
 			expect.objectContaining( {
 				id: 'ledger',
-				sharedSkills: [ 'retired-skill', 'newsletter' ],
+				sharedSkills: [ 'retired-skill', 'annotate', 'newsletter' ],
 				ownSkillChanges: {
 					save: [
 						{
@@ -299,6 +298,11 @@ it( 'adds, changes and deletes a bot', async () => {
 	await userEvent.click( commands );
 	expect( screen.getByText( /can do anything on this computer/ ) ).toBeVisible();
 	await userEvent.click( commands );
+	// WordPress Studio's own tools are off until picked.
+	expect(
+		screen.getByRole( 'checkbox', { name: 'See your sites and previews' } )
+	).not.toBeChecked();
+	await userEvent.click( screen.getByRole( 'checkbox', { name: 'Push to a live site' } ) );
 	const search = screen.getByRole( 'searchbox', { name: 'Search tools' } );
 	await userEvent.type( search, 'money' );
 	await userEvent.click( await screen.findByRole( 'checkbox', { name: /Refund an order/ } ) );
@@ -311,6 +315,8 @@ it( 'adds, changes and deletes a bot', async () => {
 	const { tools: picked } = bots[ 1 ].toolPolicy as { tools: string[] };
 	expect( picked ).toContain( 'take_screenshot:read' );
 	expect( picked ).toContain( 'shop/refund-order' );
+	expect( picked ).toContain( 'site_push' );
+	expect( picked ).not.toContain( 'site_list' );
 	expect( picked ).not.toContain( 'Read' );
 	expect( picked ).not.toContain( 'Bash' );
 	await choose( 'Edit' );

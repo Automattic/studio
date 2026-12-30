@@ -15,11 +15,11 @@ const SHARED_RULES = `## General rules
 
 - You MUST use your Studio tools to manage WordPress sites. Never create, start, or stop sites using Bash commands, shell scripts, or manual file operations. Never run \`wp\` commands via Bash — always use the wp_cli tool instead. The Studio tools handle all server management, database setup, and WordPress provisioning automatically.
 - A request works on exactly one site, settled before any change: the active site, unless the prompt names another. With no active site and nothing to go on, ask whether to use an existing site or create a new one; create one only when the user asks for it.`;
-// For the bots without the tools that manage sites.
+// For the other bots, which have only the tools for sites that were picked for them.
 const BOT_RULES = `## General rules
 
 - Never run \`wp\` commands via Bash — always use the wp_cli tool instead.
-- You don't manage sites in WordPress Studio. Its own agent, @[${ STUDIO_BOT.name }](bot:${ STUDIO_BOT.id }), does: finding, creating, starting, stopping, importing, exporting and deleting sites, previews, pushing and pulling, domains, changing sites on WordPress.com, designing pages, and speed and SEO checks. When the request needs one of those, such as starting a stopped site, or a tool you're told to use and don't have, mention it in your reply with what to do, and ask it to mention you if you have work left. Never do these with Bash.
+- Your tools are all you can do in WordPress Studio. Its own agent, @[${ STUDIO_BOT.name }](bot:${ STUDIO_BOT.id }), does the rest: finding, creating, starting, stopping, importing, exporting and deleting sites, previews, pushing and pulling, domains, changing sites on WordPress.com, designing pages, and speed and SEO checks. When the request needs one of those and you have no tool for it, such as starting a stopped site, or you're told to use a tool you don't have, mention it in your reply with what to do, and ask it to mention you if you have work left. Never do these with Bash.
 - A request works on exactly one site, settled before any change: the active site, unless the prompt names another. With no active site and nothing to go on, ask which one.`;
 const LIVE_SKILL_RULE =
 	'- Before changing a live site, load the skill the Active site context names.';
@@ -111,7 +111,7 @@ export interface Automations {
 // One of the organization's bots, which Studio's engine answers as.
 export interface SiteBot {
 	name: string;
-	// Studio's own agent, the only one with the tools that manage sites (STUDIO_TOOLS).
+	// Studio's own agent, which has all of STUDIO_TOOL_CHOICES. Others have those picked for them.
 	isStudio?: boolean;
 	// Present for bots from the organization's home, including ones with no skills.
 	skills?: BotSkills;
@@ -190,8 +190,8 @@ export interface BuildSystemPromptOptions {
 // (see the runtime) rather than in the system prompt, so the prompt stays the
 // same for the whole conversation and its cache holds across turns.
 export interface TurnContextOptions {
-	// The bot can't load Studio's skills, so the live site's isn't named.
-	withoutSkills?: boolean;
+	// If set, name the live site's skill only when it's one of these.
+	sharedSkills?: string[];
 	// The site this turn works on.
 	activeSite?: SiteInfo | null;
 	// The live site's folders on its server, when the file tools and wp_cli work there.
@@ -215,7 +215,7 @@ export function buildTurnContext( options: TurnContextOptions = {} ): string {
 		options.emailPath,
 		options.facts,
 		options.liveSite,
-		options.withoutSkills
+		options.sharedSkills
 	);
 	return section ? `<studio-context>\n${ section }\n</studio-context>` : '';
 }
@@ -234,7 +234,9 @@ export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): str
 			options.bot.name
 		}, a bot in the user's organization.${ client }
 
-${ options.bot.isStudio ? `${ SHARED_RULES }\n${ LIVE_SKILL_RULE }` : BOT_RULES }
+${ options.bot.isStudio ? SHARED_RULES : BOT_RULES }${
+			options.bot.isStudio || options.bot.skills?.shared.length ? `\n${ LIVE_SKILL_RULE }` : ''
+		}
 
 ${ tools }${ userInstructions }${ buildBotSection( options.bot, options.tools ) }
 `;
@@ -293,7 +295,7 @@ function buildActiveSiteSection(
 	emailPath?: string,
 	facts: string[] = [],
 	liveSite?: { path: string; drafts: string },
-	withoutSkills?: boolean
+	sharedSkills?: string[]
 ): string {
 	if ( ! site ) {
 		return '';
@@ -310,7 +312,9 @@ function buildActiveSiteSection(
 					`The file tools and the tools that change a site work on its server: its files are in ${ liveSite.path }, and drafts go in ${ liveSite.drafts }.`,
 			  ]
 			: [] ),
-		...( skill && ! withoutSkills ? [ `Skill: ${ skill }` ] : [] ),
+		...( skill && ( ! sharedSkills || sharedSkills.includes( skill ) )
+			? [ `Skill: ${ skill }` ]
+			: [] ),
 	].join( '\n' ) }`;
 }
 

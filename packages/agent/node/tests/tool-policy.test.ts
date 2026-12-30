@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { applyToolPolicy } from '@studio/agent/core/tool-policy';
 import { resolveConversationTools } from '@studio/agent/node/tools';
-import { BOT_TOOL_CHOICES, STUDIO_TOOLS } from '@studio/common/sites/bot-tools';
+import { BOT_TOOL_CHOICES, STUDIO_TOOL_CHOICES } from '@studio/common/sites/bot-tools';
 import { createFakeHost } from './fake-host';
 
 const execute = vi.fn( async () => ( { content: [], details: undefined } ) );
@@ -23,8 +23,10 @@ const limit = ( policy: unknown ) =>
 const READ = { mode: 'allow', tools: [], categories: [ 'studio-own', 'studio-read' ] };
 
 describe( 'a bot’s tool policy', () => {
-	it( 'are on the Bots screen, or only WordPress Studio’s agent has them', () => {
-		const offered = Object.values( BOT_TOOL_CHOICES ).flatMap( ( { tools } ): string[] => tools );
+	it( 'can all be picked on the Bots screen', () => {
+		const offered = [ BOT_TOOL_CHOICES, STUDIO_TOOL_CHOICES ].flatMap( ( choices ) =>
+			Object.values( choices ).flatMap( ( { tools } ): string[] => tools )
+		);
 		const host = {
 			...createFakeHost(),
 			ui: { control: vi.fn(), settings: {} },
@@ -63,15 +65,7 @@ describe( 'a bot’s tool policy', () => {
 		// The Skills field governs Skill; the built-in chat controls are always available.
 		expect(
 			tools.filter(
-				( name ) =>
-					! [
-						...offered,
-						...STUDIO_TOOLS,
-						'take_screenshot',
-						'Skill',
-						'AskUserQuestion',
-						'confirm_action',
-					].includes( name )
+				( name ) => ! [ ...offered, 'Skill', 'AskUserQuestion', 'confirm_action' ].includes( name )
 			)
 		).toEqual( [] );
 	} );

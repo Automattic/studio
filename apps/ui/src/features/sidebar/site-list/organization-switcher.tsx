@@ -6,7 +6,6 @@ import { useConnector } from '@/data/core';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useOrganizationBots } from '@/data/queries/use-organization-bots';
 import { useSiteOrganizationMembers } from '@/data/queries/use-site-members';
-import { getSiteDisplayName } from '@/data/site-display-name';
 import { MembersDialog } from '@/features/chats';
 import styles from './style.module.css';
 import type { SidebarOrganization } from './sidebar-organization';
@@ -22,10 +21,11 @@ export function OrganizationSwitcher( {
 } ) {
 	const { data: user } = useAuthUser();
 	const personalName = user?.displayName || __( 'My organization' );
-	const { organizations, site, select } = organization;
+	const { organizations, selected, select } = organization;
+	const site = selected?.site;
 	const [ open, setOpen ] = useState( false );
 	const trigger = useRef< HTMLButtonElement >( null );
-	const name = site ? getSiteDisplayName( site.name ) : personalName;
+	const name = selected?.name ?? personalName;
 	const dialogProps = { onClose: () => setOpen( false ), returnFocus: trigger };
 	return (
 		<>
@@ -52,10 +52,10 @@ export function OrganizationSwitcher( {
 					{ organizations.length > 0 && <Menu.Separator /> }
 					{ site && <Menu.Item onClick={ () => select() }>{ personalName }</Menu.Item> }
 					{ organizations
-						.filter( ( other ) => other.id !== site?.id )
-						.map( ( other ) => (
-							<Menu.Item key={ other.id } onClick={ () => select( other.id ) }>
-								{ getSiteDisplayName( other.name ) }
+						.filter( ( other ) => other.site.id !== site?.id )
+						.map( ( { site: home, name } ) => (
+							<Menu.Item key={ home.id } onClick={ () => select( home.id ) }>
+								{ name }
 							</Menu.Item>
 						) ) }
 				</Menu.Popup>

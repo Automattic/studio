@@ -4,6 +4,7 @@ import { isSiteBotToolsAction, runSiteBotToolsAction } from './site-bot-tools';
 import { isSiteChannelAction, runSiteChannelAction } from './site-channels';
 import { uploadSiteConversationFile } from './site-file-upload';
 import { isSiteMemberAction, runSiteMemberAction, type RunAbility } from './site-members';
+import { getSiteOrganization } from './site-organization';
 import type {
 	SiteApprovalAction,
 	SiteAutomationAction,
@@ -19,10 +20,12 @@ export type SiteConversationAction =
 	| SiteAutomationAction
 	| SiteBotToolsAction
 	| SiteChannelAction
+	| 'getOrganization'
 	| 'uploadConversationFile';
 
 export function isSiteConversationAction( name: string ): name is SiteConversationAction {
 	return (
+		name === 'getOrganization' ||
 		name === 'uploadConversationFile' ||
 		isSiteMemberAction( name ) ||
 		isSiteApprovalAction( name ) ||
@@ -37,6 +40,7 @@ export function runSiteConversationAction(
 	input: Record< string, string >,
 	runAbility: RunAbility
 ) {
+	if ( action === 'getOrganization' ) return getSiteOrganization( runAbility );
 	if ( action === 'uploadConversationFile' ) return uploadSiteConversationFile( input, runAbility );
 	if ( isSiteChannelAction( action ) ) return runSiteChannelAction( action, input, runAbility );
 	if ( isSiteAutomationAction( action ) )

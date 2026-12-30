@@ -1288,4 +1288,5 @@ export interface SiteAutomation {
 
 export type SiteAutomationAction = 'automations' | 'changeAutomation' | 'editAutomation';
 
+export type SiteBotAction = 'createBot';
 export type SiteBotToolsAction = 'botTools' | 'setBotTools';

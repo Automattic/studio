@@ -85,7 +85,7 @@ The other tools fall back to PHP, run through that WP-CLI (`fallbacks.ts`): with
 
 ## Push
 
-`apps/cli/commands/push.ts` exports the same archive as for WordPress.com. That archive leaves out users, `.deployignore` paths, the SQLite drop-in and `wp-config.php`. The provider then reports the usual push phases:
+`apps/cli/commands/push.ts` exports the same archive as for WordPress.com. It holds only what `--options` and `--include-only` pick, since the server applies everything in it. It leaves out users, `.deployignore` paths, the SQLite drop-in and `wp-config.php`. The provider then reports the usual push phases:
 
 1. **Uploading**: the archive streams to `~/.studio-sync/push-<time>/`, with progress. The folder falls back to `$TMPDIR` when the site's folder contains the home folder, so the web server never serves it. The last three runs stay. Cancelling is possible only here, as for every push.
 2. **Backing up**: unpacks the archive and exports, gzipped into the run folder when the server has `gzip`, the live tables the push replaces.
@@ -167,6 +167,8 @@ The optional **WordPress user** field in the SSH connection settings takes the l
 On the first chat turn, WordPress Studio asks Agents API to create an agent-scoped application password named “WordPress Studio” and saves it in the system keychain, not in the site record. This password works only on Agents API agent routes. Agents API replaces the selected user's previous agent-scoped password of the same name. A site with an older Agents API asks for an update before its agents can chat.
 
 The A2A client uses the chat session ID as its context ID and retries with a fresh password at most once per turn, only on HTTP 401. It surfaces HTTP 403 without creating another password. Chat requires a system keychain, WordPress application passwords enabled, and an HTTPS endpoint on the Agent Card's origin (HTTP is allowed on loopback).
+
+For SSH sites on `localhost`, `127.0.0.1`, or `[::1]`, WordPress Studio reads the Agent Card, sends messages and streams replies, and loads chats through SSH. The site can stay closed to the network. Nothing listens on the person's computer, and the site's address and how it opens in a browser stay the same. Sites with public addresses are reached directly.
 
 A running local site offers its agents the same way, through the same code (`packages/providers/site-agent.ts`). See [Local site agents](./providers.md#local-site-agents).
 

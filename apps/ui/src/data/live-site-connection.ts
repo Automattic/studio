@@ -5,7 +5,7 @@ import { useConnector } from '@/data/core';
 // site, from whichever of its chats asks, keeps it ready without forking the CLI on every focus.
 const CONNECT_EVERY_MS = 60_000;
 
-// The progress entry a turn shows while it signs in to its live site.
+// The progress entry a turn shows while it signs in to its live site, or waits for its bots.
 export const CONNECTING_ENTRY_ID = 'site-connecting';
 
 // Every chat on a live site shares one connection to its server, so this state is the site's, by

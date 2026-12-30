@@ -57,6 +57,28 @@ describe( 'deleteAiSessionsForSite', () => {
 		} );
 	} );
 
+	it.each( [ false, true ] )(
+		'deletes the site’s main chat (while a turn is writing to it: %s)',
+		async ( running ) => {
+			const main = await createAiSession( sessionsRoot, {
+				site: { name: 'Site', path: '/sites/one' },
+				isChannelMain: true,
+			} );
+			await setAiSessionSitePlacement( main.id, {
+				siteId: 'site-1',
+				sitePath: '/sites/one',
+				siteName: 'Site',
+			} );
+			const release = running ? holdAiSession( main.id ) : undefined;
+
+			await deleteAiSessionsForSite( sessionsRoot, { id: 'site-1', path: '/sites/one' } );
+			await release?.();
+
+			await expect( listAiSessions( sessionsRoot ) ).resolves.toEqual( [] );
+			await expect( readSessionsMetadata() ).resolves.toEqual( {} );
+		}
+	);
+
 	it( 'leaves the session a turn is writing to until the turn releases it', async () => {
 		const running = await createPlacedSession( 'site-1', '/sites/one' );
 		const other = await createPlacedSession( 'site-1', '/sites/one' );

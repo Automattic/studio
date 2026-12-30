@@ -49,6 +49,13 @@
 	pointer-events: none;
 }
 
+.commandName {
+	flex: none;
+	margin-inline-start: auto;
+	color: var( --muted-foreground );
+	font-size: var( --text-xxs );
+}
+
 .traySurface {
 	--surface: var( --composer-tray-surface );
 	border-radius: var( --radius-composer ) var( --radius-composer ) 0 0;
@@ -187,6 +194,33 @@
 	flex: 1;
 	min-width: 0;
 }
+
+.threadReply {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var( --space-2 );
+	padding-inline: var( --space-2 );
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+
+.threadReplyText {
+	display: grid;
+	min-inline-size: 0;
+}
+
+.threadReplyTitle,
+.threadReplyPreview {
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+	min-inline-size: 0;
+}
+
+.threadReplyTitle {
+	font-size: var( --text-sm );
+	font-weight: var( --font-weight-medium );
+}
+
 .skillEditor {
 	font-size: var( --text-sm );
 	line-height: var( --text-sm--line-height );

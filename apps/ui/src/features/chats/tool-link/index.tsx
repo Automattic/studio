@@ -1,7 +1,7 @@
 import { Button } from '@studio/ds';
-import { previewTabsKey, usePreviewTabs } from '@/data/preview-tabs';
+import { previewTabsKey } from '@/data/preview-tabs';
 import { useIsSiteBusy, useSites, useStartSite } from '@/data/queries/use-sites';
-import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
+import { useOptionalSessionPreviewUI, usePreviewTabs } from '@/data/use-session-ui';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { usePreviewOpenTracks } from '@/features/sites';
 import styles from './style.module.css';

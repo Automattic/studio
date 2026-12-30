@@ -98,6 +98,7 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 		models: WPCOM_AI_MODELS,
 		defaultModel: 'fast',
 		paidDefaultModel: 'balanced',
+		designModel: 'strong',
 		generatesImages: () => true,
 	},
 	sites: {
@@ -161,10 +162,10 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 		hasBackups: ( site ) => ! site.pushNeedsUpgrade,
 		withDetails: withWpcomDetails,
 		// `wpcom_request` reaches WordPress.com's and Pressable's sites the account manages. On another
-		// site, the account can only chat with an agent the site lets it talk to.
+		// site, the account can only use its channels or the agents it can chat with.
 		live: ( site ) =>
 			site.syncSupport === 'missing-permissions'
-				? !! site.agents?.length
+				? !! ( site.agents?.length || site.hasChannels )
 				: site.syncSupport !== 'deleted' && site.syncSupport !== 'unsupported',
 		agentsOnly: ( site ) => site.syncSupport === 'missing-permissions',
 		// The agent works on a site's server, which a WordPress.com site has with hosting features.

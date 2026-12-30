@@ -16,7 +16,7 @@
 		"dist/cli/"
 	],
 	"engines": {
-		"node": ">=22.0.0"
+		"node": ">=22.15.0"
 	},
 	"repository": {
 		"type": "git",
@@ -24,7 +24,7 @@
 		"directory": "apps/cli"
 	},
 	"dependencies": {
-		"@earendil-works/pi-tui": "1.10.0",
+		"@earendil-works/pi-tui": "1.11.0",
 		"@inquirer/ansi": "^1.0.2",
 		"@inquirer/core": "^10.3.2",
 		"@inquirer/figures": "^1.0.15",
@@ -55,8 +55,8 @@
 		"typecheck": "tsc -p tsconfig.json --noEmit"
 	},
 	"devDependencies": {
-		"@earendil-works/pi-ai": "1.10.0",
-		"@earendil-works/pi-coding-agent": "1.10.0",
+		"@earendil-works/pi-ai": "1.11.0",
+		"@earendil-works/pi-coding-agent": "1.11.0",
 		"@formatjs/intl-localematcher": "^0.5.4",
 		"@modelcontextprotocol/server": "^2.4.0",
 		"@sentry/node": "^11.16.0",
@@ -82,11 +82,11 @@
 		"fs-extra": "^11.3.4",
 		"glob": "^14.0.7",
 		"http-proxy": "^1.18.1",
-		"node-forge": "^1.4.4",
+		"node-forge": "^1.5.0",
 		"picospinner": "^3.0.0",
 		"semver": "^7.8.6",
 		"shell-quote": "^1.10.0",
-		"tar": "^8.0.2",
+		"tar": "^8.2.2",
 		"typebox": "^1.1.38",
 		"vite": "^8.4.4",
 		"vite-plugin-static-copy": "^4.1.1",

@@ -3,8 +3,16 @@ import { createStoredMap } from '@/lib/stored-map';
 import type { ComposerAttachment } from '@studio/agent/protocol/composer-attachments';
 import type { useComposerAttachments } from '@/data/use-composer-attachments';
 
+// The channel message a draft answers in a thread instead of in the channel.
+export interface ThreadTarget {
+	id: string;
+	name: string;
+	text: string;
+}
+
 export interface ComposerDraft {
 	reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
+	thread?: ThreadTarget;
 	text: string;
 	attachments: ComposerAttachment[];
 }
@@ -66,11 +74,17 @@ export function saveComposerDraft( sessionId: string | undefined, draft: Compose
 	if ( ! sessionId ) {
 		return;
 	}
-	if ( ! draft.text && draft.attachments.length === 0 && ! draft.reply ) {
+	if ( ! draft.text && draft.attachments.length === 0 && ! draft.reply && ! draft.thread ) {
 		drafts.delete( sessionId );
 	} else {
 		drafts.set( sessionId, draft );
 	}
+}
+
+export function clearComposerDraft( key: string ): void {
+	interruptedFiles.delete( key );
+	draftsWithPendingAttachments.delete( key );
+	drafts.delete( key );
 }
 
 export function clearComposerDrafts(): void {

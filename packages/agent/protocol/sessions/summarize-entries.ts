@@ -1,5 +1,6 @@
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { remoteSiteIdOf } from '@studio/agent/protocol/sessions/owner-site';
+import { getThreadMessage } from './thread';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import type { AiSessionSummary } from '@studio/agent/protocol/sessions/types';
 
@@ -80,10 +81,21 @@ export async function summarizeAiSessionEntries(
 	let lastEntryTimestamp: string | undefined;
 	let firstPrompt: string | undefined;
 	let assistantReplyPreview: string | undefined;
+	let channelId: string | undefined;
+	let isChannelMain = false;
 	let selectedSiteName: string | undefined;
 	let selectedRemoteSiteId: string | undefined;
 	let endReason: 'error' | 'stopped' | undefined;
 	let entryCount = 0;
+	let threadOrigin: AiSessionSummary[ 'threadOrigin' ];
+	let isBranch = false;
+	let bot: { id: string; name: string } | undefined;
+	const participants = new Map<
+		string,
+		NonNullable< AiSessionSummary[ 'threadOrigin' ] >[ 'author' ]
+	>();
+	let replyCount = 0;
+	let lastReply: NonNullable< AiSessionSummary[ 'threadActivity' ] >[ 'lastReply' ];
 
 	for await ( const entry of fileEntries ) {
 		isEmpty = false;
@@ -95,9 +107,35 @@ export async function summarizeAiSessionEntries(
 		const ts = entry.timestamp;
 		if ( typeof ts === 'string' ) lastEntryTimestamp = ts;
 
+		if ( isStudioCustomEntryOfType( entry, 'studio.branch_origin' ) ) isBranch = true;
+		if ( isStudioCustomEntryOfType( entry, 'studio.thread_origin' ) ) threadOrigin ??= entry.data;
+		if ( threadOrigin ) {
+			if ( isStudioCustomEntryOfType( entry, 'studio.bot_turn' ) ) bot = entry.data?.bot;
+			const message = getThreadMessage( entry, bot );
+			if ( message ) {
+				const { author, text } = message;
+				participants.set( `${ author.type }:${ author.id }`, author );
+				replyCount++;
+				lastReply = {
+					author,
+					preview: text
+						.replace( /\s+/g, ' ' )
+						.trim()
+						.slice( 0, ASSISTANT_REPLY_PREVIEW_MAX_LENGTH ),
+					createdAt: ts,
+				};
+			}
+		}
+
 		const replyPreview = getAssistantReplyPreview( entry );
 		if ( replyPreview ) {
 			assistantReplyPreview = replyPreview;
+		}
+
+		if ( isStudioCustomEntryOfType( entry, 'studio.channel_selected' ) ) {
+			channelId = entry.data?.channelId;
+			isChannelMain = entry.data?.isChannelMain === true;
+			continue;
 		}
 
 		if ( isStudioCustomEntryOfType( entry, 'studio.site_selected' ) ) {
@@ -138,6 +176,13 @@ export async function summarizeAiSessionEntries(
 		updatedAt: updatedAt ?? fallbackTimestamp,
 		firstPrompt,
 		assistantReplyPreview,
+		...( threadOrigin &&
+			! isBranch && {
+				threadOrigin,
+				threadActivity: { participants: [ ...participants.values() ], replyCount, lastReply },
+			} ),
+		...( channelId && { channelId } ),
+		...( isChannelMain && { isChannelMain } ),
 		ownerSiteId: undefined,
 		ownerSitePath: undefined,
 		ownerSiteName: undefined,

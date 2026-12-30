@@ -4,7 +4,7 @@ import path from 'path';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { createDeployIgnoreFilter } from '@studio/common/lib/deploy-ignore';
 import { formatProgressLabel } from '@studio/common/lib/progress-label';
-import { forgetRejectedConfig, readProviderConfig } from '@studio/common/lib/provider-config';
+import { forgetRejectedConfig, readFreshProviderConfig } from '@studio/common/lib/provider-config';
 import { getRemoteSites, recordRemoteSitePublish } from '@studio/common/lib/remote-sites';
 import { getSiteTracksProps } from '@studio/common/lib/site-tracks';
 import { getLatestLinkedPreview, getPreviewPublishWarning } from '@studio/common/lib/snapshots';
@@ -15,6 +15,7 @@ import {
 import { SYNC_IGNORE_DEFAULTS } from '@studio/common/lib/sync/constants';
 import { getPushUsersWarning, pushesDatabase } from '@studio/common/lib/sync/push-warnings';
 import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environment';
+import { categorizePath } from '@studio/common/lib/sync/tree-utils';
 import { SyncCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { SyncOption } from '@studio/common/types/sync';
 import {
@@ -214,7 +215,8 @@ async function runPush(
 ): Promise< void > {
 	const { provider } = pushed;
 	const sites = getProviderSites( provider );
-	const service = getProviderServices( provider ).sites!;
+	const services = getProviderServices( provider );
+	const service = services.sites!;
 	const config = await requireConfig( provider );
 
 	logger.reportStart( LoggerAction.LOAD_SITES, __( 'Loading site…' ) );
@@ -388,7 +390,12 @@ async function runPush(
 					config,
 					remoteSite,
 					content,
-					{ optionsToSync, specificSelectionPaths, launchAfterPush },
+					{
+						optionsToSync,
+						specificSelectionPaths,
+						launchAfterPush,
+						renewConfig: () => readFreshProviderConfig( services ),
+					},
 					( { phase, progress } ) => {
 						const reported = `${ phase }:${ progress === undefined ? '' : Math.round( progress ) }`;
 						// The upload reports every chunk; the remote steps report every poll, which a
@@ -481,7 +488,7 @@ async function requireConfig( provider: SitesProviderId ): Promise< Config > {
 		return { token: ( await requireAuthToken( 'auth' ) ).accessToken } as Config;
 	}
 	const { label, account } = getProvider( provider );
-	const config = await readProviderConfig( provider );
+	const config = await readFreshProviderConfig( getProviderServices( provider ) );
 	if ( config || ! account ) {
 		return config as Config;
 	}
@@ -496,7 +503,7 @@ async function requireConfig( provider: SitesProviderId ): Promise< Config > {
 		);
 	}
 	await connectInTerminal( provider );
-	return ( await readProviderConfig( provider ) )!;
+	return ( await readFreshProviderConfig( getProviderServices( provider ) ) )!;
 }
 
 async function resolveWpcomSite(
@@ -635,6 +642,14 @@ function assertIncludeOnlyPathsExist( sitePath: string, includeOnly: string[] ) 
 	);
 }
 
+// The wp-content entries `optionsToSync` picks. A push over SSH applies everything in the archive, so
+// the archive must hold only what was asked for.
+function selectWpContentEntries( sitePath: string, optionsToSync: SyncOption[] ): string[] {
+	return fs
+		.readdirSync( path.join( sitePath, 'wp-content' ) )
+		.filter( ( entry ) => optionsToSync.includes( categorizePath( entry ) ) );
+}
+
 async function exportArchive(
 	provider: SitesProviderId,
 	site: Awaited< ReturnType< typeof getSiteByFolder > >,
@@ -656,6 +671,11 @@ async function exportArchive(
 					optionsToSync.includes( 'contents' ),
 		  };
 
+	const exportPaths =
+		! specificSelectionPaths?.length && includes.wpContent && ! optionsToSync.includes( 'all' )
+			? selectWpContentEntries( site.path, optionsToSync )
+			: specificSelectionPaths;
+
 	const deployIgnore = await createDeployIgnoreFilter( site.path, SYNC_IGNORE_DEFAULTS );
 
 	const exporter = await getExporter( {
@@ -664,7 +684,7 @@ async function exportArchive(
 		includes,
 		phpVersion: site.phpVersion,
 		splitDatabaseDumpByTable: true,
-		specificSelectionPaths,
+		specificSelectionPaths: exportPaths,
 		ignoreFilter: deployIgnore,
 		excludeWpConfig: true,
 	} );

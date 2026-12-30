@@ -550,9 +550,9 @@ it( 'makes room for the lifted queue row and keeps it inside the queue', async (
 	fireEvent( within( second ).getByText( 'Second change' ), pointer( 'pointerdown', 49 ) );
 	fireEvent( window, pointer( 'pointermove', 150 ) );
 	const preview = document.querySelector< HTMLElement >( '[data-reorder-preview]' );
-	expect( preview?.style.translate ).toBe( '0 66px' );
+	expect( preview?.style.translate ).toBe( '0px 66px' );
 	fireEvent( window, pointer( 'pointermove', -50 ) );
-	expect( preview?.style.translate ).toBe( '0 0px' );
+	expect( preview?.style.translate ).toBe( '0px' );
 	fireEvent( window, pointer( 'pointerup', -50 ) );
 	expect( rows() ).toEqual( [ second, first, third ] );
 	emitRun( connector, {

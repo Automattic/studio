@@ -104,10 +104,11 @@ describe( 'themeJsonFromDesign', () => {
 			version: 3,
 			settings: {
 				color: {
+					defaultPalette: false,
 					palette: [
+						{ slug: 'text', color: '#111111', name: 'Text' },
 						{ slug: 'primary', color: '#e2231a', name: 'Primary' },
 						{ slug: 'background', color: '#fffdf7', name: 'Background' },
-						{ slug: 'text', color: '#111111', name: 'Text' },
 						{ slug: 'accent-warm', color: '#f6c344', name: 'Accent Warm' },
 					],
 				},
@@ -116,6 +117,7 @@ describe( 'themeJsonFromDesign', () => {
 						{ slug: 'fredoka', name: 'Fredoka', fontFamily: '"Fredoka", system-ui, sans-serif' },
 						{ slug: 'nunito', name: 'Nunito', fontFamily: '"Nunito", sans-serif' },
 					],
+					defaultFontSizes: false,
 					fontSizes: [
 						{ slug: 'display', size: 'clamp(3rem, 9vw, 8rem)', name: 'Display' },
 						{ slug: 'headline', size: '2rem', name: 'Headline' },
@@ -238,8 +240,8 @@ describe( 'designDrift', () => {
 			color: { palette: Array< { slug: string; color: string } > };
 			spacing: { spacingSizes: unknown[] };
 		};
-		settings.color.palette[ 0 ].color = '#E2231A';
-		settings.color.palette[ 1 ].color = '#000000';
+		settings.color.palette[ 1 ].color = '#E2231A';
+		settings.color.palette[ 2 ].color = '#000000';
 		settings.spacing.spacingSizes = [];
 		expect( designDrift( tokens, themeJson ) ).toEqual( [
 			{ kind: 'color', slug: 'background', design: '#fffdf7', theme: '#000000' },
@@ -258,7 +260,7 @@ describe( 'applying drift', () => {
 			spacing: { spacingSizes: unknown[] };
 			typography: { fontFamilies: Array< { slug: string; name: string; fontFamily: string } > };
 		};
-		settings.color.palette[ 1 ].color = '#000000';
+		settings.color.palette[ 2 ].color = '#000000';
 		settings.color.palette.push( { slug: 'extra', color: '#123456' } );
 		settings.spacing.spacingSizes = [];
 		settings.typography.fontFamilies[ 1 ].fontFamily = '"Lora", serif';
@@ -290,6 +292,16 @@ describe( 'applying drift', () => {
 			{ slug: 'extra', color: '#123456' }
 		);
 		expect( fixed.styles ).toEqual( themeJsonFromDesign( tokens, BASE )!.themeJson.styles );
+	} );
+
+	it( 'adds a missing text color before the others, whose classes must win over has-text-color', () => {
+		const themeJson = themeJsonFromDesign( tokens, BASE )!.themeJson;
+		const { color } = themeJson.settings as { color: { palette: Array< { slug: string } > } };
+		color.palette = color.palette.filter( ( { slug } ) => slug !== 'text' );
+		const fixed = applyDesignToThemeJson( tokens, themeJson, designDrift( tokens, themeJson ) );
+		expect(
+			( fixed.settings as { color: typeof color } ).color.palette.map( ( { slug } ) => slug )
+		).toEqual( [ 'text', 'primary', 'background', 'accent-warm' ] );
 	} );
 
 	it( 'finds the colors the site uses in place of the DESIGN.md ones and settles them both ways', () => {

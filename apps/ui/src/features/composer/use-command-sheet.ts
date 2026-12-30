@@ -9,6 +9,7 @@ import {
 	getSlashCommandMatches,
 	type SkillSlashCommand,
 } from '@studio/agent/protocol/slash-commands';
+import { writeMention } from '@studio/agent/protocol/bot-mention';
 import { getActiveCommand } from '@studio/ds';
 import { createElement, useState } from 'react';
 import type { SiteAgent, SitePerson } from '@studio/providers';
@@ -35,7 +36,7 @@ export function useCommandSheet( {
 	sessionId?: string;
 	value: string;
 	// The site's bots, which a message can mention.
-	bots?: SiteAgent[];
+	bots?: ( SiteAgent & { siteName?: string } )[];
 	// The people a message can mention.
 	people?: SitePerson[];
 	// Offers nothing but those bots and people.
@@ -71,7 +72,7 @@ export function useCommandSheet( {
 	const { data: sessions } = useSessions();
 	const { capabilities } = useConnector();
 	const mention =
-		( onlyMembers || ( capabilities.chatMentions && siteId ) ) && ! addSearch
+		( onlyMembers || ( capabilities.chatMentions && ( siteId || bots?.length ) ) ) && ! addSearch
 			? getChatFragment( value, skills )
 			: undefined;
 	const query = mention?.slice( 1 ).toLocaleLowerCase() ?? '';
@@ -84,7 +85,7 @@ export function useCommandSheet( {
 		  } )
 		: undefined;
 	const chats =
-		mention && ! onlyMembers
+		mention && siteId && ! onlyMembers
 			? ( sessions ?? [] ).flatMap( ( chat ) => {
 					if (
 						chat.ownerSiteId !== siteId ||
@@ -109,24 +110,23 @@ export function useCommandSheet( {
 			: [];
 	const matchMembers = (
 		type: 'bot' | 'user',
-		members: { id: string; name: string; icon?: string }[]
+		members: { id: string; name: string; icon?: string; siteName?: string }[]
 	) =>
-		members.flatMap( ( { id, name, icon } ) => {
+		members.flatMap( ( { id, name, icon, siteName } ) => {
 			const label = name.replace( /\s+/g, ' ' ).trim() || id;
 			if ( ! mention?.startsWith( '@' ) ) return [];
 			if ( ! [ id, label ].some( ( text ) => text.toLocaleLowerCase().includes( query ) ) )
 				return [];
-			const title = label.replace( /\]/g, '］' ).slice( 0, 100 );
 			return [
 				{
 					value: type + ':' + id,
 					label,
 					// Tells members of the same name apart.
 					description: members.some( ( member ) => member.id !== id && member.name === name )
-						? id
+						? siteName ?? id
 						: undefined,
 					icon: createElement( AgentAvatar, { name: label, icon } ),
-					token: '@[' + title + '](' + type + ':' + id + ')',
+					token: writeMention( type, id, name ),
 				},
 			];
 		} );
@@ -142,6 +142,7 @@ export function useCommandSheet( {
 		skills,
 		matches: suggestions.matches,
 		searching: suggestions.open && ! searchText.endsWith( '/' ),
+		showCommandNames: ! addSearch,
 	} );
 	if ( mentionedPeople.length ) {
 		groups.push( { label: __( 'People' ), heading: __( 'People' ), items: mentionedPeople } );

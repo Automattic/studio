@@ -124,8 +124,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio checkpoint', () 
 	} );
 
 	afterAll( async () => {
-		await runCli( [ 'site', 'stop', '--all' ], env );
-		cleanupCliEnv( env );
+		await cleanupCliEnv( env );
 	}, 60_000 );
 
 	it(

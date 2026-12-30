@@ -59,6 +59,10 @@
 	overflow-wrap: anywhere;
 }
 
+.markerAction {
+	margin-block-start: var( --space-2 );
+}
+
 .divider {
 	text-align: center;
 	color: var( --muted-foreground );

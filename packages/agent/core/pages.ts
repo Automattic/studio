@@ -206,7 +206,9 @@ async function openPage(
 			}
 		}
 		// Routes miss the requests a redirect makes, so check where the page and its frames ended up.
-		const blocked = allowUrl && page.frames().find( ( frame ) => ! allowUrl( frame.url() ) );
+		// A frame that has not loaded yet, such as a lazy one below the fold, has an empty URL.
+		const blocked =
+			allowUrl && page.frames().find( ( frame ) => frame.url() && ! allowUrl( frame.url() ) );
 		if ( blocked ) {
 			throw new Error(
 				`The page went to ${ new URL( blocked.url() ).origin }, which cannot be opened.`

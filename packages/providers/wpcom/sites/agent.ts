@@ -1,18 +1,26 @@
 import { z } from 'zod';
 import { createA2AConnection, getConversation, listConversations } from '../../a2a';
-import { runSiteMemberAction } from '../../site-members';
+import { readAgentIcon } from '../../a2a/icon';
+import {
+	runSiteConversationAction,
+	type SiteConversationAction,
+} from '../../site-conversation-actions';
 import { getJetpackBridge, jetpackBridgeInnerBody, postJetpackBridge } from './jetpack-bridge';
-import type { AiConnection, SiteAgent, SiteAgentOptions, SiteMemberAction } from '../../types';
+import type { AiConnection, SiteAgent, SiteAgentOptions } from '../../types';
 
 const accessibleAgents = z.object( {
-	data: z.object( { agents: z.array( z.object( { slug: z.string(), label: z.string() } ) ) } ),
+	data: z.object( {
+		agents: z.array(
+			z.object( { slug: z.string(), label: z.string(), avatar_url: z.string().optional() } )
+		),
+	} ),
 } );
 
 // A WordPress.com site's own agent, the "site agent", which runs on WordPress.com and
 // changes the live site. A live site's chat talks to it over A2A in place of Studio's model, and the
 // site agent keeps the conversation's history under the chat's id.
 
-interface SiteAuth {
+export interface SiteAuth {
 	token: string;
 	blogId: number;
 }
@@ -32,7 +40,7 @@ function agentEndpoint( { token, blogId }: SiteAuth, agentId: string ) {
 
 export function createSiteAgentConnection(
 	auth: SiteAuth,
-	{ agentId, sessionId, model, client, mentions }: SiteAgentOptions
+	{ agentId, sessionId, model, client, mentions, files, answer }: SiteAgentOptions
 ): AiConnection {
 	return createA2AConnection( {
 		...agentEndpoint( auth, agentId ),
@@ -41,6 +49,8 @@ export function createSiteAgentConnection(
 		model,
 		client,
 		mentions,
+		files,
+		answer,
 	} );
 }
 
@@ -65,9 +75,14 @@ export async function listConversationAgents( {
 		)
 	);
 	// A site without this has only its main agent.
-	return answer.success
-		? answer.data.data.agents.map( ( { slug, label } ) => ( { id: slug, name: label } ) )
-		: [];
+	if ( ! answer.success ) return [];
+	return Promise.all(
+		answer.data.data.agents.map( async ( { slug, label, avatar_url: avatar } ) => ( {
+			id: slug,
+			name: label,
+			icon: avatar ? await readAgentIcon( avatar ) : undefined,
+		} ) )
+	);
 }
 
 export async function getSiteConversation(
@@ -78,20 +93,36 @@ export async function getSiteConversation(
 	return getConversation( agentEndpoint( auth, agentId ), conversationId );
 }
 
-// Who is in one of the site's conversations, or a change to when a bot answers there.
-export function runConversationMemberAction(
+// WordPress refuses any other method for an ability annotated readonly, and refuses GET for the rest.
+// The channel and session reads aren't annotated in Agents API 0.82.
+const GET_ABILITIES = [
+	'agents/get-organization',
+	'agents/list-members',
+	'agents/list-agent-users',
+	'agents/list-mentions',
+	'datamachine/get-agent',
+	'intelligence/wiki-tree',
+	'intelligence/wiki-read',
+];
+
+// Who is in one of the site's conversations and when each bot answers, or what a bot asks to do there.
+export function runConversationAction(
 	{ token, blogId }: SiteAuth,
-	action: SiteMemberAction,
+	action: SiteConversationAction,
 	values: Record< string, string >
 ) {
-	return runSiteMemberAction( action, values, async ( name, input ) => {
+	return runSiteConversationAction( action, values, async ( name, input ) => {
 		const path = `/wp-abilities/v1/abilities/${ name }/run/`;
-		// WordPress runs an ability that only reads on GET, and the others on POST.
-		const body =
-			action === 'members'
-				? await getJetpackBridge( blogId, token, path, { input } )
-				: jetpackBridgeInnerBody( await postJetpackBridge( blogId, token, path, { input } ) );
+		// PHP drops an empty object from a query string, and WordPress reads '' as one.
+		const query =
+			name === 'agents/get-organization'
+				? {}
+				: { input: name === 'intelligence/wiki-tree' ? '' : input };
+		const body = GET_ABILITIES.includes( name )
+			? await getJetpackBridge( blogId, token, path, query )
+			: jetpackBridgeInnerBody( await postJetpackBridge( blogId, token, path, { input } ) );
 		const result = z.object( { data: z.unknown(), error: z.undefined().optional() } );
-		return result.safeParse( body ).data?.data ?? body;
+		const error = z.object( { code: z.string() } ).safeParse( body );
+		return error.success ? { error: error.data.code } : result.safeParse( body ).data?.data ?? body;
 	} );
 }

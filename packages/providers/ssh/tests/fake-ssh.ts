@@ -19,6 +19,21 @@ if [ "$1" = -O ]; then
 fi
 printf '%s\\n' "$@" > "$FAKE_SSH_ARGS"
 if [ -n "$FAKE_SSH_FAIL" ]; then echo "$FAKE_SSH_FAIL" >&2; exit 255; fi
+previous=
+for arg; do
+	[ "$arg" != -- ] || break
+	if [ "$previous" = -W ]; then
+		exec "$FAKE_SSH_NODE" -e '
+			const [ , host, port ] = /^(.*):(\\d+)$/.exec(process.argv[1]);
+			const remote = require("node:net").connect(Number(port), host);
+			remote.on("error", () => process.exit(255));
+			remote.on("close", () => process.stdin.destroy());
+			process.stdin.pipe(remote);
+			remote.pipe(process.stdout);
+		' "$arg"
+	fi
+	previous="$arg"
+done
 # Like 20i's gateway, which runs one session per connection: a shared connection's second one fails.
 case "$FAKE_SSH_ONE_SESSION $*" in 1*' ControlMaster=no '*)
 	echo 'SSH onward connection unavailable; session closed.' >&2; exit 255 ;;
@@ -78,6 +93,9 @@ export function useFakeServer( wp: string, profile = GATEWAY ): { dir: string } 
 			[ 'ssh', FAKE_SSH ],
 			[ 'wp', wp ],
 			[ 'php', FAKE_PHP ],
+			// Windows' own, for the tests that run as if on Windows.
+			[ 'whoami', `#!/bin/sh\necho '"pc\\deploy","S-1-5-21-1-2-3-1001"'\n` ],
+			[ 'icacls', '#!/bin/sh\nexit "${FAKE_ICACLS_EXIT:-0}"\n' ],
 			[ 'mysql', '#!/bin/sh\n' ],
 			[ 'mysqldump', '#!/bin/sh\n' ],
 		] ) {
@@ -92,6 +110,7 @@ export function useFakeServer( wp: string, profile = GATEWAY ): { dir: string } 
 		vi.spyOn( os, 'homedir' ).mockReturnValue( server.dir );
 		vi.stubEnv( 'FAKE_SSH_ARGS', path.join( server.dir, 'args' ) );
 		vi.stubEnv( 'FAKE_SSH_SHELL', profile.shell );
+		vi.stubEnv( 'FAKE_SSH_NODE', process.execPath );
 		vi.stubEnv( 'FAKE_SSH_GATEWAY', profile.gateway ? '1' : '' );
 		writeFileSync( path.join( server.dir, 'studio-wp-cli.phar' ), 'phar' );
 		vi.stubEnv( 'STUDIO_WP_CLI_PHAR', path.join( server.dir, 'studio-wp-cli.phar' ) );

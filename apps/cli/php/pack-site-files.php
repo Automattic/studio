@@ -41,8 +41,9 @@ if ( ! $json || ! file_put_contents( "$index.new", $json ) || ! rename( "$index.
 	unlink( "$dir/$name" );
 	exit( 1 );
 }
+// Older ZIPs, and the partial ones of packing that was stopped.
 foreach ( scandir( $dir ) as $old ) {
-	if ( $old !== $name && preg_match( '/^packed-files-\w+\.zip$/', $old ) ) {
+	if ( $old !== $name && preg_match( '/^packed-files-\w+\.zip/', $old ) ) {
 		@unlink( "$dir/$old" );
 	}
 }

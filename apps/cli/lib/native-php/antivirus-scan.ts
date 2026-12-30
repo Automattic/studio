@@ -25,6 +25,9 @@ const WORDPRESS_PHP_FOLDERS = [
 const PHP_PROCESSES = 8;
 const BACKGROUND_PHP_PROCESSES = 4;
 
+// Every start rewrites a few files, such as wp-config.php, and a start soon has this many scanned.
+const MAX_UNPACKED_FILES = 25;
+
 // Prints the files it can't open. Antivirus software blocks opening a file it finds a threat in.
 const OPEN_FILES_FROM_STDIN =
 	'while ( ( $file = fgets( STDIN ) ) !== false ) { $file = rtrim( $file ); $handle = @fopen( $file, "rb" ); if ( $handle ) { fclose( $handle ); } elseif ( file_exists( $file ) ) { echo $file, "\\n"; } }';
@@ -154,7 +157,9 @@ export async function refreshPackedFiles(
 	if (
 		! signal.aborted &&
 		files.length &&
-		( blocked.length || ( await listFilesToPack( files, packed ) ).length )
+		( ! packed ||
+			blocked.length ||
+			( await listFilesToPack( files, packed ) ).length > MAX_UNPACKED_FILES )
 	) {
 		await runPhp(
 			[ ...getDefaultPhpArgs( phpVersion ), PACK_SCRIPT_PATH ],

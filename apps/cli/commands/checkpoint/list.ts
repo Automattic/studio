@@ -45,7 +45,8 @@ export async function runCommand(
 			const table = new CliTable3( {
 				head: [ __( 'ID' ), __( 'Date' ), __( 'Contents' ) ],
 				wordWrap: true,
-				colWidths: getColumnWidths( [ 0.24, 0.26, 0.5 ] ),
+				// Wide enough for a whole ID and date, which `checkpoint restore` needs copied exactly.
+				colWidths: [ 20, 18, getColumnWidths( [ 0.24, 0.26, 0.5 ] )[ 2 ] ],
 				style: { head: [], border: [] },
 			} );
 			for ( const backup of backups ) {

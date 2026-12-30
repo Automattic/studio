@@ -47,7 +47,7 @@ it(
 		fs.mkdirSync( site );
 		write(
 			index,
-			"<?php require __DIR__ . '/plugin.php'; file_put_contents( __DIR__ . '/log', 'x' );"
+			"<?php set_error_handler( fn() => print 'warning' ); is_file( __DIR__ . '/none' ); require __DIR__ . '/plugin.php'; file_put_contents( __DIR__ . '/log', 'x' );"
 		);
 		write( plugin, "<?php echo 'old';" );
 		write( outside, '<?php' );

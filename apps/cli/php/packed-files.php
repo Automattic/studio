@@ -47,11 +47,21 @@ final class Studio_Packed_Files {
 		}
 	}
 
+	/** The same, for calls whose failure PHP reports itself: a site's error handler sees no second warning. */
+	private static function quietly( callable $call ) {
+		set_error_handler( static fn() => true );
+		try {
+			return self::real( $call );
+		} finally {
+			restore_error_handler();
+		}
+	}
+
 	public function stream_open( $path, $mode, $options, &$opened_path ) {
 		$use_path = (bool) ( $options & STREAM_USE_PATH );
 		$file     = 'rb' === $mode ? ( self::$files[ strtr( $path, '\\', '/' ) ] ?? null ) : null;
 		if ( $file ) {
-			$stat = self::real( static fn() => @stat( $path ) );
+			$stat = self::quietly( static fn() => stat( $path ) );
 			if ( $stat && $stat['mtime'] === $file[1] && $stat['size'] === $file[2] ) {
 				$contents = self::$zip->getFromName( $file[0] );
 				if ( is_string( $contents ) && strlen( $contents ) === $file[2] ) {
@@ -65,8 +75,8 @@ final class Studio_Packed_Files {
 			}
 		}
 		$context      = $this->context;
-		$this->handle = self::real(
-			static fn() => $context ? @fopen( $path, $mode, $use_path, $context ) : @fopen( $path, $mode, $use_path )
+		$this->handle = self::quietly(
+			static fn() => $context ? fopen( $path, $mode, $use_path, $context ) : fopen( $path, $mode, $use_path )
 		);
 		return (bool) $this->handle;
 	}
@@ -152,7 +162,7 @@ final class Studio_Packed_Files {
 	}
 
 	public function url_stat( $path, $flags ) {
-		return self::real( static fn() => $flags & STREAM_URL_STAT_LINK ? @lstat( $path ) : @stat( $path ) );
+		return self::quietly( static fn() => $flags & STREAM_URL_STAT_LINK ? lstat( $path ) : stat( $path ) );
 	}
 
 	public function unlink( $path ) {
@@ -172,7 +182,7 @@ final class Studio_Packed_Files {
 	}
 
 	public function dir_opendir( $path, $options ) {
-		$this->handle = self::real( static fn() => @opendir( $path ) );
+		$this->handle = self::quietly( static fn() => opendir( $path ) );
 		return (bool) $this->handle;
 	}
 

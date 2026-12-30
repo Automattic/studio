@@ -64,6 +64,8 @@ const handleSiteEvent = sequential( async ( event: SiteEvent ): Promise< void > 
 
 	if ( running && ! wasRunning ) {
 		void captureSiteThumbnail( site );
+		// Starting the site stopped any preparation.
+		prepareSpareWordPress();
 	}
 } );
 

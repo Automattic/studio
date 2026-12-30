@@ -55,6 +55,87 @@ it( 'creates nothing when the site refuses site-wide access', async () => {
 	expect( ability.mock.calls ).toEqual( [ [ 'agents/list-agent-users', { agent: '*' } ] ] );
 } );
 
+it( 'reads a bot with no Job section and loads the instructions for its own skill', async () => {
+	const skill = {
+		name: 'invoices',
+		description: 'Checks invoices.',
+		instructions: 'Read the ledger.',
+	};
+	const shared = [
+		{ name: 'reports', description: 'Writes reports.', picked: false, available: true },
+	];
+	const ability = vi
+		.fn< RunAbility >()
+		.mockResolvedValueOnce( { users: [] } )
+		.mockResolvedValueOnce( { agent: { agent_id: 42, agent_name: 'Ledger' } } )
+		.mockResolvedValueOnce( { error: 'agent_memory_read_failed' } )
+		.mockResolvedValueOnce( { own: [ { name: skill.name } ], shared } )
+		.mockResolvedValueOnce( skill );
+	expect( isSiteConversationAction( 'readBot' ) ).toBe( true );
+	await expect(
+		runSiteConversationAction( 'readBot', { agent: 'ledger' }, ability )
+	).resolves.toEqual( {
+		job: '',
+		ownSkills: [ skill ],
+		shared,
+	} );
+	expect( ability.mock.calls ).toEqual( [
+		[ 'agents/list-agent-users', { agent: '*' } ],
+		[ 'datamachine/get-agent', { agent: 'ledger' } ],
+		[ 'datamachine/get-agent-memory', { agent_id: 42, file: 'SOUL.md', section: 'Job' } ],
+		[ 'datamachine/list-agent-skills', { agent: 'ledger' } ],
+		[ 'datamachine/get-agent-skill', { agent: 'ledger', name: 'invoices' } ],
+	] );
+} );
+
+it( 'writes only the changed Job section and shared skill policy', async () => {
+	const agent = { agent_id: 42, agent_name: 'Ledger' };
+	const ability = vi
+		.fn< RunAbility >()
+		.mockResolvedValueOnce( { users: [] } )
+		.mockResolvedValueOnce( { agent } )
+		.mockResolvedValueOnce( { success: true } )
+		.mockResolvedValueOnce( { agent } );
+	expect( isSiteConversationAction( 'updateBot' ) ).toBe( true );
+	await expect(
+		runSiteConversationAction(
+			'updateBot',
+			{
+				agent: 'ledger',
+				changes: JSON.stringify( { job, sharedSkills: [ 'reports' ] } ),
+			},
+			ability
+		)
+	).resolves.toEqual( { success: true } );
+	expect( ability.mock.calls ).toEqual( [
+		[ 'agents/list-agent-users', { agent: '*' } ],
+		[ 'datamachine/get-agent', { agent: 'ledger' } ],
+		[
+			'datamachine/update-agent-memory',
+			{ agent_id: 42, file: 'SOUL.md', section: 'Job', mode: 'set', content: job },
+		],
+		[
+			'datamachine/update-agent',
+			{ agent: 'ledger', skill_policy: { mode: 'explicit', allowed: [ 'reports' ] } },
+		],
+	] );
+} );
+
+it( 'changes nothing when the site refuses site-wide access', async () => {
+	const ability = vi.fn< RunAbility >().mockResolvedValue( { error: 'agents_access_forbidden' } );
+	await expect(
+		runSiteConversationAction(
+			'updateBot',
+			{
+				agent: 'ledger',
+				changes: JSON.stringify( { job } ),
+			},
+			ability
+		)
+	).rejects.toThrow( 'Your WordPress account can’t do this on the site.' );
+	expect( ability.mock.calls ).toEqual( [ [ 'agents/list-agent-users', { agent: '*' } ] ] );
+} );
+
 it( 'cleans up only the bot it created and reports the first failure', async () => {
 	const ability = vi
 		.fn< RunAbility >()

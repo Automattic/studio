@@ -36,6 +36,8 @@ import type {
 	SiteDetails,
 } from '@/data/core';
 import type {
+	SiteBotChanges,
+	SiteBotDetails,
 	SiteChannel,
 	SiteChannelAccess,
 	SiteChannelAction,
@@ -864,6 +866,39 @@ export function useCreateSiteBot( {
 			onSuccess?.( bot );
 		},
 	} );
+}
+
+export function useEditSiteBot(
+	{ id, liveRemote }: SiteDetails,
+	agent: string,
+	onError: ( error: Error ) => void
+) {
+	const connector = useConnector();
+	const client = useQueryClient();
+	const run = ( action: 'readBot' | 'updateBot', input: Record< string, string > = {} ) =>
+		connector.runSitesAction( liveRemote!.provider, action, {
+			site: String( liveRemote!.site.id ),
+			agent,
+			...input,
+		} );
+	const details = useQuery( {
+		queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, id, 'bot', agent ],
+		queryFn: async () => ( await run( 'readBot' ) ) as SiteBotDetails,
+		gcTime: 0,
+		refetchOnWindowFocus: false,
+		refetchOnReconnect: false,
+		retry: false,
+		meta: { persist: false },
+	} );
+	const save = useMutation( {
+		mutationFn: ( changes: SiteBotChanges ) =>
+			run( 'updateBot', { changes: JSON.stringify( changes ) } ),
+		onError,
+		onSuccess: () => {
+			void client.invalidateQueries( { queryKey: conversationAgentsKey( id ) } );
+		},
+	} );
+	return { details, save };
 }
 
 function useConversationAgentsOptions( site: SiteDetails | undefined ) {

@@ -27,11 +27,14 @@ import {
 } from '@/data/queries/use-site-agent-files';
 import styles from './style.module.css';
 import type { BotSkill } from '@studio/common/sites/bot-skills';
+import type { SiteBotDetails } from '@studio/providers';
 
 const studioSkills = Array.from( builtInDescriptions, ( [ name, description ] ) => ( {
 	name,
 	description,
 } ) );
+
+type SharedSiteSkills = NonNullable< SiteBotDetails[ 'shared' ] >;
 
 type SkillEditor = { previous?: string; skill: BotSkill };
 
@@ -39,6 +42,7 @@ export function useBotSkillsField( {
 	isStudio = false,
 	shared = isStudio ? undefined : [],
 	own = [],
+	sharedSiteSkills,
 	sites,
 	disabled,
 }: {
@@ -47,6 +51,7 @@ export function useBotSkillsField( {
 	isStudio?: boolean;
 	shared?: string[];
 	own?: BotSkill[];
+	sharedSiteSkills?: SharedSiteSkills;
 	sites: string[];
 	disabled: boolean;
 } ) {
@@ -102,6 +107,7 @@ export function useBotSkillsField( {
 			<SkillPicker
 				id={ id }
 				isStudio={ isStudio }
+				sharedSiteSkills={ sharedSiteSkills }
 				sites={ sites }
 				picked={ picked }
 				setPicked={ setPicked }
@@ -118,6 +124,7 @@ export function useBotSkillsField( {
 function SkillPicker( {
 	id,
 	isStudio,
+	sharedSiteSkills,
 	sites,
 	picked: chosen,
 	setPicked,
@@ -129,6 +136,7 @@ function SkillPicker( {
 }: {
 	id: string;
 	isStudio: boolean;
+	sharedSiteSkills?: SharedSiteSkills;
 	sites: string[];
 	picked?: string[];
 	setPicked( picked: string[] ): void;
@@ -144,9 +152,10 @@ function SkillPicker( {
 	const { data: global, isPending: loadingGlobal } = useQuery( {
 		queryKey: GLOBAL_SKILLS_QUERY_KEY,
 		queryFn: () => connector.getGlobalSkills(),
+		enabled: ! sharedSiteSkills,
 	} );
 	const siteSkills = useQueries( {
-		queries: sites.map( ( site ) => ( {
+		queries: ( sharedSiteSkills ? [] : sites ).map( ( site ) => ( {
 			queryKey: [ ...SITE_AGENT_FILES_QUERY_KEY, site, 'skills' ],
 			queryFn: () => connector.getSiteAgentFiles( site, 'skills' ),
 		} ) ),
@@ -173,10 +182,25 @@ function SkillPicker( {
 					.filter( ( name ) => ! builtInDescriptions.has( name ) && ! userSkills.has( name ) )
 					.map( ( name ) => ( { name, description: __( 'Unavailable' ) } ) );
 	const query = search.trim().toLocaleLowerCase();
-	const groups = [
-		{ label: __( 'Your skills' ), items: [ ...userSkills.values(), ...unavailable ] },
-		{ label: __( 'WordPress Studio’s skills' ), items: isStudio ? [] : studioSkills },
-	].map( ( group ) => ( {
+	const groups = (
+		sharedSiteSkills
+			? [
+					{
+						label: __( 'The site’s skills' ),
+						items: sharedSiteSkills.flatMap( ( { name, description, available } ) =>
+							available
+								? [ { name, description } ]
+								: picked.includes( name )
+								? [ { name, description: __( 'Unavailable' ) } ]
+								: []
+						),
+					},
+			  ]
+			: [
+					{ label: __( 'Your skills' ), items: [ ...userSkills.values(), ...unavailable ] },
+					{ label: __( 'WordPress Studio’s skills' ), items: isStudio ? [] : studioSkills },
+			  ]
+	).map( ( group ) => ( {
 		...group,
 		items: group.items.filter( ( { name, description } ) =>
 			`${ name } ${ description }`.toLocaleLowerCase().includes( query )
@@ -372,13 +396,15 @@ function SkillPicker( {
 							) ) }
 						</div>
 					) ) }
-				{ ! loadingGlobal && groups.every( ( { items } ) => ! items.length ) && (
-					<FieldDescription>
-						{ query
-							? __( 'No skills match' )
-							: __( 'You have no skills yet. Add one in the Skills tab.' ) }
-					</FieldDescription>
-				) }
+				{ ! sharedSiteSkills &&
+					! loadingGlobal &&
+					groups.every( ( { items } ) => ! items.length ) && (
+						<FieldDescription>
+							{ query
+								? __( 'No skills match' )
+								: __( 'You have no skills yet. Add one in the Skills tab.' ) }
+						</FieldDescription>
+					) }
 			</div>
 			<DialogFooter>
 				<Button type="button" variant="accent" onClick={ onDone }>

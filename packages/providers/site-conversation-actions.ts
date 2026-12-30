@@ -1,7 +1,7 @@
 import { isSiteApprovalAction, runSiteApprovalAction } from './site-approvals';
 import { isSiteAutomationAction, runSiteAutomationAction } from './site-automations';
 import { isSiteBotToolsAction, runSiteBotToolsAction } from './site-bot-tools';
-import { createSiteBot } from './site-bots';
+import { createSiteBot, readSiteBot, updateSiteBot } from './site-bots';
 import { isSiteChannelAction, runSiteChannelAction } from './site-channels';
 import { uploadSiteConversationFile } from './site-file-upload';
 import {
@@ -36,6 +36,8 @@ export type SiteConversationAction =
 export function isSiteConversationAction( name: string ): name is SiteConversationAction {
 	return (
 		name === 'createBot' ||
+		name === 'readBot' ||
+		name === 'updateBot' ||
 		name === 'getOrganization' ||
 		name === 'updateOrganization' ||
 		name === 'uploadConversationFile' ||
@@ -61,6 +63,8 @@ export function runSiteConversationAction(
 	if ( isSiteAutomationAction( action ) )
 		return runSiteAutomationAction( action, input, runAbility );
 	if ( action === 'createBot' ) return createSiteBot( input, runAbility );
+	if ( action === 'readBot' ) return readSiteBot( input, runAbility );
+	if ( action === 'updateBot' ) return updateSiteBot( input, runAbility );
 	if ( isSiteBotToolsAction( action ) ) return runSiteBotToolsAction( action, input, runAbility );
 	return isSiteApprovalAction( action )
 		? runSiteApprovalAction( action, input, runAbility )

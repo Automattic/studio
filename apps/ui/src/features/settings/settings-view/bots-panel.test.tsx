@@ -495,6 +495,88 @@ it( 'adds a bot directly to a live site without the local fields', async () => {
 	);
 } );
 
+it( 'edits a live bot’s job and skills, and refreshes its name', async () => {
+	const agents = [
+		{ id: 'ledger', name: 'Ledger' },
+		{ id: 'helper', name: 'Helper' },
+	];
+	let refuseSave = true;
+	const runSitesAction = vi.fn( async ( _provider, action ) => {
+		if ( action === 'readBot' )
+			return {
+				job: '',
+				ownSkills: [],
+				shared: [
+					{ name: 'reports', description: 'Writes reports.', picked: false, available: true },
+				],
+			};
+		if ( action === 'updateBot' ) {
+			if ( refuseSave ) {
+				refuseSave = false;
+				throw new RemoteSiteError( 'The site didn’t complete the request.' );
+			}
+			agents[ 0 ].name = 'Bookkeeper';
+		}
+		return { success: true };
+	} );
+	const connector = createFakeConnector(
+		{ user: TEST_USER, preferences: { multiplayer: true } },
+		{
+			listAccountSites: async ( provider ) =>
+				provider === 'wpcom' ? ( [ { ...LIVE_SITE, agents: [ ...agents ] } ] as SyncSite[] ) : [],
+			listConversationAgents: async () => agents.map( ( agent ) => ( { ...agent } ) ),
+			runSitesAction,
+		}
+	);
+	renderWithProviders( <BotsPanel />, { connector } );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
+	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Edit' } ) );
+	await waitFor( () => expect( screen.getByRole( 'textbox', { name: 'Name' } ) ).toHaveFocus() );
+	type( 'Name', 'Helper' );
+	click( 'Save' );
+	expect( screen.getByText( 'Another bot has this name' ) ).toBeVisible();
+	expect( runSitesAction ).toHaveBeenCalledTimes( 1 );
+	type( 'Name', 'Bookkeeper' );
+	type( 'What should it do?', 'Track payments.' );
+	click( 'Skills None' );
+	const siteSkills = within( screen.getByRole( 'group', { name: 'The site’s skills' } ) );
+	fireEvent.click( siteSkills.getByRole( 'checkbox', { name: 'reports' } ) );
+	click( 'Add skill' );
+	type( 'Skill name', 'Check invoices' );
+	type( 'Description', 'Checks invoices.' );
+	type( 'Instructions', 'Read the ledger.' );
+	click( 'Add skill' );
+	click( 'Done' );
+	click( 'Save' );
+	expect( await screen.findByText( 'Couldn’t save bot' ) ).toBeVisible();
+	expect( screen.getByText( 'The site didn’t complete the request.' ) ).toBeVisible();
+	click( 'Save' );
+	await waitFor( () =>
+		expect( screen.getByRole( 'button', { name: 'Actions for Bookkeeper' } ) ).toHaveFocus()
+	);
+	expect( runSitesAction.mock.calls[ 2 ] ).toEqual( runSitesAction.mock.calls[ 1 ] );
+	expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
+	expect( runSitesAction ).toHaveBeenLastCalledWith( 'wpcom', 'updateBot', {
+		site: '123',
+		agent: 'ledger',
+		changes: JSON.stringify( {
+			name: 'Bookkeeper',
+			job: 'Track payments.',
+			sharedSkills: [ 'reports' ],
+			ownSkills: {
+				save: [
+					{
+						name: 'check-invoices',
+						description: 'Checks invoices.',
+						instructions: 'Read the ledger.',
+					},
+				],
+				remove: [],
+			},
+		} ),
+	} );
+} );
+
 function liveBotAccessFixture( refuseRemoval = false ) {
 	const avatar = 'https://franklin.example.com/dana.png';
 	let people = [

@@ -1269,5 +1269,21 @@ export interface SiteAutomation {
 
 export type SiteAutomationAction = 'automations' | 'changeAutomation' | 'editAutomation';
 
-export type SiteBotAction = 'createBot';
+export type SiteBotAction = 'createBot' | 'readBot' | 'updateBot';
+
+type SiteBotSkill = { name: string; description: string; instructions: string };
+
+export interface SiteBotDetails {
+	job: string;
+	// Older sites can only read and change the bot’s name and job.
+	ownSkills?: SiteBotSkill[];
+	shared?: { name: string; description: string; picked: boolean; available: boolean }[];
+}
+
+export interface SiteBotChanges {
+	name?: string;
+	job?: string;
+	sharedSkills?: string[];
+	ownSkills?: { save: SiteBotSkill[]; remove: string[] };
+}
 export type SiteBotToolsAction = 'botTools' | 'setBotTools';

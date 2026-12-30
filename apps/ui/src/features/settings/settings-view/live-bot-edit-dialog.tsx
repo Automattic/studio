@@ -1,0 +1,166 @@
+import {
+	Button,
+	Dialog,
+	DialogClose,
+	DialogContent,
+	DialogHeader,
+	DialogFooter,
+	DialogTitle,
+	Spinner,
+} from '@studio/ds';
+import { __ } from '@wordpress/i18n';
+import { useState } from 'react';
+import { errorMessage } from '@/data/app-messages';
+import { useConversationAgents, useEditSiteBot } from '@/data/queries/use-site-conversations';
+import { SaveError, useBotFormFields, useFailureNotice } from './bot-form-fields';
+import { useBotSkillsField } from './bot-skills-field';
+import styles from './style.module.css';
+import type { RefObject } from 'react';
+import type { SiteDetails } from '@/data/core';
+import type { SiteBotChanges, SiteBotDetails } from '@studio/providers';
+
+type EditDialogProps = {
+	site: SiteDetails;
+	bot: { id: string; name: string };
+	onClose: () => void;
+	returnFocus: RefObject< HTMLButtonElement | null >;
+};
+
+function EditBotForm( {
+	site,
+	bot,
+	details,
+	save,
+	failure,
+	onClose,
+	returnFocus,
+}: EditDialogProps & {
+	details: SiteBotDetails;
+	save: ReturnType< typeof useEditSiteBot >[ 'save' ];
+	failure: string;
+} ) {
+	const bots = useConversationAgents( site );
+	const [ originalName ] = useState( bot.name.trim() );
+	const fields = useBotFormFields( {
+		bot: { ...bot, job: details.job },
+		bots: bots ?? [],
+		disabled: save.isPending,
+	} );
+	const picked =
+		details.shared?.filter( ( skill ) => skill.picked ).map( ( { name } ) => name ) ?? [];
+	const { picker, leaveSkills, field, sharedSkills, ownSkillChanges } = useBotSkillsField( {
+		own: details.ownSkills,
+		shared: picked,
+		sharedSiteSkills: details.shared,
+		sites: [],
+		disabled: save.isPending,
+	} );
+	return (
+		<Dialog
+			open
+			onOpenChange={ ( open, event ) => {
+				if ( open ) return;
+				if ( leaveSkills && event.reason === 'escape-key' ) {
+					event.cancel();
+					leaveSkills();
+				} else onClose();
+			} }
+		>
+			<DialogContent layout="compact" initialFocus={ fields.nameInput } finalFocus={ returnFocus }>
+				{ picker || (
+					<>
+						<DialogHeader>
+							<DialogTitle>{ __( 'Edit bot' ) }</DialogTitle>
+						</DialogHeader>
+						<form
+							className={ styles.providerDialogForm }
+							onSubmit={ ( event ) => {
+								event.preventDefault();
+								if ( save.isPending || ! fields.validate() ) return;
+								const changes: SiteBotChanges = {};
+								if ( fields.name !== originalName ) changes.name = fields.name;
+								if ( fields.job !== details.job.trim() ) changes.job = fields.job;
+								if (
+									sharedSkills &&
+									( sharedSkills.length !== picked.length ||
+										picked.some( ( name ) => ! sharedSkills.includes( name ) ) )
+								) {
+									changes.sharedSkills = sharedSkills;
+								}
+								const { remove } = ownSkillChanges;
+								const saveSkills = ownSkillChanges.save.filter(
+									( skill ) =>
+										! details.ownSkills?.some(
+											( original ) =>
+												original.name === skill.name &&
+												original.description === skill.description &&
+												original.instructions === skill.instructions
+										)
+								);
+								if ( saveSkills.length || remove.length )
+									changes.ownSkills = { save: saveSkills, remove };
+								if ( Object.keys( changes ).length ) save.mutate( changes, { onSuccess: onClose } );
+								else onClose();
+							} }
+						>
+							{ fields.nameField }
+							{ fields.jobField }
+							{ details.shared && field }
+							<SaveError
+								title={ failure }
+								error={ save.error }
+								description={ save.error ? errorMessage( save.error ) : undefined }
+							/>
+							<DialogFooter>
+								<DialogClose render={ <Button /> } disabled={ save.isPending }>
+									{ __( 'Cancel' ) }
+								</DialogClose>
+								<Button
+									variant="accent"
+									type="submit"
+									loadingMode="replace"
+									loading={ save.isPending }
+								>
+									{ __( 'Save' ) }
+								</Button>
+							</DialogFooter>
+						</form>
+					</>
+				) }
+			</DialogContent>
+		</Dialog>
+	);
+}
+
+export function LiveBotEditDialog( props: EditDialogProps ) {
+	const { site, bot, onClose, returnFocus } = props;
+	const failure = __( 'Couldn’t save bot' );
+	const { details, save } = useEditSiteBot(
+		site,
+		bot.id,
+		useFailureNotice( failure, errorMessage )
+	);
+	return details.data ? (
+		<EditBotForm { ...props } details={ details.data } save={ save } failure={ failure } />
+	) : (
+		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
+			<DialogContent layout="compact" finalFocus={ returnFocus }>
+				<DialogHeader>
+					<DialogTitle>{ __( 'Edit bot' ) }</DialogTitle>
+				</DialogHeader>
+				{ details.error ? (
+					<SaveError
+						title={ __( 'Couldn’t load bot' ) }
+						error={ details.error }
+						description={ errorMessage( details.error ) }
+					/>
+				) : (
+					<p role="status" className={ styles.botAccessLoading }>
+						<Spinner />
+						{ __( 'Loading bot…' ) }
+					</p>
+				) }
+			</DialogContent>
+		</Dialog>
+	);
+}

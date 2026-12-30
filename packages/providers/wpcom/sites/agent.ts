@@ -94,7 +94,7 @@ export async function getSiteConversation(
 }
 
 // WordPress refuses any other method for an ability annotated readonly, and refuses GET for the rest.
-// The channel and session reads aren't annotated in Agents API 0.82.
+// Channel and session reads, and Data Machine's memory and skill reads, are not annotated readonly.
 const GET_ABILITIES = [
 	'agents/get-organization',
 	'agents/list-members',

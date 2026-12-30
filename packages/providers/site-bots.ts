@@ -2,6 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import { RemoteSiteError, siteAbilityError } from './errors';
 import type { RunAbility } from './site-members';
+import type { SiteBotChanges, SiteBotDetails } from './types';
 
 const inputSchema = z.object( {
 	name: z.string().trim().min( 1 ),
@@ -10,6 +11,45 @@ const inputSchema = z.object( {
 const accessSchema = z.object( { users: z.array( z.unknown() ) } );
 const createdSchema = z.object( { agent_id: z.int().positive() } );
 const writtenSchema = z.object( { success: z.literal( true ) } );
+const nameSchema = z.string().trim().min( 1 );
+const skillSchema = z.object( {
+	name: nameSchema,
+	description: z.string(),
+	instructions: z.string(),
+} );
+const skillsSchema = z.object( {
+	own: z.array( z.object( { name: nameSchema } ) ),
+	shared: z.array(
+		skillSchema.omit( { instructions: true } ).extend( {
+			picked: z.boolean(),
+			available: z.boolean(),
+		} )
+	),
+} );
+const agentSchema = z.object( {
+	agent: createdSchema.extend( { agent_name: z.string() } ),
+} );
+const updatedSchema = z.union( [ writtenSchema, agentSchema ] );
+const changesSchema = z.strictObject( {
+	name: nameSchema.max( 60 ).optional(),
+	job: z.string().trim().max( 4000 ).optional(),
+	sharedSkills: z.array( nameSchema ).optional(),
+	ownSkills: z
+		.strictObject( {
+			save: z.array( skillSchema ),
+			remove: z.array( nameSchema ),
+		} )
+		.optional(),
+} );
+const introduction = ( name: string ) => `You are **${ name }**.`;
+
+// SSH reports an absent ability as outdated_agents_api instead of a REST code.
+const missingAbility = ( output: unknown ) => {
+	const code = siteAbilityError( output );
+	return (
+		code === 'rest_ability_not_found' || code === 'rest_no_route' || code === 'outdated_agents_api'
+	);
+};
 
 // A name without Latin letters has no slug of its own.
 const botSlug = ( name: string ) =>
@@ -21,7 +61,10 @@ const botSlug = ( name: string ) =>
 		.slice( 0, 40 )
 		.replace( /^-|-$/g, '' ) || 'bot';
 
-function failureMessage( code: string | undefined ): string {
+function failureMessage(
+	code: string | undefined,
+	operation: 'create' | 'read' | 'update'
+): string {
 	switch ( code ) {
 		case 'ability_invalid_permissions':
 		case 'agents_access_forbidden':
@@ -29,10 +72,14 @@ function failureMessage( code: string | undefined ): string {
 		case 'rest_ability_cannot_execute':
 		case 'rest_forbidden':
 			return __( 'Your WordPress account can’t do this on the site.' );
+		case 'agent_not_found':
+			return __( 'This bot is no longer on the site.' );
 		case 'outdated_agents_api':
 		case 'rest_ability_not_found':
 		case 'rest_no_route':
-			return __( 'The site needs Data Machine to add a bot.' );
+			return operation === 'create'
+				? __( 'The site needs Data Machine to add a bot.' )
+				: __( 'Update Data Machine on the site to edit this bot.' );
 		case 'wordpress_user':
 			return __( 'Enter an existing WordPress user in the site’s connection settings.' );
 		default:
@@ -40,16 +87,18 @@ function failureMessage( code: string | undefined ): string {
 	}
 }
 
-function failure( output?: unknown, cause?: unknown ) {
-	return new RemoteSiteError( failureMessage( siteAbilityError( output ) ), 'site_bot_create', {
-		cause,
-	} );
-}
-
-export async function createSiteBot( input: Record< string, string >, runAbility: RunAbility ) {
-	const values = inputSchema.safeParse( input );
-	if ( ! values.success ) throw failure();
-	const { name, job } = values.data;
+function siteBotAccess( operation: 'create' | 'read' | 'update', runAbility: RunAbility ) {
+	const failure = ( output?: unknown, cause?: unknown ) =>
+		new RemoteSiteError(
+			failureMessage( siteAbilityError( output ), operation ),
+			`site_bot_${ operation }`,
+			{ cause }
+		);
+	const checked = < T >( schema: z.ZodType< T >, output: unknown ) => {
+		const result = schema.safeParse( output );
+		if ( siteAbilityError( output ) || ! result.success ) throw failure( output );
+		return result.data;
+	};
 	const run: RunAbility = async ( ability, args ) => {
 		try {
 			return await runAbility( ability, args );
@@ -59,9 +108,41 @@ export async function createSiteBot( input: Record< string, string >, runAbility
 		}
 	};
 	// Bot operators can read individual grants; only site admins can read the wildcard grants.
-	const access = await run( 'agents/list-agent-users', { agent: '*' } );
-	if ( siteAbilityError( access ) || ! accessSchema.safeParse( access ).success )
-		throw failure( access );
+	const requireAdmin = async () =>
+		checked( accessSchema, await run( 'agents/list-agent-users', { agent: '*' } ) );
+	const getAgent = async ( agent: string ) =>
+		checked( agentSchema, await run( 'datamachine/get-agent', { agent } ) ).agent;
+	const writeMemory = async ( agent_id: number, section: string, content: string ) =>
+		checked(
+			writtenSchema,
+			await run( 'datamachine/update-agent-memory', {
+				agent_id,
+				file: 'SOUL.md',
+				mode: 'set',
+				section,
+				content,
+			} )
+		);
+	const readMemory = async ( agent_id: number, section: string ) => {
+		const output = await run( 'datamachine/get-agent-memory', {
+			agent_id,
+			file: 'SOUL.md',
+			section,
+		} );
+		return siteAbilityError( output ) === 'agent_memory_read_failed'
+			? ''
+			: checked( z.object( { content: z.string() } ), output ).content.trim();
+	};
+	return { run, failure, checked, requireAdmin, getAgent, writeMemory, readMemory };
+}
+
+export async function createSiteBot( input: Record< string, string >, runAbility: RunAbility ) {
+	const { run, failure, checked, requireAdmin, writeMemory } = siteBotAccess(
+		'create',
+		runAbility
+	);
+	const { name, job } = checked( inputSchema, input );
+	await requireAdmin();
 
 	const base = botSlug( name );
 	for ( let attempt = 1; attempt <= 5; attempt++ ) {
@@ -71,24 +152,10 @@ export async function createSiteBot( input: Record< string, string >, runAbility
 		} );
 		const code = siteAbilityError( output );
 		if ( code === 'agent_slug_conflict' && attempt < 5 ) continue;
-		const created = createdSchema.safeParse( output );
-		if ( code || ! created.success ) throw failure( output );
-		const { agent_id } = created.data;
+		const { agent_id } = checked( createdSchema, output );
 		try {
-			for ( const [ section, content ] of [
-				[ 'Identity', `You are **${ name }**.` ],
-				[ 'Job', job ],
-			] ) {
-				const written = await run( 'datamachine/update-agent-memory', {
-					agent_id,
-					file: 'SOUL.md',
-					mode: 'set',
-					section,
-					content,
-				} );
-				if ( siteAbilityError( written ) || ! writtenSchema.safeParse( written ).success )
-					throw failure( written );
-			}
+			await writeMemory( agent_id, 'Identity', introduction( name ) );
+			await writeMemory( agent_id, 'Job', job );
 		} catch ( error ) {
 			await run( 'datamachine/delete-agent', { agent_id, delete_files: true } ).catch(
 				() => undefined
@@ -98,4 +165,71 @@ export async function createSiteBot( input: Record< string, string >, runAbility
 		return { success: true } as const;
 	}
 	throw failure();
+}
+
+export async function readSiteBot(
+	input: Record< string, string >,
+	runAbility: RunAbility
+): Promise< SiteBotDetails > {
+	const { run, checked, requireAdmin, getAgent, readMemory } = siteBotAccess( 'read', runAbility );
+	await requireAdmin();
+	const agent = checked( nameSchema, input.agent );
+	const { agent_id } = await getAgent( agent );
+	const job = await readMemory( agent_id, 'Job' );
+	const listed = await run( 'datamachine/list-agent-skills', { agent } );
+	if ( missingAbility( listed ) ) return { job };
+	const { own, shared } = checked( skillsSchema, listed );
+	const skills = await Promise.all(
+		own.map( ( { name } ) => run( 'datamachine/get-agent-skill', { agent, name } ) )
+	);
+	if ( skills.some( missingAbility ) ) return { job };
+	return { job, ownSkills: skills.map( ( skill ) => checked( skillSchema, skill ) ), shared };
+}
+
+export async function updateSiteBot( input: Record< string, string >, runAbility: RunAbility ) {
+	const { run, failure, checked, requireAdmin, getAgent, readMemory, writeMemory } = siteBotAccess(
+		'update',
+		runAbility
+	);
+	await requireAdmin();
+	const agent = checked( nameSchema, input.agent );
+	let json: unknown;
+	try {
+		json = JSON.parse( input.changes );
+	} catch ( cause ) {
+		throw failure( undefined, cause );
+	}
+	const { name, job, sharedSkills, ownSkills }: SiteBotChanges = checked( changesSchema, json );
+	if ( name !== undefined || job !== undefined ) {
+		const { agent_id, agent_name } = await getAgent( agent );
+		if ( job !== undefined ) await writeMemory( agent_id, 'Job', job );
+		if ( name !== undefined && name !== agent_name ) {
+			if ( ( await readMemory( agent_id, 'Identity' ) ) === introduction( agent_name ) ) {
+				await writeMemory( agent_id, 'Identity', introduction( name ) );
+			}
+			checked(
+				updatedSchema,
+				await run( 'datamachine/update-agent', { agent_id, agent_name: name } )
+			);
+		}
+	}
+	if ( sharedSkills !== undefined ) {
+		checked(
+			updatedSchema,
+			await run( 'datamachine/update-agent', {
+				agent,
+				skill_policy: { mode: 'explicit', allowed: sharedSkills },
+			} )
+		);
+	}
+	for ( const skill of ownSkills?.save ?? [] ) {
+		checked( writtenSchema, await run( 'datamachine/save-agent-skill', { agent, ...skill } ) );
+	}
+	for ( const nameToRemove of ownSkills?.remove ?? [] ) {
+		checked(
+			writtenSchema,
+			await run( 'datamachine/delete-agent-skill', { agent, name: nameToRemove } )
+		);
+	}
+	return { success: true } as const;
 }

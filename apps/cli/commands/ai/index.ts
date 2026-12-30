@@ -9,6 +9,7 @@ import {
 import { getMentions, mentionPattern } from '@studio/agent/protocol/bot-mention';
 import {
 	closeSharedBrowser,
+	connectAgentTerminals,
 	createAgent,
 	createTurnStatsTracker,
 	resolveResumeSessionContext,
@@ -430,6 +431,7 @@ export async function runCommand( options: {
 						},
 						reloadPreview: () =>
 							emitEvent( { type: 'preview.reload', timestamp: new Date().toISOString() } ),
+						terminals: connectAgentTerminals(),
 						...( isExperimentalFeatureEnabled( 'agentUiControl' ) && {
 							control: requestUiControl,
 							settings: uiSettings,

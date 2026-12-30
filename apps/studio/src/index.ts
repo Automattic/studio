@@ -83,6 +83,7 @@ import { stopCliCommands } from 'src/modules/cli/lib/execute-command';
 import { autoInstallLinuxCliIfNeeded } from 'src/modules/cli/lib/linux-installation-manager';
 import { autoInstallMacOSCliIfNeeded } from 'src/modules/cli/lib/macos-installation-manager';
 import { autoInstallWindowsCliIfNeeded } from 'src/modules/cli/lib/windows-installation-manager';
+import { closeAllTerminals } from 'src/modules/terminal/terminals';
 import { getBundledNodeBinaryPath, getCliPath, getWpCliPharPath } from 'src/storage/paths';
 import { setupMenu } from 'src/menu';
 import { getAutoUpdaterState, setupUpdates } from 'src/updates';
@@ -637,7 +638,8 @@ async function appBoot() {
 				"font-src 'self' https://fonts.gstatic.com",
 				process.env.NODE_ENV === 'development'
 					? "script-src 'self' 'unsafe-eval' 'unsafe-inline' data: http://localhost:*"
-					: "script-src 'self'",
+					: // wasm-unsafe-eval: the terminal's engine is WebAssembly. It doesn't allow eval().
+					  "script-src 'self' 'wasm-unsafe-eval'",
 				// Site preview uses `<webview>` to host local WordPress sites
 				// served from arbitrary localhost ports and (optionally) HTTPS
 				// custom domains.
@@ -934,6 +936,7 @@ async function appBoot() {
 		stopCliEventsSubscriber();
 		stopCliCommands();
 		closeKeptSshConnections();
+		closeAllTerminals();
 
 		void ( async () => {
 			try {

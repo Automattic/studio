@@ -112,6 +112,8 @@ Rules every action keeps:
 - When the app can't do it, it throws with the reason, so the agent never reports something that didn't happen.
 - A setting that guards the agent or records the user's consent is in `UI_GUARDED_SETTINGS`, and the user approves each change.
 
+Where the app has terminals for the chat's site (`host.ui.terminals`), `ui_tabs` also opens a terminal tab, and `ui_state` gives each terminal tab's `terminalId`, which the terminal tools take. Closing the tab ends its terminal.
+
 To add one: add the action to `UiControlAction`, handle it in `use-agent-ui-control.ts`, offer it from the tool of its subject in `core/tools/ui-control.ts`, and name it in `apps/ui/src/features/commands/agent-coverage.test.ts`.
 
 ### Models

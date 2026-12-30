@@ -53,6 +53,7 @@ import type { AiSettings } from '@studio/common/lib/ai-settings';
 import type { StoredAuthToken } from '@studio/common/lib/auth-token-schema';
 import type { AuthAnalytics, OnboardingAnalytics } from '@studio/common/lib/auth-tracks';
 import type { SiteEvent, SiteListItem, SnapshotEvent } from '@studio/common/lib/cli-events';
+import type { TerminalEvent } from '@studio/common/lib/terminal/types';
 import type { ImageDownload } from '@studio/common/lib/download-image';
 import type { TracksAuthSource } from '@studio/common/lib/record-tracks-event';
 import type { SyncEvent } from '@studio/common/lib/sync/activity';
@@ -779,6 +780,21 @@ export function createIpcConnector(): Connector {
 			return ipcListener.subscribe( 'ai-agent-event', ( _event: unknown, payload: AgentRunEvent ) =>
 				listener( payload )
 			);
+		},
+
+		terminals: {
+			open: ( siteId, size ) => ipcApi.openTerminal( siteId, size ),
+			snapshot: ( id ) => ipcApi.getTerminalSnapshot( id ),
+			write: ( id, data ) => ipcApi.writeTerminal( id, data ),
+			resize: ( id, cols, rows ) => ipcApi.resizeTerminal( id, cols, rows ),
+			close: ( id ) => ipcApi.closeTerminal( id ),
+			look: () => ipcApi.getTerminalLook(),
+			onEvent( listener ) {
+				return ipcListener.subscribe(
+					'terminal-event',
+					( _event: unknown, payload: TerminalEvent ) => listener( payload )
+				);
+			},
 		},
 
 		// User preferences — the underlying main-process handlers are split

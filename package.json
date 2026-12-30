@@ -72,6 +72,7 @@
 	},
 	"overrides": {
 		"@earendil-works/pi-coding-agent": {
+			"minimatch": "^11.0.25",
 			"semver": "^7.8.6"
 		},
 		"@wp-playground/storage": {

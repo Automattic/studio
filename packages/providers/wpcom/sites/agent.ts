@@ -111,32 +111,18 @@ export function runConversationAction(
 	action: SiteConversationAction,
 	values: Record< string, string >
 ) {
-	return runSiteConversationAction(
-		action,
-		values,
-		async ( name, input ) => {
-			const path = `/wp-abilities/v1/abilities/${ name }/run/`;
-			// PHP omits empty objects from query strings. WordPress accepts '' as an empty object.
-			const query =
-				name === 'agents/get-organization'
-					? {}
-					: {
-							input: name === 'intelligence/wiki-tree' ? '' : input,
-					  };
-			const body = GET_ABILITIES.includes( name )
-				? await getJetpackBridge( blogId, token, path, query )
-				: jetpackBridgeInnerBody( await postJetpackBridge( blogId, token, path, { input } ) );
-			const result = z.object( { data: z.unknown(), error: z.undefined().optional() } );
-			const error = z.object( { code: z.string() } ).safeParse( body );
-			return error.success
-				? { error: error.data.code }
-				: result.safeParse( body ).data?.data ?? body;
-		},
-		async ( id ) => {
-			const post = await getJetpackBridge( blogId, token, `/wp/v2/wiki/${ id }`, {
-				_fields: 'modified_gmt',
-			} );
-			return z.object( { modified_gmt: z.string() } ).safeParse( post ).data?.modified_gmt ?? null;
-		}
-	);
+	return runSiteConversationAction( action, values, async ( name, input ) => {
+		const path = `/wp-abilities/v1/abilities/${ name }/run/`;
+		// PHP drops an empty object from a query string, and WordPress reads '' as one.
+		const query =
+			name === 'agents/get-organization'
+				? {}
+				: { input: name === 'intelligence/wiki-tree' ? '' : input };
+		const body = GET_ABILITIES.includes( name )
+			? await getJetpackBridge( blogId, token, path, query )
+			: jetpackBridgeInnerBody( await postJetpackBridge( blogId, token, path, { input } ) );
+		const result = z.object( { data: z.unknown(), error: z.undefined().optional() } );
+		const error = z.object( { code: z.string() } ).safeParse( body );
+		return error.success ? { error: error.data.code } : result.safeParse( body ).data?.data ?? body;
+	} );
 }

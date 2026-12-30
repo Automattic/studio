@@ -6,7 +6,6 @@ import { uploadSiteConversationFile } from './site-file-upload';
 import {
 	isSiteKnowledgeAction,
 	runSiteKnowledgeAction,
-	type ReadKnowledgeModified,
 	type SiteKnowledgeAction,
 } from './site-knowledge';
 import { isSiteMemberAction, runSiteMemberAction, type RunAbility } from './site-members';
@@ -48,11 +47,9 @@ export function isSiteConversationAction( name: string ): name is SiteConversati
 export function runSiteConversationAction(
 	action: SiteConversationAction,
 	input: Record< string, string >,
-	runAbility: RunAbility,
-	readModified?: ReadKnowledgeModified
+	runAbility: RunAbility
 ) {
-	if ( isSiteKnowledgeAction( action ) )
-		return runSiteKnowledgeAction( action, input, runAbility, readModified );
+	if ( isSiteKnowledgeAction( action ) ) return runSiteKnowledgeAction( action, input, runAbility );
 	if ( action === 'getOrganization' ) return getSiteOrganization( runAbility );
 	if ( action === 'updateOrganization' ) return updateSiteOrganization( input, runAbility );
 	if ( action === 'uploadConversationFile' ) return uploadSiteConversationFile( input, runAbility );

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { getConversation, listConversations } from '../a2a';
 import { describeSiteAgents, SITE_AGENTS_PHP, siteAgentsSchema } from '../site-agent';
 import { RemoteSiteError } from '../errors';
-import { runKnowledgePageAbility, runSiteAbility } from '../site-abilities';
+import { runSiteAbility } from '../site-abilities';
 import { isSiteInviteAction, runSiteInviteAction } from '../site-invites';
 import { runAgentRestAbility } from '../site-file-upload';
 import { isSiteConversationAction, runSiteConversationAction } from '../site-conversation-actions';
@@ -155,9 +155,7 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 			if ( isSiteInviteAction( name ) ) return runSiteInviteAction( name, input, run );
 			if ( isSiteConversationAction( name ) )
 				return runSiteConversationAction( name, input, ( ability, abilityInput ) =>
-					ability === 'intelligence/wiki-read'
-						? runKnowledgePageAbility( abilityInput, run )
-						: runSiteAbility( ability, abilityInput, run )
+					runSiteAbility( ability, abilityInput, run )
 				);
 		}
 		throw new Error( `SSH has no ${ name } action.` );

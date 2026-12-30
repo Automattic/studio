@@ -26,8 +26,8 @@ const page = z.object( {
 		title: z.string(),
 		content: z.string(),
 		parent_id: z.number().int().nonnegative(),
-		modified: z.string(),
-		modified_gmt: z.string().nullish(),
+		// Sites with an older Intelligence don't send it.
+		modified_gmt: z.string().default( '' ),
 		last_editor: z
 			.object( {
 				bot: z.object( { label: z.string().optional() } ).nullish(),
@@ -72,13 +72,10 @@ function unavailable( output: unknown ): SiteKnowledgeUnavailable | undefined {
 		return { unavailable: 'refused' };
 }
 
-export type ReadKnowledgeModified = ( id: number ) => Promise< string | null >;
-
 export async function runSiteKnowledgeAction(
 	action: SiteKnowledgeAction,
 	input: Record< string, string >,
-	runAbility: RunAbility,
-	readModified?: ReadKnowledgeModified
+	runAbility: RunAbility
 ): Promise< SiteKnowledgePageSummary[] | SiteKnowledgePage | SiteKnowledgeUnavailable > {
 	if ( action === 'knowledgePages' ) {
 		const output = await runAbility( 'intelligence/wiki-tree', {} );
@@ -96,15 +93,13 @@ export async function runSiteKnowledgeAction(
 		if ( failure ) return failure;
 		const article = page.safeParse( output ).data?.article;
 		if ( article && String( article.id ) === slug ) {
-			// The ability's `modified` is site-local with no zone. Use the original UTC time.
-			const gmt = article.modified_gmt ?? ( await readModified?.( article.id ) );
-			const time = gmt && z.iso.datetime().safeParse( `${ gmt.replace( ' ', 'T' ) }Z` );
+			const time = z.iso.datetime().safeParse( `${ article.modified_gmt.replace( ' ', 'T' ) }Z` );
 			return {
 				id: article.id,
 				title: article.title,
 				parent: article.parent_id,
 				content: article.content,
-				modified: time && time.success ? time.data : '',
+				modified: time.data ?? '',
 				changedBy: article.last_editor?.bot?.label || article.last_editor?.person?.name || null,
 			};
 		}

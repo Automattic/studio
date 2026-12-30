@@ -7,7 +7,7 @@ const article = {
 	title: 'Rates',
 	parent_id: 4,
 	content: '**Annual plans**',
-	modified: '2026-07-20 12:00:00',
+	modified_gmt: '2026-07-20 16:00:00',
 	last_editor: { person: { id: 1, name: 'Ada' }, bot: { slug: 'helper', label: 'Copy editor' } },
 };
 
@@ -29,8 +29,7 @@ it( 'reads the site tree and page through GET, with the UTC modification time', 
 				},
 			} )
 		)
-		.mockResolvedValueOnce( Response.json( { body: { success: true, article } } ) )
-		.mockResolvedValueOnce( Response.json( { body: { modified_gmt: '2026-07-20T16:00:00' } } ) );
+		.mockResolvedValueOnce( Response.json( { body: { success: true, article } } ) );
 	try {
 		const auth = { token: 'test' };
 		await expect( wpcomSites.action!( auth, 'knowledgePages', { site: '1' } ) ).resolves.toEqual( [
@@ -59,7 +58,6 @@ it( 'reads the site tree and page through GET, with the UTC modification time', 
 		).toEqual( [
 			[ 'GET', '/wp-abilities/v1/abilities/intelligence/wiki-tree/run/', { input: '' } ],
 			[ 'GET', '/wp-abilities/v1/abilities/intelligence/wiki-read/run/', { input: { slug: '9' } } ],
-			[ 'GET', '/wp/v2/wiki/9', { _fields: 'modified_gmt' } ],
 		] );
 	} finally {
 		fetch.mockRestore();
@@ -74,13 +72,9 @@ it( 'maps the person when there is no bot and rejects an unexpected page', async
 				...article,
 				id,
 				last_editor: { person: { id: 1, name: 'Ada' } },
-				modified_gmt: '2026-07-20 16:00:00',
 			},
 		} ) );
-	await expect( read( 9 ) ).resolves.toMatchObject( {
-		changedBy: 'Ada',
-		modified: '2026-07-20T16:00:00Z',
-	} );
+	await expect( read( 9 ) ).resolves.toMatchObject( { changedBy: 'Ada' } );
 	await expect( read( 8 ) ).rejects.toThrow( 'Couldn’t open the page.' );
 } );
 

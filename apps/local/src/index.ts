@@ -20,8 +20,10 @@ import { pipeline } from 'node:stream/promises';
 import { recordAnnotationSubmitted } from '@studio/agent/node/annotation-tracks';
 import {
 	getGlobalInstructionsEnabled,
+	readAboutYou,
 	readGlobalInstructionsFile,
 	setGlobalInstructionsEnabled,
+	writeAboutYou,
 	writeGlobalInstructions,
 } from '@studio/agent/node/global-instructions';
 import { resolveLocalMediaFile } from '@studio/agent/node/local-media';
@@ -98,7 +100,9 @@ import {
 	chatMembersInputSchema,
 	saveOrganizationBot,
 	stopOrganizationWhenOff,
+	runOrganizationKnowledgeRequest,
 } from '@studio/common/sites/organization-bots';
+import { knowledgeRequestSchema } from '@studio/common/sites/knowledge';
 import {
 	getOrganizationChannels,
 	changeOrganizationChannel,
@@ -778,7 +782,26 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	// --- Agent instructions — the shared ~/.studio/knowledge/instructions.md --
+	api.get(
+		'/about-you',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( { content: await readAboutYou() } );
+		} )
+	);
+
+	api.put(
+		'/about-you',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			if ( typeof req.body?.content !== 'string' ) {
+				res.status( 400 ).json( { error: 'content required' } );
+				return;
+			}
+			await writeAboutYou( req.body.content );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	// --- Agent instructions — shared by the apps on this computer --
 	api.get(
 		'/agent-instructions',
 		asyncHandler( async ( _req: Request, res: Response ) => {
@@ -2214,9 +2237,17 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			if ( ! provider ) return;
 			const message = z
 				.object( {
-					text: z.string().min( 1 ),
+					text: z.string(),
+					answer: z
+						.object( { messageId: z.string().min( 1 ), taskId: z.string().min( 1 ).optional() } )
+						.optional(),
 					mentions: z.array( z.object( { type: z.enum( [ 'user', 'agent' ] ), id: z.string() } ) ),
+					files: z
+						.array( z.object( { url: z.string(), filename: z.string(), mediaType: z.string() } ) )
+						.max( 8 )
+						.optional(),
 				} )
+				.refine( ( { text, files } ) => !! ( text.trim() || files?.length ) )
 				.safeParse( req.body );
 			if ( ! message.success ) {
 				res.status( 400 ).json( { error: 'Invalid message' } );
@@ -2964,6 +2995,15 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		'/organization/bots/:id',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			res.json( await deleteOrganizationBot( execute, req.params.id ) );
+		} )
+	);
+
+	api.post(
+		'/organization/knowledge',
+		asyncHandler( async ( req, res ) => {
+			res.json(
+				await runOrganizationKnowledgeRequest( execute, knowledgeRequestSchema.parse( req.body ) )
+			);
 		} )
 	);
 

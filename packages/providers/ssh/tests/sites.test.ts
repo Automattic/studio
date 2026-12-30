@@ -192,6 +192,88 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 		}
 	}
 
+	it( 'uploads a file over the authenticated SSH forward before sending a URL-only turn', async () => {
+		const calls: { path?: string; auth?: string; body: unknown }[] = [];
+		const data = Buffer.alloc( 256 * 1024, 65 ).toString( 'base64' );
+		const url = 'https://example.test/wp-content/uploads/menu.csv';
+		await withAgent(
+			'editor',
+			async ( { remote, id } ) => {
+				const file = ( await sshSites.action!(
+					undefined,
+					'uploadConversationFile',
+					{
+						agentId: 'editor',
+						filename: 'Menu.csv',
+						data,
+					},
+					remote
+				) ) as import('../../types').SiteConversationFile;
+				expect( file ).toEqual( { url, filename: 'menu.csv', mediaType: 'text/csv' } );
+				const ai = sshSites.agent!( undefined, id, {
+					agentId: 'editor',
+					sessionId: 'chat',
+					files: [ file ],
+				} );
+				const result = await ai.stream!(
+					ai.model,
+					normalizeContext( { messages: [ { role: 'user', content: '', timestamp: 0 } ] } )
+				).result();
+				expect( result.stopReason ).toBe( 'stop' );
+				expect( calls ).toEqual( [
+					{
+						path: '/wp-json/wp-abilities/v1/abilities/agents/upload-file/run',
+						auth: expect.stringMatching( /^Basic / ),
+						body: { input: { filename: 'Menu.csv', data } },
+					},
+					{
+						path: '/wp-json/agents-api/v1/agent/editor',
+						auth: calls[ 0 ].auth,
+						body: expect.objectContaining( {
+							method: 'SendStreamingMessage',
+							params: { message: expect.objectContaining( { parts: [ file ] } ) },
+						} ),
+					},
+				] );
+				const args = readFileSync( path.join( server.dir, 'args.log' ), 'utf8' );
+				expect( args.match( / -W /g ) ).toHaveLength( 4 );
+				expect( args ).not.toContain( data.slice( 0, 100 ) );
+			},
+			async ( req, res ) => {
+				let body = '';
+				for await ( const chunk of req ) body += chunk;
+				calls.push( { path: req.url, auth: req.headers.authorization, body: JSON.parse( body ) } );
+				if ( req.url?.endsWith( '/upload-file/run' ) ) {
+					res.setHeader( 'Content-Type', 'application/json' );
+					res.end(
+						JSON.stringify( {
+							url,
+							filename: 'menu.csv',
+							media_type: 'text/csv',
+							attachment_id: 7,
+							size: 256 * 1024,
+						} )
+					);
+				} else {
+					res.setHeader( 'Content-Type', 'text/event-stream' );
+					res.end(
+						'data: ' +
+							JSON.stringify( {
+								result: {
+									message: {
+										messageId: 'reply',
+										role: 'ROLE_AGENT',
+										parts: [ { text: 'Received' } ],
+									},
+								},
+							} ) +
+							'\n\n'
+					);
+				}
+			}
+		);
+	} );
+
 	const hello = { content: [ { type: 'text', text: 'Hello' } ] };
 	const basic = ( login: string, password: string ) =>
 		`Basic ${ Buffer.from( `${ login }:${ password }` ).toString( 'base64' ) }`;

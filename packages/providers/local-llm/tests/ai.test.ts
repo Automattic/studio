@@ -299,14 +299,15 @@ describe( 'local-llm ai', () => {
 				expect( rewritten ).toBe(
 					'The local server at http://localhost:11434 isn’t answering. Start it, then send your message again.'
 				);
-				expect( retryable( rewritten! ) ).toBe( false );
+				expect( retryable( rewritten as string ) ).toBe( false );
 			}
 		} );
 
 		it( 'says the server refused the key', async () => {
-			expect( ( await rewriteError() )( '401: {"error":"Unauthorized"}' ) ).toBe(
-				'The local server refused the API key. Check the key, and connect again.'
-			);
+			expect( ( await rewriteError() )( '401: {"error":"Unauthorized"}' ) ).toEqual( {
+				refusedBy: 'local-llm',
+				message: 'The local server refused the API key. Check the key, and connect again.',
+			} );
 		} );
 
 		it( 'passes on why the server refused a request, in words', async () => {

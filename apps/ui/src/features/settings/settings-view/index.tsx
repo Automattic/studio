@@ -19,10 +19,6 @@ import { __ } from '@wordpress/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { persister } from '@/data/core/query-client';
-import {
-	useAgentInstructionsEnabled,
-	useSetAgentInstructionsEnabled,
-} from '@/data/queries/use-agent-instructions';
 import { useInstalledApps } from '@/data/queries/use-installed-apps';
 import { useResetAppearance, useResetInterface } from '@/data/queries/use-reset-interface';
 import { useSites } from '@/data/queries/use-sites';
@@ -42,13 +38,11 @@ import { AccountDataSection } from './account-data-section';
 import { AccountSection } from './account-section';
 import { ColorTintSettings } from './color-tint-settings';
 import { ExperimentalSection } from './experimental-section';
-import { InstructionsEditor } from './instructions-editor';
 import { UNSET, toPreferencesFormData, toPreferencesPatch } from './preferences';
 import {
 	SettingsGroup,
 	SettingsLoadState,
 	SettingsRow,
-	SettingsSectionLink,
 	SettingsSelect,
 	SettingsToggle,
 } from './rows';
@@ -600,40 +594,10 @@ export function AppearanceSettings() {
 	);
 }
 
-export function InstructionsSettings( { onManageSite }: { onManageSite?: () => void } ) {
-	const { data: enabled } = useAgentInstructionsEnabled();
-	const setEnabled = useSetAgentInstructionsEnabled();
-	return (
-		<div className={ styles.preferencesPanel }>
-			<SettingsGroup title={ __( 'Across all sites' ) }>
-				<SettingsRow
-					title={ __( 'Use custom instructions' ) }
-					description={ __( 'Apply your guidance to new chats across all sites.' ) }
-					additionalContent={
-						onManageSite ? (
-							<SettingsSectionLink onClick={ onManageSite }>
-								{ __( 'Manage instructions for this site' ) }
-							</SettingsSectionLink>
-						) : null
-					}
-					error={ setEnabled.error?.message }
-				>
-					<SettingsToggle
-						label={ __( 'Use custom instructions' ) }
-						checked={ enabled ?? true }
-						disabled={ enabled === undefined }
-						onChange={ ( value ) => setEnabled.mutate( value ) }
-					/>
-				</SettingsRow>
-				<InstructionsEditor />
-			</SettingsGroup>
-		</div>
-	);
-}
-
+export { InstructionsSettings } from './instructions-settings';
 export { ProvidersPanel } from './providers-panel';
 export { KeyboardPanel } from './keyboard-panel';
-export { BotsPanel } from './bots-panel';
+export { BotsSettings } from './bots-settings';
 export { ExternalAppsPanel } from './mcp-panel';
 export { SharingPanel } from './sharing-panel';
 export { SkillsPanel } from './skills-panel';

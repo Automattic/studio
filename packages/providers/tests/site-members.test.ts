@@ -101,8 +101,7 @@ it( 'grants operator access without lowering the role someone has', async () => 
 		runSiteConversationAction(
 			'grantAgentAccess',
 			{ agent: 'helper', user_id, role: 'admin' },
-			runAbility,
-			async () => true
+			runAbility
 		);
 	expect( isSiteConversationAction( 'grantAgentAccess' ) ).toBe( true );
 	for ( const id of [ '5', '7', '9' ] ) {

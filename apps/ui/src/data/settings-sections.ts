@@ -6,6 +6,7 @@ import {
 } from '@studio/common/lib/experimental-features-list';
 import {
 	CircleHelpIcon,
+	ClockIcon,
 	InstructionsIcon,
 	SettingsIcon,
 	AppearanceIcon,
@@ -45,6 +46,7 @@ const STUDIO_SECTIONS = [
 	'hosting',
 	'usage',
 	'bots',
+	'automations',
 	'sharing',
 	'skills',
 	'instructions',
@@ -63,9 +65,24 @@ export type SettingsSectionId =
 	| ( typeof STUDIO_SECTIONS )[ number ]
 	| 'ai'
 	| ( typeof SITE_SECTIONS )[ number ];
+// What every bot shares shows inside Bots, where there are bots.
+const BOTS_SECTIONS: SettingsSectionId[] = [ 'bots', 'automations', 'skills', 'instructions' ];
+
+/** The section whose entry in the list leads to this one. */
+export const getListedSection = (
+	id: SettingsSectionId,
+	{ bots }: SectionCapabilities
+): SettingsSectionId => ( bots && BOTS_SECTIONS.includes( id ) ? 'bots' : id );
+
 export type SettingsScope = 'studio' | 'site';
 
 export const AVAILABLE_MODEL_PROVIDERS = 'available-model-providers';
+
+// The setting of a model provider's connection: the ones people sign in to with a plan have a row
+// of their own.
+export function getProviderSettingId( provider: ProviderId, method?: string ) {
+	return `${ method === 'chatgpt' || method === 'grok' ? method : provider }-provider`;
+}
 
 export function getAppSettingLabels() {
 	return {
@@ -498,6 +515,12 @@ function getStudioSections(
 			],
 		},
 		{
+			id: 'automations',
+			label: __( 'Automations' ),
+			icon: ClockIcon,
+			settings: [],
+		},
+		{
 			id: 'hosting',
 			label: __( 'Hosting' ),
 			aliases: [ __( 'Hosting providers' ), __( 'Hosts' ) ],
@@ -876,7 +899,7 @@ export function getSections(
 	const shown = ( id = '' ) =>
 		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) &&
 		( globalSkills || id !== 'skills' ) &&
-		( bots || id !== 'bots' ) &&
+		( bots || ( id !== 'bots' && id !== 'automations' ) ) &&
 		( checkpoints || ! CHECKPOINT_IDS.has( id ) ) &&
 		( followUpPreference || id !== 'follow-up-behavior' ) &&
 		( chatArchivePreference || id !== 'confirm-chat-archive' );

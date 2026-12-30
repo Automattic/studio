@@ -4,7 +4,8 @@ const FRESH_MS = 10_000;
 
 // Check what someone may do only when they reach for the menu. It starts when they point at the
 // button, and the menu opens right away and shows that it's checking until the answer arrives.
-export function useLazyActionsMenu< T >( load: () => Promise< T > ) {
+// With `known`, there is nothing to check.
+export function useLazyActionsMenu< T >( load: () => Promise< T >, known?: T ) {
 	const request = useRef( 0 );
 	const [ open, setOpen ] = useState( false );
 	const [ checking, setChecking ] = useState( false );
@@ -14,14 +15,15 @@ export function useLazyActionsMenu< T >( load: () => Promise< T > ) {
 	const byKeyboard = useRef( false );
 	// The keyboard starts on the first action, which wasn't there yet when the menu opened.
 	useLayoutEffect( () => {
-		if ( open && ! checking && byKeyboard.current )
+		if ( open && ! known && ! checking && byKeyboard.current )
 			document
 				.querySelector< HTMLElement >(
 					'[role="menu"] [role="menuitem"]:not([aria-disabled="true"])'
 				)
 				?.focus();
-	}, [ open, checking ] );
+	}, [ open, known, checking ] );
 	const check = () => {
+		if ( known ) return;
 		const current = ++request.current;
 		requested.current = Date.now();
 		setAccess( undefined );
@@ -35,8 +37,8 @@ export function useLazyActionsMenu< T >( load: () => Promise< T > ) {
 			} );
 	};
 	return {
-		access,
-		checking,
+		access: known ?? access,
+		checking: ! known && checking,
 		menu: {
 			open,
 			onOpenChange( next: boolean, { event }: { event: Event } ) {

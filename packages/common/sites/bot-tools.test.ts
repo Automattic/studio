@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { getLiveSiteToolPolicy } from './bot-tools';
+import { getLiveSiteToolPolicy, listToolsLeftBehind } from './bot-tools';
 
 const allow = ( tools: string[], categories: string[] = [] ) => ( {
 	mode: 'allow',
@@ -12,12 +12,16 @@ it.each( [
 	[
 		'Read-only',
 		allow( [], [ 'studio-own', 'studio-read' ] ),
-		{ has: [ 'agent_memory', 'read', 'local_search' ], lacks: [ 'bash', 'write', 'upsert_post' ] },
+		{
+			has: [ 'agent_memory', 'read', 'local_search' ],
+			lacks: [ 'bash', 'write', 'upsert_post' ],
+			categories: [ 'readonly' ],
+		},
 	],
 	[
 		'Chat only',
 		allow( [], [ 'studio-own' ] ),
-		{ has: [ 'agent_memory', 'wiki_read' ], lacks: [ 'read', 'bash' ] },
+		{ has: [ 'agent_memory', 'wiki_read', 'schedule_message' ], lacks: [ 'read', 'bash' ] },
 	],
 	[
 		'picked tools',
@@ -36,6 +40,21 @@ it.each( [
 		return;
 	}
 	expect( live?.mode ).toBe( 'allow' );
+	expect( live?.categories ).toEqual( 'categories' in expected ? expected.categories : [] );
 	expect( live?.tools ).toEqual( expect.arrayContaining( expected.has ) );
 	expect( live?.tools.filter( ( tool ) => expected.lacks.includes( tool ) ) ).toEqual( [] );
+} );
+
+it.each( [
+	[ 'Everything', undefined, [] ],
+	[ 'Chat only', allow( [], [ 'studio-own' ] ), [] ],
+	[
+		'Read-only',
+		allow( [], [ 'studio-own', 'studio-read' ] ),
+		[ 'listSites', 'checkSpeed', 'checkSeo', 'searchChats', 'findDomains' ],
+	],
+	[ 'half of a choice', allow( [ 'Read', 'site_push' ] ), [ 'readFiles', 'pushSites' ] ],
+	[ 'a policy written elsewhere', { mode: 'deny', tools: [ 'Bash' ] }, undefined ],
+] )( 'says what a bot can’t use on a live site: %s', ( _name, policy, expected ) => {
+	expect( listToolsLeftBehind( policy ) ).toEqual( expected );
 } );

@@ -19,11 +19,15 @@ import {
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { formatUsageCapNotice } from '@studio/common/lib/studio-assistant-quota';
 import { STUDIO_BOT } from '@studio/common/sites/bots';
-import { VisuallyHidden } from '@studio/ds';
+import { Button, VisuallyHidden } from '@studio/ds';
+import { normalizeProviderId } from '@studio/providers';
 import { replaceEqualDeep } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
 import { Fragment, memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getSubmittedInputIds } from '@/data/agent-runs/store';
+import { useAiSettings } from '@/data/queries/use-ai-settings';
+import { getProviderSettingId } from '@/data/settings-sections';
+import { useOpenSettings } from '@/data/use-open-settings';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { GalleryEditActivity, GalleryEditStatus } from './image-gallery/edit-status';
@@ -55,7 +59,7 @@ import { SavingCheckpoint } from './saving-checkpoint';
 import styles from './style.module.css';
 import type { PendingQuestion, QueuedPrompt, SendMessageOptions } from '@/data/agent-runs/store';
 import type { LoadedAiSession, SessionEntry } from '@/data/core';
-import type { SiteAgent } from '@studio/providers';
+import type { ProviderId, SiteAgent } from '@studio/providers';
 import type { TranscriptItem } from '@/features/chats/session-view/conversation/transcript-items';
 
 // Three 28px actions and their gap fit beside an 81.66% bubble at this width.
@@ -85,14 +89,41 @@ const ChatArtifact = memo( function ChatArtifact( {
 	return <div className={ styles.mediaArtifacts }>{ rows }</div>;
 } );
 
+// Opens the connection of the provider that refused the turn, which a bot's own model may set.
+function RefusedProviderAction( { provider }: { provider: ProviderId } ) {
+	const openSettings = useOpenSettings();
+	const { data: settings } = useAiSettings();
+	const account = settings?.accounts[ provider ];
+	const method = account?.connected ? account.method : undefined;
+	return (
+		<div className={ styles.markerAction }>
+			<Button
+				variant="outline"
+				onClick={ () =>
+					openSettings( 'providers', undefined, getProviderSettingId( provider, method ) )
+				}
+			>
+				{ __( 'Open Settings' ) }
+			</Button>
+		</div>
+	);
+}
+
 // In-flow marker for a turn that ended in an error. The proxy's quota
 // refusals get dedicated copy instead of the raw provider message: the
 // monthly usage cap shows the reset date once the quota query resolves.
-const TurnErrorMarker = memo( function TurnErrorMarker( { message }: { message: string } ) {
+const TurnErrorMarker = memo( function TurnErrorMarker( {
+	message,
+	refusedBy,
+}: {
+	message: string;
+	refusedBy?: string;
+} ) {
 	const isUsageCap = isUsageCapError( message );
 	const isAccessRequired = isAiAccessRequiredError( message );
 	const { data: quota } = useStudioAssistantQuota( { enabled: isUsageCap || isAccessRequired } );
 	const [ noticeText, setNoticeText ] = useState< string >();
+	const refusedProvider = refusedBy ? normalizeProviderId( refusedBy ) : undefined;
 
 	// Out of credits says nothing here: the purchase card has already taken
 	// the composer's place, and repeating it in the transcript is noise.
@@ -121,6 +152,7 @@ const TurnErrorMarker = memo( function TurnErrorMarker( { message }: { message: 
 				} }
 			>
 				{ text }
+				{ refusedProvider && <RefusedProviderAction provider={ refusedProvider } /> }
 			</div>
 			<MessageActions text={ typeof text === 'string' ? text : noticeText } />
 		</div>
@@ -505,6 +537,7 @@ export const Conversation = memo( function Conversation( {
 								onReply={ onReply }
 								text={ item.text }
 								messageText={ item.messageText }
+								agentId={ agent?.id }
 								agentName={ agent?.name || ( item.agent && ( item.agentName || item.agent ) ) }
 								agentIcon={ agent?.icon }
 								showAvatar={ byStudio || showAvatars }
@@ -607,7 +640,13 @@ export const Conversation = memo( function Conversation( {
 							/>
 						);
 					case 'error-marker':
-						return <TurnErrorMarker key={ item.key } message={ item.message } />;
+						return (
+							<TurnErrorMarker
+								key={ item.key }
+								message={ item.message }
+								refusedBy={ item.refusedBy }
+							/>
+						);
 					case 'checkpoint-saving':
 						return (
 							<SavingCheckpoint key={ item.key } siteId={ item.siteId } first={ item.first } />

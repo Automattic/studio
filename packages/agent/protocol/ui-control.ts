@@ -4,6 +4,9 @@
 
 export const UI_TAB_KINDS = [ 'frontend', 'admin', 'database', 'email', 'design' ] as const;
 export type UiTabKind = ( typeof UI_TAB_KINDS )[ number ];
+// A shell in the site's folder, in a tab of its own. Only an app that has terminals opens one.
+export const UI_TERMINAL_TAB_KIND = 'terminal';
+type UiOpenTabKind = UiTabKind | typeof UI_TERMINAL_TAB_KIND;
 
 export const UI_BROWSER_COMMANDS = [ 'back', 'forward', 'reload' ] as const;
 type UiBrowserCommand = ( typeof UI_BROWSER_COMMANDS )[ number ];
@@ -18,7 +21,7 @@ type UiOpenInDestination = ( typeof UI_OPEN_IN_DESTINATIONS )[ number ];
 // The tabs are those of the site on screen. Elsewhere, `siteId` defaults to that site.
 export type UiControlAction =
 	| { type: 'state.get' }
-	| { type: 'tabs.open'; kind?: UiTabKind; path?: string; background?: boolean }
+	| { type: 'tabs.open'; kind?: UiOpenTabKind; path?: string; background?: boolean }
 	| { type: 'tabs.close'; tabIds?: string[]; all?: boolean }
 	| { type: 'tabs.focus'; tabId: string }
 	| { type: 'tabs.navigate'; tabId?: string; path: string }
@@ -43,11 +46,12 @@ export type UiControlAction =
 
 export interface UiTabState {
 	id: string;
-	// A terminal tab is opened with the terminal tools, not with `tabs.open`.
-	kind: UiTabKind | 'blank' | 'terminal';
+	kind: UiOpenTabKind | 'blank';
 	path: string | null;
 	title: string | null;
 	selected: boolean;
+	// A terminal tab's terminal, by the id the terminal tools take.
+	terminalId?: string;
 }
 
 export interface UiState {

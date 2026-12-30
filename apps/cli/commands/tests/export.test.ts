@@ -1,3 +1,6 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { ExportEvents } from '@studio/common/lib/import-export-events';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { vi } from 'vitest';
@@ -109,6 +112,21 @@ describe( 'CLI: studio export', () => {
 			expect.any( Function )
 		);
 	} );
+
+	it.each( [ 'full', 'content', 'blueprint' ] as const )(
+		'creates the missing folder of a %s export',
+		async ( mode ) => {
+			const root = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-export-' ) );
+			const folder = path.join( root, 'backups', 'today' );
+			try {
+				await runCommand( testSitePath, path.join( folder, 'site.zip' ), mode );
+
+				expect( fs.existsSync( folder ) ).toBe( true );
+			} finally {
+				fs.rmSync( root, { recursive: true, force: true } );
+			}
+		}
+	);
 
 	it( 'maps export events to logger actions', async () => {
 		const reportStartSpy = vi.spyOn( Logger.prototype, 'reportStart' );

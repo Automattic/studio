@@ -123,6 +123,9 @@ export class DefaultExporter extends ImportExportEventEmitter implements Exporte
 		this.archiveBuilder = this.createArchiveBuilder();
 
 		const archiveClosedPromise = this.setupArchiveListeners( output );
+		// The file can fail to open or write while content is still being added, before the
+		// promise is awaited.
+		archiveClosedPromise.catch( () => {} );
 
 		this.archiveBuilder.pipe( output );
 
@@ -134,9 +137,9 @@ export class DefaultExporter extends ImportExportEventEmitter implements Exporte
 			await this.addDatabase();
 			const studioJsonPath = await this.createStudioJsonFile();
 			this.archiveBuilder.file( studioJsonPath, { name: 'meta.json' } );
-			await this.archiveBuilder.finalize();
+			// Together, because `finalize()` never settles once the output has failed.
+			await Promise.all( [ this.archiveBuilder.finalize(), archiveClosedPromise ] );
 			this.emit( ExportEvents.BACKUP_CREATE_COMPLETE );
-			await archiveClosedPromise;
 			this.emit( ExportEvents.EXPORT_COMPLETE );
 		} catch ( error ) {
 			this.archiveBuilder.abort();
@@ -162,6 +165,7 @@ export class DefaultExporter extends ImportExportEventEmitter implements Exporte
 			output.on( 'close', () => {
 				resolve();
 			} );
+			output.on( 'error', reject );
 
 			this.archiveBuilder.on( 'warning', ( err ) => {
 				if ( err.code === 'ENOENT' ) {

@@ -28,7 +28,7 @@ foreach ( $statements( $in ) as $sql ) {
 			$tables[$name] = true;
 		}
 		$sql = substr_replace( $sql, '${ STAGING }' . substr( $name, strlen( $prefix ) ), $offset, strlen( $name ) );
-	} elseif ( ! preg_match( '~^(?:(?:/\\*(?:M)?![0-9]+\\s*)?SET\\s|UNLOCK TABLES$)~i', $sql ) ) {
+	} elseif ( ! preg_match( '~^(?:(?:/\\*(?:M)?![0-9]+\\s*)?SET\\s|UNLOCK TABLES$|COMMIT$)~i', $sql ) ) {
 		WP_CLI::error( 'The backup contains an unsupported SQL statement.' );
 	}
 	$sql .= ";\\n";

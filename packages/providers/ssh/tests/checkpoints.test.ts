@@ -123,11 +123,15 @@ describe.skipIf( process.platform === 'win32' )( 'SSH checkpoints', () => {
 						"-- What's here? ;",
 						'/* comment; */ DROP TABLE IF EXISTS `wp_posts`;',
 						'CREATE TABLE `wp_posts` (id int, content text);',
+						// MariaDB 11's mysqldump wraps the rows in a transaction.
+						'SET @OLD_AUTOCOMMIT=@@AUTOCOMMIT, @@AUTOCOMMIT=0;',
 						'LOCK TABLES `wp_posts` WRITE;',
 						'/*!40000 ALTER TABLE `wp_posts` DISABLE KEYS */;',
 						row,
 						'/*!40000 ALTER TABLE `wp_posts` ENABLE KEYS */;',
 						'UNLOCK TABLES;',
+						'COMMIT;',
+						'SET AUTOCOMMIT=@OLD_AUTOCOMMIT;',
 					].join( '\n' )
 				)
 			);

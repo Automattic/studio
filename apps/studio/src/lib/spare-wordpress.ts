@@ -1,7 +1,8 @@
 import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
 
-// Leaves the app's launch, or the new site's first pages, to finish first.
-const DELAY_MS = 10_000;
+// Leaves the app's launch, or a site's first pages, to finish first. Half of the people on Windows
+// start a site within 14 seconds of opening the app.
+const DELAY_MS = 30_000;
 
 let timer: NodeJS.Timeout | undefined;
 

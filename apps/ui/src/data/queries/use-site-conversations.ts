@@ -831,11 +831,46 @@ export function useSiteBotChats(
 	);
 }
 
+const conversationAgentsKey = ( siteId: string | undefined ) => [
+	...SITE_CONVERSATIONS_QUERY_KEY,
+	siteId,
+	'agents',
+];
+
+type NewSiteBot = { site: SiteDetails; name: string; job: string };
+
+/** Creates a bot in a live site's own WordPress. */
+export function useCreateSiteBot( {
+	onSuccess,
+	onError,
+}: {
+	onSuccess?: ( bot: NewSiteBot ) => void;
+	onError?: ( error: Error ) => void;
+} = {} ) {
+	const connector = useConnector();
+	const client = useQueryClient();
+	return useMutation( {
+		mutationFn: async ( { site, name, job }: NewSiteBot ) => {
+			const remote = site.liveRemote!;
+			await connector.runSitesAction( remote.provider, 'createBot', {
+				site: String( remote.site.id ),
+				name,
+				job,
+			} );
+		},
+		onError,
+		onSuccess: ( _, bot ) => {
+			void client.invalidateQueries( { queryKey: conversationAgentsKey( bot.site.id ) } );
+			onSuccess?.( bot );
+		},
+	} );
+}
+
 function useConversationAgentsOptions( site: SiteDetails | undefined ) {
 	const connector = useConnector();
 	const agents = useAgents( site );
 	return queryOptions( {
-		queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site?.id, 'agents' ],
+		queryKey: conversationAgentsKey( site?.id ),
 		queryFn: () => connector.listConversationAgents( agents!.provider, agents!.id ),
 		enabled: !! agents,
 		staleTime: LIST_REFRESH_AFTER_ERROR_MS,

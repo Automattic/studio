@@ -1183,7 +1183,7 @@ export interface CreatedSiteInvite {
 	email_sent: boolean;
 }
 
-export type SiteInviteAction = 'invites' | 'createChannel' | 'createInvite' | 'cancelInvite';
+export type SiteInviteAction = 'invites' | 'createInviteChannel' | 'createInvite' | 'cancelInvite';
 
 // Response settings are open-ended: a newer site can send fields or values we don't know yet.
 export type SiteBotPolicy = Record< string, unknown >;
@@ -1257,7 +1257,14 @@ export interface SiteApproval {
 	canDecline: boolean;
 }
 
-export type SiteApprovalAction = 'approvals' | 'resolveApproval';
+export type SiteApprovalAction =
+	| 'approvals'
+	| 'resolveApproval'
+	| 'approvalMode'
+	| 'setApprovalMode';
+
+/** Whether a person is asked about what a site's bot wants to change, or has it approved for them. */
+export type SiteApprovalMode = 'ask' | 'approve';
 
 // What a bot does by itself on a site.
 export interface SiteAutomation {
@@ -1287,4 +1294,5 @@ export interface SiteAutomation {
 
 export type SiteAutomationAction = 'automations' | 'changeAutomation' | 'editAutomation';
 
+export type SiteBotAction = 'createBot';
 export type SiteBotToolsAction = 'botTools' | 'setBotTools';

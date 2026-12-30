@@ -429,6 +429,20 @@ The runtime enforces this on every turn. A runtime that can't tell speakers apar
 
 People's own accounts on other services stay personal. A bot may use a person's connected account only on that person's own turn.
 
+### Changing a site's code
+
+_(planned)_ Bots change posts, pages and settings on the site itself, with the usual [confirmation](#confirming-a-change). Code works the same way on every site: work on a copy, review it, apply it.
+
+1. **A copy for each thread.** A thread gets its own copy of the code, a Git worktree where the bot runs, when it first changes some. Work in two threads doesn't overwrite each other.
+2. **A review.** The person sees a preview and a summary of what changed.
+3. **Applying it.** This is confirmed in the conversation like any other change. Finishing the code doesn't apply, merge or deploy anything.
+
+**A site doesn't need a repository.** By default the copy comes from the live site's theme or plugin files, and applying writes the changed files to the site. People never see Git. Before that, the bot checks whether the site's files changed since the copy was made and brings those changes in. The old files are kept, so a change can be undone.
+
+**A site can connect repositories**, for example one for each plugin. The copy then comes from the repository, the review is a pull request, and after the merge the site's own way of deploying ships it. Merging and deploying are each confirmed too.
+
+The site keeps which repositories it has and how it deploys. WordPress Studio and Agents API don't know about any particular deployment tool.
+
 ### Sites and accounts that aren't WordPress
 
 An organization's home is always WordPress, but its public site may not be, and it may have accounts such as Instagram. Those can't check a bot's permissions themselves, so the home does it _(planned)_:
@@ -526,6 +540,7 @@ Bots come first, and channels and teammates follow. Each step is useful without 
 - [ ] WordPress networks: automations on any of their sites, in one list, then the network's sites in the sidebar
 - [ ] Deleting a live site's bot in WordPress Studio, and choosing its model and picture
 - [ ] Turning on bots for a live site that has none, when adding or moving a bot there
+- [ ] A copy of a live site's code for each thread, with a review before it is applied: first for sites without a repository, then with connected repositories
 - [ ] Conversations with several bots and people on WordPress.com sites. The site decides who answers and WordPress.com runs each bot; this is on for a test site only
 - [ ] Automations that post in a site's own channels
 - [ ] Data Machine's tool for creating any automation in chats on a person's computer too, in place of WordPress Studio's own automation tools

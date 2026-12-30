@@ -11,38 +11,15 @@ const accessSchema = z.object( { users: z.array( z.unknown() ) } );
 const createdSchema = z.object( { agent_id: z.int().positive() } );
 const writtenSchema = z.object( { success: z.literal( true ) } );
 
-// Like studio_save_bot: keep the Latin part of the title, at most 40 characters.
-function botSlug( name: string ): string {
-	return (
-		name
-			.replace( /<[^>]*>/g, '' )
-			.replace(
-				/[ÆæŒœßØøŁłĐđÐðÞþ]/g,
-				( letter ) =>
-					( {
-						æ: 'ae',
-						œ: 'oe',
-						ß: 's',
-						ø: 'o',
-						ł: 'l',
-						đ: 'd',
-						ð: 'd',
-						þ: 'th',
-					} )[ letter.toLowerCase() ] ?? letter
-			)
-			.normalize( 'NFD' )
-			.replace( /\p{M}/gu, '' )
-			.toLowerCase()
-			.replace( /%[0-9a-f]{2}/g, '' )
-			.replace( /&[^;\s]+;/g, '' )
-			.replace( /[.\s–—]+/g, '-' )
-			.replace( /[^a-z0-9_-]/g, '' )
-			.replace( /-+/g, '-' )
-			.replace( /^-+|-+$/g, '' )
-			.slice( 0, 40 )
-			.replace( /-+$/, '' ) || 'bot'
-	);
-}
+// A name without Latin letters has no slug of its own.
+const botSlug = ( name: string ) =>
+	name
+		.normalize( 'NFD' )
+		.replace( /\p{M}/gu, '' )
+		.toLowerCase()
+		.replace( /[^a-z0-9]+/g, '-' )
+		.slice( 0, 40 )
+		.replace( /^-|-$/g, '' ) || 'bot';
 
 function failureMessage( code: string | undefined ): string {
 	switch ( code ) {

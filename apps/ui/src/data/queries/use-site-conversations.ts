@@ -837,11 +837,20 @@ const conversationAgentsKey = ( siteId: string | undefined ) => [
 	'agents',
 ];
 
-export function useCreateSiteBot() {
+type NewSiteBot = { site: SiteDetails; name: string; job: string };
+
+/** Creates a bot in a live site's own WordPress. */
+export function useCreateSiteBot( {
+	onSuccess,
+	onError,
+}: {
+	onSuccess?: ( bot: NewSiteBot ) => void;
+	onError?: ( error: Error ) => void;
+} = {} ) {
 	const connector = useConnector();
 	const client = useQueryClient();
 	return useMutation( {
-		mutationFn: async ( { site, name, job }: { site: SiteDetails; name: string; job: string } ) => {
+		mutationFn: async ( { site, name, job }: NewSiteBot ) => {
 			const remote = site.liveRemote!;
 			await connector.runSitesAction( remote.provider, 'createBot', {
 				site: String( remote.site.id ),
@@ -849,8 +858,10 @@ export function useCreateSiteBot() {
 				job,
 			} );
 		},
-		onSuccess: ( _, { site } ) => {
-			void client.invalidateQueries( { queryKey: conversationAgentsKey( site.id ) } );
+		onError,
+		onSuccess: ( _, bot ) => {
+			void client.invalidateQueries( { queryKey: conversationAgentsKey( bot.site.id ) } );
+			onSuccess?.( bot );
 		},
 	} );
 }

@@ -145,7 +145,7 @@ function SetupProgress( { bots, saving }: { bots: OrganizationBot[]; saving: boo
 }
 
 // Closing a dialog doesn't stop its save, so a notice says when that fails.
-function useDialogUpdate( failure: string ) {
+function useFailureNotice( failure: string ) {
 	const closed = useRef( false );
 	useEffect( () => {
 		closed.current = false;
@@ -153,12 +153,13 @@ function useDialogUpdate( failure: string ) {
 			closed.current = true;
 		};
 	}, [] );
-	return useUpdateOrganizationBots( {
-		onError: ( error ) => {
-			if ( closed.current ) toast.error( failure, { description: knownErrorDescription( error ) } );
-		},
-	} );
+	return ( error: Error ) => {
+		if ( closed.current ) toast.error( failure, { description: knownErrorDescription( error ) } );
+	};
 }
+
+const useDialogUpdate = ( failure: string ) =>
+	useUpdateOrganizationBots( { onError: useFailureNotice( failure ) } );
 
 function SaveError( {
 	title,
@@ -276,7 +277,11 @@ function BotFormDialog( {
 	const id = useId();
 	const failure = __( 'Couldn’t save bot' );
 	const save = useDialogUpdate( failure );
-	const add = useCreateSiteBot();
+	const addFailure = __( 'Couldn’t add bot' );
+	const add = useCreateSiteBot( {
+		onSuccess: ( added ) => botLivesOnToast( added.name, getRemoteSiteName( added.site ) ),
+		onError: useFailureNotice( addFailure ),
+	} );
 	const liveSites = useLiveBotSites();
 	const [ siteId, setSiteId ] = useState( '' );
 	const liveSite = ! bot ? liveSites.find( ( site ) => site.id === siteId ) : undefined;
@@ -337,7 +342,6 @@ function BotFormDialog( {
 			open
 			onOpenChange={ ( open, details ) => {
 				if ( open ) return;
-				if ( add.isPending ) return;
 				if ( leaveSkills && details.reason === 'escape-key' ) leaveSkills();
 				else onClose();
 			} }
@@ -364,12 +368,7 @@ function BotFormDialog( {
 								if ( liveSite ) {
 									add.mutate(
 										{ site: liveSite, name: wanted, job: job.trim() },
-										{
-											onSuccess: () => {
-												onClose();
-												botLivesOnToast( wanted, getRemoteSiteName( liveSite ) );
-											},
-										}
+										{ onSuccess: onClose }
 									);
 								} else {
 									save.mutate(
@@ -565,7 +564,7 @@ function BotFormDialog( {
 							) }
 							{ liveSite ? (
 								<SaveError
-									title={ __( 'Couldn’t add bot' ) }
+									title={ addFailure }
 									error={ add.error }
 									description={ add.error?.message }
 								/>

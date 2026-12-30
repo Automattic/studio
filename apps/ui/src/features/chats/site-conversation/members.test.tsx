@@ -85,6 +85,7 @@ async function openOrganizationMembers( page: ( offset: number, limit: number ) 
 			listAccountSites: async ( provider ) =>
 				( provider === 'wpcom' ? [ { ...server, id: 41, syncSupport: 'syncable' } ] : [] ) as never,
 			runSitesAction: async ( _provider, action, input = {} ) => {
+				if ( action === 'getOrganization' ) return { name: 'Acme', sites: [] };
 				if ( action === 'organizationMembers' ) {
 					return runConversationAction(
 						{ token: 'fake', blogId: Number( input.site ) },

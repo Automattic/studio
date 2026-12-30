@@ -24,32 +24,37 @@ export interface ToolPromptContribution {
 	promptSnippet?: string;
 }
 
-// A section a bot changes in one of its own files.
+// A section a bot changes in one of its own files, or in what the bots know about the user.
 export interface MemoryChange {
-	file: 'MEMORY.md' | 'SOUL.md';
+	file: 'MEMORY.md' | 'SOUL.md' | 'USER.md';
 	section: string;
 	content: string;
 	mode: 'append' | 'set';
 }
 
-// A document the organization's bots share.
 interface KnowledgeChange {
-	document?: number;
+	page?: number;
 	title?: string;
+	inside?: number;
 	find?: string;
-	content: string;
+	content?: string;
 }
 
+type PageEntry = { id: number; title: string; parent: number };
 type KnowledgeResult = {
-	documents?: { id: number; title: string; excerpt?: string }[];
+	pages?: ( PageEntry & { inside?: string; excerpt?: string } )[];
+	more?: boolean;
+	id?: number;
 	title?: string;
+	inside?: string;
+	children?: PageEntry[];
 	content?: string;
 	changed?: string;
 	changedBy?: string;
 };
 
 export interface Knowledge {
-	read( input: { query?: string; document?: number } ): Promise< KnowledgeResult >;
+	read( input: { query?: string; page?: number } ): Promise< KnowledgeResult >;
 	save( change: KnowledgeChange ): Promise< { id: number; title: string } >;
 }
 
@@ -101,6 +106,8 @@ export interface SiteBot {
 	name: string;
 	// Present for bots from the organization's home, including ones with no skills.
 	skills?: BotSkills;
+	// The skills for all sites Studio's own agent has. All of them without it.
+	globalSkills?: string[];
 	saveSkill?( skill: BotSkill ): Promise< void >;
 	// Who it is and what it knows, in the order WordPress gives them. Those in the `agent` layer
 	// are its own; the others it shares with the organization's other bots.
@@ -131,6 +138,8 @@ export interface SiteBotTool {
 	// A JSON Schema.
 	parameters: Record< string, unknown >;
 	readonly: boolean;
+	// Left out of the model's tools until it finds it with tool_search.
+	deferred?: boolean;
 }
 
 /** How a bot decides whether a message that mentions no one is one it answers. */
@@ -154,7 +163,7 @@ export interface BuildSystemPromptOptions {
 	// The tools registered for this session; the prompt lists them instead of
 	// hand-writing the list.
 	tools?: ToolPromptContribution[];
-	// The user's global instructions (~/.studio/knowledge/instructions.md).
+	// The user’s global instructions (global-instructions.ts).
 	userInstructions?: string;
 	// Another agent (Codex, Claude Code, …) drives the Studio tools over MCP,
 	// with its own file tools and conversation.
@@ -244,7 +253,10 @@ function buildBotSection( bot: SiteBot, tools: ToolPromptContribution[] = [] ): 
 		? ' Your own files outlast this chat: when you learn something worth keeping, or the user asks you to remember it, save it with save_memory before you say you will remember it.'
 		: '';
 	const knowledge = has( 'read_knowledge' )
-		? ' What all the user’s bots know is in shared documents. When a request depends on the user’s business, clients, style or decisions, look there with read_knowledge first, even if your memory has an answer: your notes may be out of date, and the documents are right when they differ.'
+		? ' Look in Knowledge with read_knowledge first for the user’s business, clients, style or decisions. These pages take precedence over your memory.'
+		: '';
+	const abilities = has( 'tool_search' )
+		? ' The site’s plugins can do more than the tools listed here, such as look up its orders or visitors. When a request is about something a plugin handles, look for a tool for it with tool_search before you run commands or say you can’t.'
 		: '';
 	return `
 
@@ -252,7 +264,7 @@ function buildBotSection( bot: SiteBot, tools: ToolPromptContribution[] = [] ): 
 
 These files say who you are and what you know. You are ${
 		bot.name
-	}, whatever the tools are called.${ memory }${ knowledge }
+	}, whatever the tools are called.${ memory }${ knowledge }${ abilities }
 
 Others reply in this chat too. A <group_chat> note after each message says who wrote the reply to it.
 

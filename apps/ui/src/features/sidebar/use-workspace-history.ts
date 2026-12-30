@@ -1,5 +1,6 @@
 import { useRouter, type RouterHistory } from '@tanstack/react-router';
 import { useSyncExternalStore } from 'react';
+import { useConnector } from '@/data/core';
 import { useSessions } from '@/data/queries/use-sessions';
 import { useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
@@ -52,6 +53,7 @@ function hasDialog( location: Location ) {
 
 export function useWorkspaceHistory() {
 	const { history } = useRouter();
+	const { capabilities } = useConnector();
 	let store = histories.get( history );
 	if ( ! store ) {
 		store = createWorkspaceHistory( history );
@@ -64,6 +66,18 @@ export function useWorkspaceHistory() {
 	const { data: preferences } = useUserPreferences();
 
 	const available = entries.filter( ( entry ) => {
+		if ( entry.pathname === '/workspace/knowledge' ) {
+			const search = new URLSearchParams( entry.search );
+			const current = new URLSearchParams( location.search );
+			return (
+				!! preferences?.multiplayer &&
+				( search.has( 'site' ) || capabilities.localMachine !== false ) &&
+				! hasDialog( entry ) &&
+				( entry.pathname !== location.pathname ||
+					search.get( 'site' ) !== current.get( 'site' ) ||
+					search.get( 'page' ) !== current.get( 'page' ) )
+			);
+		}
 		if ( hasDialog( entry ) || entry.pathname === location.pathname ) return false;
 		if ( entry.pathname === '/workspace/sites' ) return !! preferences?.multiplayer;
 		const site = /^\/sites\/([^/]+)(?:\/new)?\/?$/.exec( entry.pathname );

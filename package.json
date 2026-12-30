@@ -70,6 +70,24 @@
 		"eval:ssh": "npm run cli:build --silent && node scripts/eval/ssh.mjs",
 		"eval:view": "npx promptfoo@0.121.4 view"
 	},
+	"overrides": {
+		"@earendil-works/pi-coding-agent": {
+			"minimatch": "^11.0.25",
+			"semver": "^7.8.6"
+		},
+		"@wp-playground/storage": {
+			"isomorphic-git": "^1.44.19"
+		},
+		"appdmg": {
+			"image-size": "^2.1.0"
+		},
+		"node-gyp": {
+			"tar": "^8.0.2"
+		},
+		"readdir-glob": {
+			"minimatch": "^11.0.28"
+		}
+	},
 	"devDependencies": {
 		"@automattic/wp-babel-makepot": "^1.2.0",
 		"@eslint/css": "^2.0.1",
@@ -103,12 +121,19 @@
 		"patch-package": "^8.0.1",
 		"prettier": "npm:wp-prettier@3.0.3",
 		"semver": "^7.8.6",
-		"tar": "^8.0.2",
+		"tar": "^8.2.2",
 		"typescript": "~7.0.2",
 		"undici": "^8.3.0",
 		"vite": "^8.4.4",
 		"vitest": "^5.0.5",
 		"yargs": "^18.2.0",
 		"zod": "^4.3.6"
+	},
+	"allowScripts": {
+		"electron-winstaller@5.4.4": true,
+		"esbuild@0.28.1": true,
+		"fs-xattr": true,
+		"macos-alias": true,
+		"protobufjs": false
 	}
 }

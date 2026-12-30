@@ -14,7 +14,7 @@ The Model Context Protocol (MCP) is a standard way for AI agents to use outside 
 
 The MCP server is part of the WordPress Studio CLI. If `studio --help` already works in your terminal, skip to the next section.
 
-1.  In WordPress Studio, open **Settings** and select **Agents**.
+1.  In WordPress Studio, open **Settings** and select **AI apps**.
 2.  Under **Manual MCP setup**, click **Copy install command**. It copies `npm install -g wp-studio`.
 3.  Run the copied command in your terminal.
 4.  Run `studio --help`. The CLI prints its commands.
@@ -23,7 +23,7 @@ You can also turn on the CLI in the WordPress Studio app or use the standalone i
 
 ## Add the MCP server to your agent
 
-Every agent below uses the same server: a stdio server named `wordpress-studio` that runs the command `studio` with the argument `mcp`. To copy it, click **Copy MCP configuration** under **Manual MCP setup** on the **Agents** page, or run `studio mcp` in a terminal, which prints the setup commands and configuration:
+Every agent below uses the same server: a stdio server named `wordpress-studio` that runs the command `studio` with the argument `mcp`. To copy it, click **Copy MCP configuration** under **Manual MCP setup** on the **AI apps** page, or run `studio mcp` in a terminal, which prints the setup commands and configuration:
 
 ```json
 {

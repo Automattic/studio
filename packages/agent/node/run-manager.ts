@@ -1,3 +1,6 @@
+import { sendThreadReply } from './sessions/manage';
+import { loadAiSession } from './sessions/store';
+import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { collectQuestionAnswers } from '@studio/agent/protocol/agent-events';
 import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { fork, type ChildProcess } from 'node:child_process';
@@ -43,6 +46,7 @@ interface AgentRun {
 	interruptAttempts: number;
 	eventQueue: Promise< void >;
 	startedAt: number;
+	closed: Promise< void >;
 	pendingSteers: Map< string, ( delivered?: boolean ) => void >;
 	steeringRequests: Map< string, Promise< boolean > >;
 	questionRequestId?: string;
@@ -86,6 +90,12 @@ interface StartAgentRunOptions {
 
 export interface AgentRunManager {
 	startAgentRun( options: StartAgentRunOptions ): { runId: string };
+	startThreadReply(
+		root: string,
+		entryId: string,
+		options: StartAgentRunOptions,
+		onStart?: ( runId: string ) => void
+	): Promise< { runId: string; sessionId: string } >;
 	listActiveAgentRuns(): ActiveAgentRun[];
 	steerAgentRun(
 		runId: string,
@@ -235,6 +245,7 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			interruptAttempts: 0,
 			eventQueue: Promise.resolve(),
 			startedAt,
+			closed: new Promise( ( resolve ) => child.once( 'close', () => resolve() ) ),
 			pendingQuestions: [],
 			pendingSteers: new Map(),
 			steeringRequests: new Map(),
@@ -253,7 +264,12 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			// The CLI's `Logger` also writes to this IPC channel with a different
 			// shape (`{ action, status, message }`) on error paths. Forward only
 			// messages that look like the CLI JSON transport envelope.
-			if ( message && typeof message === 'object' && 'type' in message ) {
+			if (
+				message &&
+				typeof message === 'object' &&
+				'type' in message &&
+				message.type !== 'prompt.saved'
+			) {
 				enqueueJsonEvent( run, message as JsonEvent );
 			}
 		} );
@@ -441,5 +457,38 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		interruptAgentRun,
 		answerAgentRun,
 		answerAgentUiRequest,
+		startThreadReply: ( root, entryId, options, onStart ) =>
+			sendThreadReply( root, options.sessionId, entryId, async ( sessionId ) => {
+				// A reply sent right after the first one waits for the bot to finish.
+				await runsBySessionId.get( sessionId )?.closed;
+				const turnId = options.turnId ?? crypto.randomUUID();
+				const { runId } = startAgentRun( { ...options, sessionId, turnId } );
+				const run = runsById.get( runId )!;
+				const saved = new Promise< boolean >( ( resolve ) => {
+					const onMessage = ( event: JsonEvent ) => {
+						if ( event?.type === 'prompt.saved' && event.inputId === turnId ) {
+							run.child.off( 'message', onMessage );
+							resolve( true );
+						}
+					};
+					run.child.on( 'message', onMessage );
+					void run.closed.then( () => resolve( false ) );
+				} );
+				onStart?.( runId );
+				if ( ! ( await saved ) ) {
+					// A subprocess can exit after persisting the prompt but before IPC delivers it.
+					const { entries } = await loadAiSession( root, sessionId );
+					if (
+						! entries.some(
+							( entry ) =>
+								isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) &&
+								entry.data?.inputId === turnId
+						)
+					) {
+						throw new Error( 'The reply was not saved.' );
+					}
+				}
+				return { runId, sessionId };
+			} ),
 	};
 }

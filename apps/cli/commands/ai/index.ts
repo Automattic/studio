@@ -23,6 +23,7 @@ import {
 import { CLI_CLIENT } from '@studio/agent/core/clients';
 import { judgeMessage } from '@studio/agent/core/judge-message';
 import { STUDIO_AGENT_FILE } from '@studio/agent/core/studio-agent-instructions';
+import { formatThreadContext, getThreadOrigin } from '@studio/agent/protocol/sessions/thread';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import {
@@ -94,13 +95,18 @@ import { refreshActiveSite } from 'cli/ai/active-site';
 import {
 	readLocalSiteAbilities,
 	resolveLocalSiteAgent,
+	approveSiteBotChange,
 	runLocalSiteAbility,
 	resolveSiteBotApproval,
 	runSiteBotTool,
 	saveSiteBotMemory,
 	saveSiteBotReply,
 } from 'cli/ai/local-site-agent';
-import { createAbilityTools, listPolicyAbilities } from 'cli/ai/site-ability-tools';
+import {
+	allowsMoreAbilities,
+	createAbilityTools,
+	listPolicyAbilities,
+} from 'cli/ai/site-ability-tools';
 import { settleHeldChange } from 'cli/ai/site-tool-approval';
 import { saveTurnCheckpoint } from 'cli/ai/turn-checkpoint';
 import {
@@ -1214,6 +1220,17 @@ export async function runCommand( options: {
 
 	async function appendPrompt( data: StudioUserPromptData ) {
 		await append( ( s ) => appendStudioEntry( s, 'studio.user_prompt', data ) );
+		if (
+			data.source === 'prompt' &&
+			typeof process.send === 'function' &&
+			getThreadOrigin( ( await ensureSession() ).getEntries() )
+		) {
+			emitEvent( {
+				type: 'prompt.saved',
+				timestamp: new Date().toISOString(),
+				inputId: data.inputId,
+			} );
+		}
 		if ( data.automation && data.inputId ) {
 			// The app shows what's typed there by itself, but not this.
 			emitEvent( {
@@ -1330,6 +1347,16 @@ export async function runCommand( options: {
 			client,
 			mentions,
 		};
+		// A bot from the home has the abilities of the site it works on. WordPress takes seconds to
+		// list them, so it does while the rest of the turn is prepared.
+		const namedAbilities = listPolicyAbilities( runs?.toolPolicy );
+		const abilities =
+			siteData &&
+			runs &&
+			! runs.agentId &&
+			( namedAbilities.length || ( site?.running && allowsMoreAbilities( runs.toolPolicy ) ) )
+				? readLocalSiteAbilities( siteData )
+				: undefined;
 		const ai = siteBotOptions
 			? resolveLocalSiteAgent( siteData, !! site?.running, siteBotOptions )
 			: ! siteAgentOptions
@@ -1355,7 +1382,12 @@ export async function runCommand( options: {
 					// Ended midway, the site could keep a change waiting that Studio has no ID to decline by.
 					const canEnd = tools.some( ( tool ) => tool.name === name && tool.readonly );
 					const result = await run( name, parameters, canEnd ? signal : undefined );
+					// What others wrote started this one, so the user’s choice isn’t theirs to use.
+					const approves = ! automation?.source && ( await readAgentAutoMode( sessionId ) );
 					return settleHeldChange( result, {
+						approveForUser: approves
+							? ( approval ) => approveSiteBotChange( heldBy, approval )
+							: undefined,
 						askUser: askUserAndPersistAnswers,
 						resolve: ( approval, decision ) => resolveSiteBotApproval( heldBy, approval, decision ),
 						signal,
@@ -1368,13 +1400,8 @@ export async function runCommand( options: {
 					runSiteBotTool( siteData, agentId, name, parameters, signal )
 				);
 			}
-			// A bot from the home has the site's abilities its policy names.
-			const abilities = agentId ? [] : listPolicyAbilities( runs?.toolPolicy );
-			if ( abilities.length && siteData ) {
-				const { tools, resolve } = createAbilityTools(
-					await readLocalSiteAbilities( siteData ),
-					abilities
-				);
+			if ( abilities && siteData ) {
+				const { tools, resolve } = createAbilityTools( await abilities, namedAbilities );
 				addSiteTools( siteData, tools, ( name, parameters, signal ) =>
 					runLocalSiteAbility( siteData, resolve( name, parameters ), signal )
 				);
@@ -1382,14 +1409,18 @@ export async function runCommand( options: {
 		}
 		if ( bot && runs?.id === STUDIO_BOT.id ) {
 			bot.files.unshift( STUDIO_AGENT_FILE );
+			bot.globalSkills = runs.sharedSkills;
 		}
 		if ( bot && runs?.files.some( ( { filename } ) => filename === 'MEMORY.md' ) ) {
 			bot.knowledge = getHomeKnowledge( runs );
 			// Nobody is here to notice when what others wrote gets the bot to change what it does later.
 			if ( ! automation?.source ) {
-				// A bot that lives on the site keeps its memory there.
+				// A bot that lives on the site keeps its memory there. What it learns about the user
+				// goes where all their bots read it.
 				bot.saveMemory = ( change ) =>
-					runs.agentId && siteData
+					change.file === 'USER.md'
+						? saveHomeBotMemory( STUDIO_BOT.id, change )
+						: runs.agentId && siteData
 						? saveSiteBotMemory( siteData, runs.agentId, change )
 						: saveHomeBotMemory( runs.id, change );
 				bot.automations = getBotAutomations( runs.id, sessionId );
@@ -1405,6 +1436,8 @@ export async function runCommand( options: {
 			? replier?.message ??
 			  formatReplyPrompt( siteAgent ? prompt.replace( mentionPattern, '@$1' ) : prompt, reply )
 			: 'It’s your turn to reply in this chat.';
+
+		enrichedPrompt += formatThreadContext( getThreadOrigin( sm.getEntries() ) );
 
 		// Non-image files ride as absolute-path references the agent reads with
 		// its file tools (images travel separately as multimodal content blocks).
@@ -1502,9 +1535,12 @@ export async function runCommand( options: {
 			} );
 		}
 
-		const turnState: { status: TurnStatus; errorMessage?: string; failure?: unknown } = {
-			status: 'interrupted',
-		};
+		const turnState: {
+			status: TurnStatus;
+			errorMessage?: string;
+			refusedBy?: ProviderId;
+			failure?: unknown;
+		} = { status: 'interrupted' };
 		const turnStats = createTurnStatsTracker();
 		let edits: number | undefined;
 		let statsComplete = true;
@@ -1614,8 +1650,12 @@ export async function runCommand( options: {
 				} else {
 					turnState.status = result.success ? 'success' : 'error';
 				}
-				turnState.errorMessage = getAgentEndFailure( event )?.message || undefined;
-				turnState.failure = turnState.errorMessage;
+				const failure = getAgentEndFailure( event );
+				turnState.errorMessage = failure?.message || undefined;
+				turnState.refusedBy = failure?.refusedBy;
+				turnState.failure = failure?.refusedBy
+					? { message: failure.message, status: 401 }
+					: turnState.errorMessage;
 			},
 		} );
 
@@ -1679,6 +1719,7 @@ export async function runCommand( options: {
 				turnState.status = 'error';
 				turnState.failure = error;
 				turnState.errorMessage = __( 'Couldn’t save the edited image. The original is unchanged.' );
+				turnState.refusedBy = undefined;
 			}
 			for ( const item of steering.values() ) item.resolve( false );
 			steering.clear();
@@ -1688,7 +1729,10 @@ export async function runCommand( options: {
 					...( galleryImportFailed && { galleryImportFailed } ),
 					...( galleryUpdate && { galleryUpdate } ),
 					...( turnState.status === 'error' && turnState.errorMessage
-						? { errorMessage: turnState.errorMessage }
+						? {
+								errorMessage: turnState.errorMessage,
+								...( turnState.refusedBy && { refusedBy: turnState.refusedBy } ),
+						  }
 						: {} ),
 				} )
 			);

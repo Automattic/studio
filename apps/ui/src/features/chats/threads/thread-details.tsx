@@ -2,7 +2,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { RelativeTime } from '@/features/site-card';
-import { MemberName } from './member-name';
+import { MemberName } from '../member-name';
 import styles from './style.module.css';
 import type { SiteThreadSummary } from '@studio/providers';
 
@@ -24,19 +24,28 @@ export function replyCountLabel( count: number ) {
 export function ThreadDetails( {
 	thread,
 	fromMessage,
+	replyCount,
 	joined,
 	findAuthor,
 	descriptionId,
 }: {
-	thread: SiteThreadSummary;
+	thread: Pick<
+		SiteThreadSummary,
+		'title' | 'updatedAt' | 'messageCount' | 'originMessageId' | 'lastMessage' | 'participants'
+	>;
 	fromMessage?: boolean;
+	replyCount?: number;
 	joined?: boolean;
 	findAuthor: FindAuthor;
 	descriptionId?: string;
 } ) {
 	const title = thread.title || __( 'Untitled thread' );
 	const count = replyCountLabel(
-		Math.max( 0, ( thread.messageCount ?? 0 ) - ( fromMessage || thread.originMessageId ? 1 : 0 ) )
+		replyCount ??
+			Math.max(
+				0,
+				( thread.messageCount ?? 0 ) - ( fromMessage || thread.originMessageId ? 1 : 0 )
+			)
 	);
 	const last = thread.lastMessage;
 	const type = last?.role === 'assistant' ? 'bot' : 'person';
@@ -72,7 +81,7 @@ export function ThreadDetails( {
 				<span className={ styles.threadTitle } title={ title } dir="auto">
 					{ title }
 				</span>
-				{ thread.messageCount !== undefined && (
+				{ ( replyCount !== undefined || thread.messageCount !== undefined ) && (
 					<span
 						className={ styles.threadDetails }
 						dir="auto"

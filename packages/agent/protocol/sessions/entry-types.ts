@@ -1,3 +1,4 @@
+import type { ThreadOrigin } from './types';
 import type { GalleryUpdate } from '../gallery-edit';
 import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 // Studio metadata rides as `studio.*` `customType` entries on top of pi's
@@ -23,6 +24,7 @@ export type StudioCustomEntryType =
 	| 'studio.user_prompt'
 	| 'studio.message_edited'
 	| 'studio.branch_origin'
+	| 'studio.thread_origin'
 	| 'studio.site_agent'
 	| 'studio.bot_turn';
 
@@ -65,6 +67,8 @@ export interface StudioTurnClosedData {
 	// Raw error text for `status: 'error'` turns, so the transcript can
 	// render an in-flow failure marker after reload. Absent on older entries.
 	errorMessage?: string;
+	// The provider that refused the key or sign-in, for the transcript to offer connecting it again.
+	refusedBy?: string;
 }
 
 // `provider` marks an explicit user pin; the CLI's per-turn records carry
@@ -146,6 +150,7 @@ export interface StudioCustomEntryDataMap {
 	'studio.user_prompt': StudioUserPromptData;
 	'studio.message_edited': StudioMessageEditedData;
 	'studio.branch_origin': { sessionId: string; entryId: string };
+	'studio.thread_origin': ThreadOrigin;
 	// The chat talks to this remote site's own agent, by its `<provider>:<id>`.
 	'studio.site_agent': { siteId: string; agentId: string; model?: string };
 	'studio.bot_turn': StudioBotTurnData;

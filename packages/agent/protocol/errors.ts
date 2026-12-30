@@ -1,4 +1,15 @@
+import { normalizeProviderId, type ProviderId } from '@studio/providers';
 import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent';
+
+// The diagnostic on a failed assistant message that names the provider that refused the key or
+// sign-in.
+export const REFUSED_CREDENTIALS = 'studio.refused_credentials';
+
+export interface AgentEndFailure {
+	message: string;
+	// The provider to connect again, when it refused the key or sign-in.
+	refusedBy?: ProviderId;
+}
 
 // The proxy's refusals carry their code inside the message text, since the AI
 // SDKs surface only the message string; these helpers key on those codes.
@@ -44,7 +55,7 @@ export function isAiAccessRequiredError( message: string | undefined | null ): b
  * Returns `null` for successful, interrupted, or will-retry ends — and a
  * possibly-empty `message` for failures, so callers can show fallback copy.
  */
-export function getAgentEndFailure( event: AgentSessionEvent ): { message: string } | null {
+export function getAgentEndFailure( event: AgentSessionEvent ): AgentEndFailure | null {
 	if ( event.type !== 'agent_end' || event.willRetry ) {
 		return null;
 	}
@@ -58,7 +69,10 @@ export function getAgentEndFailure( event: AgentSessionEvent ): { message: strin
 		}
 		const fromErrorField = message.errorMessage?.trim();
 		if ( fromErrorField ) {
-			return { message: fromErrorField };
+			const provider = message.diagnostics?.find( ( { type } ) => type === REFUSED_CREDENTIALS )
+				?.details?.provider;
+			const refusedBy = typeof provider === 'string' ? normalizeProviderId( provider ) : undefined;
+			return { message: fromErrorField, ...( refusedBy && { refusedBy } ) };
 		}
 		const fromTextBlocks = message.content
 			.filter( ( block ): block is { type: 'text'; text: string } => block.type === 'text' )

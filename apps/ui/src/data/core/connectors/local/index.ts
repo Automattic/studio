@@ -947,19 +947,27 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			} );
 		},
 
-		async continueSession( sessionId, prompt, options ): Promise< { runId: string } > {
-			return api< { runId: string } >( `/sessions/${ encodeURIComponent( sessionId ) }/messages`, {
-				method: 'POST',
-				body: JSON.stringify( {
-					prompt,
-					turnId: options?.turnId,
-					reply: options?.reply,
-					displayMessage: options?.displayMessage,
-					images: options?.images,
-					files: options?.files,
-					visualAnnotations: options?.visualAnnotations,
-				} ),
-			} );
+		async continueSession(
+			sessionId,
+			prompt,
+			options
+		): Promise< { runId: string; sessionId?: string } > {
+			return api< { runId: string; sessionId?: string } >(
+				`/sessions/${ encodeURIComponent( sessionId ) }/messages`,
+				{
+					method: 'POST',
+					body: JSON.stringify( {
+						prompt,
+						turnId: options?.turnId,
+						threadEntryId: options?.threadEntryId,
+						reply: options?.reply,
+						displayMessage: options?.displayMessage,
+						images: options?.images,
+						files: options?.files,
+						visualAnnotations: options?.visualAnnotations,
+					} ),
+				}
+			);
 		},
 		async getActiveAgentRuns(): Promise< ActiveAgentRun[] > {
 			return api< ActiveAgentRun[] >( '/runs/active' );
@@ -1084,6 +1092,14 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				method: 'POST',
 				body: JSON.stringify( { content, editSession: options.editSession } ),
 			} );
+		},
+
+		async getAboutYou() {
+			const { content } = await api< { content: string | null } >( '/about-you' );
+			return content;
+		},
+		async saveAboutYou( content ) {
+			await api( '/about-you', { method: 'PUT', body: JSON.stringify( { content } ) } );
 		},
 
 		async getAiSettings(): Promise< AiSettings > {
@@ -1284,6 +1300,8 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			api( '/organization/bots', { method: 'PUT', body: JSON.stringify( draft ) } ),
 		deleteOrganizationBot: ( id ) =>
 			api( `/organization/bots/${ encodeURIComponent( id ) }`, { method: 'DELETE' } ),
+		requestKnowledge: ( request ) =>
+			api( '/organization/knowledge', { method: 'POST', body: JSON.stringify( request ) } ),
 		getOrganizationAutomations: () => api( '/organization/automations' ),
 		changeOrganizationAutomation: ( change ) =>
 			api( '/organization/automations', { method: 'PUT', body: JSON.stringify( change ) } ),

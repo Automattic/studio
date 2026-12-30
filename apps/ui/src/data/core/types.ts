@@ -68,6 +68,7 @@ import type {
 	BotChange,
 	ListedBot as OrganizationBot,
 } from '@studio/common/sites/organization-bots';
+import type { KnowledgeRequest, KnowledgeResult } from '@studio/common/sites/knowledge';
 import type { ListedSiteAbility } from '@studio/common/sites/site-abilities';
 import type {
 	OrganizationChannel,
@@ -526,13 +527,23 @@ export interface Connector {
 		provider: SitesProviderId,
 		input: Record< string, string >
 	): Promise< ProviderSites[ SitesProviderId ] >;
-	// Runs one of the provider's actions on the computer, for its connect form.
+	// Desktop alerts for mentions and finished replies.
 	notifySiteMentions?( batch: {
 		siteId: string;
 		account: number | null;
 		// The preview covers the open conversation, so its mentions alert too.
 		chatHidden: boolean;
-		mentions: ( SiteMention & { unseen: boolean } )[];
+		mentions?: ( SiteMention & { unseen: boolean } )[];
+		threadReplies?: ( Omit< SiteMention, 'channel' > & {
+			channel: { name: string };
+			unseen: boolean;
+		} )[];
+		replies?: ( Pick<
+			SiteMention,
+			'conversationId' | 'messageId' | 'author' | 'preview' | 'createdAt'
+		> & {
+			unseen: boolean;
+		} )[];
 	} ): Promise< void >;
 	onOpenSiteConversation?(
 		listener: ( target: { siteId: string; conversationId: string } ) => void
@@ -652,13 +663,14 @@ export interface Connector {
 		prompt: string,
 		options?: {
 			turnId?: string;
+			threadEntryId?: string;
 			reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
 			displayMessage?: string;
 			images?: StudioChatImage[];
 			files?: StudioChatFileAttachment[];
 			visualAnnotations?: StudioVisualAnnotationSummary[];
 		}
-	): Promise< { runId: string } >;
+	): Promise< { runId: string; sessionId?: string } >;
 	getActiveAgentRuns(): Promise< ActiveAgentRun[] >;
 	// Persist a UI-driven model override for the session. The CLI picks this up
 	// on the next turn; the change survives reloads because it's written to the
@@ -743,6 +755,11 @@ export interface Connector {
 		content: string,
 		options?: { editSession?: { previousContent: string } }
 	): Promise< void >;
+
+	// What the user's bots know about them, which bots add to. `null` until the
+	// bots are set up.
+	getAboutYou(): Promise< string | null >;
+	saveAboutYou( content: string ): Promise< void >;
 
 	// The chat provider and each provider's account. Disconnecting the selected
 	// provider falls back to WordPress.com.
@@ -860,6 +877,8 @@ export interface Connector {
 	// Adds a bot, or changes the one with the draft's id. Both writes return the bots there are then.
 	saveOrganizationBot( draft: BotChange ): Promise< OrganizationBot[] >;
 	deleteOrganizationBot( id: string ): Promise< OrganizationBot[] >;
+	// The Knowledge pages that the bots on this computer share.
+	requestKnowledge( request: KnowledgeRequest ): Promise< KnowledgeResult >;
 	// What the bots do on a schedule. A change returns the automations there are then.
 	getOrganizationAutomations(): Promise< Automation[] >;
 	changeOrganizationAutomation( change: AutomationChange ): Promise< Automation[] >;

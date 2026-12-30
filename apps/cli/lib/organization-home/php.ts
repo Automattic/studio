@@ -47,7 +47,7 @@ if ( 'cli' !== PHP_SAPI ) {
 				'moved'  => studio_leave_out_bot( $input ),
 				'memory' => studio_save_memory( $input ),
 				'save-skill' => studio_save_bot_skill( $input ),
-				'knowledge' => studio_use_knowledge( $input ),
+				'knowledge' => studio_dispatch_knowledge( $input ),
 				'automations' => studio_change_automations( $input ),
 				'turn'   => studio_take_turn( $input ),
 				'members' => studio_chat_members( $input ),
@@ -73,9 +73,13 @@ function studio_run( $ability, $input ) {
 	return $result;
 }
 
-function studio_get_agents() {
+function studio_set_home_user() {
 	$admins = get_users( array( 'role' => 'administrator', 'number' => 1, 'orderby' => 'ID', 'fields' => 'ID' ) );
 	wp_set_current_user( (int) ( $admins[0] ?? 0 ) );
+}
+
+function studio_get_agents() {
+	studio_set_home_user();
 	return array_column( studio_run( 'datamachine/list-agents', array() )['agents'] ?? array(), null, 'agent_slug' );
 }
 
@@ -258,8 +262,25 @@ function studio_read_answers( $policy ) {
 	return '' === $rule ? array( 'answers' => $policy['respond'] ) : array( 'answers' => 'rule', 'rule' => $rule );
 }
 
+// All but the rules for every bot, which are the person's instructions: every chat gets those.
 function studio_list_files( $agent_id ) {
-	return studio_run( 'datamachine/list-injectable-memory-files', array( 'agent_id' => $agent_id, 'user_id' => get_current_user_id() ) );
+	$files = studio_run( 'datamachine/list-injectable-memory-files', array( 'agent_id' => $agent_id, 'user_id' => get_current_user_id() ) )['files'] ?? array();
+	return array_values( array_filter( $files, static fn( $file ) => 'RULES.md' !== $file['filename'] ) );
+}
+
+// Where the rules for every bot are. They start as the instructions the person wrote before.
+function studio_get_rules_path() {
+	$path  = ( new DataMachine\\Core\\FilesRepository\\DirectoryManager() )->get_shared_directory() . '/RULES.md';
+	$rules = is_file( $path ) ? file_get_contents( $path ) : '';
+	// Data Machine's starter text. A person who cleared theirs has an empty file.
+	if ( ! is_file( $path ) || str_starts_with( $rules, "# Site Rules\\n\\nHow every agent on " ) ) {
+		$written = dirname( ABSPATH, 2 ) . '/knowledge/instructions.md';
+		wp_mkdir_p( dirname( $path ) );
+		if ( false === file_put_contents( $path, is_file( $written ) ? file_get_contents( $written ) : '' ) ) {
+			throw new Exception( 'The instructions could not be saved.' );
+		}
+	}
+	return $path;
 }
 
 function studio_list_bots() {
@@ -288,7 +309,7 @@ function studio_list_bots() {
 			'name'  => $bot['agent_name'],
 			'job'   => studio_read_instructions( $bot['agent_id'], 'Job' ),
 			'icon'  => $icon( $config['icon_url'] ?? '' ),
-			'files' => $files['files'] ?? array(),
+			'files' => $files,
 			'sharedSkills' => $config['datamachine_subagent']['skill_policy']['allowed'] ?? array(),
 			'ownSkills' => studio_read_bot_skills( $bot['agent_id'] ),
 		) + studio_read_bot_model( $config )
@@ -302,8 +323,11 @@ function studio_list_bots() {
 	if ( str_starts_with( studio_read_instructions( $studio['agent_id'], 'Identity' ), 'You are **' . $studio['agent_name'] . '**, an AI assistant managing' ) ) {
 		studio_write_instructions( $studio['agent_id'], 'Identity', 'WordPress Studio gives you your instructions. What this file says adds to them.' );
 	}
-	$listed[] = array( 'id' => 'studio', 'name' => 'WordPress Studio', 'files' => studio_list_files( $studio['agent_id'] )['files'] ?? array() )
-		+ studio_read_bot_model( studio_read_config( $studio['agent_id'] ) )
+	$config = studio_read_config( $studio['agent_id'] );
+	$skills = $config['datamachine_subagent']['skill_policy']['allowed'] ?? null;
+	$listed[] = array( 'id' => 'studio', 'name' => 'WordPress Studio', 'files' => studio_list_files( $studio['agent_id'] ), 'rules' => studio_get_rules_path() )
+		+ studio_read_bot_model( $config )
+		+ ( is_array( $skills ) ? array( 'sharedSkills' => $skills ) : array() )
 		+ studio_read_answers( $policies['agent:studio'] );
 	return $listed;
 }
@@ -392,7 +416,7 @@ function studio_save_memory( $input ) {
 	if ( ! $bot ) {
 		throw new Exception( 'That bot is no longer there.' );
 	}
-	studio_run( 'datamachine/update-agent-memory', array( 'agent_id' => $bot['agent_id'] ) + array_intersect_key( $input, array_flip( array( 'file', 'section', 'content', 'mode' ) ) ) );
+	studio_run( 'datamachine/update-agent-memory', array( 'agent_id' => $bot['agent_id'], 'user_id' => get_current_user_id() ) + array_intersect_key( $input, array_flip( array( 'file', 'section', 'content', 'mode' ) ) ) );
 	return studio_list_bots();
 }
 
@@ -405,47 +429,224 @@ function studio_run_wiki( $ability, $input ) {
 	return $result;
 }
 
-// Finds, reads, adds or changes a document, as the bot that asks.
-function studio_use_knowledge( $input ) {
-	studio_get_agents();
-	// A document names the bot that changed it. One that lives on a site isn't an agent here, and
-	// Data Machine names Studio's own after this WordPress.
-	$agents = WP_Agents_Registry::get_instance();
-	if ( $agents->is_registered( $input['id'] ) ) {
-		$agents->unregister( $input['id'] );
+// Serialize writes from people and bots across PHP workers, including the version check.
+function studio_dispatch_knowledge( $input ) {
+	if ( in_array( $input['action'], array( 'list', 'read' ), true ) ) {
+		return studio_use_knowledge( $input );
 	}
-	$agents->register( $input['id'], array( 'label' => $input['name'] ) );
-	add_filter( 'agents_api_execution_principal', static fn() => AgentsAPI\\AI\\WP_Agent_Execution_Principal::user_session( get_current_user_id(), $input['id'] ) );
-	// Intelligence 2.0.1 saves the text as it is, and WordPress then removes its backslashes.
-	add_filter( 'wp_insert_post_data', static fn( $post ) => 'wiki' === $post['post_type'] ? array( 'post_content' => wp_slash( $post['post_content'] ) ) + $post : $post );
-	$document = (string) ( $input['document'] ?? '' );
-	$all      = static fn() => array_map( static fn( $post ) => array( 'id' => $post->ID, 'title' => $post->post_title ), get_posts( array( 'post_type' => 'wiki', 'numberposts' => 200, 'orderby' => 'title', 'order' => 'ASC' ) ) );
+	$lock = fopen( dirname( ABSPATH ) . '/knowledge-write.lock', 'c' );
+	if ( ! $lock ) {
+		throw new Exception( 'Could not lock Knowledge.' );
+	}
+	try {
+		if ( ! flock( $lock, LOCK_EX ) ) {
+			throw new Exception( 'Could not lock Knowledge.' );
+		}
+		return studio_use_knowledge( $input );
+	} finally {
+		fclose( $lock );
+	}
+}
 
-	if ( ! isset( $input['content'] ) ) {
-		if ( '' !== $document ) {
-			$article = studio_run_wiki( 'read', array( 'slug' => $document ) )['article'];
-			$editor  = $article['last_editor'] ?? array();
-			return array( 'title' => $article['title'], 'content' => $article['content'], 'changed' => $article['modified'], 'changedBy' => $editor['bot']['label'] ?? 'the user' );
-		}
-		$query = trim( $input['query'] ?? '' );
-		$found = '' === $query ? array() : studio_run_wiki( 'search', array( 'query' => $query, 'limit' => 20 ) )['results'];
-		return array( 'documents' => $found ? array_map( static fn( $item ) => array( 'id' => $item['id'], 'title' => $item['title'], 'excerpt' => $item['snippet'] ?? '' ), $found ) : $all() );
+function studio_knowledge_pages() {
+	$pages = array();
+	foreach ( get_posts( array( 'post_type' => 'wiki', 'post_status' => 'publish', 'numberposts' => -1, 'orderby' => 'title ID', 'order' => 'ASC', 'update_post_meta_cache' => false, 'update_post_term_cache' => false ) ) as $post ) {
+		$pages[ $post->ID ] = array( 'id' => (int) $post->ID, 'title' => $post->post_title, 'parent' => (int) $post->post_parent );
 	}
-	if ( '' === $document ) {
-		$title = trim( $input['title'] ?? '' );
-		if ( '' === $title ) {
-			throw new Exception( 'A new document needs a title.' );
+	foreach ( $pages as &$page ) {
+		if ( ! isset( $pages[ $page['parent'] ] ) ) {
+			$page['parent'] = 0;
 		}
-		foreach ( $all() as $known ) {
-			if ( 0 === strcasecmp( $known['title'], $title ) ) {
-				throw new Exception( 'Document ' . $known['id'] . ' already has that title. Change it instead.' );
+	}
+	return $pages;
+}
+
+function studio_knowledge_path( $pages, $id ) {
+	$path = array();
+	while ( isset( $pages[ $id ] ) && ! isset( $path[ $id ] ) ) {
+		$path[ $id ] = $pages[ $id ]['title'];
+		$id = $pages[ $id ]['parent'];
+	}
+	return $path;
+}
+
+function studio_knowledge_children( $pages, $id ) {
+	return array_values( array_filter( $pages, static fn( $page ) => $id === $page['parent'] ) );
+}
+
+function studio_knowledge_title_taken( $siblings, $title, $except ) {
+	$fold = static fn( $text ) => function_exists( 'mb_strtolower' ) ? mb_strtolower( $text, 'UTF-8' ) : strtolower( $text );
+	foreach ( $siblings as $sibling ) {
+		if ( $sibling['id'] !== $except && $fold( $sibling['title'] ) === $fold( $title ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function studio_read_knowledge_page( $page, $pages, $by_bot ) {
+	$post = get_post( $page['id'] );
+	$details = studio_run_wiki( 'read', array( 'slug' => (string) $page['id'] ) )['article'];
+	$editor = $details['last_editor'] ?? null;
+	$modified = $details['modified'];
+	// WordPress's modified date only has second precision.
+	$version = hash( 'sha256', wp_json_encode( array( $modified, $page, $post->post_content, $editor ) ) );
+	return $page + array(
+		'content' => $post->post_content,
+		'changed' => $by_bot ? $modified : $version,
+		'changedBy' => $editor['bot']['label'] ?? ( $by_bot ? 'the user' : null ),
+	) + ( $by_bot ? array(
+		'inside' => implode( ' › ', array_reverse( studio_knowledge_path( $pages, $page['parent'] ) ) ),
+		'children' => studio_knowledge_children( $pages, $page['id'] ),
+	) : array( 'modified' => $modified ) );
+}
+
+function studio_delete_knowledge_page( $pages, $page, $choice ) {
+	$id = $page['id'];
+	$children = studio_knowledge_children( $pages, $id );
+	if ( $children && ! in_array( $choice, array( 'keep', 'delete' ), true ) ) {
+		return array( 'refused' => 'choose' );
+	}
+	if ( 'keep' === $choice ) {
+		$siblings = studio_knowledge_children( $pages, $page['parent'] );
+		$siblings = array_filter( $siblings, static fn( $sibling ) => $sibling['id'] !== $id );
+		foreach ( $children as $child ) {
+			if ( studio_knowledge_title_taken( $siblings, $child['title'], $child['id'] ) ) {
+				return array( 'refused' => 'keep-taken' );
 			}
+			$siblings[] = $child;
 		}
-		$saved = studio_run_wiki( 'create', array( 'title' => $title, 'content' => $input['content'] ) );
-	} elseif ( isset( $input['find'] ) ) {
-		$saved = studio_run_wiki( 'patch', array( 'slug' => $document, 'find' => $input['find'], 'replace' => $input['content'] ) );
+		foreach ( $children as $child ) {
+			studio_run_wiki( 'move', array( 'slug' => (string) $child['id'], 'parent' => (string) $page['parent'] ) );
+		}
+	} elseif ( 'delete' === $choice ) {
+		foreach ( $children as $child ) {
+			studio_delete_knowledge_page( $pages, $child, 'delete' );
+		}
+	}
+	studio_run_wiki( 'delete', array( 'slug' => (string) $id ) );
+	return array( 'success' => true );
+}
+
+function studio_use_knowledge( $input ) {
+	$by_bot = isset( $input['id'] );
+	if ( $by_bot ) {
+		studio_get_agents();
+		// Site bots may not be registered in this WordPress, and Data Machine gives local bots other names.
+		$agents = WP_Agents_Registry::get_instance();
+		if ( $agents->is_registered( $input['id'] ) ) {
+			$agents->unregister( $input['id'] );
+		}
+		$agents->register( $input['id'], array( 'label' => $input['name'] ) );
+		add_filter( 'agents_api_execution_principal', static fn() => AgentsAPI\\AI\\WP_Agent_Execution_Principal::user_session( get_current_user_id(), $input['id'] ) );
 	} else {
-		$saved = studio_run_wiki( 'update', array( 'slug' => $document ) + array_intersect_key( $input, array( 'title' => 1, 'content' => 1 ) ) );
+		studio_set_home_user();
+	}
+	$action = $input['action'];
+	$id = $input['page'] ?? 0;
+	$pages = studio_knowledge_pages();
+	if ( 'list' === $action ) {
+		$query = trim( $input['query'] ?? '' );
+		if ( '' !== $query ) {
+			$found = studio_run_wiki( 'search', array( 'query' => $query, 'limit' => 20 ) )['results'];
+			$matches = array();
+			foreach ( $found as $item ) {
+				if ( isset( $pages[ $item['id'] ] ) ) {
+					$page = $pages[ $item['id'] ];
+					$matches[] = $page + array( 'inside' => implode( ' › ', array_reverse( studio_knowledge_path( $pages, $page['parent'] ) ) ), 'excerpt' => $item['snippet'] ?? '' );
+				}
+			}
+			return array( 'pages' => $matches );
+		}
+		if ( ! $by_bot ) {
+			return array( 'pages' => array_values( $pages ) );
+		}
+		// List in tree order so a capped list never has a page without the pages above it.
+		$groups = array();
+		foreach ( $pages as $page ) {
+			$groups[ $page['parent'] ][] = $page;
+		}
+		$listed = array();
+		$visit = static function ( $parent ) use ( &$visit, &$listed, $groups ) {
+			foreach ( $groups[ $parent ] ?? array() as $page ) {
+				if ( count( $listed ) >= 200 ) break;
+				$listed[] = $page;
+				$visit( $page['id'] );
+			}
+		};
+		$visit( 0 );
+		return array( 'pages' => $listed, 'more' => count( $pages ) > count( $listed ) );
+	}
+	if ( 'add' !== $action && ! isset( $pages[ $id ] ) ) {
+		return array( 'refused' => 'gone' );
+	}
+	if ( 'read' === $action ) {
+		return studio_read_knowledge_page( $pages[ $id ], $pages, $by_bot );
+	}
+
+	// Intelligence passes changed text unslashed. Use WP's original input, before block conversion or HTML filtering.
+	// Unchanged text (on a move, rename or trash) is already slashed by WordPress.
+	$write_text = false;
+	$new_title = null;
+	add_filter( 'wp_insert_post_data', static function ( $data, $post, $original ) use ( &$write_text, &$new_title ) {
+		if ( 'wiki' !== $data['post_type'] ) {
+			return $data;
+		}
+		if ( isset( $original['post_content'] ) ) {
+			$data['post_content'] = $write_text ? wp_slash( $original['post_content'] ) : $original['post_content'];
+		}
+		if ( null !== $new_title ) {
+			$data['post_title'] = wp_slash( $new_title );
+		}
+		return $data;
+	}, PHP_INT_MAX, 3 );
+	if ( 'delete' === $action ) {
+		return studio_delete_knowledge_page( $pages, $pages[ $id ], $input['descendants'] ?? null );
+	}
+	$parent = $input['inside'] ?? ( $pages[ $id ]['parent'] ?? 0 );
+	if ( $parent && ! isset( $pages[ $parent ] ) ) {
+		return array( 'refused' => 'place-gone' );
+	}
+	if ( isset( studio_knowledge_path( $pages, $parent )[ $id ] ) ) {
+		return array( 'refused' => 'cycle' );
+	}
+	$title = isset( $input['title'] ) ? trim( wp_strip_all_tags( $input['title'] ) ) : ( $pages[ $id ]['title'] ?? '' );
+	if ( '' === $title ) {
+		return array( 'refused' => 'title' );
+	}
+	if ( 'save' === $action && ! $by_bot && studio_read_knowledge_page( $pages[ $id ], $pages, false )['changed'] !== $input['changed'] ) {
+		return array( 'refused' => 'changed' );
+	}
+	if ( ( 'add' === $action || $parent !== $pages[ $id ]['parent'] || $title !== $pages[ $id ]['title'] ) && studio_knowledge_title_taken( studio_knowledge_children( $pages, $parent ), $title, $id ) ) {
+		return array( 'refused' => 'taken' );
+	}
+	if ( 'add' === $action && '' === trim( wp_strip_all_tags( $input['content'] ?? '' ) ) ) {
+		return array( 'refused' => 'blank' );
+	}
+
+	if ( isset( $input['find'] ) && ( ! $id || ! isset( $input['content'] ) || '' === $input['find'] || 1 !== substr_count( get_post( $id )->post_content, $input['find'] ) ) ) {
+		return array( 'refused' => 'match' );
+	}
+
+	$target = array( 'slug' => (string) $id );
+	if ( 'add' === $action ) {
+		$write_text = true;
+		$new_title = $title;
+		$saved = studio_run_wiki( 'create', array( 'title' => $title, 'content' => $input['content'], 'parent' => (string) $parent, 'status' => 'publish' ) );
+	} else {
+		$saved = array( 'article' => $pages[ $id ] );
+		if ( 'move' === $action || isset( $input['inside'] ) ) {
+			$saved = studio_run_wiki( 'move', $target + array( 'parent' => (string) $parent ) );
+		}
+		$write_text = isset( $input['content'] );
+		if ( isset( $input['find'] ) ) {
+			$saved = studio_run_wiki( 'patch', $target + array( 'find' => $input['find'], 'replace' => $input['content'] ) );
+			$write_text = false;
+		}
+		$new_title = $title !== $pages[ $id ]['title'] ? $title : null;
+		if ( $write_text || null !== $new_title ) {
+			$saved = studio_run_wiki( 'update', $target + ( null !== $new_title ? array( 'title' => $new_title ) : array() ) + ( $write_text ? array( 'content' => $input['content'] ) : array() ) );
+		}
 	}
 	return array( 'id' => $saved['article']['id'], 'title' => $saved['article']['title'] );
 }

@@ -122,13 +122,28 @@ export async function pathExists( path: string ): Promise< boolean > {
 	}
 }
 
+async function isSameFile( source: string, destination: string ): Promise< boolean > {
+	try {
+		const [ from, to ] = await Promise.all( [
+			fsPromises.stat( source ),
+			fsPromises.stat( destination ),
+		] );
+		// Setting a file's time can lose the fraction of a millisecond.
+		return from.size === to.size && Math.abs( from.mtimeMs - to.mtimeMs ) < 1;
+	} catch {
+		return false;
+	}
+}
+
 // The source may be mutated while copying (e.g. duplicating a running site whose
 // SQLite journal and cache files come and go), so entries that disappear between
 // enumeration and copy are skipped rather than failing the whole copy. A missing
 // top-level source still throws.
+// `skipCopied` continues an earlier copy: files with the same size and time are left alone.
 export async function recursiveCopyDirectory(
 	source: string,
-	destination: string
+	destination: string,
+	options: { skipCopied?: boolean } = {}
 ): Promise< void > {
 	const entries = await fsPromises.readdir( source, { withFileTypes: true } );
 
@@ -141,8 +156,11 @@ export async function recursiveCopyDirectory(
 
 			try {
 				if ( entry.isDirectory() ) {
-					await recursiveCopyDirectory( sourcePath, destinationPath );
+					await recursiveCopyDirectory( sourcePath, destinationPath, options );
 				} else if ( entry.isFile() ) {
+					if ( options.skipCopied && ( await isSameFile( sourcePath, destinationPath ) ) ) {
+						return;
+					}
 					await fsPromises.cp( sourcePath, destinationPath, {
 						mode: fs.constants.COPYFILE_FICLONE,
 						preserveTimestamps: true,

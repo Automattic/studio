@@ -117,9 +117,6 @@ describe( 'xai account', () => {
 
 		const key = await xaiAi.model( { method: 'api-key', apiKey: 'xai-key' }, 'grok-4.3', {} );
 		expect( key.apiKey ).toBe( 'xai-key' );
-		expect( key.rewriteError!( 'xai API error (401): bad key' ) ).toContain(
-			'rejected the API key'
-		);
 
 		await expect( xaiAi.model( undefined, 'grok-4.7', {} ) ).rejects.toBeInstanceOf(
 			NotConnectedError

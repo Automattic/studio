@@ -81,9 +81,7 @@
 		"appdmg": {
 			"image-size": "^2.1.0"
 		},
-		"node-gyp": {
-			"tar": "^8.0.2"
-		},
+		"node-gyp": "^13.0.1",
 		"readdir-glob": {
 			"minimatch": "^11.0.28"
 		}

@@ -128,7 +128,7 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 			);
 			onServer( 'acme-wp comment create --comment_post_ID=1 --comment_content=LiveComment' );
 			const orders = () =>
-				onServer( 'acme-wp db query "SELECT post_title FROM acme_posts" --skip-column-names' );
+				onServer( 'acme-wp post list --post_type=shop_order --field=post_title' );
 
 			const refused = await sync( 'push', 'all' );
 			expect( refused.code ).not.toBe( 0 );

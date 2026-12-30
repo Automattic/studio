@@ -676,6 +676,9 @@ describe( 'pi runtime', () => {
 		);
 		expect( reviewer?.description ).toContain( 'annotate:' );
 		expect( reviewer?.description ).not.toMatch( /private-ledger|Private annotations/ );
+		// Only WordPress Studio's own agent manages sites.
+		expect( mocks.createdSessions[ 2 ].options.tools ).toContain( 'wp_cli' );
+		expect( mocks.createdSessions[ 2 ].options.tools ).not.toContain( 'site_push' );
 
 		await runRuntime( { prompt: 'hello', model: 'fast', session: newSession() } );
 		const studio = mocks.createdSessions[ 3 ].options.customTools?.find(

@@ -296,7 +296,7 @@ it( 'adds, changes and deletes a bot', async () => {
 	click( 'Save' );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	const { tools: picked } = bots[ 1 ].toolPolicy as { tools: string[] };
-	expect( picked ).toContain( 'need_for_speed' );
+	expect( picked ).toContain( 'take_screenshot:read' );
 	expect( picked ).toContain( 'shop/refund-order' );
 	expect( picked ).not.toContain( 'Read' );
 	expect( picked ).not.toContain( 'Bash' );
@@ -810,7 +810,7 @@ it( 'moves a bot to a live site', async () => {
 			id: 'ledger',
 			name: 'Ledger',
 			answers: 'mention',
-			toolPolicy: { mode: 'allow', categories: [ 'studio-own' ], tools: [ 'site_push' ] },
+			toolPolicy: { mode: 'deny', tools: [ 'Bash' ] },
 		},
 	];
 	const moved = () => bots.length === 1;
@@ -837,10 +837,7 @@ it( 'moves a bot to a live site', async () => {
 	renderWithProviders( <BotsPanel />, { connector } );
 	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Move to a live site' } ) );
-	const dialog = within( await screen.findByRole( 'dialog' ) );
-	expect( dialog.getAllByRole( 'listitem' ).map( ( item ) => item.textContent ) ).toEqual( [
-		'Push to a live site',
-	] );
+	expect( await screen.findByText( /starts there without tools/ ) ).toBeVisible();
 	click( 'Move' );
 	expect( await screen.findByText( 'This site can’t run bots yet.' ) ).toBeVisible();
 	click( 'Move' );

@@ -58,6 +58,7 @@ import {
 	type ToolPromptContribution,
 } from '@studio/agent/core/system-prompt';
 import { applyToolPolicy } from '@studio/agent/core/tool-policy';
+import { STUDIO_TOOLS } from '@studio/common/sites/bot-tools';
 import { assertToolCallAllowed } from '@studio/agent/node/tool-safety';
 import { resolveConversationTools } from '@studio/agent/node/tools';
 import { createSiteBotTools } from '@studio/agent/node/tools/site-bot-tools';
@@ -883,7 +884,11 @@ function buildAgentTools(
 	];
 	// A policy the site wrote means the site's tool when both have one of that name.
 	const tools = [
-		...studioTools.filter( ( { name } ) => ! siteTools.some( ( tool ) => tool.name === name ) ),
+		...studioTools
+			.filter(
+				( { name } ) => ! config.bot || config.bot.isStudio || ! STUDIO_TOOLS.includes( name )
+			)
+			.filter( ( { name } ) => ! siteTools.some( ( tool ) => tool.name === name ) ),
 		...siteTools,
 	];
 	return ( config.bot?.toolPolicies ?? [] ).reduce< AgentToolAny[] >(

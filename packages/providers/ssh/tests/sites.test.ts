@@ -192,6 +192,31 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 		}
 	}
 
+	it( 'approves a bot’s change signed in as the user', async () => {
+		const calls: { path?: string; auth?: string; body: unknown }[] = [];
+		await withAgent(
+			'editor',
+			async ( { remote } ) => {
+				const input = { approval: 'act_1', decision: 'accepted' };
+				await sshSites.action!( undefined, 'resolveApproval', input, remote );
+				expect( calls ).toEqual( [
+					{
+						path: '/wp-json/wp-abilities/v1/abilities/agents/resolve-pending-action/run',
+						auth: expect.stringMatching( /^Basic / ),
+						body: { input: { action_id: 'act_1', decision: 'accepted' } },
+					},
+				] );
+			},
+			async ( req, res ) => {
+				let body = '';
+				for await ( const chunk of req ) body += chunk;
+				calls.push( { path: req.url, auth: req.headers.authorization, body: JSON.parse( body ) } );
+				res.setHeader( 'Content-Type', 'application/json' );
+				res.end( JSON.stringify( { action_id: 'act_1' } ) );
+			}
+		);
+	} );
+
 	it( 'uploads a file over the authenticated SSH forward before sending a URL-only turn', async () => {
 		const calls: { path?: string; auth?: string; body: unknown }[] = [];
 		const data = Buffer.alloc( 256 * 1024, 65 ).toString( 'base64' );

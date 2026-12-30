@@ -168,6 +168,8 @@ If you've built a substantial new feature — especially one generated with AI a
 
 **Gate App-Specific Agent Tools**: The agent also runs in a terminal and behind `studio mcp`, where no Studio UI is attached. Gate a tool that needs one app, and its mentions in the system prompt, on what the host provides (such as `host.ui`), and test both branches. See [Tools](packages/agent/README.md#tools).
 
+**What the App Can Do, the Agent Can Do**: A new command, preference or change to the UI store needs a way for the agent to do the same, or a reason why it can't. `apps/ui/src/features/commands/agent-coverage.test.ts` and the two lists in `packages/agent/core/ui-settings.ts` fail until it has one. See [Controlling the app](packages/agent/README.md#controlling-the-app).
+
 **Agent Tools Reach a Site Through `SiteAccess`**: A tool that reads or writes a site's files, runs WP-CLI on it or opens its pages gets the site from `openSite` or `openSiteOf` (`packages/agent/core/site-access.ts`) and works through what it returns. Going around it works on local sites and breaks live ones, with no test failing. See [Working on the server](docs/design-docs/live-mode.md#working-on-the-server).
 
 **Where Agent Guidance Goes**: Before adding text for the agent, check whether code can do the job. What is true for every bot goes in the system prompt, what only Studio's own agent needs in `packages/agent/core/studio-agent-instructions.ts`, procedures in skills, and facts about one tool in its description. See [Tools](packages/agent/README.md#tools).

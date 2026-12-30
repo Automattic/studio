@@ -31,6 +31,7 @@ import { createSaveBotSkillTool, saveSkillTool } from '@studio/agent/node/tools/
 import { createPreviewTool } from './create-preview';
 import { createSiteTool } from './create-site';
 import { deletePreviewTool } from './delete-preview';
+import { copySiteTool } from './copy-site';
 import { deleteSiteTool } from './delete-site';
 import { exportSiteTool } from './export-site';
 import { importSiteTool } from './import-site';
@@ -73,6 +74,7 @@ export function studioToolDefinitions(
 		startSiteTool,
 		stopSiteTool,
 		deleteSiteTool,
+		copySiteTool,
 		createPreviewTool,
 		listPreviewsTool,
 		updatePreviewTool,

@@ -13,11 +13,11 @@ import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { UserRoundIcon } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef } from 'react';
-import { previewTabsKey, useOpenPreviewTab } from '@/data/preview-tabs';
+import { previewTabsKey } from '@/data/preview-tabs';
 import { useSiteDesign } from '@/data/queries/use-site-design';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { getSiteType, siteIcons } from '@/data/site-environment';
-import { useSessionPreviewActions } from '@/data/use-session-ui';
+import { useOpenPreviewTab, useSessionPreviewActions } from '@/data/use-session-ui';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { getSiteUrl } from '@/features/sites/get-site-url';
@@ -85,9 +85,10 @@ export function useSiteToolActions(
 			return;
 		trackOpen( path );
 		runLayoutTransition( () => {
+			const shown = preview?.current().siteId === site.id;
 			preview?.setSite( site.id );
 			preview?.setOpen( true );
-			if ( preview?.current().siteId !== site.id ) {
+			if ( ! shown ) {
 				return navigate( { to: '/sites/$siteId', params: { siteId: site.id } } );
 			}
 		} );

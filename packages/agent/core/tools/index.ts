@@ -17,6 +17,7 @@ import { scaffoldThemeTool } from './scaffold-theme';
 import { sendFeedbackTool } from './send-feedback';
 import { createSkillTool } from './skill';
 import { createTakeScreenshotTool, takeScreenshotTool } from './take-screenshot';
+import { createUiControlTools } from './ui-control';
 import { createWpCliTool, runWpCliTool } from './wp-cli';
 import { WPCOM_REQUEST_TOOL_NAME } from './wpcom-request';
 import type {
@@ -204,6 +205,12 @@ export function bindConversationTools(
 			? bindWorkOfArtTools( host, { tracks, liveSite: options.liveSite } )
 			: [] ),
 		...chatTools.map( ( tool ) => bindTool( tool, host ) ),
+		// Only an app whose UI can be driven, with someone watching it.
+		...( host.ui?.control && ! unattended
+			? createUiControlTools( { onAskUser, settings: !! host.ui.settings } ).map( ( tool ) =>
+					bindTool( tool, host )
+			  )
+			: [] ),
 		...( onAskUser
 			? [
 					bindTool(

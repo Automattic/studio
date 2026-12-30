@@ -961,6 +961,12 @@ describe( 'Studio AI MCP tools', () => {
 		);
 	} );
 
+	it( 'site_copy duplicates the site and names the copy', async () => {
+		const result = await getTool( 'site_copy' ).rawHandler( { nameOrPath: 'My Site' } );
+		expect( host.sites.copy ).toHaveBeenCalledWith( mockSite, expect.any( Function ) );
+		expect( getTextContent( result ) ).toContain( '"My Site Copy" in /sites/my-site-copy' );
+	} );
+
 	describe( 'site_export', () => {
 		it( 'exports a Blueprint to a timestamped zip by default', async () => {
 			const result = await getTool( 'site_export' ).rawHandler( {

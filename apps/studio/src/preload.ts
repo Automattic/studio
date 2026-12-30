@@ -288,6 +288,7 @@ const api: IpcApi = {
 	steerAiAgentRun: ( ...args ) => ipcRendererInvoke( 'steerAiAgentRun', ...args ),
 	interruptAiAgentRun: ( runId ) => ipcRendererInvoke( 'interruptAiAgentRun', runId ),
 	answerAiAgentQuestion: ( ...args ) => ipcRendererInvoke( 'answerAiAgentQuestion', ...args ),
+	answerAiAgentUiRequest: ( ...args ) => ipcRendererInvoke( 'answerAiAgentUiRequest', ...args ),
 	sendFeedback: ( feedback ) => ipcRendererInvoke( 'sendFeedback', feedback ),
 };
 

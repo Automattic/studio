@@ -769,6 +769,9 @@ export function createIpcConnector(): Connector {
 		async answerAgentQuestion( ...args ) {
 			await ipcApi.answerAiAgentQuestion( ...args );
 		},
+		async answerAgentUiRequest( ...args ) {
+			await ipcApi.answerAiAgentUiRequest( ...args );
+		},
 
 		onAgentEvent( listener ) {
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any

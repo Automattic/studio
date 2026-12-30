@@ -326,6 +326,7 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		site_start: __( 'Start site' ),
 		site_stop: __( 'Stop site' ),
 		site_delete: __( 'Delete site' ),
+		site_copy: __( 'Duplicate site' ),
 		site_push: __( 'Push site' ),
 		site_pull: __( 'Pull site' ),
 		site_import: __( 'Import site' ),
@@ -449,6 +450,7 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 		case 'site_start':
 		case 'site_stop':
 		case 'site_delete':
+		case 'site_copy':
 		case 'site_push':
 		case 'site_pull':
 		case 'site_import':

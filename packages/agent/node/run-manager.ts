@@ -24,6 +24,7 @@ import type {
 	StudioChatImage,
 } from '@studio/agent/protocol/chat-images';
 import type { JsonEvent } from '@studio/agent/protocol/json-events';
+import type { UiControlResult } from '@studio/agent/protocol/ui-control';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 
 /**
@@ -107,6 +108,8 @@ export interface AgentRunManager {
 		answers: Record< string, string >,
 		questionRequestId?: string
 	): void;
+	// Hands the agent the app's answer to a `ui.request` event.
+	answerAgentUiRequest( runId: string, requestId: string, result: UiControlResult ): void;
 }
 
 const INTERRUPT_FORCE_KILL_TIMEOUT_MS = 2000;
@@ -439,12 +442,21 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		);
 		return request;
 	}
+	function answerAgentUiRequest( runId: string, requestId: string, result: UiControlResult ): void {
+		const run = runsById.get( runId );
+		// A run that ended has nobody waiting for the answer.
+		if ( run?.child.connected && ! run.interrupted ) {
+			run.child.send( { type: 'ui.result', requestId, result } );
+		}
+	}
+
 	return {
 		steerAgentRun,
 		startAgentRun,
 		listActiveAgentRuns,
 		interruptAgentRun,
 		answerAgentRun,
+		answerAgentUiRequest,
 		startThreadReply: ( root, entryId, options, onStart ) =>
 			sendThreadReply( root, options.sessionId, entryId, async ( sessionId ) => {
 				// A reply sent right after the first one waits for the bot to finish.

@@ -2,6 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { RemoteSiteError } from '../errors';
 import { backupManifest, pruneBackups } from './checkpoint-folders';
 import { FALLBACKS } from './fallbacks';
+import { assertCanApply, CHECK_PUSHED_CONTENT } from './preflight';
 import {
 	inSite,
 	requireSingleSite,
@@ -24,6 +25,9 @@ import type { Readable } from 'node:stream';
  * The database is imported into staging tables, which get the server's URL while the live site keeps
  * serving, then swapped in with one RENAME TABLE. Each plugin and theme in the archive replaces the
  * live one whole; uploads and other content are merged.
+ *
+ * Before it changes the live site, the push checks that it can write everything it will replace. If
+ * it still fails before the tables are swapped, it puts the live plugins and themes back.
  */
 
 // The header of the SQLite plugin's own db.php drop-in, which Studio copies into its sites.
@@ -35,6 +39,7 @@ umask 077
 ${ syncFolder( path, run ) }
 mkdir -p "$base/.studio-sync"
 mkdir "$dir"
+# Without this, uploads that fill the disk would each leave a part of the site on it.
 trap 'rm -rf "$dir"' EXIT
 : > "$dir/pending"
 cat > "$dir/site.tar.gz"
@@ -54,12 +59,19 @@ dir=${ shellQuote( dir ) }
 source_prefix() { ls "$dir/site/sql" | sed -n 's/options\\.sql$//p' | awk '{ print length, $0 }' | sort -n | head -n 1 | cut -d ' ' -f 2-; }`;
 }
 
-function backupScript( site: SshConnection, wpCli: string, dir: string ): string {
+function unpackScript( site: SshConnection, wpCli: string, dir: string ): string {
 	return `${ prelude( site, wpCli, dir ) }
-trap 'if [ "$?" != 0 ]; then rm -rf "$dir"; fi' EXIT
+content=${ shellQuote( site.contentDir ) }
 mkdir "$dir/site"
 studio_untar "$dir/site.tar.gz" "$dir/site"
 rm "$dir/site.tar.gz"
+# The server's caching drop-ins belong to its host.
+rm -f "$dir/site/wp-content/advanced-cache.php" "$dir/site/wp-content/object-cache.php"
+${ CHECK_PUSHED_CONTENT }`;
+}
+
+function backupScript( site: SshConnection, wpCli: string, dir: string ): string {
+	return `${ prelude( site, wpCli, dir ) }
 [ -d "$dir/site/sql" ] || exit 0
 from=$(source_prefix)
 [ -n "$from" ] || { echo 'Error: The pushed database has no options table.' >&2; exit 1; }
@@ -177,6 +189,36 @@ foreach ( $pairs ? array( 'themes', 'plugins', 'mu-plugins' ) : array() as $fold
 	}
 }`;
 
+// Leaves the live site as it was when the script fails before the tables are swapped, but for what it
+// merged: puts back the plugins and themes `$dir/site/staged` lists, then removes the push's folder.
+function putBack(): string {
+	return `put_back() {
+	status=$?
+	trap - EXIT
+	set +e
+	failed=
+	[ ! -f "$dir/site/staged" ] || while IFS= read -r rel; do
+		live=$content/$rel
+		rm -rf "$live.studio-new"
+		if [ -e "$live.studio-old" ]; then old=$live.studio-old
+		elif [ -e "$dir/old/$rel" ]; then old=$dir/old/$rel
+		elif grep -qxF -e "$rel" "$dir/site/added" 2>/dev/null; then rm -rf "$live"; continue
+		else continue; fi
+		rm -rf "$live" && mv "$old" "$live" || failed=1
+	done < "$dir/site/staged"
+	# A move that stopped partway: the copy in the push's folder may be the whole one.
+	[ ! -e "$dir/moving/item" ] || failed=1
+	if [ -z "$failed" ]; then rm -rf "$dir"
+	else printf '%s %s\\n' ${ shellQuote(
+		__(
+			'The push failed, and WordPress Studio couldn’t put back all of the live site’s plugins and themes. What it replaced is on the server, in:'
+		)
+	) } "$dir" >&2; fi
+	exit "$status"
+}
+trap put_back EXIT`;
+}
+
 function applyScript( site: SshConnection, wpCli: string, dir: string ): string {
 	return `${ prelude( site, wpCli, dir ) }
 # From here on the live site changes, so the backup must be there to restore even if the connection
@@ -185,6 +227,7 @@ ${ backupManifest() }
 content=${ shellQuote( site.contentDir ) }
 tick=$(printf '\\140')
 export STUDIO_META="$dir/site/meta.json"
+${ putBack() }
 if [ -d "$dir/site/sql" ]; then
 	export STUDIO_SOURCE_PREFIX="$(source_prefix)"
 	studio_wp eval ${ shellQuote( DROP_STAGING ) }
@@ -199,28 +242,50 @@ if [ -d "$dir/site/sql" ]; then
 	studio_wp eval ${ shellQuote( FIT_TO_SERVER ) }
 fi
 if [ -d "$dir/site/wp-content" ]; then
-	# The server's caching drop-ins belong to its host.
-	rm -f "$dir/site/wp-content/advanced-cache.php" "$dir/site/wp-content/object-cache.php"
 	export STUDIO_PUSHED_CONTENT="$dir/site/wp-content"
 	studio_wp eval ${ shellQuote( REPLACE_FILE_URLS ) }
+	# Merging adds to the live site, so it goes first: it takes the most room, and a failure here has
+	# replaced no plugin or theme yet.
+	mkdir -p "$dir/site/replace/plugins" "$dir/site/replace/themes"
 	for item in "$dir"/site/wp-content/plugins/* "$dir"/site/wp-content/themes/*; do
 		[ -e "$item" ] || continue
 		rel=\${item#"$dir/site/wp-content/"}
-		live=$content/$rel
 		# The host manages what it links in, and may not let the site's user move it.
-		if [ -L "$live" ]; then rm -rf "$item"; continue; fi
-		rm -rf "$live.studio-new" "$live.studio-old"
-		mkdir -p "$(dirname "$live")" "$(dirname "$dir/old/$rel")"
-		mv "$item" "$live.studio-new"
-		[ ! -e "$live" ] || mv "$live" "$live.studio-old"
-		mv "$live.studio-new" "$live"
-		[ ! -e "$live.studio-old" ] || mv "$live.studio-old" "$dir/old/$rel"
+		if [ -L "$content/$rel" ]; then rm -rf "$item"; else mv "$item" "$dir/site/replace/$rel"; fi
 	done
-	cp -R "$dir/site/wp-content/." "$content/"
+	for item in "$dir"/site/wp-content/* "$dir"/site/wp-content/.[!.]*; do
+		[ -e "$item" ] || continue
+		live=$content/\${item##*/}
+		# Into the folder, so one that links elsewhere, such as shared uploads, keeps its link.
+		if [ -d "$item" ] && [ ! -L "$item" ]; then mkdir -p "$live"; cp -R "$item/." "$live/"
+		else cp -R "$item" "$live"; fi
+	done
+	for item in "$dir"/site/replace/plugins/* "$dir"/site/replace/themes/*; do
+		[ -e "$item" ] || continue
+		rel=\${item#"$dir/site/replace/"}
+		live=$content/$rel
+		rm -rf "$live.studio-new" "$live.studio-old"
+		printf '%s\\n' "$rel" >> "$dir/site/staged"
+		mv "$item" "$live.studio-new"
+	done
+	# Every copy is next to its live one, so renames replace them.
+	touch "$dir/site/staged"
+	while IFS= read -r rel; do
+		live=$content/$rel
+		if [ -e "$live" ]; then mv "$live" "$live.studio-old"
+		else printf '%s\\n' "$rel" >> "$dir/site/added"; fi
+		mv "$live.studio-new" "$live"
+		[ -e "$live.studio-old" ] || continue
+		# Under another name until it's whole: moving to another disk can fail partway.
+		mkdir -p "$dir/moving" "$(dirname "$dir/old/$rel")"
+		mv "$live.studio-old" "$dir/moving/item"
+		mv "$dir/moving/item" "$dir/old/$rel"
+	done < "$dir/site/staged"
 fi
 if [ -d "$dir/site/sql" ]; then
 	studio_wp eval ${ shellQuote( SWAP_TABLES ) }
 fi
+trap - EXIT
 # A SQLite drop-in on a site that runs on MySQL loaded nothing, but leads WP-CLI's \`db\` commands to
 # take the site for SQLite, and would switch it to an empty database if the SQLite plugin came back.
 studio_engine
@@ -233,7 +298,7 @@ fi`;
 
 function finishScript( site: SshConnection, wpCli: string, dir: string ): string {
 	return `${ prelude( site, wpCli, dir ) }
-rm -rf "$dir/site"
+rm -rf "$dir/site" "$dir/moving"
 ${ pruneBackups() }
 studio_wp cache flush`;
 }
@@ -268,7 +333,14 @@ export async function pushOverSsh(
 		} );
 		const dir = output.trim().split( '\n' ).pop()!;
 		onStatus( { phase: 'creatingRemoteBackup' } );
-		await ssh.run( backupScript( site, wpCli, dir ) );
+		try {
+			assertCanApply( await ssh.run( unpackScript( site, wpCli, dir ) ) );
+			await ssh.run( backupScript( site, wpCli, dir ) );
+		} catch ( error ) {
+			// Nothing changed, so there is nothing to keep, and the disk may be full.
+			await ssh.run( `rm -rf ${ shellQuote( dir ) }` ).catch( () => undefined );
+			throw error;
+		}
 		onStatus( { phase: 'applyingChanges' } );
 		await ssh.run( applyScript( site, wpCli, dir ) );
 		onStatus( { phase: 'finishing' } );

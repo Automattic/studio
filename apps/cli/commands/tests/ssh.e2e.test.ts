@@ -148,6 +148,27 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 		}
 	);
 
+	it( 'changes nothing on the server when it can’t replace one of the plugins', TEST, async () => {
+		const plugin = 'wp-content/plugins/prod-only';
+		const live = `/var/www/html/${ plugin }`;
+		const local = path.join( sitePath, plugin, 'prod-only.php' );
+		const original = fs.readFileSync( local, 'utf8' );
+		fs.writeFileSync( local, `${ original }// Edited` );
+		await wp( 'post', 'create', '--post_title=Held back', '--post_status=publish' );
+		onServer( `chmod 555 ${ live }` );
+
+		const refused = await sync( 'push', 'all' );
+		onServer( `chmod 755 ${ live }` );
+		expect( refused.code ).not.toBe( 0 );
+		expect( refused.stdout + refused.stderr ).toContain( live );
+		expect( onServer( 'acme-posts' ) ).not.toContain( 'Held back' );
+		expect( onServer( `cat ${ live }/prod-only.php` ) ).toBe( original );
+
+		expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
+		expect( onServer( 'acme-posts' ) ).toContain( 'Held back' );
+		expect( onServer( `cat ${ live }/prod-only.php` ) ).toContain( 'Edited' );
+	} );
+
 	it( 'keeps the server’s Coming Soon setting, on or absent', TEST, async () => {
 		const onServerNow = () =>
 			onServer(

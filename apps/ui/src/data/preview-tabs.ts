@@ -7,6 +7,8 @@ export interface PreviewTab {
 	id: string;
 	path: string | null;
 	title: string | null;
+	// A name given to the tab, shown in place of the page's title whatever page it shows.
+	name?: string;
 }
 export interface PreviewTabWorkspace {
 	tabs: PreviewTab[];
@@ -66,7 +68,7 @@ export function openPath(
 			return {
 				...current,
 				tabs: current.tabs.map( ( tab ) =>
-					tab.id === current.selectedId ? { ...tab, path, title: null } : tab
+					tab.id === current.selectedId ? { ...tab, path, title: null, name: undefined } : tab
 				),
 			};
 		}
@@ -81,7 +83,7 @@ export function openPath(
 
 export function patchTab(
 	id: string,
-	patch: Partial< Pick< PreviewTab, 'path' | 'title' > >
+	patch: Partial< Pick< PreviewTab, 'path' | 'title' | 'name' > >
 ): PreviewTabChange {
 	return ( current ) => {
 		const tab = current.tabs.find( ( tab ) => tab.id === id );

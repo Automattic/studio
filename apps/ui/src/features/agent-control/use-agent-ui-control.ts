@@ -93,7 +93,7 @@ function describeTabs( workspace: PreviewTabWorkspace ): UiTabState[] {
 		id: tab.id,
 		kind: tab.path === null ? 'blank' : getPreviewRealm( tab.path ),
 		path: tab.path && getPagePath( tab.path ),
-		title: tab.title,
+		title: tab.name ?? tab.title,
 		selected: tab.id === workspace.selectedId,
 	} ) );
 }
@@ -277,6 +277,14 @@ export function useAgentUiControl(): void {
 				requireRunning( site );
 				setPanel( site, true );
 				return changeTabs( site, patchTab( id, { path: location, title: null } ) );
+			}
+			case 'tabs.rename': {
+				const site = await siteOnScreen();
+				if ( ! shown().open ) {
+					throw new Error( 'No tab is on screen. Open one first.' );
+				}
+				const id = tabOf( site, action.tabId ?? tabsOf( site ).selectedId );
+				return changeTabs( site, patchTab( id, { name: action.name.trim() || undefined } ) );
 			}
 			case 'tabs.browser': {
 				await siteOnScreen();

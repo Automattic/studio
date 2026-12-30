@@ -22,6 +22,8 @@ export type UiControlAction =
 	| { type: 'tabs.close'; tabIds?: string[]; all?: boolean }
 	| { type: 'tabs.focus'; tabId: string }
 	| { type: 'tabs.navigate'; tabId?: string; path: string }
+	// An empty name gives the tab its page's title back.
+	| { type: 'tabs.rename'; tabId?: string; name: string }
 	| { type: 'tabs.browser'; command: UiBrowserCommand }
 	| { type: 'layout.set'; panel: ( typeof UI_PANEL_TARGETS )[ number ] }
 	| { type: 'sidebar.set-open'; open: boolean }

@@ -331,3 +331,29 @@ it( 'collapses the sites, and says so when none is unfolded', async () => {
 		error: expect.stringContaining( 'Nothing to collapse' ),
 	} );
 } );
+
+it( 'renames a tab, which keeps its name on another page until the name is cleared', async () => {
+	const { ask } = await setup();
+	await ask( { type: 'tabs.open', kind: 'email' } );
+	await screen.findByRole( 'tab', { name: 'Email log' } );
+
+	expect( await ask( { type: 'tabs.rename', name: ' Orders ' } ) ).toMatchObject( {
+		data: { tabs: [ {}, { kind: 'email', title: 'Orders', selected: true } ] },
+	} );
+	expect( await screen.findByRole( 'tab', { name: 'Orders' } ) ).toBeVisible();
+
+	await ask( { type: 'tabs.navigate', path: '/wp-admin/plugins.php' } );
+	expect( await ask( { type: 'state.get' } ) ).toMatchObject( {
+		data: { tabs: [ {}, { kind: 'admin', title: 'Orders' } ] },
+	} );
+	expect( tabNames() ).toContain( 'Orders' );
+
+	await ask( { type: 'tabs.rename', name: '' } );
+	await waitFor( () => expect( tabNames() ).not.toContain( 'Orders' ) );
+
+	expect( await ask( { type: 'tabs.rename', tabId: 'gone', name: 'X' } ) ).toMatchObject( {
+		ok: false,
+	} );
+	await ask( { type: 'layout.set', panel: 'closed' } );
+	expect( await ask( { type: 'tabs.rename', name: 'X' } ) ).toMatchObject( { ok: false } );
+} );

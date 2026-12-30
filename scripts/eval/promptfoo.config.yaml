@@ -809,6 +809,14 @@ tests:
     assert: &appControlAssert
       - type: javascript
         value: file://outcome.mjs:uiChangedAsAsked
+  - description: 'app control: the open tab is renamed'
+    vars:
+      <<: *appControl
+      caseId: app-control-rename-tab
+      uiTool: ui_tabs
+      uiInput: { action: rename, title: Storefront }
+      prompt: Rename the open tab to "Storefront".
+    assert: *appControlAssert
   - description: 'app control: dark mode is saved as a setting'
     vars:
       <<: *appControl

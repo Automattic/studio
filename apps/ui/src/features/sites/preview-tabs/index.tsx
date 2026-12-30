@@ -39,6 +39,7 @@ import { useTabReorder } from './use-tab-reorder';
 import type { SiteDetails } from '@/data/core';
 
 function getTabTitle( tab: PreviewTab, siteName: string, live: boolean ) {
+	if ( tab.name ) return tab.name;
 	if ( tab.path === null ) return __( 'New tab' );
 	if ( live ) return tab.title || siteName;
 	const realm = getPreviewRealm( tab.path );

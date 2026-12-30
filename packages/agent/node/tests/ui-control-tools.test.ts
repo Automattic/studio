@@ -86,6 +86,15 @@ describe( 'the tools that drive the Studio app', () => {
 			background: undefined,
 		} );
 
+		await call( 'ui_tabs', { action: 'rename', tab_id: 't1', title: 'Orders' } );
+		expect( control.mock.lastCall?.[ 0 ] ).toEqual( {
+			type: 'tabs.rename',
+			tabId: 't1',
+			name: 'Orders',
+		} );
+		await call( 'ui_tabs', { action: 'rename', title: '' } );
+		expect( control.mock.lastCall?.[ 0 ] ).toMatchObject( { type: 'tabs.rename', name: '' } );
+
 		await call( 'ui_tabs', { action: 'back' } );
 		expect( control.mock.lastCall?.[ 0 ] ).toEqual( { type: 'tabs.browser', command: 'back' } );
 

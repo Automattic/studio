@@ -69,7 +69,7 @@ const TAB_ACTIONS = [
 const uiTabsTool = defineTool(
 	'ui_tabs',
 	'Opens, closes, focuses, navigates and renames the tabs of the panel beside the chat, as the user would. The tabs are those of the site on screen: you can’t show another site, because that would take the user out of this chat. The user watches the app change, so use it when they ask to see or arrange something, not as a step of other work. ' +
-		'"open" adds a tab: `kind` picks the site (frontend), WP Admin (admin), the database, the email log (email) or the design system (design), and `path` a page of the site, such as "/about/" or "/wp-admin/plugins.php". It opens the panel. A stopped site has no tabs: start it with site_start first. ' +
+		'"open" adds a tab: `kind` picks the site (frontend), WP Admin (admin), WP Admin as the Staff account of a site with a curated admin (staff), the database, the email log (email) or the design system (design), and `path` a page of the site, such as "/about/" or "/wp-admin/plugins.php". It opens the panel. A stopped site has no tabs: start it with site_start first. ' +
 		'"close" closes `tab_id`, the selected tab without it, or every tab with `all`; closing the last tab closes the panel. "focus" selects `tab_id`. "navigate" moves `tab_id`, or the selected tab, to `path`. ' +
 		'"rename" names `tab_id`, or the selected tab, `title`, which stays whatever page the tab shows; an empty `title` brings the page’s own title back. ' +
 		'"back", "forward" and "reload" act on the selected tab. To pick up changes you made to the site, call refresh_browser instead of "reload".',

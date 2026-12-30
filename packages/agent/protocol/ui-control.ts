@@ -2,7 +2,14 @@
 // app runs each action with the same code as the control a person would press. No action takes
 // the user out of the chat on screen: none goes to another site or chat, or hides the chat.
 
-export const UI_TAB_KINDS = [ 'frontend', 'admin', 'database', 'email', 'design' ] as const;
+export const UI_TAB_KINDS = [
+	'frontend',
+	'admin',
+	'staff',
+	'database',
+	'email',
+	'design',
+] as const;
 export type UiTabKind = ( typeof UI_TAB_KINDS )[ number ];
 
 export const UI_BROWSER_COMMANDS = [ 'back', 'forward', 'reload' ] as const;
@@ -43,7 +50,7 @@ export type UiControlAction =
 
 export interface UiTabState {
 	id: string;
-	kind: UiTabKind | 'staff' | 'blank';
+	kind: UiTabKind | 'blank';
 	path: string | null;
 	title: string | null;
 	selected: boolean;

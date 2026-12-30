@@ -48,6 +48,7 @@ import { getProviderServices } from '@studio/providers/services';
 import { getUserLocaleWithFallback, loadLocaleData, setMacAppLanguage } from 'src/lib/locale-node';
 import { refreshSpotlightIndex } from 'src/lib/spotlight';
 import { recordTracksEvent, TRACKS_EVENTS } from 'src/lib/tracks';
+import { setupMenu } from 'src/menu';
 import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
 import { readDesktopState } from 'src/storage/desktop-state';
 import { defaultSitePath, getBundledNodeBinaryPath, getCliPath } from 'src/storage/paths';
@@ -86,7 +87,7 @@ export async function setUserPreferences(
 	await writeUserPreferences( parsed, { sitesRoot: defaultSitePath, recordTracksEvent } );
 	if ( parsed.experimentalFeatureChange ) {
 		if ( parsed.experimentalFeatureChange.id === 'multiplayer' ) {
-			void import( 'src/menu' ).then( ( { setupMenu } ) => setupMenu() );
+			void setupMenu();
 		}
 		void stopOrganizationWhenOff( executeCliCommand ).catch( ( error ) => console.error( error ) );
 	}

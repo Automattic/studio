@@ -179,6 +179,9 @@ foreach ( $pairs ? array( 'themes', 'plugins', 'mu-plugins' ) : array() as $fold
 
 function applyScript( site: SshConnection, wpCli: string, dir: string ): string {
 	return `${ prelude( site, wpCli, dir ) }
+# From here on the live site changes, so the backup must be there to restore even if the connection
+# drops.
+${ backupManifest() }
 content=${ shellQuote( site.contentDir ) }
 tick=$(printf '\\140')
 export STUDIO_META="$dir/site/meta.json"
@@ -231,7 +234,6 @@ fi`;
 function finishScript( site: SshConnection, wpCli: string, dir: string ): string {
 	return `${ prelude( site, wpCli, dir ) }
 rm -rf "$dir/site"
-${ backupManifest() }
 ${ pruneBackups() }
 studio_wp cache flush`;
 }
@@ -268,13 +270,7 @@ export async function pushOverSsh(
 		onStatus( { phase: 'creatingRemoteBackup' } );
 		await ssh.run( backupScript( site, wpCli, dir ) );
 		onStatus( { phase: 'applyingChanges' } );
-		try {
-			await ssh.run( applyScript( site, wpCli, dir ) );
-		} catch ( error ) {
-			// Keep the backup even if the push stopped after replacing only some of the files.
-			await ssh.run( finishScript( site, wpCli, dir ) ).catch( () => undefined );
-			throw error;
-		}
+		await ssh.run( applyScript( site, wpCli, dir ) );
 		onStatus( { phase: 'finishing' } );
 		await ssh.run( finishScript( site, wpCli, dir ) );
 	} );

@@ -17,8 +17,13 @@ export function pruneBackups( source = '' ): string {
 [ -z ${ shellQuote( source ) } ] || kept=2
 legacy=0
 ls -1dt "$base"/.studio-sync/push-* | while IFS= read -r old; do
-	[ -d "$old" ] && [ ! -L "$old" ] && [ ! -e "$old/pending" ] || continue
+	[ -d "$old" ] && [ ! -L "$old" ] || continue
 	case "\${old##*/}" in push- | push-*[!0-9]*) continue ;; esac
+	if [ -e "$old/pending" ]; then
+		# A push that never got to change the site, such as one whose connection dropped.
+		[ -z "$(find "$old/pending" -mtime +0)" ] || rm -rf "$old"
+		continue
+	fi
 	[ "$old" != "$dir" ] && [ "\${old##*/}" != ${ shellQuote( source ) } ] || continue
 	if [ ! -e "$old/manifest" ]; then
 		legacy=$((legacy + 1))

@@ -889,8 +889,7 @@ export interface LiveSiteAccess {
 	close(): Promise< void >;
 }
 
-// Sends local sites to a provider's sites and brings them back. The provider
-// owns the remote side; Studio builds the content and applies what it pulls.
+// What a push replaced on a remote site, saved there so it can be restored.
 export interface RemoteCheckpoint {
 	id: string;
 	createdAt: string;
@@ -899,6 +898,8 @@ export interface RemoteCheckpoint {
 	unknownOrigin?: { path: string };
 }
 
+// Sends local sites to a provider's sites and brings them back. The provider
+// owns the remote side; Studio builds the content and applies what it pulls.
 export interface SitesServices< Config, Site extends RemoteSite > {
 	checkpoints?: {
 		validateId( id: string ): void;

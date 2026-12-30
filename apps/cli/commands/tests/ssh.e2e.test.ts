@@ -362,6 +362,7 @@ echo $wpdb->get_var( "SELECT CONCAT(created_at, ' ', local_time) FROM studio_eve
 		expect( stdout + stderr ).toContain( '/var/www/missing' );
 		expect( stdout + stderr ).not.toContain( 'syntax error' );
 	} );
+
 	it( 'restores a server checkpoint and can undo the restore', TEST, async () => {
 		const local = path.join( env.sitesDir, 'checkpoint-source' );
 		const created = await runCli(

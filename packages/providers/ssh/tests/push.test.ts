@@ -25,7 +25,7 @@ case "$1 $2" in
 	'db prefix') echo acme_ ;;
 	'db tables') echo acme_options,acme_posts,acme_users ;;
 	'db export') echo dump > "$3" ;;
-	'db import') cat >> "$HOME/imported.sql" ;;
+	'db import') [ -z "$FAKE_IMPORT_FAILS" ] || kill -9 $PPID; cat >> "$HOME/imported.sql" ;;
 	'eval '*studio-engine:*) echo "studio-engine:\${FAKE_DB_ENGINE:-mysql}" ;;
 	'eval '*STUDIO_TABLES*) echo php-dump > "$STUDIO_FILE" ;;
 	'eval '*php://stdin*) cat >> "$HOME/php-imported.sql" ;;
@@ -191,6 +191,41 @@ describe.skipIf( process.platform === 'win32' )( 'pushing over SSH', () => {
 		expect(
 			readFileSync( path.join( server.dir, '.studio-sync', run, 'old/db.php' ), 'utf8' )
 		).toBe( dropin );
+	} );
+
+	it( 'keeps the backup restorable when the connection drops while the site changes', async () => {
+		vi.stubEnv( 'FAKE_IMPORT_FAILS', '1' );
+		const local = path.join( server.dir, 'local' );
+		write( path.join( local, 'sql/wp_options.sql' ), 'INSERT INTO `wp_options` VALUES (1);\n' );
+		const archive = path.join( server.dir, 'site.tar.gz' );
+		execFileSync( 'tar', [ '-czf', archive, '-C', local, '.' ] );
+		const content = path.join( server.dir, 'www/wp-content' );
+		mkdirSync( content, { recursive: true } );
+		const site = {
+			id: `deploy@acme.test:${ server.dir }/www`,
+			name: 'Acme',
+			url: 'https://acme.test',
+			contentDir: content,
+		};
+
+		await expect(
+			sshSites.push(
+				undefined,
+				site,
+				{
+					kind: 'archive',
+					file: createReadStream( archive ),
+					name: 'site.tar.gz',
+					size: statSync( archive ).size,
+				},
+				{},
+				() => {}
+			)
+		).rejects.toThrow();
+
+		expect( await sshSites.checkpoints!.list( undefined, site ) ).toMatchObject( [
+			{ contents: [ 'database' ] },
+		] );
 	} );
 
 	it( 'pushes through an SSH gateway that runs one session per connection', async () => {

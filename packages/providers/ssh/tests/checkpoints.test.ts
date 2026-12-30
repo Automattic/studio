@@ -4,6 +4,7 @@ import {
 	mkdirSync,
 	readFileSync,
 	readdirSync,
+	realpathSync,
 	symlinkSync,
 	utimesSync,
 	writeFileSync,
@@ -41,9 +42,10 @@ function write( file: string, data: string | Buffer ) {
 describe.skipIf( process.platform === 'win32' )( 'SSH checkpoints', () => {
 	const server = useFakeServer( FAKE_WP );
 	const checkpoints = sshSites.checkpoints!;
-	const root = () => path.join( server.dir, "site's files" );
+	// Resolved, as the server writes it: macOS links its temporary folder.
+	const root = () => path.join( realpathSync( server.dir ), "site's files" );
 	const content = () => path.join( root(), 'wp-content' );
-	const folder = ( id: string ) => path.join( server.dir, '.studio-sync', id );
+	const folder = ( id: string ) => path.join( realpathSync( server.dir ), '.studio-sync', id );
 	const site = () => ( {
 		id: `deploy@acme.test:${ root() }`,
 		name: 'Acme',

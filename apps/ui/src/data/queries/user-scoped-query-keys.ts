@@ -12,6 +12,7 @@ export const USER_SCOPED_QUERY_KEYS: ReadonlyArray< readonly string[] > = [
 	SNAPSHOTS_QUERY_KEY,
 	SNAPSHOT_USAGE_QUERY_KEY,
 	SITE_CONVERSATIONS_QUERY_KEY,
+	[ 'site-knowledge' ],
 	[ 'site-publish-status' ],
 	[ 'destination-changes' ],
 	[ 'publish-target' ],

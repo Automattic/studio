@@ -53,6 +53,31 @@ describe( 'settleHeldChange', () => {
 		}
 	);
 
+	it.each( [
+		[ 'makes the change', async () => ( { result: 'about-us' } ), 0, /made the change.*about-us/ ],
+		[ 'asks when the site wants that', async () => undefined, 1, /Approved/ ],
+		[
+			'passes on why it failed',
+			() => Promise.reject( new Error( 'Disk full.' ) ),
+			0,
+			/Disk full\./,
+		],
+	] )( 'for a user who chose not to be asked, %s', async ( _, approveForUser, asked, told ) => {
+		const askUser = vi.fn( async ( [ { question } ]: AskUserQuestion[] ) => ( {
+			[ question ]: 'Approve',
+		} ) );
+		const resolve = vi.fn( async () => undefined );
+		const result = await settleHeldChange( HELD, {
+			approveForUser,
+			askUser,
+			resolve,
+			unattended: false,
+		} );
+		expect( JSON.stringify( result ) ).toMatch( told );
+		expect( askUser ).toHaveBeenCalledTimes( asked );
+		expect( resolve ).toHaveBeenCalledTimes( asked );
+	} );
+
 	it( 'asks nobody and declines when the turn was stopped while the site saved the change', async () => {
 		const askUser = vi.fn();
 		const resolve = vi.fn( async () => undefined );

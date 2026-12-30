@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { getAiSkillCommands } from '../../packages/agent/protocol/slash-commands';
-import { readSkillsFolder } from '../../packages/common/lib/user-skills';
+import { getAiSkillCommands } from '../../packages/agent/protocol/slash-commands.ts';
+import { readSkillsFolder } from '../../packages/common/lib/user-skills.ts';
 import type { Plugin } from 'vite';
 
 // Bundle skill descriptions for the composer and bot picker without shipping instructions.

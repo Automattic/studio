@@ -6,6 +6,7 @@ import {
 	prepareSpareWordPress,
 	takeSpareWordPress,
 	stopPreparingAndUpdateServerFiles,
+	stopPreparingWhileSiteStarts,
 } from '../spare-wordpress';
 
 vi.mock( 'cli/lib/dependency-management/setup' );
@@ -76,6 +77,16 @@ it( 'keeps the spare for a site in the user folder', async () => {
 	vi.mocked( os.homedir ).mockReturnValue( path.join( home, 'someone' ) );
 
 	expect( await takeSpareWordPress( site ) ).toBe( false );
+} );
+
+it( 'waits for a starting site', async () => {
+	const allowPreparing = await stopPreparingWhileSiteStarts();
+	await prepareSpareWordPress();
+	expect( await takeSpareWordPress( site ) ).toBe( false );
+
+	await allowPreparing();
+	await prepareSpareWordPress();
+	expect( await takeSpareWordPress( site ) ).toBe( true );
 } );
 
 it( 'has a new site stop a preparation and finish its copy', async () => {

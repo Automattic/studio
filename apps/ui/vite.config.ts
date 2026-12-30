@@ -1,12 +1,12 @@
-import { frameInspectorPlugin } from './frame-inspector-plugin';
-import { liveAssetsPlugin } from './live-assets-plugin';
-import { skillDescriptionsPlugin } from './skill-descriptions-plugin';
+import { frameInspectorPlugin } from './frame-inspector-plugin.ts';
+import { liveAssetsPlugin } from './live-assets-plugin.ts';
+import { skillDescriptionsPlugin } from './skill-descriptions-plugin.ts';
 import { createRequire } from 'module';
 import { resolve } from 'path';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin, type ServerOptions } from 'vite';
-import { getSentryReleaseInfo } from '../../packages/common/lib/sentry-release';
+import { getSentryReleaseInfo } from '../../packages/common/lib/sentry-release.ts';
 
 const __dirname = import.meta.dirname;
 const pkg = createRequire( import.meta.url )( './package.json' ) as {

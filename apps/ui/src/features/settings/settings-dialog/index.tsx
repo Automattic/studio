@@ -99,7 +99,10 @@ function StudioSection( {
 	spacefast: SpacefastConnectControl;
 	onCreateSkillInChat?: ( draft: SkillDraft ) => void;
 } ) {
-	if ( bots && ( id === 'bots' || id === 'skills' || id === 'instructions' ) ) {
+	if (
+		bots &&
+		( id === 'bots' || id === 'automations' || id === 'skills' || id === 'instructions' )
+	) {
 		return (
 			<BotsSettings
 				tab={ id }

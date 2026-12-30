@@ -25,7 +25,8 @@ const isSupported = () => process.platform === 'win32';
 const getSpareRoot = () => path.join( getServerFilesPath(), 'spare-wordpress' );
 const getLockPath = () => path.join( getServerFilesPath(), 'spare-wordpress.lock' );
 
-// Written by a new site to stop the preparation. One left by a process that died expires.
+// Written by a site being created or started to stop the preparation. One left by a process that
+// died expires.
 const getStopRequestPath = () => path.join( getServerFilesPath(), 'spare-wordpress.stop' );
 
 // A preparation stops within a second, unless it is downloading a WordPress update, which the new
@@ -67,7 +68,7 @@ function isStopRequested(): boolean {
  * which is quick unless the computer restarted: Defender forgets its scans then.
  */
 export async function prepareSpareWordPress(): Promise< void > {
-	if ( ! isSupported() ) {
+	if ( ! isSupported() || isStopRequested() ) {
 		return;
 	}
 	await fs.promises.mkdir( getSpareRoot(), { recursive: true } );
@@ -127,6 +128,24 @@ export async function prepareSpareWordPress(): Promise< void > {
 		clearInterval( stopCheck );
 		await unlockFileAsync( getLockPath() );
 	}
+}
+
+/**
+ * Stops the preparation of a spare while a site starts: after the computer restarts, both wait for
+ * Defender to scan their files, and the start takes about twice as long. Returns a function that
+ * allows preparing again, which the desktop app does once the site runs.
+ */
+export async function stopPreparingWhileSiteStarts(): Promise< () => Promise< void > > {
+	if ( ! isSupported() ) {
+		return async () => {};
+	}
+	try {
+		await fs.promises.mkdir( getServerFilesPath(), { recursive: true } );
+		await fs.promises.writeFile( getStopRequestPath(), '' );
+	} catch {
+		// The site starts either way.
+	}
+	return () => fs.promises.rm( getStopRequestPath(), { force: true } ).catch( () => {} );
 }
 
 /**

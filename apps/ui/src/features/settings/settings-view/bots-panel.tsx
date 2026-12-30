@@ -29,6 +29,7 @@ import {
 	PencilIcon,
 	TrashIcon,
 	UsersIcon,
+	SlidersHorizontalIcon,
 } from '@studio/ds/icons';
 import {
 	AI_PROVIDER_IDS,
@@ -36,6 +37,7 @@ import {
 	getAiModels,
 	getProviderAccountLabel,
 } from '@studio/providers';
+import { listPolicyTools } from '@studio/common/sites/bot-tools';
 import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -45,7 +47,7 @@ import {
 	useIsUpdatingOrganizationBots,
 	useUpdateOrganizationBots,
 } from '@/data/queries/use-organization-bots';
-import { isLiveSiteId, useWorkspaceSites } from '@/data/queries/use-live-sites';
+import { isLiveSiteId, useLiveBotSites, useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { useConversationAgents } from '@/data/queries/use-site-conversations';
 import { useSites } from '@/data/queries/use-sites';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
@@ -54,11 +56,11 @@ import { useModelAccess } from '@/features/composer';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { AgentAvatar } from '@/lib/agent-avatar';
-import { AutomationsGroup } from './automations-group';
 import { BotAvatar } from './bot-avatar';
 import { BotAccessDialog } from './bot-access-dialog';
 import { useBotSkillsField } from './bot-skills-field';
 import { useBotToolsField } from './bot-tools-field';
+import { LiveBotToolsDialog } from './live-bot-tools-dialog';
 import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
 import styles from './style.module.css';
 import type { OrganizationBot, SiteDetails } from '@/data/core';
@@ -681,7 +683,7 @@ function MoveBotDialog( {
 					</DialogTitle>
 					<DialogDescription>
 						{ __(
-							'It keeps running when your computer is off, and the site’s team can chat with it. Its instructions, memory and automations go with it. Your chats stay here, and it can’t reach this computer’s sites and files from there.'
+							'It keeps running when your computer is off, and the site’s team can chat with it. Its instructions, memory and automations go with it. Your chats and shared knowledge stay here, and it can’t reach this computer’s sites and files from there.'
 						) }
 					</DialogDescription>
 				</DialogHeader>
@@ -721,6 +723,13 @@ function MoveBotDialog( {
 							onChange={ setSite }
 						/>
 					</Field>
+					{ !! bot.toolPolicy && ! listPolicyTools( bot.toolPolicy ) && (
+						<FieldDescription>
+							{ __(
+								'Its tool limits can’t be copied, so it starts there without tools. You can choose them after the move.'
+							) }
+						</FieldDescription>
+					) }
 					{ move.isPending && (
 						<FieldDescription role="status">
 							{ __( 'Moving. This can take a few minutes. It answers here until it’s done.' ) }
@@ -760,7 +769,8 @@ function SiteBotRow( {
 	bot: { id: string; name: string; icon?: string };
 } ) {
 	const trigger = useRef< HTMLButtonElement >( null );
-	const [ open, setOpen ] = useState( false );
+	const [ open, setOpen ] = useState< 'access' | 'tools' >();
+	const dialog = { site, bot, returnFocus: trigger, onClose: () => setOpen( undefined ) };
 	return (
 		<SettingsRow
 			title={ bot.name }
@@ -783,20 +793,18 @@ function SiteBotRow( {
 					}
 				/>
 				<Menu.Popup side="bottom" align="end">
-					<Menu.Item onClick={ () => setOpen( true ) }>
+					<Menu.Item onClick={ () => setOpen( 'access' ) }>
 						<UsersIcon />
 						{ __( 'Who can chat' ) }
 					</Menu.Item>
+					<Menu.Item onClick={ () => setOpen( 'tools' ) }>
+						<SlidersHorizontalIcon />
+						{ __( 'Tools' ) }
+					</Menu.Item>
 				</Menu.Popup>
 			</Menu.Root>
-			{ open && (
-				<BotAccessDialog
-					site={ site }
-					bot={ bot }
-					returnFocus={ trigger }
-					onClose={ () => setOpen( false ) }
-				/>
-			) }
+			{ open === 'access' && <BotAccessDialog { ...dialog } /> }
+			{ open === 'tools' && <LiveBotToolsDialog { ...dialog } /> }
 		</SettingsRow>
 	);
 }
@@ -808,9 +816,7 @@ export function BotsPanel() {
 	const isUpdating = useIsUpdatingOrganizationBots();
 	const sites = useBotSites();
 	const workspaceSites = useWorkspaceSites();
-	const liveSites = workspaceSites?.filter(
-		( { id, agents } ) => isLiveSiteId( id ) && agents?.length
-	);
+	const liveSites = useLiveBotSites();
 	const botHosts = workspaceSites?.filter( canTakeBots ) ?? [];
 	const [ dialog, setDialog ] = useState< {
 		bot?: OrganizationBot;
@@ -986,11 +992,10 @@ export function BotsPanel() {
 					) }
 				</SettingsRow>
 			</SettingsGroup>
-			<AutomationsGroup bots={ data ?? [] } />
-			{ !! liveSites?.length && (
+			{ !! liveSites.length && (
 				<SettingsGroup
 					title={ __( 'On your live sites' ) }
-					description={ __( 'Each site’s admins manage its bots in WordPress.' ) }
+					description={ __( 'Each site’s admins manage its bots.' ) }
 				>
 					{ liveSites.map( ( site ) => (
 						<SiteBotRows key={ site.id } site={ site } />

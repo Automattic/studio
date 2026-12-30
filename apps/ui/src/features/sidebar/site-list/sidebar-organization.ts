@@ -1,9 +1,10 @@
 import { useQueries } from '@tanstack/react-query';
 import { useRouterState } from '@tanstack/react-router';
-import { formatRemoteSite } from '@studio/providers';
+import { formatRemoteSite, normalizeChannelSiteUrl } from '@studio/providers';
 import { createContext, useCallback, useEffect, useState } from 'react';
 import { useConnector, type SiteDetails } from '@/data/core';
 import { allRemoteConnectionsQuery } from '@/data/queries/use-remote-sites';
+import { useSiteOrganizations } from '@/data/queries/use-site-organizations';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { createStoredValue } from '@/lib/stored-map';
 
@@ -14,13 +15,24 @@ interface SiteConnection {
 	localSiteId: string;
 }
 
-function organizationSiteIds( liveSiteId: string, connections: SiteConnection[] ) {
-	return new Set( [
-		liveSiteId,
-		...connections
-			.filter( ( { liveId } ) => liveId === liveSiteId )
-			.map( ( connection ) => connection.localSiteId ),
-	] );
+export const siteUrlKey = ( url?: string ) =>
+	normalizeChannelSiteUrl( url )?.replace( /^https?:/, '' );
+
+function organizationSiteIds(
+	homeId: string,
+	siteUrls: string[],
+	liveSites: SiteDetails[],
+	connections: SiteConnection[]
+) {
+	const urls = new Set( siteUrls.map( siteUrlKey ).filter( Boolean ) );
+	const ids = new Set( [ homeId ] );
+	for ( const site of liveSites ) {
+		if ( urls.has( siteUrlKey( site.url ) ) ) ids.add( site.id );
+	}
+	for ( const { liveId, localSiteId } of connections ) {
+		if ( ids.has( liveId ) ) ids.add( localSiteId );
+	}
+	return ids;
 }
 
 export function useSidebarOrganization( {
@@ -52,14 +64,12 @@ export function useSidebarOrganization( {
 	const results = useQueries( {
 		queries: providers.map( ( provider ) => allRemoteConnectionsQuery( connector, provider ) ),
 	} );
-	const connections = results.every( ( result ) => result.data !== undefined )
-		? results.flatMap( ( result, index ) =>
-				result.data!.map( ( { id, localSiteId } ) => ( {
-					liveId: formatRemoteSite( providers[ index ], id ),
-					localSiteId,
-				} ) )
-		  )
-		: [];
+	const connections = results.flatMap( ( result, index ) =>
+		( result.data ?? [] ).map( ( { id, localSiteId } ) => ( {
+			liveId: formatRemoteSite( providers[ index ], id ),
+			localSiteId,
+		} ) )
+	);
 
 	const [ selectedId, setSelectedId ] = useState( () => storedOrganization.get() );
 	const select = useCallback( ( id?: string ) => {
@@ -67,11 +77,13 @@ export function useSidebarOrganization( {
 		if ( id ) storedOrganization.set( id );
 		else storedOrganization.delete();
 	}, [] );
-	const organizations = enabled
-		? liveSites.filter( ( site ) => site.liveRemote && site.agents?.length )
-		: [];
-	const site = organizations.find( ( site ) => site.id === selectedId );
-	const siteIds = site && organizationSiteIds( site.id, connections );
+	const organizationReads = useSiteOrganizations( enabled ? liveSites : [] );
+	const organizations = organizationReads.flatMap( ( { site, result } ) =>
+		result.data ? [ { site, ...result.data } ] : []
+	);
+	const selected = organizations.find( ( { site } ) => site.id === selectedId );
+	const siteIds =
+		selected && organizationSiteIds( selected.site.id, selected.sites, liveSites, connections );
 	const outside = !! ( siteIds && activeSiteId && ! siteIds.has( activeSiteId ) );
 	const connectionsLoading = localSitesLoading || results.some( ( result ) => result.isLoading );
 	const pathname = useRouterState( { select: ( state ) => state.location.pathname } );
@@ -84,14 +96,24 @@ export function useSidebarOrganization( {
 			select();
 		}
 	}, [ switchHome, select ] );
+	// No result yet (including a failed read) is not a reason to forget a saved selection.
+	const selectedRead = organizationReads.find( ( { site } ) => site.id === selectedId )?.result;
+	const selectionGone =
+		! liveSitesLoading && ! liveSites.some( ( site ) => site.id === selectedId );
+	const noOrganization =
+		selectedRead?.isSuccess && ! selectedRead.isFetching && selectedRead.data === null;
 	useEffect( () => {
-		if ( enabled && selectedId && ! site && ! liveSitesLoading ) select();
-	}, [ enabled, selectedId, site, liveSitesLoading, select ] );
+		if ( enabled && selectedId && ( selectionGone || noOrganization ) ) select();
+	}, [ enabled, selectedId, selectionGone, noOrganization, select ] );
 
 	return {
 		enabled,
+		liveSites,
+		eligibleHomes: organizationReads.flatMap( ( { site, result } ) =>
+			! site.agentsOnly && result.isSuccess && result.data === null ? [ site ] : []
+		),
 		organizations,
-		site: switchHome ? undefined : site,
+		selected: switchHome ? undefined : selected,
 		siteIds: switchHome ? undefined : siteIds,
 		connections,
 		connectionsLoading,

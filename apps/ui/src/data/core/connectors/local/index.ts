@@ -1088,6 +1088,14 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			} );
 		},
 
+		async getAboutYou() {
+			const { content } = await api< { content: string | null } >( '/about-you' );
+			return content;
+		},
+		async saveAboutYou( content ) {
+			await api( '/about-you', { method: 'PUT', body: JSON.stringify( { content } ) } );
+		},
+
 		async getAiSettings(): Promise< AiSettings > {
 			return api< AiSettings >( '/ai-settings' );
 		},

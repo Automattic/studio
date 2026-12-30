@@ -43,6 +43,12 @@
 	margin-block-end: var( --space-4 );
 }
 
+.siteHeading {
+	grid-column: 1 / -1;
+	margin-block-end: 0;
+	overflow-wrap: anywhere;
+}
+
 .heading h1,
 .heading h2 {
 	margin: 0;

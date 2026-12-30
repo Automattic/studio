@@ -48,6 +48,8 @@ const organizationBotsSchema = z.array(
 			// Which tools it may use, as the Agents API writes it (bot-tools.ts). All of them without it.
 			toolPolicy: z.unknown().optional(),
 			files: z.array( botFileSchema ),
+			// On Studio's own agent, the path of the instructions every bot follows.
+			rules: z.string().optional(),
 			// The skills picked for it. Studio's own agent has all of the user's without them.
 			sharedSkills: z.array( z.string() ).optional(),
 			ownSkills: z.array( botSkillSchema ).optional(),
@@ -56,6 +58,14 @@ const organizationBotsSchema = z.array(
 );
 
 export type OrganizationBot = z.infer< typeof organizationBotsSchema >[ number ];
+
+/** Where the bots' home keeps what they know about the user, once it's set up. */
+export async function getAboutYouPath(): Promise< string | undefined > {
+	const studio = isMultiplayerEnabled()
+		? ( await readOrganizationBots() ).find( ( { id } ) => id === STUDIO_BOT.id )
+		: undefined;
+	return studio?.files.find( ( { filename } ) => filename === 'USER.md' )?.path;
+}
 
 const getBotsPath = () => path.join( getOrganizationDirectory(), 'bots.json' );
 
@@ -240,7 +250,7 @@ const studioDraftSchema = botModelSchema.extend( {
 export const botChangeSchema = z.union( [ botAnswersSchema, botDraftSchema, studioDraftSchema ] );
 export type BotChange = z.infer< typeof botChangeSchema >;
 
-const toListedBot = ( { files: _files, ...bot }: OrganizationBot ): ListedBot => bot;
+const toListedBot = ( { files: _files, rules: _rules, ...bot }: OrganizationBot ): ListedBot => bot;
 
 async function runOrganizationCommand(
 	execute: ExecuteCliCommand,

@@ -250,6 +250,7 @@ export function createInMemoryConnector(
 			emitSiteEvent( SITE_EVENTS.UPDATED, site );
 		}
 	};
+	let aboutYou = '';
 	let agentInstructions = '';
 	let agentInstructionsEnabled = true;
 
@@ -654,6 +655,10 @@ export function createInMemoryConnector(
 		selectDefaultSiteDirectory: async () => null,
 		isCertificateTrusted: async () => false,
 		trustCertificate: async () => {},
+		getAboutYou: async () => aboutYou,
+		saveAboutYou: async ( content ) => {
+			aboutYou = content;
+		},
 		getAgentInstructions: async () => agentInstructions,
 		getAgentInstructionsEnabled: async () => agentInstructionsEnabled,
 		setAgentInstructionsEnabled: async ( enabled ) => {

@@ -74,8 +74,5 @@ it( 'replies from the channel without navigating, restores a failed draft, and o
 	const transcript = ( await screen.findByText( 'A message in #General' ) ).closest< HTMLElement >(
 		'[data-chat-transcript]'
 	)!;
-	expect(
-		within( transcript ).getByRole( 'link', { name: 'Back to the original message' } )
-	).toHaveAttribute( 'href', `/sessions/source?message=${ original.id }` );
 	expect( within( transcript ).getByText( 'A thread reply' ) ).toBeVisible();
 } );

@@ -837,9 +837,11 @@ describe( 'AI runCommand — group chat', () => {
 		} );
 		const { bot } = ( runStudioAgentTurn as Mock ).mock.calls[ 0 ][ 1 ];
 		await expect( bot.runSiteTool( 'edit_page', {}, stop.signal ) ).rejects.toThrow();
-		expect( ( runWpCliCommand as Mock ).mock.calls.at( -1 )![ 1 ] ).toEqual(
-			expect.arrayContaining( [ 'pending-actions', 'reject', 'act_1' ] )
-		);
+		const { STUDIO_DECISION } = ( runWpCliCommand as Mock ).mock.calls.at( -1 )![ 2 ].env;
+		expect( JSON.parse( Buffer.from( STUDIO_DECISION, 'base64' ).toString() ) ).toEqual( {
+			action_id: 'act_1',
+			decision: 'rejected',
+		} );
 	} );
 
 	it.each( [

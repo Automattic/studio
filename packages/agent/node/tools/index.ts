@@ -127,9 +127,10 @@ export function resolveConversationTools(
 		bot?: SiteBot;
 	}
 ): AnyStudioAgentTool[] {
+	const botSkills = bot && ! bot.isStudio ? bot.skills ?? { shared: [], own: [] } : undefined;
 	return bindConversationTools( studioToolDefinitions( host, options ), host, {
 		...options,
-		botSkills: bot?.skills,
+		botSkills,
 		chatTools: [
 			...( host.ui && chatScope && ! options.unattended
 				? [ createSearchChatsTool( chatScope ) ]
@@ -145,8 +146,8 @@ export function resolveConversationTools(
 					: [] ),
 			] as StudioToolDefinition[] ),
 		],
-		skillTools: bot?.skills
-			? bot.saveSkill
+		skillTools: botSkills
+			? bot?.saveSkill
 				? [ createSaveBotSkillTool( bot.saveSkill ) ]
 				: []
 			: [ saveSkillTool ],

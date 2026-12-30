@@ -52,7 +52,7 @@ export function AuthorMenu( {
 				{ showBots && (
 					<>
 						<Menu.Separator />
-						<Menu.Item onClick={ showBots }>{ __( 'All bots and automations' ) }</Menu.Item>
+						<Menu.Item onClick={ showBots }>{ __( 'All bots' ) }</Menu.Item>
 					</>
 				) }
 			</Menu.Popup>

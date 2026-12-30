@@ -529,13 +529,23 @@ export interface Connector {
 		provider: SitesProviderId,
 		input: Record< string, string >
 	): Promise< ProviderSites[ SitesProviderId ] >;
-	// Runs one of the provider's actions on the computer, for its connect form.
+	// Desktop alerts for mentions and finished replies.
 	notifySiteMentions?( batch: {
 		siteId: string;
 		account: number | null;
 		// The preview covers the open conversation, so its mentions alert too.
 		chatHidden: boolean;
-		mentions: ( SiteMention & { unseen: boolean } )[];
+		mentions?: ( SiteMention & { unseen: boolean } )[];
+		threadReplies?: ( Omit< SiteMention, 'channel' > & {
+			channel: { name: string };
+			unseen: boolean;
+		} )[];
+		replies?: ( Pick<
+			SiteMention,
+			'conversationId' | 'messageId' | 'author' | 'preview' | 'createdAt'
+		> & {
+			unseen: boolean;
+		} )[];
 	} ): Promise< void >;
 	onOpenSiteConversation?(
 		listener: ( target: { siteId: string; conversationId: string } ) => void
@@ -740,6 +750,11 @@ export interface Connector {
 		content: string,
 		options?: { editSession?: { previousContent: string } }
 	): Promise< void >;
+
+	// What the user's bots know about them, which bots add to. `null` until the
+	// bots are set up.
+	getAboutYou(): Promise< string | null >;
+	saveAboutYou( content: string ): Promise< void >;
 
 	// The chat provider and each provider's account. Disconnecting the selected
 	// provider falls back to WordPress.com.

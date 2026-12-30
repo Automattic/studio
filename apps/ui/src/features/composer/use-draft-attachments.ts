@@ -33,6 +33,7 @@ export function useDraftAttachments( {
 	dropTarget,
 	textareaRef,
 	disabled = false,
+	siteFiles = false,
 }: {
 	draftKey?: string;
 	initialAttachments: ComposerAttachment[];
@@ -42,10 +43,11 @@ export function useDraftAttachments( {
 	dropTarget: HTMLElement | null;
 	textareaRef: RefObject< { focus(): void } | null >;
 	disabled?: boolean;
+	siteFiles?: boolean;
 } ) {
 	// A read can finish while the user edits a queued message. Keep each
 	// draft's uploads and failures with the draft that owns them.
-	const draft = useComposerAttachments( initialAttachments, { retainFailures: true } );
+	const draft = useComposerAttachments( initialAttachments, { retainFailures: true, siteFiles } );
 	usePendingDraftAttachments( draftKey, draft );
 	const edit = useComposerAttachments( [], { retainFailures: true } );
 	const {

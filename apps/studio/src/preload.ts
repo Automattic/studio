@@ -185,6 +185,8 @@ const api: IpcApi = {
 	goToWebviewNavigationHistoryEntry: ( webContentsId, index ) =>
 		ipcRendererInvoke( 'goToWebviewNavigationHistoryEntry', webContentsId, index ),
 	isFullscreen: () => ipcRendererInvoke( 'isFullscreen' ),
+	getAboutYou: () => ipcRendererInvoke( 'getAboutYou' ),
+	saveAboutYou: ( content ) => ipcRendererInvoke( 'saveAboutYou', content ),
 	getGlobalAgentInstructions: () => ipcRendererInvoke( 'getGlobalAgentInstructions' ),
 	saveGlobalAgentInstructions: ( content, options ) =>
 		ipcRendererInvoke( 'saveGlobalAgentInstructions', content, options ),

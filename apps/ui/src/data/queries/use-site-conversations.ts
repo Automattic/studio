@@ -1,4 +1,6 @@
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
+import { SITE_CHAT_MAX_FILES, SITE_CHAT_MAX_FILE_BYTES } from '@studio/providers';
+import type { ComposerAttachment } from '@/data/use-composer-attachments';
 import {
 	useInfiniteQuery,
 	useIsMutating,
@@ -24,6 +26,7 @@ import { useLiveSites } from '@/data/queries/use-live-sites';
 import { directViewer, useSiteMemberAction } from '@/data/queries/use-site-members';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { createStoredMap } from '@/lib/stored-map';
+import { AUTH_USER_QUERY_KEY } from './use-auth-user';
 import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 import type {
 	AiSessionSummary,
@@ -34,12 +37,14 @@ import type {
 } from '@/data/core';
 import type {
 	SiteChannel,
+	SiteChannelAccess,
 	SiteChannelAction,
 	SiteChannelSettings,
 	SiteChannels,
 	SiteChannelThreadsPage,
 	SiteMembers,
 	SiteConversationMessage,
+	SiteConversationFile,
 } from '@studio/providers';
 
 export const LIST_REFRESH_MS = 30_000;
@@ -172,12 +177,15 @@ const retryFirstLoad = ( {
 }: Pick< UseQueryResult, 'data' | 'isError' | 'refetch' > ) =>
 	isError && data === undefined ? () => void refetch() : undefined;
 
-function useSiteChannelOptions( showing: boolean ) {
+type NotifyThreadReplies = ( site: SiteDetails, channels: SiteChannel[] ) => void;
+
+function useSiteChannelOptions( showing: boolean, watchInBackground = false ) {
 	const connector = useConnector();
 	const client = useQueryClient();
 	const multiplayer = useUserPreferences().data?.multiplayer;
 	return ( site?: SiteDetails ) => {
 		const agents = siteAgents( site, multiplayer, true );
+		const watching = !! agents && ( showing || watchInBackground );
 		return queryOptions( {
 			queryKey: channelsKey( site?.id ),
 			queryFn: async () => {
@@ -215,8 +223,9 @@ function useSiteChannelOptions( showing: boolean ) {
 				}
 				return data;
 			},
-			enabled: showing && !! agents,
-			refetchInterval: listRefresh( showing && !! agents ),
+			enabled: watching,
+			refetchInterval: listRefresh( watching ),
+			refetchIntervalInBackground: watchInBackground,
 			staleTime: LIST_REFRESH_MS,
 			retry: false,
 			meta: { persist: false },
@@ -224,9 +233,42 @@ function useSiteChannelOptions( showing: boolean ) {
 	};
 }
 
-export function useSiteChannels( sites: SiteDetails[], showing: boolean ) {
-	const options = useSiteChannelOptions( showing );
+export function useSiteChannels(
+	sites: SiteDetails[],
+	showing: boolean,
+	notifyThreadReplies?: NotifyThreadReplies
+) {
+	const options = useSiteChannelOptions( showing, !! notifyThreadReplies );
 	const multiplayer = useUserPreferences().data?.multiplayer;
+	const client = useQueryClient();
+	const onRefresh = useEffectEvent( ( siteId: unknown, data: SiteChannels | null ) => {
+		const site = sites.find( ( site ) => site.id === siteId );
+		if (
+			data &&
+			site &&
+			siteAgents( site, multiplayer, true ) &&
+			! client.isMutating( { mutationKey: membershipKey( site.id ) } )
+		) {
+			notifyThreadReplies?.( site, data.channels );
+		}
+	} );
+	const watching = !! notifyThreadReplies;
+	useEffect( () => {
+		if ( ! watching ) return;
+		// The open chat can also refresh this list. Ignore optimistic membership writes.
+		return client.getQueryCache().subscribe( ( event ) => {
+			if ( event.type !== 'updated' || event.action.type !== 'success' || event.action.manual )
+				return;
+			const key = event.query.queryKey;
+			if (
+				key.length === channelsKey().length &&
+				key[ 0 ] === SITE_CONVERSATIONS_QUERY_KEY[ 0 ] &&
+				key.at( -1 ) === 'channels'
+			) {
+				onRefresh( key.at( -2 ), event.action.data as SiteChannels | null );
+			}
+		} );
+	}, [ client, watching ] );
 	const results = useQueries( { queries: sites.map( options ) } );
 	return new Map(
 		results.flatMap( ( result, index ) => {
@@ -244,8 +286,9 @@ export function useConversationChannel(
 ) {
 	const agents = useAgents( site, true );
 	const options = useSiteChannelOptions( true );
-	const { data } = useQuery( options( site ) );
+	const { data, isPending } = useQuery( options( site ) );
 	return {
+		isPending,
 		channel: agents
 			? data?.channels.find(
 					( channel ) =>
@@ -384,23 +427,17 @@ function useChannelAction() {
 	};
 }
 
+// For sites that don't list what the person may do with each channel.
 export function useCheckChannelAccess() {
-	const open = useOpenChannel();
 	const run = useChannelAction();
 	const client = useQueryClient();
-	return async ( site: SiteDetails, channel: SiteChannel ) => {
-		// A partial deletion can remove the main chat before removing the channel, so don't make another.
-		const deletionTried = !! deletionIds.get( `${ site.id }/${ channel.id }` );
-		const conversation = deletionTried ? channel.mainConversationId : await open( site, channel );
+	return async ( site: SiteDetails, channel: SiteChannel ): Promise< SiteChannelAccess > => {
+		const conversation = channel.mainConversationId;
 		const cached =
 			conversation &&
 			client.getQueryData< SiteConversation >( conversationKey( site.id, conversation ) );
 		const [ members, chat ] = await Promise.all( [
-			run(
-				site,
-				'members',
-				deletionTried || ! conversation ? { channel: channel.id } : { conversation }
-			).catch( () => null ) as Promise< SiteMembers | null >,
+			run( site, 'members', { channel: channel.id } ) as Promise< SiteMembers >,
 			cached ||
 				( conversation
 					? ( run( site, 'readChannelConversation', { conversation } ).catch(
@@ -408,26 +445,12 @@ export function useCheckChannelAccess() {
 					  ) as Promise< SiteConversation | null > )
 					: null ),
 		] );
-		const checkDeletion = () => run( site, 'canDeleteChannel', {} ).catch( () => false );
-		const [ channelMembers, deletable ] = await Promise.all( [
-			chat?.viewer?.startsWith( 'user:' )
-				? ( run( site, 'members', { channel: channel.id } ).catch(
-						() => null
-				  ) as Promise< SiteMembers | null > )
-				: null,
-			members?.canUpdate === true && checkDeletion(),
-		] );
-		if ( ! members && ! channelMembers ) throw new Error();
-		const canUpdate = ( members ?? channelMembers )?.canUpdate === true;
-		const canDelete = canUpdate && ( members ? deletable : await checkDeletion() ) === true;
 		return {
-			canUpdate,
-			canDelete,
+			canUpdate: members.canUpdate,
+			// The same people can delete it.
+			canDelete: members.canUpdate,
 			// Nobody can leave a direct channel: its two members are fixed.
-			viewer:
-				channelMembers && ! channel.direct
-					? directViewer( chat?.viewer, channelMembers )
-					: undefined,
+			viewer: channel.direct ? undefined : directViewer( chat?.viewer, members ),
 		};
 	};
 }
@@ -742,7 +765,8 @@ const listRefresh =
 export function useSiteBotChats(
 	sites: SiteDetails[],
 	showing: boolean,
-	sessions?: AiSessionSummary[]
+	sessions?: AiSessionSummary[],
+	notifyReplies?: ( site: SiteDetails, conversations: ListedConversation[] ) => void
 ): Map< string, { conversations: SiteConversationSummary[]; retry?: () => void } > {
 	const connector = useConnector();
 	const client = useQueryClient();
@@ -751,6 +775,7 @@ export function useSiteBotChats(
 		queries: sites.map( ( site ) => {
 			const agents = siteAgents( site, multiplayer );
 			const queryKey = conversationListKey( site.id, agents?.agentIds );
+			const watching = !! agents && ( showing || !! notifyReplies );
 			return queryOptions( {
 				queryKey,
 				queryFn: async () => {
@@ -777,10 +802,15 @@ export function useSiteBotChats(
 					if ( baseline.get( site.id ) === undefined ) {
 						baseline.set( site.id, conversations[ 0 ]?.updatedAt ?? '' );
 					}
+					notifyReplies?.(
+						site,
+						results.flatMap( ( result ) => ( result.status === 'fulfilled' ? result.value : [] ) )
+					);
 					return conversations;
 				},
-				enabled: showing && !! agents && !! sessions,
-				refetchInterval: listRefresh( showing && !! agents ),
+				enabled: watching && ( !! sessions || !! notifyReplies ),
+				refetchInterval: listRefresh( watching ),
+				refetchIntervalInBackground: !! notifyReplies,
 				retry: false,
 				meta: { persist: false },
 			} );
@@ -836,6 +866,9 @@ export function useFindMissingAgents( site: SiteDetails | undefined ) {
 
 // The site doesn't let the person read the conversation.
 export class NoAccessError extends Error {}
+
+const signedInAccount = ( client: QueryClient ) =>
+	client.getQueryData< { id: number } | null >( AUTH_USER_QUERY_KEY )?.id ?? null;
 
 function siteConversationOptions(
 	connector: Connector,
@@ -1082,11 +1115,9 @@ export function useSiteConversation(
 		if ( cached ) openedConversations.add( cached );
 		if ( hidden ) return;
 		const read = () => markSeen( siteId, conversationId, data.updatedAt ?? '' );
-		if ( ! data.channelId || document.hasFocus() ) read();
-		if ( data.channelId ) {
-			window.addEventListener( 'focus', read );
-			return () => window.removeEventListener( 'focus', read );
-		}
+		if ( document.hasFocus() ) read();
+		window.addEventListener( 'focus', read );
+		return () => window.removeEventListener( 'focus', read );
 	}, [ client, options.enabled, siteId, conversationId, data, hidden ] );
 	return query;
 }
@@ -1134,6 +1165,7 @@ export function useLoadEarlierMessages( site: SiteDetails, conversationId: strin
 export interface SendingMessage {
 	id: string;
 	text: string;
+	files?: SiteConversationFile[];
 	// Whether the conversation has it, so only the answers are still to come.
 	arrived: boolean;
 }
@@ -1160,9 +1192,15 @@ async function postSiteMessage(
 			conversation,
 			text: message.text,
 			mentions: JSON.stringify( message.mentions ),
+			...( message.files?.length && { files: JSON.stringify( message.files ) } ),
 		} );
 	}
 }
+
+const uploadedFiles = new WeakMap<
+	ComposerAttachment,
+	{ scope: string; file: SiteConversationFile }
+>();
 
 // Sends messages to an open conversation, and tracks the ones the site hasn't finished answering.
 export function useSendToSiteConversation(
@@ -1172,8 +1210,9 @@ export function useSendToSiteConversation(
 	const connector = useConnector();
 	const client = useQueryClient();
 	const remote = site?.liveRemote;
+	const account = signedInAccount( client );
 	const [ sending, setSending ] = useState<
-		{ id: string; text: string; known: Set< string >; onArrived?: () => void }[]
+		{ id: string; message: SiteConversationMessage; known: Set< string >; onArrived?: () => void }[]
 	>( [] );
 	const isSending = sending.length > 0;
 	useEffect( () => {
@@ -1182,19 +1221,53 @@ export function useSendToSiteConversation(
 		return () => clearInterval( timer );
 	}, [ isSending, refetch ] );
 	useEffect( () => {
-		for ( const { text, known, onArrived } of sending ) {
-			if ( hasMessage( data, text, known ) ) onArrived?.();
+		for ( const { message, known, onArrived } of sending ) {
+			if ( findSent( data, message, known ) ) onArrived?.();
 		}
 	}, [ data, sending ] );
 
 	return {
 		sending: sending.map(
-			( { id, text, known } ): SendingMessage => ( {
+			( { id, message, known } ): SendingMessage => ( {
 				id,
-				text,
-				arrived: hasMessage( data, text, known ),
+				text: message.text,
+				files: message.files,
+				arrived: !! findSent( data, message, known ),
 			} )
 		),
+		async uploadFiles(
+			attachments: ComposerAttachment[],
+			agentId = data?.agentId
+		): Promise< SiteConversationFile[] > {
+			if ( ! remote || ! data ) throw new Error( __( 'This chat is no longer available.' ) );
+			if ( attachments.length > SITE_CHAT_MAX_FILES )
+				throw new Error( __( 'You can attach up to 8 files per message.' ) );
+			if ( attachments.some( ( item ) => item.size > SITE_CHAT_MAX_FILE_BYTES ) )
+				throw new Error( __( 'Files must be 8 MB or smaller.' ) );
+			const files = [];
+			const scope = JSON.stringify( [ account, remote.provider, remote.site.id ] );
+			for ( const item of attachments ) {
+				if ( account !== signedInAccount( client ) )
+					throw new Error( __( 'This chat is no longer available.' ) );
+				const cached = uploadedFiles.get( item );
+				let uploaded = cached?.scope === scope ? cached.file : undefined;
+				if ( ! uploaded ) {
+					if ( item.kind !== 'file' || ! item.siteDataBase64 )
+						throw new Error( __( 'This file could not be read.' ) );
+					uploaded = ( await connector.runSitesAction( remote.provider, 'uploadConversationFile', {
+						site: String( remote.site.id ),
+						...( agentId && { agentId } ),
+						filename: item.name,
+						data: item.siteDataBase64,
+					} ) ) as SiteConversationFile;
+					uploadedFiles.set( item, { scope, file: uploaded } );
+				}
+				files.push( uploaded );
+			}
+			if ( account !== signedInAccount( client ) )
+				throw new Error( __( 'This chat is no longer available.' ) );
+			return files;
+		},
 		// Resolves once the thread has the reply, as a bot can take minutes to answer it.
 		// `onUnanswered` is told when the answer fails after that.
 		async sendThreadReply(
@@ -1231,7 +1304,7 @@ export function useSendToSiteConversation(
 			posting.catch( () => undefined );
 			const checkArrived = async () => {
 				const thread = await read();
-				const own = findSent( thread, message.text, known );
+				const own = findSent( thread, message, known );
 				// What came after the reply is still unread.
 				if ( own && own === thread.messages.at( -1 ) )
 					markSeen( site.id, threadId, thread.updatedAt ?? '' );
@@ -1264,12 +1337,20 @@ export function useSendToSiteConversation(
 			}
 			refresh();
 		},
+		async answer( agentId: string, message: SiteConversationMessage ) {
+			if ( ! remote || ! data ) throw new Error( __( 'This chat is no longer available.' ) );
+			try {
+				await postSiteMessage( connector, remote, data.id, message, agentId );
+			} finally {
+				await refetch();
+			}
+		},
 		// Resolves when the answers are done, and calls `onArrived` as soon as the conversation has the
 		// message. Rejects with whether the conversation has it anyway.
 		async send( id: string, message: SiteConversationMessage, onArrived?: () => void ) {
 			if ( ! remote || ! data ) return;
 			const known = new Set( data.messages.map( ( { id } ) => id ) );
-			setSending( ( current ) => [ ...current, { id, text: message.text, known, onArrived } ] );
+			setSending( ( current ) => [ ...current, { id, message, known, onArrived } ] );
 			try {
 				await postSiteMessage( connector, remote, data.id, message, data.agentId );
 				await refetch();
@@ -1277,9 +1358,9 @@ export function useSendToSiteConversation(
 				void client.invalidateQueries( { queryKey: channelsKey( site.id ), exact: true } );
 			} catch ( cause ) {
 				const { data: latest } = await refetch();
-				throw new SendError( cause, hasMessage( latest, message.text, known ), async () => {
+				throw new SendError( cause, !! findSent( latest, message, known ), async () => {
 					const { data: now } = await refetch( { throwOnError: true } );
-					return hasMessage( now, message.text, known );
+					return !! findSent( now, message, known );
 				} );
 			} finally {
 				setSending( ( current ) => current.filter( ( item ) => item.id !== id ) );
@@ -1299,20 +1380,22 @@ export class SendError extends Error {
 	}
 }
 
-const hasMessage = ( ...args: Parameters< typeof findSent > ) => !! findSent( ...args );
-
 const findSent = (
 	conversation: SiteConversation | undefined,
-	text: string,
+	{ text, files }: SiteConversationMessage,
 	known: Set< string >
 ) =>
 	// Only after the messages that were there, as earlier ones can load meanwhile.
 	conversation?.messages
 		.slice( conversation.messages.map( ( { id } ) => known.has( id ) ).lastIndexOf( true ) + 1 )
 		.find(
-			( { role, text: sent, authorId } ) =>
+			( { role, text: sent, authorId, files: historyFiles } ) =>
 				role === 'user' &&
 				sent.trim() === text.trim() &&
+				( ! files?.length ||
+					( historyFiles?.length
+						? files.every( ( file ) => historyFiles.some( ( item ) => item.url === file.url ) )
+						: !! text.trim() ) ) &&
 				// Someone else can write the same thing in a channel.
 				( ! authorId || ! conversation.viewer || conversation.viewer === `user:${ authorId }` )
 		);

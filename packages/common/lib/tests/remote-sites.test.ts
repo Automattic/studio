@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { getConfigPath, readConfig, updateConfig } from '../config/store';
 import {
 	connectPublishingSite,
+	editRemoteSite,
 	recordRemoteSitePublish,
 	forgetRemoteSite,
 	getRemoteSites,
@@ -13,7 +14,7 @@ import {
 	removeRemoteSite,
 	saveRemoteSite,
 } from '../remote-sites';
-import { listAccountSites, openLiveSite } from '../../sites/remote-sites';
+import { listAccountSites, openLiveSite, testRemoteSite } from '../../sites/remote-sites';
 import type { ProviderSites } from '@studio/providers';
 import type { SyncSite } from '../../types/sync';
 
@@ -157,7 +158,7 @@ it( 'keeps a full-transfer baseline through metadata refreshes and invalidates i
 	expect( ( await getRemoteSites( 'wpcom', 'local-a' ) )[ 0 ].localVersionId ).toBeNull();
 } );
 
-it( 'replaces only the current publishing destination and preserves previews and other accounts', async () => {
+it( 'connects a site alongside the others, whatever their provider or account', async () => {
 	await updateConfig( ( { sites } ) => {
 		sites[ 0 ].connections = [
 			{
@@ -183,7 +184,9 @@ it( 'replaces only the current publishing destination and preserves previews and
 		slug: 'example',
 		teamId: 'team',
 	} );
-	expect( await getRemoteSites( 'wpcom', 'local-a' ) ).toEqual( [] );
+	expect( ( await getRemoteSites( 'wpcom', 'local-a' ) ).map( ( remote ) => remote.id ) ).toEqual( [
+		8,
+	] );
 	expect( ( await readConfig() ).sites[ 0 ].connections ).toContainEqual(
 		expect.objectContaining( { preview: true, localVersionId: 'preview-version' } )
 	);
@@ -196,20 +199,39 @@ it( 'replaces only the current publishing destination and preserves previews and
 	expect( await getRemoteSites( 'spacefast', 'local-a' ) ).toHaveLength( 1 );
 } );
 
-it( 'keeps the previous destination until the checkout site is published successfully', async () => {
+it( 'edits a connection in place, keeping its transfers only for the same website', async () => {
+	const edit = ( from: string, site: ProviderSites[ 'ssh' ] ) =>
+		editRemoteSite( 'ssh', 'local-a', from, site );
+	const moved = { ...server, id: 'deploy@example.com:/var/www/new' };
+	await rememberRemoteSite( 'ssh', 'local-a', { ...server, php: '/opt/php83' } );
+	await recordRemoteSitePublish( 'ssh', 'local-a', { ...server, php: '/opt/php83' }, 'version' );
+
+	await edit( server.id, moved );
+	const [ kept, ...others ] = await getRemoteSites( 'ssh', 'local-a' );
+	expect( others ).toEqual( [] );
+	expect( kept ).toMatchObject( { id: moved.id, localVersionId: 'version' } );
+	expect( kept.lastPushTimestamp ).not.toBeNull();
+	expect( kept.php ).toBeUndefined();
+
+	await edit( moved.id, { ...moved, url: 'https://other.example.com' } );
+	const [ other ] = await getRemoteSites( 'ssh', 'local-a' );
+	expect( other.lastPushTimestamp ).toBeNull();
+	expect( other.localVersionId ).toBeUndefined();
+
+	await rememberRemoteSite( 'ssh', 'local-a', server );
+	await expect( edit( moved.id, server ) ).rejects.toThrow( 'already connected' );
+} );
+
+it( 'tests a connection against the account when the provider has no test of its own', async () => {
 	await rememberRemoteSite( 'wpcom', 'local-a', listedSite );
-	const checkout = { ...listedSite, id: 2, launchAfterPush: true };
-	await connectPublishingSite( 'wpcom', 'local-a', checkout );
-	expect( await getRemoteSites( 'wpcom', 'local-a' ) ).toHaveLength( 2 );
-	await recordRemoteSitePublish(
-		'wpcom',
-		'local-a',
-		{ ...checkout, launchAfterPush: false },
-		'published-version'
-	);
-	expect( await getRemoteSites( 'wpcom', 'local-a' ) ).toMatchObject( [
-		{ id: 2, localVersionId: 'published-version', launchAfterPush: false },
-	] );
+	const test = ( sites: SyncSite[] ) =>
+		testRemoteSite(
+			{ id: 'wpcom', sites: { list: async () => sites } } as unknown as typeof ssh,
+			'local-a',
+			1
+		);
+	await expect( test( [ listedSite ] ) ).resolves.toBeUndefined();
+	await expect( test( [] ) ).rejects.toThrow( 'no longer lists this site' );
 } );
 
 it( 'updates an existing destination without dropping other legacy connections', async () => {

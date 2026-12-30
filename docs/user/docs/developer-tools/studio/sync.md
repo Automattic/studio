@@ -93,7 +93,7 @@ When the site has more than one agent, use **Agent** during a chat to choose whi
 
 The list shows each site’s name, address, and whether it’s a **Production**, **Staging**, or **Development** site. Use **Search sites** to filter it, and **Refresh list** to load it again. Sites you can’t publish to, such as sites that need a plan upgrade, are listed under **Unavailable**, with the reason. A site that only needs its hosting features turned on can be [activated from the list](https://wordpress.studio/docs/sync/#activate-hosting-features). To go back without connecting, click **Back**.
 
-Connecting a website replaces the one the local site publishes to now. WordPress Studio warns you first: the website you disconnect doesn’t change.
+You can connect a local site to several websites, such as a staging site and a production site. Connecting one keeps the others.
 
 When the local site is connected, the **Publish** panel shows the website’s details: its address with a **Site actions** (**⋯**) menu, **Who can view**, and the **Pull from live site…** and **Update…** buttons, with when you last published. Click the address to open the website.
 
@@ -123,6 +123,15 @@ A local site can be connected to more than one website, for example when you pul
 
 1.  Click a website to open its details.
 2.  To go back to the list, click **Back**.
+
+### Manage connections
+
+To see every website a local site is connected to, open the site’s settings and choose **Connections**. Each website shows when you last published to it and pulled from it. From there you can:
+
+- Click **Publish…** or **Pull…** to start from that website.
+- Click **Add connection** to connect another website.
+- Open the website’s actions menu (**⋮**) and choose **Test connection** to check that WordPress Studio can still reach it. If it can’t, WordPress Studio shows what’s wrong.
+- For a website connected over SSH, choose **Edit connection** in the same menu to change its host, WordPress folder, or PHP command.
 
 ### Disconnect a website
 

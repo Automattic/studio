@@ -1,4 +1,5 @@
 import { getProvider } from '@studio/providers';
+import { __ } from '@wordpress/i18n';
 import { readConfig, updateConfig } from './config/store';
 import { providerAccountFrom } from './provider-config';
 import { destinationConnection, recordTransfer } from './site-connections';
@@ -252,21 +253,6 @@ export async function forgetRemoteSite< Id extends SitesProviderId >(
 	} );
 }
 
-// Another account's connections stay, for when it is connected again.
-function replacePublishingDestination(
-	config: Config,
-	local: ConfigSite,
-	destination: SiteConnection
-) {
-	local.connections = ( local.connections ?? [] ).filter(
-		( connection ) =>
-			connection === destination ||
-			connection.preview ||
-			( connection.account !== undefined &&
-				connection.account !== getAccount( config, connection.provider as SitesProviderId ) )
-	);
-}
-
 async function savePublishingSite< Id extends SitesProviderId >(
 	provider: Id,
 	localSiteId: string,
@@ -281,13 +267,8 @@ async function savePublishingSite< Id extends SitesProviderId >(
 		const local = config.sites.find( ( candidate ) => candidate.id === localSiteId );
 		if ( ! local ) return;
 		const connection = destinationConnection( local, provider, account, site.id );
-		const published = localVersionId !== undefined;
-		const replacing = ! published || connection.site.launchAfterPush;
 		setRemoteSiteDetails( connection, provider, site );
-		if ( published ) {
-			recordTransfer( connection, 'push', localVersionId );
-		}
-		if ( replacing ) replacePublishingDestination( config, local, connection );
+		if ( localVersionId !== undefined ) recordTransfer( connection, 'push', localVersionId );
 	} );
 }
 
@@ -305,7 +286,34 @@ export function connectPublishingSite< Id extends SitesProviderId >(
 	localSiteId: string,
 	site: ProviderSites[ Id ]
 ): Promise< void > {
-	return 'launchAfterPush' in site && site.launchAfterPush
-		? rememberRemoteSite( provider, localSiteId, site )
-		: savePublishingSite( provider, localSiteId, site );
+	return savePublishingSite( provider, localSiteId, site );
+}
+
+// Points a connection at `site`, such as the same site at a new address. Its transfers stay with
+// it only while it is the same website.
+export async function editRemoteSite< Id extends SitesProviderId >(
+	provider: Id,
+	localSiteId: string,
+	siteId: ProviderSites[ Id ][ 'id' ],
+	site: ProviderSites[ Id ]
+): Promise< void > {
+	await updateConnections( provider, localSiteId, ( local, account ) => {
+		const find = ( id: string | number ) =>
+			local.connections?.find(
+				( candidate ) => matchesAccount( candidate, provider, account ) && candidate.site.id === id
+			);
+		const connection = find( siteId );
+		if ( ! connection ) {
+			throw new Error( __( 'This site is no longer connected.' ) );
+		}
+		if ( site.id !== siteId && find( site.id ) ) {
+			throw new Error( __( 'This site is already connected.' ) );
+		}
+		if ( connection.site.url !== site.url ) {
+			connection.lastPushTimestamp = null;
+			connection.lastPullTimestamp = null;
+			delete connection.localVersionId;
+		}
+		connection.site = { ...remoteSiteDetails( site ), id: site.id };
+	} );
 }

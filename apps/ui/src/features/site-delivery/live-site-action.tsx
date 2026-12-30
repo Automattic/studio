@@ -201,7 +201,7 @@ export function LiveSiteAction( {
 						</DialogDescription>
 					</DialogHeader>
 					{ publishMessage }
-					{ descriptor.selective && (
+					{ descriptor.selective && ! forceEntireSite && (
 						<PublishOptionsControl
 							selection={ selection }
 							disabled={ disabled || working }

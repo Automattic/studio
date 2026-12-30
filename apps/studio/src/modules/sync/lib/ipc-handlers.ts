@@ -2,6 +2,7 @@ import { APP_CLIENT } from '@studio/agent/core/clients';
 import { IpcMainInvokeEvent } from 'electron';
 import * as Sentry from '@sentry/electron/main';
 import {
+	editRemoteSite as editConnection,
 	forgetRemoteSite,
 	getRemoteSites as readRemoteSites,
 	hasSignedOutConnections as readSignedOutConnections,
@@ -31,6 +32,7 @@ import {
 	listRemoteBackupFiles as readRemoteBackupFiles,
 	resolveRemoteSite as resolveRemoteSiteOnProvider,
 	runSitesAction as runProviderSitesAction,
+	testRemoteSite as testConnection,
 } from '@studio/common/sites/remote-sites';
 import { sshAgentHost } from '@studio/common/lib/ssh-agent-host';
 import { readSitePath } from '@studio/common/sites/site-path';
@@ -106,6 +108,29 @@ export async function connectRemoteSite(
 	site: ProviderSites[ SitesProviderId ]
 ): Promise< void > {
 	await connectPublishingSite( parseProvider( provider ), localSiteId, site );
+}
+
+export async function editRemoteSite(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	localSiteId: string,
+	remoteSiteId: string | number,
+	site: ProviderSites[ SitesProviderId ]
+): Promise< void > {
+	await editConnection( parseProvider( provider ), localSiteId, remoteSiteId, site );
+}
+
+export async function testRemoteSite(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	localSiteId: string,
+	remoteSiteId: string | number
+): Promise< void > {
+	await testConnection(
+		getProviderServices( parseProvider( provider ) ),
+		localSiteId,
+		remoteSiteId
+	);
 }
 
 export async function addRemoteSite(

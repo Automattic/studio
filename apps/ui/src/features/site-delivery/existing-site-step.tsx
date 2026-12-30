@@ -34,7 +34,6 @@ export function ExistingSiteStep( {
 	providers,
 	availableProviders,
 	siteId,
-	replacing,
 	disabled,
 	onConnectProvider,
 	onShowConnectForm,
@@ -43,7 +42,6 @@ export function ExistingSiteStep( {
 	providers: SitesProviderId[];
 	availableProviders: SitesProviderId[];
 	siteId: string;
-	replacing: boolean;
 	disabled: boolean;
 	onConnectProvider: ( provider: SitesProviderId ) => void;
 	// Opens a provider's `sites.connect` form; without it, the forms show here.
@@ -119,13 +117,6 @@ export function ExistingSiteStep( {
 
 	return (
 		<div className={ styles.body }>
-			{ replacing && (
-				<p>
-					{ __(
-						'Connecting an existing site will disconnect your current destination from WordPress Studio. Its content won’t change.'
-					) }
-				</p>
-			) }
 			{ listed.length === 0 && connectable.length > 0 && (
 				<>
 					<p>{ __( 'Connect a provider to see your existing sites.' ) }</p>

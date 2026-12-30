@@ -619,6 +619,17 @@
 	--settings-icon-offset: 0px;
 }
 
+.leftBehind {
+	color: var( --muted-foreground );
+	font-size: var( --text-xxs );
+	line-height: var( --text-xxs--line-height );
+	list-style: disc;
+	margin: 4px 0 0;
+	max-height: 160px;
+	overflow-y: auto;
+	padding-inline-start: 20px;
+}
+
 .botAccessList {
 	display: grid;
 	gap: 8px;

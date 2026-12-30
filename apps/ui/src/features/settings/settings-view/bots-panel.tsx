@@ -37,6 +37,7 @@ import {
 	getAiModels,
 	getProviderAccountLabel,
 } from '@studio/providers';
+import { listToolsLeftBehind } from '@studio/common/sites/bot-tools';
 import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -58,7 +59,7 @@ import { AgentAvatar } from '@/lib/agent-avatar';
 import { BotAvatar } from './bot-avatar';
 import { BotAccessDialog } from './bot-access-dialog';
 import { useBotSkillsField } from './bot-skills-field';
-import { useBotToolsField } from './bot-tools-field';
+import { getChoiceLabels, useBotToolsField } from './bot-tools-field';
 import { LiveBotToolsDialog } from './live-bot-tools-dialog';
 import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
 import styles from './style.module.css';
@@ -669,6 +670,9 @@ function MoveBotDialog( {
 	const failure = __( 'Couldn’t move bot' );
 	const move = useDialogUpdate( failure );
 	const [ site, setSite ] = useState( sites[ 0 ].id );
+	const leftBehindId = useId();
+	const leftBehind = listToolsLeftBehind( bot.toolPolicy );
+	const labels = getChoiceLabels();
 	return (
 		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
 			<DialogContent layout="compact">
@@ -722,6 +726,25 @@ function MoveBotDialog( {
 							onChange={ setSite }
 						/>
 					</Field>
+					{ ! leftBehind && (
+						<FieldDescription>
+							{ __(
+								'Its tool limits can’t be copied, so it starts there without tools. You can choose them after the move.'
+							) }
+						</FieldDescription>
+					) }
+					{ !! leftBehind?.length && (
+						<div>
+							<FieldDescription id={ leftBehindId }>
+								{ __( 'It can’t do these on a live site:' ) }
+							</FieldDescription>
+							<ul className={ styles.leftBehind } aria-labelledby={ leftBehindId }>
+								{ leftBehind.map( ( id ) => (
+									<li key={ id }>{ labels[ id ] }</li>
+								) ) }
+							</ul>
+						</div>
+					) }
 					{ move.isPending && (
 						<FieldDescription role="status">
 							{ __( 'Moving. This can take a few minutes. It answers here until it’s done.' ) }

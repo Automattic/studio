@@ -128,11 +128,14 @@ A bot's prompt has two parts. WordPress Studio builds it this way for the bots p
 **Skills are chosen for each bot, one by one,** on its **Edit** screen in **Settings → Bots**. A new bot has none:
 
 - **A bot can have skills of its own.** They belong to it like its memory does, and no other bot sees them.
-- **Shared skills are picked per bot.** That covers WordPress Studio's skills and the ones people save for a site or for all sites. A bot has only those picked for it, and a new shared skill reaches no bot until someone picks it. WordPress Studio's agent has all of them until some are picked for it.
+- **Shared skills are picked per bot.** These are the ones people save for a site or for all sites. A bot has only those picked for it, and a new shared skill reaches no bot until someone picks it. WordPress Studio's agent has all of them until some are picked for it.
+- **WordPress Studio's built-in skills belong to its own agent,** like the tools they use.
 
 **WordPress rules are checks, not instructions.** WordPress Studio checks what a bot changed and puts the result in front of the bot. When a bot writes blocks to a file or a post, they are checked as part of the same step. Checking what else a change did to the site, and whether its pages still render, is _(planned)_. Every bot that works on a site gets the same checks, so none of them needs a long prompt about WordPress.
 
 **A bot has tools for its own home.** It can update its own memory, use shared knowledge, and set up its automations. These are tools it calls directly, with the same limits as everything else it does, not commands listed in its instructions. It changes only its own files.
+
+**Other tools go to every bot only if each would otherwise need its own copy.** On a person's computer these are files, commands, WP-CLI, what the site's plugins can do, screenshots and images. Managing sites, previews, syncing, domains and page design belong to WordPress Studio's agent, and other bots mention it when they need one of those. This gives each bot a clear job. It isn't a security boundary, as a bot that can run commands can also run the Studio CLI.
 
 ## Creating bots
 

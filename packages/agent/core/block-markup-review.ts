@@ -1,6 +1,7 @@
 import { isBlockMarkupFile, reviewBlockMarkup } from './block-markup';
 import { toText } from './bytes';
 import { spellingsOf } from './path-spellings';
+import { isTemplatePartFile, linkSectionsToHome } from './section-links';
 import { openSiteOf, type SiteAccessContext } from './site-access';
 import type { AgentToolResult } from '@earendil-works/pi-agent-core';
 
@@ -86,11 +87,17 @@ export function withBlockMarkupReview< TTool extends FileWritingTool >(
 					throw before.error;
 				}
 				const label = file.split( /[/\\]/ ).slice( -2 ).join( '/' );
-				const review = await reviewBlockMarkup( site, label, content, before.content );
-				if ( review.content !== content ) {
+				const linked = isTemplatePartFile( file )
+					? linkSectionsToHome( content )
+					: { content, notes: [] };
+				if ( linked.content !== content ) {
+					await site.files.write( file, linked.content );
+				}
+				const review = await reviewBlockMarkup( site, label, linked.content, before.content );
+				if ( review.content !== linked.content ) {
 					await site.files.write( file, review.content );
 				}
-				return withNotes( review.notes );
+				return withNotes( [ ...linked.notes, ...review.notes ] );
 			} catch ( error ) {
 				return withNotes( [
 					`Block validation could not complete: ${

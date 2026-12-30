@@ -87,14 +87,6 @@ A logo the user provides, or one the site already shows, lives in the media libr
 - Set it with `wp_cli option update site_logo <attachment-id>`, unless `wp_cli option get site_logo` shows that logo is already set. `wp_cli media import <file> --porcelain` adds a file that is not in the media library yet and prints its ID.
 - Show it with `<!-- wp:site-logo {"width":160} /-->` everywhere the design has the logo, such as the header and footer, in place of the Site Title there. A site without a logo keeps the Site Title.
 
-## Anchor Links in Shared Parts
-
-Header and footer template parts render on **every** template — blog posts, archives, search results, the 404 page — not just the front page, even on a one-page site. A bare-hash link such as `"url":"#contact"` resolves against whatever URL the visitor is on, so it works on the front page and silently does nothing everywhere else.
-
-- In template parts and any other shared markup, write anchor links home-relative: `<!-- wp:navigation-link {"label":"Contact","url":"/#contact"} /-->`.
-- Give each target section an `anchor` attribute on its outermost block — `{"anchor":"contact","align":"full"}` renders `id="contact"` — rather than hand-writing an `id` in `core/html`.
-- A bare hash is fine only for a link living in the same page's own content, such as a hero button scrolling to a section further down that page.
-
 ## Skeleton-First Recipes
 
 For long files over about 200 lines, write a small skeleton first and fill anchors across later `Edit` calls.

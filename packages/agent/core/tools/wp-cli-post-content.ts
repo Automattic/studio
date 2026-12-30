@@ -2,6 +2,7 @@ import { reviewBlockMarkup } from '../block-markup';
 import { toText } from '../bytes';
 import { linkMenuItems } from '../menu-links';
 import { findTitlelessTemplates } from '../page-template';
+import { isSharedPostType, linkSectionsToHome } from '../section-links';
 import { runSiteWpCli, type SiteAccess } from '../site-access';
 
 const UNSUPPORTED_WP_CLI_POST_CONTENT_MESSAGE =
@@ -83,20 +84,30 @@ export async function runWithPostContentReview< T >(
 	if ( ! content || ! /<!--\s*wp:/.test( content ) ) {
 		return [ await run( args ) ];
 	}
-	const linked = await linkMenuItems( site, content );
+	const urlArgs = args.filter( ( arg ) => arg.startsWith( '--url=' ) );
+	const sections = linkSectionsToHome( content );
+	const shared =
+		sections.content !== content &&
+		isSharedPostType(
+			ids.length
+				? (
+						await runSiteWpCli(
+							site,
+							[ 'post', 'get', ids[ 0 ], '--field=post_type', ...urlArgs ],
+							signal
+						)
+				  ).trim()
+				: args.find( ( arg ) => arg.startsWith( '--post_type=' ) )?.slice( '--post_type='.length )
+		);
+	notes.push( ...( shared ? sections.notes : [] ) );
+	const linked = await linkMenuItems( site, shared ? sections.content : content );
 	notes.push( ...linked.notes );
 	const reviewed = await Promise.all(
 		( ids.length ? ids : [ undefined ] ).map( async ( id ) => {
 			const previous = id
 				? await runSiteWpCli(
 						site,
-						[
-							'post',
-							'get',
-							id,
-							'--field=post_content',
-							...args.filter( ( arg ) => arg.startsWith( '--url=' ) ),
-						],
+						[ 'post', 'get', id, '--field=post_content', ...urlArgs ],
 						signal
 				  )
 				: '';

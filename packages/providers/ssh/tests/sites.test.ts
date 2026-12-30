@@ -192,27 +192,46 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 		}
 	}
 
-	it( 'approves a bot’s change signed in as the user', async () => {
+	it( 'approves a bot’s change, and reads who is asked, signed in as the user', async () => {
 		const calls: { path?: string; auth?: string; body: unknown }[] = [];
 		await withAgent(
 			'editor',
 			async ( { remote } ) => {
 				const input = { approval: 'act_1', decision: 'accepted' };
 				await sshSites.action!( undefined, 'resolveApproval', input, remote );
+				const chosen = await sshSites.action!(
+					undefined,
+					'approvalMode',
+					{ agent: 'editor' },
+					remote
+				);
+				expect( chosen ).toEqual( { mode: 'approve' } );
 				expect( calls ).toEqual( [
 					{
 						path: '/wp-json/wp-abilities/v1/abilities/agents/resolve-pending-action/run',
 						auth: expect.stringMatching( /^Basic / ),
 						body: { input: { action_id: 'act_1', decision: 'accepted' } },
 					},
+					// WordPress takes only GET for what doesn't change anything.
+					{
+						path: '/wp-json/wp-abilities/v1/abilities/agents/get-approval-mode/run?input%5Bagent%5D=editor',
+						auth: expect.stringMatching( /^Basic / ),
+						body: undefined,
+					},
 				] );
 			},
 			async ( req, res ) => {
 				let body = '';
 				for await ( const chunk of req ) body += chunk;
-				calls.push( { path: req.url, auth: req.headers.authorization, body: JSON.parse( body ) } );
+				calls.push( {
+					path: req.url,
+					auth: req.headers.authorization,
+					body: body ? JSON.parse( body ) : undefined,
+				} );
 				res.setHeader( 'Content-Type', 'application/json' );
-				res.end( JSON.stringify( { action_id: 'act_1' } ) );
+				res.end(
+					JSON.stringify( req.method === 'GET' ? { mode: 'approve' } : { action_id: 'act_1' } )
+				);
 			}
 		);
 	} );

@@ -1239,7 +1239,14 @@ export interface SiteApproval {
 	canDecline: boolean;
 }
 
-export type SiteApprovalAction = 'approvals' | 'resolveApproval';
+export type SiteApprovalAction =
+	| 'approvals'
+	| 'resolveApproval'
+	| 'approvalMode'
+	| 'setApprovalMode';
+
+/** Whether a person is asked about what a site's bot wants to change, or has it approved for them. */
+export type SiteApprovalMode = 'ask' | 'approve';
 
 // What a bot does by itself on a site.
 export interface SiteAutomation {

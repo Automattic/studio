@@ -401,7 +401,7 @@ What a turn may do is the narrower of the bot's permissions and the speaker's:
 
 ### Confirming a change
 
-**A bot can do for someone what that person can do themselves, and it checks with whoever asked** _(planned for people who aren't admins)_:
+**A bot can do for someone what that person can do themselves, and it checks with whoever asked.** On WordPress.com sites this doesn't work yet for people who aren't admins _(planned)_:
 
 1. The bot shows the change it would make, in the conversation.
 2. The person who asked confirms or declines it.
@@ -530,7 +530,7 @@ Bots come first, and channels and teammates follow. Each step is useful without 
 
 **2. Live sites and the team.**
 
-- [ ] Bots that do for someone who isn't an admin what that person can do themselves, and a page-editing tool that shows the change first
+- [ ] Bots on WordPress.com sites that do for someone who isn't an admin what that person can do themselves
 - [ ] A place for invited people to talk to the bots right after they join
 - [ ] Bots in chats on a person's computer that send messages to other channels and threads, and hear back, as they do on live sites
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)

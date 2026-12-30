@@ -2,12 +2,19 @@
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { createServer, type IncomingHttpHeaders, type RequestListener } from 'node:http';
+import {
+	createServer,
+	request,
+	type IncomingHttpHeaders,
+	type IncomingMessage,
+	type RequestListener,
+} from 'node:http';
+import { type AddressInfo } from 'node:net';
 import path from 'node:path';
 import { text } from 'node:stream/consumers';
 import { normalizeContext, type AssistantMessage } from '@earendil-works/pi-ai';
 import { describe, expect, it, vi } from 'vitest';
-import { setSshAgentHost } from '../../services';
+import { setSshAgentHost, startPreviewProxy } from '../../services';
 import { sshSites } from '../sites';
 import { useFakeServer } from './fake-ssh';
 import type { SshSite } from '../descriptor';
@@ -431,6 +438,68 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 				);
 			}
 		);
+	} );
+
+	it( 'shows a site on localhost to a browser that signs in to the proxy', async () => {
+		const seen: { url?: string; headers: IncomingHttpHeaders; body: string }[] = [];
+		const website = createServer( async ( req, res ) => {
+			seen.push( { url: req.url, headers: req.headers, body: await text( req ) } );
+			res
+				.writeHead( 302, { Location: '/wp-admin/', 'Set-Cookie': [ 'a=1', 'b=2' ] } )
+				.end( 'moved' );
+		} );
+		website.listen( 0, '127.0.0.1' );
+		await once( website, 'listening' );
+		const url = `http://127.0.0.1:${ ( website.address() as AddressInfo ).port }`;
+		const folder = site();
+		const remote = { name: 'Acme', contentDir: `${ folder }/wp-content` };
+		const id = `deploy@acme.test:${ folder }`;
+		const proxy = await startPreviewProxy( { ...remote, id, url } );
+		const visit = async ( password: string ) => {
+			const visitRequest = request( {
+				host: '127.0.0.1',
+				port: proxy!.port,
+				method: 'POST',
+				path: `${ url }/wp-login.php`,
+				headers: {
+					Host: new URL( url ).host,
+					'Proxy-Authorization': `Basic ${ Buffer.from( `studio:${ password }` ).toString(
+						'base64'
+					) }`,
+				},
+			} ).end( 'log=me' );
+			const [ response ] = ( await once( visitRequest, 'response' ) ) as [ IncomingMessage ];
+			return {
+				status: response.statusCode,
+				headers: response.headers,
+				body: await text( response ),
+			};
+		};
+		try {
+			await expect( visit( 'guess' ) ).resolves.toMatchObject( { status: 407 } );
+			expect( seen ).toEqual( [] );
+			await expect( visit( proxy!.password ) ).resolves.toMatchObject( {
+				status: 302,
+				headers: { location: '/wp-admin/', 'set-cookie': [ 'a=1', 'b=2' ] },
+				body: 'moved',
+			} );
+			expect( seen ).toMatchObject( [
+				{ url: '/wp-login.php', headers: { host: new URL( url ).host }, body: 'log=me' },
+			] );
+			expect( seen[ 0 ].headers ).not.toHaveProperty( 'proxy-authorization' );
+			expect( readFileSync( path.join( server.dir, 'args' ), 'utf8' ) ).toContain( '-W' );
+
+			vi.stubEnv( 'FAKE_SSH_FAIL', 'Permission denied (publickey).' );
+			await expect( visit( proxy!.password ) ).resolves.toMatchObject( {
+				status: 502,
+				body: expect.stringContaining( 'didn’t accept your SSH key' ),
+			} );
+			await expect(
+				startPreviewProxy( { ...remote, id, url: 'https://acme.test' } )
+			).resolves.toBeUndefined();
+		} finally {
+			website.close();
+		}
 	} );
 
 	it( 'reads the conversations the agent keeps on the site', async () => {

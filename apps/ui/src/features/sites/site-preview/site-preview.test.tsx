@@ -843,6 +843,32 @@ describe( 'site preview controls', () => {
 		expect( connector.signInLivePreview ).toHaveBeenCalledExactlyOnceWith( 'wpcom:456' );
 	} );
 
+	it( 'shows a site only its server can open in the session that reaches it', async () => {
+		const liveUrl = 'http://localhost:8881';
+		const site = makeSite( {
+			id: 'ssh:me@mac:/site',
+			name: 'Other Mac',
+			liveRemote: {
+				provider: 'ssh',
+				site: { id: 'me@mac:/site', name: 'Other Mac', url: liveUrl },
+			},
+		} );
+		const connector = createFakeConnector();
+		connector.signInLivePreview.mockResolvedValue( `${ liveUrl }/?studio_live_sign_in=once` );
+		const opened = Promise.withResolvers< string >();
+		connector.openLivePreview = vi.fn( () => opened.promise );
+		await renderPreview( 'desktop', { liveUrl, site }, connector );
+
+		expect( connector.openLivePreview ).toHaveBeenCalledExactlyOnceWith( site.id );
+		expect( document.querySelector( 'webview' ) ).not.toBeInTheDocument();
+		opened.resolve( 'persist:site-preview-mac' );
+
+		await waitFor( () => expect( document.querySelectorAll( 'webview' ) ).toHaveLength( 2 ) );
+		for ( const webview of document.querySelectorAll( 'webview' ) ) {
+			expect( webview ).toHaveAttribute( 'partition', 'persist:site-preview-mac' );
+		}
+	} );
+
 	it( 'shows the loading state for WP Admin until a framed live site is signed in', async () => {
 		const liveUrl = 'https://example.wordpress.com';
 		const site = makeSite( { id: 'wpcom:456', name: 'Live site' } );

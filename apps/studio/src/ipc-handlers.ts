@@ -272,6 +272,7 @@ export {
 	getSitePublishStatus,
 	cancelSyncOperation,
 	connectLiveSite,
+	openLivePreview,
 	signInLivePreview,
 	getSiteCreationVisibility,
 	getSiteConversation,

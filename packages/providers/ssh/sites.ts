@@ -25,7 +25,7 @@ import { inSite, shellQuote, uploadWpCli, withSsh, wpJson, type SshConnection } 
 import { addSshHost, listSshHosts } from './ssh-config';
 import type { ResolveFrom, SitesServices } from '../types';
 
-function connection( site: Pick< SshSite, 'id' > & Partial< SshSite > ): SshConnection {
+export function connection( site: Pick< SshSite, 'id' > & Partial< SshSite > ): SshConnection {
 	const target = parseSshAddress( site.id );
 	const php = site.php || 'php';
 	if ( ! target || ! site.contentDir || ! isPhpCommand( php ) ) {

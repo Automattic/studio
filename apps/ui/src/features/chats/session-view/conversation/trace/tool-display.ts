@@ -45,6 +45,7 @@ const TOOL_ICONS: Record< string, ComponentType< ComponentProps< 'svg' > > > = {
 	site_start: GlobeIcon,
 	site_stop: GlobeIcon,
 	site_delete: GlobeIcon,
+	site_copy: GlobeIcon,
 	site_connected_remote_sites: GlobeIcon,
 	site_push: CloudUploadIcon,
 	site_pull: CloudDownloadIcon,

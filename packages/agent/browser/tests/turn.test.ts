@@ -410,6 +410,7 @@ it( 'offers the Node runtime’s tools for a live site, minus the ones for sites
 		  "site_start",
 		  "site_stop",
 		  "site_delete",
+		  "site_copy",
 		  "preview_create",
 		  "preview_list",
 		  "preview_update",

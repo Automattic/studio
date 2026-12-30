@@ -20,15 +20,15 @@ const COMMANDS: Record< string, AgentRoute > = {
 	'new-site': { ui: 'dialogs.open' },
 	settings: { ui: 'dialogs.open' },
 	'color-scheme': { setting: 'colorScheme' },
-	sidebar: { missing: true },
+	sidebar: { ui: 'sidebar.set-open' },
 	panel: { ui: 'layout.set' },
 	'send-feedback': { tool: 'send_feedback' },
-	'collapse-all': { missing: true },
+	'collapse-all': { ui: 'sidebar.collapse-sites' },
 	'take-tour': { never: 'it takes over the window' },
 	login: { never: 'only the user signs in' },
 	'create-account': { never: 'only the user signs in' },
 
-	'pin-chat': { missing: true },
+	'pin-chat': { ui: 'chats.update' },
 	'rename-chat': { ui: 'chats.update' },
 	'archive-chat': { ui: 'chats.update' },
 
@@ -46,7 +46,7 @@ const COMMANDS: Record< string, AgentRoute > = {
 	annotate: { never: 'the user points at the page with it' },
 	publish: { tool: 'site_push, preview_create' },
 	'copy-url': { tool: 'site_info' },
-	'pin-site': { missing: true },
+	'pin-site': { ui: 'site.pin' },
 };
 
 const STORE_CHANGES: Record< SessionUIAction[ 'type' ], AgentRoute > = {
@@ -66,7 +66,7 @@ const STORE_CHANGES: Record< SessionUIAction[ 'type' ], AgentRoute > = {
 
 // The site menu's rows, which are commands too.
 const SITE_MANAGEMENT: Record< SiteManagementActionId, AgentRoute > = {
-	duplicate: { missing: true },
+	duplicate: { tool: 'site_copy' },
 	import: { tool: 'site_import' },
 	export: { tool: 'site_export' },
 	'export-db': { tool: 'site_export' },
@@ -85,9 +85,9 @@ it( 'says how the agent does what each command of the app does', () => {
 	expect( [ ...new Set( ids ) ].sort() ).toEqual( Object.keys( COMMANDS ).sort() );
 } );
 
-it( 'keeps the list of what the agent can’t do yet short', () => {
+it( 'leaves nothing out of the agent’s reach without a reason', () => {
 	const missing = Object.entries( { ...COMMANDS, ...SITE_MANAGEMENT, ...STORE_CHANGES } )
 		.filter( ( [ , route ] ) => 'missing' in route )
 		.map( ( [ id ] ) => id );
-	expect( missing ).toEqual( [ 'sidebar', 'collapse-all', 'pin-chat', 'pin-site', 'duplicate' ] );
+	expect( missing ).toEqual( [] );
 } );

@@ -7,7 +7,6 @@ import {
 import {
 	UI_BROWSER_COMMANDS,
 	UI_OPEN_IN_DESTINATIONS,
-	UI_PANEL_TARGETS,
 	UI_TAB_KINDS,
 	type UiControlAction,
 } from '@studio/agent/protocol/ui-control';
@@ -49,7 +48,7 @@ function required< T >( value: T | undefined, name: string, action: string ): T 
 
 const uiStateTool = defineTool(
 	'ui_state',
-	'Reads what the Studio app shows right now: the site and chat on screen, whether the panel beside the chat is open, its tabs with their ids, and the settings section that is open. Call it before you close, focus or navigate a tab, to get its id.',
+	'Reads what the Studio app shows right now: the site and chat on screen, whether the sidebar and the panel beside the chat are open, the panel’s tabs with their ids, and the settings section that is open. Call it before you close, focus or navigate a tab, to get its id.',
 	{},
 	async ( _args, { host, signal } ) => control( host, { type: 'state.get' }, signal ),
 	{
@@ -168,13 +167,57 @@ const uiDialogsTool = defineTool(
 	}
 );
 
+const LAYOUT_ACTIONS = [
+	'open_panel',
+	'close_panel',
+	'show_sidebar',
+	'hide_sidebar',
+	'collapse_sites',
+	'pin_site',
+	'unpin_site',
+] as const;
+
 const uiLayoutTool = defineTool(
 	'ui_layout',
-	'Opens or closes the panel beside the chat, as the user would. Use it when the user asks for it. You can’t make the panel fill the window, because that hides the chat.',
-	{ panel: Type.Enum( [ ...UI_PANEL_TARGETS ] ) },
-	async ( args, { host, signal } ) =>
-		control( host, { type: 'layout.set', panel: args.panel }, signal ),
-	{ promptSnippet: 'Open or close the panel beside the chat', annotations: LOCAL_CHANGE }
+	'Arranges the Studio app’s window, as the user would. Use it when the user asks for it. ' +
+		'"open_panel" and "close_panel" act on the panel beside the chat; you can’t make it fill the window, because that hides the chat. ' +
+		'"show_sidebar" and "hide_sidebar" act on the list of sites and chats, and "collapse_sites" folds the chats of every site in it. ' +
+		'"pin_site" keeps `site` at the top of the sidebar, and "unpin_site" puts it back. ui_chats pins a chat.',
+	{ action: Type.Enum( [ ...LAYOUT_ACTIONS ] ), site: SITE },
+	async ( args, { host, signal } ) => {
+		switch ( args.action ) {
+			case 'open_panel':
+			case 'close_panel':
+				return control(
+					host,
+					{ type: 'layout.set', panel: args.action === 'open_panel' ? 'open' : 'closed' },
+					signal
+				);
+			case 'show_sidebar':
+			case 'hide_sidebar':
+				return control(
+					host,
+					{ type: 'sidebar.set-open', open: args.action === 'show_sidebar' },
+					signal
+				);
+			case 'collapse_sites':
+				return control( host, { type: 'sidebar.collapse-sites' }, signal );
+			default:
+				return control(
+					host,
+					{
+						type: 'site.pin',
+						siteId: await siteId( host, args.site ),
+						pinned: args.action === 'pin_site',
+					},
+					signal
+				);
+		}
+	},
+	{
+		promptSnippet: 'Show or hide the panel and the sidebar, and pin a site',
+		annotations: LOCAL_CHANGE,
+	}
 );
 
 const CHAT_ACTIONS = [
@@ -184,12 +227,14 @@ const CHAT_ACTIONS = [
 	'rename',
 	'mark_read',
 	'mark_unread',
+	'pin',
+	'unpin',
 ] as const;
 
 const uiChatsTool = defineTool(
 	'ui_chats',
 	'Lists the chats in the Studio app and tidies them, as the user would from a chat’s menu. "list" returns each chat’s id, title, site and state, for `site` or for every site; pass `archived` to see the archived ones. ' +
-		'"archive" and "unarchive" move `chat_id` out of and back into the sidebar: an archived chat keeps its messages, and a chat that is running or on screen can’t be archived, because archiving it would take the user out of it. "rename" gives it `title`. "mark_read" and "mark_unread" set its unread mark. ' +
+		'"archive" and "unarchive" move `chat_id` out of and back into the sidebar: an archived chat keeps its messages, and a chat that is running or on screen can’t be archived, because archiving it would take the user out of it. "rename" gives it `title`. "mark_read" and "mark_unread" set its unread mark. "pin" keeps it at the top of the sidebar, and "unpin" puts it back. ' +
 		'Sites have no archive: site_delete removes one.',
 	{
 		action: Type.Enum( [ ...CHAT_ACTIONS ] ),
@@ -218,11 +263,13 @@ const uiChatsTool = defineTool(
 				? { title: required( args.title, 'title', 'rename' ) }
 				: args.action === 'archive' || args.action === 'unarchive'
 				? { archived: args.action === 'archive' }
+				: args.action === 'pin' || args.action === 'unpin'
+				? { pinned: args.action === 'pin' }
 				: { unread: args.action === 'mark_unread' };
 		return control( host, { type: 'chats.update', sessionId, patch }, signal );
 	},
 	{
-		promptSnippet: 'List, archive, rename and mark the chats in the Studio app',
+		promptSnippet: 'List, archive, rename, pin and mark the chats in the Studio app',
 		annotations: LOCAL_CHANGE,
 		readsOnly: ( args ) => args.action === 'list',
 	}

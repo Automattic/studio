@@ -19,13 +19,16 @@ import { fetchLiveSite, isLiveSiteId } from '@/data/queries/use-live-sites';
 import { SESSIONS_QUERY_KEY, useUpdateSessionMetadata } from '@/data/queries/use-sessions';
 import { fetchSites, SITES_QUERY_KEY } from '@/data/queries/use-sites';
 import { SITE_AGENTS_QUERY_KEY } from '@/data/queries/use-site-agents';
+import { chatPinKey, sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { USAGE_NOTICE_QUERY_KEY } from '@/data/queries/use-usage-notice';
 import { USER_PREFERENCES_QUERY_KEY } from '@/data/queries/user-preferences-query';
 import { ACCOUNT_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import { getSections, isSettingsSection, isSiteSection } from '@/data/settings-sections';
 import { useOpenSettings } from '@/data/use-open-settings';
+import { getSidebar } from '@/data/sidebar-control';
 import { runPreviewBrowserCommand } from '@/data/preview-browser';
 import { useSessionUIStore } from '@/data/use-session-ui';
+import { useCollapseAll } from '@/features/sidebar';
 import {
 	DATABASE_HOME_PATH,
 	EMAIL_PREVIEW_PATH,
@@ -113,6 +116,8 @@ export function useAgentUiControl(): void {
 	const openSettings = useOpenSettings();
 	const openAddSite = useOpenAddSite();
 	const { mutateAsync: updateSession } = useUpdateSessionMetadata();
+	const { saveForForm: saveSidebar } = useSidebarPreferences();
+	const collapseSites = useCollapseAll();
 
 	// The sites and chats are read when the agent asks, from what the app already loaded: a
 	// window that gets no request loads nothing for this.
@@ -128,8 +133,19 @@ export function useAgentUiControl(): void {
 			( await fetchSites( connector, queryClient ) );
 		return local.find( ( candidate ) => candidate.id === id );
 	};
-	const multiplayer = () =>
-		!! queryClient.getQueryData< UserPreferences >( USER_PREFERENCES_QUERY_KEY )?.multiplayer;
+	const preferences = () =>
+		queryClient.getQueryData< UserPreferences >( USER_PREFERENCES_QUERY_KEY );
+	const multiplayer = () => !! preferences()?.multiplayer;
+	const isPinned = ( key: string ) => !! preferences()?.sidebarPins?.includes( key );
+	const setPinned = async ( key: string, pinned: boolean ) => {
+		if ( isPinned( key ) !== pinned ) {
+			await saveSidebar(
+				pinned
+					? { sidebarPinToAdd: key }
+					: { sidebarPins: preferences()?.sidebarPins?.filter( ( pin ) => pin !== key ) }
+			);
+		}
+	};
 	const readSessions = async () =>
 		queryClient.getQueryData< AiSessionSummary[] >( SESSIONS_QUERY_KEY ) ?? connector.getSessions();
 	// The site on screen when the asking chat is one of its chats. A chat the user left for
@@ -221,6 +237,7 @@ export function useAgentUiControl(): void {
 					siteName: site.name,
 					sessionId: sessionOnScreen() ?? null,
 					panel: ! open ? 'closed' : chatHiddenBySiteId[ site.id ] ? 'fullscreen' : 'open',
+					sidebar: getSidebar()?.open ? 'open' : 'closed',
 					tabs: open ? describeTabs( tabsOf( site ) ) : [],
 					settings: search.settings ?? null,
 				} satisfies UiState;
@@ -287,6 +304,31 @@ export function useAgentUiControl(): void {
 				setPanel( site, action.panel === 'open' );
 				return { panel: action.panel };
 			}
+			case 'sidebar.set-open': {
+				await siteOnScreen();
+				const sidebar = getSidebar();
+				if ( sidebar?.open !== action.open ) {
+					if ( ! sidebar?.toggle ) {
+						throw new Error( 'A dialog covers the sidebar. Close it with ui_dialogs first.' );
+					}
+					sidebar.toggle();
+				}
+				return { sidebar: action.open ? 'open' : 'closed' };
+			}
+			case 'sidebar.collapse-sites':
+				await siteOnScreen();
+				if ( ! collapseSites ) {
+					throw new Error(
+						'Nothing to collapse: the sidebar is hidden, or no more than one site shows its chats.'
+					);
+				}
+				collapseSites();
+				return undefined;
+			case 'site.pin': {
+				const site = await siteOf( action.siteId );
+				await setPinned( sitePinKey( site.id ), action.pinned );
+				return { siteId: site.id, siteName: site.name, pinned: action.pinned };
+			}
 			case 'dialogs.open': {
 				await siteOnScreen();
 				if ( action.dialog === 'add-site' ) {
@@ -348,6 +390,7 @@ export function useAgentUiControl(): void {
 							title: session.title ?? session.firstPrompt ?? '',
 							siteId: session.ownerSiteId ?? null,
 							archived: !! session.archived,
+							pinned: isPinned( chatPinKey( session.id ) ),
 							unread: !! session.unread,
 							running: isBusy( session.id ),
 							updatedAt: session.updatedAt ?? null,
@@ -363,20 +406,27 @@ export function useAgentUiControl(): void {
 				if ( ! session ) {
 					throw new Error( 'No chat has this id. List the chats with ui_chats.' );
 				}
-				if ( action.patch.archived ) {
+				const { archived, title, unread, pinned } = action.patch;
+				if ( session.isChannelMain && unread === undefined ) {
+					throw new Error( 'A site’s main chat can’t be archived, renamed or pinned.' );
+				}
+				if ( pinned !== undefined ) {
+					if ( pinned && session.archived ) {
+						throw new Error( 'This chat is archived. Unarchive it first.' );
+					}
+					await setPinned( chatPinKey( session.id ), pinned );
+					return { id: session.id, title: session.title ?? '', pinned };
+				}
+				if ( archived ) {
 					if ( session.id === sessionOnScreen() ) {
 						throw new Error(
 							'This chat is on screen. Archiving it would take the user out of it, so only the user archives it.'
 						);
 					}
-					if ( session.isChannelMain ) {
-						throw new Error( 'A site’s main chat can’t be archived.' );
-					}
 					if ( isBusy( session.id ) ) {
 						throw new Error( 'This chat is running. It can be archived when it stops.' );
 					}
 				}
-				const { archived, title, unread } = action.patch;
 				const updated = await updateSession( {
 					sessionId: session.id,
 					patch: {

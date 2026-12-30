@@ -24,6 +24,9 @@ export type UiControlAction =
 	| { type: 'tabs.navigate'; tabId?: string; path: string }
 	| { type: 'tabs.browser'; command: UiBrowserCommand }
 	| { type: 'layout.set'; panel: ( typeof UI_PANEL_TARGETS )[ number ] }
+	| { type: 'sidebar.set-open'; open: boolean }
+	| { type: 'sidebar.collapse-sites' }
+	| { type: 'site.pin'; siteId?: string; pinned: boolean }
 	// Dialogs open over the chat.
 	| { type: 'dialogs.open'; dialog: 'settings'; section?: string; siteId?: string; focus?: string }
 	| { type: 'dialogs.open'; dialog: 'add-site' }
@@ -32,7 +35,7 @@ export type UiControlAction =
 	| {
 			type: 'chats.update';
 			sessionId: string;
-			patch: { archived?: boolean; title?: string; unread?: boolean };
+			patch: { archived?: boolean; title?: string; unread?: boolean; pinned?: boolean };
 	  }
 	| { type: 'site.open-in'; siteId?: string; destination: UiOpenInDestination };
 
@@ -50,6 +53,7 @@ export interface UiState {
 	siteName: string | null;
 	sessionId: string | null;
 	panel: UiPanelState;
+	sidebar: 'open' | 'closed';
 	tabs: UiTabState[];
 	// The settings section that is open, if the settings dialog is.
 	settings: string | null;
@@ -60,6 +64,7 @@ export interface UiChatState {
 	title: string;
 	siteId: string | null;
 	archived: boolean;
+	pinned: boolean;
 	unread: boolean;
 	running: boolean;
 	updatedAt: string | null;

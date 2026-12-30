@@ -65,7 +65,7 @@ export const BOT_TOOL_CHOICES = {
 		],
 	},
 	generateImages: { group: 'change', tools: [ 'generate_images' ] },
-	createSites: { group: 'change', tools: [ 'site_create' ] },
+	createSites: { group: 'change', tools: [ 'site_create', 'site_copy' ] },
 	runSites: { group: 'change', tools: [ 'site_set', 'site_start', 'site_stop' ] },
 	deleteSites: { group: 'change', tools: [ 'site_delete' ] },
 	moveSites: { group: 'change', tools: [ 'site_import', 'site_export' ] },

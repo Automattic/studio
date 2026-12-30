@@ -105,6 +105,11 @@ interface HostSites {
 		onProgress: ProgressCallback
 	): Promise< { warnings: string[] } >;
 	isRunning( site: HostSite ): Promise< boolean >;
+	// The copy is stopped.
+	copy(
+		site: HostSite,
+		onProgress: ProgressCallback
+	): Promise< Pick< HostSite, 'name' | 'path' > >;
 	import( site: HostSite, file: string, onProgress: ProgressCallback ): Promise< void >;
 	export(
 		site: HostSite,

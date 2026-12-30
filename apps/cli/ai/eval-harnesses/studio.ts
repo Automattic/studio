@@ -154,12 +154,16 @@ function createFakeApp() {
 		id: `chat-${ index + 1 }`,
 		title,
 		archived: false,
+		pinned: false,
 		running: false,
 	} ) );
 	return async ( action: UiControlAction ): Promise< UiControlResult > => {
 		switch ( action.type ) {
 			case 'state.get':
-				return { ok: true, data: { panel: tabs.length ? 'open' : 'closed', tabs, settings: null } };
+				return {
+					ok: true,
+					data: { panel: tabs.length ? 'open' : 'closed', sidebar: 'open', tabs, settings: null },
+				};
 			case 'tabs.open': {
 				const id = `tab-${ tabs.length + 1 }`;
 				tabs = [

@@ -96,6 +96,22 @@ describe( 'the tools that drive the Studio app', () => {
 			patch: { archived: true },
 		} );
 
+		await call( 'ui_chats', { action: 'unpin', chat_id: 'chat-1' } );
+		expect( control.mock.lastCall?.[ 0 ] ).toMatchObject( { patch: { pinned: false } } );
+
+		await call( 'ui_layout', { action: 'close_panel' } );
+		expect( control.mock.lastCall?.[ 0 ] ).toEqual( { type: 'layout.set', panel: 'closed' } );
+		await call( 'ui_layout', { action: 'hide_sidebar' } );
+		expect( control.mock.lastCall?.[ 0 ] ).toEqual( { type: 'sidebar.set-open', open: false } );
+		await call( 'ui_layout', { action: 'collapse_sites' } );
+		expect( control.mock.lastCall?.[ 0 ] ).toEqual( { type: 'sidebar.collapse-sites' } );
+		await call( 'ui_layout', { action: 'pin_site', site: 'My Site' } );
+		expect( control.mock.lastCall?.[ 0 ] ).toEqual( {
+			type: 'site.pin',
+			siteId: fakeSite.id,
+			pinned: true,
+		} );
+
 		await call( 'ui_open_in', { site: 'My Site', destination: 'editor' } );
 		expect( host.sites.resolve ).toHaveBeenCalledWith( 'My Site' );
 		expect( control.mock.lastCall?.[ 0 ] ).toEqual( {
@@ -192,7 +208,7 @@ describe( 'the tools that drive the Studio app', () => {
 				},
 			} )
 		).rejects.toThrow(
-			'Nothing was changed: colorScheme takes one of: system, light, dark; sidebarPins is not a setting you can change (the user arranges their sidebar); experimental.unknown is not a setting.'
+			'Nothing was changed: colorScheme takes one of: system, light, dark; sidebarPins is not a setting you can change (use ui_layout or ui_chats to pin); experimental.unknown is not a setting.'
 		);
 		expect( onAskUser ).not.toHaveBeenCalled();
 		expect( settings.write ).not.toHaveBeenCalled();

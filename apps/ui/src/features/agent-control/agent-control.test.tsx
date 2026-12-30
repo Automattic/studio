@@ -280,3 +280,54 @@ it( 'offers channels and the settings of bots only with Multiplayer mode on', as
 	expect( on ).toContain( '"Team"' );
 	expect( on ).toContain( 'automations' );
 } );
+
+it( 'hides and shows the sidebar, but not behind an open dialog', async () => {
+	const { ask } = await setup();
+	const sidebar = async () =>
+		( ( await ask( { type: 'state.get' } ) ) as { data: { sidebar: string } } ).data.sidebar;
+	expect( await sidebar() ).toBe( 'open' );
+
+	await ask( { type: 'sidebar.set-open', open: false } );
+	expect( await screen.findByRole( 'button', { name: 'Show sidebar' } ) ).toBeVisible();
+	expect( await sidebar() ).toBe( 'closed' );
+	await ask( { type: 'sidebar.set-open', open: false } );
+	expect( await sidebar() ).toBe( 'closed' );
+
+	await ask( { type: 'dialogs.open', dialog: 'settings' } );
+	await screen.findByRole( 'dialog' );
+	expect( await ask( { type: 'sidebar.set-open', open: true } ) ).toMatchObject( {
+		ok: false,
+		error: expect.stringContaining( 'dialog' ),
+	} );
+	await ask( { type: 'dialogs.close' } );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+
+	await ask( { type: 'sidebar.set-open', open: true } );
+	await waitFor( async () => expect( await sidebar() ).toBe( 'open' ) );
+} );
+
+it( 'pins and unpins sites and chats, and keeps the pins the user made', async () => {
+	const { ask, connector } = await setup( {}, undefined, { sidebarPins: [ 'chat:far' ] } );
+	const pins = () => connector.state.preferences.sidebarPins;
+
+	await ask( { type: 'site.pin', siteId: 'one', pinned: true } );
+	await ask( { type: 'chats.update', sessionId: 'old', patch: { pinned: true } } );
+	expect( pins() ).toEqual( [ 'chat:far', 'site:one', 'chat:old' ] );
+	expect( await ask( { type: 'chats.list', siteId: 'one' } ) ).toMatchObject( {
+		data: {
+			chats: expect.arrayContaining( [ expect.objectContaining( { id: 'old', pinned: true } ) ] ),
+		},
+	} );
+
+	await ask( { type: 'site.pin', siteId: 'one', pinned: false } );
+	await ask( { type: 'chats.update', sessionId: 'old', patch: { pinned: false } } );
+	expect( pins() ).toEqual( [ 'chat:far' ] );
+} );
+
+it( 'collapses the sites, and says so when none is unfolded', async () => {
+	const { ask } = await setup();
+	expect( await ask( { type: 'sidebar.collapse-sites' } ) ).toMatchObject( {
+		ok: false,
+		error: expect.stringContaining( 'Nothing to collapse' ),
+	} );
+} );

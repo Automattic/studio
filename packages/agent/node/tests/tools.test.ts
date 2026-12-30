@@ -706,8 +706,8 @@ describe( 'Studio AI MCP tools', () => {
 	} );
 
 	describe( 'the card a tool shows before it runs', () => {
-		const blog = { ...mockSite, id: 'blog', name: 'Blog', path: '/sites/blog' };
-		const shop = { ...mockSite, id: 'shop', name: 'Shop', path: '/sites/shop' };
+		const blog = { ...mockSite, id: 'blog', name: 'Blog', path: path.normalize( '/sites/blog' ) };
+		const shop = { ...mockSite, id: 'shop', name: 'Shop', path: path.normalize( '/sites/shop' ) };
 		const answering = ( answer: string ) =>
 			vi.fn( async ( questions: { question: string }[] ) =>
 				Object.fromEntries( questions.map( ( { question } ) => [ question, answer ] ) )
@@ -770,7 +770,7 @@ describe( 'Studio AI MCP tools', () => {
 				{
 					question: 'Delete 2 sites?',
 					confirmation: {
-						details: [ 'Blog (/sites/blog)', 'Shop (/sites/shop)', expect.any( String ) ],
+						details: [ `Blog (${ blog.path })`, `Shop (${ shop.path })`, expect.any( String ) ],
 					},
 				},
 			] );

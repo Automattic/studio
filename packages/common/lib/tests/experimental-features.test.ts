@@ -17,15 +17,23 @@ const signIn = ( email: string, accessToken = email ) =>
 
 let sitesRoot: string;
 
+function setPlatform( platform: NodeJS.Platform, arch: NodeJS.Architecture ) {
+	vi.spyOn( process, 'platform', 'get' ).mockReturnValue( platform );
+	vi.spyOn( process, 'arch', 'get' ).mockReturnValue( arch );
+}
+
 beforeEach( () => {
 	sitesRoot = mkdtempSync( path.join( os.tmpdir(), 'studio-experimental-' ) );
 	vi.stubEnv( 'DEV_CONFIG_DIR', sitesRoot );
 	vi.stubEnv( 'STUDIO_MULTIPLAYER', undefined );
 	vi.stubEnv( 'STUDIO_ENABLE_PULL_REPRINT', undefined );
+	vi.stubEnv( 'STUDIO_VOICE_INPUT', undefined );
+	setPlatform( 'darwin', 'arm64' );
 	signIn( 'someone@automattic.com' );
 } );
 
 afterEach( () => {
+	vi.restoreAllMocks();
 	vi.unstubAllEnvs();
 	vi.unstubAllGlobals();
 	rmSync( sitesRoot, { recursive: true, force: true } );
@@ -44,6 +52,7 @@ it( 'keeps every feature off until it is turned on in Settings', async () => {
 		reprintPull: false,
 		agentUiControl: false,
 		terminal: false,
+		voiceInput: false,
 	} );
 	expect( usesReprintPull( '123' ) ).toBe( false );
 
@@ -53,6 +62,7 @@ it( 'keeps every feature off until it is turned on in Settings', async () => {
 		reprintPull: true,
 		agentUiControl: false,
 		terminal: false,
+		voiceInput: false,
 	} );
 	expect( usesReprintPull( '123' ) ).toBe( true );
 	expect( usesReprintPull( 'spacefast:456' ) ).toBe( false );
@@ -70,6 +80,7 @@ it( 'turns a feature on with its variable, unless it was turned off in Settings'
 			reprintPull: false,
 			agentUiControl: false,
 			terminal: false,
+			voiceInput: false,
 		} );
 	}
 	await choose( 'multiplayer', false );
@@ -78,6 +89,7 @@ it( 'turns a feature on with its variable, unless it was turned off in Settings'
 		reprintPull: false,
 		agentUiControl: false,
 		terminal: false,
+		voiceInput: false,
 	} );
 } );
 
@@ -97,14 +109,37 @@ it( 'offers an internal feature only to Automatticians, or to turn it off', asyn
 	signIn( 'customer@example.com' );
 	await read();
 	await vi.waitFor( () => expect( teams ).toHaveBeenCalledTimes( 2 ) );
-	expect( await read() ).toEqual( { reprintPull: false, agentUiControl: false } );
+	expect( await read() ).toEqual( {
+		reprintPull: false,
+		agentUiControl: false,
+		voiceInput: false,
+	} );
 
 	vi.mocked( readAuthToken ).mockResolvedValue( null );
-	expect( await read() ).toEqual( { reprintPull: false, agentUiControl: false } );
+	expect( await read() ).toEqual( {
+		reprintPull: false,
+		agentUiControl: false,
+		voiceInput: false,
+	} );
 	await choose( 'multiplayer', true );
 	expect( await read() ).toEqual( {
 		multiplayer: true,
 		reprintPull: false,
 		agentUiControl: false,
+		voiceInput: false,
 	} );
+} );
+
+it( 'leaves out a feature that can’t run on this computer, even when it was turned on', async () => {
+	await choose( 'voiceInput', true );
+	expect( await read() ).toHaveProperty( 'voiceInput', true );
+
+	setPlatform( 'win32', 'arm64' );
+	expect( await read() ).toEqual( {
+		multiplayer: false,
+		reprintPull: false,
+		agentUiControl: false,
+		terminal: false,
+	} );
+	expect( ( await readUserPreferences( { sitesRoot } ) ).voiceInput ).toBe( false );
 } );

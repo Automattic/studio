@@ -77,6 +77,7 @@ import { useInlineComposer } from '@/features/composer/use-inline-composer';
 import { useLowCreditNotice } from './use-low-credit-notice';
 import { useModelAccess } from '@/features/composer/use-model-access';
 import { useModelSwitch } from '@/features/composer/use-model-switch';
+import { VoiceInputButton } from '@/features/composer/voice-input-button';
 import { isImeComposing, matchesShortcutModifiers } from '@/lib/keyboard';
 import styles from './style.module.css';
 import {
@@ -420,6 +421,21 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			setValue( draft.text );
 			textareaRef.current?.focus();
 		}
+	};
+
+	const insertDictation = ( text: string ) => {
+		const editor = textareaRef.current;
+		const start = Math.min( editor?.selectionStart ?? value.length, value.length );
+		const end = Math.min( editor?.selectionEnd ?? start, value.length );
+		const before = value.slice( 0, start );
+		const after = value.slice( end );
+		const inserted =
+			( before && ! /\s$/.test( before ) ? ' ' : '' ) +
+			text +
+			( after && ! /^\s/.test( after ) ? ' ' : '' );
+		insertedCursorRef.current = before.length + inserted.length;
+		setValue( before + inserted + after );
+		editor?.focus();
 	};
 
 	useLayoutEffect( () => {
@@ -1123,6 +1139,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 									onThinkingChange={ onThinkingChange }
 								/>
 							) ) }
+						<VoiceInputButton onText={ insertDictation } />
 						{ draftEdit.editing ? (
 							<>
 								<Button variant="ghost" onClick={ () => finishDraftEdit( false ) }>

@@ -18,6 +18,7 @@ import { requestStudioReferral } from '@studio/common/lib/studio-referral';
 import { SyncCancelledError } from '@studio/common/lib/sync/cancel';
 import { getFirstInstalledEditor } from '@studio/common/lib/user-settings/editor';
 import { fetchWordPressVersions } from '@studio/common/lib/wordpress-versions';
+import type { VoiceInputStatus } from '@studio/common/lib/voice-input-format';
 import { __ } from '@wordpress/i18n';
 import { buildPublishCheckoutUrl } from '../publish-checkout-url';
 import { toPortConflictError } from '@/data/core/port-conflict';
@@ -321,6 +322,14 @@ export function createIpcConnector(): Connector {
 		async readLocalMediaFile( path ): Promise< LocalMediaFile > {
 			return ( await ipcApi.readLocalMediaFile( path ) ) as LocalMediaFile;
 		},
+
+		getVoiceInputStatus: () => ipcApi.getVoiceInputStatus() as Promise< VoiceInputStatus >,
+		prepareVoiceInput: () => ipcApi.prepareVoiceInput() as Promise< void >,
+		transcribeVoiceInput: ( samples, language ) =>
+			ipcApi.transcribeVoiceInput(
+				new Float32Array( samples ).buffer,
+				language
+			) as Promise< string >,
 
 		async readBlueprint( source ) {
 			return unwrapIpcError< Blueprint | null >(

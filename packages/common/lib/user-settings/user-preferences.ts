@@ -17,6 +17,7 @@ import {
 import { isSupportedLocale } from '@studio/common/lib/locale';
 import { updateConfigAndMuPluginSettings } from '@studio/common/lib/mu-plugin-settings';
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
+import { isVoiceInputEnabled } from '@studio/common/lib/voice-input';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
 import {
@@ -104,6 +105,8 @@ export interface UserPreferences extends ColorTint {
 	batchAnnotations: boolean;
 	// Multiplayer mode, an experimental feature. Read-only.
 	multiplayer: boolean;
+	// Voice input, an experimental feature that also needs a speech engine for this computer. Read-only.
+	voiceInput: boolean;
 	// The experimental features offered in Settings, and whether each is on.
 	experimentalFeatures: Partial< Record< ExperimentalFeatureId, boolean > >;
 	// Studio Code acts without asking for confirmation, unless an action could do
@@ -332,6 +335,7 @@ export async function readUserPreferences( {
 			.parse( config.openChatOnSiteStart ),
 		batchAnnotations: z.boolean().catch( batchAnnotations ).parse( config.batchAnnotations ),
 		multiplayer: isMultiplayerEnabled(),
+		voiceInput: isVoiceInputEnabled(),
 		experimentalFeatures: await readExperimentalFeatures(),
 		followUpBehavior: config.followUpBehavior === 'steer' ? 'steer' : 'queue',
 		agentAutoMode: config.agentAutoMode === true,

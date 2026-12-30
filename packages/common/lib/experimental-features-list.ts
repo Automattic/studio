@@ -11,6 +11,7 @@ export const EXPERIMENTAL_FEATURE_IDS = [
 	'reprintPull',
 	'agentUiControl',
 	'terminal',
+	'voiceInput',
 ] as const;
 
 export type ExperimentalFeatureId = ( typeof EXPERIMENTAL_FEATURE_IDS )[ number ];
@@ -25,6 +26,9 @@ export interface ExperimentalFeature {
 	envVar: string;
 	// Offered in Settings only to people signed in with an Automattic account.
 	internal?: boolean;
+	// The computers the feature runs on, as Node's `<platform>-<arch>`; all of them when left out.
+	// On the others it is off and has no toggle.
+	platforms?: readonly string[];
 }
 
 export const EXPERIMENTAL_FEATURES: Record< ExperimentalFeatureId, ExperimentalFeature > = {
@@ -56,5 +60,14 @@ export const EXPERIMENTAL_FEATURES: Record< ExperimentalFeatureId, ExperimentalF
 		owner: 'senadir',
 		envVar: 'STUDIO_TERMINAL',
 		internal: true,
+	},
+	voiceInput: {
+		name: () => __( 'Voice input' ),
+		description: () =>
+			__( 'Speak your message in the composer. A speech model on this computer writes it.' ),
+		owner: 'senadir',
+		envVar: 'STUDIO_VOICE_INPUT',
+		// The ones transcribe.cpp publishes a native library for.
+		platforms: [ 'darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-x64', 'win32-x64' ],
 	},
 };

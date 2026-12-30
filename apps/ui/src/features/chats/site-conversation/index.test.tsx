@@ -1246,7 +1246,7 @@ it.each( [ 'unsupported', 'single', 'multiple' ] )(
 		if ( scenario === 'multiple' ) {
 			await user.click( dialog.getByRole( 'button', { name: 'More options' } ) );
 			const linkedSite = dialog.getByRole( 'combobox', { name: 'Linked site' } );
-			expect( linkedSite ).toHaveTextContent( 'No site' );
+			expect( linkedSite ).toHaveTextContent( 'Market' );
 			await user.click( linkedSite );
 			await user.click( await screen.findByRole( 'option', { name: 'Bakery' } ) );
 			await user.click( dialog.getByRole( 'combobox', { name: 'Who can see this channel' } ) );
@@ -1266,7 +1266,7 @@ it.each( [ 'unsupported', 'single', 'multiple' ] )(
 				'createChannel',
 				scenario === 'multiple'
 					? { site: '456', name: 'Planning', visibility: 'site', site_url: 'https://example.test' }
-					: { site: '123', name: 'Planning' },
+					: { site: '123', name: 'Planning', site_url: 'https://example.test' },
 			],
 		] );
 		await act( async () =>

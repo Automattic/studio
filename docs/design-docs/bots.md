@@ -16,9 +16,9 @@ Three rules describe the whole model:
 2. **Bots and channels belong to the organization or to one of its sites.** The organization's bots can work on all its sites. A site's own bots, channels and knowledge stay with that site, and show wherever the site does.
 3. **Each site decides who can do what on it.** Belonging to the organization doesn't give a person or a bot access to a site. For a site that isn't WordPress, the home decides; see [Sites and accounts that aren't WordPress](#sites-and-accounts-that-arent-wordpress).
 
-**Everyone has a personal organization, and a shared one is made on purpose** _(planned)_**.** Someone decides that a business or a team is an organization, and which WordPress is its home. A business with one site usually picks that site. Having a bot, channels or knowledge doesn't make a live site an organization ([#7380](https://github.com/Automattic/studio/issues/7380)).
+**Everyone has a personal organization, and a shared one is made on purpose.** Someone decides that a business or a team is an organization, and which WordPress is its home. A business with one site usually picks that site. Having a bot, channels or knowledge doesn't make a live site an organization. The home records the organization's name and sites, and WordPress Studio shows it. Creating or changing one in WordPress Studio is _(planned)_ ([#7383](https://github.com/Automattic/studio/issues/7383)).
 
-**A site can be in several organizations** _(planned)_**.** It's the same site in each, with its own bots, channels, knowledge and permissions:
+**A site can be in several organizations.** It's the same site in each, with its own bots, channels, knowledge and permissions:
 
 - Anyone who is a member of a site can add it to their personal organization and talk to its bots from there, with the access they already have on that site. Adding a site gives nobody new access.
 - A personal organization is private. A site's other members can't see who added it to theirs.
@@ -431,7 +431,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 
 ## In WordPress Studio
 
-- **Sidebar:** the organization at the top, then its own channels, then its sites. Each site has its chats and its channels inside it, and each channel has its threads. Sites look the same as without bots, with an icon for a live site and another for one on this computer. Someone with several organizations switches between them at the top. A live site that isn't an organization's home is listed with the person's other sites _(planned)_. Bots and people aren't listed in the sidebar. Bots are added and changed in the Bots screen. A one-to-one chat with a bot or a person gets its own row once it's started _(planned)_. **Knowledge** opens from the sidebar too.
+- **Sidebar:** the organization at the top, then its own channels, then its sites. Each site has its chats and its channels inside it, and each channel has its threads. Sites look the same as without bots, with an icon for a live site and another for one on this computer. Someone with several organizations switches between them at the top. A live site that isn't an organization's home is listed with the person's other sites. Bots and people aren't listed in the sidebar. Bots are added and changed in the Bots screen. A one-to-one chat with a bot or a person gets its own row once it's started _(planned)_. **Knowledge** opens from the sidebar too.
 - **Sites:** a screen with every site the organization manages, where people add a site and open it. It becomes **Sites and accounts** once the first kind of account can be connected, so the name never promises something that isn't there.
 - **Organization switcher:** appears only for someone who belongs to a shared organization as well as their own.
 - **Conversation header:** the conversation's members, each bot with its policy. Whether each bot is online is _(planned)_.
@@ -493,7 +493,7 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 
 **2. Live sites and the team.**
 
-- [ ] Shared organizations made on purpose, and sites that are in several organizations ([#7380](https://github.com/Automattic/studio/issues/7380))
+- [ ] Creating and changing a shared organization in WordPress Studio ([#7383](https://github.com/Automattic/studio/issues/7383))
 - [ ] Knowledge that belongs to one site, opened from that site
 - [ ] Bots in chats on a person's computer that send messages to other channels and threads, and hear back, as they do on live sites
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)

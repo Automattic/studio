@@ -671,8 +671,10 @@ interface SiteTranscriptMessage {
 	authorId?: string;
 	// The id of the agent that wrote it.
 	agent?: string;
-	// The conversation a bot was in when it sent this one. Only for people who can read that one.
-	sentFrom?: string;
+	// The turn a bot wrote it in.
+	runId?: string;
+	// The conversation and turn a bot was in when it sent this one. Only for people who can read that one.
+	sentFrom?: { conversationId: string; runId?: string };
 	thread?: SiteThreadSummary & { messageCount: number };
 	question?: SiteQuestion;
 	answerTo?: string;

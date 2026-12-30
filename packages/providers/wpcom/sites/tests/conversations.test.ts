@@ -471,7 +471,7 @@ it.each( [
 					text: 'Hello',
 					author: 'Ana',
 					authorId: '17',
-					sentFrom: 'office',
+					sentFrom: { conversationId: 'office', runId: 'r1' },
 					thread: {
 						id: 'thread',
 						title: 'Lunch',

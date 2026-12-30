@@ -188,7 +188,13 @@ function ThreadLink( {
 }
 
 // Where a bot was when it sent a message here, so people can see why it did.
-function SentFrom( { site, conversationId }: { site: SiteDetails; conversationId: string } ) {
+function SentFrom( {
+	site,
+	from: { conversationId, runId },
+}: {
+	site: SiteDetails;
+	from: NonNullable< Message[ 'sentFrom' ] >;
+} ) {
 	const { channel, addedThread, isPending } = useConversationChannel( site, conversationId );
 	if ( isPending ) return null;
 	const isMain = channel?.mainConversationId === conversationId;
@@ -198,6 +204,8 @@ function SentFrom( { site, conversationId }: { site: SiteDetails; conversationId
 			className={ threadStyles.sentFrom }
 			to="/sites/$siteId/conversations/$conversationId"
 			params={ { siteId: site.id, conversationId } }
+			hash={ runId && `run-${ runId }` }
+			hashScrollIntoView={ false }
 		>
 			{ isMain
 				? sprintf( /* translators: %s: channel name. */ __( 'Sent from #%s' ), channel.name )
@@ -341,7 +349,7 @@ function EarlierMessages( {
 			setLoading( false );
 		}
 	};
-	const attemptedReveal = useRef< { id: string; before: number } >( null );
+	const attemptedReveal = useRef< { id: string; before: number; pages: number } >( null );
 	const loadForReveal = useEffectEvent( loadPage );
 	useEffect( () => {
 		if ( ! reveal ) {
@@ -350,8 +358,10 @@ function EarlierMessages( {
 		}
 		if ( ! earlier || loading ) return;
 		const attempted = attemptedReveal.current;
-		if ( attempted?.id === reveal && attempted.before === earlier ) return;
-		attemptedReveal.current = { id: reveal, before: earlier };
+		const pages = attempted?.id === reveal ? attempted.pages : 0;
+		// The bot may never have answered, so this doesn't go through all of a long channel.
+		if ( pages === 10 || ( pages && attempted?.before === earlier ) ) return;
+		attemptedReveal.current = { id: reveal, before: earlier, pages: pages + 1 };
 		void loadForReveal();
 	}, [ reveal, earlier, loading ] );
 	const status = (
@@ -530,19 +540,29 @@ export function SiteConversationView( {
 	const shown = data?.messages.filter( ( row ) => row.id !== origin?.message.id ) ?? [];
 	// A thread already links to the channel it's in.
 	const sentFromElsewhere = ( { sentFrom }: Message ) =>
-		multiplayer && sentFrom !== conversationId && sentFrom !== origin?.conversationId
+		multiplayer &&
+		sentFrom?.conversationId !== conversationId &&
+		sentFrom?.conversationId !== origin?.conversationId
 			? sentFrom
 			: undefined;
 	const originSentFrom = origin && sentFromElsewhere( origin.message );
 	const hash = useLocation( { select: ( location ) => location.hash } );
-	const messageId =
-		multiplayer && isChannel && hash.startsWith( 'message-' ) ? hash.slice( 8 ) : undefined;
-	const targetLoaded = !! messageId && !! data?.messages.some( ( row ) => row.id === messageId );
+	const linkedRun = multiplayer && hash.startsWith( 'run-' ) ? hash.slice( 4 ) : undefined;
+	const linkedMessage =
+		linkedRun === undefined
+			? undefined
+			: data?.messages.find( ( { runId } ) => runId === linkedRun )?.id;
+	const [ unansweredRun, setUnansweredRun ] = useState< string >();
+	// While the bot is still working, its answer will show at the end, where the conversation opens.
+	if ( linkedRun && ! linkedMessage && data?.activeAgents?.length && unansweredRun !== linkedRun ) {
+		setUnansweredRun( linkedRun );
+	}
+	const target = linkedRun === unansweredRun ? undefined : linkedRun;
 	useMessageNavigation( {
 		sessionId: conversationId,
-		messageId,
+		messageId: target && linkedMessage,
 		scrollNode,
-		loaded: targetLoaded && ! paused,
+		loaded: ! paused,
 	} );
 	const draftKey = `site-conversation:${ siteId }/${ conversationId }`;
 	const [ fileError, setFileError ] = useState< { key: string; message: string } >();
@@ -1038,24 +1058,10 @@ export function SiteConversationView( {
 											)?.avatar,
 										} }
 										above={
-											site &&
-											originSentFrom && <SentFrom site={ site } conversationId={ originSentFrom } />
+											site && originSentFrom && <SentFrom site={ site } from={ originSentFrom } />
 										}
 									>
 										<MessageAttachments files={ origin.message.files } />
-										{ channel && (
-											<Link
-												to="/sites/$siteId/conversations/$conversationId"
-												params={ { siteId, conversationId: origin.conversationId } }
-												hash={ `message-${ origin.message.id }` }
-												hashScrollIntoView={ false }
-											>
-												{ sprintf(
-													/* translators: %s: channel name. */ __( 'View in #%s' ),
-													channelName
-												) }
-											</Link>
-										) }
 									</ThreadOrigin>
 									<div className={ threadStyles.replyDivider }>
 										{ replyCountLabel( origin.replyCount ) }
@@ -1070,7 +1076,7 @@ export function SiteConversationView( {
 									earlier={ data.earlier }
 									firstId={ shown[ 0 ]?.id }
 									scrollNode={ scrollNode }
-									reveal={ targetLoaded ? undefined : messageId }
+									reveal={ linkedMessage ? undefined : target }
 								/>
 							) }
 							{ groupMessages( shown, identifyPeople ).map( ( [ first, ...rest ] ) => {
@@ -1121,9 +1127,7 @@ export function SiteConversationView( {
 													: undefined;
 											return (
 												<Fragment key={ id }>
-													{ site && sentFrom && (
-														<SentFrom site={ site } conversationId={ sentFrom } />
-													) }
+													{ site && sentFrom && <SentFrom site={ site } from={ sentFrom } /> }
 													{ role === 'user' ? (
 														<UserTurn
 															entryId={ id }

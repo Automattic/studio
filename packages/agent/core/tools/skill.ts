@@ -38,7 +38,8 @@ const renderIndex = ( skills: { name: string; description: string }[] ) =>
 
 // Returns `null` when no skills are discovered so the caller skips
 // registering the tool entirely. `excluded` skills need tools the host lacks.
-// `userSkills` are the user's own, for the active site and for all sites.
+// `userSkills` are the user's own, for the active site and for all sites. With `botSkills`, it has only
+// those and the ones picked from the user's: Studio's are for its own agent.
 export function createSkillTool(
 	excluded: string[] = [],
 	userSkills: UserSkill[] = [],
@@ -49,11 +50,6 @@ export function createSkillTool(
 			string,
 			{ name: string; description: string; read: () => string | Promise< string > }
 		>();
-		for ( const skill of loadSkills() ) {
-			if ( botSkills.shared.includes( skill.name ) && ! excluded.includes( skill.name ) ) {
-				available.set( skill.name, { ...skill, read: () => renderSkill( skill.name ) } );
-			}
-		}
 		for ( const skill of selectUserSkills( userSkills ) ) {
 			if ( botSkills.shared.includes( skill.name ) ) {
 				available.set( skill.name, { ...skill, read: () => renderUserSkill( skill ) } );

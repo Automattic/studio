@@ -34,7 +34,18 @@ it( 'saves shared picks and a private skill from the bot dialog', async () => {
 		{
 			getOrganizationBots: async () => [
 				STUDIO_BOT,
-				{ id: 'ledger', name: 'Ledger', sharedSkills: [ 'retired-skill' ] },
+				{ id: 'ledger', name: 'Ledger', sharedSkills: [ 'retired-skill', 'annotate' ] },
+			],
+			getGlobalSkills: async () => [
+				{
+					id: 'newsletter',
+					displayName: 'newsletter',
+					description: 'Writes it.',
+					source: 'studio',
+					enabled: true,
+					linked: false,
+					directory: '/skills/newsletter',
+				},
 			],
 			saveOrganizationBot,
 		}
@@ -43,10 +54,12 @@ it( 'saves shared picks and a private skill from the bot dialog', async () => {
 	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Edit' } ) );
 	expect( screen.queryByRole( 'searchbox', { name: 'Search skills' } ) ).not.toBeInTheDocument();
+	// The built-in ones are for WordPress Studio's own agent, also when picked before.
 	click( 'Skills 1 skill' );
 	expect( await screen.findByText( 'Unavailable' ) ).toBeVisible();
-	type( 'Search skills', 'annotate' );
-	fireEvent.click( screen.getByRole( 'checkbox', { name: 'annotate' } ) );
+	expect( screen.queryByRole( 'checkbox', { name: 'annotate' } ) ).not.toBeInTheDocument();
+	type( 'Search skills', 'news' );
+	fireEvent.click( screen.getByRole( 'checkbox', { name: 'newsletter' } ) );
 	click( 'Add skill' );
 	type( 'Skill name', 'Check invoices' );
 	type( 'Description', 'Check for unpaid invoices.' );
@@ -59,7 +72,7 @@ it( 'saves shared picks and a private skill from the bot dialog', async () => {
 		expect( saveOrganizationBot ).toHaveBeenCalledWith(
 			expect.objectContaining( {
 				id: 'ledger',
-				sharedSkills: [ 'retired-skill', 'annotate' ],
+				sharedSkills: [ 'retired-skill', 'newsletter' ],
 				ownSkillChanges: {
 					save: [
 						{
@@ -296,7 +309,7 @@ it( 'adds, changes and deletes a bot', async () => {
 	click( 'Save' );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	const { tools: picked } = bots[ 1 ].toolPolicy as { tools: string[] };
-	expect( picked ).toContain( 'need_for_speed' );
+	expect( picked ).toContain( 'take_screenshot:read' );
 	expect( picked ).toContain( 'shop/refund-order' );
 	expect( picked ).not.toContain( 'Read' );
 	expect( picked ).not.toContain( 'Bash' );
@@ -810,7 +823,7 @@ it( 'moves a bot to a live site', async () => {
 			id: 'ledger',
 			name: 'Ledger',
 			answers: 'mention',
-			toolPolicy: { mode: 'allow', categories: [ 'studio-own' ], tools: [ 'site_push' ] },
+			toolPolicy: { mode: 'deny', tools: [ 'Bash' ] },
 		},
 	];
 	const moved = () => bots.length === 1;
@@ -837,10 +850,7 @@ it( 'moves a bot to a live site', async () => {
 	renderWithProviders( <BotsPanel />, { connector } );
 	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Move to a live site' } ) );
-	const dialog = within( await screen.findByRole( 'dialog' ) );
-	expect( dialog.getAllByRole( 'listitem' ).map( ( item ) => item.textContent ) ).toEqual( [
-		'Push to a live site',
-	] );
+	expect( await screen.findByText( /starts there without tools/ ) ).toBeVisible();
 	click( 'Move' );
 	expect( await screen.findByText( 'This site can’t run bots yet.' ) ).toBeVisible();
 	click( 'Move' );

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { getLiveSiteToolPolicy, listToolsLeftBehind } from './bot-tools';
+import { getLiveSiteToolPolicy, getPassedOnPolicy, listPolicyTools } from './bot-tools';
 
 const allow = ( tools: string[], categories: string[] = [] ) => ( {
 	mode: 'allow',
@@ -46,15 +46,9 @@ it.each( [
 } );
 
 it.each( [
-	[ 'Everything', undefined, [] ],
-	[ 'Chat only', allow( [], [ 'studio-own' ] ), [] ],
-	[
-		'Read-only',
-		allow( [], [ 'studio-own', 'studio-read' ] ),
-		[ 'listSites', 'checkSpeed', 'checkSeo', 'searchChats', 'findDomains' ],
-	],
-	[ 'half of a choice', allow( [ 'Read', 'site_push' ] ), [ 'readFiles', 'pushSites' ] ],
-	[ 'a policy written elsewhere', { mode: 'deny', tools: [ 'Bash' ] }, undefined ],
-] )( 'says what a bot can’t use on a live site: %s', ( _name, policy, expected ) => {
-	expect( listToolsLeftBehind( policy ) ).toEqual( expected );
+	[ 'Read-only', allow( [], [ 'studio-own', 'studio-read' ] ), false ],
+	[ 'files only', allow( [ 'Read', 'Write', 'Edit' ] ), false ],
+	[ 'commands', allow( [ 'Bash' ] ), true ],
+] )( 'passes on WordPress Studio’s tools with: %s', ( _name, policy, passes ) => {
+	expect( listPolicyTools( getPassedOnPolicy( policy ) )?.includes( 'site_push' ) ).toBe( passes );
 } );

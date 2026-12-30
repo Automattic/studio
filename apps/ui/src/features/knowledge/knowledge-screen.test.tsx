@@ -239,8 +239,8 @@ it( 'keeps a local edit open when a site change with the same page ID is cancele
 } );
 
 it.each( [
-	[ 'missing', "This site doesn’t have Knowledge." ],
-	[ 'refused', "You don’t have access to this site’s Knowledge." ],
+	[ 'missing', 'This site doesn’t have Knowledge.' ],
+	[ 'refused', 'You don’t have access to this site’s Knowledge.' ],
 	[ 'empty', 'No pages yet.' ],
 	[ 'unreachable', 'Couldn’t connect' ],
 ] )( 'shows the live Knowledge state when %s', async ( reason, message ) => {

@@ -86,6 +86,7 @@ const session = z.object( {
 	session_id: id,
 	title: z.string(),
 	last_activity_at: z.string().nullish(),
+	viewer_access: z.object( { member: id, can_leave: z.boolean() } ).nullish(),
 } );
 const authorMetadata = z.object( {
 	author_id: z.union( [ id, z.number().int() ] ).transform( String ).nullish().catch( undefined ),
@@ -278,6 +279,9 @@ function summary( row: z.infer< typeof session > ) {
 		id: row.session_id,
 		title: row.title.trim() || undefined,
 		updatedAt: activity( row.last_activity_at ),
+		...( row.viewer_access && {
+			access: row.viewer_access.can_leave ? { viewer: row.viewer_access.member } : {},
+		} ),
 	};
 }
 

@@ -922,6 +922,7 @@ export function SiteConversationView( {
 						id: conversationId,
 						title: threadName,
 						updatedAt: data.updatedAt ?? joinedThread?.updatedAt,
+						access: ( joinedThread ?? addedThread )?.access,
 					} }
 					joined={ !! joinedThread }
 				/>

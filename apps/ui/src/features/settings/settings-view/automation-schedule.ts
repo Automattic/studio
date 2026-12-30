@@ -27,7 +27,6 @@ const NAMED: Record< string, () => string > = {
 	monthly: () => __( 'Every month' ),
 	one_time: () => __( 'Once' ),
 	manual: () => __( 'When someone starts it' ),
-	one_time: () => __( 'Once' ),
 	webhook: () => __( 'When another service calls it' ),
 };
 

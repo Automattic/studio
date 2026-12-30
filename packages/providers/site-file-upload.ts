@@ -1,6 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import { RemoteSiteError, siteAbilityError } from './errors';
+import { GET_ABILITIES } from './get-abilities';
 import { requestHeaders, type EndpointOptions } from './a2a/request';
 import { isSiteFileUrl, SITE_CHAT_MAX_FILE_BYTES } from './site-conversation-files';
 import type { RunAbility } from './site-members';
@@ -61,13 +62,19 @@ export async function runAgentRestAbility(
 		if ( pathname === url.pathname ) return { error: 'rest_no_route' };
 		url.pathname = pathname;
 	}
-	const body = JSON.stringify( { input } );
+	const reads = GET_ABILITIES.includes( name );
+	if ( reads ) {
+		for ( const [ key, value ] of Object.entries( input ) ) {
+			url.searchParams.set( `input[${ key }]`, String( value ) );
+		}
+	}
+	const body = reads ? undefined : JSON.stringify( { input } );
 	const signal = AbortSignal.timeout( 120_000 );
 	const send = ( auth?: HeadersInit ) => {
 		const headers = requestHeaders( auth, 'application/json' );
 		headers.set( 'Content-Type', 'application/json' );
 		return ( endpoint.fetch ?? fetch )( url, {
-			method: 'POST',
+			method: reads ? 'GET' : 'POST',
 			headers,
 			body,
 			redirect: 'error',

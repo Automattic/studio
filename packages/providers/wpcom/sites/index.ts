@@ -453,7 +453,7 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 	previews: {
 		create: ( config, content, options, onStatus, signal ) =>
 			createPreview( requireToken( config ), content, options, onStatus, signal ),
-		list: ( config ) => listPreviews( requireToken( config ) ),
+		list: async ( config ) => listPreviews( requireToken( config ) ),
 		delete: ( config, preview ) => deletePreview( requireToken( config ), Number( preview.id ) ),
 	},
 

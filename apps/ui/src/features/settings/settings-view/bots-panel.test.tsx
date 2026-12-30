@@ -34,7 +34,7 @@ it( 'saves shared picks and a private skill from the bot dialog', async () => {
 		{
 			getOrganizationBots: async () => [
 				STUDIO_BOT,
-				{ id: 'ledger', name: 'Ledger', sharedSkills: [ 'retired-skill', 'annotate' ] },
+				{ id: 'ledger', name: 'Ledger', sharedSkills: [ 'retired-skill' ] },
 			],
 			getGlobalSkills: async () => [
 				{
@@ -54,10 +54,9 @@ it( 'saves shared picks and a private skill from the bot dialog', async () => {
 	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Edit' } ) );
 	expect( screen.queryByRole( 'searchbox', { name: 'Search skills' } ) ).not.toBeInTheDocument();
-	// The built-in ones are for WordPress Studio's own agent, also when picked before.
 	click( 'Skills 1 skill' );
 	expect( await screen.findByText( 'Unavailable' ) ).toBeVisible();
-	expect( screen.queryByRole( 'checkbox', { name: 'annotate' } ) ).not.toBeInTheDocument();
+	fireEvent.click( screen.getByRole( 'checkbox', { name: 'annotate' } ) );
 	type( 'Search skills', 'news' );
 	fireEvent.click( screen.getByRole( 'checkbox', { name: 'newsletter' } ) );
 	click( 'Add skill' );
@@ -66,13 +65,13 @@ it( 'saves shared picks and a private skill from the bot dialog', async () => {
 	type( 'Instructions', 'Read the ledger.' );
 	click( 'Add skill' );
 	click( 'Done' );
-	expect( screen.getByRole( 'button', { name: 'Skills 3 skills' } ) ).toHaveFocus();
+	expect( screen.getByRole( 'button', { name: 'Skills 4 skills' } ) ).toHaveFocus();
 	click( 'Save' );
 	await waitFor( () =>
 		expect( saveOrganizationBot ).toHaveBeenCalledWith(
 			expect.objectContaining( {
 				id: 'ledger',
-				sharedSkills: [ 'retired-skill', 'newsletter' ],
+				sharedSkills: [ 'retired-skill', 'annotate', 'newsletter' ],
 				ownSkillChanges: {
 					save: [
 						{
@@ -299,6 +298,11 @@ it( 'adds, changes and deletes a bot', async () => {
 	await userEvent.click( commands );
 	expect( screen.getByText( /can do anything on this computer/ ) ).toBeVisible();
 	await userEvent.click( commands );
+	// WordPress Studio's own tools are off until picked.
+	expect(
+		screen.getByRole( 'checkbox', { name: 'See your sites and previews' } )
+	).not.toBeChecked();
+	await userEvent.click( screen.getByRole( 'checkbox', { name: 'Push to a live site' } ) );
 	const search = screen.getByRole( 'searchbox', { name: 'Search tools' } );
 	await userEvent.type( search, 'money' );
 	await userEvent.click( await screen.findByRole( 'checkbox', { name: /Refund an order/ } ) );
@@ -311,6 +315,8 @@ it( 'adds, changes and deletes a bot', async () => {
 	const { tools: picked } = bots[ 1 ].toolPolicy as { tools: string[] };
 	expect( picked ).toContain( 'take_screenshot:read' );
 	expect( picked ).toContain( 'shop/refund-order' );
+	expect( picked ).toContain( 'site_push' );
+	expect( picked ).not.toContain( 'site_list' );
 	expect( picked ).not.toContain( 'Read' );
 	expect( picked ).not.toContain( 'Bash' );
 	await choose( 'Edit' );
@@ -421,6 +427,72 @@ it( 'lists the bots that live on each live site', async () => {
 	expect( await screen.findByText( 'Ledger' ) ).toBeVisible();
 	expect( screen.getByText( 'Franklin Jr.' ) ).toBeVisible();
 	expect( screen.getAllByText( 'Franklin Works' ) ).toHaveLength( 2 );
+} );
+
+it( 'adds a bot directly to a live site without the local fields', async () => {
+	const agents = [ { id: 'site-agent', name: 'Franklin' } ];
+	const saveOrganizationBot = vi.fn( async () => [ STUDIO_BOT ] );
+	let refuse = ( _error: Error ) => {};
+	const runSitesAction = vi
+		.fn( async () => {
+			agents.push( { id: 'ledger', name: 'Ledger' } );
+			return { success: true };
+		} )
+		.mockImplementationOnce( () => new Promise( ( _, reject ) => ( refuse = reject ) ) );
+	const connector = createFakeConnector(
+		{ user: TEST_USER, preferences: { multiplayer: true } },
+		{
+			getOrganizationBots: async () => [ STUDIO_BOT, { id: 'ledger', name: 'Ledger' } ],
+			listAccountSites: async ( provider ) =>
+				provider === 'wpcom' ? ( [ { ...LIVE_SITE, agents: [ ...agents ] } ] as SyncSite[] ) : [],
+			listConversationAgents: async () => [ ...agents ],
+			saveOrganizationBot,
+			runSitesAction,
+		}
+	);
+	renderWithProviders( <BotsPanel />, { connector } );
+	await screen.findByRole( 'button', { name: 'Actions for Franklin' } );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Add bot' } ) );
+	const dialog = within( screen.getByRole( 'dialog', { name: 'Add bot' } ) );
+	const livesOn = dialog.getByRole( 'combobox', { name: 'Lives on' } );
+	expect( livesOn ).toHaveTextContent( 'This computer' );
+	type( 'Name', 'Franklin' );
+	type( 'What should it do?', 'Track payments.' );
+	await userEvent.click( livesOn );
+	await userEvent.click( await screen.findByRole( 'option', { name: 'Franklin Works' } ) );
+	expect( dialog.queryByRole( 'button', { name: 'Choose bot picture' } ) ).not.toBeInTheDocument();
+	expect( dialog.queryByRole( 'combobox', { name: 'Model' } ) ).not.toBeInTheDocument();
+	expect( dialog.queryByRole( 'combobox', { name: 'Tools' } ) ).not.toBeInTheDocument();
+	expect( dialog.queryByRole( 'button', { name: /^Skills/ } ) ).not.toBeInTheDocument();
+	expect( dialog.queryByRole( 'group', { name: 'Sites' } ) ).not.toBeInTheDocument();
+	click( 'Add bot' );
+	expect( dialog.getByText( 'Another bot has this name' ) ).toBeVisible();
+	expect( runSitesAction ).not.toHaveBeenCalled();
+
+	type( 'Name', 'Ledger' );
+	click( 'Add bot' );
+	await waitFor( () => expect( dialog.getByRole( 'textbox', { name: 'Name' } ) ).toBeDisabled() );
+	expect( livesOn ).toBeDisabled();
+	expect( dialog.getByRole( 'button', { name: 'Add bot' } ) ).toHaveAttribute(
+		'aria-disabled',
+		'true'
+	);
+	refuse( new RemoteSiteError( 'The site didn’t complete the request.' ) );
+	expect( await dialog.findByText( 'Couldn’t add bot' ) ).toBeVisible();
+	click( 'Add bot' );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	expect( runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'createBot', {
+		site: '123',
+		name: 'Ledger',
+		job: 'Track payments.',
+	} );
+	expect( saveOrganizationBot ).not.toHaveBeenCalled();
+	await waitFor( () =>
+		expect( screen.getAllByRole( 'button', { name: 'Actions for Ledger' } ) ).toHaveLength( 2 )
+	);
+	expect( getVisibleToasts() ).toContainEqual(
+		expect.objectContaining( { title: 'Ledger now lives on Franklin Works' } )
+	);
 } );
 
 function liveBotAccessFixture( refuseRemoval = false ) {
@@ -624,6 +696,48 @@ it( 'shows and changes the tools of a bot on a live site', async () => {
 		fireEvent.click( dialog.getByRole( 'button', { name: 'Cancel' } ) );
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	}
+} );
+
+it( 'has a live site’s bot stop asking the user, once the site takes that', async () => {
+	let mode = 'ask';
+	const refusal = 'Your WordPress account can’t do this on the site.';
+	const runSitesAction = vi.fn( async ( _provider, action, input ) => {
+		if ( action === 'setApprovalMode' ) {
+			if ( runSitesAction.mock.calls.filter( ( [ , name ] ) => name === action ).length === 1 )
+				throw new RemoteSiteError( refusal, 'site_approvals' );
+			mode = input.mode;
+		}
+		return { mode };
+	} );
+	const connector = createFakeConnector(
+		{ user: TEST_USER, preferences: { multiplayer: true } },
+		{
+			listAccountSites: async ( provider ) =>
+				provider === 'wpcom'
+					? ( [ { ...LIVE_SITE, agents: [ { id: 'ledger', name: 'Ledger' } ] } ] as SyncSite[] )
+					: [],
+			listConversationAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
+			runSitesAction,
+		}
+	);
+	renderWithProviders( <BotsPanel />, { connector } );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
+	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Confirming changes' } ) );
+	const dialog = within( await screen.findByRole( 'dialog', { name: 'Confirming changes' } ) );
+	const select = await dialog.findByRole( 'combobox', { name: 'Confirming changes' } );
+	expect( select ).toHaveTextContent( 'Ask for approval' );
+	await userEvent.click( select );
+	await userEvent.click( await screen.findByRole( 'option', { name: 'Approve for me' } ) );
+	fireEvent.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+	expect( await dialog.findByText( refusal ) ).toBeVisible();
+	expect( mode ).toBe( 'ask' );
+	fireEvent.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	expect( runSitesAction ).toHaveBeenLastCalledWith(
+		'wpcom',
+		'setApprovalMode',
+		expect.objectContaining( { agent: 'ledger', mode: 'approve' } )
+	);
 } );
 
 const AUTOMATION: Automation = {

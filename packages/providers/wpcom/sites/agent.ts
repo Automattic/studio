@@ -1,3 +1,4 @@
+import { GET_ABILITIES } from '../../get-abilities';
 import { z } from 'zod';
 import { createA2AConnection, getConversation, listConversations } from '../../a2a';
 import { readAgentIcon } from '../../a2a/icon';
@@ -92,18 +93,6 @@ export async function getSiteConversation(
 ) {
 	return getConversation( agentEndpoint( auth, agentId ), conversationId );
 }
-
-// WordPress refuses any other method for an ability annotated readonly, and refuses GET for the rest.
-// The channel and session reads aren't annotated in Agents API 0.82.
-const GET_ABILITIES = [
-	'agents/get-organization',
-	'agents/list-members',
-	'agents/list-agent-users',
-	'agents/list-mentions',
-	'datamachine/get-agent',
-	'intelligence/wiki-tree',
-	'intelligence/wiki-read',
-];
 
 // Who is in one of the site's conversations and when each bot answers, or what a bot asks to do there.
 export function runConversationAction(

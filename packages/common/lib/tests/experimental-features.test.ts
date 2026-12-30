@@ -51,6 +51,7 @@ it( 'keeps every feature off until it is turned on in Settings', async () => {
 		multiplayer: false,
 		reprintPull: false,
 		agentUiControl: false,
+		terminal: false,
 		voiceInput: false,
 	} );
 	expect( usesReprintPull( '123' ) ).toBe( false );
@@ -60,6 +61,7 @@ it( 'keeps every feature off until it is turned on in Settings', async () => {
 		multiplayer: false,
 		reprintPull: true,
 		agentUiControl: false,
+		terminal: false,
 		voiceInput: false,
 	} );
 	expect( usesReprintPull( '123' ) ).toBe( true );
@@ -77,6 +79,7 @@ it( 'turns a feature on with its variable, unless it was turned off in Settings'
 			multiplayer,
 			reprintPull: false,
 			agentUiControl: false,
+			terminal: false,
 			voiceInput: false,
 		} );
 	}
@@ -85,6 +88,7 @@ it( 'turns a feature on with its variable, unless it was turned off in Settings'
 		multiplayer: false,
 		reprintPull: false,
 		agentUiControl: false,
+		terminal: false,
 		voiceInput: false,
 	} );
 } );
@@ -135,6 +139,7 @@ it( 'leaves out a feature that can’t run on this computer, even when it was tu
 		multiplayer: false,
 		reprintPull: false,
 		agentUiControl: false,
+		terminal: false,
 	} );
 	expect( ( await readUserPreferences( { sitesRoot } ) ).voiceInput ).toBe( false );
 } );

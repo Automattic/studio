@@ -28,6 +28,7 @@
 		"@studio/providers": "file:../providers",
 		"@vscode/sudo-prompt": "^9.3.2",
 		"@wordpress/i18n": "^6.30.0",
+		"@xterm/headless": "^6.0.0",
 		"atomically": "^2.1.1",
 		"date-fns": "^4.1.0",
 		"glob": "^14.0.7",

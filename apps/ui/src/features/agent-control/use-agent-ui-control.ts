@@ -26,6 +26,7 @@ import { ACCOUNT_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import { getSections, isSettingsSection, isSiteSection } from '@/data/settings-sections';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { getSidebar } from '@/data/sidebar-control';
+import { getTerminalId, terminalPath } from '@/data/terminal-state';
 import { runPreviewBrowserCommand } from '@/data/preview-browser';
 import { useSessionUIStore } from '@/data/use-session-ui';
 import { useCollapseAll } from '@/features/sidebar';
@@ -38,7 +39,7 @@ import {
 	getSiteUrl,
 	useOpenAddSite,
 } from '@/features/sites';
-import { UI_PANEL_TARGETS } from '@studio/agent/protocol/ui-control';
+import { UI_PANEL_TARGETS, UI_TERMINAL_TAB_KIND } from '@studio/agent/protocol/ui-control';
 import type {
 	UiChatState,
 	UiControlAction,
@@ -89,13 +90,17 @@ async function claim(
 }
 
 function describeTabs( workspace: PreviewTabWorkspace ): UiTabState[] {
-	return workspace.tabs.map( ( tab ) => ( {
-		id: tab.id,
-		kind: tab.path === null ? 'blank' : getPreviewRealm( tab.path ),
-		path: tab.path && getPagePath( tab.path ),
-		title: tab.name ?? tab.title,
-		selected: tab.id === workspace.selectedId,
-	} ) );
+	return workspace.tabs.map( ( tab ) => {
+		const terminalId = getTerminalId( tab.path );
+		return {
+			id: tab.id,
+			kind: tab.path === null ? 'blank' : getPreviewRealm( tab.path ),
+			path: terminalId ? null : tab.path && getPagePath( tab.path ),
+			title: tab.name ?? tab.title,
+			selected: tab.id === workspace.selectedId,
+			...( terminalId && { terminalId } ),
+		};
+	} );
 }
 
 const tabsKey = ( site: SiteDetails ) =>
@@ -217,6 +222,19 @@ export function useAgentUiControl(): void {
 			}
 			return id;
 		};
+		const isTerminalTab = ( site: SiteDetails, id: string ) =>
+			tabsOf( site ).tabs.some( ( tab ) => tab.id === id && !! getTerminalId( tab.path ) );
+		// As the Terminal entry of the site's menu: where the host has terminals and the feature is on.
+		const terminalsOf = ( site: SiteDetails ) => {
+			if (
+				! connector.terminals ||
+				isLiveSiteId( site.id ) ||
+				preferences()?.experimentalFeatures?.terminal !== true
+			) {
+				throw new Error( 'This site has no terminal tab.' );
+			}
+			return connector.terminals;
+		};
 		const setPanel = ( site: SiteDetails, open: boolean ) =>
 			ui.dispatch( { type: 'panel/set-open', value: open, siteId: site.id } );
 		// Starting a site is the agent's site_start: here it would be a side effect, and the app
@@ -244,6 +262,16 @@ export function useAgentUiControl(): void {
 			}
 			case 'tabs.open': {
 				const site = await siteOnScreen();
+				if ( action.kind === UI_TERMINAL_TAB_KIND ) {
+					const terminals = terminalsOf( site );
+					requireRunning( site );
+					const terminal = await terminals.open( site.id );
+					setPanel( site, true );
+					return changeTabs(
+						site,
+						openPath( terminalPath( terminal.id ), { background: action.background } )
+					);
+				}
 				const path = action.path ?? KIND_PATHS[ action.kind ?? 'frontend' ];
 				const location = locationOf( site, path, action.kind );
 				requireRunning( site );
@@ -273,6 +301,9 @@ export function useAgentUiControl(): void {
 			case 'tabs.navigate': {
 				const site = await siteOnScreen();
 				const id = tabOf( site, action.tabId ?? tabsOf( site ).selectedId );
+				if ( isTerminalTab( site, id ) ) {
+					throw new Error( 'A terminal tab shows no page. Open another tab for the page.' );
+				}
 				const location = locationOf( site, action.path );
 				requireRunning( site );
 				setPanel( site, true );

@@ -28,6 +28,11 @@ import {
 import styles from './style.module.css';
 import type { BotSkill } from '@studio/common/sites/bot-skills';
 
+const studioSkills = Array.from( builtInDescriptions, ( [ name, description ] ) => ( {
+	name,
+	description,
+} ) );
+
 type SkillEditor = { previous?: string; skill: BotSkill };
 
 export function useBotSkillsField( {
@@ -50,11 +55,7 @@ export function useBotSkillsField( {
 	const row = useRef< HTMLButtonElement >( null );
 	const wasOpen = useRef( false );
 	const [ editor, setEditor ] = useState< SkillEditor >();
-	const [ picked, setPicked ] = useState(
-		() =>
-			// Built-in skills are for WordPress Studio's own agent.
-			shared?.filter( ( name ) => ! builtInDescriptions.has( name ) )
-	);
+	const [ picked, setPicked ] = useState( shared );
 	const [ original ] = useState( own );
 	const [ skills, setSkills ] = useState( own );
 	const count = new Set( [ ...( picked ?? [] ), ...skills.map( ( { name } ) => name ) ] ).size;
@@ -169,11 +170,12 @@ function SkillPicker( {
 		loadingGlobal || siteSkills.some( ( { isPending } ) => isPending )
 			? []
 			: picked
-					.filter( ( name ) => ! userSkills.has( name ) )
+					.filter( ( name ) => ! builtInDescriptions.has( name ) && ! userSkills.has( name ) )
 					.map( ( name ) => ( { name, description: __( 'Unavailable' ) } ) );
 	const query = search.trim().toLocaleLowerCase();
 	const groups = [
 		{ label: __( 'Your skills' ), items: [ ...userSkills.values(), ...unavailable ] },
+		{ label: __( 'WordPress Studio’s skills' ), items: isStudio ? [] : studioSkills },
 	].map( ( group ) => ( {
 		...group,
 		items: group.items.filter( ( { name, description } ) =>

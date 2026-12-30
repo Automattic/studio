@@ -294,6 +294,12 @@ const api: IpcApi = {
 	answerAiAgentQuestion: ( ...args ) => ipcRendererInvoke( 'answerAiAgentQuestion', ...args ),
 	answerAiAgentUiRequest: ( ...args ) => ipcRendererInvoke( 'answerAiAgentUiRequest', ...args ),
 	sendFeedback: ( feedback ) => ipcRendererInvoke( 'sendFeedback', feedback ),
+	openTerminal: ( siteId, size ) => ipcRendererInvoke( 'openTerminal', siteId, size ),
+	getTerminalSnapshot: ( id ) => ipcRendererInvoke( 'getTerminalSnapshot', id ),
+	writeTerminal: ( id, data ) => ipcRendererSend( 'writeTerminal', id, data ),
+	resizeTerminal: ( id, cols, rows ) => ipcRendererSend( 'resizeTerminal', id, cols, rows ),
+	closeTerminal: ( id ) => ipcRendererInvoke( 'closeTerminal', id ),
+	getTerminalLook: () => ipcRendererInvoke( 'getTerminalLook' ),
 };
 
 contextBridge.exposeInMainWorld( 'ipcApi', api );

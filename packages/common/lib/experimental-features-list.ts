@@ -10,6 +10,7 @@ export const EXPERIMENTAL_FEATURE_IDS = [
 	'multiplayer',
 	'reprintPull',
 	'agentUiControl',
+	'terminal',
 	'voiceInput',
 ] as const;
 
@@ -51,6 +52,14 @@ export const EXPERIMENTAL_FEATURES: Record< ExperimentalFeatureId, ExperimentalF
 			__( 'Let the agent open tabs, move between screens, tidy chats and change settings.' ),
 		owner: 'senadir',
 		envVar: 'STUDIO_AGENT_UI_CONTROL',
+	},
+	terminal: {
+		name: () => __( 'Terminal' ),
+		description: () =>
+			__( 'Open a terminal next to a site’s preview. Studio Code can run commands in it.' ),
+		owner: 'senadir',
+		envVar: 'STUDIO_TERMINAL',
+		internal: true,
 	},
 	voiceInput: {
 		name: () => __( 'Voice input' ),

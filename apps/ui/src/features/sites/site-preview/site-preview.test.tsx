@@ -852,14 +852,9 @@ describe( 'site preview controls', () => {
 				provider: 'ssh',
 				site: {
 					id: 'me@mac:/site',
-					localSiteId: '',
-					lastPullTimestamp: null,
-					lastPushTimestamp: null,
 					name: 'Other Mac',
 					url: liveUrl,
-					isStaging: false,
-					isPressable: false,
-					syncSupport: 'syncable',
+					contentDir: '/site/wp-content',
 				},
 			},
 		} );

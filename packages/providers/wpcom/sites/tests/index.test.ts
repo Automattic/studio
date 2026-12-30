@@ -1,6 +1,7 @@
 import { Readable } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RemoteSiteError } from '../../../errors';
+import { listSshCheckpoints, restoreSshCheckpoint } from '../../../ssh/checkpoints';
 import { fetchLiveChangesOverSsh } from '../../../ssh/live-changes';
 import { pushOverSsh } from '../../../ssh/push';
 import { runSsh } from '../../../ssh/shell';
@@ -16,9 +17,11 @@ import {
 } from '../api';
 import { wpcomSites } from '../index';
 import { createTusUpload } from '../upload';
+import type { SyncSite } from '../site';
 
 vi.mock( '../api' );
 vi.mock( '../../ssh-key' );
+vi.mock( '../../../ssh/checkpoints' );
 vi.mock( '../../../ssh/live-changes' );
 vi.mock( '../../../ssh/push' );
 vi.mock( '../../../ssh/shell' );
@@ -429,5 +432,36 @@ describe( 'liveChanges', () => {
 			message: 'Failed to check the live site for changes',
 			code: 'live_changes',
 		} );
+	} );
+} );
+
+describe( 'checkpoints', () => {
+	const site = { id: 42, name: 'Live' } as SyncSite;
+	const dispose = vi.fn();
+	const connection = { [ Symbol.asyncDispose ]: dispose };
+
+	it( 'keeps the site’s SSH key until a restore ends, then purges the edge cache', async () => {
+		vi.mocked( openSiteSsh ).mockResolvedValue( connection as never );
+		vi.mocked( restoreSshCheckpoint ).mockImplementation( async () => {
+			await new Promise( ( resolve ) => setTimeout( resolve ) );
+			expect( dispose ).not.toHaveBeenCalled();
+			return 'push-2';
+		} );
+
+		await expect( wpcomSites.checkpoints!.restore( config, site, 'push-1' ) ).resolves.toBe(
+			'push-2'
+		);
+		expect( runSsh ).toHaveBeenCalledWith(
+			connection,
+			expect.stringContaining( 'edge-cache purge' )
+		);
+		expect( dispose ).toHaveBeenCalled();
+	} );
+
+	it( 'points a site pushed through Jetpack Backup to its backups', async () => {
+		await expect(
+			wpcomSites.checkpoints!.list( config, { ...site, isPressable: true } )
+		).rejects.toThrow( 'Jetpack Backup' );
+		expect( listSshCheckpoints ).not.toHaveBeenCalled();
 	} );
 } );

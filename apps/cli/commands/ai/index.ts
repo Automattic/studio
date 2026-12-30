@@ -94,6 +94,7 @@ import { refreshActiveSite } from 'cli/ai/active-site';
 import {
 	readLocalSiteAbilities,
 	resolveLocalSiteAgent,
+	approveSiteBotChange,
 	runLocalSiteAbility,
 	resolveSiteBotApproval,
 	runSiteBotTool,
@@ -1375,7 +1376,12 @@ export async function runCommand( options: {
 					// Ended midway, the site could keep a change waiting that Studio has no ID to decline by.
 					const canEnd = tools.some( ( tool ) => tool.name === name && tool.readonly );
 					const result = await run( name, parameters, canEnd ? signal : undefined );
+					// What others wrote started this one, so the user’s choice isn’t theirs to use.
+					const approves = ! automation?.source && ( await readAgentAutoMode( sessionId ) );
 					return settleHeldChange( result, {
+						approveForUser: approves
+							? ( approval ) => approveSiteBotChange( heldBy, approval )
+							: undefined,
 						askUser: askUserAndPersistAnswers,
 						resolve: ( approval, decision ) => resolveSiteBotApproval( heldBy, approval, decision ),
 						signal,

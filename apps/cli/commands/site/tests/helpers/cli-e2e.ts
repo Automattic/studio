@@ -6,8 +6,9 @@
  * copying, real `cli.json` persistence — without mocking, touching the
  * developer's `~/.studio`, or needing the desktop app.
  */
-import { execFileSync, spawn } from 'child_process';
+import { execFileSync, spawn, type ChildProcess } from 'child_process';
 import { randomUUID } from 'crypto';
+import { once } from 'events';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -17,7 +18,8 @@ import { SocketRequestClient } from 'cli/lib/socket';
 import cliPackageJson from '../../../../package.json';
 
 // `dist/cli/main.mjs` relative to this file (apps/cli/commands/site/tests/helpers).
-const CLI_MAIN = path.resolve( import.meta.dirname, '../../../../dist/cli/main.mjs' );
+export const CLI_MAIN = path.resolve( import.meta.dirname, '../../../../dist/cli/main.mjs' );
+const CLEANUP_SCRIPT = path.resolve( import.meta.dirname, 'cli-e2e-cleanup.mjs' );
 
 // The real bundled WordPress that ships with Studio. `getServerFilesPath()`
 // derives from the config directory, so the harness symlinks this into the
@@ -36,6 +38,8 @@ export interface CliEnv {
 	sitesDir: string;
 	daemonHome: string;
 	basePort?: number;
+	runningCommands: Set< ChildProcess >;
+	cleanup: ChildProcess;
 }
 
 export interface CliResult {
@@ -100,24 +104,28 @@ export function setupCliEnv( {
 		} )
 	);
 
-	return { root, configDir, sitesDir, daemonHome, basePort };
+	const env = { root, configDir, sitesDir, daemonHome, basePort };
+	const cleanup = spawn( process.execPath, [ CLEANUP_SCRIPT, CLI_MAIN, root, daemonHome ], {
+		// Out of the reach of a Ctrl+C, which signals the whole process group.
+		detached: true,
+		stdio: [ 'pipe', 'ignore', 'ignore' ],
+		windowsHide: true,
+		env: getCliProcessEnv( env ),
+	} );
+	return { ...env, runningCommands: new Set(), cleanup };
 }
 
-export function cleanupCliEnv( env: CliEnv ): void {
-	// CI sets this to keep the daemon logs, which record why a site process died, for upload.
-	const keptLogsDir = process.env.STUDIO_E2E_DAEMON_LOGS_DIR;
-	const daemonLogsDir = path.join( env.daemonHome, 'logs' );
-	if ( keptLogsDir && fs.existsSync( daemonLogsDir ) ) {
-		try {
-			fs.cpSync( daemonLogsDir, path.resolve( keptLogsDir, path.basename( env.daemonHome ) ), {
-				recursive: true,
-			} );
-		} catch {
-			// Best effort: missing diagnostics must not fail the test.
-		}
+/**
+ * Stops the environment's daemon and sites, and deletes its folders.
+ */
+export async function cleanupCliEnv( env: CliEnv ): Promise< void > {
+	// A command outlives the test that timed out on it, and could start the daemon again.
+	for ( const command of env.runningCommands ) {
+		command.kill( 'SIGKILL' );
 	}
-	fs.rmSync( env.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 } );
-	fs.rmSync( env.daemonHome, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 } );
+	const exited = once( env.cleanup, 'exit' );
+	env.cleanup.stdin?.end();
+	await exited;
 }
 
 // Sends Node's requests to a closed port, so the CLI runs as if offline. The sites stay reachable.
@@ -127,6 +135,27 @@ const OFFLINE_ENV = {
 	HTTPS_PROXY: 'http://127.0.0.1:9',
 	NO_PROXY: 'localhost,127.0.0.1,[::1]',
 };
+
+/**
+ * The environment the CLI runs with: the isolated config, sites and daemon of `env`.
+ */
+export function getCliProcessEnv(
+	env: Omit< CliEnv, 'runningCommands' | 'cleanup' >,
+	{ offline = false }: { offline?: boolean } = {}
+): NodeJS.ProcessEnv {
+	return {
+		...process.env,
+		DEV_CONFIG_DIR: env.configDir,
+		STUDIO_PROCESS_MANAGER_HOME: env.daemonHome,
+		// Isolate the legacy Electron appdata dir too, which ignores DEV_CONFIG_DIR:
+		// the config import would otherwise read a real appdata-v1.json.
+		E2E: '1',
+		E2E_APP_DATA_PATH: env.root,
+		E2E_SITES_ROOT: env.sitesDir,
+		...( env.basePort ? { STUDIO_BASE_PORT: String( env.basePort ) } : {} ),
+		...( offline ? OFFLINE_ENV : {} ),
+	};
+}
 
 /**
  * Runs the built CLI, or the one at `cliMain`, with the given arguments against the isolated
@@ -141,25 +170,19 @@ export function runCli(
 		const child = spawn( process.execPath, [ cliMain, ...args ], {
 			// Non-TTY stdio so the CLI runs fully non-interactively.
 			stdio: [ 'ignore', 'pipe', 'pipe' ],
-			env: {
-				...process.env,
-				DEV_CONFIG_DIR: env.configDir,
-				STUDIO_PROCESS_MANAGER_HOME: env.daemonHome,
-				// Isolate the legacy Electron appdata dir too, which ignores DEV_CONFIG_DIR:
-				// the config import would otherwise read a real appdata-v1.json.
-				E2E: '1',
-				E2E_APP_DATA_PATH: env.root,
-				...( env.basePort ? { STUDIO_BASE_PORT: String( env.basePort ) } : {} ),
-				...( offline ? OFFLINE_ENV : {} ),
-			},
+			env: getCliProcessEnv( env, { offline } ),
 		} );
+		env.runningCommands.add( child );
 
 		let stdout = '';
 		let stderr = '';
 		child.stdout.on( 'data', ( chunk ) => ( stdout += chunk.toString() ) );
 		child.stderr.on( 'data', ( chunk ) => ( stderr += chunk.toString() ) );
 		child.on( 'error', reject );
-		child.on( 'close', ( code ) => resolve( { code, stdout, stderr } ) );
+		child.on( 'close', ( code ) => {
+			env.runningCommands.delete( child );
+			resolve( { code, stdout, stderr } );
+		} );
 	} );
 }
 

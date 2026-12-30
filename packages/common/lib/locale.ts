@@ -1,5 +1,5 @@
 // This file can be used in React and Node
-import { localeDataDictionary } from '@studio/common/translations';
+import type { localeDataDictionary } from '@studio/common/translations';
 
 export const DEFAULT_LOCALE = 'en';
 
@@ -32,16 +32,9 @@ export const supportedLocaleNames: Record< SupportedLocale, string > = {
 
 export const supportedLocales = Object.keys( supportedLocaleNames ).filter( isSupportedLocale );
 
-export function getLocaleData( locale: string ) {
-	if ( isSupportedLocale( locale ) ) {
-		return localeDataDictionary[ locale ];
-	}
-	return null;
-}
-
 export function isSupportedLocale( locale: string | undefined ): locale is SupportedLocale {
 	if ( ! locale ) {
 		return false;
 	}
-	return Object.prototype.hasOwnProperty.call( localeDataDictionary, locale );
+	return Object.prototype.hasOwnProperty.call( supportedLocaleNames, locale );
 }

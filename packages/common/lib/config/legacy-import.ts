@@ -322,7 +322,7 @@ export async function importLegacyConfig(): Promise< {
 			);
 		}
 		if ( present.length || old ) {
-			console.log( `Moved the Studio settings to ${ redactHomePaths( directory ) }/config.json` );
+			console.error( `Moved the Studio settings to ${ redactHomePaths( directory ) }/config.json` );
 		}
 	};
 

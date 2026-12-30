@@ -137,7 +137,6 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					const loggerError = new LoggerError( __( 'Failed to read site configuration' ), error );
 					logger.reportError( loggerError );
 				}
-				process.exit( 1 );
 			}
 		},
 	} );

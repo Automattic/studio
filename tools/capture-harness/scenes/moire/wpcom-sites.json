@@ -5,6 +5,7 @@
 		"url": "https://moirejournal.wpcomstaging.com",
 		"isStaging": false,
 		"isPressable": false,
+		"visibility": "public",
 		"environmentType": "production",
 		"syncSupport": "syncable",
 		"preview": "moire",
@@ -37,6 +38,7 @@
 		"url": "https://adaportfolio.wordpress.com",
 		"isStaging": false,
 		"isPressable": false,
+		"visibility": "public",
 		"environmentType": "production",
 		"syncSupport": "needs-upgrade",
 		"preview": "ada-portfolio"

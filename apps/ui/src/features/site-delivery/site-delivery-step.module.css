@@ -40,7 +40,7 @@
 	:global( ::view-transition-group( studio-publish-section ) ) {
 		overflow: clip;
 		animation-name: none;
-		animation-duration: var( --motion-duration-layout );
+		animation-duration: var( --motion-duration-overlay );
 		animation-timing-function: var( --motion-ease-drawer );
 	}
 	:global( ::view-transition-old( studio-publish-section ) ),

@@ -139,16 +139,38 @@ function toStored( name: ConfigSectionName, value: unknown, stored: unknown ): u
 	return [ ...value, ...stored.filter( ( entry ) => ! item.safeParse( entry ).success ) ];
 }
 
-function parseSections( raw: RawConfig ): Config {
-	const config = {} as Record< ConfigSectionName, unknown >;
-	for ( const name of SECTION_NAMES ) {
-		const parsed = CONFIG_SECTIONS[ name ].safeParse( raw[ name ] ?? EMPTY_SECTIONS[ name ] );
-		if ( parsed.success ) {
-			config[ name ] = parsed.data;
-		} else {
-			reportOnce( `Ignored the invalid "${ name }" config section: ${ parsed.error.message }` );
-			config[ name ] = CONFIG_SECTIONS[ name ].parse( EMPTY_SECTIONS[ name ] );
+function validateSection( raw: RawConfig, name: ConfigSectionName ): unknown {
+	const parsed = CONFIG_SECTIONS[ name ].safeParse( raw[ name ] ?? EMPTY_SECTIONS[ name ] );
+	if ( parsed.success ) {
+		return parsed.data;
+	}
+	reportOnce( `Ignored the invalid "${ name }" config section: ${ parsed.error.message }` );
+	return CONFIG_SECTIONS[ name ].parse( EMPTY_SECTIONS[ name ] );
+}
+
+// Validates each section the first time it is read, so a command pays only for the sections it uses.
+function parseSections(
+	raw: RawConfig,
+	onFirstRead?: ( name: ConfigSectionName, value: unknown ) => void
+): Config {
+	const values: Partial< Record< ConfigSectionName, unknown > > = {};
+	const read = ( name: ConfigSectionName ): unknown => {
+		if ( ! ( name in values ) ) {
+			values[ name ] = validateSection( raw, name );
+			onFirstRead?.( name, values[ name ] );
 		}
+		return values[ name ];
+	};
+	const config = {};
+	for ( const name of SECTION_NAMES ) {
+		Object.defineProperty( config, name, {
+			enumerable: true,
+			get: () => read( name ),
+			set: ( value: unknown ) => {
+				read( name );
+				values[ name ] = value;
+			},
+		} );
 	}
 	return config as Config;
 }
@@ -196,11 +218,14 @@ export async function updateConfig< T >(
 	return withLock( () =>
 		insideUpdate.run( true, async () => {
 			const raw = await prepareRaw();
-			const config = parseSections( raw );
-			const before = SECTION_NAMES.map( ( name ) => JSON.stringify( config[ name ] ) );
+			// Only the sections `update` reads can change.
+			const before = new Map< ConfigSectionName, string >();
+			const config = parseSections( raw, ( name, value ) =>
+				before.set( name, JSON.stringify( value ) )
+			);
 			const result = await update( config );
 			const changed = SECTION_NAMES.filter(
-				( name, index ) => JSON.stringify( config[ name ] ) !== before[ index ]
+				( name ) => before.has( name ) && JSON.stringify( config[ name ] ) !== before.get( name )
 			);
 			if ( changed.length ) {
 				for ( const name of changed ) {

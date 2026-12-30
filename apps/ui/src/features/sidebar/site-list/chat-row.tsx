@@ -1,13 +1,14 @@
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import {
 	Badge,
-	IconButton,
+	SidebarIconButton,
 	Menu,
 	NotificationDot,
 	SidebarMenuActions,
 	SidebarMenuButton,
 	SidebarMenuItem,
 	SidebarMenuLabel,
+	Spinner,
 	VisuallyHidden,
 } from '@studio/ds';
 import {
@@ -24,22 +25,27 @@ import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
 import { useSessions } from '@/data/queries/use-sessions';
 import { chatPinKey } from '@/data/queries/use-sidebar-pins';
 import { useSites } from '@/data/queries/use-sites';
-import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
+import { useRevealSiteChat } from '@/data/use-open-site';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { ChatActionsMenuItems, useChatActions, getSessionTitle } from '@/features/chats';
 import { BulkMenu, useIsBulkTarget, useRowPressed, useSelectableRow } from './selection';
+import styles from './style.module.css';
 import type { AiSessionSummary } from '@/data/core';
 import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
-export function RetryLoadingChats() {
-	const { refetch } = useSessions();
+export function RetryLoading( { label, onRetry }: { label: string; onRetry: () => void } ) {
 	return (
 		<SidebarMenuItem>
-			<SidebarMenuButton onClick={ () => void refetch() }>
-				<SidebarMenuLabel>{ __( 'Retry loading chats' ) }</SidebarMenuLabel>
+			<SidebarMenuButton onClick={ onRetry }>
+				<SidebarMenuLabel>{ label }</SidebarMenuLabel>
 			</SidebarMenuButton>
 		</SidebarMenuItem>
 	);
+}
+
+export function RetryLoadingChats() {
+	const { refetch } = useSessions();
+	return <RetryLoading label={ __( 'Retry loading chats' ) } onRetry={ () => void refetch() } />;
 }
 
 export function ChatRow( {
@@ -56,6 +62,7 @@ export function ChatRow( {
 	active: boolean;
 	// Under its site the row indents to the site's name and drops its icon.
 	nested?: boolean;
+	// Keeps the open chat's actions hidden until the row is hovered or focused.
 	navigation?: 'recent' | 'pinned' | 'site';
 	// Away from its site, the row names it in a tooltip.
 	siteName?: string;
@@ -65,25 +72,28 @@ export function ChatRow( {
 	itemProps?: ReorderableItemProps;
 } ) {
 	const navigate = useNavigate();
-	const preview = useOptionalSessionPreviewUI();
+	const revealChat = useRevealSiteChat();
 	const { data: sites } = useSites();
-	const owner = findAiSessionOwnerSite( sites, session );
-	const runLayoutTransition = useUserWorkspaceLayoutTransition( owner?.id );
-	const { sessionId } = useParams( { strict: false } );
-	const isCurrentChat = session.id === sessionId;
+	const ownerId = session.ownerSiteId ?? findAiSessionOwnerSite( sites, session )?.id;
+	const runLayoutTransition = useUserWorkspaceLayoutTransition( ownerId );
+	const isCurrentChat = useParams( {
+		strict: false,
+		select: ( params ) => params.sessionId === session.id,
+	} );
 	const activity = useSiteAgentActivity( [ session.id ] );
-	const actions = useChatActions( session, isCurrentChat, navigation );
+	const actions = useChatActions( session, navigation );
 	const selectable = useSelectableRow( chatPinKey( session.id ) );
 	const bulk = useIsBulkTarget( chatPinKey( session.id ) );
 	const pressed = useRowPressed( chatPinKey( session.id ) );
 	const [ menuOpen, setMenuOpen ] = useState( false );
 	const titleId = useId();
+	const isPreview = !! itemProps?.[ 'data-reorder-preview' ];
 	const title = getSessionTitle( session );
 	const needsInput = activity === 'pending-question';
 
 	const openChat = ( source: typeof navigation ) => {
 		runLayoutTransition( () => {
-			if ( owner ) preview?.setChatHidden( false, owner.id );
+			if ( ownerId ) revealChat( ownerId );
 			return navigate( {
 				to: '/sessions/$sessionId',
 				params: { sessionId: session.id },
@@ -93,10 +103,10 @@ export function ChatRow( {
 	};
 	const menuItems = (
 		<ChatActionsMenuItems actions={ actions }>
-			{ owner && onShowInSite && (
+			{ ownerId && onShowInSite && (
 				<Menu.Item
 					onClick={ () => {
-						onShowInSite( owner.id );
+						onShowInSite( ownerId );
 						openChat( 'site' );
 					} }
 				>
@@ -114,8 +124,10 @@ export function ChatRow( {
 					render={
 						<SidebarMenuItem { ...itemProps } { ...selectable } { ...actions.shortcuts }>
 							<SidebarMenuButton
-								active={ active }
+								active={ active && ! isPreview }
+								aria-keyshortcuts={ itemProps?.[ 'data-reorder-keys' ] }
 								inset={ nested }
+								className={ needsInput ? styles.chatNeedsInput : undefined }
 								aria-current={ active ? 'page' : undefined }
 								aria-pressed={ pressed }
 								tooltip={
@@ -141,8 +153,15 @@ export function ChatRow( {
 								>
 									{ title }
 								</SidebarMenuLabel>
+								{ session.unread && ! isCurrentChat ? (
+									<NotificationDot
+										position={ needsInput || actions.archiveBlocked ? 'inline' : 'end' }
+										label={ __( 'Unread' ) }
+									/>
+								) : null }
 								{ needsInput ? (
 									<Badge
+										className={ styles.needsInputBadge }
 										size="icon"
 										variant="accent"
 										role="status"
@@ -151,27 +170,31 @@ export function ChatRow( {
 										<TriangleAlertIcon />
 									</Badge>
 								) : null }
-								{ session.unread && ! isCurrentChat ? (
-									<NotificationDot position="end" label={ __( 'Unread' ) } />
-								) : null }
 							</SidebarMenuButton>
-							{ needsInput ? null : (
-								<SidebarMenuActions showOnHover={ ! active || nested } data-reorder-exclude>
-									<IconButton
-										variant="muted-ghost"
-										size="compact"
-										icon={ actions.archiveBlocked ? null : <ArchiveIcon /> }
-										label={ actions.archiveBlocked ? __( 'Working…' ) : __( 'Archive chat' ) }
-										loading={ actions.archiveBlocked }
-										onClick={ () => void actions.archive() }
-									/>
+							{ needsInput || isPreview ? null : (
+								<SidebarMenuActions
+									className={ styles.chatActions }
+									showOnHover={ ! actions.archiveBlocked && ! active }
+									data-reorder-exclude
+								>
+									{ ! actions.archiveBlocked && (
+										<SidebarIconButton
+											icon={ <ArchiveIcon /> }
+											label={ __( 'Archive chat' ) }
+											onClick={ actions.archive }
+										/>
+									) }
 									<Menu.Root modal={ false }>
 										<Menu.Trigger
 											render={
-												<IconButton
-													variant="muted-ghost"
-													size="compact"
-													icon={ <EllipsisVerticalIcon /> }
+												<SidebarIconButton
+													icon={
+														actions.archiveBlocked ? (
+															<Spinner aria-hidden="true" />
+														) : (
+															<EllipsisVerticalIcon />
+														)
+													}
 													label={ __( 'More chat actions' ) }
 													aria-describedby={ titleId }
 												/>

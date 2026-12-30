@@ -1,6 +1,9 @@
-import { defineTool, REMOTE_READ } from './define-tool';
-import { textResult } from './utils';
-import type { StudioAgentHost } from '@studio/agent/node/host';
+import { __ } from '@wordpress/i18n';
+import { Type } from 'typebox';
+import { defineTool, REMOTE_READ } from '@studio/agent/core/tools/define-tool';
+import { dataResult } from '@studio/agent/core/tools/utils';
+import type { StudioAgentHost } from '@studio/agent/core/host';
+import { ToolError } from '@studio/agent/core/tools/tool-error';
 
 // The WordPress.com sites the stored login can reach. A failure here leaves the
 // local listing intact.
@@ -29,15 +32,42 @@ export const listSitesTool = defineTool(
 				host.sites.list(),
 				listWpcomSites( host ),
 			] );
-			return textResult( JSON.stringify( { local, wordpressCom } ) );
+			return dataResult( { local, wordpressCom } );
 		} catch ( error ) {
-			throw new Error(
-				`Failed to list sites: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Failed to list sites: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},
 	{
 		promptSnippet: 'List local and WordPress.com sites with their status',
+		title: () => __( 'List sites' ),
+		outputSchema: Type.Object( {
+			local: Type.Array(
+				Type.Object( {
+					id: Type.String(),
+					name: Type.String(),
+					path: Type.String(),
+					url: Type.String(),
+					port: Type.Number(),
+					phpVersion: Type.String(),
+					running: Type.Boolean(),
+					customDomain: Type.Optional( Type.String() ),
+					adminUsername: Type.Optional( Type.String() ),
+					emailPath: Type.Optional( Type.String() ),
+				} )
+			),
+			wordpressCom: Type.Object( {
+				signedIn: Type.Boolean(),
+				sites: Type.Array( Type.Object( {} ), {
+					description: 'Each site has its WordPress.com site ID as `id`.',
+				} ),
+				error: Type.Optional(
+					Type.String( { description: 'Why the WordPress.com sites could not be read.' } )
+				),
+			} ),
+		} ),
 		annotations: REMOTE_READ,
 	}
 );

@@ -3,15 +3,20 @@ import os, { tmpdir } from 'os';
 import path from 'path';
 import { setGlobalSkillEnabled } from '@studio/common/lib/global-skills';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadSkills } from '@studio/agent/node/skills';
+import { renderSkill } from '@studio/agent/core/tools/skill';
+import { loadSkills } from '@studio/agent/core/skills';
 import { resolveExternalTools } from '@studio/agent/node/tools';
 import { createFakeHost, fakeSite } from './fake-host';
+
+const renderedStart = ( skill: string ) =>
+	JSON.stringify( renderSkill( skill ).slice( 0, 80 ) ).slice( 1, -1 );
 
 describe( 'resolveExternalTools', () => {
 	it( 'leads with studio_instructions and includes present_design_options', () => {
 		const names = resolveExternalTools( createFakeHost() ).map( ( tool ) => tool.name );
 		expect( names[ 0 ] ).toBe( 'studio_instructions' );
 		expect( names ).toContain( 'present_design_options' );
+		expect( names ).not.toContain( 'confirm_action' );
 	} );
 
 	it( 'adds the declared settings of the core blocks a result shows, from the site the call names, once', async () => {
@@ -49,6 +54,20 @@ describe( 'resolveExternalTools', () => {
 		// Once per connection, as once per Studio Code turn.
 		expect( await notes( 'My Site' ) ).toEqual( [] );
 	} );
+} );
+
+it( 'gives the rules and the other skills with the first skill an agent asks for, once', async () => {
+	const tool = resolveExternalTools( createFakeHost() ).find(
+		( candidate ) => candidate.name === 'studio_instructions'
+	)!;
+	const load = async ( skill: string ) =>
+		JSON.stringify( await tool.rawHandler( { skill } as never ) );
+	const first = await load( 'edit-manage-site' );
+	expect( first ).toContain( '- plugin-recommendations: ' );
+	expect( first ).toContain( renderedStart( 'edit-manage-site' ) );
+	const second = await load( 'block-content' );
+	expect( second ).toContain( renderedStart( 'block-content' ) );
+	expect( second ).not.toContain( '- plugin-recommendations: ' );
 } );
 
 describe( "the user's skills over studio_instructions", () => {

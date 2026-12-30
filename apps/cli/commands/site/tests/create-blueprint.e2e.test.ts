@@ -13,8 +13,7 @@
  *
  * Requires the CLI to be built first (`npm run cli:build`); the suite skips
  * itself otherwise. The install cases download from wordpress.org, so they need
- * a network connection. Tagged `e2e` so they run in the slower (release/manual)
- * suite rather than on every PR — run with `npm test -- --tagsFilter='e2e'`.
+ * a network connection. Tagged `e2e`, which the CLI E2E Tests job runs (see docs/testing.md).
  */
 import fs from 'fs';
 import path from 'path';
@@ -85,15 +84,11 @@ async function wpLastLine( env: CliEnv, sitePath: string, ...args: string[] ) {
 describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio site create --blueprint', () => {
 	let env: CliEnv | undefined;
 
-	// Applying a Blueprint boots the isolated daemon even with `--no-start`, so
-	// stop everything before removing the env — `stop --all` also kills the
-	// isolated daemon.
 	afterEach( async () => {
 		if ( ! env ) {
 			return;
 		}
-		await runCli( [ 'site', 'stop', '--all' ], env );
-		cleanupCliEnv( env );
+		await cleanupCliEnv( env );
 		env = undefined;
 	}, 60_000 );
 

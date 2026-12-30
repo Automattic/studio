@@ -74,22 +74,6 @@ export async function fetchStudioAssistantTopUpPricing(
 	}
 }
 
-/**
- * Copy for the purchase dialog. The options and their prices are the store's,
- * so every string here takes them as-is: `display` is never reformatted, and
- * the credit counts are formatted for the reader's locale only.
- */
-export function formatPurchaseCreditsDescription(): string {
-	return __(
-		'Choose a one-time AI credit amount to check out securely on WordPress.com. AI credits do not expire.'
-	);
-}
-
-/**
- * Subline on a top-up card: how many credits the amount buys. The price leads
- * the card and comes straight from the store, so this only formats the count
- * for the reader's locale.
- */
 export function formatTopUpOptionCreditsLabel(
 	option: Pick< StudioAssistantTopUpOption, 'credits' >,
 	locale?: string
@@ -98,16 +82,5 @@ export function formatTopUpOptionCreditsLabel(
 		/* translators: %s: number of AI credits (e.g. 100,000). */
 		__( '%s credits' ),
 		new Intl.NumberFormat( locale ).format( option.credits )
-	);
-}
-
-/** Confirm button, naming the price the user is about to be charged. */
-export function formatContinueForPriceLabel(
-	option: Pick< StudioAssistantTopUpOption, 'display' >
-): string {
-	return sprintf(
-		/* translators: %s: price as the store formats it (e.g. US$10, £7.50). */
-		__( 'Continue for %s' ),
-		option.display
 	);
 }

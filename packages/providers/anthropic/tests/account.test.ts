@@ -92,7 +92,7 @@ describe( 'connecting Anthropic', () => {
 		const fetchMock = vi.fn().mockResolvedValue( { ok: false, status: 403 } );
 		vi.stubGlobal( 'fetch', fetchMock );
 		await expect(
-			anthropicAccount.connect( 'setup-token', { token: ' sk-ant-oat01-token ' } )
+			anthropicAccount.connect( 'setup-token', { token: ' sk-ant-oat01-to\r\n  ken \n' } )
 		).resolves.toEqual( { method: 'setup-token', token: 'sk-ant-oat01-token' } );
 		expect( fetchMock ).toHaveBeenCalledWith(
 			expect.any( String ),

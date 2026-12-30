@@ -44,7 +44,8 @@ The harness runs in a headless Linux sandbox, such as a Claude Code cloud sessio
 | `registry.npmjs.org` | the repo's dependencies |
 | `wordpress.org`, `api.wordpress.org`, `downloads.wordpress.org` | WordPress, its translations and plugins (`npm install`) |
 | `appscdn.wordpress.com` | Studio's PHP (`npm install`) |
-| `public-api.wordpress.com` | the Blueprints in Add site, while capturing |
+| `files.phpmyadmin.net` | phpMyAdmin (`npm install`) |
+| `public-api.wordpress.com`, `blueprintlibrary.wordpress.com` | the Blueprints in Add site and their screenshots, while capturing |
 | `github.com`, `raw.githubusercontent.com`, `release-assets.githubusercontent.com` | Electron, WP-CLI, the SQLite files and the agent skills |
 | `cdn.playwright.dev` | Playwright's Chromium |
 
@@ -154,7 +155,7 @@ npx studio-capture capture examples/moire-design-looks.json --look marketing-dar
 
 Each script launches Studio afresh, so its shots stand on their own; its shots run in order, each from where the last one's `after` left the window. A script says how Studio opens:
 
-- `firstRun`: an empty profile, on the Welcome dialog.
+- `firstRun`: an empty profile, on the Welcome dialog. The first-use tour is off, so its tips don't cover the screens.
 - `signedIn`: signed in to WordPress.com (see below). With `previewSites` or `connectedSites`, the scene's made-up preview sites or connected sites.
 - `chats`: conversations from the scene to open on.
 

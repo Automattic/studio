@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { needsSqliteSetup } from 'cli/lib/sqlite-integration';
+import { getSiteRuntimeDirectory } from './site-runtime';
 import { getFullyResolvedTmpDirPath } from './tmp-dir';
 import type { ServerConfig } from 'cli/lib/types/wordpress-server-ipc';
 
-export function isPhpMyAdminSupported( site: { path: string; runtimeBlueprintPath?: string } ) {
-	// Reprint sites wire SQLite through runtime.php instead of the regular drop-in.
-	return Boolean( site.runtimeBlueprintPath ) || needsSqliteSetup( site.path );
+export function isPhpMyAdminSupported( site: { path: string } ) {
+	return needsSqliteSetup( site.path );
 }
 
 function phpStringLiteral( value: string ): string {
@@ -14,13 +14,7 @@ function phpStringLiteral( value: string ): string {
 }
 
 export function getNativePhpMyAdminWpEnvPath( config: Pick< ServerConfig, 'siteId' > ): string {
-	const safeSiteId = config.siteId.replace( /[^a-zA-Z0-9._-]/g, '-' );
-	return path.join(
-		getFullyResolvedTmpDirPath(),
-		'studio-phpmyadmin-wp-env',
-		safeSiteId,
-		'wp-env.php'
-	);
+	return path.join( getSiteRuntimeDirectory( config.siteId ), 'phpmyadmin-wp-env.php' );
 }
 
 export function getPhpMyAdminSessionPath( config: Pick< ServerConfig, 'siteId' > ): string {

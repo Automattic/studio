@@ -17,7 +17,6 @@ type Chromium = Awaited< typeof import('playwright') >[ 'chromium' ];
 type ChromiumLaunchOptions = Parameters< Chromium[ 'launch' ] >[ 0 ];
 type InstallBrowserFn = () => Promise< void >;
 
-const DEFAULT_BROWSER_ARGS = [ '--ignore-certificate-errors' ];
 const BROWSER_LAUNCH_TIMEOUT_MS = 30_000;
 const BROWSER_INSTALL_TIMEOUT_MS = 15 * 60_000;
 
@@ -40,7 +39,6 @@ export function buildChromiumLaunchAttempts(
 ): ChromiumLaunchOptions[] {
 	const executablePath = chromium.executablePath();
 	const base: ChromiumLaunchOptions = {
-		args: DEFAULT_BROWSER_ARGS,
 		...overrides,
 		timeout: BROWSER_LAUNCH_TIMEOUT_MS,
 	};

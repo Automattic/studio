@@ -9,87 +9,78 @@ import {
 } from '@studio/ds';
 import { createRoute, useNavigate, useSearch } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
-import { clsx } from 'clsx';
-import { useEffect, useRef } from 'react';
-import { useTrafficLightSpace } from '@/data/host/use-traffic-light-space';
+import { useContext, useEffect, useRef } from 'react';
 import { useWelcomeOpen } from '@/data/queries/use-onboarding-completed';
-import { useSites } from '@/data/queries/use-sites';
-import { useSidebarCollapsed } from '@/data/use-sidebar-collapsed';
-import { HeaderSidebarToggle } from '@/features/sidebar';
+import { useWorkspaceSiteLists } from '@/data/queries/use-live-sites';
+import { StartPageContext, StartSiteContext } from '@/features/cloud';
+import { StartComposer } from '@/features/chats';
+import { WorkspaceHeader } from '@/features/sidebar';
 import { PreviewParticles, useOpenAddSite } from '@/features/sites';
 import { dashboardLayoutRoute } from '../layout-dashboard';
 import styles from './style.module.css';
-
-// The band above the empty workspace, keeping the sidebar toggle in reach
-// when the sidebar is hidden or opens over the content on a small window.
-function NoSitesHeader() {
-	const sidebarCollapsed = useSidebarCollapsed();
-	const reserveTrafficLightSpace = useTrafficLightSpace().start;
-	return (
-		<header
-			data-sidebar-flyout-header
-			className={ clsx(
-				styles.header,
-				sidebarCollapsed && reserveTrafficLightSpace && styles.headerSidebarCollapsed
-			) }
-		>
-			<HeaderSidebarToggle />
-		</header>
-	);
-}
 
 // The workspace before the first site, or when the sites couldn't load. It
 // offers Add site once, unless the welcome is showing (it opens Add site
 // itself), and leaves for the sites when one appears, such as a site created
 // in a terminal.
-function NoSites() {
+export function NoSites() {
+	const page = useContext( StartPageContext );
 	return (
 		<>
-			<NoSitesHeader />
-			<NoSitesContent />
+			<WorkspaceHeader />
+			{ page ?? <NoSitesContent /> }
 		</>
 	);
 }
 
 function NoSitesContent() {
-	const sites = useSites();
+	const { local: sites, live } = useWorkspaceSiteLists();
 	const navigate = useNavigate();
+	const startSite = useContext( StartSiteContext );
 	const openAddSite = useOpenAddSite();
 	const welcome = useWelcomeOpen();
 	const { addSite, settings } = useSearch( { strict: false } ) as {
 		addSite?: string;
 		settings?: string;
 	};
-	const hasSites = !! sites.data?.length;
-	const empty = sites.isSuccess && ! hasSites;
+	const hasSites = !! ( sites.data?.length || live.data?.length );
+	const empty = sites.isSuccess && ! live.isPending && ! hasSites;
 	const offered = useRef( false );
 	useEffect( () => {
 		if ( welcome ) offered.current = true;
-		if ( empty && welcome === false && ! offered.current ) {
+		if ( ! startSite && empty && welcome === false && ! offered.current ) {
 			offered.current = true;
 			if ( ! addSite && ! settings ) {
 				openAddSite();
 			}
 		}
-	}, [ empty, welcome, addSite, settings, openAddSite ] );
+	}, [ empty, welcome, addSite, settings, openAddSite, startSite ] );
 	useEffect( () => {
 		if ( hasSites && ! addSite ) {
 			void navigate( { to: '/', search: true, replace: true } );
 		}
 	}, [ hasSites, addSite, navigate ] );
-	if ( sites.isError ) {
+	if ( ( sites.isError || ( startSite && live.isError ) ) && ! hasSites ) {
 		return (
 			<Empty>
 				<EmptyHeader>
 					<EmptyDescription>{ __( 'Try loading your sites again.' ) }</EmptyDescription>
 				</EmptyHeader>
 				<EmptyContent>
-					<Button loading={ sites.isFetching } onClick={ () => sites.refetch() }>
+					<Button
+						loading={ sites.isFetching }
+						onClick={ () =>
+							live.isError && startSite ? window.location.reload() : sites.refetch()
+						}
+					>
 						{ __( 'Try again' ) }
 					</Button>
 				</EmptyContent>
 			</Empty>
 		);
+	}
+	if ( startSite ) {
+		return empty ? <StartComposer onSend={ startSite } /> : null;
 	}
 	return (
 		<Empty className={ styles.workspace }>

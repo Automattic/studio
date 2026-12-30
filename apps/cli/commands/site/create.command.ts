@@ -146,7 +146,9 @@ export const builder = ( yargs: StudioArgv ) => {
 		} )
 		.option( 'skip-browser', {
 			type: 'boolean',
-			describe: __( 'Skip opening the site in browser after starting' ),
+			describe: __(
+				'Skip opening the site in the browser after starting (implied without an interactive terminal, with STUDIO_SKIP_BROWSER=1/true, or when CI is set)'
+			),
 			default: false,
 		} )
 		.option( 'skip-log-details', {

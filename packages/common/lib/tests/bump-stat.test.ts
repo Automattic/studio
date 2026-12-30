@@ -1,3 +1,4 @@
+import { Console } from 'node:console';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { __bumpStat } from '../bump-stat';
 
@@ -17,6 +18,7 @@ describe( '__bumpStat', () => {
 	} );
 
 	afterEach( () => {
+		vi.restoreAllMocks();
 		vi.unstubAllGlobals();
 		process.env = { ...originalEnv };
 	} );
@@ -29,6 +31,21 @@ describe( '__bumpStat', () => {
 				method: 'POST',
 				signal: expect.any( AbortSignal ),
 			} )
+		);
+	} );
+
+	it( 'keeps stdout clean when CI skips a stat bump', () => {
+		process.env.CI = 'true';
+		// Vitest intercepts the global console, so use one connected to the actual streams.
+		vi.stubGlobal( 'console', new Console( process.stdout, process.stderr ) );
+		const stdout = vi.spyOn( process.stdout, 'write' ).mockReturnValue( true );
+		const stderr = vi.spyOn( process.stderr, 'write' ).mockReturnValue( true );
+
+		__bumpStat( 'studio-cli', 'mac-arm64' );
+
+		expect( stdout ).not.toHaveBeenCalled();
+		expect( stderr.mock.calls[ 0 ]?.[ 0 ] ).toBe(
+			'Would have bumped stat: studio-cli=mac-arm64\n'
 		);
 	} );
 

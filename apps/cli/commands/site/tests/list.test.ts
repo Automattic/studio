@@ -1,5 +1,5 @@
 import { readConfig } from '@studio/common/lib/config/store';
-import { getSiteEmailDirectory } from '@studio/common/sites/site-email';
+import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { vi } from 'vitest';
 import { connectToDaemon, disconnectFromDaemon, listProcesses } from 'cli/lib/daemon-client';
 import { SITE_LIST_PUBLIC_FIELDS } from 'cli/lib/site-public-fields';

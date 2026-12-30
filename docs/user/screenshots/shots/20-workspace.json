@@ -9,13 +9,8 @@
 			"name": "main-window-signed-out",
 			"description": "Main window, signed out: sidebar, Studio Code chat, and the site preview",
 			"meta": {
-				"pages": [
-					"index.md",
-					"studio-code/index.md"
-				],
-				"replaces": [
-					"2024/04/main-window-signed-out.png"
-				]
+				"pages": [ "index.md", "studio-code/index.md" ],
+				"replaces": [ "2024/04/main-window-signed-out.png" ]
 			},
 			"steps": [
 				{
@@ -62,9 +57,7 @@
 			"name": "command-palette",
 			"description": "Command palette (⌘K)",
 			"meta": {
-				"pages": [
-					"index.md"
-				]
+				"pages": [ "index.md" ]
 			},
 			"steps": [
 				{
@@ -100,14 +93,8 @@
 			"name": "preview-destinations",
 			"description": "Site preview → New tab: Browser, Admin, Design System, Database and Email log",
 			"meta": {
-				"pages": [
-					"sites.md",
-					"debugging/index.md",
-					"frequently-asked-questions.md"
-				],
-				"replaces": [
-					"2026/04/preview-destinations.png"
-				]
+				"pages": [ "sites.md", "debugging/index.md", "frequently-asked-questions.md" ],
+				"replaces": [ "2026/04/preview-destinations.png" ]
 			},
 			"steps": [
 				{
@@ -166,9 +153,7 @@
 			"name": "design-system",
 			"description": "Site preview → Design System: the demo site’s DESIGN.md as colors, type, components and guidelines",
 			"meta": {
-				"pages": [
-					"studio-code/index.md"
-				]
+				"pages": [ "studio-code/index.md" ]
 			},
 			"steps": [
 				{
@@ -228,9 +213,7 @@
 			"name": "responsive-mode-presets",
 			"description": "Device toolbar: the device menu open, with Responsive and the device sizes",
 			"meta": {
-				"pages": [
-					"sites.md"
-				]
+				"pages": [ "sites.md" ]
 			},
 			"steps": [
 				{
@@ -306,9 +289,7 @@
 			"name": "responsive-mode",
 			"description": "The device toolbar at a phone size (iPhone 17), above the preview",
 			"meta": {
-				"pages": [
-					"sites.md"
-				]
+				"pages": [ "sites.md" ]
 			},
 			"steps": [
 				{
@@ -352,20 +333,19 @@
 		},
 		{
 			"name": "site-status-button",
-			"description": "Sidebar site row with its Stop button and tooltip",
+			"description": "Site header with Publish and the Stop site button and tooltip",
 			"meta": {
-				"pages": [
-					"sites.md"
-				],
-				"replaces": [
-					"2025/01/site-status-tooltip.png"
-				]
+				"pages": [ "sites.md" ],
+				"replaces": [ "2025/01/site-status-tooltip.png" ]
 			},
 			"steps": [
 				{
 					"hover": {
+						"within": {
+							"css": "[data-site-header-actions]"
+						},
 						"role": "button",
-						"name": "Stop {{site.name}}",
+						"name": "Stop site",
 						"exact": true,
 						"first": true
 					}
@@ -377,25 +357,28 @@
 			"capture": {
 				"keepMouse": true,
 				"target": {
+					"within": {
+						"css": "[data-site-header-actions]"
+					},
 					"role": "button",
-					"name": "Stop {{site.name}}",
+					"name": "Stop site",
 					"exact": true,
 					"first": true
 				},
-				"pad": [
-					360,
-					56
-				]
+				"pad": [ 280, 56 ]
 			},
 			"annotate": [
 				{
 					"arrow": {
+						"within": {
+							"css": "[data-site-header-actions]"
+						},
 						"role": "button",
-						"name": "Stop {{site.name}}",
+						"name": "Stop site",
 						"exact": true,
 						"first": true
 					},
-					"from": "bottom-right"
+					"from": "bottom-left"
 				}
 			]
 		},
@@ -403,18 +386,17 @@
 			"name": "site-stopped",
 			"description": "A stopped site: Start button in the sidebar and the saved preview image",
 			"meta": {
-				"pages": [
-					"sites.md"
-				],
-				"replaces": [
-					"2025/01/site-stopped.png"
-				]
+				"pages": [ "sites.md" ],
+				"replaces": [ "2025/01/site-stopped.png" ]
 			},
 			"steps": [
 				{
 					"click": {
+						"within": {
+							"css": "[data-site-header-actions]"
+						},
 						"role": "button",
-						"name": "Stop {{site.name}}",
+						"name": "Stop site",
 						"exact": true,
 						"first": true
 					}

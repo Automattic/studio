@@ -5,12 +5,26 @@ import path from 'node:path';
 
 const studioRoot = path.resolve( import.meta.dirname, '..' );
 
-export function buildSpotlightNative( arch: string, outputPath: string ) {
+function buildNativeBridge( {
+	name,
+	source,
+	moduleName,
+	frameworks,
+	arch,
+	outputPath,
+}: {
+	name: string;
+	source: string;
+	moduleName: string;
+	frameworks: string[];
+	arch: string;
+	outputPath: string;
+} ) {
 	if ( process.platform !== 'darwin' ) {
-		throw new Error( 'Building the Spotlight bridge requires macOS and Xcode Command Line Tools.' );
+		throw new Error( `Building the ${ name } bridge requires macOS and Xcode Command Line Tools.` );
 	}
 	if ( arch !== 'arm64' && arch !== 'x64' ) {
-		throw new Error( `Unsupported Spotlight bridge architecture: ${ arch }` );
+		throw new Error( `Unsupported ${ name } bridge architecture: ${ arch }` );
 	}
 	const require = createRequire( import.meta.url );
 	const { include_dir: headers } = require( 'node-api-headers' ) as { include_dir: string };
@@ -29,17 +43,36 @@ export function buildSpotlightNative( arch: string, outputPath: string ) {
 			arch === 'x64' ? 'x86_64' : arch,
 			'-mmacosx-version-min=12.0',
 			'-DNAPI_VERSION=8',
-			'-DNODE_GYP_MODULE_NAME=studio_spotlight',
+			`-DNODE_GYP_MODULE_NAME=${ moduleName }`,
 			'-I',
 			headers,
-			'-framework',
-			'Foundation',
-			'-framework',
-			'CoreSpotlight',
-			path.join( studioRoot, 'native/spotlight.mm' ),
+			...frameworks.flatMap( ( framework ) => [ '-framework', framework ] ),
+			path.join( studioRoot, 'native', source ),
 			'-o',
 			outputPath,
 		],
 		{ stdio: 'inherit' }
 	);
+}
+
+export function buildSpotlightNative( arch: string, outputPath: string ) {
+	buildNativeBridge( {
+		name: 'Spotlight',
+		source: 'spotlight.mm',
+		moduleName: 'studio_spotlight',
+		frameworks: [ 'Foundation', 'CoreSpotlight' ],
+		arch,
+		outputPath,
+	} );
+}
+
+export function buildNetworkPathNative( arch: string, outputPath: string ) {
+	buildNativeBridge( {
+		name: 'network path',
+		source: 'network-path.mm',
+		moduleName: 'studio_network_path',
+		frameworks: [ 'Foundation', 'Network' ],
+		arch,
+		outputPath,
+	} );
 }

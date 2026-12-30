@@ -92,7 +92,7 @@ export function useFrontendAdminBar( {
 				else currentPreview.onReload();
 			}
 		},
-		onError: () => toast.error( __( 'Could not update the admin bar setting. Please try again.' ) ),
+		onError: () => toast.error( __( 'Couldn’t save your settings' ) ),
 	} );
 
 	const disabled = ! active || ! available || visible === null || save.isPending || ! preferences;

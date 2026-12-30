@@ -12,11 +12,42 @@ import type { SshSite } from './ssh/descriptor';
 import type { WpcomConfig } from './wpcom/config';
 import type { PullSyncOptions, PushSyncOptions, SyncSite } from './wpcom/sites/site';
 import type { XaiConfig } from './xai/config';
-import type { Api, Model } from '@earendil-works/pi-ai';
+import type {
+	Api,
+	AssistantMessageEventStream,
+	Model,
+	SimpleStreamOptions,
+	TranscriptContext,
+} from '@earendil-works/pi-ai';
 import type { ComponentType, ReactNode } from 'react';
 import type { z } from 'zod';
 
 // What Studio stores for each provider.
+// The app the user writes from, as an agent names it: `label` is shown, such as "WordPress Studio".
+export interface AgentClient {
+	name: string;
+	label: string;
+}
+
+// A person or one of the site's agents, as Agents API names who a message mentions.
+export interface Mention {
+	type: 'user' | 'agent';
+	id: string;
+}
+
+export interface SiteAgentOptions {
+	agentId: string;
+	sessionId: string;
+	model?: string;
+	client?: AgentClient;
+	// Who the message mentions.
+	mentions?: Mention[];
+	files?: SiteConversationFile[];
+	answer?: SiteQuestionAnswer;
+	// What others said in the chat since the agent's last reply, which its site doesn't have.
+	missed?: string;
+}
+
 export interface ProviderConfigs {
 	wpcom: WpcomConfig;
 	anthropic: AnthropicConfig;
@@ -81,7 +112,7 @@ export type ConnectMethod = {
 	// What to do before connecting, in Markdown.
 	instructions?: () => string;
 	// Only a process on the user's computer can run it, such as the Desktop app, `studio ui`'s
-	// server or the CLI: Studio running elsewhere (Studio Cloud) can't reach what it checks.
+	// server or the CLI: a Studio running elsewhere can't reach what it checks.
 	hostOnly?: boolean;
 } & (
 	| // A form rendered from `input`.
@@ -91,7 +122,7 @@ export type ConnectMethod = {
 	| { kind: 'redirect' }
 	// Signing in on the provider's site, which redirects back to an address on
 	// this computer where Studio listens.
-	| { kind: 'loopback' }
+	| { kind: 'loopback'; callbackPath?: string }
 	// Approving a code on the provider's site while Studio waits.
 	| { kind: 'device' }
 );
@@ -130,12 +161,13 @@ export interface SelectRowProps {
 export interface SiteRowsProps< Site extends RemoteSite = RemoteSite > {
 	site: Site;
 	disabled: boolean;
+	run( action: string, input?: Record< string, string > ): Promise< unknown >;
 	openUrl( url: string ): void;
 	// The panel's own row, so a provider's rows look like the rest.
 	Row: ComponentType< SiteRowProps >;
 }
 
-export interface SiteRowProps {
+interface SiteRowProps {
 	icon: ReactNode;
 	label: string;
 	trailing?: ReactNode;
@@ -145,6 +177,8 @@ export interface SiteRowProps {
 
 // What Studio gives a provider's own connect form.
 export interface ConnectFormProps {
+	findOnly?: boolean;
+	initialValues?: Record< string, string >;
 	disabled: boolean;
 	// Studio is reaching the site the form described.
 	pending: boolean;
@@ -153,6 +187,8 @@ export interface ConnectFormProps {
 	onSubmit( input: Record< string, string > ): void;
 	// Runs one of the services' actions on the computer.
 	run( action: string, input?: Record< string, string > ): Promise< unknown >;
+	// What the site is for, in place of the form's own description.
+	description?: string;
 }
 
 // What surfaces show of a connected account; never the credential itself.
@@ -208,11 +244,30 @@ export interface ConnectContext {
 	remembered?: Record< string, string >;
 }
 
+export type SiteActivationStep = 'eligibility' | 'initiate' | 'status';
+
+export type SiteActivationResult =
+	| {
+			step: 'eligibility';
+			eligible: boolean;
+			errors: string[];
+			warnings: {
+				name?: string;
+				description: string;
+				addressChange?: { from: string; to: string };
+			}[];
+	  }
+	| { step: 'initiate' }
+	| {
+			step: 'status';
+			// `none` when the site has never started a transfer.
+			status: 'none' | 'pending' | 'completed' | 'failed';
+			startedAt?: string;
+	  };
+
 export interface SiteLink {
 	title: string;
 	url: string;
-	// An SVG document drawn in `currentColor`; without it, an external-link icon.
-	icon?: string;
 }
 
 // How Studio presents a provider's remote sites, so the publish panel names no provider.
@@ -256,16 +311,34 @@ export interface ProviderSitesInfo< Site extends RemoteSite = RemoteSite > {
 	};
 	// Why the site can't be published to or pulled from now, or null.
 	issue?( site: Site, direction: 'push' | 'pull' ): string | null;
+	// Where the user can resolve a site issue on the provider.
+	issueAction?( site: Site ): SiteLink | undefined;
+	// Whether the site offers in-app hosting activation, when it is ready to use, and whether it
+	// may be finishing a recent activation.
+	activation?: {
+		available( site: Site ): boolean;
+		ready( site: Site ): boolean;
+		settling( site: Site ): boolean;
+	};
 	// Something to know before pushing the local site, which doesn't block it.
 	pushWarning?( site: Site, local: { multisite?: boolean } ): string | null;
 	// Whether the site keeps backups a selective pull can browse.
 	hasBackups?( site: Site ): boolean;
 	// Fills stored connections in from the account's current sites.
 	withDetails?< Connection extends Site >( connections: Connection[], sites: Site[] ): Connection[];
+	// Whether the agent works on the account's site directly, which live mode lists. Without it,
+	// live mode leaves the provider out.
+	live?( site: Site ): boolean;
+	// Whether the account can chat with the site's own agents but not change the site, so Studio's
+	// agent can't work there.
+	agentsOnly?( site: Site ): boolean;
+	// What the user does on the provider before the agent can work on one of the sites `live` lists,
+	// which its chats show in place of sending.
+	liveIssue?( site: Site ): { message: string; link: SiteLink } | undefined;
 }
 
 // How a provider's account connects, and what surfaces show of it.
-export interface ProviderAccount< Config > {
+interface ProviderAccount< Config > {
 	// What Studio stores.
 	configSchema: z.ZodType< Config >;
 	// The first is the default.
@@ -300,6 +373,8 @@ export interface Provider< Config = unknown, Site extends RemoteSite = RemoteSit
 		defaultModel: AiModelId;
 		// The default when the account has paid AI credits left.
 		paidDefaultModel?: AiModelId;
+		// The model that designs a site, whatever model the chat is on; the chat's without one.
+		designModel?: AiModelId;
 		// Whether the account generates images; without it, the provider doesn't.
 		generatesImages?( config: Config ): boolean;
 		// The provider runs more models than it lists: the account's owner picks which to offer
@@ -314,6 +389,13 @@ export interface Provider< Config = unknown, Site extends RemoteSite = RemoteSit
 	account?: ProviderAccount< Config >;
 }
 
+// A turn failed because the provider no longer accepts the account's key or sign-in; the message
+// is for the user.
+export interface RefusedCredentials {
+	message: string;
+	refusedBy: ProviderId;
+}
+
 // Everything the runtime needs to register one model with pi.
 export interface AiConnection {
 	piProvider: string;
@@ -322,17 +404,35 @@ export interface AiConnection {
 	model: Model< Api >;
 	// The upstream alias sent on the wire when it differs from the model id.
 	requestModelId?: string;
-	// Replaces a stream error's message; `undefined` keeps it.
-	rewriteError?: ( message: string ) => string | undefined;
+	// Replaces a stream error's message; `undefined` keeps it. `RefusedCredentials` also has the
+	// chat offer to connect the provider again.
+	rewriteError?: ( message: string ) => string | RefusedCredentials | undefined;
 	// `model.contextWindow` is exactly the context the server runs the model with: the runtime
 	// compacts to fit it and never sends a request it can't hold, and a turn that still can't fit
 	// ends with `overflowMessage`.
 	exactContextWindow?: { overflowMessage: string };
+	// Runs the turn itself in place of pi's stream for `model.api`: a connection to an agent, which
+	// keeps its own tools, memory and conversation, rather than to a model.
+	stream?: (
+		model: Model< Api >,
+		context: TranscriptContext,
+		options?: SimpleStreamOptions
+	) => AssistantMessageEventStream;
+}
+
+// A picture an image request paints from.
+export interface ImageReference {
+	bytes: Uint8Array;
+	mediaType: string;
 }
 
 export interface GenerateImageRequest {
 	prompt: string;
 	aspectRatio?: string;
+	// Pixels, `<width>x<height>`; a provider paints the nearest canvas it renders.
+	size?: string;
+	quality?: 'low' | 'medium' | 'high';
+	references?: ImageReference[];
 }
 
 export interface GenerateImageResult {
@@ -392,6 +492,8 @@ export interface SiteVisibilityDetails {
 	visibility: SiteVisibility | 'unknown';
 	availableValues?: SiteVisibility[];
 	message?: string;
+	// Where to fix what `message` describes, in place of `ProviderSitesInfo.visibility.manage`.
+	link?: SiteLink;
 	url: string;
 	launchStatus?: string;
 }
@@ -402,6 +504,225 @@ export interface RemoteSite {
 	id: string | number;
 	name: string;
 	url: string;
+	// Whether the site can have channels independently of the user's access to a bot.
+	hasChannels?: boolean;
+	// The agents the site runs, which a chat can talk to in place of Studio's
+	// (`SitesServices.agent`).
+	agents?: SiteAgent[];
+}
+
+// An agent a site runs, with its own tools, memory and conversations.
+export interface SiteAgent {
+	id: string;
+	// As the site names it, not translated.
+	name: string;
+	// The agent's avatar as a data: URL, read when the site was connected.
+	icon?: string;
+	// The models the agent offers to run on, when the site lets the user pick one.
+	models?: { id: string; name: string }[];
+	defaultModel?: string;
+}
+
+// A conversation a site's agent keeps on the site. The id is also the id of the Studio chat it
+// belongs to, if it started in one.
+export interface SiteConversationSummary {
+	id: string;
+	title?: string;
+	// When its latest message was written.
+	updatedAt?: string;
+	channelId?: string;
+	// The person's own membership, when they can leave. Older sites don't say.
+	access?: { viewer?: string };
+	finishedReply?: {
+		messageId: string;
+		createdAt: string;
+		preview: string;
+		author?: string;
+		agentId?: string;
+	};
+}
+
+export type SiteChannelBotReplies = 'per-message' | 'none' | 'existing-only';
+
+export interface SiteChannelSettings {
+	name: string;
+	visibility: 'members' | 'site';
+	botReplies: SiteChannelBotReplies | null;
+	siteUrl?: string | null;
+}
+
+export interface SiteChannelAccess {
+	canUpdate: boolean;
+	canDelete: boolean;
+	// The person's own membership, when they can leave.
+	viewer?: string;
+}
+
+export interface SiteChannel {
+	id: string;
+	name: string;
+	visibility?: SiteChannelSettings[ 'visibility' ];
+	botReplies?: SiteChannelSettings[ 'botReplies' ];
+	effectiveBotReplies?: SiteChannelBotReplies | null;
+	siteUrl?: SiteChannelSettings[ 'siteUrl' ];
+	parentId?: string | null;
+	// Between two members, which can't change.
+	direct?: boolean;
+	// What the person may do with it. Older sites don't say.
+	access?: SiteChannelAccess;
+	mainConversationId: string | null;
+	mainActivityAt?: string | null;
+	threads: SiteThreadSummary[];
+}
+
+export interface SiteChannels {
+	channels: SiteChannel[];
+	addedThreads: SiteConversationSummary[];
+}
+
+export interface SiteThreadSummary extends SiteConversationSummary {
+	messageCount?: number;
+	originMessageId?: string;
+	lastMessage?: {
+		role: 'user' | 'assistant';
+		author?: string;
+		authorId?: string;
+		agent?: string;
+		preview: string;
+		createdAt?: string;
+	} | null;
+	participants?: { type: 'person' | 'bot'; id: string; name?: string }[];
+}
+
+export interface SiteChannelThread extends SiteThreadSummary {
+	joined: boolean;
+}
+
+export interface SiteChannelThreadsPage {
+	threads: SiteChannelThread[];
+	nextOffset: number | null;
+}
+
+export interface SiteMention {
+	conversationId: string;
+	conversationTitle: string;
+	channel: { id: string; name: string } | null;
+	messageId: string;
+	author: { id?: string; displayName?: string; isBot?: boolean; agentSlug?: string };
+	preview: string;
+	createdAt: string;
+}
+
+export type SiteChannelAction =
+	| 'listMentions'
+	| 'listChannels'
+	| 'openChannel'
+	| 'createChannel'
+	| 'updateChannel'
+	| 'deleteChannel'
+	| 'newChannelThread'
+	| 'startChannelThread'
+	| 'postChannelMessage'
+	| 'readChannelConversation'
+	| 'listChannelThreads'
+	| 'setThreadJoined';
+
+export interface SiteConversation {
+	id: string;
+	title?: string;
+	updatedAt?: string;
+	channelId?: string;
+	isMain?: boolean;
+	// Older sites omit the reader's identity; null means there is no identified reader.
+	viewer?: string | null;
+	// The ids of the agents working on an answer now, and of those whose turn comes after.
+	// Older sites omit both.
+	activeAgents?: string[];
+	nextAgents?: string[];
+	// How many messages came before these, when the site has more.
+	earlier?: number;
+	origin?: {
+		conversationId: string;
+		message: SiteTranscriptMessage;
+		replyCount: number;
+	};
+	messages: SiteTranscriptMessage[];
+}
+
+export interface SiteConversationFile {
+	url: string;
+	filename: string;
+	mediaType: string;
+}
+
+interface SiteQuestion {
+	text: string;
+	choices: { label: string; description?: string }[];
+	multiple: boolean;
+	allow_text: boolean;
+	max_files: number;
+	state: 'open' | 'answered' | 'cancelled';
+	taskId?: string;
+}
+
+export interface SiteQuestionAnswer {
+	messageId: string;
+	taskId?: string;
+}
+
+interface SiteTranscriptMessage {
+	id: string;
+	role: 'user' | 'assistant';
+	text: string;
+	files?: SiteConversationFile[];
+	// The name and WordPress user ID of the person who wrote it.
+	author?: string;
+	authorId?: string;
+	// The id of the agent that wrote it.
+	agent?: string;
+	// The turn a bot wrote it in.
+	runId?: string;
+	// The conversation and turn a bot was in when it sent this one. Only for people who can read that one.
+	sentFrom?: { conversationId: string; runId?: string };
+	// What bots sent to other conversations from here, in the turn that wrote this message, or after it
+	// by a turn that hasn't answered. Only for people who can read the other conversation.
+	sentTo?: {
+		id: string;
+		conversationId: string;
+		messageId: string;
+		runId: string;
+		agent: string;
+	}[];
+	thread?: SiteThreadSummary & { messageCount: number };
+	question?: SiteQuestion;
+	answerTo?: string;
+}
+
+export interface SiteConversationMessage {
+	text: string;
+	mentions: Mention[];
+	files?: SiteConversationFile[];
+	answer?: SiteQuestionAnswer;
+}
+
+// A bot on its way to a live site.
+export interface MovingBot {
+	id: string;
+	// Whether an earlier move that was interrupted may have put it on the site already.
+	arriving: boolean;
+	setArriving( arriving: boolean ): Promise< void >;
+	// Everything it is and knows by now, as Data Machine exports it. It keeps learning until it's moved.
+	// Its automations are in the bundle, paused, and the lists have the chats they write in here: of
+	// those to turn on there, and of those to leave paused.
+	export(): Promise< {
+		bundle: { files?: Record< string, string > } & Record< string, unknown >;
+		running: string[];
+		paused: string[];
+	} >;
+	// Pauses its automations here, before any runs on the site. Fails when they changed since the export.
+	holdAutomations(): Promise< void >;
+	// Turns those on again, once none of them can run on the site.
+	releaseAutomations(): Promise< void >;
 }
 
 // A temporary site a provider built from a local site.
@@ -428,12 +749,163 @@ export interface PreviewOptions {
 	liveSiteId?: RemoteSite[ 'id' ];
 }
 
+// How a site gets a domain: registering it, moving it from another registrar, or pointing it at
+// the site while it stays with its registrar.
+export type DomainKind = 'register' | 'transfer' | 'connect';
+
+export interface DomainAvailability {
+	domain: string;
+	// Empty when the domain can't be had, with `reason` saying why.
+	kinds: DomainKind[];
+	// The first year's, of the first kind, such as "€13". It can be on sale, below `renewalPrice`.
+	price?: string;
+	renewalPrice?: string;
+	// The site's plan pays for the first year of a registration.
+	free?: boolean;
+	// The provider's code for why the domain can't be had, such as `blacklisted_domain`.
+	reason?: string;
+}
+
+export interface SiteDomain {
+	domain: string;
+	// The site it belongs to, for the account's list.
+	site?: { id: RemoteSite[ 'id' ]; url: string };
+	// `address` is the free address the provider gives every site.
+	kind: 'registration' | 'connection' | 'transfer' | 'address';
+	primary?: boolean;
+	// ISO 8601.
+	expires?: string;
+	autoRenew?: boolean;
+	// Whether its DNS sends visitors to the site.
+	pointsToSite?: boolean;
+	ssl?: string;
+	status?: string;
+}
+
+export interface DnsRecord {
+	type: string;
+	// `@` for the domain itself, otherwise relative to it, such as `www`.
+	name: string;
+	value?: string;
+	ttl?: number;
+	// MX priority.
+	priority?: number;
+	// Set by the provider for its own sites to work. It can be removed, not edited.
+	managed: boolean;
+}
+
+// Records to add, and ones to remove: all of a type and name when it has no value.
+export interface DnsChanges {
+	add?: ( Omit< DnsRecord, 'managed' | 'value' > & { value: string } )[];
+	remove?: Pick< DnsRecord, 'type' | 'name' | 'value' >[];
+}
+
+// A domain put in the cart, and the checkout that buys it.
+// `source` names the surface that sold the domain and `aiSessionId` the agent session behind it,
+// both recorded on the purchase.
+export interface DomainCartOrder {
+	domain: string;
+	kind: DomainKind;
+	authCode?: string;
+	source?: string;
+	aiSessionId?: string;
+}
+
+export interface DomainOrder {
+	domain: string;
+	kind: DomainKind;
+	// The site it was asked for. One the provider doesn't host gets the domain on its own.
+	site?: DomainSite;
+	onItsOwn: boolean;
+	price?: string;
+	renewalPrice?: string;
+	free?: boolean;
+	checkoutUrl: string;
+}
+
+export interface DomainNameservers {
+	current: string[];
+	// The provider's own, which its DNS records need to take effect.
+	provider: string[];
+	usesProvider: boolean;
+}
+
+// A site domains are bought for. One the provider doesn't host gets its domains on their own,
+// pointed at its host with DNS records or nameservers.
+export interface DomainSite extends RemoteSite {
+	hostedElsewhere: boolean;
+}
+
 // A site to connect: by its id, or by the values of the provider's `sites.connect` form.
 export type ResolveFrom = { id: string } | { input: Record< string, string > };
+
+// A search of a live site's files, as the agent's Grep asks for it.
+interface LiveSiteGrep {
+	pattern: string;
+	// The file or folder to search, the site's folder when absent.
+	path?: string;
+	// Only files whose name matches, such as `*.php`.
+	glob?: string;
+	ignoreCase?: boolean;
+	// The pattern is plain text, not a regular expression.
+	literal?: boolean;
+	// Lines shown around each match.
+	context?: number;
+	limit: number;
+}
+
+// The files of a live site, as the agent's file tools reach them. Paths are absolute, on the server.
+export interface LiveSiteFiles {
+	// Throws when the file isn't there, with the code `ENOENT`, or can't be read, or with `write`,
+	// changed.
+	read( file: string, write?: boolean ): Promise< Uint8Array >;
+	// Makes the file's folder when it's missing.
+	write( file: string, content: string | Uint8Array ): Promise< void >;
+	remove( file: string ): Promise< void >;
+	mkdir( folder: string ): Promise< void >;
+	// Undefined when nothing is there.
+	type( file: string ): Promise< 'file' | 'directory' | undefined >;
+	list( folder: string ): Promise< string[] >;
+	glob(
+		pattern: string,
+		folder: string,
+		options: { ignore: string[]; limit: number }
+	): Promise< string[] >;
+	// The matching lines, as `grep -n` prints them, with paths from the site's folder.
+	grep( search: LiveSiteGrep ): Promise< string >;
+}
+
+export interface LiveSiteOpenOptions {
+	// Opening the site signs in to its server, rather than reusing a connection an earlier process
+	// left open.
+	onConnecting?: () => void;
+}
+
+// The agent's way into one of the provider's sites, to change it live: WP-CLI and its files.
+export interface LiveSiteAccess {
+	// The site's folder on the server.
+	path: string;
+	// The site's address.
+	url: string;
+	// A folder for drafts, such as post content to hand WP-CLI, which the site doesn't serve.
+	drafts: string;
+	// With `io.stdout`, the output goes there instead of `stdout`.
+	wpCli(
+		args: string[],
+		io?: { stdin?: ReadableStream< Uint8Array >; stdout?: WritableStream< Uint8Array > }
+	): Promise< { exitCode: number; stdout: string; stderr: string } >;
+	files: LiveSiteFiles;
+	close(): Promise< void >;
+}
 
 // Sends local sites to a provider's sites and brings them back. The provider
 // owns the remote side; Studio builds the content and applies what it pulls.
 export interface SitesServices< Config, Site extends RemoteSite > {
+	activation?(
+		config: Config | undefined,
+		id: Site[ 'id' ],
+		step: SiteActivationStep
+	): Promise< SiteActivationResult >;
 	visibility?: {
 		get( config: Config | undefined, id: Site[ 'id' ] ): Promise< SiteVisibilityDetails >;
 		set(
@@ -442,6 +914,42 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 			value: SiteVisibility
 		): Promise< SiteVisibilityDetails >;
 	};
+	// A connection to one of the site's agents (`RemoteSite.agents`), which a chat can
+	// talk to in place of Studio's. `sessionId` names the chat, under which the agent keeps the
+	// conversation; `model` is one of the agent's `models`; `client` is the app the user writes from.
+	agent?(
+		config: Config | undefined,
+		id: Site[ 'id' ],
+		options: SiteAgentOptions & { agentId: SiteAgent[ 'id' ] }
+	): AiConnection;
+	// The conversations one of the site's agents keeps on the site, for the user to read.
+	conversations?: {
+		// The agents that can take part, under the ids the conversations use.
+		agents?( config: Config | undefined, id: Site[ 'id' ] ): Promise< SiteAgent[] >;
+		list(
+			config: Config | undefined,
+			id: Site[ 'id' ],
+			agentId: SiteAgent[ 'id' ]
+		): Promise< SiteConversationSummary[] >;
+		get(
+			config: Config | undefined,
+			id: Site[ 'id' ],
+			agentId: SiteAgent[ 'id' ],
+			conversationId: string
+		): Promise< SiteConversation >;
+	};
+	// Adds a bot to the site, where it runs from then on, and resolves once it has said hello there.
+	// `send` puts a message in one of the site's conversations and waits for the replies.
+	addBot?(
+		config: Config | undefined,
+		id: Site[ 'id' ],
+		bot: MovingBot,
+		send: (
+			agentId: SiteAgent[ 'id' ],
+			conversationId: string,
+			message: SiteConversationMessage
+		) => Promise< void >
+	): Promise< void >;
 	// The sites the account can sync with. A deleted site stays in the list
 	// while it is connected (`connectedIds`).
 	list(
@@ -452,11 +960,12 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 	// descriptor's `connect` form, once the provider reached it.
 	resolve?( config: Config | undefined, from: ResolveFrom ): Promise< Site >;
 	// What the provider's connect form (`@studio/providers/ui`) asks of the computer, by name, such
-	// as the hosts of the user's SSH config.
+	// as the hosts of the user's SSH config. An action about a site the user keeps gets that site.
 	action?(
 		config: Config | undefined,
 		name: string,
-		input: Record< string, string >
+		input: Record< string, string >,
+		site?: Site
 	): Promise< unknown >;
 	// A new site to push to, for a provider that can create one.
 	create?( config: Config | undefined, site: NewSite ): Promise< Site >;
@@ -472,7 +981,11 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		// The connected site as Studio stored it; a preview update knows only its id.
 		site: Pick< Site, 'id' | 'name' > & Partial< Site >,
 		content: PushContent,
-		options: PushSyncOptions & { preview?: PreviewOptions },
+		options: PushSyncOptions & {
+			preview?: PreviewOptions;
+			// The stored config, renewed if needed, for a push that outlasts its credential.
+			renewConfig?: () => Promise< Config | undefined >;
+		},
 		onStatus: ( status: PushStatus ) => void,
 		signal?: AbortSignal
 	): Promise< void | { launchError: string } >;
@@ -497,6 +1010,51 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		// Takes the preview down; one already gone counts as deleted.
 		delete( config: Config | undefined, preview: Pick< PreviewSite, 'id' > ): Promise< void >;
 	};
+	// Domains for the provider's sites. Getting one ends at the provider's checkout, which the user
+	// completes in a browser: nothing here pays.
+	domains?: {
+		// The site `--remote-site` names, by its id or address, whether or not it can sync.
+		find( config: Config | undefined, identifier: string ): Promise< DomainSite >;
+		search(
+			config: Config | undefined,
+			query: string,
+			options?: { count?: number; tlds?: string[]; site?: Pick< RemoteSite, 'id' > }
+		): Promise< DomainAvailability[] >;
+		check(
+			config: Config | undefined,
+			domain: string,
+			site?: Pick< RemoteSite, 'id' >
+		): Promise< DomainAvailability >;
+		// The site's domains, or every domain of the account.
+		list( config: Config | undefined, site?: Pick< RemoteSite, 'id' > ): Promise< SiteDomain[] >;
+		dns( config: Config | undefined, domain: string ): Promise< DnsRecord[] >;
+		// Removes the records matching `remove` (all of a type and name when it has no value) and
+		// adds `add`, then returns the domain's records.
+		updateDns(
+			config: Config | undefined,
+			domain: string,
+			changes: DnsChanges
+		): Promise< DnsRecord[] >;
+		nameservers( config: Config | undefined, domain: string ): Promise< DomainNameservers >;
+		setNameservers(
+			config: Config | undefined,
+			domain: string,
+			nameservers: string[]
+		): Promise< void >;
+		setPrimary(
+			config: Config | undefined,
+			site: Pick< RemoteSite, 'id' >,
+			domain: string
+		): Promise< void >;
+		// Puts the domain in the site's cart, next to what is already there, and returns the
+		// checkout that buys it. Without a site, it is bought on its own. A transfer needs the code
+		// the current registrar gives.
+		addToCart(
+			config: Config | undefined,
+			site: Pick< RemoteSite, 'id' | 'url' > | undefined,
+			order: DomainCartOrder
+		): Promise< { checkoutUrl: string } >;
+	};
 	// When the site's content was last edited on the provider, in milliseconds since the epoch.
 	editedAt?( config: Config | undefined, site: Pick< Site, 'id' > ): Promise< number >;
 	// Writes the site to `archive` as a tar of Studio's backup format (`sql/`, `wp-content/`): the
@@ -509,6 +1067,13 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		onProgress: ( percent: number ) => void,
 		signal?: AbortSignal
 	): Promise< void >;
+	// Opens one of the sites `ProviderSitesInfo.live` lists, for the agent to change it there, or
+	// resolves undefined when the agent changes that site another way, such as the provider's API.
+	openLive?(
+		config: Config | undefined,
+		site: Site,
+		options?: LiveSiteOpenOptions
+	): Promise< LiveSiteAccess | undefined >;
 	pull?: {
 		// Backs the site up remotely and resolves with where to download the
 		// archive. `onProgress` gets the backup's percentage.
@@ -581,3 +1146,143 @@ export interface ProviderServices< Config = unknown, Site extends RemoteSite = R
 	sites?: SitesServices< Config, Site >;
 	account?: AccountServices< Config >;
 }
+
+// An invite to a channel on a site and the bots named with it, as the site's Agents API returns it.
+export interface SiteInvite {
+	id: number;
+	channel_id: number;
+	agents: string[];
+	role: string;
+	// The only address that can accept. Empty for a link anyone can use.
+	email: string;
+	expires_gmt: string;
+}
+
+export interface SiteInviteChannel {
+	id: number;
+	name: string;
+}
+
+// In place of agent ids, every agent people can chat with on the site, now or later.
+export const ALL_SITE_AGENTS = '*';
+
+// The channels the user can invite people to, the bots to name, and the invites still open.
+export interface SiteInvites {
+	agents: Pick< SiteAgent, 'id' | 'name' >[];
+	// Whether the user can give access to all bots, including ones added later.
+	canInviteToAll: boolean;
+	channels: SiteInviteChannel[];
+	invites: SiteInvite[];
+}
+
+export interface CreatedSiteInvite {
+	invite: SiteInvite;
+	url: string;
+	email_sent: boolean;
+}
+
+export type SiteInviteAction = 'invites' | 'createChannel' | 'createInvite' | 'cancelInvite';
+
+// Response settings are open-ended: a newer site can send fields or values we don't know yet.
+export type SiteBotPolicy = Record< string, unknown >;
+
+export interface SitePerson {
+	type: 'person';
+	id: string;
+	name: string;
+	avatar?: string;
+}
+
+export type SiteMember = {
+	// False when added right there, true when they come from the channel or are there by default.
+	// Older sites don't say.
+	inherited?: boolean;
+} & (
+	| SitePerson
+	| {
+			type: 'bot';
+			id: string;
+			name: string;
+			avatar?: string;
+			/** Whether the reader can chat with this bot. Older sites omit this. */
+			canChat?: boolean;
+			// What applies in the conversation, and the part of it set there. The rest is inherited.
+			policy: SiteBotPolicy;
+			overrides: SiteBotPolicy;
+	  }
+);
+
+export interface SiteMembers {
+	members: SiteMember[];
+	// Whether the user can add and remove members, and change when the bots answer.
+	canUpdate: boolean;
+}
+
+export interface SiteOrganization {
+	name: string;
+	/** URLs of the other sites in the organization, not including its home. */
+	sites: string[];
+}
+
+export interface SiteBotAccess {
+	people: { id: string; allBots: boolean }[];
+}
+
+export type SiteMemberAction =
+	| 'members'
+	| 'organizationMembers'
+	| 'updateMember'
+	| 'addMember'
+	| 'removeMember'
+	| 'listAgentUsers'
+	| 'grantAgentAccess'
+	| 'revokeAgentAccess';
+
+export interface SiteApprovalChange {
+	// What the text is or where it goes, when it doesn't replace any.
+	label?: string;
+	// Empty when the text is added.
+	before?: string;
+	after: string;
+}
+
+// Something a bot asks to do, waiting for a decision.
+export interface SiteApproval {
+	id: string;
+	summary: string;
+	changes: SiteApprovalChange[];
+	canApprove: boolean;
+	canDecline: boolean;
+}
+
+export type SiteApprovalAction = 'approvals' | 'resolveApproval';
+
+// What a bot does by itself on a site.
+export interface SiteAutomation {
+	id: string;
+	name: string;
+	// What it asks each time, and the step of the automation that holds it.
+	message: string;
+	step: string;
+	// The site's bot it messages and the conversation it answers in. Without them it messages one elsewhere.
+	bot?: string;
+	conversation?: string;
+	// A cron expression on the site's clock, or one of the site's named schedules, such as `daily`.
+	// `webhook` waits for another service, and `manual` for a person.
+	schedule: string;
+	// The web address it reads first.
+	reads?: string;
+	paused: boolean;
+	// Paused because the person it ran as left the site. Whoever resumes it takes their place.
+	ownerLeft?: boolean;
+	// In seconds.
+	next: number | null;
+	last: number | null;
+	running: boolean;
+	// Whether the last run failed.
+	failed: boolean;
+}
+
+export type SiteAutomationAction = 'automations' | 'changeAutomation' | 'editAutomation';
+
+export type SiteBotToolsAction = 'botTools' | 'setBotTools';

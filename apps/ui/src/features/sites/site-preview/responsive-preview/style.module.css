@@ -4,8 +4,8 @@
 	flex-shrink: 0;
 	gap: var( --band-gap );
 	box-sizing: border-box;
-	padding-inline: var( --band-inset );
-	padding-bottom: var( --band-inset );
+	padding: var( --band-inset );
+	padding-inline-start: var( --band-start-inset, var( --band-inset ) );
 	background: var( --chat );
 	color: var( --foreground );
 	overflow-x: var( --preview-toolbar-overflow, auto );
@@ -14,8 +14,9 @@
 .responsiveToolbar {
 	composes: toolbar;
 	display: grid;
-	grid-template-columns: var( --control-size ) minmax( 0, 1fr ) var( --control-size );
-	padding-block: var( --space-control-inset );
+	grid-template-columns: var( --control-size-compact ) minmax( 0, 1fr ) var(
+			--control-size-compact
+		);
 	border-block-start: 1px solid var( --border );
 	overflow: visible;
 }
@@ -28,10 +29,6 @@
 	gap: var( --band-gap );
 	min-width: 0;
 	overflow-x: auto;
-}
-
-.responsiveControls [data-dropdown-indicator] {
-	color: inherit;
 }
 
 .close {
@@ -73,13 +70,12 @@
 .dimensions {
 	display: flex;
 	align-items: center;
-	gap: var( --space-0_5 );
+	gap: var( --band-gap );
 	color: var( --muted-foreground );
 }
 
 .dimension {
-	width: 44px;
-	padding: 0 var( --space-1 );
+	width: auto;
 	font-size: var( --text-xxs );
 	font-weight: var( --font-weight-medium );
 	line-height: var( --text-xxs--line-height );

@@ -1,6 +1,6 @@
 import { createAssistantMessageEventStream } from '@earendil-works/pi-ai';
 import { describe, expect, it } from 'vitest';
-import { withLeakedToolCallMarkupRemoved } from '@studio/agent/node/runtime-guards/leaked-tool-call-markup';
+import { withLeakedToolCallMarkupRemoved } from '@studio/agent/core/runtime-guards/leaked-tool-call-markup';
 import { isEmptyStop } from '@studio/agent/protocol/session-events';
 import type { AssistantMessage } from '@earendil-works/pi-ai';
 

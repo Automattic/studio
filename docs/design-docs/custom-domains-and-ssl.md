@@ -72,6 +72,8 @@ When a site with a custom domain is accessed, the proxy server handles the reque
 
 **Mitigation**: Provide clear error messages when ports are unavailable and document alternative approaches (like stopping other services temporarily).
 
+On Linux, only root and binaries with `CAP_NET_BIND_SERVICE` can listen on ports below 1024. The DEB package grants it to the bundled Node at install, and the standalone CLI asks for elevated permissions to grant it with `setcap` the first time the proxy is refused those ports.
+
 ### Certificate trust requires administrative privileges
 
 **Risk**: Installing the root CA certificate in the system trust store requires administrative privileges and user interaction.

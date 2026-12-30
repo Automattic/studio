@@ -12,7 +12,8 @@
 		"isolatedModules": true,
 		"noEmit": true,
 		"paths": {
-			"@/*": ["./src/*"]
+			"@/*": ["./src/*"],
+			"@studio/agent/*": ["../../packages/agent/*"]
 		}
 	},
 	"include": ["src/**/*"],

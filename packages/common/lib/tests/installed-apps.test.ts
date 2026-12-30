@@ -101,9 +101,13 @@ describe( 'isInstalled', () => {
 			expect( isInstalled( 'vscode' ) ).toBe( false );
 		} );
 
-		it( 'detects PhpStorm installed', () => {
-			mockPaths = [ '/Applications/PhpStorm.app' ];
-			expect( isInstalled( 'phpstorm' ) ).toBe( true );
+		it.each( [
+			[ 'herdr', '/Applications/Herdr.app' ],
+			[ 'rex', '/Applications/Rex.app' ],
+			[ 'rex', '/mock/home/path/Applications/Rex.app' ],
+		] as const )( 'detects %s installed at %s', ( app, appPath ) => {
+			mockPaths = [ appPath ];
+			expect( isInstalled( app ) ).toBe( true );
 		} );
 	} );
 
@@ -196,31 +200,6 @@ describe( 'isInstalled', () => {
 		it( 'returns false when an editor binary is not on $PATH', () => {
 			mockPaths = [];
 			expect( isInstalled( 'zed' ) ).toBe( false );
-		} );
-
-		it( 'detects Warp installed via $PATH ($HOME/.local/bin)', () => {
-			mockPaths = [ '/mock/home/path/.local/bin/warp-terminal' ];
-			expect( isInstalled( 'warp' ) ).toBe( true );
-		} );
-
-		it( 'detects Warp installed via $PATH (/usr/bin)', () => {
-			mockPaths = [ '/usr/bin/warp-terminal' ];
-			expect( isInstalled( 'warp' ) ).toBe( true );
-		} );
-
-		it( 'returns false when Warp is not on $PATH', () => {
-			mockPaths = [];
-			expect( isInstalled( 'warp' ) ).toBe( false );
-		} );
-
-		it( 'detects Ghostty installed via $PATH', () => {
-			mockPaths = [ '/usr/bin/ghostty' ];
-			expect( isInstalled( 'ghostty' ) ).toBe( true );
-		} );
-
-		it( 'returns false when Ghostty is not on $PATH', () => {
-			mockPaths = [];
-			expect( isInstalled( 'ghostty' ) ).toBe( false );
 		} );
 
 		it( 'ignores a same-named directory on $PATH (not a regular file)', () => {

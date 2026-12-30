@@ -2,7 +2,7 @@
 
 A one-value store for handing something to the next route when it can't ride in the URL: a parsed file, a prompt with attachments.
 
-**Belongs here:** `createPendingSlot`, nothing else. **Doesn't:** the slots themselves (`pendingPromptSlot`, `pendingBlueprintSlot`), which live in the feature that reads them.
+**Belongs here:** `createPendingSlot`, nothing else. **Doesn't:** the slots themselves (`pendingComposerDraftSlot`, `pendingBlueprintSlot`), which live in the feature that reads them.
 
 ## API
 

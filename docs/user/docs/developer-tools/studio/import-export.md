@@ -1,8 +1,8 @@
 # Import and export sites
 
-Add a site to WordPress Studio from a backup file, or save a local site as a backup file. You can also update an existing site from a backup.
+Add a site to WordPress Studio from a backup file, a folder of static HTML, or a live website, or save a local site as a backup file. You can also update an existing site from a backup.
 
-To import, choose **Import** in the **Add site** dialog and select the file. To export, choose **Export** from the site menu.
+To import, choose **Import** in the **Add site** dialog and select the file or folder, or enter a website’s URL. To export, choose **Export** from the site menu.
 
 **Applies to:** the WordPress Studio app. The same imports and exports are available in the terminal with [WordPress Studio CLI](https://wordpress.studio/docs/cli/#import-and-export). You don’t need a WordPress.com account to import or export.
 
@@ -16,16 +16,35 @@ If your site is on a paid WordPress.com plan or on [Pressable](https://pressable
 
 1.  <span id="how-to-add-a-new-site-to-wordpress-studio-from-a-backup"></span>Click **Add site** (**+**) next to **Sites** at the top of the sidebar.
 2.  Choose **Import**.
-3.  Click **Choose file** and select your backup file. The **Add site** form opens with your backup under **Start from**.
+3.  Click **Choose file or folder** (**Choose file** in the `studio ui` browser app) and select your backup file. The **Set up your WordPress** form opens with your backup under **Start from**.
 4.  Enter a name for the site.
 5.  Check the **Site folder**. It must be empty.
 6.  Click **Add site**.
 
 The new site starts and appears in the sidebar.
 
-Instead of clicking **Choose file**, you can drag your backup file onto the **Drop your file here** area, or anywhere on the **Add site** dialog.
+Instead of choosing the file, you can drag it onto the **Drop your file or folder here** area (**Drop your file here** in the `studio ui` browser app), or anywhere on the **Add site** dialog.
 
-Some websites that turn a site into a WordPress backup, such as [liberate.sh](https://liberate.sh), offer a link that opens the backup in the desktop app. WordPress Studio downloads the backup and opens the **Add site** form with it under **Start from**. WordPress Studio creates the site only when you click **Add site**.
+If the backup was made with an older version of WordPress, WordPress Studio updates its database at the end of the import, so WP Admin opens on the dashboard instead of a “Database Update Required” screen. The same happens when you update an existing site from a backup or pull a site.
+
+Some websites that turn a site into a WordPress backup, such as [liberate.sh](https://liberate.sh), offer a link that opens the backup in the desktop app. WordPress Studio downloads the backup and opens the **Set up your WordPress** form with it under **Start from**. WordPress Studio creates the site only when you click **Add site**.
+
+## Add a new site from static HTML or a website
+
+<span id="add-a-new-site-from-a-static-site"></span>WordPress Studio can build a WordPress site from static content: a folder of HTML files on your computer, or a live website it captures from its URL.
+
+1.  Click **Add site** (**+**) next to **Sites** at the top of the sidebar.
+2.  Choose **Import**.
+3.  Choose the source:
+    -   **A folder:** in the desktop app, click **Choose file or folder** and select the folder, or drag it onto **Drop your file or folder here**. The folder needs an `.html` or `.htm` file at its top level.
+    -   **A website:** under **Import from a website URL**, enter an address that starts with `http://` or `https://`, and click **Import**.
+4.  On the **Set up your WordPress** form, check the site name, which WordPress Studio suggests from the folder’s name or the website’s address. **Start from** shows **Static site** for a folder, or the URL.
+5.  Check the **Site folder**. It must be empty.
+6.  Click **Add site**.
+
+WordPress Studio shows **Importing static site…** while it works, or **Capturing and importing the website… This can take a few minutes.** for a URL. If the import fails, a **Couldn’t create site** notification gives the reason. WordPress Studio keeps a site whose import had already started, so it can still appear in the sidebar.
+
+A `.zip` file chosen here is treated as a backup. To import a zip archive of static files, use `studio create --from` in the terminal. See [Create a site from existing content](https://wordpress.studio/docs/cli/#create-a-site-from-existing-content).
 
 ## Update an existing site from a backup
 
@@ -35,7 +54,7 @@ Some websites that turn a site into a WordPress backup, such as [liberate.sh](ht
 2.  Press ⌘K (Ctrl+K on Windows and Linux) to open the command palette.
 3.  Search for **Import backup…** and choose it.
 4.  Select your backup file.
-5.  When WordPress Studio asks **Overwrite** followed by the site’s name, click **Import**.
+5.  Confirm the site name. Click **Overwrite** for a full backup, **Import database** for a SQL file, or **Import** for a WordPress XML export.
 
 What happens depends on the file:
 
@@ -44,6 +63,8 @@ What happens depends on the file:
 | `.tar.gz`, `.tar`, `.zip`, `.wpress` | Replaces the site with the backup |
 | `.sql` | Imports the database dump on top of the existing site |
 | `.xml` (WordPress export) | Adds its posts, pages, terms, authors, and media to the existing site |
+
+Before the import changes the site, WordPress Studio saves a **Before import** checkpoint of it, so you can restore the site as it was. See [Checkpoints](https://wordpress.studio/docs/sites/#checkpoints).
 
 ## Export a site
 
@@ -56,6 +77,17 @@ What happens depends on the file:
 5.  Click **Save**.
 
 When the export is finished, WordPress Studio opens the folder that contains the backup file. You can also open the site menu by right-clicking the site in the sidebar.
+
+### Export a site as a Blueprint
+
+A Blueprint export is a `.zip` [Blueprint](https://wordpress.studio/docs/blueprints/) of the whole site. Where a full export restores onto a site, a Blueprint creates one: opening it in WordPress Studio makes a new site that is a copy of the original.
+
+The site menu doesn’t have this export. To make one, do either of these:
+
+- Ask [WordPress Studio Code](https://wordpress.studio/docs/studio-code/) in the site’s chat, for example “Export this site as a Blueprint I can send to a friend.”
+- Run `studio export --mode blueprint` from the site’s directory. See [Import and export](https://wordpress.studio/docs/cli/#import-and-export) in the CLI docs.
+
+A Blueprint export holds everything a full export does: the database, with its users, comments, and settings, and the site’s plugins, themes, and uploads. It’s no safer to share than a backup, because it includes the users’ email addresses, so send it only to people who may see all of that. Whoever opens it logs in with the admin account WordPress Studio gives the new site.
 
 ## Move an export to a hosted WordPress site
 
@@ -123,11 +155,15 @@ Exports from WordPress Studio also have a `meta.json` file, which records the si
 
 ### What do I do when an import fails?
 
-WordPress Studio explains what went wrong and lets you try again. To see more detail, [open the logs](https://wordpress.studio/docs/frequently-asked-questions/#how-can-i-access-wordpress-studio-logs).
+An **Import didn’t complete** notification asks you to check that the backup is complete and in a supported format, then try again. To see more detail, click **Open logs**, or [open the logs](https://wordpress.studio/docs/frequently-asked-questions/#how-can-i-access-wordpress-studio-logs).
 
 ### Why can’t I add the site to this folder?
 
 The **Site folder** for an imported site must be empty. Choose an empty folder, or type a new folder name.
+
+### Why does WordPress Studio say “Choose a folder containing an existing WordPress site or a static HTML site.”?
+
+The folder you chose on **Import** has neither a WordPress installation nor an `.html` or `.htm` file at its top level. Choose the folder that holds the site’s `index.html`, or the root folder of the WordPress site.
 
 ### Why are thumbnails missing after an import?
 

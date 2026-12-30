@@ -46,6 +46,15 @@ describe( 'getListedSessions', () => {
 		const sent = { ...blank, id: 'sent', firstPrompt: 'Hello' };
 		expect( getListedSessions( [ blank, named, sent ] ) ).toEqual( [ sent ] );
 	} );
+
+	it( 'only lists channel threads with Multiplayer mode on', () => {
+		const thread = chat( 'thread', '', '2026-01-06T00:00:00Z', {
+			firstPrompt: 'Hello',
+			channelId: '2',
+		} );
+		expect( getListedSessions( [ thread ], true ) ).toEqual( [ thread ] );
+		expect( getListedSessions( [ thread ], false ) ).toEqual( [] );
+	} );
 } );
 
 describe( 'createSiteRows', () => {
@@ -187,26 +196,6 @@ describe( 'sidebar sorting', () => {
 				( item ) => item.key
 			)
 		).toEqual( pins );
-	} );
-
-	it( 'puts running sites first, retaining their manual positions within each status', () => {
-		const statusRows = createSiteRows(
-			[
-				{ ...site( 'a' ), running: false },
-				{ ...site( 'b' ), running: true },
-				{ ...site( 'c' ), running: false },
-				{ ...site( 'd' ), running: true },
-			],
-			[]
-		);
-		expect(
-			getSidebarCollections( statusRows, [], { ...defaults, siteSort: 'status' } ).siteRows.map(
-				( row ) => row.site.id
-			)
-		).toEqual( [ 'b', 'd', 'a', 'c' ] );
-		expect(
-			getSidebarCollections( statusRows, [], defaults ).siteRows.map( ( row ) => row.site.id )
-		).toEqual( [ 'a', 'b', 'c', 'd' ] );
 	} );
 
 	it( 'can return to newest chats without discarding saved order or changing Recent', () => {

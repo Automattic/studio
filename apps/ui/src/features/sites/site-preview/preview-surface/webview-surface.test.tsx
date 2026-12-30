@@ -45,36 +45,6 @@ it( 'reads actual toolbar visibility after load and ignores an older document re
 	expect( onAdminBarVisibilityChange ).toHaveBeenLastCalledWith( false );
 } );
 
-it( 'follows native theme-color changes and keeps the current color during navigation', async () => {
-	const onThemeColorChange = vi.fn();
-	const view = renderWithProviders(
-		<WebviewSurface
-			url="http://localhost:9010"
-			reloadNonce={ 0 }
-			inspector={ false }
-			onThemeColorChange={ onThemeColorChange }
-		/>
-	);
-	await waitFor( () => expect( view.container.querySelector( 'webview' ) ).not.toBeNull() );
-	const guest = view.container.querySelector( 'webview' )!;
-	const report = ( themeColor: string | null ) =>
-		fireEvent( guest, Object.assign( new Event( 'did-change-theme-color' ), { themeColor } ) );
-	report( '#123456' );
-	expect( onThemeColorChange ).toHaveBeenLastCalledWith( '#123456' );
-	fireEvent(
-		guest,
-		Object.assign( new Event( 'did-start-navigation' ), { isMainFrame: true, isInPlace: false } )
-	);
-	expect( onThemeColorChange ).toHaveBeenCalledTimes( 1 );
-	report( '#abcdef' );
-	expect( onThemeColorChange ).toHaveBeenLastCalledWith( '#abcdef' );
-	report( null );
-	expect( onThemeColorChange ).toHaveBeenLastCalledWith( null );
-	view.unmount();
-	report( '#123456' );
-	expect( onThemeColorChange ).toHaveBeenCalledTimes( 3 );
-} );
-
 it( 'maps scaled guest annotation anchors into host coordinates', async () => {
 	const onInspectorEvent = vi.fn();
 	const view = renderWithProviders(
@@ -99,13 +69,17 @@ it( 'maps scaled guest annotation anchors into host coordinates', async () => {
 			Object.assign( new Event( 'console-message' ), {
 				message:
 					INSPECTOR_BRIDGE_PREFIX +
-					JSON.stringify( { type: 'anchor', id: 'note', anchor: { left: 100, top: 200 } } ),
+					JSON.stringify( {
+						type: 'anchor',
+						id: 'note',
+						anchor: { left: 100, top: 200, origin: { left: 0, top: -40 } },
+					} ),
 			} )
 		);
 	} );
 	expect( onInspectorEvent ).toHaveBeenCalledWith( {
 		type: 'anchor',
 		id: 'note',
-		anchor: { left: 350, top: 200 },
+		anchor: { left: 350, top: 200, origin: { left: 300, top: 80, scaleX: 0.5, scaleY: 0.5 } },
 	} );
 } );

@@ -1,8 +1,10 @@
 import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createAiSession } from '@studio/agent/node/sessions/store';
 import { readAiSessionSummaryFromEntries } from '@studio/agent/node/sessions/summary';
+import { readCachedSessionSummary } from '../summary-cache';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 
 describe( 'readAiSessionSummaryFromEntries', () => {
@@ -47,5 +49,33 @@ describe( 'readAiSessionSummaryFromEntries', () => {
 		] );
 
 		expect( summary?.assistantReplyPreview ).toBe( 'Latest reply with markdown **bold**.' );
+	} );
+
+	it( 'reuses a summary across reads and rebuilds it after edits or an unreadable cache', async () => {
+		rootDirectory = await fs.mkdtemp( path.join( os.tmpdir(), 'studio-session-summary-' ) );
+		const created = await createAiSession( rootDirectory );
+		const cachePath = created.filePath.replace( /\.jsonl$/, '.studio-summary-v1.json' );
+		const updated = { ...created, assistantReplyPreview: 'Updated text' };
+		const readSummary = vi.fn().mockResolvedValueOnce( created ).mockResolvedValue( updated );
+
+		await expect( readCachedSessionSummary( created.filePath, readSummary ) ).resolves.toEqual(
+			created
+		);
+		await expect( readCachedSessionSummary( created.filePath, readSummary ) ).resolves.toEqual(
+			created
+		);
+		expect( readSummary ).toHaveBeenCalledTimes( 1 );
+
+		await fs.appendFile( created.filePath, '\n' );
+		await expect( readCachedSessionSummary( created.filePath, readSummary ) ).resolves.toEqual(
+			updated
+		);
+		expect( readSummary ).toHaveBeenCalledTimes( 2 );
+
+		await fs.writeFile( cachePath, '{incomplete' );
+		await expect( readCachedSessionSummary( created.filePath, readSummary ) ).resolves.toEqual(
+			updated
+		);
+		expect( readSummary ).toHaveBeenCalledTimes( 3 );
 	} );
 } );

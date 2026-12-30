@@ -230,6 +230,7 @@ describe( 'EmailView', () => {
 		const document = frame.contentDocument!;
 		document.body.innerHTML =
 			'<table><tbody><tr><td id="content"><p>Order received</p></td></tr></tbody></table>';
+		fireEvent.load( frame );
 		act( () => setAnnotating( 'site-1', true ) );
 
 		fireEvent.click( document.querySelector( 'p' )! );

@@ -57,8 +57,7 @@ function formatResultsAsMarkdown(
 					emoji = '🟢';
 				}
 			}
-			const sign = diff > 0 ? '+' : '';
-			const diffFormatted = `${ sign }${ format( Math.abs( diff ) ) }`;
+			const diffFormatted = `${ diff > 0 ? '+' : '' }${ format( diff ) }`;
 
 			markdown += `| ${ label } | ${ format( baseValue ) } | ${ format(
 				compareValue
@@ -70,7 +69,7 @@ function formatResultsAsMarkdown(
 
 	markdown += `\n---\n`;
 	markdown += `*Results are median values from multiple test runs.*\n\n`;
-	markdown += `*Legend: 🟢 Improvement (faster) | 🔴 Regression (slower) | ⚪ No change (<50ms diff)*\n`;
+	markdown += `*Legend: 🟢 Improvement (faster) | 🔴 Regression (slower) | ⚪ No change (diff below the metric's threshold)*\n`;
 
 	return markdown;
 }

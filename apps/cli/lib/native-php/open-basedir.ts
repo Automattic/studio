@@ -8,7 +8,7 @@ import path from 'path';
 // Deliberately compares names rather than inode numbers: on Windows, stat's ino is a
 // 64-bit file ID squeezed into a double, and ReFS, network and virtual drives can
 // report zero or truncated IDs, so unrelated directories can compare as equal.
-function canonicalizePath( target: string ): string {
+export function canonicalizePath( target: string ): string {
 	const resolved = path.resolve( target );
 	const missingSegments: string[] = [];
 	let current = resolved;
@@ -45,8 +45,8 @@ export function containsPath( parent: string, child: string ): boolean {
 }
 
 // open_basedir matches by path prefix, so an entry nested inside another grants
-// nothing extra. Dropping the redundant ones keeps the directive short, which
-// matters because it rides on the PHP command line and Windows caps that at 32k.
+// nothing extra. Dropping the redundant ones keeps the directive short, since
+// PHP checks every entry on each file access.
 export function dropCoveredPaths( entries: string[] ): string[] {
 	const candidates = entries
 		.filter( Boolean )

@@ -2,7 +2,8 @@ import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { getSiteEmailDirectory, listSiteEmails, readSiteEmail } from './site-email';
+import { listSiteEmails, readSiteEmail } from './site-email';
+import { getSiteEmailDirectory } from './site-email-path';
 
 // What PHP's `mail()` pipes to sendmail for a plain `wp_mail()`: no Date header.
 const PASSWORD_RESET = [

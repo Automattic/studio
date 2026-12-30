@@ -59,7 +59,7 @@ it( 'handles a stale Spotlight result without opening another site', async () =>
 	const { history } = renderApp( { connector, path: '/sites/one/new' } );
 	await screen.findByRole( 'button', { name: 'First site' } );
 	act( () => connector.emit( 'onOpenSite', { siteId: 'deleted' } ) );
-	await screen.findByText( 'This site is no longer available in WordPress Studio.' );
+	await screen.findByText( 'This site is no longer available in WordPress Studio' );
 	expect( history.location.pathname ).toBe( '/sites/one/new' );
 	expect( connector.startSite ).not.toHaveBeenCalled();
 } );

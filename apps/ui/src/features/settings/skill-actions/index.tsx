@@ -80,7 +80,9 @@ export function SkillActions( {
 					<Menu.Item
 						onClick={ () => {
 							void connector.openExternalUrl( source ).catch( ( error: Error ) => {
-								toast.error( error.message );
+								toast.error( __( 'Couldn’t open the skill on GitHub' ), {
+									description: error.message,
+								} );
 							} );
 						} }
 					>

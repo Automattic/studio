@@ -6,7 +6,7 @@ import { Badge } from '../badge';
 import { Button, IconButton } from '../button';
 import * as Popover from '../popover';
 import styles from './style.module.css';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, KeyboardEventHandler, MouseEventHandler, ReactNode } from 'react';
 
 export const Root = Popover.Root;
 export const Trigger = Popover.Trigger;
@@ -37,8 +37,20 @@ export function Popup( {
 			{ ...props }
 			aria-describedby={ descriptionId }
 			data-color-scheme="light"
+			preserveWindowDrag
 		>
-			<Popover.Arrow className={ styles.arrow } />
+			<Popover.Arrow className={ styles.arrow }>
+				<svg width="36" height="16" viewBox="0 0 36 16" fill="none" aria-hidden="true">
+					<path
+						d="M0 14C10 14 11 8 14 4C15.5 1.5 16.25 1 18 1S20.5 1.5 22 4C25 8 26 14 36 14V16H0Z"
+						fill="var(--popover)"
+					/>
+					<path
+						d="M0 14C10 14 11 8 14 4C15.5 1.5 16.25 1 18 1S20.5 1.5 22 4C25 8 26 14 36 14"
+						className={ styles.arrowOutline }
+					/>
+				</svg>
+			</Popover.Arrow>
 			{ onDismiss ? (
 				<IconButton
 					className={ styles.dismiss }
@@ -67,13 +79,17 @@ export function Popup( {
 export function Navigation( {
 	stepLabel,
 	nextLabel = __( 'Next' ),
+	skipLabel = __( 'Skip' ),
 	onNext,
+	onNextKeyDown,
 	onSkip,
 }: {
 	stepLabel?: string;
 	nextLabel?: string;
-	onNext: () => void;
-	onSkip?: () => void;
+	skipLabel?: string;
+	onNext: MouseEventHandler< HTMLButtonElement >;
+	onNextKeyDown?: KeyboardEventHandler< HTMLButtonElement >;
+	onSkip?: MouseEventHandler< HTMLButtonElement >;
 } ) {
 	return (
 		<div className={ styles.navigation }>
@@ -85,10 +101,10 @@ export function Navigation( {
 			<div className={ styles.actions }>
 				{ onSkip ? (
 					<Button variant="ghost" onClick={ onSkip }>
-						{ __( 'Skip' ) }
+						{ skipLabel }
 					</Button>
 				) : null }
-				<Button variant="accent" onClick={ onNext }>
+				<Button variant="accent" onClick={ onNext } onKeyDown={ onNextKeyDown }>
 					{ nextLabel }
 				</Button>
 			</div>

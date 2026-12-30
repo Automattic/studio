@@ -1,0 +1,7 @@
+---
+title: "Type wall"
+description: "The name is the building: two or three words as wide as their column, stacked with almost no space between them, fill the upper half of a wide left side, and a photograph stands under them like a stage. A slim column on the right runs the full height with the navigation, the message, and the button. Further down, one word at the full width of its column stands on each large picture."
+compositions: "The composed sections stand between the walls of type."
+---
+Build: the hero is an `alignfull` grid, `grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr)`, `gap: 0`, one viewport high, with no header above it. The left side has two rows of equal height: the heading, one word per line, each line sized to reach both edges of the column (container units, `font-size: calc(100cqw / n)` tuned per word, or one size when the words are close in length) at a line height near 0.8; and one photograph that touches the type and the screen edges. The right column has a contrasting background and three parts from top to bottom: navigation, message with the button, one real detail. After the hero a slim header takes over the navigation. Two later sections stack one full-width word directly on a wide photograph, with the text in a slim column beside it, on the other side the second time. Inner pages open with their title as a wall of type over a lower photograph.
+Fallback: on mobile the words fill the screen width, the photograph follows, and the right column comes last, its navigation moved to a top bar.

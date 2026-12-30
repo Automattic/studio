@@ -38,7 +38,9 @@ describe( 'teeToBoundedTail', () => {
 		source.end();
 
 		expect( await readText( tail ) ).toBe( output.subarray( -( 1024 * 1024 ) ).toString() );
-		expect( Buffer.concat( received ) ).toEqual( output );
+		const receivedOutput = Buffer.concat( received );
+		expect( receivedOutput.length ).toBe( output.length );
+		expect( receivedOutput.equals( output ) ).toBe( true );
 	} );
 
 	it( 'propagates a destination error and destroys the source', async () => {

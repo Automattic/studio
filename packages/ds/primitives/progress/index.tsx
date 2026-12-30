@@ -8,14 +8,17 @@ export function Progress( {
 	className,
 	children,
 	intent,
+	variant,
 	...props
 }: ComponentProps< typeof BaseProgress.Root > & {
+	variant?: 'meter';
 	intent?: 'warning' | 'critical' | 'exhausted';
 } ) {
 	return (
 		<BaseProgress.Root
 			data-slot="progress"
 			data-intent={ intent }
+			data-variant={ variant }
 			className={ clsx( styles.root, className ) }
 			{ ...props }
 		>

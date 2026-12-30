@@ -1,7 +1,9 @@
+import { __ } from '@wordpress/i18n';
 import { formatRemoteSite, getProvider, getProviderSites } from '@studio/providers';
 import { Type } from 'typebox';
-import { defineTool, REMOTE_READ } from './define-tool';
-import { textResult } from './utils';
+import { defineTool, REMOTE_READ } from '@studio/agent/core/tools/define-tool';
+import { textResult } from '@studio/agent/core/tools/utils';
+import { ToolError } from '@studio/agent/core/tools/tool-error';
 
 export const listConnectedRemoteSitesTool = defineTool(
 	'site_connected_remote_sites',
@@ -40,14 +42,16 @@ export const listConnectedRemoteSitesTool = defineTool(
 			} );
 			return textResult( JSON.stringify( summary, null, 2 ) );
 		} catch ( error ) {
-			throw new Error(
+			throw new ToolError(
 				`Failed to list connected remote sites: ${
 					error instanceof Error ? error.message : String( error )
-				}`
+				}`,
+				error
 			);
 		}
 	},
 	{
+		title: () => __( 'List connected remote sites' ),
 		annotations: REMOTE_READ,
 		promptSnippet:
 			'List the durable remote sites (WordPress.com, or another provider such as Spacefast) a local site is connected to for publishing. These are distinct from temporary preview sites (preview_list). Call this before site_push to decide how to ask the user which remote site to target.',

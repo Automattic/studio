@@ -1,11 +1,15 @@
 import { __ } from '@wordpress/i18n';
 import { isAppleOS } from '@wordpress/keycodes';
 import { clsx } from 'clsx';
-import { useCallback, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { PanelLoadError } from '@/features/sites/panel-load-error';
-import { normalizeDocumentTitle } from '@/features/sites/site-preview/browser-state';
+import {
+	getPreviewWebUrl,
+	normalizeDocumentTitle,
+} from '@/features/sites/site-preview/browser-state';
 import { forwardCommandPaletteShortcut } from '@/lib/keyboard';
 import { ResponsiveViewport } from '../responsive-preview/viewport';
+import { useFrameInspector, type FrameInspectorProps } from './frame-inspector';
 import styles from './style.module.css';
 import type { ResponsivePreviewSettings } from '@/data/responsive-preview';
 import type { BrowserCommand } from '@/features/sites/site-preview/browser-state';
@@ -13,8 +17,6 @@ import type { ReactNode } from 'react';
 
 export { WebviewSurface } from './webview-surface';
 export { isElectron } from './webview';
-
-const THEME_COLOR_RESPONSE_TIMEOUT_MS = 4000;
 
 // One stacked layer per mounted surface. Only the active layer is visible; the
 // other stays mounted and laid out at its own size, so coming back to it is a
@@ -59,16 +61,19 @@ export function SurfaceLayer( {
 	);
 }
 
-function getIframeTitle( iframe: HTMLIFrameElement ) {
+function getIframePage( iframe: HTMLIFrameElement ) {
 	try {
-		return normalizeDocumentTitle( iframe.contentDocument?.title );
+		const document = iframe.contentDocument;
+		const url = document && getPreviewWebUrl( document.URL );
+		return url && { url: url.href, title: normalizeDocumentTitle( document.title ) };
 	} catch {
 		return null;
 	}
 }
 
 // Non-Electron fallback: plain iframe. Reloads by remounting; back/forward aren't reachable from
-// the host, and the annotation inspector can't reach a cross-origin frame's pages.
+// the host. The bridge the site prints in its pages reports navigation and runs the annotation
+// inspector.
 export function FrameSurface( {
 	src,
 	title,
@@ -79,95 +84,46 @@ export function FrameSurface( {
 	browserCommand,
 	onCommandHandled,
 	onAdminBarVisibilityChange,
-	themeColorActive = false,
-	onThemeColorChange,
 	onOpenLinkInTab,
-}: {
+	...inspectorProps
+}: FrameInspectorProps & {
 	src: string;
 	title: string;
 	onLoad: ( src: string ) => void;
-	// Whether the server answered for the page, once asked.
-	onSettle: ( src: string, title: string | null, failed: boolean ) => void;
+	// Cross-origin frames can settle without exposing their committed URL.
+	onSettle: ( url: string | null, title: string | null, failed: boolean ) => void;
 	onNavigate?: ( url: string ) => void;
 	onLoadingChange?: ( loading: boolean ) => void;
 	browserCommand?: BrowserCommand | null;
 	onCommandHandled?: () => void;
 	onAdminBarVisibilityChange?: ( visible: boolean | null ) => void;
-	themeColorActive?: boolean;
-	onThemeColorChange?: ( color: string | null ) => void;
 	onOpenLinkInTab?: ( url: string ) => void;
 } ) {
 	const ref = useRef< HTMLIFrameElement | null >( null );
 	const callbacks = useRef( {
 		onAdminBarVisibilityChange,
-		onThemeColorChange,
 		onNavigate,
 		onLoadingChange,
 		onSettle,
 		onOpenLinkInTab,
 	} );
 	const navigationId = useRef( 0 );
-	const themeColorActiveRef = useRef( themeColorActive );
-	const themeDocumentReady = useRef( false );
-	const themeColorTimeout = useRef< ReturnType< typeof setTimeout > | null >( null );
+	const loadInspector = useFrameInspector( ref, navigationId, inspectorProps );
 	const pendingProbe = useRef( 0 );
 	const reportedPage = useRef< {
 		navigationId: number;
 		url: string;
 		title: string | null;
 	} | null >( null );
-	const clearThemeColorTimeout = useCallback( () => {
-		if ( themeColorTimeout.current !== null ) clearTimeout( themeColorTimeout.current );
-		themeColorTimeout.current = null;
-	}, [] );
-	const requestThemeColor = useCallback(
-		( enabled: boolean ) => {
-			clearThemeColorTimeout();
-			const iframe = ref.current;
-			if ( ! iframe || ! themeDocumentReady.current ) return;
-			iframe.contentWindow?.postMessage(
-				{ type: 'studio:preview:theme-color', enabled },
-				new URL( iframe.src ).origin
-			);
-			if ( enabled ) {
-				const requestedNavigation = navigationId.current;
-				themeColorTimeout.current = setTimeout( () => {
-					themeColorTimeout.current = null;
-					if (
-						themeColorActiveRef.current &&
-						themeDocumentReady.current &&
-						navigationId.current === requestedNavigation
-					) {
-						callbacks.current.onThemeColorChange?.( null );
-					}
-				}, THEME_COLOR_RESPONSE_TIMEOUT_MS );
-			}
-		},
-		[ clearThemeColorTimeout ]
-	);
-	useEffect( () => clearThemeColorTimeout, [ clearThemeColorTimeout ] );
 	useEffect( () => {
 		callbacks.current = {
 			onAdminBarVisibilityChange,
-			onThemeColorChange,
 			onNavigate,
 			onLoadingChange,
 			onSettle,
 			onOpenLinkInTab,
 		};
-	}, [
-		onAdminBarVisibilityChange,
-		onThemeColorChange,
-		onNavigate,
-		onLoadingChange,
-		onSettle,
-		onOpenLinkInTab,
-	] );
-	useEffect( () => {
-		themeColorActiveRef.current = themeColorActive;
-		if ( ! navigationId.current ) return;
-		requestThemeColor( themeColorActive );
-	}, [ requestThemeColor, src, themeColorActive ] );
+	}, [ onAdminBarVisibilityChange, onNavigate, onLoadingChange, onSettle, onOpenLinkInTab ] );
 	useEffect( () => {
 		if ( browserCommand?.type !== 'login' && browserCommand?.type !== 'read-admin-bar' ) return;
 		ref.current?.contentWindow?.postMessage(
@@ -194,24 +150,9 @@ export function FrameSurface( {
 			}
 			if ( event.data?.type === 'studio:preview:navigating' ) {
 				if ( event.data.navigationId !== navigationId.current ) return;
-				themeDocumentReady.current = false;
-				clearThemeColorTimeout();
 				pendingProbe.current += 1;
 				callbacks.current.onAdminBarVisibilityChange?.( null );
 				callbacks.current.onLoadingChange?.( true );
-				return;
-			}
-			if ( event.data?.type === 'studio:preview:theme-color' ) {
-				const { color, navigationId: reportedNavigationId } = event.data;
-				if (
-					themeColorActiveRef.current &&
-					themeDocumentReady.current &&
-					reportedNavigationId === navigationId.current &&
-					( color === null || ( typeof color === 'string' && /^#[\da-f]{6}$/i.test( color ) ) )
-				) {
-					clearThemeColorTimeout();
-					callbacks.current.onThemeColorChange?.( color );
-				}
 				return;
 			}
 			if ( event.data?.type === 'studio:preview:open-link' ) {
@@ -259,18 +200,18 @@ export function FrameSurface( {
 			pendingProbe.current += 1;
 			window.removeEventListener( 'message', onMessage );
 		};
-	}, [ clearThemeColorTimeout ] );
+	}, [] );
 
 	return (
 		<iframe
 			ref={ ref }
 			className={ styles.iframe }
+			data-annotation-surface={ inspectorProps.inspector ? 'frame' : undefined }
 			src={ src }
 			title={ title }
 			onLoad={ ( event ) => {
 				callbacks.current.onAdminBarVisibilityChange?.( null );
 				navigationId.current += 1;
-				themeDocumentReady.current = true;
 				const probe = ++pendingProbe.current;
 				const { src: loadedSrc } = event.currentTarget;
 				event.currentTarget.contentWindow?.postMessage(
@@ -281,10 +222,9 @@ export function FrameSurface( {
 					},
 					new URL( loadedSrc ).origin
 				);
-				if ( themeColorActiveRef.current ) {
-					requestThemeColor( true );
-				}
-				const pageTitle = getIframeTitle( event.currentTarget );
+				loadInspector();
+				const page = getIframePage( event.currentTarget );
+				if ( page && page.url !== loadedSrc ) callbacks.current.onNavigate?.( page.url );
 				onLoad( loadedSrc );
 				// A frame fires `load` for the browser's own error page too, and
 				// it's cross-origin, so ask the server whether it's there at all.
@@ -299,7 +239,7 @@ export function FrameSurface( {
 					)
 					.then( ( failed ) => {
 						if ( probe === pendingProbe.current )
-							callbacks.current.onSettle( loadedSrc, pageTitle, failed );
+							callbacks.current.onSettle( page?.url ?? null, page?.title ?? null, failed );
 					} );
 			} }
 		/>

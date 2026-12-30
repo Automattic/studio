@@ -18,8 +18,8 @@ export function SiteDeliveryStep( {
 	titleClassName?: string;
 	onBack?: () => void;
 	disabled?: boolean;
-	backButton: Ref< HTMLButtonElement >;
-	section: Ref< HTMLElement >;
+	backButton?: Ref< HTMLButtonElement >;
+	section?: Ref< HTMLElement >;
 	children: ReactNode;
 } ) {
 	return (

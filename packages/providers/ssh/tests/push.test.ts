@@ -11,25 +11,24 @@ import {
 	writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { Readable } from 'node:stream';
+import { gunzipSync } from 'node:zlib';
+import { describe, expect, it, vi } from 'vitest';
 import { sshSites } from '../sites';
 import { useFakeServer } from './fake-ssh';
 import type { PushStatus } from '../../types';
 
-// WP-CLI on a server whose tables are prefixed `acme_`: it logs what it's asked to do.
+// WP-CLI on a server whose tables are prefixed `acme_`, and whose database is the one FAKE_DB_ENGINE
+// names, MySQL by default.
 const FAKE_WP = `#!/bin/sh
-log="$HOME/wp.log"
 case "$1 $2" in
 	'db prefix') echo acme_ ;;
 	'db tables') echo acme_options,acme_posts,acme_users ;;
-	'db export') echo "export $4" >> "$log"; echo dump > "$3" ;;
+	'db export') echo dump > "$3" ;;
 	'db import') cat >> "$HOME/imported.sql" ;;
-	'cache flush') echo flush >> "$log" ;;
-	eval*) case "$2" in
-		*'RENAME TABLE'*) echo 'swap tables' ;;
-		*search-replace*) echo 'replace URLs' ;;
-		*) echo 'drop staging' ;;
-	esac >> "$log" ;;
+	'eval '*studio-engine:*) echo "studio-engine:\${FAKE_DB_ENGINE:-mysql}" ;;
+	'eval '*STUDIO_TABLES*) echo php-dump > "$STUDIO_FILE" ;;
+	'eval '*php://stdin*) cat >> "$HOME/php-imported.sql" ;;
 esac
 `;
 
@@ -40,6 +39,24 @@ function write( file: string, content: string ) {
 
 describe.skipIf( process.platform === 'win32' )( 'pushing over SSH', () => {
 	const server = useFakeServer( FAKE_WP );
+
+	it( 'refuses a multisite push without running SSH commands', async () => {
+		await expect(
+			sshSites.push(
+				undefined,
+				{
+					id: `deploy@acme.test:${ server.dir }/www`,
+					name: 'Acme',
+					contentDir: path.join( server.dir, 'www/wp-content' ),
+					multisite: true,
+				},
+				{ kind: 'archive', file: Readable.from( [] ), name: 'site.tar.gz', size: 0 },
+				{},
+				() => {}
+			)
+		).rejects.toMatchObject( { code: 'ssh_multisite' } );
+		expect( existsSync( path.join( server.dir, 'args.log' ) ) ).toBe( false );
+	} );
 
 	it( 'backs up, then replaces plugins whole, merges uploads, leaves caching drop-ins and host-linked plugins, and swaps staged tables in', async () => {
 		const local = path.join( server.dir, 'local' );
@@ -69,6 +86,7 @@ describe.skipIf( process.platform === 'win32' )( 'pushing over SSH', () => {
 		symlinkSync( managed, path.join( content, 'plugins/jetpack' ) );
 		write( path.join( content, 'uploads/a.jpg' ), 'old a' );
 		write( path.join( content, 'uploads/b.jpg' ), 'remote b' );
+		write( path.join( content, 'db.php' ), '<?php // Query Monitor' );
 
 		const phases: PushStatus[ 'phase' ][] = [];
 		await sshSites.push(
@@ -98,20 +116,17 @@ describe.skipIf( process.platform === 'win32' )( 'pushing over SSH', () => {
 		expect( existsSync( path.join( content, 'uploads/b.jpg' ) ) ).toBe( true );
 		expect( existsSync( path.join( root, 'wp-config.php' ) ) ).toBe( false );
 		expect( existsSync( path.join( content, 'object-cache.php' ) ) ).toBe( false );
+		expect( readFileSync( path.join( content, 'db.php' ), 'utf8' ) ).toBe(
+			'<?php // Query Monitor'
+		);
 
 		expect( readFileSync( path.join( server.dir, 'imported.sql' ), 'utf8' ) ).toBe(
-			'CREATE TABLE `studio_new_bp_xprofile_options` (\n  `id` int\n);\n' +
+			"SET @STUDIO_TIME_ZONE=@@TIME_ZONE, TIME_ZONE='+00:00';\n" +
+				'CREATE TABLE `studio_new_bp_xprofile_options` (\n  `id` int\n);\n' +
 				'INSERT INTO `studio_new_options` VALUES (1);\n' +
-				"INSERT INTO `studio_new_posts` VALUES ('INSERT INTO `wp_x`');\n"
+				"INSERT INTO `studio_new_posts` VALUES ('INSERT INTO `wp_x`');\n" +
+				'SET TIME_ZONE=@STUDIO_TIME_ZONE;\n'
 		);
-		expect( readFileSync( path.join( server.dir, 'wp.log' ), 'utf8' ).split( '\n' ) ).toEqual( [
-			'export --tables=acme_options,acme_posts',
-			'drop staging',
-			'replace URLs',
-			'swap tables',
-			'flush',
-			'',
-		] );
 
 		const run = readdirSync( path.join( server.dir, '.studio-sync' ) ).find( ( name ) =>
 			name.startsWith( 'push-' )
@@ -123,5 +138,88 @@ describe.skipIf( process.platform === 'win32' )( 'pushing over SSH', () => {
 		expect(
 			readdirSync( path.join( server.dir, '.studio-sync', run, 'old/plugins/akismet' ) )
 		).toEqual( [ 'old.php' ] );
+
+		// Windows starts no program whose command line is longer.
+		for ( const call of readFileSync( path.join( server.dir, 'args.log' ), 'utf8' ).split(
+			'\n'
+		) ) {
+			expect( call.length ).toBeLessThan( 32_767 );
+		}
+	} );
+
+	it( 'goes around WP-CLI’s db commands on a MySQL site that a leftover SQLite drop-in marks, and moves the drop-in to the backup', async () => {
+		vi.stubEnv( 'FAKE_DB_ENGINE', 'mysql-marked' );
+		const local = path.join( server.dir, 'local' );
+		write( path.join( local, 'sql/wp_options.sql' ), 'INSERT INTO `wp_options` VALUES (1);\n' );
+		const archive = path.join( server.dir, 'site.tar.gz' );
+		execFileSync( 'tar', [ '-czf', archive, '-C', local, '.' ] );
+		const root = path.join( server.dir, 'www' );
+		const content = path.join( root, 'wp-content' );
+		const dropin =
+			"<?php\n/**\n * This file is auto-generated and copied from the sqlite plugin.\n */\ndefine( 'SQLITE_DB_DROPIN_VERSION', '1.8.0' );\n";
+		write( path.join( content, 'db.php' ), dropin );
+
+		await sshSites.push(
+			undefined,
+			{ id: `deploy@acme.test:${ root }`, name: 'Acme', contentDir: content },
+			{
+				kind: 'archive',
+				file: createReadStream( archive ),
+				name: 'site.tar.gz',
+				size: statSync( archive ).size,
+			},
+			{},
+			() => {}
+		);
+
+		expect( existsSync( path.join( server.dir, 'imported.sql' ) ) ).toBe( false );
+		expect( readFileSync( path.join( server.dir, 'php-imported.sql' ), 'utf8' ) ).toBe(
+			"SET @STUDIO_TIME_ZONE=@@TIME_ZONE, TIME_ZONE='+00:00';\n" +
+				'INSERT INTO `studio_new_options` VALUES (1);\n' +
+				'SET TIME_ZONE=@STUDIO_TIME_ZONE;\n'
+		);
+		const run = readdirSync( path.join( server.dir, '.studio-sync' ) ).find( ( name ) =>
+			name.startsWith( 'push-' )
+		)!;
+		expect(
+			gunzipSync(
+				readFileSync( path.join( server.dir, '.studio-sync', run, 'backup.sql.gz' ) )
+			).toString()
+		).toBe( 'php-dump\n' );
+		expect( existsSync( path.join( content, 'db.php' ) ) ).toBe( false );
+		expect(
+			readFileSync( path.join( server.dir, '.studio-sync', run, 'old/db.php' ), 'utf8' )
+		).toBe( dropin );
+	} );
+
+	it( 'pushes through an SSH gateway that runs one session per connection', async () => {
+		vi.stubEnv( 'FAKE_SSH_ONE_SESSION', '1' );
+		const local = path.join( server.dir, 'local' );
+		write( path.join( local, 'sql/wp_options.sql' ), 'INSERT INTO `wp_options` VALUES (1);\n' );
+		write( path.join( local, 'wp-content/uploads/a.jpg' ), 'new a' );
+		const archive = path.join( server.dir, 'site.tar.gz' );
+		execFileSync( 'tar', [ '-czf', archive, '-C', local, '.' ] );
+		const content = path.join( server.dir, 'www/wp-content' );
+		mkdirSync( content, { recursive: true } );
+
+		await sshSites.push(
+			undefined,
+			{ id: `deploy@acme.test:${ server.dir }/www`, name: 'Acme', contentDir: content },
+			{
+				kind: 'archive',
+				file: createReadStream( archive ),
+				name: 'site.tar.gz',
+				size: statSync( archive ).size,
+			},
+			{},
+			() => {}
+		);
+
+		expect( readFileSync( path.join( content, 'uploads/a.jpg' ), 'utf8' ) ).toBe( 'new a' );
+		expect( readFileSync( path.join( server.dir, 'imported.sql' ), 'utf8' ) ).toBe(
+			"SET @STUDIO_TIME_ZONE=@@TIME_ZONE, TIME_ZONE='+00:00';\n" +
+				'INSERT INTO `studio_new_options` VALUES (1);\n' +
+				'SET TIME_ZONE=@STUDIO_TIME_ZONE;\n'
+		);
 	} );
 } );

@@ -1,22 +1,28 @@
+import { readConfig } from '@studio/common/lib/config/store';
 import { openDeeplink } from 'src/lib/deeplink';
 import { buildStudioActionLink } from 'src/lib/deeplink/studio-action-link';
-import { getSites } from 'src/lib/sites';
 import { replaceSpotlightEntries } from 'src/lib/spotlight-native';
 
 const { electronApp } = vi.hoisted( () => ( { electronApp: { isPackaged: true, on: vi.fn() } } ) );
 vi.mock( 'electron', () => ( { app: electronApp } ) );
 vi.mock( 'src/lib/deeplink', () => ( { openDeeplink: vi.fn() } ) );
-vi.mock( 'src/lib/sites', () => ( { getSites: vi.fn() } ) );
+vi.mock( '@studio/common/lib/config/store', () => ( { readConfig: vi.fn() } ) );
 vi.mock( 'src/lib/spotlight-native', () => ( { replaceSpotlightEntries: vi.fn() } ) );
 
 let spotlight: typeof import('./spotlight');
+
+function mockSites( sites: { id: string; name: string }[] ) {
+	vi.mocked( readConfig ).mockResolvedValue( { sites } as Awaited<
+		ReturnType< typeof readConfig >
+	> );
+}
 
 beforeEach( async () => {
 	vi.resetModules();
 	vi.clearAllMocks();
 	vi.stubGlobal( 'process', { ...process, platform: 'darwin' } );
 	electronApp.isPackaged = true;
-	vi.mocked( getSites ).mockResolvedValue( [] );
+	mockSites( [] );
 	vi.mocked( replaceSpotlightEntries ).mockResolvedValue();
 	spotlight = await import( './spotlight' );
 } );
@@ -36,16 +42,16 @@ it( 'brands the new-site action and keeps existing site titles concise', () => {
 } );
 
 it( 'refreshes renamed and deleted sites and skips an unchanged index', async () => {
-	vi.mocked( getSites ).mockResolvedValue( [ { id: 'one', name: 'Before' } ] as never );
+	mockSites( [ { id: 'one', name: 'Before' } ] );
 	await spotlight.refreshSpotlightIndex();
 	await spotlight.refreshSpotlightIndex();
 	expect( replaceSpotlightEntries ).toHaveBeenCalledTimes( 1 );
-	vi.mocked( getSites ).mockResolvedValue( [ { id: 'one', name: 'After' } ] as never );
+	mockSites( [ { id: 'one', name: 'After' } ] );
 	await spotlight.refreshSpotlightIndex();
 	expect( replaceSpotlightEntries ).toHaveBeenLastCalledWith(
 		expect.stringContaining( 'Open After' )
 	);
-	vi.mocked( getSites ).mockResolvedValue( [] );
+	mockSites( [] );
 	await spotlight.refreshSpotlightIndex();
 	expect( JSON.parse( vi.mocked( replaceSpotlightEntries ).mock.lastCall![ 0 ] ) ).toHaveLength(
 		1
@@ -66,7 +72,7 @@ it.each( [ 'win32', 'linux' ] )( 'does not load the native bridge on %s', async 
 	vi.stubGlobal( 'process', { ...process, platform } );
 	await spotlight.refreshSpotlightIndex();
 	expect( replaceSpotlightEntries ).not.toHaveBeenCalled();
-	expect( getSites ).not.toHaveBeenCalled();
+	expect( readConfig ).not.toHaveBeenCalled();
 } );
 
 it( 'does not register entries belonging to a development Electron bundle', async () => {

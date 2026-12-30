@@ -15,7 +15,7 @@
 	}
 
 	.remove[data-slot][data-shape='round'] {
-		--radius-button: max(
+		--control-corner-radius: max(
 			0px,
 			calc(
 				var( --radius-composer-attachment, var( --radius-full ) ) -
@@ -37,8 +37,6 @@
 	}
 
 	.remove:focus-visible .face {
-		outline: var( --focus-width ) solid var( --ring );
-		outline-offset: 2px;
 		transition: none;
 	}
 

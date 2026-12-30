@@ -25,7 +25,9 @@ nvm use
 npm install
 ```
 
-Studio now uses npm workspaces. Run installs from the repo root (this also runs the nested CLI install required for packaging).
+WordPress Studio uses npm workspaces. Run installs from the repo root (this also runs the nested CLI install required for packaging).
+
+Postinstall reuses current server files in `wp-files` and caches the original downloads across checkouts. Set `STUDIO_DOWNLOAD_CACHE_DIR` to override the per-user cache directory, or `STUDIO_FORCE_DOWNLOAD=1` to download and rebuild the files without using the cache.
 
 ### Running the App
 
@@ -46,18 +48,14 @@ As with any Electron app, the code is split into two processes:
    - The Agentic UI in `apps/ui/`, served by its own Vite dev server
    - Any code that runs in the browser window context
 
-2. **Main Process** (requires restart):
+2. **Main Process** (relaunches the app automatically):
    - IPC handlers in `apps/studio/src/ipc-handlers.ts`
    - Electron main process code in `apps/studio/src/index.ts`
    - Node.js operations like file system access
-   - PHP server management code
 
-When editing main process code, you can either:
+When you save main process code, `npm start` rebuilds it and relaunches the app. After a change to the preload script (`apps/studio/src/preload.ts`), reload the window. The CLI, which runs the sites, is built once when `npm start` begins: run `npm run cli:build` after changing it.
 
-- Restart the app manually, or
-- Type `rs` in the terminal where you ran `npm start` to restart the server
-
-A good rule of thumb: if the code interacts with the operating system, file system, or PHP server, it's likely main process code and will need a restart to see changes.
+A good rule of thumb: if the code interacts with the operating system, file system, or PHP server, it's likely main process or CLI code.
 
 > [!TIP]
 > If you encounter `Error: Cannot find module 'appdmg'` error, ensure that `python-setuptools` are installed in your environment according to the previous steps.
@@ -94,12 +92,12 @@ The project follows a modular architecture with both global and feature-specific
 
 #### Important Entry Points
 
-| File                          | Description                                                                 |
-| ----------------------------- | --------------------------------------------------------------------------- |
-| `apps/cli/index.ts`           | The entry point for the CLI bundle                                          |
-| `scripts/`                    | Scripts for building and testing the app                                    |
-| `apps/studio/src/index.ts`    | The entry point for the main process                                        |
-| `apps/ui/src/main.tsx`        | The entry point for the "renderer," the code running in the Chromium window |
+| File                       | Description                                                                 |
+| -------------------------- | --------------------------------------------------------------------------- |
+| `apps/cli/index.ts`        | The entry point for the CLI bundle                                          |
+| `scripts/`                 | Scripts for building and testing the app                                    |
+| `apps/studio/src/index.ts` | The entry point for the main process                                        |
+| `apps/ui/src/main.tsx`     | The entry point for the "renderer," the code running in the Chromium window |
 
 #### Feature Modules
 
@@ -121,44 +119,7 @@ The CLI relies upon a separate instance of the app to run. When developing the C
 
 ## Testing
 
-### Unit Tests
-
-Automated unit tests can be run with the following command:
-
-```bash
-npm run test
-```
-
-Or to run tests in "watch" mode:
-
-```bash
-npm run test:watch
-```
-
-### End-to-End Tests
-
-Automated end-to-end (E2E) tests are also available. To run them, clean the `out/` directory and build the fresh app binary:
-
-```bash
-npm run make
-```
-
-Then run tests:
-
-```bash
-npm run e2e
-```
-
-### CI: E2E and Performance Tests on Pull Requests
-
-E2E and performance tests run automatically on Buildkite for non-draft PRs. Draft PRs skip these tests to save CI resources (see [`.buildkite/pipeline.yml`](../.buildkite/pipeline.yml)).
-
-When you mark a draft PR as ready for review, Buildkite does **not** automatically re-trigger a build. You need to push a new commit to start the E2E and performance test runs. If your branch is already up to date, an empty commit works:
-
-```bash
-git commit --allow-empty -m "Trigger CI"
-git push
-```
+See [Testing](./testing.md) for every kind of test, how to run it, what CI runs, and where a new test goes.
 
 ## Debugging
 
@@ -197,5 +158,18 @@ See [Versioning and Updates](./versioning-and-updates.md) documentation.
 ## Design Docs
 
 - [Custom Domains and SSL](./design-docs/custom-domains-and-ssl.md)
-- [What's New modal](./design-docs/whats-new-modal.md)
 - [Sync](./design-docs/sync.md)
+
+## Dependencies
+
+### Bundled workspace packages
+
+The apps bundle the workspace packages (`@studio/common`, `@studio/agent`, …) together with their dependencies, except for what an app lists in its own `dependencies`. The CLI keeps those external and installs them with `install:bundle` (`apps/cli/vite.config.base.ts`).
+
+A package dependency that can't be bundled, because it has native binaries or reads files from its own folder (such as `playwright` and `pi-tui`), is also listed in the app, with the same range as in the package. When an app no longer imports a dependency or needs it external, take it out of the app's list. `scripts/dependency-ranges.test.mjs` fails when a package and an app list the same dependency with different ranges.
+
+### Playground packages
+
+Pin `@wp-playground/*` packages, and any `@php-wasm/*` they pull in, to exact versions in every `package.json`, and bump them together. With a `^` or `~` range, `install:bundle` resolves a newer version once one is published, and npm installs duplicate nested copies of the shared packages.
+
+Studio uses `@wp-playground/blueprints` only for Blueprint types and schema validation, and `@wp-playground/tools` for the phpMyAdmin files. Keep `@wp-playground/blueprints` a devDependency and import only types from it: Vite bundles the schema validator, and `packages/blueprints/details.ts` narrows the steps. A runtime import makes the CLI ship about 100 MB of its dependencies.

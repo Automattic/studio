@@ -3,6 +3,7 @@ import path from 'path';
 import { __ } from '@wordpress/i18n';
 import { ABOUT_WINDOW_HEIGHT, ABOUT_WINDOW_WIDTH } from 'src/constants';
 import { shellOpenExternalWrapper } from 'src/lib/shell-open-external-wrapper';
+import { getExistingMainWindow } from 'src/main-window';
 
 let aboutWindow: BrowserWindow | null = null;
 
@@ -38,7 +39,11 @@ export function openAboutWindow() {
 		return;
 	}
 
+	// Linux window managers use the parented dialog type for the title bar
+	// controls and ignore the individual minimizable and maximizable flags.
+	const parent = process.platform === 'linux' ? getExistingMainWindow() : null;
 	aboutWindow = new BrowserWindow( {
+		...( parent && { parent } ),
 		width: ABOUT_WINDOW_WIDTH,
 		height: ABOUT_WINDOW_HEIGHT,
 		resizable: false,

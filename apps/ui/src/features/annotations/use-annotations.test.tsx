@@ -60,16 +60,30 @@ const note = () => screen.getByRole( 'textbox', { name: 'Describe the change' } 
 const save = () => fireEvent.keyDown( note(), { key: 'Enter' } );
 
 describe( 'preview annotation sessions', () => {
-	it( 'deletes only the edited note and keeps annotation mode and other notes', async () => {
+	it( 'discards just the draft on a quick second Escape and ignores held keys', async () => {
+		await setup();
+		const kept = add( 'Saved' );
+		save();
+		add( 'Draft' );
+		fireEvent.keyDown( note(), { key: 'Escape' } );
+		fireEvent.keyDown( note(), { key: 'Escape', repeat: true } );
+		expect( screen.getByRole( 'button', { name: 'Discard' } ) ).toBeVisible();
+		fireEvent.keyDown( note(), { key: 'Escape' } );
+		expect( session().notes.map( ( item ) => item.id ) ).toEqual( [ kept ] );
+		expect( session().active ).toBe( true );
+	} );
+
+	it( 'discards a cleared draft on Escape and keeps the other notes', async () => {
 		const { onSend } = await setup();
 		const kept = add( 'Keep this note' );
 		save();
 		const deleted = add( 'Delete this note' );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Delete annotation' } ) );
+		fireEvent.change( note(), { target: { value: '' } } );
+		fireEvent.keyDown( note(), { key: 'Escape' } );
 		expect( session().notes.map( ( note ) => note.id ) ).toEqual( [ kept ] );
 		expect( session().notes.some( ( note ) => note.id === deleted ) ).toBe( false );
 		expect( session().editingId ).toBeNull();
-		expect( session().active ).toBe( true );
+		expect( session().active ).toBe( false );
 		expect(
 			screen.queryByRole( 'textbox', { name: 'Describe the change' } )
 		).not.toBeInTheDocument();
@@ -99,8 +113,8 @@ describe( 'preview annotation sessions', () => {
 		expect( session().editingId ).toBeNull();
 	} );
 
-	it( 'keeps a started draft open and gives feedback before picking or editing another note', async () => {
-		await setup();
+	it( 'confirms before discarding a draft when picking or editing another note', async () => {
+		const { onSend } = await setup();
 		const saved = add( 'Saved note' );
 		save();
 		const draft = add( 'Unfinished note' );
@@ -111,17 +125,28 @@ describe( 'preview annotation sessions', () => {
 		expect( picked ).toBeNull();
 		expect( session().notes ).toHaveLength( 2 );
 		expect( session().editingId ).toBe( draft );
-		expect( screen.getByRole( 'group', { name: 'Annotation' } ) ).toHaveAttribute(
-			'data-feedback',
-			'shake'
-		);
-		expect( screen.getByRole( 'alert' ) ).toHaveTextContent( 'Add or delete this annotation' );
+		expect( screen.getByRole( 'alert' ) ).toHaveTextContent( 'Discard this annotation?' );
+		const cancel = screen.getByRole( 'button', { name: 'Cancel' } );
+		expect( note() ).toHaveFocus();
+		expect(
+			screen.queryByRole( 'button', { name: 'Add annotation to batch' } )
+		).not.toBeInTheDocument();
+		save();
+		expect( onSend ).not.toHaveBeenCalled();
+		expect( stagedCount() ).toBe( 1 );
 		act( () => {
 			editAnnotation( SITE, saved );
 		} );
 		expect( session().editingId ).toBe( draft );
-		act( () => escapeAnnotations( SITE ) );
-		expect( session().active ).toBe( true );
+		fireEvent.click( cancel );
+		expect( note() ).toHaveValue( 'Unfinished note' );
+		expect( note() ).toHaveFocus();
+		fireEvent.keyDown( note(), { key: 'Escape' } );
+		expect( screen.getByRole( 'button', { name: 'Discard' } ) ).toBeVisible();
+		const clock = vi.spyOn( performance, 'now' ).mockReturnValue( performance.now() + 1500 );
+		fireEvent.keyDown( note(), { key: 'Escape' } );
+		clock.mockRestore();
+		expect( screen.queryByRole( 'button', { name: 'Discard' } ) ).not.toBeInTheDocument();
 		save();
 		act( () => {
 			editAnnotation( SITE, saved );
@@ -133,11 +158,15 @@ describe( 'preview annotation sessions', () => {
 		} );
 		expect( picked ).toBeNull();
 		expect( session().editingId ).toBe( saved );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Delete annotation' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Discard' } ) );
+		expect( session().notes.map( ( item ) => item.id ) ).toEqual( [ draft ] );
+		expect( session().active ).toBe( true );
+		expect( session().editingId ).toBeNull();
 		act( () => {
 			picked = pickAnnotation( SITE, { selector: 'footer' } );
 		} );
 		expect( picked ).not.toBeNull();
+		expect( screen.queryByRole( 'button', { name: 'Discard' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'removes a saved attachment after its note is emptied and dismissed', async () => {

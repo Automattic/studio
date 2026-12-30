@@ -25,7 +25,7 @@ export default class Sidebar {
 	getSiteRow( siteName: string, { includeHidden = false } = {} ) {
 		// The performance comparison runs these page objects against trunk builds
 		// too, whose rows are sections rather than list items.
-		return this.locator.locator( 'li, section' ).filter( {
+		return this.locator.locator( 'li[data-slot="sidebar-menu-item"], section' ).filter( {
 			has: this.page.getByRole( 'button', { name: siteName, exact: true, includeHidden } ),
 		} );
 	}
@@ -92,16 +92,11 @@ export default class Sidebar {
 		}
 	}
 
-	// Imports a backup into a site, confirming the overwrite. The site menu's
-	// "Import" opens this input's native file picker.
-	async importBackup( siteName: string, backupPath: string ) {
+	async selectImportFile( siteName: string, filePath: string ) {
 		await this.ensureOpen();
 		await this.getSiteRow( siteName )
 			.and( this.page.locator( INTERACTIVE_SELECTOR ) )
 			.getByTestId( 'import-backup-file' )
-			.setInputFiles( backupPath );
-		const dialog = this.page.getByRole( 'alertdialog' );
-		await expect( dialog ).toContainText( 'Importing a backup will replace' );
-		await dialog.getByRole( 'button', { name: 'Import' } ).click();
+			.setInputFiles( filePath );
 	}
 }

@@ -8,13 +8,22 @@ export function AttachmentChip( {
 	className,
 	ref,
 	font = 'default',
+	variant = 'default',
 	...props
-}: useRender.ComponentProps< 'div' > & { font?: 'default' | 'mono' } ) {
+}: useRender.ComponentProps< 'div' > & {
+	font?: 'default' | 'mono';
+	variant?: 'default' | 'outline';
+} ) {
 	return useRender( {
 		defaultTagName: 'div',
 		render,
 		ref,
-		props: { className: clsx( styles.chip, className ), 'data-font': font, ...props },
+		props: {
+			className: clsx( styles.chip, className ),
+			'data-font': font,
+			'data-variant': variant,
+			...props,
+		},
 	} );
 }
 

@@ -1,0 +1,225 @@
+.breadcrumb {
+	display: flex;
+	align-items: center;
+	gap: var( --space-1 );
+	min-inline-size: 0;
+	font-weight: var( --font-weight-medium );
+}
+
+.breadcrumb > svg {
+	flex: none;
+	color: var( --muted-foreground );
+}
+
+.breadcrumb > button {
+	min-inline-size: 0;
+}
+
+.breadcrumb > :is( span, a ),
+.breadcrumb > button > span,
+.headerEnd > button > span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.breadcrumb a {
+	color: inherit;
+	-webkit-app-region: no-drag;
+}
+
+.breadcrumb a:is( :hover, :focus-visible ) {
+	text-decoration: underline;
+}
+
+.headerEnd {
+	display: flex;
+	align-items: center;
+	flex: none;
+	gap: var( --space-1 );
+}
+
+.headerEnd > button {
+	min-inline-size: var( --control-size );
+	/* A linked site's name can be any length. */
+	max-inline-size: 160px;
+}
+
+/* Beside the preview, the names in the header need the room more than the buttons' labels. */
+@container site-header ( max-width: 680px ) {
+	.headerEnd > button > span {
+		display: none;
+	}
+}
+
+@container site-header ( max-width: 460px ) {
+	/* The name of what's open comes first; its channel is in the sidebar. */
+	.breadcrumb {
+		flex: none;
+		max-inline-size: 65%;
+	}
+
+	.breadcrumb > :is( a, button ),
+	.breadcrumb > :is( a, button ) + svg {
+		display: none;
+	}
+}
+
+@media ( width < 440px ) {
+	.headerEnd {
+		position: absolute;
+		inset-block-start: var( --band-height );
+		inset-inline-end: var( --band-inset );
+		block-size: var( --band-height );
+	}
+}
+
+.author {
+	align-self: flex-end;
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+
+.loading {
+	display: flex;
+	align-items: center;
+	gap: var( --space-2 );
+	color: var( --muted-foreground );
+}
+
+.channelForm {
+	display: contents;
+}
+
+.channelOptions {
+	align-self: start;
+}
+
+.members {
+	display: contents;
+}
+
+.person {
+	min-block-size: var( --control-size );
+}
+
+.list {
+	display: grid;
+	gap: var( --space-1 );
+	font-size: var( --text-sm );
+}
+
+.name {
+	display: flex;
+	align-items: center;
+	gap: var( --space-1 );
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.memberRow {
+	inline-size: 100%;
+	justify-content: flex-start;
+	padding-inline: 0;
+	border-inline-width: 0;
+	font-size: inherit;
+}
+
+.chevron {
+	margin-inline-start: auto;
+	color: var( --muted-foreground );
+	transition: rotate var( --motion-duration-disclosure ) var( --motion-ease-layout );
+}
+
+.memberRow[aria-expanded='true'] .chevron,
+.moreOptions[aria-expanded='true'] .chevron {
+	rotate: 180deg;
+}
+
+.answers {
+	display: grid;
+	gap: var( --space-4 );
+	padding-block: var( --space-2 );
+}
+
+.remove,
+.addMembers {
+	justify-self: start;
+	align-self: start;
+}
+
+.candidates {
+	display: grid;
+	gap: var( --space-1 );
+	max-block-size: 320px;
+	overflow-y: auto;
+	font-size: var( --text-sm );
+}
+
+.candidates label {
+	display: flex;
+	align-items: center;
+	gap: var( --space-2 );
+	min-block-size: var( --control-size );
+}
+
+.bot {
+	display: grid;
+	overflow-wrap: anywhere;
+}
+
+.details {
+	color: var( --muted-foreground );
+}
+
+.moreOptions {
+	align-self: start;
+}
+
+.audience {
+	justify-content: space-between;
+}
+
+.audienceSummary {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.audienceChoices {
+	display: grid;
+	gap: var( --space-2 );
+	padding-block: var( --space-2 );
+}
+
+.audienceChoices label {
+	display: flex;
+	align-items: center;
+	gap: var( --space-2 );
+}
+
+.changes {
+	display: grid;
+	gap: var( --space-2 );
+	max-block-size: 320px;
+	overflow-y: auto;
+	font-size: var( --text-sm );
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.changes > div {
+	display: grid;
+	gap: var( --space-1 );
+}
+
+.changes del {
+	color: var( --muted-foreground );
+}
+
+.changes ins {
+	text-decoration: none;
+}
+
+.earlier {
+	align-self: center;
+}

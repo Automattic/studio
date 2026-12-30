@@ -44,6 +44,7 @@ export function InputGroupAddon( {
 			role="group"
 			data-slot="input-group-addon"
 			data-align={ align }
+			data-control-size="compact"
 			className={ clsx( styles.addon, className ) }
 			onClick={ ( event ) => {
 				focusControl( event );

@@ -1,9 +1,9 @@
+import { ADMIN_API_SECRET_HEADER, getAdminApiSecret } from '@studio/common/lib/admin-api-secret';
 import { DEFAULT_ADMIN_PASSWORD, encodePassword } from '@studio/common/lib/passwords';
 import {
 	getSetAdminCredentialsRequestBody,
 	requestSetAdminCredentials,
 	shouldSetAdminCredentials,
-	toUrlSearchParams,
 } from 'cli/lib/admin-credentials';
 
 describe( 'admin credentials', () => {
@@ -37,18 +37,6 @@ describe( 'admin credentials', () => {
 		} );
 	} );
 
-	it( 'serializes the admin API body as form data', () => {
-		const params = toUrlSearchParams( {
-			action: 'set_admin_password',
-			username: 'site-owner',
-			password: 'secret',
-		} );
-
-		expect( params.toString() ).toBe(
-			'action=set_admin_password&username=site-owner&password=secret'
-		);
-	} );
-
 	describe( 'requestSetAdminCredentials', () => {
 		const fetchMock = vi.fn();
 
@@ -76,11 +64,15 @@ describe( 'admin credentials', () => {
 				signal
 			);
 
-			expect( fetchMock ).toHaveBeenCalledWith( 'http://localhost:8881/?studio-admin-api', {
-				method: 'POST',
-				body: expect.any( URLSearchParams ),
-				signal,
-			} );
+			expect( fetchMock ).toHaveBeenCalledWith(
+				new URL( 'http://localhost:8881/?studio-admin-api' ),
+				{
+					method: 'POST',
+					headers: { [ ADMIN_API_SECRET_HEADER ]: await getAdminApiSecret() },
+					body: expect.any( URLSearchParams ),
+					signal,
+				}
+			);
 			expect( fetchMock.mock.calls[ 0 ][ 1 ].body.toString() ).toBe(
 				'action=set_admin_password&password=secret&username=site-owner'
 			);

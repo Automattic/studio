@@ -18,6 +18,11 @@
 		z-index: 1;
 	}
 
+	.frame:not( :has( > .image[data-loaded] ) ),
+	.frame:not( :has( > .image[data-loaded] ) )::after {
+		box-shadow: none;
+	}
+
 	.image {
 		width: 100%;
 		height: 100%;

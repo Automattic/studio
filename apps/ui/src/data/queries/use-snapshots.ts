@@ -1,9 +1,10 @@
 import { SNAPSHOT_EVENTS } from '@studio/common/lib/cli-events';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
 import { useEffect } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { accountSitesQueryKey } from '@/data/queries/use-remote-sites';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import {
 	SNAPSHOT_USAGE_QUERY_KEY,
@@ -73,6 +74,7 @@ export function useSyncSnapshotsWithEvents(): void {
 	const queryClient = useQueryClient();
 	useEffect( () => {
 		return connector.onSnapshotEvent( ( event ) => {
+			void queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( 'wpcom' ) } );
 			void queryClient.invalidateQueries( { queryKey: SNAPSHOT_USAGE_QUERY_KEY } );
 			if ( event.event === SNAPSHOT_EVENTS.DELETED_ALL ) {
 				queryClient.setQueryData< Snapshot[] >( SNAPSHOTS_QUERY_KEY, [] );
@@ -92,12 +94,15 @@ export function useSyncSnapshotsWithEvents(): void {
 	}, [ connector, queryClient ] );
 }
 
-export function useDeleteSnapshot() {
+export function useDeleteSnapshot( hostname: string ) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
-	return useMutation( {
-		mutationFn: ( { hostname }: { hostname: string } ) => connector.deleteSnapshot( hostname ),
-		onSuccess: async ( _result, { hostname } ) => {
+	const mutationKey = [ 'delete-snapshot', hostname ];
+	const pending = useIsMutating( { mutationKey, exact: true } ) > 0;
+	const remove = useMutation( {
+		mutationKey,
+		mutationFn: () => connector.deleteSnapshot( hostname ),
+		onSuccess: async () => {
 			await queryClient.invalidateQueries( { queryKey: [ 'remote-sites' ] } );
 			await queryClient.cancelQueries( { queryKey: SNAPSHOTS_QUERY_KEY } );
 			queryClient.setQueryData< Snapshot[] >(
@@ -109,6 +114,7 @@ export function useDeleteSnapshot() {
 		},
 		onError: () => toast.error( __( "Couldn't delete the preview site" ) ),
 	} );
+	return { ...remove, isPending: pending };
 }
 
 export function useRenameSnapshot() {
@@ -127,6 +133,5 @@ export function useRenameSnapshot() {
 					)
 			);
 		},
-		onError: () => toast.error( __( "Couldn't rename the preview site" ) ),
 	} );
 }

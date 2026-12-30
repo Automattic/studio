@@ -19,7 +19,6 @@ import {
 	SelectItem,
 	SelectTrigger,
 	SelectValue,
-	Spinner,
 	Textarea,
 } from '@studio/ds';
 import { CheckIcon, ExternalLinkIcon, PlusIcon } from '@studio/ds/icons';
@@ -28,11 +27,13 @@ import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { useId, useMemo, useState } from 'react';
-import { errorMessage } from '@/data/app-messages';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { errorMessage, toast } from '@/data/app-messages';
+import { DiscardChangesDialog } from '@/features/dialogs';
 import { useConnector } from '@/data/core';
-import { useAuthUser, useLogin } from '@/data/queries/use-auth-user';
+import { useAuthUser, useWordPressAccountAction } from '@/data/queries/use-auth-user';
 import { useSession } from '@/data/queries/use-sessions';
+import { AccountPromptArtwork } from '@/features/account';
 import { entriesToTranscriptItems } from '@/features/chats';
 import styles from './style.module.css';
 import { transcriptToText } from './transcript-text';
@@ -54,6 +55,15 @@ const getAreaOptions = () => [
 	{ value: 'publishing', label: __( 'Publishing' ) },
 ];
 
+interface FeedbackDraft {
+	type: StudioFeedbackType | null;
+	areas: string[];
+	message: string;
+	transcriptSessionId?: string;
+}
+
+const emptyDraft: FeedbackDraft = { type: null, areas: [], message: '' };
+
 /**
  * Sends feedback to the WordPress Studio team without going through a chat. Opened by
  * the `feedback` search param (`?feedback=true`).
@@ -62,30 +72,71 @@ export function FeedbackDialog() {
 	const navigate = useNavigate();
 	const user = useAuthUser();
 	const { feedback } = useSearch( { strict: false } ) as { feedback?: true };
-	const close = () =>
+	const [ draft, setDraft ] = useState( emptyDraft );
+	const [ dirty, setDirty ] = useState( false );
+	const [ discard, setDiscard ] = useState( false );
+	useEffect( () => {
+		if ( ! feedback ) setDiscard( false );
+	}, [ feedback ] );
+	const close = () => {
+		setDraft( emptyDraft );
+		setDirty( false );
 		void navigate( {
 			to: '.',
 			state: true,
 			search: ( { feedback: _feedback, ...rest }: Record< string, unknown > ) => rest,
 			replace: true,
 		} );
+	};
 
 	return (
-		<Dialog open={ !! feedback } onOpenChange={ ( open ) => ! open && close() }>
-			<DialogContent
-				layout="confirmation"
-				className={ user.isSuccess && ! user.data ? styles.signedOutDialog : undefined }
-			>
-				<FeedbackForm />
+		<Dialog
+			open={ !! feedback }
+			onOpenChange={ ( open ) => {
+				if ( ! open ) {
+					if ( dirty ) setDiscard( true );
+					else close();
+				}
+			} }
+		>
+			<DialogContent layout={ user.isSuccess && ! user.data ? 'illustrated' : 'compact' }>
+				<FeedbackForm
+					draft={ draft }
+					setDirty={ setDirty }
+					onChange={ ( changes ) => setDraft( ( current ) => ( { ...current, ...changes } ) ) }
+					onSent={ () => setDraft( ( current ) => ( current === draft ? emptyDraft : current ) ) }
+				/>
 			</DialogContent>
+			<DiscardChangesDialog
+				open={ !! feedback && discard }
+				onOpenChange={ setDiscard }
+				onDiscard={ () => {
+					setDiscard( false );
+					close();
+				} }
+			/>
 		</Dialog>
 	);
 }
 
-function FeedbackForm() {
+function FeedbackForm( {
+	draft,
+	onChange,
+	onSent,
+	setDirty,
+}: {
+	draft: FeedbackDraft;
+	onChange: ( changes: Partial< FeedbackDraft > ) => void;
+	onSent: () => void;
+	setDirty: ( dirty: boolean ) => void;
+} ) {
+	const formRef = useRef< HTMLFormElement >( null );
 	const connector = useConnector();
 	const user = useAuthUser();
-	const login = useLogin( { signup: true, source: 'settings' } );
+	const { promptRef, ...account } = useWordPressAccountAction( {
+		source: 'settings',
+		trackExposure: user.data === null,
+	} );
 	const { sessionId } = useParams( { strict: false } ) as { sessionId?: string };
 	const session = useSession( sessionId );
 	const transcript = useMemo(
@@ -93,36 +144,36 @@ function FeedbackForm() {
 			session.data ? transcriptToText( entriesToTranscriptItems( session.data.entries ) ) : '',
 		[ session.data ]
 	);
-	const [ type, setType ] = useState< StudioFeedbackType | null >( null );
-	const [ areas, setAreas ] = useState< string[] >( [] );
-	const [ message, setMessage ] = useState( '' );
-	const [ includeTranscript, setIncludeTranscript ] = useState( false );
+	const { type, areas, message } = draft;
+	const includeTranscript = !! sessionId && draft.transcriptSessionId === sessionId;
 	const messageId = useId();
 	const transcriptId = useId();
 	const send = useMutation( {
 		mutationFn: ( feedback: { type: StudioFeedbackType; message: string } ) =>
-			connector.sendFeedback( feedback ),
+			connector.sendFeedback!( feedback ),
 	} );
 	const options = getTypeOptions();
 
 	if ( user.isSuccess && ! user.data ) {
 		return (
 			<>
-				<DialogHeader>
+				<DialogHeader illustration={ <AccountPromptArtwork showStudioIcon /> }>
 					<DialogTitle>{ __( 'Send feedback' ) }</DialogTitle>
 					<DialogDescription>
-						{ __( 'Share ideas and report problems directly to the Studio team.' ) }
+						{ account.offlineMessage ??
+							__( 'Share ideas and report problems with the WordPress Studio team.' ) }
 					</DialogDescription>
 				</DialogHeader>
-				<div className={ styles.signInActions }>
-					<FieldError>{ login.error ? errorMessage( login.error ) : null }</FieldError>
+				<DialogFooter>
+					{ account.error && <FieldError>{ errorMessage( account.error ) }</FieldError> }
 					<Button
+						ref={ promptRef }
 						variant="accent"
-						loading={ login.isPending }
-						loadingAnnouncement={ __( 'Connecting to WordPress.com' ) }
-						onClick={ () => login.mutate() }
+						size="xl"
+						disabled={ !! account.offlineMessage }
+						onClick={ () => account.mutate() }
 					>
-						{ __( 'Continue with WordPress.com' ) }
+						{ account.label }
 					</Button>
 					<Button
 						variant="muted-ghost"
@@ -131,7 +182,7 @@ function FeedbackForm() {
 						{ __( 'Report an issue on GitHub' ) }
 						<ExternalLinkIcon data-icon="inline-end" />
 					</Button>
-				</div>
+				</DialogFooter>
 			</>
 		);
 	}
@@ -155,7 +206,7 @@ function FeedbackForm() {
 					</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
-					<DialogClose render={ <Button /> }>{ __( 'Done' ) }</DialogClose>
+					<DialogClose render={ <Button variant="accent" /> }>{ __( 'Done' ) }</DialogClose>
 				</DialogFooter>
 			</>
 		);
@@ -176,11 +227,20 @@ function FeedbackForm() {
 			includeTranscript && transcript
 				? `${ report }\n\n--- Chat transcript ---\n${ transcript }`
 				: report;
-		send.mutate( { type: type ?? 'general', message: body } );
+		setDirty( false );
+		void send
+			.mutateAsync( { type: type ?? 'general', message: body } )
+			.then( onSent )
+			.catch( () => {
+				if ( formRef.current?.isConnected && ! formRef.current.closest( '[data-closed]' ) )
+					setDirty( true );
+				else toast.error( __( 'Couldn’t send feedback' ) );
+			} );
 	};
 
 	return (
 		<form
+			ref={ formRef }
 			className={ styles.form }
 			onSubmit={ ( event ) => {
 				event.preventDefault();
@@ -189,6 +249,9 @@ function FeedbackForm() {
 		>
 			<DialogHeader>
 				<DialogTitle>{ __( 'Send feedback' ) }</DialogTitle>
+				<DialogDescription>
+					{ __( 'Tell us what happened or what you’d like to improve.' ) }
+				</DialogDescription>
 			</DialogHeader>
 			<FieldGroup>
 				<Field>
@@ -197,7 +260,7 @@ function FeedbackForm() {
 						items={ options }
 						value={ type }
 						disabled={ sending }
-						onValueChange={ ( next ) => next && setType( next as StudioFeedbackType ) }
+						onValueChange={ ( next ) => next && onChange( { type: next as StudioFeedbackType } ) }
 					>
 						<SelectTrigger fullWidth aria-label={ __( 'Feedback type' ) }>
 							<SelectValue placeholder={ __( 'Choose a topic' ) } />
@@ -224,11 +287,11 @@ function FeedbackForm() {
 									aria-pressed={ selected }
 									disabled={ sending }
 									onClick={ () =>
-										setAreas( ( current ) =>
-											selected
-												? current.filter( ( value ) => value !== area.value )
-												: [ ...current, area.value ]
-										)
+										onChange( {
+											areas: selected
+												? areas.filter( ( value ) => value !== area.value )
+												: [ ...areas, area.value ],
+										} )
 									}
 								>
 									{ selected ? (
@@ -251,7 +314,10 @@ function FeedbackForm() {
 						value={ message }
 						disabled={ sending }
 						placeholder={ __( 'Share details (required)' ) }
-						onChange={ ( event ) => setMessage( event.target.value ) }
+						onChange={ ( event ) => {
+							onChange( { message: event.target.value } );
+							setDirty( !! event.target.value.trim() );
+						} }
 						autoFocus
 					/>
 					<FieldError>
@@ -267,7 +333,9 @@ function FeedbackForm() {
 						<Checkbox
 							id={ transcriptId }
 							checked={ includeTranscript }
-							onCheckedChange={ setIncludeTranscript }
+							onCheckedChange={ ( checked ) =>
+								onChange( { transcriptSessionId: checked ? sessionId : undefined } )
+							}
 							disabled={ sending }
 						/>
 						<FieldContent>
@@ -282,8 +350,7 @@ function FeedbackForm() {
 				<DialogClose render={ <Button /> } disabled={ sending }>
 					{ __( 'Cancel' ) }
 				</DialogClose>
-				<Button type="submit" variant="accent" disabled={ ! canSend }>
-					{ sending ? <Spinner aria-hidden="true" /> : null }
+				<Button type="submit" variant="accent" loading={ sending } disabled={ ! canSend }>
 					{ __( 'Send' ) }
 				</Button>
 			</DialogFooter>

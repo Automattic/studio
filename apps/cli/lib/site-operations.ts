@@ -181,6 +181,20 @@ function emitOperationsChanged( siteId: string ): Promise< void > {
 }
 
 /**
+ * Marks the operation this process holds on the site as one that stops the site's server and
+ * starts it again, so the apps treat the stop as a restart. Call it before stopping the server.
+ */
+export async function markSiteRestarting( siteId: string ): Promise< void > {
+	await updateConfig( ( config ) => {
+		const operation = config.sites.find( ( site ) => site.id === siteId )?.operation;
+		if ( operation?.pid === process.pid ) {
+			operation.restarting = true;
+		}
+	} );
+	await emitOperationsChanged( siteId );
+}
+
+/**
  * Runs `fn` while holding the site, so no other Studio operation can touch it
  * concurrently. The operation is persisted on the site record, letting the UI
  * disable the actions it blocks and the agent read back why one was refused.

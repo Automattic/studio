@@ -2,9 +2,10 @@ import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-si
 import {
 	getDefaultSidebarChatSort,
 	type SidebarPinnedSort,
-	type SidebarSiteSort,
 	type SidebarChatSort,
 } from '@studio/common/lib/user-settings/preferences';
+import { getEnvironmentLabel } from '@/data/site-environment';
+import { getSiteRowName } from './site-order';
 import { chatPinKey, orderChats, sitePinKey } from '@/data/queries/use-sidebar-pins';
 import type { AiSessionSummary, SiteDetails } from '@/data/core';
 
@@ -14,6 +15,51 @@ export type SiteRow = {
 	// Non-archived, most recent first.
 	chats: AiSessionSummary[];
 };
+
+export type SiteEntry = { id: string; primary: SiteRow; places: SiteRow[] };
+
+export function groupSiteRows(
+	rows: SiteRow[],
+	connections: readonly { liveId: string; localSiteId: string }[]
+): SiteEntry[] {
+	const byId = new Map( rows.map( ( row, index ) => [ row.site.id, { row, index } ] ) );
+	const neighbors = new Map< string, string[] >();
+	for ( const { liveId, localSiteId } of connections ) {
+		if ( ! byId.has( liveId ) || ! byId.has( localSiteId ) ) continue;
+		for ( const [ id, other ] of [
+			[ liveId, localSiteId ],
+			[ localSiteId, liveId ],
+		] ) {
+			const adjacent = neighbors.get( id ) ?? [];
+			adjacent.push( other );
+			neighbors.set( id, adjacent );
+		}
+	}
+
+	const seen = new Set< string >();
+	return rows.flatMap( ( row ) => {
+		if ( seen.has( row.site.id ) ) return [];
+		if ( ! neighbors.has( row.site.id ) ) {
+			return [ { id: row.site.id, primary: row, places: [ row ] } ];
+		}
+		const ids = new Set( [ row.site.id ] );
+		for ( const id of ids ) {
+			for ( const other of neighbors.get( id ) ?? [] ) ids.add( other );
+		}
+		const places = [ ...ids ]
+			.map( ( id ) => byId.get( id )! )
+			.sort( ( a, b ) => a.index - b.index )
+			.map( ( place ) => place.row );
+		const primary =
+			places.find(
+				( { site } ) => site.liveRemote && ! getEnvironmentLabel( site.liveRemote.site )
+			) ??
+			places.find( ( { site } ) => site.liveRemote ) ??
+			row;
+		for ( const id of ids ) seen.add( id );
+		return [ { id: primary.site.id, primary, places } ];
+	} );
+}
 
 export type PinnedItem =
 	| { key: string; row: SiteRow; session?: undefined; siteName?: undefined }
@@ -31,10 +77,16 @@ function byMostRecent( a: AiSessionSummary, b: AiSessionSummary ): number {
 }
 
 // Drafts stay in the site's workspace until the first message is sent.
+// With Multiplayer mode off, the default channel's main chat is listed like any other chat, and
+// the chats of other channels aren't.
 export function getListedSessions(
-	sessions: AiSessionSummary[] | undefined
+	sessions: AiSessionSummary[] | undefined,
+	multiplayer?: boolean
 ): AiSessionSummary[] | undefined {
-	return sessions?.filter( ( session ) => session.firstPrompt );
+	return sessions?.filter(
+		( session ) =>
+			session.firstPrompt && ! ( multiplayer ? session.isChannelMain : session.channelId )
+	);
 }
 
 export function createSiteRows(
@@ -67,11 +119,22 @@ export function createSiteRows(
 	return rows;
 }
 
+export function scopeSidebarCollections(
+	rows: SiteRow[],
+	sessions: AiSessionSummary[] | undefined,
+	siteIds: ReadonlySet< string > | undefined
+): [ SiteRow[], AiSessionSummary[] | undefined ] {
+	if ( ! siteIds ) return [ rows, sessions ];
+	const visible = rows.filter( ( { site } ) => siteIds.has( site.id ) );
+	const sessionIds = new Set( visible.flatMap( ( row ) => row.sessionIds ) );
+	return [ visible, sessions?.filter( ( session ) => sessionIds.has( session.id ) ) ];
+}
+
 function findSessionSiteRow( rows: SiteRow[], sessionId: string ): SiteRow | undefined {
 	return rows.find( ( row ) => row.sessionIds.includes( sessionId ) );
 }
 
-// The site a chat or new-chat route belongs to, and the site whose own page
+// The site a chat, conversation or new-chat route belongs to, and the site whose own page
 // (overview or settings) is open.
 export function getActiveSiteKeys(
 	rows: SiteRow[],
@@ -81,15 +144,19 @@ export function getActiveSiteKeys(
 		pathname,
 	}: { activeSessionId?: string; activeSiteId?: string; pathname: string }
 ): { chat?: string; context?: string } {
+	// A live site's id has a colon, which the path may carry encoded.
+	const path = decodeURIComponent( pathname );
 	const chat =
 		( activeSessionId ? findSessionSiteRow( rows, activeSessionId )?.site.id : undefined ) ||
-		( activeSiteId && pathname === `/sites/${ activeSiteId }/new` ? activeSiteId : undefined );
-	// Site ids are UUIDs, so no URL decoding is needed to compare the path.
+		( activeSiteId &&
+		( path === `/sites/${ activeSiteId }/new` ||
+			path.startsWith( `/sites/${ activeSiteId }/conversations/` ) )
+			? activeSiteId
+			: undefined );
 	const settings =
-		activeSiteId && pathname === `/sites/${ activeSiteId }/settings` ? activeSiteId : undefined;
+		activeSiteId && path === `/sites/${ activeSiteId }/settings` ? activeSiteId : undefined;
 	const context =
-		settings ??
-		( activeSiteId && pathname === `/sites/${ activeSiteId }` ? activeSiteId : undefined );
+		settings ?? ( activeSiteId && path === `/sites/${ activeSiteId }` ? activeSiteId : undefined );
 	return { chat, context };
 }
 
@@ -101,14 +168,14 @@ export function getSidebarCollections(
 		pins,
 		chatOrder,
 		pinnedSort = 'type',
-		siteSort = 'manual',
 		chatSort = getDefaultSidebarChatSort( chatOrder ),
+		chatSortForSite,
 	}: {
 		pins: string[];
 		chatOrder: Record< string, string[] | undefined >;
 		pinnedSort?: SidebarPinnedSort;
-		siteSort?: SidebarSiteSort;
 		chatSort?: SidebarChatSort;
+		chatSortForSite?: ( siteId: string ) => SidebarChatSort | undefined;
 	}
 ) {
 	const pinned = new Set( pins );
@@ -123,25 +190,28 @@ export function getSidebarCollections(
 		if ( row ) {
 			return [ { key, row } ];
 		}
-		return session && ! session.archived
-			? [ { key, session, siteName: findSessionSiteRow( rows, session.id )?.site.name } ]
-			: [];
+		if ( ! session || session.archived ) return [];
+		const site = findSessionSiteRow( rows, session.id )?.site;
+		return [ { key, session, siteName: site ? getSiteRowName( site ) : undefined } ];
 	} );
 	if ( pinnedSort === 'type' ) {
 		pinnedItems.sort( ( a, b ) => Number( !! b.row ) - Number( !! a.row ) );
 	}
 	const siteRows = rows.filter( ( row ) => ! pinned.has( sitePinKey( row.site.id ) ) );
-	if ( siteSort === 'status' ) {
-		siteRows.sort( ( a, b ) => Number( b.site.running ) - Number( a.site.running ) );
-	}
 	const chatsBySite = new Map(
-		rows.map( ( row ) => [
-			row.site.id,
-			orderChats(
-				row.chats.filter( ( session ) => ! isChatPinned( session ) ),
-				chatSort === 'manual' ? chatOrder[ row.site.id ] : undefined
-			),
-		] )
+		rows.map( ( row ) => {
+			const siteId = row.site.id;
+			const sort = pinned.has( sitePinKey( siteId ) )
+				? chatSort
+				: chatSortForSite?.( siteId ) ?? chatSort;
+			return [
+				siteId,
+				orderChats(
+					row.chats.filter( ( session ) => ! isChatPinned( session ) ),
+					sort === 'manual' ? chatOrder[ siteId ] : undefined
+				),
+			];
+		} )
 	);
 
 	const openChats = ( sessions ?? [] )
@@ -179,18 +249,16 @@ export function toggleRevealedSite(
 export function hasSeveralUnfoldedSites(
 	siteRows: SiteRow[],
 	chatsBySite: Map< string, AiSessionSummary[] >,
-	revealed: ReadonlySet< string >
+	revealed: ReadonlySet< string >,
+	hasExtraContent?: ( siteId: string ) => boolean
 ): boolean {
 	return (
 		siteRows.filter(
-			( row ) => revealed.has( row.site.id ) && ( chatsBySite.get( row.site.id )?.length ?? 0 ) > 0
+			( row ) =>
+				revealed.has( row.site.id ) &&
+				( !! chatsBySite.get( row.site.id )?.length || hasExtraContent?.( row.site.id ) )
 		).length > 1
 	);
 }
 
-// A drag reorders only the chats on show; the rest keep their places.
-export function mergeVisibleOrder( ids: string[], reorderedVisibleIds: string[] ): string[] {
-	const moved = [ ...reorderedVisibleIds ];
-	const visible = new Set( reorderedVisibleIds );
-	return ids.map( ( id ) => ( visible.has( id ) ? moved.shift()! : id ) );
-}
+export { mergeVisibleOrder } from '@studio/common/lib/user-settings/sidebar-sections';

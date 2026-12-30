@@ -1,4 +1,5 @@
 import { NotConnectedError } from '../errors';
+import { isUnauthorizedError, refusedCredentials } from '../refused-credentials';
 import { anthropicCatalog } from './catalog';
 import type { AnthropicConfig } from './config';
 import type { AiConnection, ProviderServices } from '../types';
@@ -18,6 +19,10 @@ export const anthropicAi: NonNullable< ProviderServices< AnthropicConfig >[ 'ai'
 			piProvider: 'anthropic',
 			// pi switches to Bearer auth for a subscription token on its own.
 			apiKey: config.method === 'api-key' ? config.apiKey : config.token,
+			rewriteError: ( message ) =>
+				isUnauthorizedError( message )
+					? refusedCredentials( 'anthropic', config.method === 'api-key' ? 'api-key' : 'sign-in' )
+					: undefined,
 			model,
 		};
 	},

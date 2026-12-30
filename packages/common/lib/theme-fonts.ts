@@ -1,5 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
-import path from 'node:path';
+import { sequential } from './sequential';
 
 /** A theme.json `fontFace` entry. */
 export interface ThemeFontFace {
@@ -21,8 +20,15 @@ interface StylesheetFace {
 
 // Google Fonts only serves woff2 files split into unicode-range subsets to
 // browsers it recognizes; other clients get one full TrueType file per weight.
-const BROWSER_USER_AGENT =
-	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
+// A browser is recognized as it is, and Google Fonts refuses a request whose
+// User-Agent a page set itself.
+const STYLESHEET_HEADERS: HeadersInit | undefined =
+	'document' in globalThis || 'WorkerGlobalScope' in globalThis
+		? undefined
+		: {
+				'User-Agent':
+					'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36',
+		  };
 
 const slugify = ( name: string ) =>
 	name
@@ -44,7 +50,7 @@ async function fetchOk( url: string, init?: RequestInit ): Promise< Response > {
  */
 function parseFontFaces( css: string ): StylesheetFace[] {
 	const faces = new Map< string, StylesheetFace >();
-	for ( const [ , subset, body ] of css.matchAll(
+	for ( const [ , subsetName, body ] of css.matchAll(
 		/(?:\/\*\s*([\w-]+)\s*\*\/\s*)?@font-face\s*\{([^}]*)\}/g
 	) ) {
 		const read = ( property: string ) =>
@@ -54,6 +60,8 @@ function parseFontFaces( css: string ): StylesheetFace[] {
 		if ( ! url || ! family ) {
 			continue;
 		}
+		// A Chinese, Japanese, or Korean font comes in slices only their URLs number.
+		const subset = subsetName ?? url.match( /\.(\d+)\.woff2$/ )?.[ 1 ];
 		const style = read( 'font-style' ) ?? 'normal';
 		const weight = Number( read( 'font-weight' ) ?? 400 );
 		const face = faces.get( `${ url } ${ style }` );
@@ -73,18 +81,20 @@ function parseFontFaces( css: string ): StylesheetFace[] {
 	return [ ...faces.values() ];
 }
 
+// Opening a connection for each of a few hundred files at once times out.
+const MAX_DOWNLOADS = 12;
+
 /**
  * Downloads the font files behind a Google Fonts stylesheet URL into the theme's
  * assets/fonts directory and returns the theme.json `fontFace` entries, keyed by
- * family name, pointing at them.
+ * family name, pointing at them. `write` saves a file, creating its folders.
  */
 export async function downloadThemeFonts(
 	stylesheetUrl: string,
-	themeDir: string
+	themeDir: string,
+	write: ( file: string, data: Uint8Array ) => Promise< void >
 ): Promise< Record< string, ThemeFontFace[] > > {
-	const response = await fetchOk( stylesheetUrl, {
-		headers: { 'User-Agent': BROWSER_USER_AGENT },
-	} );
+	const response = await fetchOk( stylesheetUrl, { headers: STYLESHEET_HEADERS } );
 	const faces = parseFontFaces( await response.text() ).map( ( face ) => {
 		const min = Math.min( ...face.weights );
 		const max = Math.max( ...face.weights );
@@ -107,13 +117,14 @@ export async function downloadThemeFonts(
 		throw new Error( `${ stylesheetUrl } declares no font files` );
 	}
 
-	await Promise.all(
-		faces.map( async ( face ) => {
-			const data = Buffer.from( await ( await fetchOk( face.url ) ).arrayBuffer() );
-			await mkdir( path.join( themeDir, path.dirname( face.file ) ), { recursive: true } );
-			await writeFile( path.join( themeDir, face.file ), data );
-		} )
+	const download = sequential(
+		async ( { url, file }: { url: string; file: string } ) => {
+			const data = new Uint8Array( await ( await fetchOk( url ) ).arrayBuffer() );
+			await write( `${ themeDir }/${ file }`, data );
+		},
+		{ concurrent: MAX_DOWNLOADS }
 	);
+	await Promise.all( faces.map( ( face ) => download( face ) ) );
 
 	const fonts: Record< string, ThemeFontFace[] > = {};
 	for ( const face of faces ) {

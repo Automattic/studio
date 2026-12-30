@@ -3,7 +3,7 @@
 	"author": "Automattic Inc.",
 	"private": true,
 	"productName": "Studio",
-	"version": "2.4.0",
+	"version": "2.7.1",
 	"description": "Local WordPress development environment",
 	"homepage": "https://wordpress.studio/",
 	"license": "GPL-2.0-or-later",
@@ -13,7 +13,7 @@
 	},
 	"scripts": {
 		"start": "node ../../scripts/start-studio.mjs",
-		"prestart": "npm -w wp-studio run build && node ../../scripts/ensure-dev-bundle-id.mjs",
+		"prestart": "npm --prefix ../.. -w wp-studio run build && node ../../scripts/ensure-dev-bundle-id.mjs",
 		"make": "electron-vite build --config ./electron.vite.config.ts --outDir=dist && node --experimental-strip-types ../../scripts/build-ui-renderer.ts && electron-forge make .",
 		"make:windows-x64": "electron-vite build --config ./electron.vite.config.ts --outDir=dist && node --experimental-strip-types ../../scripts/build-ui-renderer.ts && electron-forge make . --arch=x64 --platform=win32",
 		"make:windows-arm64": "electron-vite build --config ./electron.vite.config.ts --outDir=dist && node --experimental-strip-types ../../scripts/build-ui-renderer.ts && electron-forge make . --arch=arm64 --platform=win32",
@@ -24,12 +24,13 @@
 		"install:bundle": "npm install --omit=dev --no-audit --no-fund --no-package-lock --no-progress --install-links --no-workspaces && node ../../scripts/apply-available-patches.mjs patches",
 		"package": "electron-vite build --config ./electron.vite.config.ts --outDir=dist && node --experimental-strip-types ../../scripts/build-ui-renderer.ts && electron-forge package .",
 		"release": "electron-forge release .",
-		"start-wayland": "npm -w wp-studio run build && electron-vite build --config ./electron.vite.config.ts --outDir=dist && node --experimental-strip-types ../../scripts/build-ui-renderer.ts && electron-forge start . -- --enable-features=UseOzonePlatform --ozone-platform=wayland",
+		"start-wayland": "npm --prefix ../.. -w wp-studio run build && electron-vite build --config ./electron.vite.config.ts --outDir=dist && node --experimental-strip-types ../../scripts/build-ui-renderer.ts && electron-forge start . -- --enable-features=UseOzonePlatform --ozone-platform=wayland",
 		"typecheck": "tsc -p tsconfig.json --noEmit"
 	},
 	"dependencies": {
 		"@formatjs/intl-localematcher": "^0.5.4",
-		"@sentry/electron": "^8.2.0",
+		"@napi-rs/keyring": "^2.1.2",
+		"@sentry/electron": "^8.5.0",
 		"@vscode/sudo-prompt": "^9.3.2",
 		"@wordpress/i18n": "^6.30.0",
 		"atomically": "^2.1.1",
@@ -50,7 +51,7 @@
 		"@electron-forge/maker-zip": "^8.0.1",
 		"@electron-forge/plugin-auto-unpack-natives": "^8.0.1",
 		"@electron-forge/shared-types": "^8.0.1",
-		"@sentry/vite-plugin": "^11.8.0",
+		"@sentry/vite-plugin": "^11.22.0",
 		"@studio/agent": "file:../../packages/agent",
 		"@studio/blueprints": "file:../../packages/blueprints",
 		"@studio/common": "file:../../packages/common",
@@ -64,7 +65,7 @@
 		"node-api-headers": "1.9.0",
 		"playwright": "^1.64.1",
 		"rimraf": "^6.1.3",
-		"vite": "^8.3.5",
+		"vite": "^8.4.4",
 		"wpcom": "^7.1.1"
 	},
 	"optionalDependencies": {

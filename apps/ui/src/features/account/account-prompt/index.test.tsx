@@ -22,7 +22,7 @@ function Prompt() {
 }
 
 describe( 'AccountPromptDialog', () => {
-	it( 'offers WordPress.com and a different provider without starting authentication for the latter', async () => {
+	it( 'offers the WordPress.com account action alongside a different provider', async () => {
 		const connector = createFakeConnector( { user: null } );
 		const chooseProvider = vi.fn();
 		renderWithProviders(
@@ -40,47 +40,21 @@ describe( 'AccountPromptDialog', () => {
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Choose a different provider' } ) );
 		expect( chooseProvider ).toHaveBeenCalledOnce();
 		expect( connector.authenticate ).not.toHaveBeenCalled();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Continue with WordPress.com' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Log in or create account' } ) );
 		await waitFor( () =>
-			expect( connector.authenticate ).toHaveBeenCalledWith( true, 'assistant_tab' )
-		);
-	} );
-
-	it( 'carries placement, intent and an opaque journey through authentication', async () => {
-		const connector = createFakeConnector( { user: null } );
-		renderWithProviders(
-			<AccountPromptDialog
-				open
-				onOpenChange={ () => {} }
-				title="Publish"
-				description="Connect to publish"
-				source="sync_tab"
-				analytics={ { placement: 'publish', intent: 'publish' } }
-				scope="local-site"
-			/>,
-			{ connector }
-		);
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Log in' } ) );
-		await waitFor( () =>
-			expect( connector.authenticate ).toHaveBeenCalledWith(
+			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
 				false,
-				'sync_tab',
-				expect.objectContaining( {
-					placement: 'publish',
-					intent: 'publish',
-					journey_id: expect.any( String ),
-				} )
+				'assistant_tab',
+				expect.objectContaining( { account_choice: 'browser' } )
 			)
 		);
-		const metadata = connector.authenticate.mock.calls[ 0 ][ 2 ];
-		expect( metadata ).not.toHaveProperty( 'scope' );
 	} );
 
 	it( 'allows retrying login after closing and reopening the prompt', async () => {
 		const connector = createFakeConnector( { user: null } );
 		connector.authenticate.mockReturnValue( new Promise( () => {} ) );
 		renderWithProviders( <Prompt />, { connector } );
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Log in' } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Log in or create account' } ) );
 		await waitFor( () => expect( connector.authenticate ).toHaveBeenCalledTimes( 1 ) );
 		expect( screen.getByText( 'Log in to share your site.' ) ).toBeVisible();
 
@@ -88,9 +62,22 @@ describe( 'AccountPromptDialog', () => {
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Share' } ) );
 
-		const logIn = await screen.findByRole( 'button', { name: 'Log in' } );
+		const logIn = await screen.findByRole( 'button', { name: 'Log in or create account' } );
 		expect( logIn ).toBeEnabled();
 		fireEvent.click( logIn );
+		await waitFor( () => expect( connector.authenticate ).toHaveBeenCalledTimes( 2 ) );
+	} );
+
+	it( 'allows retrying while the first browser login is still pending', async () => {
+		const connector = createFakeConnector( { user: null } );
+		connector.authenticate.mockReturnValue( new Promise( () => {} ) );
+		const { user } = renderWithProviders( <Prompt />, { connector } );
+		const logIn = await screen.findByRole( 'button', { name: 'Log in or create account' } );
+		await user.click( logIn );
+		await waitFor( () => expect( connector.authenticate ).toHaveBeenCalledTimes( 1 ) );
+
+		expect( logIn ).toBeEnabled();
+		await user.click( logIn );
 		await waitFor( () => expect( connector.authenticate ).toHaveBeenCalledTimes( 2 ) );
 	} );
 } );

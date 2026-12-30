@@ -8,19 +8,9 @@ import type { PaletteCommand } from '@/features/commands/studio-commands';
 
 beforeEach( resetAppMessagesForTests );
 
-function setup(
-	collapse: boolean,
-	openChatOnSiteStart = true,
-	batchAnnotations = false,
-	analyticsEnabled = true
-) {
+function setup( collapse: boolean, analyticsEnabled = true ) {
 	const connector = createFakeConnector( {
-		preferences: {
-			autoCollapseSites: collapse,
-			openChatOnSiteStart,
-			batchAnnotations,
-			analyticsEnabled,
-		},
+		preferences: { autoCollapseSites: collapse, analyticsEnabled },
 	} );
 	const result: { current: PaletteCommand[] } = { current: [] };
 	function Probe() {
@@ -38,7 +28,7 @@ it.each( [ false, true ] )(
 	async ( checked ) => {
 		const { connector, command } = setup( checked );
 		const label = ( on: boolean ) =>
-			on ? 'Disable automatic sidebar collapsing' : 'Enable automatic sidebar collapsing';
+			on ? 'Allow multiple sites to stay expanded' : 'Keep one site expanded at a time';
 		await waitFor( () => expect( command()?.label ).toBe( label( checked ) ) );
 		act( () => command()!.run() );
 		await waitFor( () => expect( command()?.label ).toBe( label( ! checked ) ) );
@@ -49,27 +39,23 @@ it.each( [ false, true ] )(
 	}
 );
 
-it( 'uses direct actions once while keeping CLI and instructions as settings links', async () => {
+it( 'uses direct actions once while keeping Auto-start, CLI, and instructions as settings links', async () => {
 	const { connector, result } = setup( false );
-	await waitFor( () =>
-		expect(
-			result.current.find( ( entry ) => entry.id === 'settings-general-auto-start-site' )?.label
-		).toMatch( /^(Enable|Disable) automatic site start/ )
-	);
 	const find = ( id: string ) => result.current.find( ( entry ) => entry.id === id )!;
-	expect( result.current.filter( ( entry ) => entry.label === 'Reset appearance' ) ).toHaveLength(
-		1
+	await waitFor( () =>
+		expect( result.current.filter( ( entry ) => entry.label === 'Reset appearance' ) ).toHaveLength(
+			1
+		)
 	);
-	for ( const id of [
-		'settings-general-auto-start-site',
-		'settings-appearance-reset-appearance',
-		'settings-general-documentation',
-	] ) {
-		expect( find( id ).group ).toBe( 'commands' );
-	}
-	expect( find( 'settings-general-studio-cli' ).group ).toBe( 'settings' );
-	expect( find( 'settings-instructions' ).group ).toBe( 'settings' );
-	expect( find( 'settings-general-studio-cli' ).label ).toBe( 'WordPress Studio CLI for terminal' );
+	expect( find( 'settings-appearance-reset-appearance' ).group ).toBe( 'commands' );
+	expect( find( 'settings-general-auto-start-site' ) ).toMatchObject( {
+		group: 'go-to',
+		label: 'Start the site when you send a message',
+	} );
+	expect( find( 'settings-general-documentation' ).group ).toBe( 'go-to' );
+	expect( find( 'settings-general-studio-cli' ).group ).toBe( 'go-to' );
+	expect( find( 'settings-instructions' ).group ).toBe( 'go-to' );
+	expect( find( 'settings-general-studio-cli' ).label ).toBe( 'Enable the CLI in your terminal' );
 	expect( find( 'settings-instructions' ).label ).toBe( 'Instructions' );
 	act( () => find( 'settings-appearance-reset-appearance' ).run() );
 	await waitFor( () =>
@@ -119,85 +105,30 @@ it.each( [ false, true ] )(
 			fails
 				? {
 						intent: 'error',
-						title: 'Could not update settings. Please try again.',
+						title: 'Couldn’t save your settings',
 				  }
-				: { intent: 'success', title: 'Automatic sidebar collapsing enabled.' }
+				: { intent: 'success', title: 'Only one site will stay expanded at a time.' }
 		);
 	}
 );
 
-it.each( [ false, true ] )(
-	'changes the startup layout from the command palette (split: %s)',
-	async ( split ) => {
-		const { connector, result } = setup( false, split );
-		const command = () =>
-			result.current.find( ( entry ) => entry.id === 'settings-general-open-chat-on-site-start' );
-		await waitFor( () =>
-			expect( command()?.label ).toBe(
-				split ? 'Hide chat when starting sites' : 'Show chat when starting sites'
-			)
-		);
-		expect( command()?.aliases ).toContain( 'Start sites with chat' );
-		act( () => command()!.run() );
-		await waitFor( () =>
-			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
-				{
-					openChatOnSiteStart: ! split,
-				},
-				undefined
-			)
-		);
-		await waitFor( () =>
-			expect( getVisibleToasts()[ 0 ]?.title ).toBe(
-				split ? 'Sites will start with the panel expanded.' : 'Sites will start with chat.'
-			)
-		);
-	}
-);
-
-it.each( [ false, true ] )(
-	'toggles app-wide Batch notes from the palette (%s)',
-	async ( checked ) => {
-		const { connector, result } = setup( false, true, checked );
-		const command = () =>
-			result.current.find( ( entry ) => entry.id === 'settings-general-batch-notes' );
-		await waitFor( () =>
-			expect( command()?.label ).toBe( checked ? 'Disable batch notes' : 'Enable batch notes' )
-		);
-		act( () => command()!.run() );
-		await waitFor( () =>
-			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
-				{ batchAnnotations: ! checked },
-				undefined
-			)
-		);
-	}
-);
-it( 'resets tips without resetting guide progress or interface preferences', async () => {
-	const { connector, result } = setup( false );
-	const reset = () => result.current.find( ( entry ) => entry.id === 'reset-tips' );
-	await waitFor( () => expect( reset() ).toBeDefined() );
-	act( () => reset()!.run() );
-	await waitFor( () =>
-		expect( connector.setOnboardingHints ).toHaveBeenCalledWith( {
-			annotateHintDismissed: false,
-		} )
-	);
-	expect( connector.setUserPreferences ).not.toHaveBeenCalled();
-	expect( connector.setOnboardingCompleted ).not.toHaveBeenCalled();
-} );
-
-it( 'offers enabling usage statistics until it is enabled', async () => {
-	const { connector, result } = setup( false, true, false, false );
+it( 'offers sharing usage data until it is enabled', async () => {
+	const { connector, result } = setup( false, false );
 	const command = () =>
 		result.current.find( ( entry ) => entry.id === 'settings-general-usage-statistics' );
-	await waitFor( () => expect( command()?.label ).toBe( 'Enable anonymous usage statistics' ) );
+	await waitFor( () => expect( command()?.label ).toBe( 'Share usage data' ) );
 	act( () => command()!.run() );
 	await waitFor( () =>
 		expect( connector.setUserPreferences ).toHaveBeenCalledWith(
 			{ analyticsEnabled: true },
-			{ surface: 'settings' }
+			undefined
 		)
 	);
 	await waitFor( () => expect( command() ).toBeUndefined() );
+	await waitFor( () =>
+		expect( getVisibleToasts().at( 0 ) ).toMatchObject( {
+			title: 'You’re now sharing usage data',
+			description: undefined,
+		} )
+	);
 } );

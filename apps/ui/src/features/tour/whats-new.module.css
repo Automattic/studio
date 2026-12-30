@@ -1,0 +1,141 @@
+.dialog {
+	padding-block-end: var( --space-8 );
+}
+.header {
+	padding-top: 0;
+}
+.footer {
+	gap: var( --space-6 );
+	align-items: center;
+}
+.description {
+	min-height: 2lh;
+	text-wrap: balance;
+}
+.art {
+	container-type: size;
+	position: relative;
+	height: clamp( 150px, 32dvh, 240px );
+	margin: calc( -1 * var( --dialog-inset ) ) calc( -1 * var( --dialog-inset ) ) var( --space-2 );
+	--preview-dot: var( --foreground );
+}
+.art canvas {
+	mask-image: linear-gradient( to right, transparent, var( --foreground ) 24% 76%, transparent ),
+		linear-gradient( transparent, var( --foreground ) 30% 42%, transparent 96% );
+	mask-composite: intersect;
+}
+.pages {
+	display: flex;
+	align-items: center;
+}
+.dot {
+	width: 24px;
+	height: 28px;
+	border-radius: var( --radius-full );
+}
+.dot::after {
+	content: '';
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: currentColor;
+	opacity: 0.25;
+}
+.dot:is( :hover, :focus-visible )::after {
+	opacity: 0.65;
+}
+.dot[aria-current]::after {
+	opacity: 1;
+}
+.example {
+	position: absolute;
+	inset: 0;
+	margin: auto;
+	width: min( 76%, 248px );
+	height: fit-content;
+	padding: var( --space-2 );
+	border-radius: var( --radius-xl );
+	background: var( --sidebar-surface );
+	box-shadow:
+		0 0 0 1px var( --border ),
+		var( --shadow-dialog );
+}
+.example::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	background: linear-gradient(
+		var( --sidebar-surface ),
+		transparent 38% 62%,
+		var( --sidebar-surface )
+	);
+}
+.chat {
+	position: absolute;
+	inset: var( --space-2 ) 0 0;
+	margin: auto;
+	width: min( 84%, 288px );
+	height: fit-content;
+	text-align: start;
+}
+.chat .example,
+.chat .checkpoints {
+	position: relative;
+	width: min( 100%, var( --card-width, 248px ) );
+	margin: var( --space-2 ) 0 0;
+}
+.available {
+	margin-inline-start: auto;
+	color: var( --success );
+}
+@container (height < 200px) or (width < 340px) {
+	.chat {
+		zoom: 0.85;
+	}
+}
+@container (height < 165px) {
+	.chat {
+		zoom: 0.75;
+	}
+}
+.checkpoints {
+	composes: example;
+	--card-width: 264px;
+	display: grid;
+	gap: var( --space-2 );
+	padding: var( --space-3 ) var( --space-4 );
+	text-align: start;
+}
+.checkpoint {
+	display: flex;
+	gap: var( --space-1 );
+	align-items: center;
+}
+.details {
+	flex: 1;
+	font-size: var( --text-sm );
+	min-width: 0;
+	line-height: var( --space-5 );
+}
+.details > div {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.details > div:last-child {
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+.checkpoints::after {
+	background: linear-gradient(
+		var( --sidebar-surface ),
+		transparent 18% 82%,
+		var( --sidebar-surface )
+	);
+}
+@container (width < 340px) {
+	.chat {
+		width: 76%;
+	}
+}

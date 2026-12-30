@@ -8,20 +8,23 @@ import { arePathsEqual, isWordPressDirectory } from '@studio/common/lib/fs-utils
 import { forgetSiteInSidebar } from '@studio/common/lib/user-settings/user-preferences';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
-import { getSiteEmailDirectory } from '@studio/common/sites/site-email';
+import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import trash from 'trash';
 import { deleteSiteCertificate } from 'cli/lib/certificate-manager';
+import { removeStore } from 'cli/lib/checkpoints';
 import { connectToDaemon, disconnectFromDaemon, emitCliEvent } from 'cli/lib/daemon-client';
 import { removeDomainFromHosts } from 'cli/lib/hosts-file';
+import { getSiteRuntimeDirectory } from 'cli/lib/native-php/site-runtime';
 import { deleteSnapshotSite } from 'cli/lib/preview-sites';
 import { withSiteOperations } from 'cli/lib/site-operations';
 import { stopProxyIfNoSitesNeedIt } from 'cli/lib/site-utils';
 import { deleteSiteVersionData } from 'cli/lib/site-versions';
 import { getSnapshotsFromConfig, deleteSnapshotFromConfig } from 'cli/lib/snapshots';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { untildify } from 'cli/lib/utils';
 import { isServerRunning, stopWordPressServer } from 'cli/lib/wordpress-server-manager';
+import { deleteSiteOpcache } from 'cli/lib/wp-cli-php-ini';
 import { Logger, LoggerError } from 'cli/logger';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { builder } from 'cli/commands/site/delete.command';
@@ -438,13 +441,26 @@ async function deleteSite(
 		);
 	}
 
-	// The email the site sent and its file hashes live in Studio's directory, not the site's.
+	// The email the site sent, its file hashes, its compiled code and the PHP files its server
+	// runs live in Studio's directory, not the site's.
 	try {
 		fs.rmSync( getSiteEmailDirectory( site.id ), { recursive: true, force: true } );
+		fs.rmSync( getSiteRuntimeDirectory( site.id ), { recursive: true, force: true } );
 		deleteSiteVersionData( site.id );
+		deleteSiteOpcache( site.id );
 	} catch ( error ) {
 		logger.reportError(
 			new LoggerError( __( 'Failed to delete the email files. Proceeding anyway…' ), error ),
+			false
+		);
+	}
+
+	// Its checkpoints live in Studio's directory too, so they go whether or not its files do.
+	try {
+		removeStore( site.id );
+	} catch ( error ) {
+		logger.reportError(
+			new LoggerError( __( 'Failed to delete the site’s checkpoints. Proceeding anyway…' ), error ),
 			false
 		);
 	}
@@ -471,8 +487,8 @@ async function deleteSite(
 			} else {
 				const warning = sprintf(
 					// translators: %s: the folders that are still on disk, separated by commas
-					__( 'The site files could not be moved to trash. Delete them yourself: %s' ),
-					remainingPaths.join( ', ' )
+					__( 'The site was removed from WordPress Studio. To finish, delete %s.' ),
+					remainingPaths.map( ( remainingPath ) => `“${ remainingPath }”` ).join( ', ' )
 				);
 				warnings.push( warning );
 				logger.reportError( new LoggerError( warning, trashError ), false );
@@ -489,7 +505,6 @@ async function deleteSite(
 	// Best-effort — wrapped so telemetry can never fail a delete.
 	try {
 		await recordTracksEvent( TRACKS_EVENTS.SITE_DELETE, {
-			...getTracksOrigin(),
 			delete_files: deleteFiles,
 		} );
 	} catch {

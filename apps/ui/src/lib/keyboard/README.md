@@ -12,8 +12,8 @@ import { isShortcut, isTextEntry, useConfirmOnEnter } from '@/lib/keyboard';
 // ⌘K on macOS, Ctrl+K elsewhere, unless the user is typing.
 if ( isShortcut( event, 'k' ) && ! isTextEntry( event.target ) ) openPalette();
 
-// Return presses the dialog's "Delete" button from anywhere inside it.
-const handleKeyDown = useConfirmOnEnter( __( 'Delete' ) );
+// Return presses the dialog's "Start new chat" button from anywhere inside it.
+const handleKeyDown = useConfirmOnEnter( __( 'Start new chat' ) );
 <DialogContent onKeyDown={ handleKeyDown }>…</DialogContent>;
 ```
 

@@ -11,20 +11,18 @@ interface LayoutState {
 
 type LayoutUpdate = () => void | Promise< unknown >;
 
-export const WorkspaceLayoutTracksContext = createContext< {
-	siteId?: string;
-	run: ( update: LayoutUpdate, userInitiated?: boolean ) => void;
-} | null >( null );
+export const WorkspaceLayoutTracksContext = createContext<
+	( ( update: LayoutUpdate, userInitiated?: boolean, siteId?: string ) => void ) | null
+>( null );
 
 export function useUserWorkspaceLayoutTransition( siteId?: string ) {
-	const workspace = useContext( WorkspaceLayoutTracksContext );
+	const run = useContext( WorkspaceLayoutTracksContext );
 	return useCallback(
 		( update: LayoutUpdate, targetSiteId = siteId ) => {
-			if ( workspace && targetSiteId && workspace.siteId === targetSiteId ) {
-				workspace.run( update, true );
-			} else void update();
+			if ( run && targetSiteId ) run( update, true, targetSiteId );
+			else void update();
 		},
-		[ workspace, siteId ]
+		[ run, siteId ]
 	);
 }
 
@@ -58,7 +56,12 @@ export function useWorkspaceLayoutTracks( state: LayoutState ) {
 		}
 	} );
 
-	return useCallback( ( update: () => void | Promise< unknown >, userInitiated = false ) => {
+	// Updates for a site other than the one on show run untracked.
+	return useCallback( ( update: LayoutUpdate, userInitiated = false, siteId?: string ) => {
+		if ( siteId && siteId !== current.current.siteId ) {
+			void update();
+			return;
+		}
 		if ( ! userInitiated ) {
 			pending.current = null;
 			void update();

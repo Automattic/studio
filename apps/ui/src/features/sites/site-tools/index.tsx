@@ -1,20 +1,22 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { designSheet, parseDesignMd, themeJsonDesign } from '@studio/design-md';
-import { Button, Kbd, Menu } from '@studio/ds';
+import { Menu, ShortcutButton } from '@studio/ds';
 import {
 	DatabaseIcon,
 	DesignSystemIcon,
 	GlobeIcon,
 	PaperPlaneIcon,
+	PlayIcon,
 	WordPressIcon,
 } from '@studio/ds/icons';
 import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useId, useMemo, useRef } from 'react';
-import { previewTabsKey, usePreviewTabs } from '@/data/preview-tabs';
+import { previewTabsKey, useOpenPreviewTab } from '@/data/preview-tabs';
 import { useSiteDesign } from '@/data/queries/use-site-design';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
-import { useSessionPreviewUI } from '@/data/use-session-ui';
+import { getSiteType, siteIcons } from '@/data/site-environment';
+import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { getSiteUrl } from '@/features/sites/get-site-url';
@@ -24,6 +26,7 @@ import {
 	EMAIL_PREVIEW_PATH,
 	getRealmNavigationPath,
 } from '@/features/sites/site-preview/address-bar';
+import { useLivePreviewCanSignIn } from '@/features/sites/site-preview/use-live-preview-sign-in';
 import { usePreviewOpenTracks } from '@/features/sites/site-preview/use-preview-open-tracks';
 import { isDialogOpen, isTextEntry } from '@/lib/keyboard';
 import styles from './style.module.css';
@@ -56,19 +59,15 @@ export function useSiteToolActions(
 	{ liveUrl, onNavigate }: { liveUrl?: string; onNavigate?: ( path: string ) => void } = {}
 ) {
 	const navigate = useNavigate();
-	const preview = useSessionPreviewUI();
+	const preview = useSessionPreviewActions();
 	const startSite = useStartSiteWithChat();
-	const tabs = usePreviewTabs( previewTabsKey( site.id, liveUrl ) );
+	const openTab = useOpenPreviewTab( previewTabsKey( site.id, liveUrl ) );
 	const runLayoutTransition = useUserWorkspaceLayoutTransition( site.id );
 	const trackOpen = usePreviewOpenTracks();
 	const open = async ( path: string ) => {
 		const location = liveUrl ? path : getRealmNavigationPath( path, getSiteUrl( site ) );
 		if ( onNavigate ) onNavigate( location );
-		else {
-			if ( ! liveUrl && ! site.running && tabs.workspace.tabs.length === 1 ) {
-				tabs.patch( tabs.workspace.selectedId, { path: location, title: null } );
-			} else tabs.add( location );
-		}
+		else openTab( location, { reuse: ! liveUrl && ! site.running } );
 		if (
 			! liveUrl &&
 			! site.running &&
@@ -77,9 +76,9 @@ export function useSiteToolActions(
 			return;
 		trackOpen( path );
 		runLayoutTransition( () => {
-			preview.setSite( site.id );
-			preview.setOpen( true );
-			if ( preview.siteId !== site.id ) {
+			preview?.setSite( site.id );
+			preview?.setOpen( true );
+			if ( preview?.current().siteId !== site.id ) {
 				return navigate( { to: '/sites/$siteId', params: { siteId: site.id } } );
 			}
 		} );
@@ -92,8 +91,11 @@ export function useSiteToolActions(
 		},
 		openEmail: () => void open( EMAIL_PREVIEW_PATH ),
 		openDesignSystem: () => void open( DESIGN_SYSTEM_PREVIEW_PATH ),
+		openPath: ( path: string ) => void open( path ),
 	};
 }
+
+type SiteToolActions = Omit< ReturnType< typeof useSiteToolActions >, 'openPath' >;
 
 function useAvailableSiteTools( site: SiteDetails, live: boolean ) {
 	const { data: design } = useSiteDesign( site );
@@ -108,14 +110,19 @@ function useAvailableSiteTools( site: SiteDetails, live: boolean ) {
 			return false;
 		}
 	}, [ design ] );
+	// A live site's preview shows its pages and, where it signs in, its dashboard.
+	const liveAdmin = useLivePreviewCanSignIn( site.id );
 	return ( [ 'frontend', 'admin', 'design', 'database', 'email' ] as const )
 		.filter(
 			( id ) =>
-				( ! live || id === 'frontend' || id === 'admin' ) && ( id !== 'design' || designAvailable )
+				( ! live || id === 'frontend' || ( id === 'admin' && liveAdmin ) ) &&
+				( id !== 'design' || designAvailable )
 		)
 		.map( ( id ) => ( {
 			id,
 			...getSiteTool( id ),
+			...( live &&
+				id === 'frontend' && { Icon: siteIcons[ getSiteType( site.liveRemote?.site ) ] } ),
 			disabled: id === 'database' && site.phpMyAdminSupported === false,
 		} ) );
 }
@@ -127,7 +134,7 @@ export function SiteToolLauncher( {
 	active = true,
 }: {
 	site: SiteDetails;
-	actions: ReturnType< typeof useSiteToolActions >;
+	actions: SiteToolActions;
 	live?: boolean;
 	active?: boolean;
 } ) {
@@ -170,21 +177,22 @@ export function SiteToolLauncher( {
 			role="group"
 			aria-label={ __( 'Project tools' ) }
 		>
-			{ tools.map( ( { id, label, Icon, shortcut, action, disabled } ) => (
-				<Button
-					key={ id }
-					variant="muted"
-					layout="inline"
-					disabled={ busy || disabled }
-					aria-describedby={ id === 'database' && databaseReason ? databaseReasonId : undefined }
-					onClick={ actions[ action ] }
-					aria-keyshortcuts={ shortcut }
-				>
-					<Icon data-icon="inline-start" />
-					<span>{ label }</span>
-					<Kbd className={ styles.shortcut }>{ shortcut }</Kbd>
-				</Button>
-			) ) }
+			{ tools.map( ( { id, label, Icon, shortcut, action, disabled } ) => {
+				const startsSite = id === 'frontend' && ! live && ! site.running;
+				const ToolIcon = startsSite ? PlayIcon : Icon;
+				return (
+					<ShortcutButton
+						key={ id }
+						shortcut={ shortcut }
+						disabled={ busy || disabled }
+						aria-describedby={ id === 'database' && databaseReason ? databaseReasonId : undefined }
+						onClick={ actions[ action ] }
+					>
+						<ToolIcon data-icon="inline-start" />
+						{ startsSite ? __( 'Start site' ) : label }
+					</ShortcutButton>
+				);
+			} ) }
 			{ databaseReason && (
 				<p id={ databaseReasonId } className={ styles.databaseReason }>
 					{ databaseReason }
@@ -201,7 +209,7 @@ export function SiteToolMenuItems( {
 	includeAdmin = true,
 }: {
 	site: SiteDetails;
-	actions: ReturnType< typeof useSiteToolActions >;
+	actions: SiteToolActions;
 	live?: boolean;
 	includeAdmin?: boolean;
 } ) {

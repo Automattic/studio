@@ -1,28 +1,16 @@
 import { useLayoutEffect, useState } from 'react';
 
 /** Fades only the content that can scroll behind a fixed edge. */
-export function useScrollFade< T extends HTMLElement >( {
-	inset = false,
-}: { inset?: boolean } = {} ) {
+export function useScrollFade< T extends HTMLElement >() {
 	const [ element, setElement ] = useState< T | null >( null );
 	useLayoutEffect( () => {
 		if ( ! element ) return;
 		const measure = () => {
-			const style = getComputedStyle( element );
-			const size = parseFloat( style.getPropertyValue( '--surface-fade-size' ) ) || 24;
+			const size =
+				parseFloat( getComputedStyle( element ).getPropertyValue( '--surface-fade-size' ) ) || 24;
 			const top = Math.max( 0, element.scrollTop );
 			const bottom = Math.max( 0, element.scrollHeight - element.clientHeight - top );
-			const topSize = Math.min( top, inset ? parseFloat( style.paddingTop ) : size );
-			const bottomSize = inset
-				? parseFloat( style.paddingBottom ) + Math.min( bottom, size )
-				: Math.min( bottom, size );
-			element.style.setProperty( '--scroll-fade-top', `${ topSize }px` );
-			element.style.setProperty( '--scroll-fade-bottom', `${ bottomSize }px` );
-			element.style.setProperty( '--scroll-fade-top-inset', '0px' );
-			element.style.setProperty(
-				'--scroll-fade-bottom-inset',
-				`${ Math.max( 0, bottomSize - size ) }px`
-			);
+			element.style.setProperty( '--scroll-fade-bottom', `${ Math.min( bottom, size ) }px` );
 			element.toggleAttribute( 'data-scroll-top', top > 1 );
 			element.toggleAttribute( 'data-scroll-bottom', bottom > 1 );
 		};
@@ -55,6 +43,6 @@ export function useScrollFade< T extends HTMLElement >( {
 			mutation.disconnect();
 			element.removeEventListener( 'scroll', schedule );
 		};
-	}, [ element, inset ] );
+	}, [ element ] );
 	return setElement;
 }

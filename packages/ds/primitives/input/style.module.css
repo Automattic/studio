@@ -1,14 +1,13 @@
 @layer ui {
 	.input {
+		composes: field from '../control.module.css';
+		composes: field from '../focus.module.css';
 		width: 100%;
 		min-width: 0;
-		height: var( --control-size );
-		padding: var( --space-1 ) var( --space-control-inline );
-		border: var( --border-width ) solid var( --input );
-		border-radius: var( --radius-control );
+		padding-block: var( --space-1 );
+		border-color: var( --input );
 		font-size: var( --text-sm );
 		line-height: var( --text-sm--line-height );
-		outline: none;
 	}
 
 	.input::placeholder {
@@ -17,7 +16,7 @@
 
 	:where( [data-control-size='compact'] ) .input:not( [data-variant='group'] ) {
 		height: var( --control-size-compact );
-		padding-block: 0;
+		padding: 0 var( --space-control-compact-inline );
 		border-radius: var( --radius-control-compact );
 	}
 
@@ -25,12 +24,6 @@
 		cursor: not-allowed;
 		opacity: 0.5;
 		pointer-events: none;
-	}
-
-	.input:is( [data-variant='default'], [data-variant='ghost'] ):focus-visible {
-		border-color: var( --ring );
-		outline: var( --focus-border-width ) solid var( --ring );
-		outline-offset: calc( -1 * var( --border-width ) );
 	}
 
 	.input[data-variant='ghost'] {
@@ -54,8 +47,33 @@
 		border-color: var( --destructive );
 	}
 
-	.input[data-adorned] {
-		padding-inline-end: 36px;
+	.input[data-fade-start] {
+		--input-fade-start: var( --space-3 );
+	}
+
+	.input[data-fade-end] {
+		--input-fade-end: var( --space-3 );
+	}
+
+	.input:is( [data-fade-start], [data-fade-end] ) {
+		--input-fade-direction: to right;
+
+		/* Subtract only from the text area so the field border and focus ring stay solid. */
+		mask-image: linear-gradient( black, black ),
+			linear-gradient(
+				var( --input-fade-direction ),
+				black 0,
+				transparent var( --input-fade-start, 0px ),
+				transparent calc( 100% - var( --input-fade-end, 0px ) ),
+				black 100%
+			);
+		mask-clip: no-clip, content-box;
+		mask-origin: border-box, content-box;
+		mask-composite: subtract;
+	}
+
+	.input:is( [data-fade-start], [data-fade-end] ):dir( rtl ) {
+		--input-fade-direction: to left;
 	}
 
 	.input[data-variant='group'] {
@@ -63,19 +81,5 @@
 		border: 0;
 		border-radius: 0;
 		box-shadow: none;
-	}
-
-	.adorned {
-		position: relative;
-		display: block;
-		width: 100%;
-		min-width: 0;
-	}
-
-	.adornment {
-		position: absolute;
-		top: 50%;
-		inset-inline-end: var( --space-1 );
-		transform: translateY( -50% );
 	}
 }

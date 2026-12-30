@@ -1,3 +1,4 @@
+import { EXPORT_SQL, IMPORT_SQL } from '../mysql-backup';
 import { shellQuote } from './shell';
 
 /*
@@ -5,98 +6,6 @@ import { shellQuote } from './shell';
  * the MySQL client goes through WordPress's own database connection, and tar and gzip through PHP's
  * streams. Warnings go to stderr, so they can't end up in what a script writes to stdout.
  */
-
-// Writes the tables in STUDIO_TABLES (comma-separated) to STUDIO_FILE as SQL, as mysqldump would.
-const EXPORT_SQL = `ini_set( 'display_errors', 'stderr' );
-global $wpdb;
-$db = $wpdb->dbh;
-$out = fopen( getenv( 'STUDIO_FILE' ), 'wb' );
-if ( ! $db instanceof mysqli || ! $out ) {
-	WP_CLI::error( 'Studio can’t export this database without mysqldump.' );
-}
-fwrite( $out, "/*!40101 SET NAMES utf8mb4 */;\\n/*!40014 SET FOREIGN_KEY_CHECKS=0 */;\\n" );
-foreach ( array_filter( explode( ',', getenv( 'STUDIO_TABLES' ) ) ) as $table ) {
-	$create = mysqli_query( $db, "SHOW CREATE TABLE \`$table\`" );
-	$rows = $create ? mysqli_query( $db, "SELECT * FROM \`$table\`", MYSQLI_USE_RESULT ) : false;
-	if ( ! $rows ) {
-		WP_CLI::error( mysqli_error( $db ) );
-	}
-	fwrite( $out, "\\nDROP TABLE IF EXISTS \`$table\`;\\n" . mysqli_fetch_row( $create )[1] . ";\\n" );
-	// Binary strings go as hex, which no character set can change on the way.
-	$binary = array();
-	foreach ( mysqli_fetch_fields( $rows ) as $field ) {
-		$binary[] = 63 === $field->charsetnr && $field->type >= 249 && $field->type <= 254;
-	}
-	$values = '';
-	while ( $row = mysqli_fetch_row( $rows ) ) {
-		foreach ( $row as $i => $value ) {
-			if ( null === $value ) {
-				$row[ $i ] = 'NULL';
-			} elseif ( $binary[ $i ] && '' !== $value ) {
-				$row[ $i ] = '0x' . bin2hex( $value );
-			} else {
-				$row[ $i ] = "'" . mysqli_real_escape_string( $db, $value ) . "'";
-			}
-		}
-		$values .= ( '' === $values ? '' : ',' ) . '(' . implode( ',', $row ) . ')';
-		if ( strlen( $values ) > 1048576 ) {
-			fwrite( $out, "INSERT INTO \`$table\` VALUES $values;\\n" );
-			$values = '';
-		}
-	}
-	if ( '' !== $values ) {
-		fwrite( $out, "INSERT INTO \`$table\` VALUES $values;\\n" );
-	}
-	mysqli_free_result( $rows );
-}
-fwrite( $out, "/*!40014 SET FOREIGN_KEY_CHECKS=1 */;\\n" );
-fclose( $out );`;
-
-// Runs the SQL on stdin, one statement at a time, and stops at the first one that fails. A semicolon
-// ends a statement only outside quotes, since content often has one inside.
-const IMPORT_SQL = `ini_set( 'display_errors', 'stderr' );
-global $wpdb;
-$db = $wpdb->dbh;
-if ( ! $db instanceof mysqli ) {
-	WP_CLI::error( 'Studio can’t import into this database without the mysql client.' );
-}
-$run = function ( $sql ) use ( $db ) {
-	if ( '' !== trim( $sql ) && ! mysqli_query( $db, $sql ) ) {
-		WP_CLI::error( mysqli_error( $db ) );
-	}
-};
-$run( 'SET FOREIGN_KEY_CHECKS=0' );
-$in = fopen( 'php://stdin', 'rb' );
-$statement = '';
-$quote = '';
-while ( false !== ( $line = fgets( $in ) ) ) {
-	if ( '' === $quote && '' === trim( $statement ) && preg_match( '/^\\s*(--|#|$)/', $line ) ) {
-		continue;
-	}
-	$length = strlen( $line );
-	$start = 0;
-	for ( $i = 0; $i < $length; $i++ ) {
-		$i += strcspn( $line, '' === $quote ? "'\\"\`;" : $quote . '\\\\', $i );
-		if ( $i >= $length ) {
-			break;
-		}
-		$char = $line[ $i ];
-		if ( '\\\\' === $char ) {
-			$i++;
-		} elseif ( '' !== $quote ) {
-			$quote = $char === $quote ? '' : $quote;
-		} elseif ( ';' === $char ) {
-			$run( $statement . substr( $line, $start, $i - $start ) );
-			$statement = '';
-			$start = $i + 1;
-		} else {
-			$quote = $char;
-		}
-	}
-	$statement .= substr( $line, $start );
-}
-$run( $statement );
-$run( 'SET FOREIGN_KEY_CHECKS=1' );`;
 
 // Unpacks the .tar.gz STUDIO_ARCHIVE into the folder STUDIO_TO: its folders and files, with the long
 // names of PAX and GNU headers.
@@ -238,20 +147,52 @@ while ( false !== ( $item = fgets( STDIN ) ) ) {
 }
 fwrite( $out, str_repeat( "\\0", 1024 ) );`;
 
+// The database WordPress connected to, which a db.php drop-in decides: `sqlite` when the SQLite
+// driver loaded, `mysql` when the site is on MySQL, `mysql-marked` when it is on MySQL but WP-CLI's
+// `db` commands, which go by a drop-in's text and DB_ENGINE rather than by what loaded, would take it
+// for SQLite, and `other` for another drop-in, such as HyperDB's.
+const DATABASE_ENGINE = `global $wpdb;
+if ( class_exists( 'WP_SQLite_DB', false ) && $wpdb instanceof WP_SQLite_DB ) {
+	$engine = 'sqlite';
+} elseif ( $wpdb->dbh instanceof mysqli ) {
+	$dropin = WP_CONTENT_DIR . '/db.php';
+	$marked = ( defined( 'DB_ENGINE' ) && 'sqlite' === DB_ENGINE )
+		|| defined( 'SQLITE_DB_DROPIN_VERSION' )
+		|| ( is_file( $dropin ) && false !== strpos( (string) file_get_contents( $dropin ), 'SQLITE_DB_DROPIN_VERSION' ) );
+	$engine = $marked ? 'mysql-marked' : 'mysql';
+} else {
+	$engine = 'other';
+}
+echo "studio-engine:$engine\\n";`;
+
 /**
  * Shell functions for what scripts need beyond PHP, each using the server's own tool when it has one.
  * They need `studio_wp` (`inSite`).
  */
 export const FALLBACKS = `studio_has() { command -v "$1" >/dev/null 2>&1; }
+# Sets studio_db_engine to the database WordPress connected to, asking once a script.
+studio_engine() {
+	[ -z "\${studio_db_engine:-}" ] || return 0
+	studio_db_engine=$(studio_wp eval ${ shellQuote( DATABASE_ENGINE ) })
+	studio_db_engine=$(printf '%s\\n' "$studio_db_engine" | sed -n 's/^studio-engine://p' | tail -n 1)
+}
+# Whether WP-CLI's \`db\` command, with one of the client tools named, can do the work: on SQLite it
+# can, and on MySQL when it takes the site for MySQL too and the server has the tool.
+studio_wp_db() {
+	[ "$studio_db_engine" = sqlite ] ||
+		{ [ "$studio_db_engine" != mysql-marked ] && { studio_has "$1" || studio_has "$2"; }; }
+}
 # Writes the tables, comma-separated, to the file as SQL.
 studio_export() {
-	if studio_has mysqldump || studio_has mariadb-dump; then studio_wp db export "$1" --tables="$2" >&2
+	studio_engine
+	if studio_wp_db mysqldump mariadb-dump; then studio_wp db export "$1" --tables="$2" >&2
 	else STUDIO_FILE="$1" STUDIO_TABLES="$2" studio_wp eval ${ shellQuote( EXPORT_SQL ) } >&2; fi
 }
 # Runs the SQL on stdin.
 studio_import() {
-	if studio_has mysql || studio_has mariadb; then studio_wp db import -
-	else studio_wp eval ${ shellQuote( IMPORT_SQL ) }; fi
+	studio_engine
+	if studio_wp_db mysql mariadb; then studio_wp db import -
+	else STUDIO_FILE= studio_wp eval ${ shellQuote( IMPORT_SQL ) }; fi
 }
 # Unpacks the .tar.gz into the folder.
 studio_untar() {

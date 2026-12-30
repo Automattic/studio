@@ -2,10 +2,12 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { loadAiSession } from '@studio/agent/node/sessions/store';
+import { isChatHeld } from '@studio/common/sites/organization-bots';
 import { vi, type Mock } from 'vitest';
 import { runCommand as runAiCommand } from 'cli/commands/ai';
 import { runCommand } from '../resume';
 
+vi.unmock( 'proper-lockfile' );
 vi.mock( '@studio/agent/node/sessions/store', () => ( {
 	loadAiSession: vi.fn(),
 	listAiSessions: vi.fn(),
@@ -29,6 +31,25 @@ function siteSelectedEntry( data: Record< string, unknown > ) {
 	};
 }
 
+it( 'says that the chat is busy for as long as its turn runs', async () => {
+	const directory = await fs.mkdtemp( path.join( os.tmpdir(), 'studio-resume-' ) );
+	vi.stubEnv( 'DEV_CONFIG_DIR', directory );
+	vi.stubEnv( 'STUDIO_MULTIPLAYER', '1' );
+	try {
+		await fs.mkdir( path.join( directory, 'organization' ) );
+		( loadAiSession as Mock ).mockResolvedValue( { summary: { id: 'session-1' }, entries: [] } );
+		let during: boolean | undefined;
+		( runAiCommand as Mock ).mockImplementationOnce( async () => {
+			during = await isChatHeld( 'session-1' );
+		} );
+		await runCommand( 'session-1', { json: true, message: 'hello' } );
+		expect( [ during, await isChatHeld( 'session-1' ) ] ).toEqual( [ true, false ] );
+	} finally {
+		vi.unstubAllEnvs();
+		await fs.rm( directory, { recursive: true, force: true } );
+	}
+} );
+
 describe( 'sessions resume — active site hydration (JSON mode)', () => {
 	beforeEach( () => {
 		vi.clearAllMocks();
@@ -36,6 +57,7 @@ describe( 'sessions resume — active site hydration (JSON mode)', () => {
 
 	it( 'passes the local site resolved from the event log through to the ai command', async () => {
 		( loadAiSession as Mock ).mockResolvedValue( {
+			summary: { id: 'session-1' },
 			entries: [ siteSelectedEntry( { siteName: 'My Site', sitePath: '/sites/my-site' } ) ],
 		} );
 
@@ -46,14 +68,14 @@ describe( 'sessions resume — active site hydration (JSON mode)', () => {
 				activeSite: expect.objectContaining( {
 					name: 'My Site',
 					path: '/sites/my-site',
-					remote: false,
+					remoteSite: undefined,
 				} ),
 			} )
 		);
 	} );
 
 	it( 'passes validated visual annotations from an input payload', async () => {
-		( loadAiSession as Mock ).mockResolvedValue( { entries: [] } );
+		( loadAiSession as Mock ).mockResolvedValue( { summary: { id: 'session-1' }, entries: [] } );
 		const directory = await fs.mkdtemp( path.join( os.tmpdir(), 'studio-annotations-' ) );
 		const inputPayloadPath = path.join( directory, 'input.json' );
 		await fs.writeFile(

@@ -1,5 +1,8 @@
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
@@ -84,20 +87,20 @@ async function start( env = {} ) {
 	} );
 	let stderr = '';
 	server.stderr.on( 'data', ( chunk ) => ( stderr += chunk ) );
-	try {
-		return await new Promise( ( resolve, reject ) => {
-			server.on( 'exit', ( code ) =>
-				reject( new Error( `The launcher exited with code ${ code }: ${ stderr }` ) )
-			);
-			readline.createInterface( { input: server.stdout } ).on( 'line', ( line ) => {
-				const message = JSON.parse( line );
-				if ( message.method === 'started' ) resolve( message.params.main );
-			} );
-		} );
-	} finally {
-		server.removeAllListeners( 'exit' );
-		server.kill();
+	let main;
+	readline.createInterface( { input: server.stdout } ).on( 'line', ( line ) => {
+		const message = JSON.parse( line );
+		if ( message.method === 'started' ) {
+			main = message.params.main;
+			// The CLI can announce startup before the launcher finishes removing old versions.
+			server.stdin.end();
+		}
+	} );
+	const [ code ] = await once( server, 'close' );
+	if ( code !== 0 || ! main ) {
+		throw new Error( `The launcher exited with code ${ code }: ${ stderr }` );
 	}
+	return main;
 }
 
 describe( 'the plugin launcher', () => {
@@ -149,5 +152,55 @@ describe( 'the plugin launcher', () => {
 
 		expect( main ).toBe( studio );
 		expect( fs.readdirSync( data ) ).toEqual( [] );
+	} );
+} );
+
+// The plugin as Anthropic's directory and Cursor's marketplace get it: no CLI
+// inside, and where to download it from.
+describe( 'the launcher of a plugin without the CLI', () => {
+	let release;
+	let archive;
+
+	beforeEach( async () => {
+		archive = fs.readFileSync( path.join( pluginRoot, 'cli.tar.br' ) );
+		fs.rmSync( path.join( pluginRoot, 'cli.tar.br' ) );
+		release = http.createServer( ( request, response ) => response.end( archive ) ).listen( 0 );
+		await once( release, 'listening' );
+	} );
+
+	afterEach( () => release.close() );
+
+	const writeDownload = ( sha256 ) =>
+		fs.writeFileSync(
+			path.join( pluginRoot, 'cli-download.json' ),
+			JSON.stringify( {
+				url: `http://127.0.0.1:${ release.address().port }/wp-studio-cli.tar.br`,
+				sha256,
+			} )
+		);
+
+	it( 'downloads the CLI and unpacks it inside the plugin', async () => {
+		writeDownload( createHash( 'sha256' ).update( archive ).digest( 'hex' ) );
+
+		const main = await start();
+
+		expect( main ).toBe( path.join( pluginRoot, 'cli', 'main.mjs' ) );
+		expect( fs.readdirSync( pluginRoot ).sort() ).toEqual( [
+			'cli',
+			'cli-download.json',
+			'mcp-snapshot.json',
+			'scripts',
+		] );
+	} );
+
+	it( 'runs nothing from a download that does not match its checksum', async () => {
+		writeDownload( createHash( 'sha256' ).update( 'another archive' ).digest( 'hex' ) );
+
+		await expect( start() ).rejects.toThrow( 'does not match its checksum' );
+		expect( fs.readdirSync( pluginRoot ).sort() ).toEqual( [
+			'cli-download.json',
+			'mcp-snapshot.json',
+			'scripts',
+		] );
 	} );
 } );

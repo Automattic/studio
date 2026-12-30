@@ -29,7 +29,8 @@ export async function buildPreviewSite(
 	archivePath: string,
 	target: { siteId: number } | { name: string },
 	options: PreviewOptions,
-	onStatus: ( status: PushStatus ) => void
+	onStatus: ( status: PushStatus ) => void,
+	signal?: AbortSignal
 ): Promise< PreviewSite > {
 	try {
 		return await buildPreview(
@@ -38,7 +39,8 @@ export async function buildPreviewSite(
 			zipContent( archivePath ),
 			target,
 			options,
-			onStatus
+			onStatus,
+			signal
 		);
 	} catch ( error ) {
 		throw toLoggerError(

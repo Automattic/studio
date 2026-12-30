@@ -26,9 +26,7 @@ export async function getPushSizeWarning( sitePath: string ): Promise< string | 
 			return undefined;
 		}
 		return sprintf(
-			__(
-				'This site is over %d GB, so publishing it back to WordPress.com may fail. Publish a smaller selection of files instead.'
-			),
+			__( 'This site is over %d GB. Select fewer files when publishing it back to WordPress.com.' ),
 			SYNC_PUSH_SIZE_LIMIT_GB
 		);
 	} catch {

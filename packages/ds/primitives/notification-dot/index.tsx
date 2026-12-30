@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import styles from './style.module.css';
 
 /**
@@ -10,12 +11,14 @@ export function NotificationDot( {
 	tone = 'accent',
 	size = 'sm',
 	label,
+	className,
 }: {
 	position: 'icon' | 'icon-outside' | 'end' | 'inline';
 	tone?: 'accent' | 'current';
 	size?: 'sm' | 'md';
 	/** Names the dot for assistive technology; it's decorative without one. */
 	label?: string;
+	className?: string;
 } ) {
 	return (
 		<span
@@ -23,7 +26,7 @@ export function NotificationDot( {
 			data-position={ position }
 			data-tone={ tone }
 			data-size={ size }
-			className={ styles.dot }
+			className={ clsx( styles.dot, className ) }
 			role={ label ? 'img' : undefined }
 			aria-label={ label }
 			aria-hidden={ label ? undefined : true }

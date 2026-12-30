@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { secret } from '../secret';
 
 // A model picked from OpenRouter's catalog, with what running it needs.
 const pickedModelSchema = z.object( {
@@ -15,7 +16,7 @@ const pickedModelSchema = z.object( {
 // one for Studio, which doesn't expire.
 export const openrouterConfigSchema = z.object( {
 	method: z.enum( [ 'sign-in', 'api-key' ] ),
-	apiKey: z.string().min( 1 ),
+	apiKey: secret(),
 	// The models the user picked; the ones Studio lists until they pick.
 	models: z.array( pickedModelSchema ).optional(),
 } );

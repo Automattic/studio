@@ -19,6 +19,7 @@ updates:
       - dependency-name: "@types/glob" # glob@7 (transitive) has no bundled types; @types/glob@9 is a stub for glob@9+ only
       - dependency-name: "@wp-playground/*" # must be pinned exactly and bumped manually in lockstep — mismatched versions install duplicate nested copies
       - dependency-name: "@php-wasm/*" # pulled in by @wp-playground/blueprints; bumped together with it
+      - dependency-name: "@earendil-works/*" # pi: pinned exactly and bumped manually in lockstep — a lone bump installs a second copy of its packages and breaks types
 
   - package-ecosystem: "github-actions"
     directory: "/"

@@ -1,6 +1,12 @@
-import { imageFormat, toWebp, WEBP_QUALITY } from '../../webp';
+import { decode, encode, imageType } from '@studio/images';
+import { toBase64 } from '../../base64';
 import { getAiGatewayBaseUrl } from './gateway';
-import type { GenerateImageRequest, GenerateImageResult, ProviderServices } from '../../types';
+import type {
+	GenerateImageRequest,
+	GenerateImageResult,
+	ImageReference,
+	ProviderServices,
+} from '../../types';
 import type { WpcomConfig } from '../config';
 
 // Image generation through the proxy's OpenAI-compatible images route.
@@ -8,8 +14,10 @@ import type { WpcomConfig } from '../config';
 // The proxy picks the actual model behind the `image` alias; a real model id
 // is rejected.
 const IMAGE_MODEL_ALIAS = 'image';
-// The proxy accepts only `low` or `medium`.
+// The proxy accepts only `low` or `medium`: `high` is painted at `medium`.
 const IMAGE_QUALITY = 'medium';
+// Every generated image is kept as a WebP of this quality, whichever format it comes back in.
+const WEBP_QUALITY = 82;
 // Studio's image slug on the proxy; it accepts regular user OAuth tokens.
 const IMAGE_FEATURE_SLUG = 'studio-image';
 const MAX_CONCURRENT_REQUESTS = 5;
@@ -29,23 +37,46 @@ const IMAGE_SIZE_BY_ASPECT_RATIO: Record< string, string > = {
 // prompt; any other failure must not be reported as repairable-by-rewriting.
 const FILTERED_ERROR_CODES = new Set( [ 'moderation_blocked', 'content_policy_violation' ] );
 
-export function resolveImageSize( aspectRatio: string | undefined ): string {
-	return IMAGE_SIZE_BY_ASPECT_RATIO[ aspectRatio ?? 'landscape' ] ?? '1536x1024';
+const ROUTE_SIZES = [ '1024x1024', '1536x1024', '1024x1536' ];
+
+// The canvas nearest in shape to `size`, among those a route renders, as `3:2` or `1536x1024`.
+export function nearestCanvas( size: string, canvases: readonly string[] ): string {
+	const shape = ( canvas: string ) => {
+		const [ width, height ] = canvas.split( /[x:]/ ).map( Number );
+		return Math.log( width / height );
+	};
+	const off = ( canvas: string ) => Math.abs( shape( canvas ) - shape( size ) );
+	return canvases.reduce( ( best, canvas ) => ( off( canvas ) < off( best ) ? canvas : best ) );
 }
 
+export function resolveImageSize( { aspectRatio, size }: GenerateImageRequest ): string {
+	return size
+		? nearestCanvas( size, ROUTE_SIZES )
+		: IMAGE_SIZE_BY_ASPECT_RATIO[ aspectRatio ?? 'landscape' ] ?? '1536x1024';
+}
+
+export const dataUrl = ( { bytes, mediaType }: ImageReference ) =>
+	`data:${ mediaType };base64,${ toBase64( bytes ) }`;
+
+// A request's pictures as OpenAI's edits route takes them.
+export const editImages = ( { references }: GenerateImageRequest ) =>
+	references?.length
+		? { images: references.map( ( reference ) => ( { image_url: dataUrl( reference ) } ) ) }
+		: {};
+
 export function buildImageRequestBody(
-	prompt: string,
-	aspectRatioKeyword: string | undefined,
+	request: GenerateImageRequest,
 	model = IMAGE_MODEL_ALIAS
 ): Record< string, unknown > {
 	// No `stream` and no `n` above 1: the proxy rejects both.
 	return {
 		model,
-		prompt,
-		quality: IMAGE_QUALITY,
-		size: resolveImageSize( aspectRatioKeyword ),
+		prompt: request.prompt,
+		quality: request.quality === 'low' ? 'low' : IMAGE_QUALITY,
+		size: resolveImageSize( request ),
 		output_format: 'webp',
 		output_compression: WEBP_QUALITY,
+		...editImages( request ),
 	};
 }
 
@@ -55,6 +86,7 @@ export class ImageFilteredError extends Error {}
 interface ImagesResponse {
 	data?: Array< { b64_json?: string } >;
 	error?: { code?: string; message?: string };
+	code?: string;
 }
 
 function parseJson( raw: string ): ImagesResponse | null {
@@ -103,11 +135,16 @@ export function interpretImageResponse( raw: string, status: number ): Uint8Arra
  */
 export function decodeImage( base64: string, source: string ): Uint8Array {
 	const bytes = Uint8Array.from( atob( base64 ), ( char ) => char.charCodeAt( 0 ) );
-	if ( ! imageFormat( bytes ) ) {
+	if ( ! imageType( bytes ) ) {
 		throw new Error( `${ source } returned bytes that are neither a WebP, a PNG nor a JPEG` );
 	}
 	return bytes;
 }
+
+const toWebp = async ( bytes: Uint8Array ) =>
+	imageType( bytes ) === 'image/webp'
+		? bytes
+		: encode( await decode( bytes ), 'image/webp', WEBP_QUALITY );
 
 const sleep = ( seconds: number ) =>
 	new Promise< void >( ( resolve ) => setTimeout( resolve, seconds * 1000 ) );
@@ -120,7 +157,7 @@ export interface ImageDialect {
 }
 
 const openaiImages: ImageDialect = {
-	body: ( request, model ) => buildImageRequestBody( request.prompt, request.aspectRatio, model ),
+	body: ( request, model ) => buildImageRequestBody( request, model ),
 	read: interpretImageResponse,
 };
 
@@ -128,6 +165,8 @@ const openaiImages: ImageDialect = {
 // the dialect it speaks when that is not the OpenAI one.
 export interface ImageRoute {
 	url: string;
+	// Where a request with references goes.
+	editsUrl: string;
 	headers: Record< string, string >;
 	model: string;
 	dialect?: ImageDialect;
@@ -138,15 +177,15 @@ async function generateOne(
 	request: GenerateImageRequest
 ): Promise< GenerateImageResult > {
 	const dialect = route.dialect ?? openaiImages;
-	const body = JSON.stringify( dialect.body( request, route.model ) );
+	const url = request.references?.length ? route.editsUrl : route.url;
 	// Transient transport errors AND safety-filtered prompts retry: the
 	// non-deterministic filter can pass the same prompt on a later attempt.
 	for ( let attempt = 0; ; attempt++ ) {
 		try {
-			const response = await fetch( route.url, {
+			const response = await fetch( url, {
 				method: 'POST',
 				headers: { ...route.headers, 'content-type': 'application/json' },
-				body,
+				body: JSON.stringify( dialect.body( request, route.model ) ),
 			} );
 			const raw = await response.text();
 			return { ok: true, bytes: await toWebp( dialect.read( raw, response.status ) ) };
@@ -200,6 +239,7 @@ export const generateWpcomImages: NonNullable<
 	}
 	const route = {
 		url: `${ getAiGatewayBaseUrl() }/v1/images/generations`,
+		editsUrl: `${ getAiGatewayBaseUrl() }/v1/images/edits`,
 		headers: {
 			authorization: `Bearer ${ config.token }`,
 			'x-wpcom-ai-feature': IMAGE_FEATURE_SLUG,

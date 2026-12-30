@@ -6,8 +6,7 @@
  * creates an actual site, verifying the real persisted state on disk.
  *
  * Requires the CLI to be built first (`npm run cli:build`); the suite skips
- * itself otherwise. Tagged `e2e` so it runs in the slower (release/manual)
- * suite rather than on every PR — run with `npm test -- --tagsFilter='e2e'`.
+ * itself otherwise. Tagged `e2e`, which the CLI E2E Tests job runs (see docs/testing.md).
  */
 import fs from 'fs';
 import path from 'path';
@@ -27,9 +26,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio site create', ()
 
 	afterEach( async () => {
 		if ( env ) {
-			// The homepage test starts a site; stop it before tearing down the env.
-			await runCli( [ 'site', 'stop', '--all' ], env );
-			cleanupCliEnv( env );
+			await cleanupCliEnv( env );
 			env = undefined;
 		}
 	}, 60_000 );

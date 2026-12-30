@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useFileDrop } from '@/data/use-composer-attachments';
-import { BlueprintErrorDialog } from '@/features/sites/blueprint-error-dialog';
+import { AppToasts } from '@/features/notifications';
 import { createFakeConnector, type FakeConnector } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
 import { useBlueprintUpload } from './use-blueprint-upload';
@@ -40,7 +40,7 @@ function TestUpload( {
 	return (
 		<div ref={ setTarget }>
 			<SiteFileUpload onFile={ upload.handleFile } />
-			<BlueprintErrorDialog error={ upload.error } onDismiss={ upload.dismissError } />
+			<AppToasts />
 		</div>
 	);
 }
@@ -80,6 +80,17 @@ describe( 'SiteFileUpload', () => {
 		} );
 	} );
 
+	it( 'distinguishes an unreadable Blueprint from invalid JSON', async () => {
+		await renderUpload();
+		chooseFile( createFile( 'bad.json', '{', 'application/json' ) );
+		expect( await screen.findByText( 'Blueprint contains invalid JSON' ) ).toBeVisible();
+
+		const unreadable = createFile( 'unreadable.json', '{}', 'application/json' );
+		vi.mocked( unreadable.text ).mockRejectedValueOnce( new Error( 'Read failed' ) );
+		chooseFile( unreadable );
+		expect( await screen.findByText( 'Couldn’t read the Blueprint file' ) ).toBeVisible();
+	} );
+
 	it( 'reports a stalled upload and discards its late result', async () => {
 		const onSelect = vi.fn();
 		const pending = deferred< Awaited< ReturnType< typeof connector.readBlueprint > > >();
@@ -89,11 +100,7 @@ describe( 'SiteFileUpload', () => {
 		try {
 			chooseFile( createFile( 'bundle.zip', 'zip', 'application/zip' ) );
 			await act( async () => vi.advanceTimersByTime( 60_000 ) );
-			expect(
-				screen.getByText(
-					'This file took too long to load. Please try again or choose another file.'
-				)
-			).toBeVisible();
+			expect( screen.getByText( 'Blueprint took too long to load' ) ).toBeVisible();
 			await act( async () => pending.resolve( {} ) );
 			expect( onSelect ).not.toHaveBeenCalled();
 		} finally {
@@ -118,44 +125,18 @@ describe( 'SiteFileUpload', () => {
 		} );
 	} );
 
-	it( 'restores validity after a failed upload', async () => {
+	it( 'lets the person choose a valid file immediately after an unsupported file', async () => {
 		const onValidityChange = vi.fn();
-		await renderUpload( { onValidityChange } );
+		const onSelect = vi.fn();
+		await renderUpload( { onValidityChange, onSelect } );
 		chooseFile( createFile( 'notes.txt', 'not a blueprint', 'text/plain' ) );
-
-		expect( await screen.findByRole( 'dialog', { name: 'Blueprint error' } ) ).toHaveTextContent(
-			'That file type is not supported. Choose a Blueprint, WordPress backup, or XML export file.'
-		);
+		expect(
+			await screen.findByText( 'Choose a Blueprint, WordPress backup, or XML export' )
+		).toBeVisible();
+		expect( screen.getByRole( 'button', { name: 'Choose file' } ) ).toBeEnabled();
 		expect( onValidityChange ).toHaveBeenLastCalledWith( true );
-
-		chooseFile(
-			createFile(
-				'valid.json',
-				JSON.stringify( { meta: { title: 'Valid', author: 'Studio' } } ),
-				'application/json'
-			)
-		);
-		await waitFor( () => expect( onValidityChange ).toHaveBeenLastCalledWith( true ) );
-		await waitFor( () =>
-			expect( screen.queryByRole( 'dialog', { name: 'Blueprint error' } ) ).not.toBeInTheDocument()
-		);
-	} );
-
-	it( 'allows an invalid upload to be removed', async () => {
-		const onValidityChange = vi.fn();
-		await renderUpload( { onValidityChange } );
-		chooseFile( createFile( 'notes.txt', 'not a blueprint', 'text/plain' ) );
-
-		expect( await screen.findByRole( 'dialog', { name: 'Blueprint error' } ) ).toHaveTextContent(
-			'That file type is not supported. Choose a Blueprint, WordPress backup, or XML export file.'
-		);
-		fireEvent.click( screen.getByRole( 'button', { name: 'Close' } ) );
-
-		await waitFor( () =>
-			expect( screen.queryByRole( 'dialog', { name: 'Blueprint error' } ) ).not.toBeInTheDocument()
-		);
-		expect( onValidityChange ).toHaveBeenLastCalledWith( true );
-		expect( screen.getByRole( 'button', { name: 'Choose file' } ) ).toBeInTheDocument();
+		chooseFile( createFile( 'valid.json', '{}', 'application/json' ) );
+		await waitFor( () => expect( onSelect ).toHaveBeenCalledOnce() );
 	} );
 
 	it( 'shows why a ZIP Blueprint cannot be used', async () => {
@@ -167,9 +148,7 @@ describe( 'SiteFileUpload', () => {
 		await renderUpload();
 		chooseFile( createFile( 'bundle.zip', 'zip', 'application/zip' ) );
 
-		expect( await screen.findByRole( 'dialog', { name: 'Blueprint error' } ) ).toHaveTextContent(
-			'"name" is not a valid Blueprint property'
-		);
+		expect( await screen.findByText( '"name" is not a valid Blueprint property' ) ).toBeVisible();
 		expect( screen.queryByText( /Error invoking remote method/ ) ).not.toBeInTheDocument();
 	} );
 

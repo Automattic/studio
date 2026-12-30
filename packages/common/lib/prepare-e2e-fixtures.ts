@@ -36,7 +36,7 @@ const fixtureSchema = z
 
 const manifestSchema = z.object( { fixtures: z.array( fixtureSchema ) } );
 
-export type E2eFixture = z.infer< typeof fixtureSchema >;
+type E2eFixture = z.infer< typeof fixtureSchema >;
 
 /**
  * Ensures every manifest fixture exists, verified, in test-fixtures/downloads/.

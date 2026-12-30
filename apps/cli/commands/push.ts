@@ -4,7 +4,7 @@ import path from 'path';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { createDeployIgnoreFilter } from '@studio/common/lib/deploy-ignore';
 import { formatProgressLabel } from '@studio/common/lib/progress-label';
-import { forgetRejectedConfig, readProviderConfig } from '@studio/common/lib/provider-config';
+import { forgetRejectedConfig, readFreshProviderConfig } from '@studio/common/lib/provider-config';
 import { getRemoteSites, recordRemoteSitePublish } from '@studio/common/lib/remote-sites';
 import { getSiteTracksProps } from '@studio/common/lib/site-tracks';
 import { getLatestLinkedPreview, getPreviewPublishWarning } from '@studio/common/lib/snapshots';
@@ -14,7 +14,9 @@ import {
 } from '@studio/common/lib/sync/build-sync-event-props';
 import { SYNC_IGNORE_DEFAULTS } from '@studio/common/lib/sync/constants';
 import { checkLiveChanges, LIVE_CHANGED_CODE } from '@studio/common/lib/sync/live-changes';
+import { getPushUsersWarning, pushesDatabase } from '@studio/common/lib/sync/push-warnings';
 import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environment';
+import { categorizePath } from '@studio/common/lib/sync/tree-utils';
 import { SyncCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { SyncOption } from '@studio/common/types/sync';
 import {
@@ -39,17 +41,26 @@ import { getSiteVersion } from 'cli/lib/site-versions';
 import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { exportStaticContent } from 'cli/lib/static-content';
+import { syncedSite } from '@studio/common/lib/sync/synced-site';
 import { exitOnCancel, onCancel, reportSyncActivity } from 'cli/lib/sync-activity';
 import { fetchSyncableSites, toLoggerError } from 'cli/lib/sync-api';
 import { selectSyncItemsForPush } from 'cli/lib/sync-selector';
 import {
+	chooseConnectedSite,
 	connectedSites,
 	findRemoteSite,
 	findSyncSiteByIdentifier,
 	pickSyncSite,
 	resolveFormConnectedSite,
+	type ResolvedSite,
 } from 'cli/lib/sync-site-picker';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import {
+	describeSyncOptions,
+	describeTransfer,
+	reviewInTerminal,
+	type ReviewTransfer,
+} from 'cli/lib/sync-review';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { findFailureCode } from 'cli/lib/utils';
 import { requireAuthToken } from 'cli/lib/wpcom-auth';
 import { Logger, LoggerError } from 'cli/logger';
@@ -101,6 +112,9 @@ export async function runCommand(
 	try {
 		await runPush( siteFolder, syncOptions, flags, identifier, logger, pushed );
 	} catch ( error ) {
+		if ( flags.dryRun ) {
+			throw error;
+		}
 		if ( pushed.siteId ) {
 			await reportSyncActivity( pushed.siteId, {
 				kind: 'error',
@@ -124,6 +138,9 @@ export async function runCommand(
 		throw error;
 	}
 
+	if ( flags.dryRun ) {
+		return undefined;
+	}
 	if ( pushed.siteId ) {
 		await reportSyncActivity( pushed.siteId, {
 			...settled,
@@ -156,6 +173,9 @@ type PushFlags = {
 	overwriteLiveChanges?: boolean;
 	// Asks whether to replace what changed on the live site. Without it, the push refuses.
 	confirmOverwriteLiveChanges?: ( message: string ) => Promise< boolean >;
+	// Says what the push would do, then stops before changing anything.
+	dryRun?: boolean;
+	review?: ReviewTransfer;
 };
 type PushOutcome = {
 	provider: SitesProviderId;
@@ -196,23 +216,30 @@ const FAILURE_PHASES: Record< PushPhase, SyncFailurePhase > = {
 async function runPush(
 	siteFolder: string,
 	syncOptions: SyncOption[] | undefined,
-	{ includeOnly, overwriteLiveChanges, confirmOverwriteLiveChanges }: PushFlags,
+	{ includeOnly, overwriteLiveChanges, confirmOverwriteLiveChanges, dryRun, review }: PushFlags,
 	identifier: string | undefined,
 	logger: Logger< LoggerAction >,
 	pushed: PushOutcome
 ): Promise< void > {
 	const { provider } = pushed;
 	const sites = getProviderSites( provider );
-	const service = getProviderServices( provider ).sites!;
+	const services = getProviderServices( provider );
+	const service = services.sites!;
 	const config = await requireConfig( provider );
 
 	logger.reportStart( LoggerAction.LOAD_SITES, __( 'Loading site…' ) );
 	const site = await getSiteByFolder( siteFolder );
 	logger.reportSuccess( __( 'Site loaded' ) );
+	if ( syncOptions && includeOnly?.length ) {
+		assertIncludeOnlyPathsExist( site.path, includeOnly );
+	}
 	pushed.siteId = site.id;
 	const reportPhase = ( phase?: PushPhase, progress?: number ) => {
 		if ( phase ) {
 			pushed.failurePhase = FAILURE_PHASES[ phase ];
+		}
+		if ( dryRun ) {
+			return;
 		}
 		void reportSyncActivity( site.id, {
 			kind: 'pending',
@@ -225,23 +252,15 @@ async function runPush(
 	};
 	reportPhase();
 
-	if ( sites.content !== 'static' ) {
-		logger.reportStart(
-			LoggerAction.INSTALL_SQLITE,
-			__( 'Setting up SQLite integration, if needed…' )
-		);
-		await keepSqliteIntegrationUpdated( siteFolder );
-		logger.reportSuccess( __( 'SQLite integration configured as needed' ) );
-	}
-
-	const remoteSite = await forgetRejectedConfig( provider, () =>
+	const resolved = await forgetRejectedConfig( provider, () =>
 		provider === 'wpcom'
 			? resolveWpcomSite( ( config as { token: string } ).token, site.id, identifier, logger )
 			: resolveRemoteSite( provider, config, site, identifier, logger )
 	);
-	if ( ! remoteSite ) {
+	if ( ! resolved ) {
 		return;
 	}
+	const remoteSite = resolved.site;
 	pushed.remoteSite = remoteSite;
 	reportPhase();
 
@@ -271,12 +290,31 @@ async function runPush(
 	}
 
 	pushed.selection ??= classifySyncSelection( { optionsToSync, specificSelectionPaths } );
+	if ( sites.content === 'archive' && pushesDatabase( optionsToSync ) ) {
+		logger.reportWarning( getPushUsersWarning() );
+	}
 
-	const pushesDatabase =
-		sites.content !== 'static' &&
-		( optionsToSync.includes( 'all' ) || optionsToSync.includes( 'sqls' ) );
+	const summary = describeTransfer( {
+		direction: 'push',
+		provider,
+		localSiteName: site.name,
+		remoteSite,
+		items:
+			sites.content === 'static'
+				? __( 'pages' )
+				: describeSyncOptions( optionsToSync, specificSelectionPaths ),
+	} );
+	if ( dryRun ) {
+		console.log( summary );
+		return;
+	}
+	if ( review && ! ( await review( summary, { picked: resolved.picked } ) ) ) {
+		return;
+	}
+
+	const replacesDatabase = sites.content !== 'static' && pushesDatabase( optionsToSync );
 	if (
-		pushesDatabase &&
+		replacesDatabase &&
 		! overwriteLiveChanges &&
 		! ( await confirmLiveChanges(
 			provider,
@@ -292,6 +330,12 @@ async function runPush(
 	}
 
 	if ( sites.content !== 'static' ) {
+		logger.reportStart(
+			LoggerAction.INSTALL_SQLITE,
+			__( 'Setting up SQLite integration, if needed…' )
+		);
+		await keepSqliteIntegrationUpdated( siteFolder );
+		logger.reportSuccess( __( 'SQLite integration configured as needed' ) );
 		reportPhase( 'creatingBackup' );
 	}
 	const tempDir = await fs.promises.mkdtemp( path.join( os.tmpdir(), 'studio-sync' ) );
@@ -371,7 +415,12 @@ async function runPush(
 					config,
 					remoteSite,
 					content,
-					{ optionsToSync, specificSelectionPaths, launchAfterPush },
+					{
+						optionsToSync,
+						specificSelectionPaths,
+						launchAfterPush,
+						renewConfig: () => readFreshProviderConfig( services ),
+					},
 					( { phase, progress } ) => {
 						const reported = `${ phase }:${ progress === undefined ? '' : Math.round( progress ) }`;
 						// The upload reports every chunk; the remote steps report every poll, which a
@@ -414,7 +463,7 @@ async function runPush(
 					site.id,
 					remoteSite,
 					localVersionId,
-					pushesDatabase
+					replacesDatabase
 				);
 			}
 		} catch ( error ) {
@@ -522,7 +571,7 @@ async function requireConfig( provider: SitesProviderId ): Promise< Config > {
 		return { token: ( await requireAuthToken( 'auth' ) ).accessToken } as Config;
 	}
 	const { label, account } = getProvider( provider );
-	const config = await readProviderConfig( provider );
+	const config = await readFreshProviderConfig( getProviderServices( provider ) );
 	if ( config || ! account ) {
 		return config as Config;
 	}
@@ -537,7 +586,7 @@ async function requireConfig( provider: SitesProviderId ): Promise< Config > {
 		);
 	}
 	await connectInTerminal( provider );
-	return ( await readProviderConfig( provider ) )!;
+	return ( await readFreshProviderConfig( getProviderServices( provider ) ) )!;
 }
 
 async function resolveWpcomSite(
@@ -545,7 +594,7 @@ async function resolveWpcomSite(
 	localSiteId: string,
 	identifier: string | undefined,
 	logger: Logger< LoggerAction >
-): Promise< SyncSite | undefined > {
+): Promise< ResolvedSite< SyncSite > | undefined > {
 	logger.reportStart( LoggerAction.FETCH_REMOTE_SITES, __( 'Fetching WordPress.com sites…' ) );
 	const remoteSites = await fetchSyncableSites( token );
 	logger.spinner.stop();
@@ -559,14 +608,17 @@ async function resolveWpcomSite(
 	const connection = ( await getRemoteSites( 'wpcom', localSiteId ) ).find(
 		( connected ) => connected.id === remoteSite.id
 	);
-	return connection?.launchAfterPush ? { ...remoteSite, launchAfterPush: true } : remoteSite;
+	return {
+		site: connection?.launchAfterPush ? { ...remoteSite, launchAfterPush: true } : remoteSite,
+		picked: ! identifier,
+	};
 }
 
 const NEW_SITE = Symbol( 'new-site' );
 
 /**
- * A provider's site to push to: the one `identifier` names (its ID or URL), the one the local
- * site last pushed to, or, in a terminal, one the user picks or creates.
+ * A provider's site to push to: the one `identifier` names (its ID or URL), the local site's
+ * connected one (`chooseConnectedSite`), or, in a terminal, one the user picks or creates.
  */
 async function resolveRemoteSite(
 	provider: SitesProviderId,
@@ -574,15 +626,9 @@ async function resolveRemoteSite(
 	site: { id: string; name: string },
 	identifier: string | undefined,
 	logger: Logger< LoggerAction >
-): Promise< RemoteSite | undefined > {
+): Promise< ResolvedSite< RemoteSite > | undefined > {
 	if ( getProviderSites( provider ).connect ) {
 		return resolveFormConnectedSite( provider, site.id, identifier, logger );
-	}
-	if ( ! identifier ) {
-		const [ last ] = await connectedSites( provider, site.id );
-		if ( last ) {
-			return last;
-		}
 	}
 
 	const { label } = getProvider( provider );
@@ -608,7 +654,16 @@ async function resolveRemoteSite(
 		if ( issue ) {
 			throw new LoggerError( issue );
 		}
-		return remoteSite;
+		return { site: remoteSite, picked: false };
+	}
+
+	const connected = await connectedSites( provider, site.id );
+	if ( connected.length ) {
+		// A site's address can change after it was connected, such as when a Space is renamed.
+		return chooseConnectedSite(
+			provider,
+			getProviderSites( provider ).withDetails?.( connected, remoteSites ) ?? connected
+		);
 	}
 
 	if ( ! process.stdin.isTTY ) {
@@ -629,15 +684,53 @@ async function resolveRemoteSite(
 		],
 	} );
 	if ( choice !== NEW_SITE ) {
-		return choice;
+		return { site: choice, picked: true };
 	}
 	try {
-		return await forgetRejectedConfig( provider, () =>
+		const created = await forgetRejectedConfig( provider, () =>
 			service.create!( config, { name: site.name } )
 		);
+		return { site: created, picked: true };
 	} catch ( error ) {
 		throw toLoggerError( error, sprintf( __( 'Failed to create the %s site' ), label ) );
 	}
+}
+
+// The exporter skips a selected path that isn't there, so a mistyped one would push nothing and
+// still succeed.
+function assertIncludeOnlyPathsExist( sitePath: string, includeOnly: string[] ) {
+	const exists = ( item: string ) => fs.existsSync( path.join( sitePath, 'wp-content', item ) );
+	const missing = includeOnly.filter( ( item ) => ! exists( item ) );
+	if ( ! missing.length ) {
+		return;
+	}
+	const described = missing.map( ( item ) => {
+		const suggestion = [
+			item.replace( /^\/?wp-content\//, '' ),
+			...[ 'themes', 'plugins', 'mu-plugins', 'uploads' ].map( ( dir ) =>
+				path.posix.join( dir, item )
+			),
+		].find( ( candidate ) => candidate !== item && exists( candidate ) );
+		return suggestion ? sprintf( __( '%1$s (did you mean %2$s?)' ), item, suggestion ) : item;
+	} );
+	throw new LoggerError(
+		sprintf(
+			__(
+				'Nothing to push at these --include-only paths: %s. Paths are relative to wp-content, such as themes/my-theme.'
+			),
+			described.join( ', ' )
+		),
+		undefined,
+		'local_export'
+	);
+}
+
+// The wp-content entries `optionsToSync` picks. A push over SSH applies everything in the archive, so
+// the archive must hold only what was asked for.
+function selectWpContentEntries( sitePath: string, optionsToSync: SyncOption[] ): string[] {
+	return fs
+		.readdirSync( path.join( sitePath, 'wp-content' ) )
+		.filter( ( entry ) => optionsToSync.includes( categorizePath( entry ) ) );
 }
 
 async function exportArchive(
@@ -661,6 +754,11 @@ async function exportArchive(
 					optionsToSync.includes( 'contents' ),
 		  };
 
+	const exportPaths =
+		! specificSelectionPaths?.length && includes.wpContent && ! optionsToSync.includes( 'all' )
+			? selectWpContentEntries( site.path, optionsToSync )
+			: specificSelectionPaths;
+
 	const deployIgnore = await createDeployIgnoreFilter( site.path, SYNC_IGNORE_DEFAULTS );
 
 	const exporter = await getExporter( {
@@ -669,9 +767,9 @@ async function exportArchive(
 		includes,
 		phpVersion: site.phpVersion,
 		splitDatabaseDumpByTable: true,
-		specificSelectionPaths,
+		specificSelectionPaths: exportPaths,
 		ignoreFilter: deployIgnore,
-		stripStudioWpConfigConstants: true,
+		excludeWpConfig: true,
 	} );
 
 	if ( ! exporter ) {
@@ -712,7 +810,6 @@ async function recordSyncPushEvent( siteFolder: string, props: SyncEventProps ):
 		await recordTracksEvent( TRACKS_EVENTS.SYNC_PUSH, {
 			...props,
 			...( await getSiteTracksProps( { siteFolder } ) ),
-			...getTracksOrigin(),
 		} );
 	} catch {
 		// Best-effort telemetry — never block or fail the push.
@@ -725,13 +822,16 @@ async function confirmInTerminal( message: string ): Promise< boolean > {
 }
 
 export async function commandHandler( argv: CommandArgs< typeof builder > ) {
-	exitOnCancel();
+	const stopListeningForCancel = exitOnCancel();
 	try {
-		await runCommand( argv.path, argv.options, argv.remoteSite, defaultLogger, {
+		const remoteSite = await runCommand( argv.path, argv.options, argv.remoteSite, defaultLogger, {
 			includeOnly: argv.includeOnly,
 			overwriteLiveChanges: argv.overwriteLiveChanges,
 			confirmOverwriteLiveChanges: process.stdin.isTTY ? confirmInTerminal : undefined,
+			dryRun: argv.dryRun,
+			review: reviewInTerminal,
 		} );
+		defaultLogger.reportResult( remoteSite && syncedSite( remoteSite ) );
 	} catch ( error ) {
 		if ( error instanceof LoggerError && error.code === LIVE_CHANGED_CODE ) {
 			defaultLogger.reportError(
@@ -749,5 +849,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 			const loggerError = new LoggerError( __( 'Push failed' ), error );
 			defaultLogger.reportError( loggerError );
 		}
+	} finally {
+		stopListeningForCancel();
 	}
 }

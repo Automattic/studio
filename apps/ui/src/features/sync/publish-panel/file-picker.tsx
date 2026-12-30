@@ -128,10 +128,10 @@ function FileNode( { node, selection }: { node: SyncNode; selection: TransferSel
 
 export function FilePicker( {
 	selection,
-	includeDatabase = true,
+	databaseLabel = __( 'Content and settings' ),
 }: {
 	selection: TransferSelection;
-	includeDatabase?: boolean;
+	databaseLabel?: string;
 } ) {
 	return (
 		<div className={ styles.stack }>
@@ -144,20 +144,16 @@ export function FilePicker( {
 					) ) }
 					{ selection.nodes.length ? null : (
 						<p className={ styles.text }>
-							{ includeDatabase
-								? __(
-										'Individual files are unavailable here. Use Files only to include all files.'
-								  )
-								: __( 'No files are available to choose.' ) }
+							{ __(
+								'Individual files are unavailable here. Use Files only to include all files.'
+							) }
 						</p>
 					) }
-					{ includeDatabase && (
-						<SelectionRow
-							label={ __( 'Content and settings' ) }
-							checked={ selection.content }
-							onChange={ selection.setContent }
-						/>
-					) }
+					<SelectionRow
+						label={ databaseLabel }
+						checked={ selection.content }
+						onChange={ selection.setContent }
+					/>
 				</>
 			) }
 		</div>

@@ -1,0 +1,50 @@
+.title {
+	display: flex;
+	align-items: center;
+	gap: var( --space-2 );
+}
+
+.title svg {
+	flex-shrink: 0;
+}
+
+.progress {
+	display: flex;
+	flex-direction: column;
+	gap: var( --space-row-gap );
+	inline-size: 100%;
+	padding-block: var( --space-1 );
+	border-radius: var( --radius-xl );
+	background: var( --muted );
+	list-style: none;
+	font-size: var( --text-sm );
+	line-height: var( --text-sm--line-height );
+	text-align: start;
+}
+
+.progress li {
+	display: flex;
+	align-items: center;
+	gap: var( --space-control-gap );
+	min-block-size: var( --control-size );
+	padding: var( --space-1 ) var( --space-control-inline );
+	overflow-wrap: anywhere;
+}
+
+.progressValue {
+	max-inline-size: 50%;
+	margin-inline-start: auto;
+	color: var( --muted-foreground );
+	text-align: end;
+}
+
+.skeletonText {
+	display: block;
+	block-size: 2.5em;
+	margin-block-end: var( --space-3 );
+}
+
+.skeletonField {
+	display: block;
+	block-size: var( --control-size );
+}

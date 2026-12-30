@@ -1,3 +1,6 @@
+import { chatMentionPattern } from '@/lib/chat-mention';
+import { mentionPattern } from '@studio/agent/protocol/bot-mention';
+import { __ } from '@wordpress/i18n';
 import { StateEffect, type Range } from '@codemirror/state';
 import {
 	Decoration,
@@ -40,9 +43,11 @@ export function skillDecorations( getSkills: () => SkillSlashCommand[], mount: M
 	function decorate( editor: EditorView, previous = Decoration.none ) {
 		const text = editor.state.doc.toString();
 		const skills = getSkills();
+		const mentions = [ ...text.matchAll( chatMentionPattern ), ...text.matchAll( mentionPattern ) ];
 		const ranges: Range< Decoration >[] = [];
 		for ( const match of text.matchAll( /(?<!\S)\/([\w-]+)(?=\s|$)/g ) ) {
 			const from = match.index;
+			if ( mentions.some( ( m ) => from >= m.index && from < m.index + m[ 0 ].length ) ) continue;
 			const to = from + match[ 0 ].length;
 			// At the end of the draft, keep an accepted label while the user edits its trailing space.
 			if ( to === text.length ) {
@@ -55,7 +60,24 @@ export function skillDecorations( getSkills: () => SkillSlashCommand[], mount: M
 				Decoration.replace( { widget: new SkillWidget( skill, mount ) } ).range( from, to )
 			);
 		}
-		return Decoration.set( ranges );
+		for ( const match of mentions ) {
+			const chat = {
+				name: match[ 0 ],
+				displayName: match[ 1 ],
+				description: match[ 0 ].includes( '](bot:' )
+					? __( 'Mentioned bot' )
+					: match[ 0 ].includes( '](user:' )
+					? __( 'Mentioned person' )
+					: __( 'Referenced chat' ),
+			};
+			ranges.push(
+				Decoration.replace( { widget: new SkillWidget( chat, mount ) } ).range(
+					match.index,
+					match.index + match[ 0 ].length
+				)
+			);
+		}
+		return Decoration.set( ranges, true );
 	}
 	return ViewPlugin.define(
 		( editor ) => ( {

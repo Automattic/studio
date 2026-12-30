@@ -117,8 +117,11 @@ async function hideCarets( ctx: Ctx ) {
 	await ctx.studio.inPreviews( HIDE_CARETS );
 }
 
-/** Dismisses toasts, parks the pointer and waits for the UI to settle. */
-async function prepareFrame( ctx: Ctx, capture: Capture ) {
+/**
+ * Dismisses toasts, parks the pointer and waits for the UI to settle. A shot whose image isn't
+ * saved (`--only` names others) gets this too, so the shots after it start from the same state.
+ */
+export async function prepareFrame( ctx: Ctx, capture: Capture ) {
 	for ( const dismiss of await ctx.w
 		.locator( '[data-slot="toast-viewport"]' )
 		.getByRole( 'button', { name: 'Dismiss' } )

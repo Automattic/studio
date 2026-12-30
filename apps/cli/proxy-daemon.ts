@@ -5,8 +5,7 @@
  * `studio site create` commands run for sites that use a custom domain.
  *
  * It runs a proxy that listens on ports 80 (HTTP) and 443 (HTTPS) and routes requests to local
- * WordPress sites based on the Host header. It runs with elevated privileges to bind to ports
- * 80 and 443.
+ * WordPress sites based on the Host header, for connections from this computer only.
  *
  * The proxy:
  * - Reads site configurations from the config file

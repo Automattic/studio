@@ -1,4 +1,7 @@
-import { getStudioCodeAiAccessState } from '@studio/common/lib/studio-assistant-quota';
+import {
+	getAiCreditStatus,
+	getStudioCodeAiAccessState,
+} from '@studio/common/lib/studio-assistant-quota';
 import { useStudioAssistantQuota } from './use-assistant-quota';
 
 /**
@@ -16,8 +19,5 @@ export function useIsOutOfAiCredits(): boolean {
 	if ( ! quota || getStudioCodeAiAccessState( quota ) !== 'available' ) {
 		return false;
 	}
-	if ( quota.allowanceRemaining === undefined && quota.purchasedRemaining === undefined ) {
-		return false;
-	}
-	return ( quota.allowanceRemaining ?? 0 ) + ( quota.purchasedRemaining ?? 0 ) <= 0;
+	return getAiCreditStatus( quota ).state === 'empty';
 }

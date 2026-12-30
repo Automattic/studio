@@ -1,19 +1,24 @@
 import { readConfig } from '../lib/config/store';
 
 // Resolves sites straight from the config file: use instead of `listSites` when a
-// caller only needs a site's id, name or path, to avoid a CLI fork.
+// caller only needs a site's id, name, path or port, to avoid a CLI fork.
 
-export async function readSites(): Promise< Array< { id: string; name: string; path: string } > > {
+type SiteEntry = { id: string; name: string; path: string; port: number };
+
+async function readSites(): Promise< SiteEntry[] > {
 	try {
-		return ( await readConfig() ).sites.map( ( { id, name, path } ) => ( { id, name, path } ) );
+		return ( await readConfig() ).sites.map( ( { id, name, path, port } ) => ( {
+			id,
+			name,
+			path,
+			port,
+		} ) );
 	} catch {
 		return [];
 	}
 }
 
-export async function readSite(
-	siteId: string
-): Promise< { id: string; name: string; path: string } | null > {
+export async function readSite( siteId: string ): Promise< SiteEntry | null > {
 	return ( await readSites() ).find( ( site ) => site.id === siteId ) ?? null;
 }
 

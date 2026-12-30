@@ -18,7 +18,7 @@
 		text-align: start;
 	}
 
-	.alert:not( [data-variant='default'], [data-variant='destructive'] ) {
+	.alert:is( [data-variant='info'], [data-variant='warning'] ) {
 		border-color: color-mix( in oklab, var( --alert-tone ) 30%, transparent );
 		--surface: color-mix( in oklab, var( --alert-tone ) 8%, var( --popover ) );
 	}
@@ -28,6 +28,7 @@
 	}
 
 	.alert[data-variant='success'] {
+		--surface: color-mix( in oklab, var( --status-running ) 12%, var( --surface-0 ) );
 		--alert-tone: var( --success );
 	}
 
@@ -36,7 +37,6 @@
 	}
 
 	.alert[data-variant='destructive'] {
-		--destructive-surface: inherit;
 		--surface: var( --destructive-surface );
 		--alert-tone: var( --destructive );
 
@@ -83,7 +83,7 @@
 
 	.actions {
 		display: flex;
-		grid-column: 1 / -1;
+		grid-column: -3 / -1;
 		flex-wrap: wrap;
 		gap: var( --space-2 );
 		margin-block-start: var( --space-1_5 );

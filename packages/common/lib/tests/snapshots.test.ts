@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildPreview, fetchSnapshotUsage } from '@studio/common/lib/snapshots';
+import { buildPreview, fetchSnapshotUsage, getPreviewBlogId } from '@studio/common/lib/snapshots';
 import type { PushContent, RemoteSite, SitesServices } from '@studio/providers';
 
 describe( 'fetchSnapshotUsage', () => {
@@ -57,7 +57,20 @@ describe( 'buildPreview', () => {
 			{ id: 7, name: '' },
 			content,
 			{ preview: { originId: 'local' } },
-			onStatus
+			onStatus,
+			undefined
 		);
+	} );
+} );
+
+describe( 'getPreviewBlogId', () => {
+	it( "is a WordPress.com preview's site id", () => {
+		expect( getPreviewBlogId( { url: 'example.wpcomstaging.com', atomicSiteId: 123 } ) ).toBe(
+			123
+		);
+	} );
+
+	it( 'is undefined for a Jurassic Ninja preview', () => {
+		expect( getPreviewBlogId( { url: 'example.wp.build', atomicSiteId: 123 } ) ).toBeUndefined();
 	} );
 } );

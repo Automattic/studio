@@ -1,10 +1,6 @@
 import { readConfig } from '@studio/common/lib/config/store';
-import {
-	SupportedLocale,
-	getLocaleData,
-	DEFAULT_LOCALE,
-	isSupportedLocale,
-} from '@studio/common/lib/locale';
+import { SupportedLocale, DEFAULT_LOCALE, isSupportedLocale } from '@studio/common/lib/locale';
+import { getLocaleDataAsync } from '@studio/common/lib/locale-data-async';
 import { defaultI18n } from '@wordpress/i18n';
 
 async function getLocaleFromSharedConfig(): Promise< SupportedLocale | undefined > {
@@ -46,7 +42,7 @@ export async function getAppLocale(): Promise< SupportedLocale > {
 
 export async function loadTranslations() {
 	const locale = await getAppLocale();
-	const translations = getLocaleData( locale )?.messages;
+	const translations = ( await getLocaleDataAsync( locale ) )?.messages;
 
 	if ( translations ) {
 		defaultI18n.setLocaleData( translations );

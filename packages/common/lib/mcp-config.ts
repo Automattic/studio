@@ -16,7 +16,7 @@ export function getMcpServerLaunchCommand(): string {
 	return [ serverConfig.command, ...serverConfig.args ].join( ' ' );
 }
 
-export function getMcpServerConfig(): Record< string, McpServerConfig > {
+function getMcpServerConfig(): Record< string, McpServerConfig > {
 	return {
 		[ MCP_SERVER_NAME ]: {
 			command: 'studio',

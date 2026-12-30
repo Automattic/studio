@@ -69,6 +69,25 @@ it( 'writes back only the sections an update changed', async () => {
 	} );
 } );
 
+it( 'keeps each read isolated from callers and in step with the file', async () => {
+	writeConfig( { sites: [ site ] } );
+
+	const first = await readConfig();
+	first.sites[ 0 ].name = 'Changed in memory';
+	first.sites.push( { ...site, id: 'site-2' } );
+
+	expect( ( await readConfig() ).sites ).toEqual( [ { ...site, status: 'ready' } ] );
+	expect( readConfigSync().sites ).toEqual( [ { ...site, status: 'ready' } ] );
+
+	writeConfig( { sites: [ { ...site, name: 'Changed on disk' } ] } );
+	expect( ( await readConfig() ).sites[ 0 ].name ).toBe( 'Changed on disk' );
+
+	await updateConfig( ( { sites } ) => {
+		sites[ 0 ].name = 'Updated';
+	} );
+	expect( ( await readConfig() ).sites[ 0 ].name ).toBe( 'Updated' );
+} );
+
 it( 'reads a broken section as empty without losing the others', async () => {
 	writeConfig( { sites: [ site ], sessions: 'broken' } );
 

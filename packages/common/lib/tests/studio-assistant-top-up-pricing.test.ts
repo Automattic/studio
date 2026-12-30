@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getAddAiCreditsUrl } from '@studio/common/lib/studio-assistant-quota';
 import {
 	fetchStudioAssistantTopUpPricing,
-	formatContinueForPriceLabel,
 	formatTopUpOptionCreditsLabel,
 	parseStudioAssistantTopUpPricing,
 	studioAssistantTopUpPricingSchema,
@@ -108,15 +107,11 @@ describe( 'fetchStudioAssistantTopUpPricing', () => {
 	} );
 } );
 
-describe( 'purchase dialog copy', () => {
+describe( 'formatTopUpOptionCreditsLabel', () => {
 	const option = { credits: 100000, display: '£7.50' };
 
 	it( 'says how many credits an amount buys, formatted for the reader', () => {
 		expect( formatTopUpOptionCreditsLabel( option, 'en-US' ) ).toBe( '100,000 credits' );
-	} );
-
-	it( 'names the price on the confirm button', () => {
-		expect( formatContinueForPriceLabel( option ) ).toBe( 'Continue for £7.50' );
 	} );
 } );
 

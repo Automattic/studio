@@ -1,10 +1,9 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
-import { useContext, useEffect } from 'react';
+import { useContext } from 'react';
 import { AgentRunContext } from '@/data/agent-runs/context';
 import { toast } from '@/data/app-messages';
 import { SESSIONS_QUERY_KEY, useConnector } from '@/data/core';
-import { useRemoteSites } from '@/data/queries/use-remote-sites';
 import type {
 	AiModelId,
 	AiSessionMetadata,
@@ -12,7 +11,6 @@ import type {
 	Connector,
 	LoadedAiSession,
 	SessionEntry,
-	SyncSite,
 } from '@/data/core';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 
@@ -133,11 +131,15 @@ export function useSessions() {
 	} );
 }
 
-export function useSession( sessionId: string | undefined ) {
+function useSessionQuery< Data = LoadedAiSession >(
+	sessionId: string | undefined,
+	select?: ( session: LoadedAiSession ) => Data
+) {
 	const connector = useConnector();
 	return useQuery( {
 		queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ],
 		queryFn: () => connector.getSession( sessionId! ),
+		select,
 		enabled: !! sessionId,
 		// `useAgentRun` mutates the cache during a live run and invalidates
 		// explicitly on `run.exited`. Any implicit refetch would race those
@@ -150,19 +152,15 @@ export function useSession( sessionId: string | undefined ) {
 	} );
 }
 
-export function useSetSessionEnvironment( sessionId: string ) {
-	const connector = useConnector();
-	const queryClient = useQueryClient();
-	return useMutation( {
-		mutationFn: ( environment: 'local' | 'live' ) =>
-			connector.setSessionEnvironment( sessionId, environment ),
-		onError: ( error ) =>
-			toast.error( __( 'Couldn’t switch the site this chat works on' ), {
-				description: error.message,
-			} ),
-		onSettled: () =>
-			queryClient.invalidateQueries( { queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ] } ),
-	} );
+export function useSession( sessionId: string | undefined ) {
+	return useSessionQuery( sessionId );
+}
+
+const selectSummary = ( session: LoadedAiSession ) => session.summary;
+
+// For what doesn't show the transcript, which changes with every word of a reply.
+export function useSessionSummary( sessionId: string | undefined ) {
+	return useSessionQuery( sessionId, selectSummary );
 }
 
 export function useSetSessionThinking( sessionId: string ) {
@@ -187,7 +185,7 @@ function mergeSessionMetadata(
 	return { ...summary, ...patch };
 }
 
-export function useUpdateSessionMetadata() {
+export function useUpdateSessionMetadata( sessionId?: string, mutationKey?: readonly unknown[] ) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	return useMutation<
@@ -202,6 +200,8 @@ export function useUpdateSessionMetadata() {
 			previousSession: LoadedAiSession | undefined;
 		}
 	>( {
+		mutationKey,
+		scope: sessionId ? { id: `session-metadata-${ sessionId }` } : undefined,
 		mutationFn: ( { sessionId, patch } ) => connector.updateSessionMetadata( sessionId, patch ),
 		onMutate: async ( { sessionId, patch } ) => {
 			const sessionKey = [ ...SESSIONS_QUERY_KEY, sessionId ];
@@ -251,6 +251,7 @@ export function useUpdateSessionMetadata() {
 								summary: {
 									...current.summary,
 									archived: summary.archived,
+									skipConfirmations: summary.skipConfirmations,
 									title: summary.title,
 									unread: summary.unread,
 								},
@@ -263,32 +264,4 @@ export function useUpdateSessionMetadata() {
 			void queryClient.invalidateQueries( { queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ] } );
 		},
 	} );
-}
-
-/**
- * The connected remote a chat switched to Live works on. A chat whose remote
- * is no longer connected falls back to Local, without any cleanup write to
- * the JSONL.
- */
-export function useSessionLiveSite(
-	summary: Pick< AiSessionSummary, 'activeEnvironment' | 'lastSelectedWpcomSiteId' > | undefined,
-	ownerLocalSiteId: string | undefined
-): SyncSite | undefined {
-	const { data: connectedSites } = useRemoteSites( 'wpcom', ownerLocalSiteId );
-	return summary?.activeEnvironment === 'live'
-		? connectedSites?.find( ( site ) => site.id === summary.lastSelectedWpcomSiteId )
-		: undefined;
-}
-
-export function useSyncSessionsWithEvents(): void {
-	const connector = useConnector();
-	const queryClient = useQueryClient();
-	useEffect( () => {
-		return connector.onSessionPlacementUpdated( ( event ) => {
-			void queryClient.invalidateQueries( { queryKey: SESSIONS_QUERY_KEY } );
-			void queryClient.invalidateQueries( {
-				queryKey: [ ...SESSIONS_QUERY_KEY, event.sessionId ],
-			} );
-		} );
-	}, [ connector, queryClient ] );
 }

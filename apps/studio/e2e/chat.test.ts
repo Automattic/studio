@@ -2,6 +2,7 @@ import path from 'path';
 import { test, expect } from '@playwright/test';
 import fs from 'fs-extra';
 import { E2ESession, launchWithSite } from './e2e-helpers';
+import AppSettings from './page-objects/app-settings';
 import Sidebar from './page-objects/sidebar';
 
 const png = Buffer.from(
@@ -99,15 +100,16 @@ test.describe( 'Chat', () => {
 		} );
 		await sidebar.openSite( siteName );
 
-		const chip = page.getByRole( 'button', { name: 'Remove Auto-start' } );
 		await recordSends();
-		await composer().fill( '/auto-start' );
-		await expect( page.getByRole( 'option', { name: /^Auto-start / } ) ).toBeEnabled();
-		await composer().press( 'Enter' );
-		await expect( chip ).toBeVisible();
+		const settings = new AppSettings( page );
+		await settings.open();
+		await settings.showSection( 'General' );
+		await page.getByRole( 'switch', { name: 'Start the site when you send a message' } ).click();
 		await expect
 			.poll( async () => ( await session.getPreferences() ).autoStartSiteOnChat )
 			.toBe( true );
+		await settings.close();
+		await expect( page.getByRole( 'button', { name: 'Remove Auto-start' } ) ).toHaveCount( 0 );
 
 		await composer().fill( 'Build a home page' );
 		await page.getByRole( 'button', { name: 'Send message' } ).click();
@@ -118,9 +120,7 @@ test.describe( 'Chat', () => {
 
 		await session.restart();
 		await expect( composer() ).toBeEnabled();
-		await expect(
-			session.mainWindow.getByRole( 'button', { name: 'Remove Auto-start' } )
-		).toBeVisible();
+		expect( ( await session.getPreferences() ).autoStartSiteOnChat ).toBe( true );
 		await new Sidebar( session.mainWindow ).expectRunning( siteName );
 		await expect.poll( () => session.previewText() ).toContain( 'Hello world!' );
 	} );
@@ -168,7 +168,7 @@ test.describe( 'Chat', () => {
 				const box = target.getBoundingClientRect();
 				const point = { x: Math.round(box.left + Math.min(20, box.width / 2)), y: Math.round(box.top + box.height / 2) };
 				target.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:point.x,clientY:point.y}));
-				return { ...point, box: { left: box.left, top: box.top, right: box.right, bottom: box.bottom } };
+				return point;
 			})()`
 		);
 		const marker = `document.getElementById('__studio-inspector-host').shadowRoot.querySelector('button')`;
@@ -176,32 +176,27 @@ test.describe( 'Chat', () => {
 		await expect
 			.poll( () => inspect( `getComputedStyle(document.querySelector('h1,h2')).cursor` ) )
 			.toBe( 'crosshair' );
-		const markerPoint = () =>
-			inspect(
-				`(() => { const box = ${ marker }.getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; })()`
-			);
-		// The pending marker sits just outside the heading, so it doesn't cover it.
-		const pending = await markerPoint();
-		const { box } = pickedPoint;
-		expect(
-			pending.x < box.left || pending.x > box.right || pending.y < box.top || pending.y > box.bottom
-		).toBe( true );
+		const markerPoint = await inspect(
+			`(() => { const box = ${ marker }.getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; })()`
+		);
+		expect( markerPoint.x ).toBeCloseTo( pickedPoint.x, 3 );
+		expect( markerPoint.y ).toBeCloseTo( pickedPoint.y, 3 );
 		await note.fill( 'Make this heading shorter' );
 		await page.getByRole( 'button', { name: 'Add annotation to batch', exact: true } ).click();
 		expect( await sentPrompts() ).toHaveLength( 0 );
 		await expect.poll( () => inspect( `${ marker }?.dataset.pending` ) ).toBe( 'false' );
-		// Once saved, the marker sits on the picked point.
-		const saved = await markerPoint();
-		expect( saved.x ).toBeCloseTo( pickedPoint.x, 3 );
-		expect( saved.y ).toBeCloseTo( pickedPoint.y, 3 );
 		await inspect( `${ marker }.click()` );
 		await expect( note ).toBeVisible();
 		await expect.poll( () => inspect( `${ marker }?.dataset.pending` ) ).toBe( 'false' );
-		await page.locator( '[data-annotation-overlay] input[type=file]' ).setInputFiles( {
-			name: 'reference.png',
-			mimeType: 'image/png',
-			buffer: png,
-		} );
+		await note.evaluate( ( element, bytes ) => {
+			const clipboardData = new DataTransfer();
+			clipboardData.items.add(
+				new File( [ new Uint8Array( bytes ) ], 'reference.png', { type: 'image/png' } )
+			);
+			element.dispatchEvent(
+				new ClipboardEvent( 'paste', { bubbles: true, cancelable: true, clipboardData } )
+			);
+		}, Array.from( png ) );
 		await expect(
 			page
 				.getByRole( 'group', { name: 'Annotation', exact: true } )
@@ -215,18 +210,14 @@ test.describe( 'Chat', () => {
 		}
 		const annotations = page.getByRole( 'button', { name: '1 annotation', exact: true } );
 		await expect( annotations ).toBeVisible();
-		const review = page.getByRole( 'dialog', { name: 'Annotations' } );
 		await annotations.hover();
-		await expect( review ).toBeHidden();
+		await expect( note ).toBeHidden();
 		await annotations.click();
-		await expect( review ).toBeVisible();
-		await expect( review.getByRole( 'img', { name: 'reference.png' } ) ).toBeVisible();
-		await review.getByRole( 'button', { name: /Edit annotation:/ } ).hover();
-		await expect( review ).toBeVisible();
-		await composer().hover();
-		await expect( review ).toBeVisible();
-		await composer().click();
-		await expect( review ).toBeHidden();
+		await expect( note ).toHaveValue( 'Make this heading shorter' );
+		const editor = page.getByRole( 'group', { name: 'Annotation', exact: true } );
+		await expect( editor.getByRole( 'img', { name: 'reference.png' } ) ).toBeVisible();
+		await note.press( 'Enter' );
+		await expect( note ).toBeHidden();
 		await page.getByRole( 'button', { name: 'Send message', exact: true } ).click();
 
 		await expect.poll( async () => ( await sentPrompts() ).length ).toBe( 1 );

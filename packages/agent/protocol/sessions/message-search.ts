@@ -15,7 +15,7 @@ export const MESSAGE_SEARCH_RESULT_LIMIT = 20;
 const SNIPPET_LENGTH = 120;
 const SNIPPET_CONTEXT = 20;
 
-function searchableText( entries: SessionEntry[], index: number ): string {
+export function searchableText( entries: SessionEntry[], index: number ): string {
 	const entry = entries[ index ];
 	if (
 		isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) &&

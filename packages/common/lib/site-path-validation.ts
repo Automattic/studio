@@ -53,7 +53,7 @@ export function validateProposedSitePath(
 		return {
 			...base,
 			error: __(
-				'This folder is already associated with another Studio site. Choose a different site name or local folder.'
+				'Another WordPress Studio site already uses this folder. Choose a different site name or local folder.'
 			),
 		};
 	}
@@ -77,7 +77,7 @@ export function validateSelectedSitePath(
 		return {
 			...base,
 			error: __(
-				'This folder is already associated with another Studio site. Choose a different local folder.'
+				'Another WordPress Studio site already uses this folder. Choose a different local folder.'
 			),
 		};
 	}

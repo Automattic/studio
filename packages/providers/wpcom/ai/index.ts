@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { NotConnectedError } from '../../errors';
 import { WPCOM_AI_MODELS } from '../descriptor';
 import { getAiGatewayBaseUrl } from './gateway';
@@ -57,6 +58,23 @@ function rewriteUsageCapError( message: string ): string | undefined {
 }
 
 export const wpcomAi: NonNullable< ProviderServices< WpcomConfig >[ 'ai' ] > = {
+	async listModels() {
+		return WPCOM_AI_MODELS.map( ( model ) => ( {
+			id: model.id,
+			label: model.label(),
+			supportsImages: 'supportsImages' in model ? model.supportsImages : true,
+			recommended: true,
+		} ) );
+	},
+	async selectModels( config, models ) {
+		const enabledModelIds = WPCOM_AI_MODELS.map( ( { id } ) => id ).filter( ( id ) =>
+			models.some( ( model ) => model.id === id )
+		);
+		if ( ! enabledModelIds.length ) {
+			throw new Error( __( 'Pick at least one model.' ) );
+		}
+		return { ...config, enabledModelIds };
+	},
 	async model( config, modelId, { sessionId } ): Promise< AiConnection > {
 		if ( ! config ) {
 			throw new NotConnectedError( 'Log in to WordPress.com to use its models.' );

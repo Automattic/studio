@@ -1,15 +1,55 @@
-import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+// @vitest-environment node
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { createServer, type IncomingHttpHeaders, type RequestListener } from 'node:http';
 import path from 'node:path';
+import { text } from 'node:stream/consumers';
+import { normalizeContext, type AssistantMessage } from '@earendil-works/pi-ai';
 import { describe, expect, it, vi } from 'vitest';
+import { setSshAgentHost } from '../../services';
 import { sshSites } from '../sites';
 import { useFakeServer } from './fake-ssh';
+import type { SshSite } from '../descriptor';
+import type { AiConnection } from '../../types';
 
 const FAKE_WP = `#!/bin/sh
-case "$2" in *"get_bloginfo( 'name' )"*) ;; *) exit 1 ;; esac
+case "$*" in *--skip-plugins*|*--skip-themes*) exit 1 ;; esac
 echo 'Notice: a plugin talks first'
-printf '{"home":"https://acme.test","name":"Acme","contentDir":"%s/wp-content","multisite":false}\\n' "$PWD"
+case "$*" in
+	*create_new_application_password*) exit 1 ;;
+	*wp_create_agent_application_password*)
+		case "$2" in
+			*"function_exists( 'wp_create_agent_application_password' )"*"'error' => 'outdated_agents_api'"*"getenv( 'STUDIO_WP_USER' )"*"get_user_by( 'login', \\$wp_user ) ?: get_user_by( 'email', \\$wp_user )"*"'role' => 'administrator', 'number' => 2"*"1 === count( \\$admins )"*"'error' => 'wordpress_user'"*"wp_create_agent_application_password( \\$user->ID, 'WordPress Studio' )"*) ;;
+			*) exit 1 ;;
+		esac
+		if [ -n "$FAKE_NO_SCOPED_PASSWORDS" ]; then
+			printf '{"error":"outdated_agents_api"}\\n'; exit 0
+		fi
+		case "$STUDIO_WP_USER" in
+			editor|"o'editor@example.com") login=editor ;;
+			'') [ "\${FAKE_ADMINS:-1}" = 1 ] && login=boss ;;
+		esac
+		if [ -z "$login" ]; then
+			printf '{"error":"wordpress_user"}\\n'; exit 0
+		fi
+		count=0; [ ! -f credentials-count ] || read -r count < credentials-count
+		count=$((count + 1)); echo "$count" > credentials-count
+		printf '{"user_login":"%s","password":"token-%s"}\\n' "$login" "$count" ;;
+	*"get_bloginfo( 'name' )"*)
+		case "$2" in *"function_exists( 'wp_get_agents' )"*"method_exists( \\$agent, 'is_human_facing' ) && \\$agent->is_human_facing()"*) ;; *) exit 1 ;; esac
+		agents='[]'
+		home="\${FAKE_AGENT_ORIGIN:-https://acme.test}"
+		if [ -n "$FAKE_AGENTS" ]; then
+			# wp_get_agents() includes editor and internal; only editor is human-facing.
+			agents=$(printf '[{"id":"editor","name":"Editor","card":"%s/?rest_route=/agents-api/v1/agent/editor/agent-card.json","icon":"https://acme.test/editor.png"}]' "$home")
+		fi
+		printf '{"home":"%s","name":"Acme","contentDir":"%s/wp-content","multisite":%s,"agents":%s}\\n' "$home" "$PWD" "\${FAKE_MULTISITE:-false}" "$agents" ;;
+	*) exit 1 ;;
+esac
 `;
 
+// The SSH stand-in is a POSIX executable script, which Windows cannot spawn as ssh.exe.
 describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () => {
 	const server = useFakeServer( FAKE_WP );
 	const site = () => {
@@ -35,23 +75,516 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 		);
 	} );
 
-	it( 'runs WP-CLI on the WordPress that the site’s wp-load.php links to', async () => {
+	it( 'connects a multisite network with its human-facing agents', async () => {
+		vi.stubEnv( 'FAKE_MULTISITE', 'true' );
+		vi.stubEnv( 'FAKE_AGENTS', '1' );
+		await expect(
+			sshSites.resolve!( undefined, { input: { host: 'deploy@acme.test', path: site() } } )
+		).resolves.toMatchObject( {
+			multisite: true,
+			agents: [ { id: 'editor', name: 'Editor' } ],
+		} );
+	} );
+
+	it.each( [ false, true ] )( 'probes a site by ID (Agents API: %s)', async ( available ) => {
+		vi.stubEnv( 'FAKE_AGENTS', available ? '1' : '' );
+		const fetchIcon = vi.fn(
+			async () => new Response( 'png', { headers: { 'Content-Type': 'image/png' } } )
+		);
+		vi.stubGlobal( 'fetch', fetchIcon );
 		const folder = site();
-		mkdirSync( path.join( folder, '__wp__' ) );
-		writeFileSync( path.join( folder, '__wp__/wp-load.php' ), '' );
-		symlinkSync( '__wp__/wp-load.php', path.join( folder, 'wp-load.php' ) );
-		await sshSites.resolve!( undefined, { input: { host: 'deploy@acme.test', path: folder } } );
-		expect( readFileSync( path.join( server.dir, 'php.log' ), 'utf8' ) ).toContain(
-			`--path=${ folder }/__wp__ `
+		const id = `ssh://deploy@acme.test:2222${ folder }`;
+		const remote = await sshSites.resolve!( undefined, { id } ).finally( () =>
+			vi.unstubAllGlobals()
+		);
+		expect( remote.id ).toBe( id );
+		if ( available ) {
+			expect( fetchIcon ).toHaveBeenCalledWith( 'https://acme.test/editor.png', expect.anything() );
+			expect( remote.agents ).toEqual( [
+				{ id: 'editor', name: 'Editor', icon: 'data:image/png;base64,cG5n' },
+			] );
+			expect( remote.agentCards ).toEqual( {
+				editor: 'https://acme.test/?rest_route=/agents-api/v1/agent/editor/agent-card.json',
+			} );
+		} else {
+			expect( remote ).not.toHaveProperty( 'agents' );
+		}
+	} );
+
+	async function withAgent(
+		wpUser: string | undefined,
+		check: ( fixture: {
+			folder: string;
+			id: string;
+			remote: SshSite;
+			saved: Map< string, string >;
+			run: () => Promise< AssistantMessage >;
+			stream: ( signal?: AbortSignal ) => ReturnType< NonNullable< AiConnection[ 'stream' ] > >;
+		} ) => Promise< void >,
+		turn: RequestListener,
+		protocolVersion = '1.0'
+	) {
+		const folder = site();
+		const http = createServer( ( req, res ) => {
+			if ( req.url?.endsWith( '/agent-card.json' ) ) {
+				res.end(
+					JSON.stringify( {
+						name: 'Editor',
+						supportedInterfaces: [
+							{
+								url: `http://${ req.headers.host }/wp-json/agents-api/v1/agent/editor`,
+								protocolBinding: 'JSONRPC',
+								protocolVersion,
+							},
+						],
+						capabilities: { streaming: true },
+						defaultInputModes: [ 'text/plain' ],
+					} )
+				);
+				return;
+			}
+			turn( req, res );
+		} );
+		http.listen( 0, '127.0.0.1' );
+		await once( http, 'listening' );
+		try {
+			const address = http.address();
+			if ( ! address || typeof address === 'string' ) throw new Error( 'Expected TCP address' );
+			vi.stubEnv( 'FAKE_AGENTS', '1' );
+			vi.stubEnv( 'FAKE_AGENT_ORIGIN', `http://127.0.0.1:${ address.port }` );
+			const remote = await sshSites.resolve!( undefined, {
+				input: {
+					host: 'deploy@acme.test',
+					path: folder,
+					php: '',
+					...( wpUser === undefined ? {} : { wpUser } ),
+				},
+			} );
+			const { id } = remote;
+			const saved = new Map< string, string >();
+			setSshAgentHost( {
+				findSite: async ( siteId ) => ( siteId === id ? remote : undefined ),
+				getKeychain: async () => ( {
+					read: async ( key ) => saved.get( key ),
+					write: async ( key, value ) => {
+						saved.set( key, value );
+					},
+				} ),
+			} );
+			const stream = ( signal?: AbortSignal ) => {
+				const ai = sshSites.agent!( undefined, id, {
+					agentId: 'editor',
+					sessionId: 'chat',
+					model: 'fast',
+				} );
+				return ai.stream!(
+					ai.model,
+					normalizeContext( { messages: [ { role: 'user', content: 'Hi', timestamp: 0 } ] } ),
+					{ signal }
+				);
+			};
+			await check( { folder, id, remote, saved, stream, run: () => stream().result() } );
+		} finally {
+			const closed = once( http, 'close' );
+			http.close();
+			http.closeAllConnections();
+			await closed;
+		}
+	}
+
+	it( 'uploads a file over the authenticated SSH forward before sending a URL-only turn', async () => {
+		const calls: { path?: string; auth?: string; body: unknown }[] = [];
+		const data = Buffer.alloc( 256 * 1024, 65 ).toString( 'base64' );
+		const url = 'https://example.test/wp-content/uploads/menu.csv';
+		await withAgent(
+			'editor',
+			async ( { remote, id } ) => {
+				const file = ( await sshSites.action!(
+					undefined,
+					'uploadConversationFile',
+					{
+						agentId: 'editor',
+						filename: 'Menu.csv',
+						data,
+					},
+					remote
+				) ) as import('../../types').SiteConversationFile;
+				expect( file ).toEqual( { url, filename: 'menu.csv', mediaType: 'text/csv' } );
+				const ai = sshSites.agent!( undefined, id, {
+					agentId: 'editor',
+					sessionId: 'chat',
+					files: [ file ],
+				} );
+				const result = await ai.stream!(
+					ai.model,
+					normalizeContext( { messages: [ { role: 'user', content: '', timestamp: 0 } ] } )
+				).result();
+				expect( result.stopReason ).toBe( 'stop' );
+				expect( calls ).toEqual( [
+					{
+						path: '/wp-json/wp-abilities/v1/abilities/agents/upload-file/run',
+						auth: expect.stringMatching( /^Basic / ),
+						body: { input: { filename: 'Menu.csv', data } },
+					},
+					{
+						path: '/wp-json/agents-api/v1/agent/editor',
+						auth: calls[ 0 ].auth,
+						body: expect.objectContaining( {
+							method: 'SendStreamingMessage',
+							params: { message: expect.objectContaining( { parts: [ file ] } ) },
+						} ),
+					},
+				] );
+				const args = readFileSync( path.join( server.dir, 'args.log' ), 'utf8' );
+				expect( args.match( / -W /g ) ).toHaveLength( 4 );
+				expect( args ).not.toContain( data.slice( 0, 100 ) );
+			},
+			async ( req, res ) => {
+				let body = '';
+				for await ( const chunk of req ) body += chunk;
+				calls.push( { path: req.url, auth: req.headers.authorization, body: JSON.parse( body ) } );
+				if ( req.url?.endsWith( '/upload-file/run' ) ) {
+					res.setHeader( 'Content-Type', 'application/json' );
+					res.end(
+						JSON.stringify( {
+							url,
+							filename: 'menu.csv',
+							media_type: 'text/csv',
+							attachment_id: 7,
+							size: 256 * 1024,
+						} )
+					);
+				} else {
+					res.setHeader( 'Content-Type', 'text/event-stream' );
+					res.end(
+						'data: ' +
+							JSON.stringify( {
+								result: {
+									message: {
+										messageId: 'reply',
+										role: 'ROLE_AGENT',
+										parts: [ { text: 'Received' } ],
+									},
+								},
+							} ) +
+							'\n\n'
+					);
+				}
+			}
 		);
 	} );
 
-	it( 'reaches a site by its id, with its port', async () => {
-		const folder = site();
-		await expect(
-			sshSites.resolve!( undefined, { id: `ssh://deploy@acme.test:2222${ folder }` } )
-		).resolves.toMatchObject( { id: `ssh://deploy@acme.test:2222${ folder }` } );
+	const hello = { content: [ { type: 'text', text: 'Hello' } ] };
+	const basic = ( login: string, password: string ) =>
+		`Basic ${ Buffer.from( `${ login }:${ password }` ).toString( 'base64' ) }`;
+	const reply: RequestListener = ( _req, res ) => {
+		const frame = {
+			result: {
+				statusUpdate: {
+					taskId: 'task',
+					contextId: 'chat',
+					status: {
+						state: 'TASK_STATE_COMPLETED',
+						message: { messageId: 'reply', role: 'ROLE_AGENT', parts: [ { text: 'Hello' } ] },
+					},
+				},
+			},
+		};
+		res
+			.writeHead( 200, { 'Content-Type': 'text/event-stream' } )
+			.end( `data: ${ JSON.stringify( frame ) }\n\n` );
+	};
+
+	it( 'streams a reply from an SSH site on localhost through ssh, and reaches a public site directly', async () => {
+		let finishReply: ( () => void ) | undefined;
+		let message: unknown;
+		let replyClosed: Promise< unknown > | undefined;
+		const publicOrigin = 'https://acme.test';
+		const direct = vi.fn( async ( url: string | URL ) => {
+			if ( String( url ).endsWith( 'card.json' ) ) {
+				return Response.json( {
+					name: 'Editor',
+					capabilities: { streaming: true },
+					defaultInputModes: [ 'text/plain' ],
+					supportedInterfaces: [
+						{
+							url: `${ publicOrigin }/agent`,
+							protocolBinding: 'JSONRPC',
+							protocolVersion: '1.0',
+						},
+					],
+				} );
+			}
+			return Response.json( { result: { message: { parts: [ { text: 'Public reply' } ] } } } );
+		} );
+		await withAgent(
+			'editor',
+			async ( { remote, stream, run } ) => {
+				vi.stubGlobal( 'fetch', direct );
+				try {
+					const turn = stream();
+					for await ( const event of turn ) {
+						if ( event.type === 'text_delta' && event.delta === 'Hel' ) finishReply?.();
+					}
+					expect( await turn.result() ).toMatchObject( hello );
+					expect( message ).toMatchObject( {
+						method: 'SendStreamingMessage',
+						params: { message: { parts: [ { text: 'Hi' } ] } },
+					} );
+					expect( direct ).not.toHaveBeenCalled();
+					const abort = new AbortController();
+					const interrupted = stream( abort.signal );
+					for await ( const event of interrupted ) {
+						if ( event.type === 'text_delta' ) abort.abort();
+					}
+					expect( await interrupted.result() ).toMatchObject( { stopReason: 'aborted' } );
+					await replyClosed;
+
+					vi.stubEnv( 'FAKE_SSH_FAIL', 'Permission denied (publickey).' );
+					await expect( run() ).resolves.toMatchObject( {
+						stopReason: 'error',
+						errorMessage: expect.stringContaining( 'didn’t accept your SSH key' ),
+					} );
+
+					remote.url = publicOrigin;
+					remote.agentCards = { editor: `${ publicOrigin }/card.json` };
+					await expect( run() ).resolves.toMatchObject( {
+						content: [ { type: 'text', text: 'Public reply' } ],
+					} );
+					expect( direct.mock.calls.map( ( [ url ] ) => String( url ) ) ).toEqual( [
+						`${ publicOrigin }/card.json`,
+						`${ publicOrigin }/agent`,
+					] );
+				} finally {
+					vi.unstubAllGlobals();
+				}
+			},
+			async ( req, res ) => {
+				const request = JSON.parse( await text( req ) );
+				if ( request.method === 'CancelTask' ) {
+					res.writeHead( 204 ).end();
+					return;
+				}
+				replyClosed = once( res, 'close' );
+				message = request;
+				const frame = ( status: object ) =>
+					`data: ${ JSON.stringify( {
+						result: { statusUpdate: { taskId: 'task', status } },
+					} ) }\n\n`;
+				res.writeHead( 200, { 'Content-Type': 'text/event-stream' } );
+				finishReply = () =>
+					res.end(
+						frame( {
+							state: 'TASK_STATE_COMPLETED',
+							message: { messageId: 'reply', parts: [ { text: 'Hello' } ] },
+						} )
+					);
+				res.write(
+					frame( {
+						state: 'TASK_STATE_WORKING',
+						message: { messageId: 'reply', parts: [ { text: 'Hel' } ] },
+					} )
+				);
+			}
+		);
 	} );
+
+	it( 'reads the conversations the agent keeps on the site', async () => {
+		const requests: { headers: IncomingHttpHeaders; body: string }[] = [];
+		let passwords = 0;
+		await withAgent(
+			'editor',
+			async ( { id } ) => {
+				const [ list ] = await Promise.all( [
+					sshSites.conversations!.list( undefined, id, 'editor' ),
+					sshSites.conversations!.list( undefined, id, 'editor' ),
+				] );
+				expect( list ).toEqual( [
+					{ id: 'u1-abc', title: undefined, updatedAt: '2026-12-22T21:30:18+00:00' },
+				] );
+				passwords = new Set( requests.map( ( { headers } ) => headers.authorization ) ).size;
+				await expect(
+					sshSites.conversations!.get( undefined, id, 'editor', 'u1-abc' )
+				).resolves.toMatchObject( {
+					messages: [
+						{ role: 'user', text: 'Is the site up?', author: 'Chris Huber', agent: undefined },
+						{ role: 'assistant', text: 'Yes.', author: undefined, agent: 'franklin' },
+					],
+				} );
+			},
+			async ( req, res ) => {
+				const body = await text( req );
+				requests.push( { headers: req.headers, body } );
+				const { params } = JSON.parse( body );
+				const message = ( role: string, words: string, metadata: object | null ) => ( {
+					kind: 'message',
+					messageId: words,
+					role,
+					parts: [ { kind: 'text', text: words } ],
+					metadata,
+				} );
+				const task = {
+					kind: 'task',
+					id: 'u1-abc',
+					contextId: 'u1-abc',
+					status: { state: 'completed', timestamp: '2026-12-22T21:30:18+00:00' },
+					metadata: { title: null, source: null, messageCount: 2 },
+					history: params.contextId && [
+						message( 'user', 'Is the site up?', { author: 'Chris Huber' } ),
+						message( 'agent', 'Yes.', { agent: 'franklin', author: null } ),
+					],
+				};
+				res.end( JSON.stringify( { jsonrpc: '2.0', id: 1, result: { tasks: [ task ] } } ) );
+			}
+		);
+		expect( passwords ).toBe( 1 );
+		expect( requests ).toHaveLength( 3 );
+		// With the 1.0 version, the site lists single turns.
+		expect( requests.every( ( { headers } ) => ! headers[ 'a2a-version' ] ) ).toBe( true );
+	} );
+
+	it.each( [
+		{ wpUser: 'editor', admins: '2', login: 'editor' },
+		{ wpUser: " o'editor@example.com ", admins: '2', login: 'editor' },
+		{ wpUser: '', admins: '1', login: 'boss' },
+		{ wpUser: undefined, admins: '2', login: undefined },
+		{ wpUser: undefined, admins: '0', login: undefined },
+		{ wpUser: 'missing', admins: '1', login: undefined },
+	] )(
+		'selects a WordPress user ($wpUser, $admins admins)',
+		async ( { wpUser, admins, login } ) => {
+			vi.stubEnv( 'FAKE_ADMINS', admins );
+			const turn = vi.fn( reply );
+			await withAgent(
+				wpUser,
+				async ( { folder, remote, saved, run } ) => {
+					expect( remote.wpUser ).toBe( wpUser?.trim() || undefined );
+					if ( login ) {
+						await expect( run() ).resolves.toMatchObject( hello );
+						expect( turn ).toHaveBeenCalledOnce();
+						expect( turn.mock.calls[ 0 ][ 0 ].headers.authorization ).toBe(
+							basic( login, 'token-1' )
+						);
+						expect( saved.size ).toBe( 1 );
+					} else {
+						await expect( run() ).resolves.toMatchObject( {
+							stopReason: 'error',
+							errorMessage: 'Enter an existing WordPress user in the site’s connection settings.',
+						} );
+						expect( turn ).not.toHaveBeenCalled();
+						expect( saved.size ).toBe( 0 );
+						expect( existsSync( path.join( folder, 'credentials-count' ) ) ).toBe( false );
+					}
+				},
+				turn
+			);
+		}
+	);
+
+	it( 'asks to update Agents API without reusing a legacy full password', async () => {
+		vi.stubEnv( 'FAKE_NO_SCOPED_PASSWORDS', '1' );
+		const turn = vi.fn( reply );
+		await withAgent(
+			undefined,
+			async ( { folder, id, saved, run } ) => {
+				const legacyKey = `ssh.agent.${ createHash( 'sha256' ).update( id ).digest( 'hex' ) }`;
+				saved.set( legacyKey, JSON.stringify( { user_login: 'boss', password: 'legacy' } ) );
+				await expect( run() ).resolves.toMatchObject( {
+					stopReason: 'error',
+					errorMessage: 'Update the site’s Agents API to use agent-scoped application passwords.',
+				} );
+				expect( turn ).not.toHaveBeenCalled();
+				expect( [ ...saved.keys() ] ).toEqual( [ legacyKey ] );
+				expect( existsSync( path.join( folder, 'credentials-count' ) ) ).toBe( false );
+			},
+			turn
+		);
+	} );
+
+	it( 'asks to update Agents API when the agent has no A2A 1.0 interface', async () => {
+		const turn = vi.fn( reply );
+		await withAgent(
+			undefined,
+			async ( { saved, run } ) => {
+				await expect( run() ).resolves.toMatchObject( {
+					stopReason: 'error',
+					errorMessage: 'Update the site’s Agents API to use A2A 1.0.',
+				} );
+				expect( turn ).not.toHaveBeenCalled();
+				expect( saved.size ).toBe( 0 );
+			},
+			turn,
+			'0.3'
+		);
+	} );
+
+	it.each( [ 401, 403 ] )(
+		'refreshes a rejected password only on 401 (HTTP %s)',
+		async ( status ) => {
+			const requests: { auth?: string; body: unknown }[] = [];
+			const first = basic( 'boss', 'token-1' );
+			const second = basic( 'boss', 'token-2' );
+			let accepted = first;
+			await withAgent(
+				undefined,
+				async ( { folder, saved, run } ) => {
+					expect( saved.size ).toBe( 0 );
+					await expect( run() ).resolves.toMatchObject( hello );
+					await expect( run() ).resolves.toMatchObject( hello );
+					accepted = second;
+					if ( status === 401 ) {
+						await expect( run() ).resolves.toMatchObject( hello );
+						await expect( run() ).resolves.toMatchObject( hello );
+					} else {
+						await expect( run() ).resolves.toMatchObject( {
+							stopReason: 'error',
+							errorMessage: 'A2A SendStreamingMessage: HTTP 403',
+						} );
+					}
+					expect( saved.size ).toBe( 1 );
+					expect( readFileSync( path.join( folder, 'credentials-count' ), 'utf8' ).trim() ).toBe(
+						status === 401 ? '2' : '1'
+					);
+					expect( requests.map( ( { auth } ) => auth ) ).toEqual( [
+						first,
+						first,
+						first,
+						...( status === 401 ? [ second, second ] : [] ),
+					] );
+					for ( const { body } of requests ) {
+						expect( body ).toMatchObject( {
+							method: 'SendStreamingMessage',
+							params: { message: { contextId: 'chat' }, metadata: { model: 'fast' } },
+						} );
+					}
+					if ( status === 401 ) {
+						accepted = '';
+						await expect( run() ).resolves.toMatchObject( {
+							stopReason: 'error',
+							errorMessage: 'A2A SendStreamingMessage: HTTP 401',
+						} );
+						expect( readFileSync( path.join( folder, 'credentials-count' ), 'utf8' ).trim() ).toBe(
+							'3'
+						);
+					}
+				},
+				async ( req, res ) => {
+					if ( req.url !== '/wp-json/agents-api/v1/agent/editor' ) {
+						res.writeHead( 404 ).end();
+						return;
+					}
+					let body = '';
+					for await ( const chunk of req ) body += chunk;
+					requests.push( { auth: req.headers.authorization, body: JSON.parse( body ) } );
+					if ( req.headers.authorization !== accepted ) {
+						res.writeHead( status ).end();
+						return;
+					}
+					reply( req, res );
+				}
+			);
+		}
+	);
 
 	it( 'says what to fix when the server refuses the key', async () => {
 		vi.stubEnv( 'FAKE_SSH_FAIL', 'deploy@acme.test: Permission denied (publickey).' );

@@ -4,6 +4,7 @@ import { clsx } from 'clsx';
 import { useState } from 'react';
 import { CheckIcon, ChevronDownIcon, SearchIcon } from '../../icons';
 import buttonStyles from '../button/style.module.css';
+import menuStyles from '../menu/style.module.css';
 import selectStyles from '../select/style.module.css';
 import surface from '../surface/style.module.css';
 import styles from './style.module.css';
@@ -136,18 +137,16 @@ export function ComboboxItem( {
 	return (
 		<BaseCombobox.Item
 			data-slot="combobox-item"
-			className={ clsx( surface.item, styles.item, className ) }
+			className={ clsx( surface.item, className ) }
 			{ ...props }
 		>
-			<span className={ styles.checkbox }>
-				<BaseCombobox.ItemIndicator className={ styles.indicator }>
-					<CheckIcon />
-				</BaseCombobox.ItemIndicator>
-			</span>
 			<span className={ selectStyles.itemBody }>
 				<span className={ styles.itemLabel }>{ children }</span>
 				{ description && <span className={ selectStyles.itemDescription }>{ description }</span> }
 			</span>
+			<BaseCombobox.ItemIndicator data-icon="inline-end" className={ menuStyles.checkIndicator }>
+				<CheckIcon />
+			</BaseCombobox.ItemIndicator>
 		</BaseCombobox.Item>
 	);
 }

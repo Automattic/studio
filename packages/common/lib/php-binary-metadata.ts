@@ -64,18 +64,6 @@ export function getEffectivePhpBinaryArch( platform: NodeJS.Platform, arch: stri
 	return platform === 'win32' ? 'x64' : arch;
 }
 
-export function getConfiguredPhpBinaryVersion( version: SupportedPHPVersion ): string | undefined {
-	return version in phpBinaryCdnMetadata.versions
-		? phpBinaryCdnMetadata.versions[ version ]?.version
-		: undefined;
-}
-
-export function getConfiguredPhpBinaryPackageVersion(
-	version: SupportedPHPVersion
-): string | undefined {
-	return phpBinaryCdnMetadata.versions[ version ]?.packageVersion;
-}
-
 export function getConfiguredPhpBinaryPackageId(
 	version: SupportedPHPVersion
 ): string | undefined {

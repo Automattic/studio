@@ -1,5 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import { NotConnectedError } from '../errors';
+import { isUnauthorizedError, refusedCredentials } from '../refused-credentials';
 import { openaiCatalog } from './catalog';
 import { generateOpenaiImages } from './images';
 import type { OpenaiConfig } from './config';
@@ -12,9 +13,6 @@ const getPlanErrors = () => ( {
 	),
 	subscription_sharing_user_not_eligible: __(
 		'Your ChatGPT plan can’t be used in WordPress Studio.'
-	),
-	subscription_sharing_invalid_user: __(
-		'Your ChatGPT sign-in no longer works. Connect ChatGPT again in Settings.'
 	),
 	subscription_sharing_usage_unavailable: __(
 		'ChatGPT plan usage is unavailable right now. Try again shortly.'
@@ -33,8 +31,27 @@ export const openaiAi: NonNullable< ProviderServices< OpenaiConfig >[ 'ai' ] > =
 		return {
 			piProvider: 'openai',
 			apiKey: config.method === 'api-key' ? config.apiKey : config.accessToken,
-			rewriteError: ( message ) =>
-				Object.entries( getPlanErrors() ).find( ( [ code ] ) => message.includes( code ) )?.[ 1 ],
+			rewriteError: ( message ) => {
+				const planError = Object.entries( getPlanErrors() ).find( ( [ code ] ) =>
+					message.includes( code )
+				)?.[ 1 ];
+				if ( planError ) {
+					return planError;
+				}
+				if (
+					isUnauthorizedError( message ) ||
+					message.includes( 'subscription_sharing_invalid_user' )
+				) {
+					return config.method === 'api-key'
+						? refusedCredentials( 'openai', 'api-key' )
+						: refusedCredentials(
+								'openai',
+								'sign-in',
+								__( 'Your ChatGPT sign-in no longer works. Connect ChatGPT again in Settings.' )
+						  );
+				}
+				return undefined;
+			},
 			model,
 		};
 	},

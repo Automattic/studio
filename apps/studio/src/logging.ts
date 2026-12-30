@@ -2,34 +2,21 @@ import { app } from 'electron';
 import path from 'path';
 import * as FileStreamRotator from 'file-stream-rotator';
 
-let logStream: ReturnType< typeof FileStreamRotator.getStream > | null = null;
+const originalWarningLog = console.warn;
+let logStream: ReturnType< typeof createLogStream > | null = null;
 let currentLogFile = '';
 
 // Intentional typo of 'erro' so all levels the same number of characters
 export type LogLevel = 'info' | 'warn' | 'erro';
 
-export function setupLogging( {
-	isForkedProcess = false,
-	processId = 'main',
-	// During development logs will be written to ~/Library/Logs/Electron/*.log because technically
-	// the app is still called Electron from the system's point of view (see `CFBundleDisplayName`)
-	// In the release build logs will be written to ~/Library/Logs/Studio/*.log
-	logDir = app.getPath( 'logs' ),
-}: {
-	isForkedProcess?: boolean;
-	processId?: string;
-	logDir?: string;
-} = {} ) {
-	if ( ! isForkedProcess ) {
-		// Set the logging path to the default for the platform.
-		app.setAppLogsPath();
-	}
-
-	logStream = FileStreamRotator.getStream( {
+export function createLogStream( logDir: string ) {
+	const stream = FileStreamRotator.getStream( {
 		filename: path.join( logDir, 'studio-%DATE%' ),
 		date_format: 'YYYYMMDD',
 		frequency: 'daily',
 		size: '5M',
+		// By default, rotation destroys the stream before queued writes finish.
+		end_stream: true,
 		max_logs: '10',
 		audit_file: path.join( logDir, 'log-rotator.json' ),
 		extension: '.log',
@@ -38,7 +25,24 @@ export function setupLogging( {
 		verbose: true, // file-stream-rotator itself will log to console too
 	} );
 
-	logStream?.on( 'open', ( logFile: string ) => {
+	// The wrapped console would send the error back to the same failing stream.
+	stream.on( 'error', ( error: Error ) =>
+		originalWarningLog( 'Failed to write to the log file', error )
+	);
+	return stream;
+}
+
+export function setupLogging() {
+	const processId = 'main';
+	// During development logs will be written to ~/Library/Logs/Electron/*.log because technically
+	// the app is still called Electron from the system's point of view (see `CFBundleDisplayName`)
+	// In the release build logs will be written to ~/Library/Logs/Studio/*.log
+	const logDir = app.getPath( 'logs' );
+	// Set the logging path to the default for the platform.
+	app.setAppLogsPath();
+
+	logStream = createLogStream( logDir );
+	logStream.on( 'open', ( logFile: string ) => {
 		currentLogFile = logFile;
 	} );
 
@@ -48,6 +52,11 @@ export function setupLogging( {
 			writeLogToFile( level, processId, ...args );
 			originalLogger( ...args );
 		};
+
+	// The terminal or launcher that started the app can close these pipes while the app runs.
+	// Without a listener each console call then throws, and logging that exception throws again.
+	process.stdout.on( 'error', () => undefined );
+	process.stderr.on( 'error', () => undefined );
 
 	console.log = makeLogger( 'info', console.log.bind( console ) );
 	console.warn = makeLogger( 'warn', console.warn.bind( console ) );
@@ -64,12 +73,9 @@ export function setupLogging( {
 		process.exit();
 	} );
 
-	if ( ! isForkedProcess ) {
-		console.log( 'Starting new session' );
-	}
+	console.log( 'Starting new session' );
 }
 
-const originalWarningLog = console.warn;
 export function writeLogToFile(
 	level: LogLevel,
 	processId: string,

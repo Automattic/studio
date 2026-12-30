@@ -8,7 +8,7 @@ import type { UserPreferences } from '@/data/core';
 async function setup( preferences: Partial< UserPreferences > = {} ) {
 	const connector = createFakeConnector( { preferences } );
 	renderWithProviders( <StudioCliSection />, { connector } );
-	const toggle = await screen.findByRole( 'switch', { name: 'WordPress Studio CLI for terminal' } );
+	const toggle = await screen.findByRole( 'switch', { name: 'Enable the CLI in your terminal' } );
 	return { connector, toggle };
 }
 

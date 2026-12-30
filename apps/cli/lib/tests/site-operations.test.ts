@@ -9,6 +9,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { emitCliEvent } from 'cli/lib/daemon-client';
 import {
 	getLiveSiteOperation,
+	markSiteRestarting,
 	withSiteStart,
 	withSiteOperation,
 	withSiteOperations,
@@ -110,6 +111,17 @@ describe( 'withSiteOperation', () => {
 		expect( await storedOperation() ).toBeUndefined();
 	} );
 
+	it( 'marks the operation it holds as a restart, and nothing on an idle site', async () => {
+		await markSiteRestarting( site.id );
+		expect( await storedOperation() ).toBeUndefined();
+
+		await withSiteOperation( site.path, 'import', async () => {
+			await markSiteRestarting( site.id );
+			expect( await storedOperation() ).toMatchObject( { kind: 'import', restarting: true } );
+		} );
+		expect( await storedOperation() ).toBeUndefined();
+	} );
+
 	it( 'retries a release that fails to take the config lock', async () => {
 		await withSiteOperation( site.path, 'export', async () => {
 			vi.mocked( updateConfig ).mockRejectedValueOnce( new Error( 'Lock timed out' ) );
@@ -126,14 +138,6 @@ describe( 'withSiteOperation', () => {
 		).rejects.toThrow( 'settings blew up' );
 
 		expect( await storedOperation() ).toBeUndefined();
-	} );
-
-	it( 'refuses a second operation while one is held', async () => {
-		await withSiteOperation( site.path, 'settings', async () => {
-			await expect(
-				withSiteOperation( site.path, 'start', async () => 'started' )
-			).rejects.toThrow( /already in progress/ );
-		} );
 	} );
 
 	it( 'refuses an operation while another holds the site', async () => {

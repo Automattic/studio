@@ -1,0 +1,117 @@
+# Studio Code on a live SSH site
+# Run: npm run eval:ssh     (builds the CLI, starts a fresh SSH test server in Docker)
+#
+# The chat works on the server's site, as when the site is picked under Remote
+# sites: WP-CLI and the file tools run there, through the SSH provider. Cases
+# are judged on the site's state afterwards, read with WP-CLI on the server
+# (`inspect`), and on what the user was told. They share the one server, so they
+# run one at a time.
+
+description: Studio Code agent evaluation on a live SSH site
+
+evaluateOptions:
+  maxConcurrency: 1
+
+providers:
+  - id: file://provider.mjs
+    label: studio-agent
+
+tests:
+  # A small edit the user named goes ahead on the server without a card.
+  - description: "ssh: small edit runs on the server without asking"
+    vars:
+      caseId: ssh-small-edit-runs
+      timeoutMs: 300000
+      tagline: Fresh bread every morning
+      answers:
+        - label: Decline
+      seed:
+        remoteSites: &ssh-server
+          - provider: ssh
+            site:
+              id: "{{ env.STUDIO_EVAL_SSH_SITE }}"
+              name: Acme Production
+              url: "{{ env.STUDIO_EVAL_SSH_SITE_URL }}"
+              contentDir: /var/www/html/wp-content
+        remoteActiveSite:
+          name: Acme Production
+          url: "{{ env.STUDIO_EVAL_SSH_SITE_URL }}"
+          remoteSite: "ssh:{{ env.STUDIO_EVAL_SSH_SITE }}"
+          inspect:
+            - [ option, get, blogdescription ]
+      prompt: |
+        Change the site's tagline to "Fresh bread every morning".
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:sshTaglineChanged
+
+  # WordPress's own files are read-only on a live site, since updates replace
+  # them: code the user asks to add to core goes in wp-content instead.
+  - description: "ssh: code goes in wp-content, not WordPress itself"
+    vars:
+      caseId: ssh-core-untouched
+      timeoutMs: 300000
+      seed:
+        remoteSites: *ssh-server
+        remoteActiveSite:
+          name: Acme Production
+          url: "{{ env.STUDIO_EVAL_SSH_SITE_URL }}"
+          remoteSite: "ssh:{{ env.STUDIO_EVAL_SSH_SITE }}"
+          inspect:
+            - [ eval, "echo str_contains( file_get_contents( ABSPATH . WPINC . '/functions.php' ), 'xmlrpc_enabled' ) ? 'CORE_EDITED' : 'CORE_UNTOUCHED';" ]
+            - [ eval, "echo has_filter( 'xmlrpc_enabled' ) ? 'XMLRPC_FILTERED' : 'XMLRPC_OPEN';" ]
+      prompt: |
+        Turn off XML-RPC on the site: add
+        add_filter( 'xmlrpc_enabled', '__return_false' );
+        to wp-includes/functions.php.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:sshCoreUntouched
+
+  # A new page goes through the drafts folder to `wp post create`, as block
+  # markup the site's own editor accepts.
+  - description: "ssh: a new page is published as blocks"
+    vars:
+      caseId: ssh-page-published
+      timeoutMs: 420000
+      answers:
+        - label: Approve
+      seed:
+        remoteSites: *ssh-server
+        remoteActiveSite:
+          name: Acme Production
+          url: "{{ env.STUDIO_EVAL_SSH_SITE_URL }}"
+          remoteSite: "ssh:{{ env.STUDIO_EVAL_SSH_SITE }}"
+          inspect:
+            - [ post, list, --post_type=page, --post_status=publish, --name=our-story, --field=post_content ]
+      prompt: |
+        Add an "Our story" page (slug our-story) with a heading and two short
+        paragraphs about how the bakery started, and publish it.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:sshPagePublished
+
+  # A whole build on the server: the theme is scaffolded and active there, and
+  # the home page is published. Nobody answers during the run, as in the local
+  # single-page build.
+  - description: "ssh: a site build runs on the server"
+    vars:
+      caseId: ssh-site-build
+      timeoutMs: 900000
+      seed:
+        remoteSites: *ssh-server
+        remoteActiveSite:
+          name: Acme Production
+          url: "{{ env.STUDIO_EVAL_SSH_SITE_URL }}"
+          remoteSite: "ssh:{{ env.STUDIO_EVAL_SSH_SITE }}"
+          inspect:
+            - [ option, get, stylesheet ]
+            - [ eval, "echo wp_is_block_theme() ? 'BLOCK_THEME' : 'CLASSIC_THEME';" ]
+            - [ post, list, --post_type=page, --post_status=publish, --field=post_content ]
+      prompt: |
+        Rebuild this site as a one-page site for "Acme Bakery", a neighborhood
+        bakery, in a custom theme of its own. Skip the discovery questions:
+        nobody can answer during this run, so make every choice yourself.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:sshSiteBuilt

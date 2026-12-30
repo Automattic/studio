@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import semver from 'semver';
 
 // Identifies a db.php that Studio generated from db.copy (see the auto-generated
 // header in that template). Stock drop-ins are refreshed on every run; custom,
@@ -12,6 +13,22 @@ const STOCK_DB_DROPIN_MARKER = 'This file is auto-generated and copied from the 
 // configures its own location.
 const DB_PATH_DEFINITION = `if ( ! defined( 'DB_PATH' ) && ! defined( 'FQDB' ) && ! defined( 'FQDBDIR' ) && ! defined( 'DB_DIR' ) && ! defined( 'DB_FILE' ) ) {
 	define( 'DB_PATH', __DIR__ . '/database/.ht.sqlite' );
+}
+`;
+
+// The driver keeps a failed connection to itself, and WordPress then stops later on an
+// unrelated "Cannot escape data without an active database connection".
+const DB_CONNECTION_CHECK = `
+if ( isset( $GLOBALS['wpdb'] ) && ! $GLOBALS['wpdb']->dbh && $GLOBALS['wpdb']->last_error ) {
+	// The driver formats the error as HTML and ends it with a backtrace.
+	$sqlite_connection_error = html_entity_decode( strip_tags( $GLOBALS['wpdb']->last_error ) );
+	$sqlite_connection_error = explode( 'Backtrace:', $sqlite_connection_error )[0];
+	$sqlite_connection_error = 'SQLite database connection failed: ' . trim( preg_replace( '/[\\s\\x{00A0}]+/u', ' ', $sqlite_connection_error ) );
+	if ( defined( 'WP_CLI' ) && WP_CLI ) {
+		WP_CLI::error( $sqlite_connection_error );
+	}
+	error_log( $sqlite_connection_error );
+	wp_die( htmlspecialchars( $sqlite_connection_error, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ), 'SQLite database error', array( 'response' => 503 ) );
 }
 `;
 
@@ -100,12 +117,21 @@ export abstract class SqliteIntegrationProvider {
 		const databasePath = path.join( wpContentPath, 'database' );
 		const sqliteSourcePath = this.getSqlitePluginSourcePath();
 		const sqliteDirname = this.getSqliteDirname();
+		const sqliteDestPath = path.join( wpContentPath, 'mu-plugins', sqliteDirname );
+
+		// Never put an older driver back over a database a newer Studio may have migrated: keep the
+		// site's copy, and write the drop-in from it.
+		const installedVersion = await this.getPluginVersion( sqliteDestPath );
+		const bundledVersion = await this.getPluginVersion( sqliteSourcePath );
+		const keepInstalled =
+			!! installedVersion && !! bundledVersion && semver.gt( installedVersion, bundledVersion );
+		const dropinSourcePath = keepInstalled ? sqliteDestPath : sqliteSourcePath;
 
 		await fs.promises.mkdir( databasePath, { recursive: true } );
 
 		if ( await this.shouldReplaceDbDropin( sitePath ) ) {
 			const dbCopyContent = await fs.promises.readFile(
-				path.join( sqliteSourcePath, 'db.copy' ),
+				path.join( dropinSourcePath, 'db.copy' ),
 				'utf8'
 			);
 			const updatedContent = dbCopyContent
@@ -113,18 +139,27 @@ export abstract class SqliteIntegrationProvider {
 					"'{SQLITE_IMPLEMENTATION_FOLDER_PATH}'",
 					`realpath( __DIR__ . '/mu-plugins/${ sqliteDirname }' )`
 				)
-				.replace( /^<\?php\s*\n/, ( openingTag ) => `${ openingTag }${ DB_PATH_DEFINITION }` );
+				.replace( /^<\?php\s*\n/, ( openingTag ) => `${ openingTag }${ DB_PATH_DEFINITION }` )
+				.concat( DB_CONNECTION_CHECK );
 			await fs.promises.writeFile( path.join( wpContentPath, 'db.php' ), updatedContent );
 			// `wp sqlite import` and `export` run before db.php and would follow this file instead
 			// of the pin. Playground exports include it.
 			await fs.promises.rm( path.join( databasePath, 'db-path.php' ), { force: true } );
 		}
 
-		const sqliteDestPath = path.join( wpContentPath, 'mu-plugins', sqliteDirname );
-		await fs.promises.rm( sqliteDestPath, { recursive: true, force: true } );
-		await fs.promises.cp( sqliteSourcePath, sqliteDestPath, {
-			recursive: true,
-			verbatimSymlinks: true,
+		if ( ! keepInstalled ) {
+			await fs.promises.rm( sqliteDestPath, { recursive: true, force: true } );
+			await fs.promises.cp( sqliteSourcePath, sqliteDestPath, {
+				recursive: true,
+				verbatimSymlinks: true,
+			} );
+		}
+	}
+
+	// Plugin headers aren't always full semver (e.g. "3.2").
+	private async getPluginVersion( pluginPath: string ): Promise< semver.SemVer | null > {
+		return semver.coerce( await this.getSqliteVersionFromInstallation( pluginPath ), {
+			includePrerelease: true,
 		} );
 	}
 

@@ -10,7 +10,7 @@ import { StatsGroup, StatsMetric } from 'cli/lib/types/bump-stats';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
 // File-access metric for the daily active-sites stat.
-export function getSiteRuntimeStat( site: { fileAccess?: SiteFileAccess } ): StatsMetric {
+function getSiteRuntimeStat( site: { fileAccess?: SiteFileAccess } ): StatsMetric {
 	return getSiteFileAccess( site ) === SITE_FILE_ACCESS_ALL_FILES
 		? StatsMetric.RUNTIME_NATIVE_ALL_FILES
 		: StatsMetric.RUNTIME_NATIVE_SITE_DIR;

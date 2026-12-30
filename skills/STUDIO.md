@@ -108,7 +108,7 @@ Run `studio mcp --help` for per-assistant install commands and config paths. Doc
 | `site_delete` | Remove a site from Studio (optionally trash its files) |
 | `wp_cli` | Run a WP-CLI command against a site (e.g. `plugin install woocommerce --activate`) |
 | `scaffold_theme` | Scaffold + activate a minimal block theme (`theme.json`-based) |
-| `validate_blocks` | Validate block markup on a running site |
+| `validate_blocks` | Check block markup you wrote on a running site. For edits, supply `previousContent` to leave untouched blocks alone. Text-preserving fixes include a CSS-review diff; text-dropping fixes are reported, not applied. |
 | `take_screenshot` | Full-page screenshot of a URL (desktop/mobile/all viewports) for visual verification |
 | `inspect_design` | Inspect a live page's rendered DOM to diagnose visual issues |
 | `need_for_speed` | Frontend performance audit (Core Web Vitals, page weight, request count) |
@@ -240,6 +240,30 @@ Then import it on the live host:
 ```bash
 mysql -u <user> -p <database> < my-site.sql
 ```
+
+Finish on the live host with its own WP-CLI (`wp`, not `studio wp`, which targets the local
+site):
+
+1. Replace the local URL with the live one. The dump keeps the Studio URL
+   (`studio wp option get siteurl`, e.g. `http://localhost:8881`); without this step the
+   live site redirects to localhost. Block content stores URLs JSON-escaped, so replace
+   that form too:
+   ```bash
+   wp search-replace 'http://localhost:8881' 'https://example.com' --all-tables-with-prefix --precise
+   wp search-replace 'http:\/\/localhost:8881' 'https:\/\/example.com' --all-tables-with-prefix --precise
+   ```
+2. Remove the administrator Studio uses for auto-login (login `admin` with email
+   `admin@localhost.com` unless changed; the login is in the `studio_admin_username`
+   option). Studio's WP-CLI runs as this user, so it authors content made locally:
+   reassign that content to a real administrator. `wp user delete` without `--reassign`
+   deletes the user's posts.
+   ```bash
+   wp option get studio_admin_username
+   wp user delete <studio-admin-login> --reassign=<real-admin-id>
+   wp option delete studio_admin_username
+   ```
+   On a site created in Studio this may be the only administrator: create your own
+   first (`wp user create <login> <email> --role=administrator`).
 
 For a full backup (files + database together), export a `.zip` instead:
 ```bash

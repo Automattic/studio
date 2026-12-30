@@ -1,8 +1,4 @@
 @layer ui {
-	.item:not( :has( > [data-icon='inline-end'] ) ) {
-		padding-inline-end: var( --space-3 );
-	}
-
 	.positioner {
 		z-index: var( --z-popover );
 		outline: none;
@@ -20,17 +16,27 @@
 		overflow-y: auto;
 	}
 
-	.destructive {
-		--destructive: inherit;
-		--item-hover-foreground: var( --destructive );
+	.actionButton {
+		width: 100%;
+	}
 
+	.actionButton[data-highlighted] {
+		background-color: var( --button-hover-background );
+	}
+
+	.destructive {
 		color: var( --destructive );
+	}
+
+	.destructive[data-highlighted]:not( [data-disabled] ) {
+		--surface: var( --destructive-button-fill );
+		--item-hover-foreground: var( --destructive-button-foreground );
+		--item-detail-foreground: var( --destructive-button-foreground );
 	}
 
 	.submenuChevron {
 		flex-shrink: 0;
 		margin-inline-start: auto;
-		color: var( --muted-foreground );
 		rotate: -90deg;
 	}
 
@@ -38,20 +44,26 @@
 		rotate: 90deg;
 	}
 
-	.radioIndicator {
+	.checkIndicator {
 		display: flex;
+		flex-shrink: 0;
 		margin-inline-start: auto;
+	}
+
+	.checkboxItem[aria-checked='false'] .checkIndicator {
+		visibility: hidden;
 	}
 
 	.shortcut {
 		margin-inline-start: auto;
 		padding-inline-start: var( --space-3 );
-		color: var( --muted-foreground );
+		color: var( --item-detail-foreground, var( --muted-foreground ) );
 		font-size: var( --text-xs );
 		letter-spacing: 0.1em;
+		pointer-events: none;
 	}
 
-	.destructive :is( svg, .shortcut ) {
+	.destructive > :is( svg, [data-icon='inline-start'] ):not( [data-icon='inline-end'] ) {
 		color: inherit;
 	}
 }

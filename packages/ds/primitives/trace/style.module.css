@@ -50,24 +50,6 @@
 		line-height: var( --text-xs--line-height );
 	}
 
-	.details .details,
-	.details .content {
-		margin-inline-start: calc( -1 * var( --space-6 ) );
-	}
-
-	.details .content {
-		padding-inline-start: var( --space-6 );
-	}
-
-	.details .line {
-		position: relative;
-	}
-
-	.details .line > .icon:first-child {
-		position: absolute;
-		inset-inline-start: calc( -1 * var( --space-6 ) );
-	}
-
 	.trigger {
 		display: flex;
 		align-items: center;
@@ -83,21 +65,14 @@
 	}
 
 	.trigger:hover {
+		--button-detail-foreground: currentColor;
 		color: var( --foreground );
-	}
-
-	.trigger:focus-visible {
-		color: var( --accent-text );
 	}
 
 	.line[data-status='error'],
 	.trigger:has( [data-status='error'] ) {
 		--button-hover-color: var( --destructive );
 		color: var( --destructive );
-	}
-
-	.trigger .chevron[data-dropdown-indicator] {
-		color: inherit;
 	}
 
 	.chevron {

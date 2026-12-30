@@ -33,13 +33,6 @@ it.each( [
 	expect( isPhpMyAdminSupported( { path: sitePath } ) ).toBe( true );
 } );
 
-it( 'supports Reprint SQLite sites wired through runtime.php', () => {
-	write( 'wp-config.php' );
-	expect(
-		isPhpMyAdminSupported( { path: sitePath, runtimeBlueprintPath: '/runtime/blueprint.json' } )
-	).toBe( true );
-} );
-
 it( 'reports an external database consistently in lists and events without caching it', () => {
 	write( 'wp-config.php' );
 	const site = { id: 'review', name: 'Review', path: sitePath, port: 8881, phpVersion: '8.3' };

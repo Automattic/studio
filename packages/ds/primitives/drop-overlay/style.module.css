@@ -6,11 +6,9 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
+		padding-inline: var( --space-3 );
 		border-radius: inherit;
-		background-color: light-dark(
-			color-mix( in srgb, var( --accent-text ) 15%, transparent ),
-			color-mix( in srgb, var( --accent-text ) 10%, transparent )
-		);
+		background-color: var( --accent-highlight );
 		pointer-events: none;
 	}
 }

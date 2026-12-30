@@ -1,0 +1,19 @@
+{
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		"target": "ES2022",
+		"lib": [ "ES2023", "DOM", "DOM.Iterable" ],
+		"module": "es2022",
+		"moduleResolution": "bundler",
+		"noEmit": true,
+		"types": [ "vitest/globals" ],
+		"paths": {
+			"@studio/common/*": [ "../../packages/common/*" ],
+			"@studio/agent/*": [ "../../packages/agent/*" ],
+			"@studio/providers": [ "../../packages/providers/index.ts" ],
+			"@studio/providers/*": [ "../../packages/providers/*" ]
+		}
+	},
+	"include": [ "src/**/*" ],
+	"exclude": [ "**/node_modules/**/*" ]
+}

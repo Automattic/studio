@@ -24,24 +24,24 @@ The models behind each tier change as newer models come out. For example, WordPr
 
 To change the tier in the desktop app:
 
-1.  Click the model menu in the chat box.
-2.  Choose **Fast**, **Balanced**, or **Strong**.
+1.  Click the model menu in the composer.
+2.  Choose a pinned tier, or open **Other models** to find another tier. A checkmark shows the current tier in the main menu.
 
 In the terminal, run `/model` and choose a tier.
 
 You can switch tiers at any point, even in the middle of a task. WordPress Studio Code uses the selected tier for each new message.
 
-![The WordPress Studio Code model menu open above the chat box, with Fast selected and Balanced and Strong grayed out, and Get more credits and Connect AI providers listed under Actions.](../../../../screenshots/images/model-menu.webp)
+![The WordPress Studio Code model menu open above the composer, with Fast selected, Balanced and Strong marked with a warning icon, and Other models below them.](../../../../screenshots/images/model-menu.webp)
 
 ## Unlock Balanced and Strong
 
-<span id="balanced-and-strong-require-purchased-credits"></span>Your first AI credit purchase unlocks Balanced and Strong. Until then, the desktop model menu marks them **Purchased credits required**, and the terminal’s `/model` command hides them with this note:
+<span id="balanced-and-strong-require-purchased-credits"></span>Your first AI credit purchase unlocks Balanced and Strong. Until then, the desktop model menu marks Balanced and Strong with a warning icon and **Needs credits**. Choosing one opens **Settings → Usage**, where you can buy credits. The terminal’s `/model` command explains how to unlock the other tiers.
 
 ```text
 Models that need purchased AI credits are hidden — add credits to unlock them.
 ```
 
-To buy credits in the desktop app, choose **Get more credits** from the model menu.
+To buy credits in the desktop app, open **Settings → Usage**, choose an amount under **Top up your credits**, and click **Buy credits**. You complete the purchase on WordPress.com in your browser.
 
 Once unlocked, Balanced and Strong stay available even after you spend your purchased balance. All three tiers use any remaining free allowance first, then purchased credits.
 
@@ -59,7 +59,7 @@ WordPress Studio Code doesn’t show a reply’s cost in advance, because it dep
 
 ## Check your balance
 
-<span id="keeping-an-eye-on-your-balance"></span>WordPress Studio Code shows an AI credits meter as you work. It combines what’s left of your free allowance with any credits you bought. When you’re close to running out, WordPress Studio Code tells you.
+<span id="keeping-an-eye-on-your-balance"></span>Open **Settings → Usage** in WordPress Studio to see how much of your one-time free allowance remains and how many purchased credits you have left. **Free allowance** and **Purchased credits** each show the credits remaining. Hover over the model button in the composer for a quick look at the balance your next message draws from.
 
 When both balances are empty, prompts through WordPress.com pause until you add AI credits. You can buy credits inside WordPress Studio Code. See [How AI Credits Work](https://wordpress.studio/docs/studio-code/ai-credits-guidelines/) for purchase and account details.
 

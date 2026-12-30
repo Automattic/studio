@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { secret } from '../secret';
 import { pickedModelsSchema } from '../picked-models';
 
 export const metaConfigSchema = z.object( {
-	apiKey: z.string().min( 1 ),
+	apiKey: secret(),
 	models: pickedModelsSchema,
 } );
 

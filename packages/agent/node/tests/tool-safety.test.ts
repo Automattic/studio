@@ -4,9 +4,9 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	getPayloadLimitViolation,
-	getSettingsAccessRefusal,
 	STUDIO_FILE_TOOL_MAX_BYTES,
-} from '@studio/agent/node/tool-safety';
+} from '@studio/agent/core/tool-safety';
+import { getSettingsAccessRefusal } from '@studio/agent/node/tool-safety';
 
 const big = 'x'.repeat( STUDIO_FILE_TOOL_MAX_BYTES + 1 );
 const half = 'x'.repeat( Math.ceil( STUDIO_FILE_TOOL_MAX_BYTES / 2 ) );
@@ -87,6 +87,13 @@ describe( 'getSettingsAccessRefusal', () => {
 				{ path: path.join( settings, 'skills', '..', 'shared.json' ) },
 				resolvePath
 			)
+		).toContain( 'Not run' );
+	} );
+
+	it( 'keeps a bot’s file tools out of the bots’ memory, which save_memory changes', () => {
+		const file = 'organization/datamachine-private-1a/agents/ledger/MEMORY.md';
+		expect(
+			getSettingsAccessRefusal( 'Edit', { path: path.join( settings, file ) }, resolvePath )
 		).toContain( 'Not run' );
 	} );
 

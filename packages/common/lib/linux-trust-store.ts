@@ -6,9 +6,9 @@ import { promisify } from 'node:util';
 
 const execFilePromise = promisify( execFile );
 
-export const LINUX_SYSTEM_CA_BUNDLE = '/etc/ssl/certs/ca-certificates.crt';
+const LINUX_SYSTEM_CA_BUNDLE = '/etc/ssl/certs/ca-certificates.crt';
 export const LINUX_TRUST_STORE_PATH = '/usr/local/share/ca-certificates/studio-ca.crt';
-export const LINUX_NSS_NICKNAME = 'WordPress Studio CA';
+const LINUX_NSS_NICKNAME = 'WordPress Studio CA';
 
 export async function isCATrustedOnLinux( caPath: string ): Promise< boolean > {
 	try {

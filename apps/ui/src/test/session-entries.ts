@@ -1,5 +1,16 @@
 import type { SessionEntry } from '@/data/core';
 
+export function modelChangeEntry( modelId: string ): SessionEntry {
+	return {
+		type: 'model_change',
+		id: `model-${ modelId }`,
+		parentId: null,
+		timestamp: '2026-06-05T12:00:00.000Z',
+		provider: 'wpcom',
+		modelId,
+	};
+}
+
 export function visualAnnotationsEntry(
 	visualAnnotations: Array< {
 		comment: string;
@@ -113,6 +124,18 @@ export function agentQuestionEntry(
 			),
 			...( selectedLabel ? { selectedLabel } : {} ),
 		},
+	} as SessionEntry;
+}
+
+/** Whose replies follow: a bot's, or Studio's own agent's. */
+export function botTurnEntry( bot?: { id: string; name: string } ): SessionEntry {
+	return {
+		type: 'custom',
+		id: `turn-${ bot?.id ?? 'studio' }`,
+		parentId: null,
+		timestamp: '2026-06-05T12:00:01.000Z',
+		customType: 'studio.bot_turn',
+		data: { bot },
 	} as SessionEntry;
 }
 

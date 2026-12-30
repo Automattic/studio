@@ -1,11 +1,14 @@
 import type { ComposerEditorHandle } from './skill-editor';
-import { useImperativeHandle, type Dispatch, type Ref, type SetStateAction } from 'react';
+import { useImperativeHandle, useRef, type Dispatch, type Ref, type SetStateAction } from 'react';
 import {
 	toComposerSendAttachments,
 	type ComposerAttachment,
 	type ComposerSendAttachments,
 } from '@/data/use-composer-attachments';
 import { toComposerDraftAttachments } from '@/features/composer/composer-submission';
+import type { ComposerDraftEdit } from './use-composer-draft-edit';
+import type { ThreadTarget } from './draft-store';
+import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 import type { StudioChatFileAttachment, StudioChatImage } from '@/data/core';
 
 /**
@@ -15,12 +18,17 @@ import type { StudioChatFileAttachment, StudioChatImage } from '@/data/core';
  * SessionView (and the heavy Conversation tree) on every keystroke.
  */
 export interface ComposerHandle {
-	setReply( reply: import('@studio/agent/protocol/reply-reference').ReplyReference ): void;
+	editDraft( edit: ComposerDraftEdit ): void;
+	setReply( reply: ReplyReference ): void;
+	setThread( thread: ThreadTarget ): void;
+	setReplyDraft( reply: ReplyReference, text: string ): void;
 	appendDraft( text: string ): void;
+	/** Adds a mention, as if it was typed at the end. */
+	addMention( mention: string ): void;
 	replaceDraft(
 		text: string,
 		options?: {
-			reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
+			reply?: ReplyReference;
 			images?: StudioChatImage[];
 			files?: StudioChatFileAttachment[];
 		}
@@ -33,31 +41,65 @@ export interface ComposerHandle {
 export function useComposerHandle(
 	ref: Ref< ComposerHandle >,
 	{
+		reply,
 		value,
 		setValue,
 		setReply,
+		setThread,
 		attachments,
 		restoreAttachments,
 		textareaRef,
 		send,
+		editDraft,
 	}: {
-		setReply: (
-			reply: import('@studio/agent/protocol/reply-reference').ReplyReference | undefined
-		) => void;
+		reply?: ReplyReference;
+		setReply: ( reply: ReplyReference | undefined ) => void;
+		setThread: ( thread: ThreadTarget ) => void;
 		value: string;
 		setValue: Dispatch< SetStateAction< string > >;
 		attachments: ComposerAttachment[];
 		restoreAttachments: ( attachments: ComposerAttachment[] ) => void;
 		textareaRef: { current: ComposerEditorHandle | null };
 		send: () => Promise< void >;
+		editDraft: ( edit: ComposerDraftEdit ) => void;
 	}
 ) {
+	const stagedReply = useRef< { reference: ReplyReference; text: string } | undefined >(
+		undefined
+	);
 	useImperativeHandle(
 		ref,
 		() => ( {
+			editDraft( edit ) {
+				editDraft( edit );
+				queueMicrotask( () => textareaRef.current?.focusAtEnd() );
+			},
 			setReply( reply ) {
 				setReply( reply );
 				queueMicrotask( () => textareaRef.current?.focusAtEnd() );
+			},
+			setThread( thread ) {
+				setThread( thread );
+				queueMicrotask( () => textareaRef.current?.focusAtEnd() );
+			},
+			setReplyDraft( reference, text ) {
+				const previous = stagedReply.current;
+				const previousText =
+					previous && sameReply( reply, previous.reference ) ? previous.text : '';
+				if ( ! text && ( ! previousText || ! sameReply( reply, reference ) ) ) return;
+				setValue( ( current ) => {
+					const prefix = `${ previousText }\n\n`;
+					// Replace only the generated selection, keeping text the user edited.
+					const draft =
+						current === previousText
+							? ''
+							: previousText && current.startsWith( prefix )
+							? current.slice( prefix.length )
+							: current;
+					return text && draft ? `${ text }\n\n${ draft }` : text || draft;
+				} );
+				setReply( text ? reference : undefined );
+				stagedReply.current = text ? { reference, text } : undefined;
 			},
 			appendDraft( text ) {
 				if ( ! text ) return;
@@ -66,6 +108,10 @@ export function useComposerHandle(
 				);
 				// Defer focus to the next paint so the textarea reflects the
 				// new value before we move the caret to the end.
+				queueMicrotask( () => textareaRef.current?.focusAtEnd() );
+			},
+			addMention( mention ) {
+				setValue( ( current ) => `${ current }${ /\S$/.test( current ) ? ' ' : '' }${ mention } ` );
 				queueMicrotask( () => textareaRef.current?.focusAtEnd() );
 			},
 			replaceDraft( text, options ) {
@@ -84,6 +130,21 @@ export function useComposerHandle(
 			},
 			send,
 		} ),
-		[ setReply, restoreAttachments, value, attachments, send, setValue, textareaRef ]
+		[
+			editDraft,
+			reply,
+			setReply,
+			setThread,
+			restoreAttachments,
+			value,
+			attachments,
+			send,
+			setValue,
+			textareaRef,
+		]
 	);
+}
+
+function sameReply( current: ReplyReference | undefined, reference: ReplyReference ) {
+	return current?.sessionId === reference.sessionId && current.entryId === reference.entryId;
 }

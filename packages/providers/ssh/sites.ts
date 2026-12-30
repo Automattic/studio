@@ -16,7 +16,7 @@ import {
 	sitePath,
 	sshHostInput,
 } from './address';
-import { connectAgent, resolveAgentEndpoint, runPhp } from './agent';
+import { connectAgent, listSiteAgents, resolveAgentEndpoint, runPhp } from './agent';
 import { sshProvider, type SshSite } from './descriptor';
 import { openLiveSite } from './live';
 import { pullOverSsh } from './pull';
@@ -126,6 +126,7 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 	resolve: ( _config, from ) => resolve( from ),
 	agent: ( _config, id, options ) => connectAgent( id, options, connection ),
 	conversations: {
+		agents: ( _config, id ) => listSiteAgents( id, connection ),
 		list: async ( _config, id, agentId ) =>
 			listConversations( await resolveAgentEndpoint( id, agentId, connection ) ),
 		get: async ( _config, id, agentId, conversationId ) =>

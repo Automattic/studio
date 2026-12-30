@@ -429,6 +429,72 @@ it( 'lists the bots that live on each live site', async () => {
 	expect( screen.getAllByText( 'Franklin Works' ) ).toHaveLength( 2 );
 } );
 
+it( 'adds a bot directly to a live site without the local fields', async () => {
+	const agents = [ { id: 'site-agent', name: 'Franklin' } ];
+	const saveOrganizationBot = vi.fn( async () => [ STUDIO_BOT ] );
+	let refuse = ( _error: Error ) => {};
+	const runSitesAction = vi
+		.fn( async () => {
+			agents.push( { id: 'ledger', name: 'Ledger' } );
+			return { success: true };
+		} )
+		.mockImplementationOnce( () => new Promise( ( _, reject ) => ( refuse = reject ) ) );
+	const connector = createFakeConnector(
+		{ user: TEST_USER, preferences: { multiplayer: true } },
+		{
+			getOrganizationBots: async () => [ STUDIO_BOT, { id: 'ledger', name: 'Ledger' } ],
+			listAccountSites: async ( provider ) =>
+				provider === 'wpcom' ? ( [ { ...LIVE_SITE, agents: [ ...agents ] } ] as SyncSite[] ) : [],
+			listConversationAgents: async () => [ ...agents ],
+			saveOrganizationBot,
+			runSitesAction,
+		}
+	);
+	renderWithProviders( <BotsPanel />, { connector } );
+	await screen.findByRole( 'button', { name: 'Actions for Franklin' } );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Add bot' } ) );
+	const dialog = within( screen.getByRole( 'dialog', { name: 'Add bot' } ) );
+	const livesOn = dialog.getByRole( 'combobox', { name: 'Lives on' } );
+	expect( livesOn ).toHaveTextContent( 'This computer' );
+	type( 'Name', 'Franklin' );
+	type( 'What should it do?', 'Track payments.' );
+	await userEvent.click( livesOn );
+	await userEvent.click( await screen.findByRole( 'option', { name: 'Franklin Works' } ) );
+	expect( dialog.queryByRole( 'button', { name: 'Choose bot picture' } ) ).not.toBeInTheDocument();
+	expect( dialog.queryByRole( 'combobox', { name: 'Model' } ) ).not.toBeInTheDocument();
+	expect( dialog.queryByRole( 'combobox', { name: 'Tools' } ) ).not.toBeInTheDocument();
+	expect( dialog.queryByRole( 'button', { name: /^Skills/ } ) ).not.toBeInTheDocument();
+	expect( dialog.queryByRole( 'group', { name: 'Sites' } ) ).not.toBeInTheDocument();
+	click( 'Add bot' );
+	expect( dialog.getByText( 'Another bot has this name' ) ).toBeVisible();
+	expect( runSitesAction ).not.toHaveBeenCalled();
+
+	type( 'Name', 'Ledger' );
+	click( 'Add bot' );
+	await waitFor( () => expect( dialog.getByRole( 'textbox', { name: 'Name' } ) ).toBeDisabled() );
+	expect( livesOn ).toBeDisabled();
+	expect( dialog.getByRole( 'button', { name: 'Add bot' } ) ).toHaveAttribute(
+		'aria-disabled',
+		'true'
+	);
+	refuse( new RemoteSiteError( 'The site didn’t complete the request.' ) );
+	expect( await dialog.findByText( 'Couldn’t add bot' ) ).toBeVisible();
+	click( 'Add bot' );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	expect( runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'createBot', {
+		site: '123',
+		name: 'Ledger',
+		job: 'Track payments.',
+	} );
+	expect( saveOrganizationBot ).not.toHaveBeenCalled();
+	await waitFor( () =>
+		expect( screen.getAllByRole( 'button', { name: 'Actions for Ledger' } ) ).toHaveLength( 2 )
+	);
+	expect( getVisibleToasts() ).toContainEqual(
+		expect.objectContaining( { title: 'Ledger now lives on Franklin Works' } )
+	);
+} );
+
 function liveBotAccessFixture( refuseRemoval = false ) {
 	const avatar = 'https://franklin.example.com/dana.png';
 	let people = [

@@ -8,6 +8,8 @@ It describes how the system works, not the exact APIs. Anything marked _(planned
 
 ## The idea
 
+**WordPress Studio becomes the place where people and bots run a business together.** It starts with the business's sites, and later covers its social media and other accounts _(planned)_. Bots do real work there, and the conversation is where people ask for it, see it and steer it. The business owns its bots, what they know and who may use them, whichever AI model or app it uses.
+
 **Every bot lives in one WordPress: its organization's home, or the site it belongs to.** The bot's name, instructions, memory, permissions and conversations are kept there. The model it uses, the machine it runs on and the app people talk to it from can all change without losing any of that.
 
 Three rules describe the whole model:
@@ -41,7 +43,16 @@ The same system fits other arrangements:
 
 People and bots share channels, and a person mentions a bot to bring it in. WordPress Studio is where people create bots, talk to them and manage them.
 
-**This is where the whole app is heading.** WordPress Studio becomes a place like Slack or Discord, where people and bots run a business together: its WordPress sites, and also its social media and other accounts. The conversations are the app, the sidebar holds the organization's sites and channels with their threads, and each channel lists the bots and people in it _(planned)_. Someone working alone gets the same app with just their bots in it.
+**WordPress Studio is the first place to use these bots, not the only one.** It's the most complete one: people create and manage bots there, and work with them beside their sites. People who already work in an AI app such as ChatGPT or Claude can reach the same bots from there _(planned)_. See [Surfaces](#surfaces).
+
+For example, a bakery changes its opening hours:
+
+1. Sam, who works there, asks the bakery's bot to put the holiday hours on the site.
+2. Sam can't edit the site, so the bot shows the change it would make and asks for approval.
+3. The owner sees the request in the same conversation and approves it. The bot updates the page.
+4. The conversation keeps who asked, who approved and what changed. Anyone in it can pick up from there, and so can the bot.
+
+**It works for one person too.** Someone working alone has the same app with just their bots in it. Channels and teammates come in when there is someone to work with.
 
 A bot is closer to a teammate than to a chat window: it has a role, a place where it works, and a history other people can read.
 
@@ -71,7 +82,7 @@ The bots differ in job, tools, model and where they run. To the people using the
 - **Thread**: a named conversation about one thing, inside a channel. The site stores its transcript.
 - **Member**: a person or a bot that belongs to an organization, a channel or a thread.
 - **Response policy**: when a bot answers in a given place.
-- **Surface**: where someone is talking from: WordPress Studio, WP Admin, mobile, Discord, Slack.
+- **Surface**: where someone is talking from: WordPress Studio, an AI app such as ChatGPT or Claude, WP Admin, mobile, Discord, Slack.
 
 ## Principles
 
@@ -425,7 +436,8 @@ This connection belongs to the organization, unlike a person's own account. Link
 
 ## Surfaces
 
-- **WordPress Studio** is the main place to create bots, manage members and talk in channels. It talks to the site over A2A and the site's abilities, and doesn't depend on another chat app.
+- **WordPress Studio** comes first, and is the most complete: people create bots, manage members and talk in channels there. It talks to the site over A2A and the site's abilities, and doesn't depend on another chat app.
+- **AI apps** such as ChatGPT and Claude connect to the home over [MCP](https://modelcontextprotocol.io/) _(planned)_. Someone signs in with their account on the home, and can then ask a bot for something and read the organization's knowledge without leaving that app. The same permissions apply as everywhere else. What they ask the bot, and its answer, are saved in the home. The rest of their chat stays in the AI app.
 - **WordPress Studio mobile** uses the same protocol _(in review)_.
 - **WP Admin** can show the same channels, since it reads the same data _(planned)_.
 - **Discord, Slack and others** connect through bridges. Their threads are saved on the site, so bots can search them.
@@ -485,7 +497,7 @@ This document describes one system, built as two projects that can move separate
 
 ### Bots in WordPress Studio
 
-Bots come first, and channels and teammates follow. The app ends up [like Slack or Discord](#the-idea), but it gets there gradually, so nobody opens WordPress Studio one day to find a different app.
+Bots come first, and channels and teammates follow. Each step is useful without the next one, and it gets to [the whole idea](#the-idea) gradually, so nobody opens WordPress Studio one day to find a different app.
 
 **1. Everyday use.**
 
@@ -508,6 +520,7 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] Conversations with several bots and people on WordPress.com sites. The site decides who answers and WordPress.com runs each bot; this is on for a test site only
 - [ ] Automations that post in a site's own channels
 - [ ] One tool in Data Machine for creating any automation, including ones that read, use AI and publish, in place of WordPress Studio's own automation tools
+- [ ] Talking to a bot, and reading the organization's knowledge, from AI apps such as ChatGPT and Claude
 - [ ] The mobile app ([#6731](https://github.com/Automattic/studio/pull/6731), draft), with notifications
 - [ ] Email notifications from bots and automations
 - [ ] Sites and accounts that aren't WordPress, starting with GitHub, then the social accounts [Data Machine Socials](https://github.com/Extra-Chill/data-machine-socials) can already post to
@@ -535,7 +548,7 @@ Running bots on WordPress.com is a separate project with its own plan, and neith
 
 ## External bots
 
-Everything above works without this section. An external bot is one that somebody built or runs with another product, and connects to an organization. External bots come after the rest of the [order of work](#order-of-work).
+Everything above works without this section. An external bot is one that somebody built or runs with another product, and connects to an organization. Using an organization's own bots from an AI app is the other way around; see [Surfaces](#surfaces). External bots come after the rest of the [order of work](#order-of-work).
 
 There are two kinds:
 
@@ -593,3 +606,4 @@ Settled in December 2026. Changing one takes a reason, recorded here.
 22. **WordPress Studio's opinions are defaults.** How people use channels, threads, members and bots is theirs to change. Only permissions are fixed, by each site.
 23. **Bots in WordPress Studio run on Pi by default,** on a computer and on WordPress.com. Running turns in PHP on the site stays an option for background tasks, customer-facing bots and similar work. External bots keep their own runtime.
 24. **Notifications stay in the app for now.** The core features come first. Email and the mobile app come later.
+25. **WordPress Studio is the first place to use bots, not the only one.** It's where people and bots run the business together. The bots, their knowledge and their permissions belong to the business's WordPress, so people can also reach them from the AI apps they already use.

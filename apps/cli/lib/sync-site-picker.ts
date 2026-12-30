@@ -185,6 +185,13 @@ export async function pickSyncSite(
 		return undefined;
 	}
 
+	const sitesById = new Map< number, SyncSite >();
+	for ( const site of sites ) {
+		if ( ! sitesById.has( site.id ) ) {
+			sitesById.set( site.id, site );
+		}
+	}
+
 	const allChoices = [
 		...syncable.map( ( site ) => ( {
 			name: formatSiteChoice( site ),
@@ -219,7 +226,7 @@ export async function pickSyncSite(
 					}
 					const lowerTerm = term.toLowerCase();
 					return allChoices.filter( ( choice ) => {
-						const site = sites.find( ( s ) => s.id === choice.value );
+						const site = sitesById.get( choice.value );
 						if ( ! site ) {
 							return false;
 						}
@@ -249,7 +256,7 @@ export async function pickSyncSite(
 			}
 		);
 
-		return sites.find( ( site ) => site.id === selectedId );
+		return sitesById.get( selectedId );
 	} catch ( error ) {
 		if (
 			error instanceof Error &&

@@ -831,11 +831,35 @@ export function useSiteBotChats(
 	);
 }
 
+const conversationAgentsKey = ( siteId: string | undefined ) => [
+	...SITE_CONVERSATIONS_QUERY_KEY,
+	siteId,
+	'agents',
+];
+
+export function useCreateSiteBot() {
+	const connector = useConnector();
+	const client = useQueryClient();
+	return useMutation( {
+		mutationFn: async ( { site, name, job }: { site: SiteDetails; name: string; job: string } ) => {
+			const remote = site.liveRemote!;
+			await connector.runSitesAction( remote.provider, 'createBot', {
+				site: String( remote.site.id ),
+				name,
+				job,
+			} );
+		},
+		onSuccess: ( _, { site } ) => {
+			void client.invalidateQueries( { queryKey: conversationAgentsKey( site.id ) } );
+		},
+	} );
+}
+
 function useConversationAgentsOptions( site: SiteDetails | undefined ) {
 	const connector = useConnector();
 	const agents = useAgents( site );
 	return queryOptions( {
-		queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site?.id, 'agents' ],
+		queryKey: conversationAgentsKey( site?.id ),
 		queryFn: () => connector.listConversationAgents( agents!.provider, agents!.id ),
 		enabled: !! agents,
 		staleTime: LIST_REFRESH_AFTER_ERROR_MS,

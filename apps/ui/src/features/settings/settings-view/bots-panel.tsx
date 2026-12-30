@@ -48,7 +48,7 @@ import {
 	useUpdateOrganizationBots,
 } from '@/data/queries/use-organization-bots';
 import { isLiveSiteId, useLiveBotSites, useWorkspaceSites } from '@/data/queries/use-live-sites';
-import { useConversationAgents } from '@/data/queries/use-site-conversations';
+import { useConversationAgents, useCreateSiteBot } from '@/data/queries/use-site-conversations';
 import { useSites } from '@/data/queries/use-sites';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
 import { ModelProviderIcon } from '@/features/model-presentation';
@@ -276,6 +276,12 @@ function BotFormDialog( {
 	const id = useId();
 	const failure = __( 'Couldn’t save bot' );
 	const save = useDialogUpdate( failure );
+	const add = useCreateSiteBot();
+	const liveSites = useLiveBotSites();
+	const [ siteId, setSiteId ] = useState( '' );
+	const liveSite = ! bot ? liveSites.find( ( site ) => site.id === siteId ) : undefined;
+	const liveBots = useConversationAgents( liveSite );
+	const saving = save.isPending || add.isPending;
 	const [ name, setName ] = useState( bot?.name ?? '' );
 	const [ job, setJob ] = useState( bot?.job ?? '' );
 	const [ icon, setIcon ] = useState< string >();
@@ -310,7 +316,7 @@ function BotFormDialog( {
 	} );
 	const wanted = name.trim();
 	// Two bots with one name can't be told apart when mentioned.
-	const taken = bots.some(
+	const taken = ( liveSite ? liveBots ?? [] : bots ).some(
 		( other ) =>
 			other.id !== bot?.id && other.name.toLocaleLowerCase() === wanted.toLocaleLowerCase()
 	);
@@ -320,7 +326,7 @@ function BotFormDialog( {
 	const noName = ! wanted;
 	// A bot that came from elsewhere may have its job in other words.
 	const noJob = ! job.trim() && ! ( bot && ! bot.job );
-	const noSites = ! allSites && ! chosenSites.length;
+	const noSites = ! liveSite && ! allSites && ! chosenSites.length;
 	const nameError = taken
 		? __( 'Another bot has this name' )
 		: submitted && noName && __( 'Enter a name' );
@@ -331,6 +337,7 @@ function BotFormDialog( {
 			open
 			onOpenChange={ ( open, details ) => {
 				if ( open ) return;
+				if ( add.isPending ) return;
 				if ( leaveSkills && details.reason === 'escape-key' ) leaveSkills();
 				else onClose();
 			} }
@@ -348,12 +355,23 @@ function BotFormDialog( {
 							className={ styles.providerDialogForm }
 							onSubmit={ ( event ) => {
 								event.preventDefault();
-								if ( save.isPending || readingPicture ) return;
+								if ( saving || ( ! liveSite && readingPicture ) ) return;
 								const incomplete = noName || taken || noJob || noSites;
 								setSubmitted( incomplete );
 								if ( noName || taken ) nameInput.current?.focus();
 								else if ( noJob ) jobInput.current?.focus();
-								if ( ! incomplete ) {
+								if ( incomplete ) return;
+								if ( liveSite ) {
+									add.mutate(
+										{ site: liveSite, name: wanted, job: job.trim() },
+										{
+											onSuccess: () => {
+												onClose();
+												botLivesOnToast( wanted, getRemoteSiteName( liveSite ) );
+											},
+										}
+									);
+								} else {
 									save.mutate(
 										{
 											id: bot?.id,
@@ -370,58 +388,60 @@ function BotFormDialog( {
 								}
 							} }
 						>
-							<div className={ styles.botPictureFields }>
-								<div className={ styles.botPicture }>
-									<Button
-										type="button"
-										variant="outline"
-										aria-label={ pictureLabel }
-										title={ pictureLabel }
-										disabled={ save.isPending || readingPicture }
-										onClick={ () => pictureInput.current?.click() }
-									>
-										{ picture || wanted ? (
-											<AgentAvatar name={ wanted } icon={ picture } />
-										) : (
-											<CameraIcon />
-										) }
-									</Button>
-									<input
-										type="file"
-										accept="image/png,image/jpeg,image/webp,image/gif"
-										aria-label={ pictureLabel }
-										ref={ pictureInput }
-										hidden
-										onChange={ async ( { currentTarget } ) => {
-											const file = currentTarget.files?.[ 0 ];
-											currentTarget.value = '';
-											if ( ! file ) return;
-											setReadingPicture( true );
-											setPictureError( false );
-											try {
-												setIcon( await resizeBotPicture( file ) );
-											} catch {
-												setPictureError( true );
-											} finally {
-												setReadingPicture( false );
-											}
-										} }
-									/>
-									{ picture && (
+							<div className={ liveSite ? undefined : styles.botPictureFields }>
+								{ ! liveSite && (
+									<div className={ styles.botPicture }>
 										<Button
 											type="button"
-											variant="ghost"
-											size="inline"
+											variant="outline"
+											aria-label={ pictureLabel }
+											title={ pictureLabel }
 											disabled={ save.isPending || readingPicture }
-											onClick={ () => {
-												setIcon( '' );
-												setPictureError( false );
-											} }
+											onClick={ () => pictureInput.current?.click() }
 										>
-											{ __( 'Remove' ) }
+											{ picture || wanted ? (
+												<AgentAvatar name={ wanted } icon={ picture } />
+											) : (
+												<CameraIcon />
+											) }
 										</Button>
-									) }
-								</div>
+										<input
+											type="file"
+											accept="image/png,image/jpeg,image/webp,image/gif"
+											aria-label={ pictureLabel }
+											ref={ pictureInput }
+											hidden
+											onChange={ async ( { currentTarget } ) => {
+												const file = currentTarget.files?.[ 0 ];
+												currentTarget.value = '';
+												if ( ! file ) return;
+												setReadingPicture( true );
+												setPictureError( false );
+												try {
+													setIcon( await resizeBotPicture( file ) );
+												} catch {
+													setPictureError( true );
+												} finally {
+													setReadingPicture( false );
+												}
+											} }
+										/>
+										{ picture && (
+											<Button
+												type="button"
+												variant="ghost"
+												size="inline"
+												disabled={ save.isPending || readingPicture }
+												onClick={ () => {
+													setIcon( '' );
+													setPictureError( false );
+												} }
+											>
+												{ __( 'Remove' ) }
+											</Button>
+										) }
+									</div>
+								) }
 								<Field>
 									<FieldLabel htmlFor={ `${ id }-name` }>{ __( 'Name' ) }</FieldLabel>
 									<Input
@@ -431,7 +451,7 @@ function BotFormDialog( {
 										maxLength={ 60 }
 										placeholder={ __( 'Bookkeeper' ) }
 										value={ name }
-										disabled={ save.isPending }
+										disabled={ saving }
 										ref={ nameInput }
 										aria-invalid={ !! nameError || undefined }
 										aria-describedby={ nameError ? `${ id }-name-error` : undefined }
@@ -439,7 +459,7 @@ function BotFormDialog( {
 									/>
 									<FieldError id={ `${ id }-name-error` }>{ nameError }</FieldError>
 								</Field>
-								{ pictureError && (
+								{ ! liveSite && pictureError && (
 									<FieldError className={ styles.botPictureError } role="alert">
 										{ __( 'Couldn’t open the picture. Try a PNG, JPEG, WebP, or GIF.' ) }
 									</FieldError>
@@ -455,7 +475,7 @@ function BotFormDialog( {
 										'Keep track of which clients have paid, and draft reminders for the ones who haven’t.'
 									) }
 									value={ job }
-									disabled={ save.isPending }
+									disabled={ saving }
 									ref={ jobInput }
 									aria-invalid={ !! jobError || undefined }
 									aria-describedby={ jobError ? `${ id }-job-error` : undefined }
@@ -463,61 +483,104 @@ function BotFormDialog( {
 								/>
 								<FieldError id={ `${ id }-job-error` }>{ jobError }</FieldError>
 							</Field>
-							{ model.field }
-							{ tools.field }
-							{ skillsField }
-							<Field
-								role="group"
-								aria-labelledby={ `${ id }-sites` }
-								aria-describedby={
-									sitesError ? `${ id }-sites-help ${ id }-sites-error` : `${ id }-sites-help`
-								}
-							>
-								<FieldTitle id={ `${ id }-sites` }>{ __( 'Sites' ) }</FieldTitle>
-								<FieldDescription id={ `${ id }-sites-help` }>
-									{ __( 'It’s the same bot on every site, with one memory.' ) }
+							{ ! bot && liveSites.length > 0 && (
+								<Field orientation="horizontal">
+									<FieldTitle>{ __( 'Lives on' ) }</FieldTitle>
+									<SettingsSelect
+										label={ __( 'Lives on' ) }
+										value={ liveSite?.id ?? '' }
+										options={ [
+											{ value: '', label: __( 'This computer' ) },
+											...liveSites.map( ( site ) => ( {
+												value: site.id,
+												label: getRemoteSiteName( site ),
+											} ) ),
+										] }
+										disabled={ saving }
+										onChange={ ( value ) => {
+											add.reset();
+											setSiteId( value );
+										} }
+									/>
+								</Field>
+							) }
+							{ liveSite ? (
+								<FieldDescription>
+									{ __(
+										'Everyone the site allows can chat with it, also when your computer is off. You can choose its tools after adding it.'
+									) }
 								</FieldDescription>
-								<div className={ styles.botSites }>
-									<Field orientation="horizontal">
-										<Checkbox
-											id={ `${ id }-all-sites` }
-											checked={ allSites }
-											disabled={ save.isPending }
-											onCheckedChange={ setAllSites }
-										/>
-										<FieldLabel htmlFor={ `${ id }-all-sites` }>{ __( 'All sites' ) }</FieldLabel>
+							) : (
+								<>
+									{ model.field }
+									{ tools.field }
+									{ skillsField }
+									<Field
+										role="group"
+										aria-labelledby={ `${ id }-sites` }
+										aria-describedby={
+											sitesError ? `${ id }-sites-help ${ id }-sites-error` : `${ id }-sites-help`
+										}
+									>
+										<FieldTitle id={ `${ id }-sites` }>{ __( 'Sites' ) }</FieldTitle>
+										<FieldDescription id={ `${ id }-sites-help` }>
+											{ __( 'It’s the same bot on every site, with one memory.' ) }
+										</FieldDescription>
+										<div className={ styles.botSites }>
+											<Field orientation="horizontal">
+												<Checkbox
+													id={ `${ id }-all-sites` }
+													checked={ allSites }
+													disabled={ save.isPending }
+													onCheckedChange={ setAllSites }
+												/>
+												<FieldLabel htmlFor={ `${ id }-all-sites` }>
+													{ __( 'All sites' ) }
+												</FieldLabel>
+											</Field>
+											{ sites.map( ( site ) => (
+												<Field key={ site.id } orientation="horizontal">
+													<Checkbox
+														id={ `${ id }-site-${ site.id }` }
+														checked={ allSites || chosen.includes( site.id ) }
+														disabled={ allSites || save.isPending }
+														onCheckedChange={ ( checked ) =>
+															setChosen( ( current ) =>
+																checked
+																	? [ ...current, site.id ]
+																	: current.filter( ( value ) => value !== site.id )
+															)
+														}
+													/>
+													<FieldLabel htmlFor={ `${ id }-site-${ site.id }` }>
+														{ site.name }
+													</FieldLabel>
+												</Field>
+											) ) }
+										</div>
+										<FieldError id={ `${ id }-sites-error` }>{ sitesError }</FieldError>
 									</Field>
-									{ sites.map( ( site ) => (
-										<Field key={ site.id } orientation="horizontal">
-											<Checkbox
-												id={ `${ id }-site-${ site.id }` }
-												checked={ allSites || chosen.includes( site.id ) }
-												disabled={ allSites || save.isPending }
-												onCheckedChange={ ( checked ) =>
-													setChosen( ( current ) =>
-														checked
-															? [ ...current, site.id ]
-															: current.filter( ( value ) => value !== site.id )
-													)
-												}
-											/>
-											<FieldLabel htmlFor={ `${ id }-site-${ site.id }` }>{ site.name }</FieldLabel>
-										</Field>
-									) ) }
-								</div>
-								<FieldError id={ `${ id }-sites-error` }>{ sitesError }</FieldError>
-							</Field>
-							<SetupProgress bots={ bots } saving={ save.isPending } />
-							<SaveError title={ failure } error={ save.error } />
+									<SetupProgress bots={ bots } saving={ save.isPending } />
+								</>
+							) }
+							{ liveSite ? (
+								<SaveError
+									title={ __( 'Couldn’t add bot' ) }
+									error={ add.error }
+									description={ add.error?.message }
+								/>
+							) : (
+								<SaveError title={ failure } error={ save.error } />
+							) }
 							<DialogFooter>
-								<DialogClose render={ <Button /> } disabled={ save.isPending }>
+								<DialogClose render={ <Button /> } disabled={ saving }>
 									{ __( 'Cancel' ) }
 								</DialogClose>
 								<Button
 									variant="accent"
 									type="submit"
-									loading={ save.isPending }
-									disabled={ readingPicture }
+									loading={ saving }
+									disabled={ ! liveSite && readingPicture }
 								>
 									{ bot ? __( 'Save' ) : __( 'Add bot' ) }
 								</Button>
@@ -658,6 +721,17 @@ function DeleteBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () 
 const canTakeBots = ( { liveRemote, liveIssue }: SiteDetails ) =>
 	liveRemote?.provider === 'wpcom' && ! liveIssue;
 
+function botLivesOnToast( name: string, site: string ) {
+	toast.success(
+		sprintf(
+			/* translators: 1: a bot's name. 2: a site's name. */
+			__( '%1$s now lives on %2$s' ),
+			name,
+			site
+		)
+	);
+}
+
 function MoveBotDialog( {
 	bot,
 	sites,
@@ -696,13 +770,9 @@ function MoveBotDialog( {
 							{ move: bot.id, site },
 							{
 								onSuccess: () => {
-									toast.success(
-										sprintf(
-											/* translators: 1: a bot's name. 2: a site's name. */
-											__( '%1$s now lives on %2$s' ),
-											bot.name,
-											getSiteDisplayName( sites.find( ( { id } ) => id === site )?.name ?? '' )
-										)
+									botLivesOnToast(
+										bot.name,
+										getSiteDisplayName( sites.find( ( { id } ) => id === site )?.name ?? '' )
 									);
 									onClose();
 								},

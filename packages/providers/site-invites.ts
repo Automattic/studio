@@ -47,7 +47,7 @@ const cancelInviteInput = z.object( { invite: id } );
 
 const ACTIONS: readonly string[] = [
 	'invites',
-	'createChannel',
+	'createInviteChannel',
 	'createInvite',
 	'cancelInvite',
 ] satisfies SiteInviteAction[];
@@ -82,7 +82,7 @@ function actionPhp( action: SiteInviteAction, input: Record< string, string > ):
 	switch ( action ) {
 		case 'invites':
 			return LIST_PHP;
-		case 'createChannel': {
+		case 'createInviteChannel': {
 			const { name, agents } = createChannelInput.parse( input );
 			// A channel's own agent answers every message. With several, each answers when mentioned.
 			return abilityPhp( 'agents/create-channel', {
@@ -106,7 +106,7 @@ function actionPhp( action: SiteInviteAction, input: Record< string, string > ):
 
 const OUTPUTS = {
 	invites: invitesSchema,
-	createChannel: channelSchema.transform( ( { channel } ) => channel ),
+	createInviteChannel: channelSchema.transform( ( { channel } ) => channel ),
 	createInvite: createdSchema,
 	cancelInvite: z.object( { success: z.literal( true ) } ),
 };

@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useConnector } from '@/data/core';
 import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 import type { SiteConversation, SiteDetails } from '@/data/core';
-import type { SiteApproval } from '@studio/providers';
+import type { SiteApproval, SiteApprovalMode } from '@studio/providers';
 
 const REFRESH_MS = 30_000;
 
@@ -61,4 +61,30 @@ export function useResolveSiteApproval(
 				)
 			),
 	} );
+}
+
+/** Whether the user is asked about what a bot on a live site wants to change, and how to choose that. */
+export function useSiteApprovalMode( { id, liveRemote }: SiteDetails, agent: string ) {
+	const connector = useConnector();
+	const run = async (
+		action: 'approvalMode' | 'setApprovalMode',
+		input: Record< string, string > = {}
+	) =>
+		( await connector.runSitesAction( liveRemote!.provider, action, {
+			site: String( liveRemote!.site.id ),
+			agent,
+			...input,
+		} ) ) as { mode: SiteApprovalMode };
+	const current = useQuery( {
+		queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, id, 'approvalMode', agent ],
+		queryFn: () => run( 'approvalMode' ),
+		gcTime: 0,
+		refetchOnWindowFocus: false,
+		retry: false,
+		meta: { persist: false },
+	} );
+	const save = useMutation( {
+		mutationFn: ( mode: SiteApprovalMode ) => run( 'setApprovalMode', { mode } ),
+	} );
+	return { current, save };
 }

@@ -9,8 +9,66 @@ export const OWN_TOOLS_CATEGORY = 'studio-own';
 /** Added to the name of a tool that can also change things: only its calls that look. */
 export const READS_ONLY = ':read';
 
+// What only WordPress Studio's own agent has. The others have only what each bot would otherwise
+// need a copy of, and mention it for these.
+const STUDIO_READ_TOOLS = [
+	'inspect_design',
+	'refresh_browser',
+	'site_list',
+	'site_info',
+	'site_connected_remote_sites',
+	'preview_list',
+	'need_for_speed',
+	'rank_me_up',
+	'search_chats',
+	'domain_lookup',
+];
+export const STUDIO_TOOLS = [
+	...STUDIO_READ_TOOLS,
+	'site_create',
+	'site_set',
+	'site_start',
+	'site_stop',
+	'site_delete',
+	'site_copy',
+	'site_import',
+	'site_export',
+	'site_push',
+	'site_pull',
+	'preview_create',
+	'preview_update',
+	'preview_delete',
+	'domain_change',
+	'wpcom_request',
+	'scaffold_theme',
+	'pick_design',
+	'compose_sections',
+	'present_design_options',
+	'install_taxonomy_scripts',
+	'validate_blocks',
+	'design_models',
+	'settle_brand',
+	'paint_heroes',
+	'paint_sections',
+	'answer_design',
+	'cut_pictures',
+	'prepare_page',
+	'check_page',
+	'publish_page',
+	'open_annotation_browser',
+	'offer_new_chat',
+	'send_feedback',
+	'ui_state',
+	'ui_tabs',
+	'ui_dialogs',
+	'ui_layout',
+	'ui_chats',
+	'ui_open_in',
+	'ui_settings',
+];
+
 /**
- * Studio's tools as the Bots screen offers them. Tools that are no use apart share a choice.
+ * The tools of every other bot, as the Bots screen offers them. Tools that are no use apart share a choice.
  * `anything` marks the ones that can do whatever the others do, however few a bot has.
  */
 export const BOT_TOOL_CHOICES = {
@@ -28,59 +86,12 @@ export const BOT_TOOL_CHOICES = {
 	},
 	readFiles: { group: 'read', tools: [ 'Read', 'Grep', 'Glob', 'Ls' ] },
 	readWordPress: { group: 'read', tools: [ `wp_cli${ READS_ONLY }` ] },
-	listSites: {
-		group: 'read',
-		tools: [ 'site_list', 'site_info', 'site_connected_remote_sites', 'preview_list' ],
-	},
-	lookAtPages: {
-		group: 'read',
-		tools: [ `take_screenshot${ READS_ONLY }`, 'inspect_design', 'refresh_browser' ],
-	},
-	checkSpeed: { group: 'read', tools: [ 'need_for_speed' ] },
-	checkSeo: { group: 'read', tools: [ 'rank_me_up' ] },
-	searchChats: { group: 'read', tools: [ 'search_chats' ] },
-	findDomains: { group: 'read', tools: [ 'domain_lookup' ] },
+	lookAtPages: { group: 'read', tools: [ `take_screenshot${ READS_ONLY }` ] },
 	changeFiles: { group: 'change', tools: [ 'Write', 'Edit' ], anything: true },
 	runCommands: { group: 'change', tools: [ 'Bash' ], anything: true },
 	changeWordPress: { group: 'change', tools: [ 'wp_cli' ], anything: true },
-	designPages: {
-		group: 'change',
-		tools: [
-			'scaffold_theme',
-			'pick_design',
-			'compose_sections',
-			'present_design_options',
-			'install_taxonomy_scripts',
-			'take_screenshot',
-			'validate_blocks',
-			'design_models',
-			'settle_brand',
-			'paint_heroes',
-			'paint_sections',
-			'answer_design',
-			'cut_pictures',
-			'prepare_page',
-			'check_page',
-			'publish_page',
-		],
-	},
 	generateImages: { group: 'change', tools: [ 'generate_images' ] },
-	createSites: { group: 'change', tools: [ 'site_create', 'site_copy' ] },
-	runSites: { group: 'change', tools: [ 'site_set', 'site_start', 'site_stop' ] },
-	deleteSites: { group: 'change', tools: [ 'site_delete' ] },
-	moveSites: { group: 'change', tools: [ 'site_import', 'site_export' ] },
-	sharePreviews: {
-		group: 'change',
-		tools: [ 'preview_create', 'preview_update', 'preview_delete' ],
-	},
-	pushSites: { group: 'change', tools: [ 'site_push' ] },
-	pullSites: { group: 'change', tools: [ 'site_pull' ] },
-	changeLiveSites: { group: 'change', tools: [ 'wpcom_request' ] },
-	changeDomains: { group: 'change', tools: [ 'domain_change' ] },
 	saveSkills: { group: 'change', tools: [ 'save_skill' ] },
-	askForNotes: { group: 'change', tools: [ 'open_annotation_browser' ] },
-	offerChats: { group: 'change', tools: [ 'offer_new_chat' ] },
-	sendFeedback: { group: 'change', tools: [ 'send_feedback' ] },
 } satisfies Record<
 	string,
 	{ group: 'own' | 'read' | 'change'; tools: string[]; anything?: boolean }
@@ -92,7 +103,8 @@ const toolsIn = ( group: 'own' | 'read' ) =>
 		choice.group === group ? choice.tools : []
 	);
 export const OWN_TOOLS = toolsIn( 'own' );
-export const READ_TOOLS = toolsIn( 'read' );
+// Studio's agent has its own too, when a read-only bot calls it in.
+export const READ_TOOLS = [ ...toolsIn( 'read' ), ...STUDIO_READ_TOOLS ];
 
 /** The choices that need no list. */
 export const BOT_TOOL_ACCESS = [ 'all', 'read', 'chat' ] as const;
@@ -161,6 +173,17 @@ export function listPolicyTools( policy: unknown ): string[] | undefined {
 }
 
 /**
+ * The limits a bot passes on to one it calls in. One that runs commands can already do what
+ * Studio's own tools do, so not having those is no limit.
+ */
+export function getPassedOnPolicy( policy: unknown ): unknown {
+	const parsed = parseToolPolicy( policy );
+	return parsed?.mode === 'allow' && parsed.tools.includes( 'Bash' )
+		? { ...parsed, tools: [ ...parsed.tools, ...STUDIO_TOOLS ] }
+		: policy;
+}
+
+/**
  * What the same choices are called on a live site, where a bot runs on the site's own computer with
  * Pi's tools, and has the tools of the site's plugins. A choice that isn't here has no use there, or
  * no tool yet.
@@ -184,7 +207,6 @@ const LIVE_SITE_TOOLS: Partial< Record< BotToolChoice, string[] > > = {
 	runCommands: [ 'bash' ],
 	// WP-CLI is a command there.
 	changeWordPress: [ 'bash' ],
-	designPages: [ 'upsert_post', 'insert_content' ],
 	generateImages: [ 'image_generation' ],
 };
 
@@ -220,25 +242,6 @@ export function getLiveSiteToolPolicy( policy: unknown ): ToolPolicy | undefined
 	};
 }
 
-/**
- * What a bot with limited tools can use here but not on a live site. None when that can't be told,
- * and then `getLiveSiteToolPolicy` leaves it no tools there.
- */
-export function listToolsLeftBehind( policy: unknown ): BotToolChoice[] | undefined {
-	if ( ! parseToolPolicy( policy ) ) {
-		return [];
-	}
-	const allowed = listPolicyTools( policy );
-	return (
-		allowed &&
-		( Object.keys( BOT_TOOL_CHOICES ) as BotToolChoice[] ).filter( ( id ) => {
-			const tools: string[] = BOT_TOOL_CHOICES[ id ].tools;
-			const has = ( tool: string ) => allowed.includes( tool );
-			return tools.some( has ) && ! ( LIVE_SITE_TOOLS[ id ] && tools.every( has ) );
-		} )
-	);
-}
-
 // In a list of names, a whole category stands next to the tools.
 const CATEGORY_PREFIX = 'category:';
 
@@ -252,6 +255,12 @@ export const LIVE_SITE_TOOL_CHOICES = [
 			? [ { id, group: choice.group, tools, anything: 'anything' in choice } ]
 			: [];
 	} ),
+	{
+		id: 'editPosts' as const,
+		group: 'change' as const,
+		tools: [ 'upsert_post', 'insert_content' ],
+		anything: false,
+	},
 	{
 		id: 'readPlugins' as const,
 		group: 'read' as const,

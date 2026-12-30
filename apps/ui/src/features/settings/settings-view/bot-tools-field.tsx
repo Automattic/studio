@@ -15,6 +15,7 @@ import {
 	listPolicyTools,
 	LIVE_SITE_TOOL_CHOICES,
 	parseToolPolicy,
+	STUDIO_TOOLS,
 	toLivePolicy,
 	type BotToolAccess,
 	type BotToolChoice,
@@ -29,7 +30,7 @@ import type { SiteDetails } from '@/data/core';
 type Picked = BotToolAccess | string[];
 
 interface Choice {
-	id: BotToolChoice | 'readPlugins';
+	id: BotToolChoice | 'editPosts' | 'readPlugins';
 	group: 'own' | 'read' | 'change';
 	tools: string[];
 	anything: boolean;
@@ -118,7 +119,8 @@ const getGroupLabels = () => ( {
 	change: __( 'Make changes' ),
 } );
 
-export const getChoiceLabels = (): Record< Choice[ 'id' ], string > => ( {
+const getChoiceLabels = (): Record< Choice[ 'id' ], string > => ( {
+	editPosts: __( 'Write and edit posts and pages' ),
 	readPlugins: __( 'Look things up with the site’s plugins' ),
 	memory: __( 'Save to its memory' ),
 	readKnowledge: __( 'Read what your bots share' ),
@@ -126,30 +128,12 @@ export const getChoiceLabels = (): Record< Choice[ 'id' ], string > => ( {
 	automations: __( 'Set up automations' ),
 	readFiles: __( 'Read and search files' ),
 	readWordPress: __( 'Look up content and settings in WordPress' ),
-	listSites: __( 'See your sites and previews' ),
 	lookAtPages: __( 'Look at pages' ),
-	checkSpeed: __( 'Check a site’s speed' ),
-	checkSeo: __( 'Check a site’s SEO' ),
-	searchChats: __( 'Search a site’s other chats' ),
-	findDomains: __( 'Look up domains' ),
 	changeFiles: __( 'Write and edit files' ),
 	runCommands: __( 'Run commands on this computer' ),
 	changeWordPress: __( 'Run any WP-CLI command' ),
-	designPages: __( 'Design and build pages' ),
 	generateImages: __( 'Generate images' ),
-	createSites: __( 'Create sites' ),
-	runSites: __( 'Start, stop and set up sites' ),
-	deleteSites: __( 'Delete sites' ),
-	moveSites: __( 'Import and export sites' ),
-	sharePreviews: __( 'Share, update and delete previews' ),
-	pushSites: __( 'Push to a live site' ),
-	pullSites: __( 'Pull from a live site' ),
-	changeLiveSites: __( 'Change WordPress.com sites' ),
-	changeDomains: __( 'Change domains' ),
 	saveSkills: __( 'Save skills' ),
-	askForNotes: __( 'Open a page for your notes' ),
-	offerChats: __( 'Suggest a new chat' ),
-	sendFeedback: __( 'Send feedback to the Studio team' ),
 } );
 
 const getLiveChoiceLabels = () => ( {
@@ -158,7 +142,6 @@ const getLiveChoiceLabels = () => ( {
 	saveKnowledge: __( 'Add to what the site’s bots share' ),
 	readWordPress: __( 'Look up the site’s content' ),
 	runCommands: __( 'Run commands on the site' ),
-	designPages: __( 'Write and edit posts and pages' ),
 } );
 
 // The names to start picking from: what the bot can use now.
@@ -193,7 +176,9 @@ export function useBotToolsField(
 		live
 			? readLivePolicy( policy )
 			: getBotToolAccess( policy ) ??
-			  listPolicyTools( policy )?.filter( ( name ) => name !== 'Skill' )
+			  listPolicyTools( policy )?.filter(
+					( name ) => name !== 'Skill' && ! STUDIO_TOOLS.includes( name )
+			  )
 	);
 	const [ changed, setChanged ] = useState( false );
 	const pick = ( next: Picked ) => {

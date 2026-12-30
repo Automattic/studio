@@ -18,28 +18,17 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
-import { useSiteApprovalMode } from '@/data/queries/use-site-approvals';
+import { isSameException, useSiteApprovalMode } from '@/data/queries/use-site-approvals';
+import { useSiteOrganizationMembers } from '@/data/queries/use-site-members';
+import { getSiteConfirmationSettingLabel } from '@/data/site-confirmations';
 import {
-	getSiteConfirmationOption,
-	getSiteConfirmationSettingLabel,
-} from '@/data/site-confirmations';
+	getConfirmationOption,
+	LiveBotConfirmationExceptions,
+} from './live-bot-confirmation-exceptions';
 import { SettingsSelect } from './rows';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
-import type { SiteApprovalMode } from '@studio/providers';
-
-const getOption = ( value: SiteApprovalMode, everyone: boolean ) => {
-	const { label, icon: Icon } = getSiteConfirmationOption( value === 'approve' );
-	return {
-		value,
-		label: everyone && value === 'approve' ? __( 'Approve for them' ) : label,
-		icon: <Icon />,
-		description:
-			value === 'approve'
-				? __( 'Only asks when the site always wants a person to check.' )
-				: __( 'Shows each request in the chat first.' ),
-	};
-};
+import type { SiteApprovalException, SiteApprovalMode } from '@studio/providers';
 
 function ApprovalModeField( {
 	value,
@@ -66,7 +55,10 @@ function ApprovalModeField( {
 				aria-describedby={ helpId }
 				value={ value }
 				disabled={ disabled }
-				options={ [ getOption( 'ask', everyone ), getOption( 'approve', everyone ) ] }
+				options={ [
+					getConfirmationOption( 'ask', everyone ),
+					getConfirmationOption( 'approve', everyone ),
+				] }
 				onChange={ onChange }
 			/>
 			{ description && <FieldDescription id={ helpId }>{ description }</FieldDescription> }
@@ -86,9 +78,13 @@ export function LiveBotConfirmationsDialog( {
 	onClose: () => void;
 	returnFocus: RefObject< HTMLButtonElement | null >;
 } ) {
-	const { current, save } = useSiteApprovalMode( site, bot.id );
+	const { current, tools, save } = useSiteApprovalMode( site, bot.id );
+	const roster = useSiteOrganizationMembers( site );
 	const [ chosen, setChosen ] = useState< SiteApprovalMode >();
 	const [ chosenEveryone, setChosenEveryone ] = useState< SiteApprovalMode >();
+	const [ chosenExceptions, setChosenExceptions ] = useState< SiteApprovalException[] >();
+	const saved = current.data?.exceptions;
+	const exceptions = chosenExceptions ?? saved;
 	const canManage = current.data?.everyone !== undefined;
 	const everyone = canManage ? chosenEveryone ?? current.data?.everyone : undefined;
 	const follows = current.data?.source === 'agent';
@@ -138,13 +134,23 @@ export function LiveBotConfirmationsDialog( {
 							const personalChanged =
 								( chosen !== undefined && ( chosen !== current.data?.mode || follows ) ) ||
 								( everyoneChanged && current.data?.source === 'default' );
-							if ( ! personalChanged && ! everyoneChanged ) return onClose();
+							const exceptionsChanged =
+								exceptions?.length !== saved?.length ||
+								exceptions?.some(
+									( exception ) =>
+										! saved?.some(
+											( other ) =>
+												isSameException( other, exception ) && other.mode === exception.mode
+										)
+								);
+							if ( ! personalChanged && ! everyoneChanged && ! exceptionsChanged ) return onClose();
 							// Kept for another try, once the bot's setting is saved.
 							if ( personalChanged ) setChosen( mode );
 							save
 								.mutateAsync( {
 									mode: personalChanged ? mode : undefined,
 									everyone: everyoneChanged ? everyone : undefined,
+									exceptions: exceptionsChanged ? exceptions : undefined,
 								} )
 								.then( () => ! closed.current && onClose() )
 								.catch( ( error ) => {
@@ -173,6 +179,15 @@ export function LiveBotConfirmationsDialog( {
 									) }
 									disabled={ save.isPending }
 									onChange={ setChosenEveryone }
+								/>
+							) }
+							{ exceptions && (
+								<LiveBotConfirmationExceptions
+									exceptions={ exceptions }
+									people={ roster }
+									tools={ tools }
+									disabled={ save.isPending }
+									onChange={ setChosenExceptions }
 								/>
 							) }
 						</FieldGroup>

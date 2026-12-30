@@ -7,6 +7,7 @@ import type {
 	SiteApprovalAction,
 	SiteApprovalChange,
 	SiteApprovalModes,
+	SiteApprovalTool,
 } from './types';
 
 // What bots in a conversation a WordPress site keeps wait for someone to approve. The site decides
@@ -41,8 +42,20 @@ const personalModeSchema = modeSchema.extend( {
 	source: z.enum( [ 'person', 'agent', 'default' ] ).optional(),
 } );
 const setModeInput = modeInput.extend( {
-	...modeSchema.shape,
+	mode: z.enum( [ 'ask', 'approve', 'default' ] ),
 	scope: z.literal( 'agent' ).optional(),
+	person: z.coerce.number().int().positive().optional(),
+	tool: z.string().min( 1 ).optional(),
+} );
+const sharedModeSchema = modeSchema.extend( {
+	rules: z
+		.array( modeSchema.extend( { person: z.number().optional(), tool: z.string().optional() } ) )
+		.optional(),
+} );
+const toolsSchema = z.object( {
+	tools: z.array(
+		z.object( { name: z.string(), label: z.string(), approval: z.boolean().default( false ) } )
+	),
 } );
 
 const ACTIONS: readonly string[] = [
@@ -50,6 +63,7 @@ const ACTIONS: readonly string[] = [
 	'resolveApproval',
 	'approvalMode',
 	'setApprovalMode',
+	'approvalTools',
 ] satisfies SiteApprovalAction[];
 
 export function isSiteApprovalAction( name: string ): name is SiteApprovalAction {
@@ -129,7 +143,7 @@ export async function runSiteApprovalAction(
 	action: SiteApprovalAction,
 	input: Record< string, string >,
 	runAbility: RunAbility
-): Promise< SiteApproval[] | { success: true } | SiteApprovalModes > {
+): Promise< SiteApproval[] | SiteApprovalTool[] | { success: true } | SiteApprovalModes > {
 	if ( action === 'approvalMode' ) {
 		const { agent } = modeInput.parse( input );
 		const output = await runAbility( 'agents/get-approval-mode', { agent } );
@@ -140,8 +154,24 @@ export async function runSiteApprovalAction(
 		if ( ! personal.data.source ) return personal.data;
 
 		const scoped = await runAbility( 'agents/get-approval-mode', { agent, scope: 'agent' } );
-		const shared = modeSchema.safeParse( scoped );
-		if ( shared.success ) return { ...personal.data, everyone: shared.data.mode };
+		const shared = sharedModeSchema.safeParse( scoped );
+		if ( shared.success ) {
+			const { mode, rules } = shared.data;
+			return {
+				...personal.data,
+				everyone: mode,
+				// Older versions only know what counts for everyone.
+				...( rules && {
+					exceptions: rules
+						.filter( ( { person, tool } ) => person || tool )
+						.map( ( { person, tool, mode } ) => ( {
+							...( person && { person: String( person ) } ),
+							...( tool && { tool } ),
+							mode,
+						} ) ),
+				} ),
+			};
+		}
 		const code = siteAbilityError( scoped );
 		if (
 			code === 'ability_invalid_permissions' ||
@@ -157,6 +187,20 @@ export async function runSiteApprovalAction(
 		const saved = modeSchema.safeParse( output );
 		if ( saved.success ) return saved.data;
 		throw new RemoteSiteError( failureMessage( siteAbilityError( output ) ), 'site_approvals' );
+	}
+	if ( action === 'approvalTools' ) {
+		const { agent } = modeInput.parse( input );
+		const output = await runAbility( 'datamachine/list-agent-tools', {
+			agent_slug: agent,
+			site_abilities: true,
+		} );
+		const listed = toolsSchema.safeParse( output );
+		if ( ! listed.success ) {
+			throw new RemoteSiteError( failureMessage( siteAbilityError( output ) ), 'site_approvals' );
+		}
+		return listed.data.tools
+			.filter( ( { approval } ) => approval )
+			.map( ( { name, label } ) => ( { name, label } ) );
 	}
 	if ( action === 'resolveApproval' ) {
 		const { approval, decision } = resolveInput.parse( input );

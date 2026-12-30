@@ -48,9 +48,9 @@ People and bots share channels, and a person mentions a bot to bring it in. Word
 **Here is what running a business together looks like** _(planned)_**.** A bakery changes its opening hours for the holidays:
 
 1. Sam, who works there, asks the bakery's bot to put the holiday hours on the site.
-2. Sam can't edit the site, so the bot shows the change it would make and asks for approval.
-3. The owner sees the request in the same conversation and approves it. The bot updates the page.
-4. The conversation keeps who asked, who approved and what changed. Anyone in it can pick up from there, and so can the bot.
+2. Sam can't edit the site himself, so the bot says so and changes nothing.
+3. The owner sees it in the same conversation and tells the bot to go ahead. The bot shows the change, the owner confirms it, and the page is updated.
+4. The conversation keeps who asked, who said yes and what changed. Anyone in it can pick up from there, and so can the bot.
 
 **It works for one person too.** Someone working alone has the same app with just their bots in it. Channels and teammates come in when there is someone to work with.
 
@@ -397,25 +397,27 @@ What a turn may do is the narrower of the bot's permissions and the speaker's:
 - An editor speaking to the same bot, in the same thread, gets only what an editor may do.
 - When a bot asks another bot for something, the person who started it still sets the limit.
 
-### Asking for approval
+### Confirming a change
 
-When someone asks for a change they can't make themselves, the bot can prepare it and ask _(planned)_. Today the person asking needs permission to make the change before the bot can prepare it:
+**A bot can do for someone what that person can do themselves, and it checks with whoever asked** _(planned for people who aren't admins)_:
 
 1. The bot shows the change it would make, in the conversation.
-2. Someone who is allowed to make that change approves or declines it.
-3. An approved change is made with the approver's permission, exactly as shown. The conversation records who asked and who approved.
+2. The person who asked confirms or declines it.
+3. A confirmed change is made with that person's permission, exactly as shown. The conversation records who asked and who confirmed.
+
+When someone asks for a change they can't make, the bot says so, and nothing waits for anyone. Someone in the conversation who can make it asks the bot themselves. Preparing a change for another person to approve may come later _(planned)_, if teams turn out to need it.
 
 The bot can't approve its own request, and a request can be given a time after which it expires.
 
-By default the person who asked and the site's admins can decide. Everyone in the conversation sees the request, and only someone who can decide gets the buttons. Agents API stores the requests, carries out approved ones, and adds each decision to the conversation as a message from the person who made it. The bot sees it on its next turn and on later ones, along with the other recent messages the site added.
+The site's admins can decide too. Everyone in the conversation sees the request, and only someone who can decide gets the buttons. Agents API stores the requests, carries out approved ones, and adds each decision to the conversation as a message from the person who made it. The bot sees it on its next turn and on later ones, along with the other recent messages the site added.
 
 WordPress Studio shows requests in the chat, on live and local sites. Doing so when a bot made in WordPress Studio uses a site's tools is _(planned)_.
 
 **A person can let a bot go ahead.** On a live site, someone can have their own approval given automatically for what they ask one bot to do, in that bot's menu in **Settings → Bots**. They're still asked about what other people, other bots or automations want, and about anything the site says always needs a person.
 
-**Approvals add permission. They don't take any away.** A bot that already has full access to a site, such as one with a shell, can still change it without asking. What limits a bot is its own access and the access of the person it answers.
+**Confirming isn't a lock.** A bot that already has full access to a site, such as one with a shell, can still change it without asking. What limits a bot is its own access and the access of the person it answers.
 
-**Being allowed to do something doesn't make it safe.** WordPress Studio's agent also asks "are you sure?" before a risky action the person is allowed to take. Every bot needs that check, wherever it runs _(planned)_. It is separate from asking for approval: the person in the conversation can answer it, and it never gives anyone a permission they don't have. A decision model that WordPress.com hosts judges whether an action is risky, instead of rules in the bot's instructions ([#6671](https://github.com/Automattic/studio/issues/6671)).
+**Being allowed to do something doesn't make it safe.** WordPress Studio's agent also asks "are you sure?" before a risky action the person is allowed to take. Every bot needs that check, wherever it runs _(planned)_. It never gives anyone a permission they don't have. A decision model that WordPress.com hosts judges whether an action is risky, instead of rules in the bot's instructions ([#6671](https://github.com/Automattic/studio/issues/6671)).
 
 ### How the limits are enforced
 
@@ -510,7 +512,7 @@ Bots come first, and channels and teammates follow. Each step is useful without 
 
 **2. Live sites and the team.**
 
-- [ ] A bot preparing a change, for an admin to approve, when the person asking can't make it themselves
+- [ ] Bots that do for someone who isn't an admin what that person can do themselves, and a page-editing tool that shows the change first
 - [ ] A place for invited people to talk to the bots right after they join
 - [ ] Bots in chats on a person's computer that send messages to other channels and threads, and hear back, as they do on live sites
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)

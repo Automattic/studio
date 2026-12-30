@@ -6,7 +6,12 @@ import { __ } from '@wordpress/i18n';
  * or it is deleted. See `docs/design-docs/experimental-features.md`.
  */
 
-export const EXPERIMENTAL_FEATURE_IDS = [ 'multiplayer', 'reprintPull', 'agentUiControl' ] as const;
+export const EXPERIMENTAL_FEATURE_IDS = [
+	'multiplayer',
+	'reprintPull',
+	'agentUiControl',
+	'terminal',
+] as const;
 
 export type ExperimentalFeatureId = ( typeof EXPERIMENTAL_FEATURE_IDS )[ number ];
 
@@ -43,5 +48,13 @@ export const EXPERIMENTAL_FEATURES: Record< ExperimentalFeatureId, ExperimentalF
 			__( 'Let the agent open tabs, move between screens, tidy chats and change settings.' ),
 		owner: 'senadir',
 		envVar: 'STUDIO_AGENT_UI_CONTROL',
+	},
+	terminal: {
+		name: () => __( 'Terminal' ),
+		description: () =>
+			__( 'Open a terminal next to a site’s preview. Studio Code can run commands in it.' ),
+		owner: 'senadir',
+		envVar: 'STUDIO_TERMINAL',
+		internal: true,
 	},
 };

@@ -77,10 +77,16 @@ function byMostRecent( a: AiSessionSummary, b: AiSessionSummary ): number {
 }
 
 // Drafts stay in the site's workspace until the first message is sent.
+// With Multiplayer mode off, the default channel's main chat is listed like any other chat, and
+// the chats of other channels aren't.
 export function getListedSessions(
-	sessions: AiSessionSummary[] | undefined
+	sessions: AiSessionSummary[] | undefined,
+	multiplayer?: boolean
 ): AiSessionSummary[] | undefined {
-	return sessions?.filter( ( session ) => session.firstPrompt && ! session.isChannelMain );
+	return sessions?.filter(
+		( session ) =>
+			session.firstPrompt && ! ( multiplayer ? session.isChannelMain : session.channelId )
+	);
 }
 
 export function createSiteRows(

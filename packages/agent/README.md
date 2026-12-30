@@ -87,9 +87,18 @@ export const startSiteTool = defineTool(
 
 A definition runs once bound to a host: `agent.tools()` returns bound tools, and `bindTool( definition, host )` binds one an app defines itself, as `studio mcp` does for its WordPress library tools.
 
-A tool, or a mention in the prompt, that only makes sense in some apps depends on what the host provides, such as `host.ui`, so it never reaches an app where it would do nothing. The prompt's tool list is generated from the registered tools' snippets, so only behavioral mentions elsewhere in the prompt need that care.
+A tool, or a mention in the prompt, that only makes sense in some apps depends on what the host provides, such as `host.ui`, so it never reaches an app where it would do nothing. The prompt's tool list is generated from the registered tools' snippets, so only behavioral mentions elsewhere in the prompt need that care. Gate both the tool, in `resolveStudioTools` (`node/tools/index.ts`), and those mentions, in `buildSystemPrompt` (`core/system-prompt.ts`), and test both branches: present with the capability, absent without. The MCP server's host has no `ui`, so this covers it too.
 
-Where guidance goes: the system prompt (`core/system-prompt.ts`) holds only what is always true; procedures go in skills (`core/skills/`), whose descriptions say when to load them; facts about one tool go in its description.
+Where guidance goes: the system prompt (`core/system-prompt.ts`) holds only what is always true for every bot; what only Studio's own agent needs, such as its working cadence, is in `core/studio-agent-instructions.ts`; procedures go in skills (`core/skills/`), whose descriptions say when to load them; facts about one tool go in its description.
+
+Before adding text for the agent:
+
+- **If code can do it or check it, write code.** Studio links menu items to their pages and validates blocks when they are saved, so no instruction has to ask for either. Keep text for judgment, such as design and what to ask the user.
+- **Treat "never" and "must" as clues.** They often cover for something the code should handle. Fix that first, then remove the sentence.
+- **Give facts when they matter.** Read them from the site and put them in the tool's result, rather than in a rule the agent has to remember.
+- **Remove the text that code replaces in the same PR**, and show eval results for quality and cost.
+- **Say what to do and when.** State each rule once, in one place.
+- **Skills, tools and error messages work on their own.** Only workflow skills, such as `build-site`, tell the agent to load another.
 
 ### Models
 
@@ -103,6 +112,9 @@ core/
   platform.ts     what a runtime provides: hashing, waiting, pages, local sites
   tools/          the tools that work on any site, local or live
   skills/         the skills' runbooks, bundled as text
+  designer/       the design steps behind /work-of-art: openings and their brands, section paintings,
+                  and the checks on the page made from them; models, images and a browser come
+                  through the Capabilities they're given (capabilities.ts)
   system-prompt.ts, site-access.ts, pages.ts, page-jobs.ts, runtime-guards/
 node/
   index.ts        the entry: createAgent, the host types, tool authoring, helpers the CLI shares

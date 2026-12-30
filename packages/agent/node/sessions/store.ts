@@ -9,7 +9,6 @@ import { migrateLegacyFileInPlace } from '@studio/agent/node/sessions/migration'
 import { getAiSessionsDirectoryForDate } from '@studio/agent/node/sessions/paths';
 import { readNonEmptyLines } from '@studio/agent/node/sessions/read-lines';
 import { readAiSessionSummaryFromEntries } from '@studio/agent/node/sessions/summary';
-import { __ } from '@wordpress/i18n';
 import { readCachedSessionSummary } from './summary-cache';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import type {
@@ -236,6 +235,7 @@ export async function loadAiSession(
 }
 
 export interface CreateAiSessionOptions {
+	threadOrigin?: StudioCustomEntryDataMap[ 'studio.thread_origin' ];
 	channelId?: string;
 	isChannelMain?: boolean;
 	site?: {
@@ -277,7 +277,7 @@ export async function createAiSession(
 		} ),
 	];
 	const entries: SessionEntry[] = [];
-	if ( options.channelId ) {
+	if ( options.channelId || options.isChannelMain ) {
 		const entry = {
 			type: 'custom' as const,
 			id: shortId(),
@@ -291,11 +291,12 @@ export async function createAiSession(
 		};
 		entries.push( entry );
 		lines.push( JSON.stringify( entry ) );
-	} else if ( options.site ) {
+	}
+	if ( options.site ) {
 		const entry = {
 			type: 'custom' as const,
 			id: shortId(),
-			parentId: null,
+			parentId: entries.at( -1 )?.id ?? null,
 			timestamp: isoTs,
 			customType: 'studio.site_selected',
 			data: {
@@ -307,6 +308,19 @@ export async function createAiSession(
 			},
 		};
 		entries.push( entry as SessionEntry );
+		lines.push( JSON.stringify( entry ) );
+	}
+
+	if ( options.threadOrigin ) {
+		const entry = {
+			type: 'custom' as const,
+			id: shortId(),
+			parentId: entries.at( -1 )?.id ?? null,
+			timestamp: isoTs,
+			customType: 'studio.thread_origin',
+			data: options.threadOrigin,
+		};
+		entries.push( entry );
 		lines.push( JSON.stringify( entry ) );
 	}
 
@@ -382,9 +396,6 @@ export async function deleteAiSession(
 	sessionIdOrPrefix: string
 ): Promise< AiSessionSummary > {
 	const sessionToDelete = await resolveSessionByIdOrPrefix( rootDirectory, sessionIdOrPrefix );
-	if ( sessionToDelete.isChannelMain ) {
-		throw new Error( __( 'Change the channel instead of its main chat.' ) );
-	}
 	await fs.rm( sessionToDelete.filePath, { force: false } );
 
 	// Sweep sidecars sharing the JSONL's stem: legacy files like

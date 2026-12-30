@@ -23,6 +23,15 @@ import type { SiteAgent } from '@studio/providers';
 
 // The human-facing agents a running local site offers through Agents API.
 
+const siteBotToolSchema = z.object( {
+	name: z.string(),
+	ability: z.string().optional(),
+	label: z.string(),
+	description: z.string(),
+	parameters: z.record( z.string(), z.unknown() ),
+	readonly: z.boolean(),
+} );
+
 const outputSchema = z.object( {
 	agents: siteAgentsSchema,
 	// Which messages the site's agents answer unless a chat there says otherwise.
@@ -35,6 +44,9 @@ const outputSchema = z.object( {
 				provider: z.string().optional(),
 				model: z.string(),
 				files: z.array( botFileSchema ),
+				// What its site lets it use, and the tools it has there.
+				toolPolicy: z.unknown().optional(),
+				tools: z.array( siteBotToolSchema ).optional(),
 			} )
 		)
 		.optional(),
@@ -47,6 +59,7 @@ type SiteAgentsOutput = z.infer< typeof outputSchema >;
 const UNRUN_AGENTS_PHP = `$unrun = array();
 $own_loop = array( 'AgentsAPI\\AI\\Connectors\\WP_Agent_Default_Chat_Handler', 'execute' );
 $memory = function_exists( 'wp_has_ability' ) && wp_has_ability( 'datamachine/list-injectable-memory-files' ) ? wp_get_ability( 'datamachine/list-injectable-memory-files' ) : null;
+$tool_list = function_exists( 'wp_has_ability' ) && wp_has_ability( 'datamachine/list-agent-tools' ) ? wp_get_ability( 'datamachine/list-agent-tools' ) : null;
 foreach ( $agents as $item ) {
 	if ( $own_loop !== apply_filters( 'wp_agent_chat_handler', null, array( 'agent' => $item['id'], 'message' => '' ) ) ) {
 		continue;
@@ -74,7 +87,8 @@ foreach ( $agents as $item ) {
 		}
 	}
 	$model = empty( $model['model'] ) ? $config : $model;
-	$unrun[ $item['id'] ] = array( 'provider' => (string) ( $model['provider'] ?? '' ), 'model' => (string) ( $model['model'] ?? '' ), 'files' => $files );
+	$tools = $tool_list ? $tool_list->execute( array( 'agent_slug' => $item['id'] ) ) : null;
+	$unrun[ $item['id'] ] = array( 'provider' => (string) ( $model['provider'] ?? '' ), 'model' => (string) ( $model['model'] ?? '' ), 'files' => $files, 'toolPolicy' => $config['tool_policy'] ?? null, 'tools' => is_array( $tools ) ? $tools['tools'] : array() );
 }`;
 
 const POLICY_PHP = `$members = 'AgentsAPI\\Core\\Database\\Chat\\WP_Agent_Conversation_Member_Store';
@@ -128,7 +142,9 @@ export interface LocalSiteBot {
 	card: string;
 	policy: Record< string, unknown >;
 	// What WordPress Studio runs it with. Without it, the site's own runtime does.
-	run?: Pick< OrganizationBot, 'provider' | 'model' | 'files' >;
+	run?: Pick< OrganizationBot, 'provider' | 'model' | 'files' | 'toolPolicy' > & {
+		tools?: z.infer< typeof siteBotToolSchema >[];
+	};
 }
 
 /** The bots that live on a local site, as the site last listed them. */

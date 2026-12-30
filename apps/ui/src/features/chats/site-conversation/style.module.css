@@ -11,7 +11,13 @@
 	color: var( --muted-foreground );
 }
 
-.breadcrumb > :is( span, a ) {
+.breadcrumb > button {
+	min-inline-size: 0;
+}
+
+.breadcrumb > :is( span, a ),
+.breadcrumb > button > span,
+.headerEnd > button > span {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -26,40 +32,50 @@
 	text-decoration: underline;
 }
 
+.headerEnd {
+	display: flex;
+	align-items: center;
+	flex: none;
+	gap: var( --space-1 );
+}
+
+.headerEnd > button {
+	min-inline-size: var( --control-size );
+	/* A linked site's name can be any length. */
+	max-inline-size: 160px;
+}
+
+/* Beside the preview, the names in the header need the room more than the buttons' labels. */
+@container site-header ( max-width: 680px ) {
+	.headerEnd > button > span {
+		display: none;
+	}
+}
+
+@container site-header ( max-width: 460px ) {
+	/* The name of what's open comes first; its channel is in the sidebar. */
+	.breadcrumb {
+		flex: none;
+		max-inline-size: 65%;
+	}
+
+	.breadcrumb > :is( a, button ),
+	.breadcrumb > :is( a, button ) + svg {
+		display: none;
+	}
+}
+
+@media ( width < 440px ) {
+	.headerEnd {
+		position: absolute;
+		inset-block-start: var( --band-height );
+		inset-inline-end: var( --band-inset );
+		block-size: var( --band-height );
+	}
+}
+
 .author {
 	align-self: flex-end;
-	color: var( --muted-foreground );
-	font-size: var( --text-xs );
-}
-
-.threadLink {
-	display: grid;
-	gap: var( --space-1 );
-	align-self: flex-end;
-	max-inline-size: 100%;
-	padding: var( --space-2 ) var( --space-3 );
-	border: 1px solid var( --border );
-	border-radius: var( --radius-md );
-	color: var( --foreground );
-	font-size: var( --text-sm );
-	overflow-wrap: anywhere;
-}
-
-.threadLink[data-leading] {
-	align-self: flex-start;
-}
-
-.speakerName {
-	color: var( --muted-foreground );
-	font-size: var( --text-xs );
-}
-
-.threadLink:hover,
-.threadLink:focus-visible {
-	background: var( --muted );
-}
-
-.threadDetails {
 	color: var( --muted-foreground );
 	font-size: var( --text-xs );
 }
@@ -72,8 +88,7 @@
 }
 
 .channelForm {
-	display: grid;
-	gap: var( --space-4 );
+	display: contents;
 }
 
 .channelOptions {

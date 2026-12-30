@@ -62,6 +62,7 @@ interface WebviewSurfaceProps {
 	// phpMyAdmin, which can't be annotated.
 	inspector?: boolean;
 	onAnnotate?: () => boolean;
+	allowImageAttachment?: boolean;
 }
 
 /**
@@ -87,6 +88,7 @@ export function WebviewSurface( {
 	onLoad,
 	inspector = true,
 	onAnnotate,
+	allowImageAttachment = true,
 }: WebviewSurfaceProps ) {
 	const ref = useRef< HTMLElement | null >( null );
 	const [ ready, setReady ] = useState( false );
@@ -438,9 +440,13 @@ export function WebviewSurface( {
 		const webview = ref.current as WebviewTag | null;
 		if ( ! documentVersion || ! webview ) return;
 		void getPreviewIpc()
-			?.setWebviewAnnotationEnabled?.( getWebviewContentsId( webview ), annotationEnabled )
+			?.setWebviewAnnotationEnabled?.(
+				getWebviewContentsId( webview ),
+				annotationEnabled,
+				allowImageAttachment
+			)
 			.catch( () => undefined );
-	}, [ documentVersion, annotationEnabled ] );
+	}, [ documentVersion, annotationEnabled, allowImageAttachment ] );
 	useEffect( () => {
 		const webview = ref.current as WebviewTag | null;
 		if ( ! webview || ! inspectorReady || ! onAnnotate ) return;

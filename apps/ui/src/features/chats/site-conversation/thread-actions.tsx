@@ -1,4 +1,4 @@
-import { Menu, SidebarIconButton, ToolbarButton } from '@studio/ds';
+import { Menu, SidebarIconButton, Spinner, ToolbarButton } from '@studio/ds';
 import { EllipsisVerticalIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState } from 'react';
@@ -33,7 +33,12 @@ export function ThreadActions( {
 	const trigger = useRef< HTMLButtonElement >( null );
 	const [ leaving, setLeaving ] = useState< string >();
 	const check = useCheckThreadMembership( site, thread.id );
-	const { access, menu, trigger: triggerProps } = useLazyActionsMenu( check );
+	const {
+		access,
+		checking,
+		menu,
+		trigger: triggerProps,
+	} = useLazyActionsMenu( check, thread.access && { legacy: false, viewer: thread.access.viewer } );
 	const leave = useLeaveThread( site, thread.id, channelId );
 	const forgetChats = useForgetSiteChats( site.id );
 	const { pending, change } = useSetThreadJoined( site, channelId, thread );
@@ -83,13 +88,18 @@ export function ThreadActions( {
 							else if ( joined ) update( false );
 						} }
 					>
-						{ ! access
-							? __( 'Couldn’t check access' )
-							: access.viewer || ( joined && access.legacy )
-							? __( 'Leave thread' )
-							: joined
-							? __( 'Unfollow thread' )
-							: __( 'No thread actions available' ) }
+						{ checking && <Spinner /> }
+						<span role="status">
+							{ checking
+								? __( 'Checking access…' )
+								: ! access
+								? __( 'Couldn’t check access' )
+								: access.viewer || ( joined && access.legacy )
+								? __( 'Leave thread' )
+								: joined
+								? __( 'Unfollow thread' )
+								: __( 'No thread actions available' ) }
+						</span>
 					</Menu.Item>
 				</Menu.Popup>
 			</Menu.Root>

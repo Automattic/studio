@@ -1,12 +1,18 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import os from 'node:os';
 import { runCliCommand, type ExecuteCliCommand } from '@studio/common/lib/cli-process';
 import { pathExists } from '@studio/common/lib/fs-utils';
 import { isFileLocked, lockFileAsync, unlockFileAsync } from '@studio/common/lib/lockfile';
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
+import { BOT_TOOL_ACCESS } from '@studio/common/sites/bot-tools';
 import { STUDIO_BOT } from '@studio/common/sites/bots';
+import { __ } from '@wordpress/i18n';
+import { knowledgeRequestSchema, knowledgeResultSchema, type KnowledgeRequest } from './knowledge';
 import { z } from 'zod';
+import { SKILL_NAME_PATTERN, SKILL_NAME_MAX_LENGTH } from '@studio/common/lib/skill-draft';
+import { botSkillSchema } from './bot-skills';
 
 // An organization lives in one WordPress, its home. For someone alone in WordPress Studio, that's
 // a hidden WordPress on their computer. It says which bots there are and where their files are;
@@ -39,12 +45,27 @@ const organizationBotsSchema = z.array(
 			fallback: z.object( { provider: z.string(), model: z.string() } ).optional(),
 			// The ids of the only sites whose chats it's in. Without them, it's in every chat.
 			sites: z.array( z.string() ).optional(),
+			// Which tools it may use, as the Agents API writes it (bot-tools.ts). All of them without it.
+			toolPolicy: z.unknown().optional(),
 			files: z.array( botFileSchema ),
+			// On Studio's own agent, the path of the instructions every bot follows.
+			rules: z.string().optional(),
+			// The skills picked for it. Studio's own agent has all of the user's without them.
+			sharedSkills: z.array( z.string() ).optional(),
+			ownSkills: z.array( botSkillSchema ).optional(),
 		} )
 		.transform( ( bot ) => ( bot.id === STUDIO_BOT.id ? { ...bot, ...STUDIO_BOT } : bot ) )
 );
 
 export type OrganizationBot = z.infer< typeof organizationBotsSchema >[ number ];
+
+/** Where the bots' home keeps what they know about the user, once it's set up. */
+export async function getAboutYouPath(): Promise< string | undefined > {
+	const studio = isMultiplayerEnabled()
+		? ( await readOrganizationBots() ).find( ( { id } ) => id === STUDIO_BOT.id )
+		: undefined;
+	return studio?.files.find( ( { filename } ) => filename === 'USER.md' )?.path;
+}
 
 const getBotsPath = () => path.join( getOrganizationDirectory(), 'bots.json' );
 
@@ -161,7 +182,19 @@ export async function saveOrganizationBots( listed: unknown ): Promise< Organiza
 // What the apps show of a bot.
 export type ListedBot = Pick<
 	OrganizationBot,
-	'id' | 'name' | 'icon' | 'job' | 'answers' | 'rule' | 'provider' | 'model' | 'fallback' | 'sites'
+	| 'id'
+	| 'name'
+	| 'icon'
+	| 'job'
+	| 'answers'
+	| 'rule'
+	| 'provider'
+	| 'model'
+	| 'fallback'
+	| 'sites'
+	| 'toolPolicy'
+	| 'sharedSkills'
+	| 'ownSkills'
 >;
 
 // The home's default model without them.
@@ -169,6 +202,9 @@ const botModelSchema = z.object( {
 	provider: z.string().min( 1 ).optional(),
 	model: z.string().min( 1 ).optional(),
 } );
+const sharedSkillsSchema = z
+	.array( z.string().max( SKILL_NAME_MAX_LENGTH ).regex( SKILL_NAME_PATTERN ) )
+	.optional();
 /** A bot to add, or with an id, one to change. */
 const botDraftSchema = botModelSchema.extend( {
 	id: z.string().optional(),
@@ -185,6 +221,16 @@ const botDraftSchema = botModelSchema.extend( {
 		.optional(),
 	// All sites without it.
 	sites: z.array( z.string().min( 1 ) ).min( 1 ).optional(),
+	// What it may use stays as it is without it.
+	tools: z.union( [ z.enum( BOT_TOOL_ACCESS ), z.array( z.string().min( 1 ) ) ] ).optional(),
+	sharedSkills: sharedSkillsSchema,
+	// Apply only edits made in the dialog; a chat may save another skill while it is open.
+	ownSkillChanges: z
+		.object( {
+			save: z.array( botSkillSchema ),
+			remove: z.array( z.string() ),
+		} )
+		.optional(),
 } );
 /** Which messages a bot answers, Studio's own agent included. Saved on its own. */
 const botAnswersSchema = z.discriminatedUnion( 'answers', [
@@ -196,12 +242,15 @@ const botAnswersSchema = z.discriminatedUnion( 'answers', [
 		rule: z.string().trim().min( 1 ).max( 1000 ),
 	} ),
 ] );
-/** The model Studio's own agent runs on, the only thing to edit there. */
-const studioModelSchema = botModelSchema.extend( { id: z.literal( 'studio' ) } );
-export const botChangeSchema = z.union( [ botAnswersSchema, botDraftSchema, studioModelSchema ] );
+/** What there is to edit of Studio's own agent. Its skills stay as they are without them. */
+const studioDraftSchema = botModelSchema.extend( {
+	id: z.literal( 'studio' ),
+	sharedSkills: sharedSkillsSchema,
+} );
+export const botChangeSchema = z.union( [ botAnswersSchema, botDraftSchema, studioDraftSchema ] );
 export type BotChange = z.infer< typeof botChangeSchema >;
 
-const toListedBot = ( { files: _files, ...bot }: OrganizationBot ): ListedBot => bot;
+const toListedBot = ( { files: _files, rules: _rules, ...bot }: OrganizationBot ): ListedBot => bot;
 
 async function runOrganizationCommand(
 	execute: ExecuteCliCommand,
@@ -300,14 +349,45 @@ export async function stopOrganizationWhenOff( execute: ExecuteCliCommand ): Pro
 }
 
 /** Adds or changes a bot, and resolves with the bots there are now. */
-export const saveOrganizationBot = ( execute: ExecuteCliCommand, change: BotChange ) =>
-	runOrganizationCommand( execute, [
-		'organization-bot',
-		'save',
-		...Object.entries( change ).flatMap( ( [ key, value ] ) =>
-			value === undefined ? [] : [ `--${ key }=${ value }` ]
-		),
-	] );
+export async function saveOrganizationBot( execute: ExecuteCliCommand, change: BotChange ) {
+	if ( ! isMultiplayerEnabled() ) return [];
+	return withOrganizationInput( change, ( input ) =>
+		runOrganizationCommand( execute, [ 'organization-bot', 'save', input ] )
+	);
+}
+
+export async function runOrganizationKnowledgeRequest(
+	execute: ExecuteCliCommand,
+	request: KnowledgeRequest
+) {
+	const input = knowledgeRequestSchema.parse( request );
+	if (
+		input.action === 'list' &&
+		( ! isMultiplayerEnabled() || ! ( await isOrganizationListed() ) )
+	) {
+		return { pages: [] };
+	}
+	if ( ! isMultiplayerEnabled() ) throw new Error( __( 'Multiplayer mode is off.' ) );
+	return withOrganizationInput( input, ( file ) =>
+		runCliCommand(
+			execute,
+			[ 'code', 'organization-knowledge', input.action, file ],
+			knowledgeResultSchema
+		)
+	);
+}
+
+async function withOrganizationInput< T >( data: unknown, run: ( arg: string ) => Promise< T > ) {
+	// Markdown and pictures can exceed the operating system's argument size limit.
+	const directory = await fs.mkdtemp( path.join( os.tmpdir(), 'studio-organization-' ) );
+	const input = path.join( directory, 'input.json' );
+	try {
+		await fs.writeFile( input, JSON.stringify( data ), { mode: 0o600 } );
+		return await run( `--input-file=${ input }` );
+	} finally {
+		await fs.rm( directory, { recursive: true, force: true } );
+	}
+}
 
 /** Moves a bot to a live site, and resolves with the bots left once it has said hello there. */
 export const moveOrganizationBot = ( execute: ExecuteCliCommand, id: string, site: string ) =>

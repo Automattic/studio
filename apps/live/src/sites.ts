@@ -191,8 +191,15 @@ export function sendSiteConversationMessage(
 	auth: { token: string; blogId: number },
 	agentId: string,
 	conversationId: string,
-	{ text, mentions }: SiteConversationMessage
+	{ text, mentions, files, answer }: SiteConversationMessage
 ): Promise< void > {
-	const options = { agentId, sessionId: conversationId, client: APP_CLIENT, mentions };
+	const options = {
+		agentId,
+		sessionId: conversationId,
+		client: APP_CLIENT,
+		mentions,
+		files,
+		answer,
+	};
 	return sendToAgent( createSiteAgentConnection( auth, options ), text );
 }

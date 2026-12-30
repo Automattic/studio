@@ -1,6 +1,8 @@
 import { IpcMainInvokeEvent, nativeTheme, shell } from 'electron';
 import {
+	readAboutYou,
 	readGlobalInstructionsFile,
+	writeAboutYou,
 	writeGlobalInstructions,
 } from '@studio/agent/node/global-instructions';
 import { isAgentAppId, type AgentApp } from '@studio/common/lib/agent-apps';
@@ -83,6 +85,9 @@ export async function setUserPreferences(
 	const parsed = userPreferencesPatchSchema.parse( patch );
 	await writeUserPreferences( parsed, { sitesRoot: defaultSitePath, recordTracksEvent } );
 	if ( parsed.experimentalFeatureChange ) {
+		if ( parsed.experimentalFeatureChange.id === 'multiplayer' ) {
+			void import( 'src/menu' ).then( ( { setupMenu } ) => setupMenu() );
+		}
 		void stopOrganizationWhenOff( executeCliCommand ).catch( ( error ) => console.error( error ) );
 	}
 	if ( parsed.colorScheme !== undefined ) {
@@ -128,6 +133,14 @@ export async function saveOnboardingHints(
 
 export async function getGlobalAgentInstructions(): Promise< string > {
 	return ( await readGlobalInstructionsFile() ) ?? '';
+}
+
+export async function getAboutYou(): Promise< string | null > {
+	return readAboutYou();
+}
+
+export async function saveAboutYou( _event: IpcMainInvokeEvent, content: string ): Promise< void > {
+	await writeAboutYou( content );
 }
 
 export async function getAiSettings() {

@@ -263,6 +263,12 @@ To reply to a specific part of a conversation:
 - **Desktop:** hover over any message and click **Reply**, or select text in an assistant reply, right-click, and choose **Quote in composer**. Click the reply chip in the composer or above a sent message to jump back to the original message.
 - **Terminal:** run `/reply` (or `/reply <search text>`) to pick a message to reply to.
 
+### Reply in a thread in a local channel
+
+With Multiplayer mode on, hover over a finished message in a local channel or a site’s **#General**, then choose **Reply in thread**. The composer shows the message you’re replying to. Send your reply to start or continue that message’s thread without leaving the channel. To cancel, press **Esc** or click **Cancel reply**; your draft and attachments stay in the composer.
+
+Click the thread row beneath the message to open the thread. The original message appears at the top, with a link back to it in the channel when it’s still available.
+
 ### Branch a conversation
 
 To take a completed conversation in a new direction without losing the original thread:

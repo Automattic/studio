@@ -141,7 +141,9 @@ import {
 	type AutomationChange,
 	type BotChange,
 	type ListedBot,
+	runOrganizationKnowledgeRequest,
 } from '@studio/common/sites/organization-bots';
+import type { KnowledgeRequest } from '@studio/common/sites/knowledge';
 import {
 	getOrganizationChannels as listOrganizationChannels,
 	changeOrganizationChannel as changeChannel,
@@ -177,6 +179,7 @@ import {
 	type SiteEmail,
 	type SiteEmailSummary,
 } from '@studio/common/sites/site-email';
+import { readSiteAbilities, type ListedSiteAbility } from '@studio/common/sites/site-abilities';
 import { readSiteAgents } from '@studio/common/sites/site-agents';
 import { siteStyles } from '@studio/common/sites/site-identity';
 import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
@@ -313,6 +316,7 @@ export {
 
 export {
 	connectAgentApp,
+	getAboutYou,
 	getAgentApps,
 	getAiSettings,
 	getGlobalAgentInstructions,
@@ -326,6 +330,7 @@ export {
 	selectAiProviderModels,
 	startProviderConnect,
 	cancelProviderConnect,
+	saveAboutYou,
 	saveGlobalAgentInstructions,
 	saveOnboardingHints,
 	saveWapuuScore,
@@ -471,13 +476,15 @@ export async function continueAiSession(
 		images?: StudioChatImage[];
 		files?: StudioChatFileAttachment[];
 		visualAnnotations?: unknown;
+		threadEntryId?: string;
 	} = {}
-): Promise< { runId: string } > {
+): Promise< { runId: string; sessionId?: string } > {
 	const images = validateStudioChatImages( options.images );
 	const files = validateStudioChatFiles( options.files );
 	const visualAnnotations = validateStudioVisualAnnotations( options.visualAnnotations, images );
-	const result = startAgentRun( {
+	const result = await startAgentRun( {
 		sessionId,
+		threadEntryId: options.threadEntryId,
 		prompt: expandSkillCommandPrompt( prompt ),
 		turnId: options.turnId,
 		reply: validateReplyReference( options.reply ),
@@ -490,7 +497,7 @@ export async function continueAiSession(
 	void recordAnnotationSubmitted( {
 		annotationCount: visualAnnotations?.length ?? 0,
 		sessionsRoot: getSessionsDirectory(),
-		sessionId,
+		sessionId: result.sessionId ?? sessionId,
 		record: recordTracksEvent,
 	} );
 	return result;
@@ -688,6 +695,10 @@ export async function deleteOrganizationBot(
 	id: string
 ): Promise< ListedBot[] > {
 	return deleteBot( executeCliCommand, id );
+}
+
+export async function requestKnowledge( _event: IpcMainInvokeEvent, request: KnowledgeRequest ) {
+	return runOrganizationKnowledgeRequest( executeCliCommand, request );
 }
 
 export async function getOrganizationAutomations(
@@ -1312,6 +1323,13 @@ export async function getSiteAgents(
 	id: string
 ): Promise< SiteAgent[] > {
 	return readSiteAgents( executeCliCommand, id );
+}
+
+export async function getSiteAbilities(
+	_event: IpcMainInvokeEvent,
+	id: string
+): Promise< ListedSiteAbility[] > {
+	return readSiteAbilities( executeCliCommand, id );
 }
 
 export async function fixSiteDesignDrift(

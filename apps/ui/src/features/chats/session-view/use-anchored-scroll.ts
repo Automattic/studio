@@ -175,6 +175,16 @@ export function useAnchoredScroll( {
 				options
 			);
 		}
+		// Going to a linked message moves focus to it, and the view stays there.
+		scrollNode.addEventListener(
+			'focusin',
+			( { target } ) => {
+				if ( target instanceof HTMLElement && target.dataset.highlighted ) {
+					Object.assign( stateRef.current, { following: false, jumping: false, holding: false } );
+				}
+			},
+			options
+		);
 		// Late layout (images, highlighted code) and viewport resizes move the
 		// anchor without a transcript change.
 		const observer = new ResizeObserver( () => settle() );

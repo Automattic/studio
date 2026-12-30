@@ -3,8 +3,9 @@ import { z } from 'zod';
 import { getConversation, listConversations } from '../a2a';
 import { describeSiteAgents, SITE_AGENTS_PHP, siteAgentsSchema } from '../site-agent';
 import { RemoteSiteError } from '../errors';
-import { runSiteAbility, siteHasAbility } from '../site-abilities';
+import { runSiteAbility } from '../site-abilities';
 import { isSiteInviteAction, runSiteInviteAction } from '../site-invites';
+import { runAgentRestAbility } from '../site-file-upload';
 import { isSiteConversationAction, runSiteConversationAction } from '../site-conversation-actions';
 import {
 	formatSshAddress,
@@ -137,15 +138,24 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 			return addSshHost( parseForm( sshHostInput(), { port: '', key: '', ...input } ) );
 		}
 		if ( site ) {
+			if ( name === 'uploadConversationFile' ) {
+				const agentId = input.agentId || site.agents?.[ 0 ]?.id;
+				if ( ! agentId )
+					throw new RemoteSiteError( __( 'This site’s agent is unavailable.' ), 'ssh_agent' );
+				return runSiteConversationAction( name, input, async ( ability, values ) =>
+					runAgentRestAbility(
+						await resolveAgentEndpoint( site.id, agentId, connection ),
+						ability,
+						values
+					)
+				);
+			}
 			const run = ( php: string ) =>
 				runPhp( connection( site ), site.url, php, site.wpUser?.trim() ?? '' );
 			if ( isSiteInviteAction( name ) ) return runSiteInviteAction( name, input, run );
 			if ( isSiteConversationAction( name ) )
-				return runSiteConversationAction(
-					name,
-					input,
-					( ability, abilityInput ) => runSiteAbility( ability, abilityInput, run ),
-					( ability ) => siteHasAbility( ability, run )
+				return runSiteConversationAction( name, input, ( ability, abilityInput ) =>
+					runSiteAbility( ability, abilityInput, run )
 				);
 		}
 		throw new Error( `SSH has no ${ name } action.` );

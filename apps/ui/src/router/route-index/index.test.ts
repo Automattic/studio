@@ -40,6 +40,7 @@ async function runBeforeLoad(
 	const context = {
 		queryClient: {
 			fetchQuery: async ( { queryFn }: { queryFn: () => unknown } ) => queryFn(),
+			ensureQueryData: async () => ( { multiplayer: false } ),
 		},
 		connector: {
 			capabilities: {},

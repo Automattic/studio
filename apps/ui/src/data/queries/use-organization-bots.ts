@@ -3,7 +3,7 @@ import { useConnector, type AutomationChange, type BotChange } from '@/data/core
 import { ACCOUNT_SITES_QUERY_KEY, SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 
 const ORGANIZATION_BOTS_QUERY_KEY = [ 'organization-bots' ];
-const AUTOMATIONS_QUERY_KEY = [ 'organization-automations' ];
+export const AUTOMATIONS_QUERY_KEY = [ 'organization-automations' ];
 
 /** The bots of the chats on this computer. */
 export function useOrganizationBots( { enabled }: { enabled: boolean } ) {

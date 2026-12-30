@@ -1,9 +1,85 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { setComposerText } from '@/test/composer-input';
-import { createFakeConnector, makeSite, TEST_USER } from '@/test/fake-connector';
+import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
-import { promptEntry } from '@/test/session-entries';
+import { assistantTextEntry, promptEntry, turnClosedEntry } from '@/test/session-entries';
+
+it.each( [ true, false ] )(
+	'groups local, siteless and orphaned chats only with Multiplayer on (%s)',
+	async ( multiplayer ) => {
+		const connector = createFakeConnector( {
+			user: TEST_USER,
+			sites: [ makeSite( { id: 'one', name: 'Local site' } ) ],
+			preferences: { multiplayer },
+			sessions: [
+				[ 'local', 'one' ],
+				[ 'main', 'one' ],
+				[ 'siteless', undefined ],
+				[ 'orphaned', 'gone' ],
+			].map( ( [ id, ownerSiteId ] ) => ( {
+				summary: makeSession( { id, ownerSiteId, title: id, isChannelMain: id === 'main' } ),
+				entries: [],
+			} ) ),
+		} );
+		const view = renderApp( { connector, path: '/sessions/local' } );
+		const sidebar = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
+		if ( ! multiplayer ) {
+			expect( await screen.findByRole( 'group', { name: 'Recent' } ) ).toBeVisible();
+			expect(
+				sidebar.getByRole( 'button', { name: 'New chat for Local site' } )
+			).toBeInTheDocument();
+			expect( sidebar.getByRole( 'button', { name: 'Main' } ) ).toBeVisible();
+			expect( screen.queryByRole( 'button', { name: 'General' } ) ).not.toBeInTheDocument();
+			return;
+		}
+		const local = within( await sidebar.findByRole( 'group', { name: 'General threads' } ) );
+		expect( local.getByRole( 'button', { name: 'Local', current: 'page' } ) ).toBeVisible();
+		expect( screen.queryByRole( 'group', { name: 'Recent' } ) ).not.toBeInTheDocument();
+		expect( sidebar.queryByRole( 'button', { name: /New chat/ } ) ).not.toBeInTheDocument();
+		const organization = within( screen.getByRole( 'group', { name: 'Channels' } ) );
+		await view.user.click( organization.getByRole( 'button', { name: 'Threads for General' } ) );
+		for ( const name of [ 'Siteless', 'Orphaned' ] ) {
+			expect( organization.getByRole( 'button', { name } ) ).toBeVisible();
+		}
+		await view.user.click( organization.getByRole( 'button', { name: 'Orphaned' } ) );
+		expect(
+			await screen.findByRole( 'button', { name: 'Orphaned', current: 'page' } )
+		).toBeVisible();
+	}
+);
+
+it.each( [ { channelId: '2' }, { ownerSiteId: 'one' }, {} ] )(
+	'starts a thread in the open channel (%j)',
+	async ( placement ) => {
+		const connector = createFakeConnector(
+			{
+				user: TEST_USER,
+				sites: [ makeSite( { id: 'one' } ) ],
+				preferences: { multiplayer: true },
+				sessions: [
+					{
+						summary: makeSession( { id: 'open', isChannelMain: true, ...placement } ),
+						entries: [],
+					},
+				],
+			},
+			{ getOrganizationChannels: async () => [ { id: '2', name: 'Planning' } ] }
+		);
+		const view = renderApp( { connector, path: '/sessions/open' } );
+		await screen.findByRole( 'combobox' );
+		act( () => connector.emit( 'onNewChat' ) );
+		await waitFor( () =>
+			expect( view.history.location.pathname ).toMatch( /^\/sessions\/session-/ )
+		);
+		const thread = ( await connector.getSessions() ).find( ( chat ) => chat.id !== 'open' )!;
+		expect( thread.channelId ).toBe( 'channelId' in placement ? placement.channelId : undefined );
+		expect( thread.ownerSiteId ).toBe(
+			'ownerSiteId' in placement ? placement.ownerSiteId : undefined
+		);
+		expect( thread.isChannelMain ).toBeFalsy();
+	}
+);
 
 it( 'adds the first channel, reopens its main chat after reload, and lists only sent threads', async () => {
 	const channels: { id: string; name: string }[] = [];
@@ -49,9 +125,13 @@ it( 'adds the first channel, reopens its main chat after reload, and lists only 
 			} )
 		);
 	};
-	const view = renderApp( { connector, path: '/sites' } );
+	const view = renderApp( { connector, path: '/workspace/sites' } );
 	await screen.findByRole( 'group', { name: 'Sites' } );
-	expect( screen.queryByRole( 'group', { name: 'Channels' } ) ).not.toBeInTheDocument();
+	expect(
+		within( await screen.findByRole( 'group', { name: 'Channels' } ) ).getByRole( 'button', {
+			name: 'General',
+		} )
+	).toBeVisible();
 	await view.user.click( await screen.findByRole( 'button', { name: /^Organization:/ } ) );
 	await view.user.click( await screen.findByRole( 'menuitem', { name: 'New channel' } ) );
 	const dialog = within( await screen.findByRole( 'dialog', { name: 'New channel' } ) );
@@ -76,7 +156,7 @@ it( 'adds the first channel, reopens its main chat after reload, and lists only 
 	expect( screen.queryByRole( 'group', { name: 'Planning threads' } ) ).not.toBeInTheDocument();
 	view.unmount();
 
-	const reloaded = renderApp( { connector, path: '/sites' } );
+	const reloaded = renderApp( { connector, path: '/workspace/sites' } );
 	const channel = await screen.findByRole( 'button', { name: 'Planning' } );
 	await reloaded.user.click( channel );
 	await waitFor( () => expect( reloaded.history.location.pathname ).toBe( path ) );
@@ -106,4 +186,67 @@ it( 'adds the first channel, reopens its main chat after reload, and lists only 
 	expect(
 		within( reloadedThreads ).getByRole( 'button', { name: 'Draft the announcement' } )
 	).toHaveAttribute( 'aria-current', 'page' );
+} );
+
+it( 'opens a channel’s chat at once, and deletes it while another channel is busy', async () => {
+	let channels = [
+		{ id: '2', name: 'Planning' },
+		{ id: '3', name: 'Launch' },
+	];
+	let failed = false;
+	const main = ( id: string, channelId: string ) => ( {
+		summary: makeSession( { id, channelId, isChannelMain: true, firstPrompt: 'Our plan' } ),
+		entries: [
+			promptEntry( 'Our plan' ),
+			assistantTextEntry( 'Noted.' ),
+			turnClosedEntry( 'success' ),
+		],
+	} );
+	const connector = createFakeConnector(
+		{
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			sessions: [ main( 'planning', '2' ), main( 'launch', '3' ) ],
+		},
+		{
+			getOrganizationChannels: async () => channels,
+			changeOrganizationChannel: async ( change ) => {
+				if ( change.action !== 'delete' ) throw new Error( 'Expected a deletion' );
+				if ( ! failed ) {
+					failed = true;
+					throw new Error( 'Try again.' );
+				}
+				channels = channels.filter( ( { id } ) => id !== change.id );
+				return { channels };
+			},
+		}
+	);
+	const { user, history } = renderApp( { connector, path: '/sessions/launch' } );
+	await user.click( await screen.findByRole( 'button', { name: 'Planning' } ) );
+	await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/planning' ) );
+	expect( connector.createSession ).not.toHaveBeenCalled();
+	const reply = ( await screen.findByText( 'Noted.' ) ).closest< HTMLElement >(
+		'[data-message-id]'
+	)!;
+	await user.click( within( reply ).getByRole( 'button', { name: 'Message actions' } ) );
+	expect( await screen.findByRole( 'menuitem', { name: 'Branch in new chat' } ) ).toBeVisible();
+	await user.keyboard( '{Escape}' );
+	act( () =>
+		connector.emit( 'onAgentEvent', {
+			sessionId: 'launch',
+			runId: 'launch-run',
+			event: { type: 'run.started', timestamp: new Date().toISOString() },
+		} )
+	);
+
+	await user.click( screen.getByRole( 'button', { name: 'Channel actions for Planning' } ) );
+	await user.click( await screen.findByRole( 'menuitem', { name: 'Delete channel' } ) );
+	const dialog = within( await screen.findByRole( 'alertdialog' ) );
+	await user.click( dialog.getByRole( 'button', { name: 'Delete' } ) );
+	expect( await dialog.findByText( 'Try again.' ) ).toBeVisible();
+	await user.click( dialog.getByRole( 'button', { name: 'Delete' } ) );
+	await waitFor( () => expect( screen.queryByRole( 'alertdialog' ) ).not.toBeInTheDocument() );
+	expect( await screen.findByText( 'This channel was deleted' ) ).toBeInTheDocument();
+	expect( screen.queryByRole( 'button', { name: 'Message actions' } ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'button', { name: 'Reply in thread' } ) ).not.toBeInTheDocument();
 } );

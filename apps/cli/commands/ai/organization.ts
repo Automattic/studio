@@ -1,6 +1,8 @@
+import { readFile } from 'node:fs/promises';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { loadAiSession } from '@studio/agent/node/sessions/store';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
+import { isBotToolAccess } from '@studio/common/sites/bot-tools';
 import { readSiteBots } from '@studio/common/sites/site-agents';
 import { readSite } from '@studio/common/sites/site-path';
 import { STUDIO_BOT } from '@studio/common/sites/bots';
@@ -12,6 +14,7 @@ import {
 	readOrganizationBots,
 } from '@studio/common/sites/organization-bots';
 import { organizationChannelChangeSchema } from '@studio/common/sites/organization-channels';
+import { knowledgeRequestSchema } from '@studio/common/sites/knowledge';
 import { RemoteSiteError } from '@studio/providers/errors';
 import { __ } from '@wordpress/i18n';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
@@ -26,6 +29,7 @@ import {
 	runOrganizationWpCli,
 	saveHomeBot,
 	stopOrganizationHome,
+	runHomeKnowledgeRequest,
 } from 'cli/lib/organization-home';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
 import { ExpectedLoggerError, PlainLoggerError } from 'cli/lib/logger-error';
@@ -122,6 +126,9 @@ export async function runBotCommand(
 		provider?: string;
 		model?: string;
 		sites?: string[];
+		tools?: string | string[];
+		sharedSkills?: unknown;
+		ownSkillChanges?: unknown;
 	}
 ): Promise< void > {
 	await ensureOrganizationHome( logger );
@@ -143,13 +150,21 @@ export const registerChannelCommand = ( yargs: StudioArgv ) =>
 				.option( 'input', { type: 'string', demandOption: true } )
 				.option( 'path', { hidden: true } ),
 		handler: async ( { input } ) => {
+			const change = organizationChannelChangeSchema.parse( JSON.parse( input ) );
 			try {
-				await runChannelCommand( organizationChannelChangeSchema.parse( JSON.parse( input ) ) );
+				await runChannelCommand( change );
 			} catch ( error ) {
 				logger.reportError(
 					error instanceof LoggerError
 						? error
-						: new LoggerError( __( 'Failed to change the channel' ), error )
+						: new PlainLoggerError(
+								{
+									create: __( 'WordPress Studio couldn’t save the new channel. Try again.' ),
+									rename: __( 'WordPress Studio couldn’t save the new name. Try again.' ),
+									delete: __( 'WordPress Studio couldn’t finish deleting the channel. Try again.' ),
+								}[ change.action ],
+								error
+						  )
 				);
 			} finally {
 				await disconnectFromDaemon();
@@ -232,6 +247,47 @@ export const registerAutomationCommand = ( yargs: StudioArgv ) =>
 		},
 	} );
 
+export const registerKnowledgeCommand = ( yargs: StudioArgv ) =>
+	yargs.command( {
+		command: 'organization-knowledge <action>',
+		describe: false,
+		builder: ( args ) =>
+			args
+				.positional( 'action', {
+					choices: knowledgeRequestSchema.options.map( ( schema ) => schema.shape.action.value ),
+					demandOption: true,
+				} )
+				.option( 'input-file', { type: 'string', demandOption: true, hidden: true } )
+				.option( 'path', { hidden: true } ),
+		handler: async ( { action, inputFile } ) => {
+			try {
+				const input = knowledgeRequestSchema.parse( {
+					...JSON.parse( await readFile( inputFile, 'utf8' ) ),
+					action,
+				} );
+				logger.reportResult( await runHomeKnowledgeRequest( input, logger ) );
+			} catch ( error ) {
+				logger.reportError(
+					error instanceof LoggerError
+						? error
+						: new PlainLoggerError(
+								{
+									list: __( 'Couldn’t load pages.' ),
+									read: __( 'Couldn’t open the page.' ),
+									add: __( 'Couldn’t add the page.' ),
+									save: __( 'Couldn’t save the page.' ),
+									move: __( 'Couldn’t move the page.' ),
+									delete: __( 'Couldn’t delete the page.' ),
+								}[ action ],
+								error
+						  )
+				);
+			} finally {
+				await disconnectFromDaemon();
+			}
+		},
+	} );
+
 export const registerBotCommand = ( yargs: StudioArgv ) => {
 	return yargs.command( {
 		command: 'organization-bot <action>',
@@ -243,6 +299,7 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 					choices: [ 'save', 'delete', 'move' ] as const,
 					demandOption: true,
 				} )
+				.option( 'input-file', { type: 'string', hidden: true } )
 				.option( 'id', { type: 'string' } )
 				.option( 'name', { type: 'string' } )
 				.option( 'job', { type: 'string' } )
@@ -253,6 +310,8 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 				.option( 'model', { type: 'string' } )
 				// Site ids, separated by commas.
 				.option( 'sites', { type: 'string' } )
+				// all, read or chat, or the tools' names, separated by commas.
+				.option( 'tools', { type: 'string' } )
 				// The live site a bot moves to.
 				.option( 'site', { type: 'string' } )
 				.option( 'path', { hidden: true } ),
@@ -267,9 +326,18 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 			provider,
 			model,
 			sites,
+			tools,
 			site,
+			inputFile,
 		} ) => {
 			try {
+				if ( action === 'save' && inputFile ) {
+					await runBotCommand(
+						action,
+						botChangeSchema.parse( JSON.parse( await readFile( inputFile, 'utf8' ) ) )
+					);
+					return;
+				}
 				await runBotCommand( action, {
 					id,
 					name,
@@ -280,6 +348,10 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 					provider,
 					model,
 					sites: sites?.split( ',' ),
+					tools:
+						tools === undefined || isBotToolAccess( tools )
+							? tools
+							: tools.split( ',' ).filter( Boolean ),
 					site,
 				} );
 			} catch ( error ) {

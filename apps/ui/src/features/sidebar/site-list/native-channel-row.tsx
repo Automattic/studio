@@ -34,6 +34,7 @@ export function NativeChannelRow( {
 	site,
 	channel,
 	activeId,
+	viewedId,
 	activeThread,
 	mentions = [],
 	since,
@@ -45,6 +46,7 @@ export function NativeChannelRow( {
 	site: SiteDetails;
 	channel: SiteChannel;
 	activeId?: string;
+	viewedId?: string;
 	activeThread?: SiteConversationSummary;
 	mentions?: SiteMention[];
 	since: number;
@@ -72,12 +74,17 @@ export function NativeChannelRow( {
 				channel.threads.some( ( thread ) => thread.id === conversationId )
 		)
 		.map( ( mention ) => mention.conversationId );
-	const unread = useChannelUnread( site.id, channel, active );
+	const unread = useChannelUnread(
+		site.id,
+		channel,
+		!! viewedId && channel.mainConversationId === viewedId
+	);
 	return (
 		<ChannelRow
 			name={ name }
 			active={ active }
 			activeId={ activeId }
+			viewedId={ viewedId ?? '' }
 			threads={ channel.threads }
 			activeThread={ active ? undefined : activeThread }
 			expanded={ expanded }
@@ -106,6 +113,7 @@ export function NativeChannelRow( {
 					siteId={ site.id }
 					conversation={ thread }
 					active={ activeId === thread.id }
+					viewed={ viewedId === thread.id }
 					mentioned={ mentionedIds.includes( thread.id ) }
 					onOpen={ openChat }
 					actions={
@@ -130,6 +138,7 @@ export function ChannelRow< Thread extends { id: string; updatedAt?: string } >(
 	name,
 	active,
 	activeId,
+	viewedId = activeId,
 	activeThread,
 	threads,
 	expanded,
@@ -137,6 +146,8 @@ export function ChannelRow< Thread extends { id: string; updatedAt?: string } >(
 	preload,
 	mentionedIds = [],
 	since,
+	includeOlder = false,
+	working,
 	unread,
 	isThreadUnread,
 	onSelect,
@@ -146,6 +157,8 @@ export function ChannelRow< Thread extends { id: string; updatedAt?: string } >(
 	name: string;
 	active: boolean;
 	activeId?: string;
+	// The active one, unless the preview covers it.
+	viewedId?: string;
 	activeThread?: Thread;
 	threads: Thread[];
 	expanded: boolean;
@@ -153,15 +166,19 @@ export function ChannelRow< Thread extends { id: string; updatedAt?: string } >(
 	preload?: ComponentProps< typeof SidebarMenuButton >;
 	mentionedIds?: string[];
 	since: number;
+	includeOlder?: boolean;
+	working?: boolean;
 	unread?: boolean;
 	isThreadUnread?: ( thread: Thread ) => boolean;
 	onSelect: () => Promise< void >;
-	actions: ReactNode;
+	actions?: ReactNode;
 	renderThread: ( thread: Thread ) => ReactNode;
 } ) {
 	const [ opening, setOpening ] = useState( false );
 	const [ count, setCount ] = useState( 5 );
-	const recent = threads.filter( ( thread ) => isActiveSince( thread, since ) );
+	const recent = includeOlder
+		? threads
+		: threads.filter( ( thread ) => isActiveSince( thread, since ) );
 	const listed = new Set( recent.slice( 0, count ).map( ( thread ) => thread.id ) );
 	const visible = threads.filter(
 		( { id } ) => listed.has( id ) || id === activeId || mentionedIds.includes( id )
@@ -171,12 +188,12 @@ export function ChannelRow< Thread extends { id: string; updatedAt?: string } >(
 	}
 	// A thread's own row shows its mention once the channel is expanded.
 	const mentioned = mentionedIds.some(
-		( id ) => id !== activeId && ! ( expanded && visible.some( ( thread ) => thread.id === id ) )
+		( id ) => id !== viewedId && ! ( expanded && visible.some( ( thread ) => thread.id === id ) )
 	);
 	const showUnread =
 		unread ||
 		( ! expanded &&
-			recent.some( ( thread ) => thread.id !== activeId && isThreadUnread?.( thread ) ) );
+			recent.some( ( thread ) => thread.id !== viewedId && isThreadUnread?.( thread ) ) );
 	return (
 		<SidebarMenuItem className={ styles.site }>
 			<SidebarMenuRow className={ styles.channelRow }>
@@ -200,7 +217,9 @@ export function ChannelRow< Thread extends { id: string; updatedAt?: string } >(
 					} }
 				>
 					<HashIcon />
-					<SidebarMenuLabel>{ name }</SidebarMenuLabel>
+					<SidebarMenuLabel className={ working ? 'studio-shimmer' : undefined }>
+						{ name }
+					</SidebarMenuLabel>
 					{ mentioned ? (
 						<Badge
 							variant="accent"

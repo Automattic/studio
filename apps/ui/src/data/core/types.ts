@@ -313,6 +313,9 @@ export interface Connector {
 	): Promise< string >;
 	// Deletes a site `createLiveSite` made that isn't launched yet.
 	removeLiveSite?( siteId: string ): Promise< void >;
+	// Opens the way to a live site that only its server can open, and resolves the browser session to
+	// show it in, or null when any session can. Only the Desktop app has sessions.
+	openLivePreview?( siteId: string ): Promise< string | null >;
 	// Signs the preview in to a live site as its administrator, where the host frames the site:
 	// resolves the address to load in a frame once, or null when the site can't be signed in to.
 	signInLivePreview( siteId: string ): Promise< string | null >;

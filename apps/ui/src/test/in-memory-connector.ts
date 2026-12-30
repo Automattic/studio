@@ -293,6 +293,7 @@ export function createInMemoryConnector(
 		},
 		createLiveSite: async ( name ) => `wpcom:${ name }`,
 		removeLiveSite: async () => {},
+		openLivePreview: async () => null,
 		signInLivePreview: async () => null,
 		deleteSite: async ( id ) => {
 			const site = state.sites.find( ( entry ) => entry.id === id );

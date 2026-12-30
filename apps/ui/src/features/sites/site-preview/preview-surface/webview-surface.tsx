@@ -24,11 +24,11 @@ import {
 import styles from './style.module.css';
 import {
 	ERR_ABORTED,
+	PREVIEW_PARTITION,
 	subscribePreviewAction,
 	getPreviewIpc,
 	getWebviewContentsId,
 	isOffOriginRedirect,
-	PREVIEW_PARTITION,
 	reloadPreview,
 	safeWebviewBoolean,
 	safeWebviewIsLoading,
@@ -44,6 +44,8 @@ import type { SiteAnnotations } from '@/features/annotations';
 interface WebviewSurfaceProps {
 	url: string;
 	followRedirects?: boolean;
+	// The browser session the page loads in.
+	partition?: string;
 	colorScheme?: PreviewColorScheme;
 	reloadNonce: number;
 	// The site's annotations, mirrored into the page as markers.
@@ -74,6 +76,7 @@ interface WebviewSurfaceProps {
 export function WebviewSurface( {
 	url,
 	followRedirects = false,
+	partition = PREVIEW_PARTITION,
 	colorScheme = 'system',
 	reloadNonce,
 	annotations,
@@ -519,7 +522,7 @@ export function WebviewSurface( {
 				// @types/react types this as boolean, but React 19 drops `true` on
 				// unknown attributes, which leaves Electron blocking every popup.
 				allowpopups={ 'true' as unknown as boolean }
-				partition={ PREVIEW_PARTITION }
+				partition={ partition }
 				// A guest is transparent by default, which shows Studio's own background behind a
 				// page that sets none; a browser paints it from the page's color scheme instead.
 				webpreferences="transparent=no"

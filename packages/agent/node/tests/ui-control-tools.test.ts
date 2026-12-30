@@ -72,6 +72,31 @@ describe( 'the tools that drive the Studio app', () => {
 		);
 	} );
 
+	it( 'open terminal tabs only where the app has terminals for the site', async () => {
+		const tabsTool = ( options: { liveSite?: never } = {} ) =>
+			resolveConversationTools( host, { onAskUser, tracks: {} as never, ...options } ).find(
+				( tool ) => tool.name === 'ui_tabs'
+			)!;
+		const kinds = ( tool: ReturnType< typeof tabsTool > ) =>
+			JSON.stringify( ( tool.parameters as { properties: { kind: unknown } } ).properties.kind );
+		const stateTool = () => tools().find( ( tool ) => tool.name === 'ui_state' )!;
+
+		withControl();
+		expect( kinds( tabsTool() ) ).not.toContain( 'terminal' );
+		expect( tabsTool().description ).not.toContain( 'terminal' );
+		expect( stateTool().description ).not.toContain( 'terminal' );
+
+		host.ui = { ...host.ui!, terminals: {} as never };
+		expect( kinds( tabsTool() ) ).toContain( 'terminal' );
+		expect( tabsTool().description ).toContain( 'opens a terminal tab' );
+		expect( stateTool().description ).toContain( 'terminalId' );
+		await call( 'ui_tabs', { action: 'open', kind: 'terminal' } );
+		expect( control.mock.lastCall?.[ 0 ] ).toMatchObject( { type: 'tabs.open', kind: 'terminal' } );
+
+		// The terminals are on the app's computer, so a live site has none.
+		expect( kinds( tabsTool( { liveSite: {} as never } ) ) ).not.toContain( 'terminal' );
+	} );
+
 	it( 'send the app what to do, and hand back what it answers', async () => {
 		withControl();
 		control.mockResolvedValueOnce( { ok: true, data: { tabs: [ { id: 't1' } ] } } );

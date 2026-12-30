@@ -15,6 +15,7 @@ import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
 import { exportStaticContent } from 'cli/lib/static-content';
 import { onCancel, reportSyncActivity } from 'cli/lib/sync-activity';
 import { fetchSyncableSites } from 'cli/lib/sync-api';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { Logger } from 'cli/logger';
 import { runCommand } from '../push';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
@@ -63,7 +64,7 @@ vi.mock( 'cli/lib/sync-api', async ( importActual ) => ( {
 vi.mock( '@studio/providers/services', async ( importOriginal ) => {
 	const actual = await importOriginal< typeof import('@studio/providers/services') >();
 	const sites = {
-		wpcom: { push: vi.fn() },
+		wpcom: { push: vi.fn(), liveChanges: vi.fn() },
 		spacefast: { list: vi.fn(), create: vi.fn(), push: vi.fn() },
 	};
 	return {
@@ -74,6 +75,7 @@ vi.mock( '@studio/providers/services', async ( importOriginal ) => {
 		} ),
 	};
 } );
+vi.mock( 'cli/lib/tracks' );
 vi.mock( 'cli/lib/snapshots', () => ( {
 	getSnapshotsFromConfig: vi.fn().mockResolvedValue( [] ),
 } ) );
@@ -166,7 +168,8 @@ describe( 'CLI: studio push', () => {
 					'wpcom',
 					site.id,
 					expect.objectContaining( { launchAfterPush: false } ),
-					expect.anything()
+					expect.anything(),
+					expect.any( Number )
 				);
 			}
 			expect( reported().at( -1 ) ).toMatchObject( { kind: failed ? 'error' : 'success' } );
@@ -368,6 +371,180 @@ describe( 'CLI: studio push', () => {
 	} );
 } );
 
+describe( 'CLI: studio push when the live site changed since the last sync', () => {
+	const connection = {
+		...remoteSite,
+		localSiteId: site.id,
+		lastPullTimestamp: '2026-11-01T10:00:00.000Z',
+		lastPushTimestamp: '2026-11-03T10:00:00.000Z',
+	};
+
+	beforeEach( () => {
+		vi.clearAllMocks();
+		vi.mocked( onCancel ).mockReturnValue( () => true );
+		vi.mocked( getSnapshotsFromConfig ).mockResolvedValue( [] );
+		vi.mocked( getSiteVersion ).mockResolvedValue( 'current' );
+		vi.mocked( readAuthToken ).mockResolvedValue( { accessToken: 'token', id: 1 } as never );
+		vi.mocked( getSiteByFolder ).mockResolvedValue( site );
+		vi.mocked( fetchSyncableSites ).mockResolvedValue( [ remoteSite ] );
+		vi.mocked( getRemoteSites ).mockResolvedValue( [ connection ] );
+		vi.mocked( wpcomSites.liveChanges! ).mockResolvedValue( {
+			posts: 2,
+			comments: 5,
+			siteDesign: 0,
+		} );
+		pushes( [] );
+		vi.mocked( getExporter ).mockImplementation( async ( { backupFile } ) => {
+			return {
+				on: vi.fn(),
+				export: async () => fs.writeFileSync( backupFile, 'archive' ),
+			} as never;
+		} );
+	} );
+
+	it( 'refuses to replace the live database when it cannot ask', async () => {
+		await expect(
+			runCommand( site.path, [ 'all' ], String( remoteSite.id ) )
+		).rejects.toMatchObject( {
+			code: 'live_changed',
+			message: expect.stringContaining( 'Live has 2 content changes and 5 new comments' ),
+		} );
+
+		expect( wpcomSites.liveChanges ).toHaveBeenCalledWith(
+			{ token: 'token' },
+			expect.objectContaining( { id: remoteSite.id } ),
+			connection.lastPushTimestamp
+		);
+		expect( getExporter ).not.toHaveBeenCalled();
+		expect( wpcomSites.push ).not.toHaveBeenCalled();
+		expect( reported().at( -1 ) ).toMatchObject( { kind: 'error', code: 'live_changed' } );
+		expect( recordTracksEvent ).toHaveBeenCalledExactlyOnceWith(
+			TRACKS_EVENTS.SYNC_PUSH,
+			expect.objectContaining( { success: false, failure_reason: 'live_changed' } )
+		);
+	} );
+
+	it( 'pushes over the live changes when told to', async () => {
+		await expect(
+			runCommand( site.path, [ 'all' ], String( remoteSite.id ), undefined, {
+				overwriteLiveChanges: true,
+			} )
+		).resolves.toBe( remoteSite );
+
+		expect( wpcomSites.liveChanges ).not.toHaveBeenCalled();
+		expect( wpcomSites.push ).toHaveBeenCalled();
+	} );
+
+	it( 'asks when it can, and stops when the user keeps the live changes', async () => {
+		const confirmOverwriteLiveChanges = vi.fn( async () => false );
+
+		await expect(
+			runCommand( site.path, [ 'all' ], String( remoteSite.id ), undefined, {
+				confirmOverwriteLiveChanges,
+			} )
+		).resolves.toBe( undefined );
+
+		expect( confirmOverwriteLiveChanges ).toHaveBeenCalledExactlyOnceWith(
+			expect.stringContaining( 'Live has 2 content changes and 5 new comments' )
+		);
+		expect( wpcomSites.push ).not.toHaveBeenCalled();
+		expect( reported().at( -1 ) ).toMatchObject( { kind: 'cancelled' } );
+	} );
+
+	it( 'asks when it can, and pushes when the user overwrites the live changes', async () => {
+		await expect(
+			runCommand( site.path, [ 'all' ], String( remoteSite.id ), undefined, {
+				confirmOverwriteLiveChanges: async () => true,
+			} )
+		).resolves.toBe( remoteSite );
+
+		expect( wpcomSites.push ).toHaveBeenCalled();
+	} );
+
+	it( 'pushes when nothing changed live', async () => {
+		vi.mocked( wpcomSites.liveChanges! ).mockResolvedValue( {
+			posts: 0,
+			comments: 0,
+			siteDesign: 0,
+		} );
+
+		await expect( runCommand( site.path, [ 'all' ], String( remoteSite.id ) ) ).resolves.toBe(
+			remoteSite
+		);
+	} );
+
+	it( 'refuses when only the site design changed live', async () => {
+		vi.mocked( wpcomSites.liveChanges! ).mockResolvedValue( {
+			posts: 0,
+			comments: 0,
+			siteDesign: 1,
+		} );
+
+		await expect(
+			runCommand( site.path, [ 'all' ], String( remoteSite.id ) )
+		).rejects.toMatchObject( {
+			code: 'live_changed',
+			message: expect.stringContaining( 'Live has 1 design change' ),
+		} );
+		expect( wpcomSites.push ).not.toHaveBeenCalled();
+	} );
+
+	it( 'does not check a push that leaves the database alone', async () => {
+		vi.spyOn( fs, 'readdirSync' ).mockReturnValueOnce( [] );
+		await runCommand( site.path, [ 'uploads' ], String( remoteSite.id ) );
+
+		expect( wpcomSites.liveChanges ).not.toHaveBeenCalled();
+		expect( wpcomSites.push ).toHaveBeenCalled();
+	} );
+
+	it( 'does not check a site that was never pulled or pushed', async () => {
+		vi.mocked( getRemoteSites ).mockResolvedValue( [] );
+
+		await runCommand( site.path, [ 'all' ], String( remoteSite.id ) );
+
+		expect( wpcomSites.liveChanges ).not.toHaveBeenCalled();
+		expect( wpcomSites.push ).toHaveBeenCalled();
+	} );
+
+	it( 'counts live changes from when the pushed database went live', async () => {
+		vi.mocked( wpcomSites.liveChanges! ).mockResolvedValue( {
+			posts: 0,
+			comments: 0,
+			siteDesign: 0,
+		} );
+		let now = Date.parse( '2026-11-05T10:00:00.000Z' );
+		const clock = vi.spyOn( Date, 'now' ).mockImplementation( () => now );
+		vi.mocked( wpcomSites.push ).mockImplementation(
+			async ( _config, _site, content: PushContent, _options, onStatus ) => {
+				await readArchive( content );
+				now += 60_000;
+				onStatus( { phase: 'finishing' } );
+				now += 60_000;
+				onStatus( { phase: 'finishing' } );
+			}
+		);
+
+		await runCommand( site.path, [ 'all' ], String( remoteSite.id ) );
+		clock.mockRestore();
+
+		expect( vi.mocked( recordRemoteSitePublish ).mock.lastCall?.[ 4 ] ).toBe(
+			Date.parse( '2026-11-05T10:01:00.000Z' )
+		);
+	} );
+
+	it( 'refuses when the live site cannot be checked', async () => {
+		vi.mocked( wpcomSites.liveChanges! ).mockRejectedValue( new Error( 'Forbidden' ) );
+
+		await expect(
+			runCommand( site.path, [ 'all' ], String( remoteSite.id ) )
+		).rejects.toMatchObject( {
+			code: 'live_changed',
+			message: expect.stringContaining( 'Could not check Live' ),
+		} );
+		expect( wpcomSites.push ).not.toHaveBeenCalled();
+	} );
+} );
+
 describe( 'CLI: studio push to a provider that publishes a static copy', () => {
 	const space = {
 		id: 'spc_1',
@@ -436,7 +613,8 @@ describe( 'CLI: studio push to a provider that publishes a static copy', () => {
 			'spacefast',
 			site.id,
 			expect.objectContaining( { id: 'spc_2' } ),
-			'before-upload'
+			'before-upload',
+			undefined
 		);
 		expect(
 			reported().flatMap( ( activity ) =>
@@ -465,7 +643,8 @@ describe( 'CLI: studio push to a provider that publishes a static copy', () => {
 			'spacefast',
 			site.id,
 			expect.objectContaining( { url: renamed.url } ),
-			'before-upload'
+			'before-upload',
+			undefined
 		);
 	} );
 

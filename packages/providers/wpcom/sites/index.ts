@@ -2,6 +2,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { NotConnectedError, RemoteSiteError } from '../../errors';
 import { isSiteConversationAction } from '../../site-conversation-actions';
+import { fetchLiveChangesOverSsh } from '../../ssh/live-changes';
 import { pushOverSsh } from '../../ssh/push';
 import { runSsh } from '../../ssh/shell';
 import { wpcomClient } from '../api';
@@ -12,6 +13,7 @@ import {
 	fetchLatestHostingTransfer,
 	initiateHostingTransfer,
 	fetchLatestRewindId,
+	fetchLiveChangesSince,
 	fetchRemoteFileTreeContents,
 	fetchSyncableSites,
 	initiateBackup,
@@ -206,6 +208,24 @@ async function followImport(
 		),
 		'timeout'
 	);
+}
+
+// The SSH connection a push to the site goes through; undefined when it goes through Jetpack Backup.
+async function openPushSsh(
+	token: string,
+	site: Pick< SyncSite, 'id' | 'name' > & Partial< Pick< SyncSite, 'isPressable' > >
+) {
+	return site.isPressable
+		? undefined
+		: step(
+				sprintf(
+					// translators: %s: the name of a WordPress.com site
+					__( 'WordPress Studio couldn’t set up SSH access to %s.' ),
+					site.name
+				),
+				'ssh_setup',
+				() => openSiteSsh( token, site.id )
+		  );
 }
 
 // Pressable sites, and WordPress.com plans without SSH (the eCommerce and Personal trials), import
@@ -408,17 +428,7 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 		if ( options.preview ) {
 			return updatePreview( token, site.id, content, options.preview, onStatus, signal );
 		}
-		const ssh = site.isPressable
-			? undefined
-			: await step(
-					sprintf(
-						// translators: %s: the name of a WordPress.com site
-						__( 'WordPress Studio couldn’t set up SSH access to %s.' ),
-						site.name
-					),
-					'ssh_setup',
-					() => openSiteSsh( token, site.id )
-			  );
+		const ssh = await openPushSsh( token, site );
 		if ( ssh ) {
 			await using connection = ssh;
 			await pushOverSsh( connection, content, onStatus, signal );
@@ -450,6 +460,18 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 		}
 	},
 
+	liveChanges: ( config, site, since ) =>
+		step( __( 'Failed to check the live site for changes' ), 'live_changes', async () => {
+			const token = requireToken( config );
+			const ssh = await openPushSsh( token, site );
+			if ( ! ssh ) {
+				return fetchLiveChangesSince( token, site.id, since );
+			}
+			// A site can turn off its REST API, and the API doesn't list orders.
+			await using connection = ssh;
+			// Awaited here, since leaving the function removes the connection's key.
+			return await fetchLiveChangesOverSsh( connection, since );
+		} ),
 	previews: {
 		create: ( config, content, options, onStatus, signal ) =>
 			createPreview( requireToken( config ), content, options, onStatus, signal ),

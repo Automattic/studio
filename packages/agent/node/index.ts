@@ -10,6 +10,7 @@ export {
 	undoGalleryEdit,
 } from '@studio/agent/core/gallery-references';
 export { createAgent, type StudioAgent } from './agent';
+export { connectAgentTerminals } from './terminal-channel';
 export { createCompleter, type Completer } from '@studio/agent/core/completion';
 export type {
 	HostDesignModel,

@@ -18,6 +18,7 @@ import { requestStudioReferral } from '@studio/common/lib/studio-referral';
 import { SyncCancelledError } from '@studio/common/lib/sync/cancel';
 import { getFirstInstalledEditor } from '@studio/common/lib/user-settings/editor';
 import { fetchWordPressVersions } from '@studio/common/lib/wordpress-versions';
+import type { VoiceInputStatus } from '@studio/common/lib/voice-input-format';
 import { __ } from '@wordpress/i18n';
 import { buildPublishCheckoutUrl } from '../publish-checkout-url';
 import { toPortConflictError } from '@/data/core/port-conflict';
@@ -53,6 +54,7 @@ import type { AiSettings } from '@studio/common/lib/ai-settings';
 import type { StoredAuthToken } from '@studio/common/lib/auth-token-schema';
 import type { AuthAnalytics, OnboardingAnalytics } from '@studio/common/lib/auth-tracks';
 import type { SiteEvent, SiteListItem, SnapshotEvent } from '@studio/common/lib/cli-events';
+import type { TerminalEvent } from '@studio/common/lib/terminal/types';
 import type { ImageDownload } from '@studio/common/lib/download-image';
 import type { TracksAuthSource } from '@studio/common/lib/record-tracks-event';
 import type { SyncEvent } from '@studio/common/lib/sync/activity';
@@ -320,6 +322,14 @@ export function createIpcConnector(): Connector {
 		async readLocalMediaFile( path ): Promise< LocalMediaFile > {
 			return ( await ipcApi.readLocalMediaFile( path ) ) as LocalMediaFile;
 		},
+
+		getVoiceInputStatus: () => ipcApi.getVoiceInputStatus() as Promise< VoiceInputStatus >,
+		prepareVoiceInput: () => ipcApi.prepareVoiceInput() as Promise< void >,
+		transcribeVoiceInput: ( samples, language ) =>
+			ipcApi.transcribeVoiceInput(
+				new Float32Array( samples ).buffer,
+				language
+			) as Promise< string >,
 
 		async readBlueprint( source ) {
 			return unwrapIpcError< Blueprint | null >(
@@ -781,6 +791,21 @@ export function createIpcConnector(): Connector {
 			);
 		},
 
+		terminals: {
+			open: ( siteId, size ) => ipcApi.openTerminal( siteId, size ),
+			snapshot: ( id ) => ipcApi.getTerminalSnapshot( id ),
+			write: ( id, data ) => ipcApi.writeTerminal( id, data ),
+			resize: ( id, cols, rows ) => ipcApi.resizeTerminal( id, cols, rows ),
+			close: ( id ) => ipcApi.closeTerminal( id ),
+			look: () => ipcApi.getTerminalLook(),
+			onEvent( listener ) {
+				return ipcListener.subscribe(
+					'terminal-event',
+					( _event: unknown, payload: TerminalEvent ) => listener( payload )
+				);
+			},
+		},
+
 		// User preferences — the underlying main-process handlers are split
 		// per field; we fan out in parallel here so the UI can work with a
 		// single query/mutation pair.
@@ -960,6 +985,7 @@ export function createIpcConnector(): Connector {
 		},
 
 		connectLiveSite: ( remoteSite ) => ipcApi.connectLiveSite( remoteSite ),
+		openLivePreview: ( siteId ) => ipcApi.openLivePreview( siteId ),
 		signInLivePreview: ( siteId ) => ipcApi.signInLivePreview( siteId ),
 		prefetchBlueprintPackages( blueprint ) {
 			ipcApi.prefetchBlueprintPackages( blueprint );

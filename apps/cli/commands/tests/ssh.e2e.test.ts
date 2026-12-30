@@ -80,9 +80,9 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 	const onServer = ( command: string ) =>
 		execFileSync( 'ssh', [ 'acme', command ], { encoding: 'utf8' } );
 	const wp = ( ...args: string[] ) => runCli( [ 'wp', '--path', sitePath, ...args ], env );
-	const sync = ( command: 'pull' | 'push', options: string ) =>
+	const sync = ( command: 'pull' | 'push', options: string, ...flags: string[] ) =>
 		runCli(
-			[ command, '--path', sitePath, '--remote-site', REMOTE_SITE, '--options', options ],
+			[ command, '--path', sitePath, '--remote-site', REMOTE_SITE, '--options', options, ...flags ],
 			env
 		);
 
@@ -116,6 +116,35 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 			expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
 			expect( onServer( 'acme-posts' ) ).toContain( '"From Studio",1,http://acme.test/' );
 			expect( onServer( 'cat /var/www/html/wp-content/uploads/prod/kept.txt' ) ).toBe( 'prod\n' );
+		}
+	);
+
+	it(
+		'stops before it replaces an order and a comment made live since the last sync',
+		TEST,
+		async () => {
+			onServer(
+				'acme-wp post create --post_type=shop_order --post_title=LiveOrder --post_status=wc-processing'
+			);
+			onServer( 'acme-wp comment create --comment_post_ID=1 --comment_content=LiveComment' );
+			const orders = () =>
+				onServer( 'acme-wp post list --post_type=shop_order --field=post_title' );
+
+			const refused = await sync( 'push', 'all' );
+			expect( refused.code ).not.toBe( 0 );
+			expect( refused.stdout + refused.stderr ).toContain( '1 new or updated order' );
+			expect( refused.stdout + refused.stderr ).toContain( '1 new comment' );
+			expect( orders() ).toContain( 'LiveOrder' );
+
+			// Files alone leave the database as it is.
+			expect( await sync( 'push', 'themes' ) ).toMatchObject( { code: 0 } );
+			expect( orders() ).toContain( 'LiveOrder' );
+
+			expect( await sync( 'push', 'all', '--overwrite-live-changes' ) ).toMatchObject( {
+				code: 0,
+			} );
+			expect( orders() ).not.toContain( 'LiveOrder' );
+			expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
 		}
 	);
 

@@ -24,12 +24,14 @@ import { getEnvironmentLabel } from '@/data/site-environment';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { useIsSiteRestarting } from '@/data/site-restarts';
+import { getTerminalId } from '@/data/terminal-state';
 import { usePreviewTabs, useSessionPreviewUI } from '@/data/use-session-ui';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { getFileManager } from '@/features/sites/open-in-menu/get-file-manager';
 import { useOpenInDestinations } from '@/features/sites/open-in-menu/use-open-in-destinations';
 import { getPreviewRealm } from '@/features/sites/site-preview/address-bar';
+import { TerminalStatusMark } from '@/features/sites/terminal-view';
 import { resolvePreviewUrl } from '@/features/sites/site-preview/browser-state';
 import { usePreviewOpenTracks } from '@/features/sites/site-preview/use-preview-open-tracks';
 import { getSiteTool, SiteToolMenuItems, useSiteToolActions } from '@/features/sites/site-tools';
@@ -45,6 +47,7 @@ function getTabTitle( tab: PreviewTab, siteName: string, live: boolean ) {
 	const realm = getPreviewRealm( tab.path );
 	if ( realm === 'frontend' ) return tab.title || siteName;
 	if ( realm === 'admin' ) return getAdminScreenTitle( tab.title ) || getSiteTool( realm ).label;
+	if ( realm === 'terminal' ) return tab.title || getSiteTool( realm ).label;
 	return getSiteTool( realm ).label;
 }
 
@@ -262,6 +265,7 @@ export function PreviewTabs( {
 						const title = getTabTitle( tab, siteName, live );
 						const destination = realm === 'email' ? fileManager : browser;
 						const selected = tab.id === workspace.selectedId;
+						const terminalId = getTerminalId( tab.path );
 						const tabTrigger = (
 							<TabsTrigger
 								value={ tab.id }
@@ -286,6 +290,7 @@ export function PreviewTabs( {
 							>
 								<Icon className={ styles.icon } />
 								<span className={ styles.title }>{ title }</span>
+								{ terminalId && <TerminalStatusMark terminalId={ terminalId } /> }
 							</TabsTrigger>
 						);
 						const contextTrigger = (
@@ -378,7 +383,9 @@ export function PreviewTabs( {
 									) }
 									<Menu.Separator />
 									<Menu.Item
-										disabled={ busy || tab.path === null || realm === 'design' }
+										disabled={
+											busy || tab.path === null || realm === 'design' || realm === 'terminal'
+										}
 										onClick={ realm === 'email' ? openEmailFolder : () => openInBrowser( tab ) }
 									>
 										{ destination.logo }

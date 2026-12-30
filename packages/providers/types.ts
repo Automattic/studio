@@ -471,6 +471,17 @@ export interface PushStatus {
 	progress?: number;
 }
 
+// What changed on a live site since a given time: posts (of any type) and pieces of the site's
+// design (templates, template parts, navigation menus, synced patterns, global styles) modified,
+// and comments made.
+export interface LiveChanges {
+	posts: number;
+	comments: number;
+	siteDesign: number;
+	// WooCommerce orders placed or updated, for a provider that can read them.
+	orders?: number;
+}
+
 export type SiteVisibility = 'public' | 'coming-soon' | 'private';
 export type SiteCreationVisibility = Extract< SiteVisibility, 'public' | 'private' >;
 // A site to create on a provider. `input` is what the provider's `NewSiteRows` chose.
@@ -980,6 +991,13 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		onStatus: ( status: PushStatus ) => void,
 		signal?: AbortSignal
 	): Promise< void | { launchError: string } >;
+	// What changed on the live site after `since` (ISO 8601), for a provider whose push replaces
+	// the site's database: such changes would be lost.
+	liveChanges?(
+		config: Config | undefined,
+		site: Pick< Site, 'id' | 'name' > & Partial< Site >,
+		since: string
+	): Promise< LiveChanges >;
 	previews?: {
 		// Builds a new preview from the content, and resolves once it can be opened.
 		create(
@@ -1287,5 +1305,21 @@ export type SiteAutomationAction =
 	| 'changeAutomation'
 	| 'editAutomation';
 
-export type SiteBotAction = 'createBot';
+export type SiteBotAction = 'createBot' | 'readBot' | 'updateBot';
+
+type SiteBotSkill = { name: string; description: string; instructions: string };
+
+export interface SiteBotDetails {
+	job: string;
+	// Older sites can only read and change the bot’s name and job.
+	ownSkills?: SiteBotSkill[];
+	shared?: { name: string; description: string; picked: boolean; available: boolean }[];
+}
+
+export interface SiteBotChanges {
+	name?: string;
+	job?: string;
+	sharedSkills?: string[];
+	ownSkills?: { save: SiteBotSkill[]; remove: string[] };
+}
 export type SiteBotToolsAction = 'botTools' | 'setBotTools';

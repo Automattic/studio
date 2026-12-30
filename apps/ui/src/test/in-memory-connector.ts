@@ -293,6 +293,7 @@ export function createInMemoryConnector(
 		},
 		createLiveSite: async ( name ) => `wpcom:${ name }`,
 		removeLiveSite: async () => {},
+		openLivePreview: async () => null,
 		signInLivePreview: async () => null,
 		deleteSite: async ( id ) => {
 			const site = state.sites.find( ( entry ) => entry.id === id );
@@ -375,6 +376,9 @@ export function createInMemoryConnector(
 			mimeType: 'image/png',
 			data: new ArrayBuffer( 0 ),
 		} ),
+		getVoiceInputStatus: async () => ( { model: 'ready' } ),
+		prepareVoiceInput: async () => {},
+		transcribeVoiceInput: async () => '',
 		readBlueprint: async () => {
 			throw new Error( 'Not implemented in the fake connector' );
 		},

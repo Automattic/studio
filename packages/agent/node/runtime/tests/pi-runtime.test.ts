@@ -637,7 +637,8 @@ describe( 'pi runtime', () => {
 		} );
 		const tool = getCreatedTool( 'Skill' );
 		expect( tool.description ).toContain( 'picked-site-skill:' );
-		expect( tool.description ).not.toMatch( /missing:|domains:|unpicked-site-skill:/ );
+		expect( tool.description ).toContain( 'domains:' );
+		expect( tool.description ).not.toMatch( /missing:|build-site:|unpicked-site-skill:/ );
 		await expect( tool.execute( 'own', { name: own.name } ) ).resolves.toMatchObject( {
 			content: [ { text: own.instructions } ],
 		} );
@@ -671,15 +672,14 @@ describe( 'pi runtime', () => {
 			bot: {
 				name: 'Reviewer',
 				files: [],
-				skills: { shared: [ 'annotate', own.name ], own: [ { ...skill, name: 'review' } ] },
+				skills: { shared: [ 'annotate', own.name ], own: [] },
 			},
 		} );
 		const reviewer = mocks.createdSessions[ 2 ].options.customTools?.find(
 			( item ) => item.name === 'Skill'
 		);
-		expect( reviewer?.description ).toContain( 'review:' );
-		expect( reviewer?.description ).not.toMatch( /private-ledger|annotate:/ );
-		// Only WordPress Studio's own agent manages sites.
+		expect( reviewer?.description ).toContain( 'annotate:' );
+		expect( reviewer?.description ).not.toMatch( /private-ledger|Private annotations/ );
 		expect( mocks.createdSessions[ 2 ].options.tools ).toContain( 'wp_cli' );
 		expect( mocks.createdSessions[ 2 ].options.tools ).not.toContain( 'site_push' );
 
@@ -689,6 +689,32 @@ describe( 'pi runtime', () => {
 		);
 		expect( studio?.description ).toMatch( /build-site:/ );
 		expect( studio?.description ).not.toContain( skill.description );
+	} );
+
+	it( 'has WordPress Studio’s own tools only when they were picked for the bot itself', async () => {
+		const everything = undefined;
+		const picked = { mode: 'allow', tools: [ 'site_push', 'site_list' ] };
+		const readOnly = { mode: 'allow', categories: [ 'studio-read' ] };
+		const pushAndList: [ unknown[], string[] ][] = [
+			[ [ everything ], [] ],
+			[ [ readOnly ], [] ],
+			[ [ picked ], [ 'site_list', 'site_push' ] ],
+			// Called in by another bot, it has only what both may use.
+			[ [ everything, picked ], [] ],
+			[ [ picked, readOnly ], [ 'site_list' ] ],
+		];
+		for ( const [ toolPolicies, expected ] of pushAndList ) {
+			await runRuntime( {
+				prompt: 'hello',
+				model: 'fast',
+				session: newSession(),
+				bot: { name: 'Ledger', files: [], toolPolicies },
+			} );
+			const tools = mocks.createdSessions.at( -1 )?.options.tools ?? [];
+			expect( tools.filter( ( name ) => picked.tools.includes( name ) ).sort() ).toEqual(
+				expected
+			);
+		}
 	} );
 
 	it( 'offers generate_images only when the host has an image generator', async () => {

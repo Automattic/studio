@@ -9,66 +9,76 @@ export const OWN_TOOLS_CATEGORY = 'studio-own';
 /** Added to the name of a tool that can also change things: only its calls that look. */
 export const READS_ONLY = ':read';
 
-// What only WordPress Studio's own agent has. The others have only what each bot would otherwise
-// need a copy of, and mention it for these.
-const STUDIO_READ_TOOLS = [
-	'inspect_design',
-	'refresh_browser',
-	'site_list',
-	'site_info',
-	'site_connected_remote_sites',
-	'preview_list',
-	'need_for_speed',
-	'rank_me_up',
-	'search_chats',
-	'domain_lookup',
-];
-export const STUDIO_TOOLS = [
-	...STUDIO_READ_TOOLS,
-	'site_create',
-	'site_set',
-	'site_start',
-	'site_stop',
-	'site_delete',
-	'site_copy',
-	'site_import',
-	'site_export',
-	'site_push',
-	'site_pull',
-	'preview_create',
-	'preview_update',
-	'preview_delete',
-	'domain_change',
-	'wpcom_request',
-	'scaffold_theme',
-	'pick_design',
-	'compose_sections',
-	'present_design_options',
-	'install_taxonomy_scripts',
-	'validate_blocks',
-	'design_models',
-	'settle_brand',
-	'paint_heroes',
-	'paint_sections',
-	'answer_design',
-	'cut_pictures',
-	'prepare_page',
-	'check_page',
-	'publish_page',
-	'open_annotation_browser',
-	'offer_new_chat',
-	'send_feedback',
-	'ui_state',
-	'ui_tabs',
-	'ui_dialogs',
-	'ui_layout',
-	'ui_chats',
-	'ui_open_in',
-	'ui_settings',
-];
+/**
+ * What WordPress Studio's own agent has, and other bots only when someone picks it for them. They
+ * mention it for the rest. `reads` marks the ones that change nothing.
+ */
+export const STUDIO_TOOL_CHOICES = {
+	listSites: {
+		tools: [ 'site_list', 'site_info', 'site_connected_remote_sites', 'preview_list' ],
+		reads: true,
+	},
+	inspectPages: { tools: [ 'inspect_design', 'refresh_browser' ], reads: true },
+	checkSpeed: { tools: [ 'need_for_speed' ], reads: true },
+	checkSeo: { tools: [ 'rank_me_up' ], reads: true },
+	searchChats: { tools: [ 'search_chats' ], reads: true },
+	findDomains: { tools: [ 'domain_lookup' ], reads: true },
+	designPages: {
+		tools: [
+			'scaffold_theme',
+			'pick_design',
+			'compose_sections',
+			'present_design_options',
+			'install_taxonomy_scripts',
+			'take_screenshot',
+			'validate_blocks',
+			'design_models',
+			'settle_brand',
+			'paint_heroes',
+			'paint_sections',
+			'answer_design',
+			'cut_pictures',
+			'prepare_page',
+			'check_page',
+			'publish_page',
+		],
+	},
+	createSites: { tools: [ 'site_create', 'site_copy' ] },
+	runSites: { tools: [ 'site_set', 'site_start', 'site_stop' ] },
+	deleteSites: { tools: [ 'site_delete' ] },
+	moveSites: { tools: [ 'site_import', 'site_export' ] },
+	sharePreviews: { tools: [ 'preview_create', 'preview_update', 'preview_delete' ] },
+	pushSites: { tools: [ 'site_push' ] },
+	pullSites: { tools: [ 'site_pull' ] },
+	changeLiveSites: { tools: [ 'wpcom_request' ] },
+	changeDomains: { tools: [ 'domain_change' ] },
+	askForNotes: { tools: [ 'open_annotation_browser' ] },
+	offerChats: { tools: [ 'offer_new_chat' ] },
+	controlApp: {
+		tools: [
+			'ui_state',
+			'ui_tabs',
+			'ui_dialogs',
+			'ui_layout',
+			'ui_chats',
+			'ui_open_in',
+			'ui_settings',
+		],
+	},
+	sendFeedback: { tools: [ 'send_feedback' ] },
+} satisfies Record< string, { tools: string[]; reads?: boolean } >;
+export type StudioToolChoice = keyof typeof STUDIO_TOOL_CHOICES;
+
+const STUDIO_READ_TOOLS = Object.values( STUDIO_TOOL_CHOICES ).flatMap( ( choice ) =>
+	'reads' in choice ? choice.tools : []
+);
+// Every bot can take screenshots.
+const STUDIO_TOOLS = Object.values( STUDIO_TOOL_CHOICES )
+	.flatMap( ( { tools } ): string[] => tools )
+	.filter( ( name ) => name !== 'take_screenshot' );
 
 /**
- * The tools of every other bot, as the Bots screen offers them. Tools that are no use apart share a choice.
+ * The tools every bot can have, as the Bots screen offers them. Tools that are no use apart share a choice.
  * `anything` marks the ones that can do whatever the others do, however few a bot has.
  */
 export const BOT_TOOL_CHOICES = {
@@ -171,6 +181,14 @@ export function listPolicyTools( policy: unknown ): string[] | undefined {
 		  ]
 		: undefined;
 }
+
+/** Whether a bot with this policy lacks a tool because it's Studio's own and wasn't picked by name. */
+export const isUnpickedStudioTool = ( name: string, policy: unknown ): boolean => {
+	const parsed = parseToolPolicy( policy );
+	return (
+		STUDIO_TOOLS.includes( name ) && ! ( parsed?.mode === 'allow' && parsed.tools.includes( name ) )
+	);
+};
 
 /**
  * The limits a bot passes on to one it calls in. One that runs commands can already do what

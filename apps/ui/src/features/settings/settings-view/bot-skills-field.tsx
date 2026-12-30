@@ -311,14 +311,17 @@ function SkillPicker( {
 					{ __( 'WordPress Studio always has its built-in skills. Pick which of yours it uses.' ) }
 				</FieldDescription>
 			) }
-			<Input
-				type="search"
-				aria-label={ __( 'Search skills' ) }
-				placeholder={ __( 'Search skills' ) }
-				value={ search }
-				onChange={ ( event ) => setSearch( event.target.value ) }
-				autoFocus
-			/>
+			{ /* The search is for shared skills, and a site may have none. */ }
+			{ sharedSiteSkills?.length !== 0 && (
+				<Input
+					type="search"
+					aria-label={ __( 'Search skills' ) }
+					placeholder={ __( 'Search skills' ) }
+					value={ search }
+					onChange={ ( event ) => setSearch( event.target.value ) }
+					autoFocus
+				/>
+			) }
 			<div className={ styles.botSkills }>
 				{ ! isStudio && (
 					<div
@@ -396,8 +399,7 @@ function SkillPicker( {
 							) ) }
 						</div>
 					) ) }
-				{ ! sharedSiteSkills &&
-					! loadingGlobal &&
+				{ ( sharedSiteSkills ? query : ! loadingGlobal ) &&
 					groups.every( ( { items } ) => ! items.length ) && (
 						<FieldDescription>
 							{ query

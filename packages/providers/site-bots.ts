@@ -17,6 +17,8 @@ const skillSchema = z.object( {
 	description: z.string(),
 	instructions: z.string(),
 } );
+// Saving and deleting a skill both answer with its name.
+const savedSkillSchema = z.object( { name: nameSchema } );
 const skillsSchema = z.object( {
 	own: z.array( z.object( { name: nameSchema } ) ),
 	shared: z.array(
@@ -223,11 +225,11 @@ export async function updateSiteBot( input: Record< string, string >, runAbility
 		);
 	}
 	for ( const skill of ownSkills?.save ?? [] ) {
-		checked( writtenSchema, await run( 'datamachine/save-agent-skill', { agent, ...skill } ) );
+		checked( savedSkillSchema, await run( 'datamachine/save-agent-skill', { agent, ...skill } ) );
 	}
 	for ( const nameToRemove of ownSkills?.remove ?? [] ) {
 		checked(
-			writtenSchema,
+			savedSkillSchema,
 			await run( 'datamachine/delete-agent-skill', { agent, name: nameToRemove } )
 		);
 	}

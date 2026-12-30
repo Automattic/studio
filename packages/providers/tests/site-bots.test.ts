@@ -55,12 +55,13 @@ it( 'creates nothing when the site refuses site-wide access', async () => {
 	expect( ability.mock.calls ).toEqual( [ [ 'agents/list-agent-users', { agent: '*' } ] ] );
 } );
 
+const skill = {
+	name: 'invoices',
+	description: 'Checks invoices.',
+	instructions: 'Read the ledger.',
+};
+
 it( 'reads a bot with no Job section and loads the instructions for its own skill', async () => {
-	const skill = {
-		name: 'invoices',
-		description: 'Checks invoices.',
-		instructions: 'Read the ledger.',
-	};
 	const shared = [
 		{ name: 'reports', description: 'Writes reports.', picked: false, available: true },
 	];
@@ -88,21 +89,27 @@ it( 'reads a bot with no Job section and loads the instructions for its own skil
 	] );
 } );
 
-it( 'writes only the changed Job section and shared skill policy', async () => {
+it( 'writes only the changed Job section and skills', async () => {
 	const agent = { agent_id: 42, agent_name: 'Ledger' };
 	const ability = vi
 		.fn< RunAbility >()
 		.mockResolvedValueOnce( { users: [] } )
 		.mockResolvedValueOnce( { agent } )
 		.mockResolvedValueOnce( { success: true } )
-		.mockResolvedValueOnce( { agent } );
+		.mockResolvedValueOnce( { agent } )
+		.mockResolvedValueOnce( { name: 'invoices' } )
+		.mockResolvedValueOnce( { name: 'old' } );
 	expect( isSiteConversationAction( 'updateBot' ) ).toBe( true );
 	await expect(
 		runSiteConversationAction(
 			'updateBot',
 			{
 				agent: 'ledger',
-				changes: JSON.stringify( { job, sharedSkills: [ 'reports' ] } ),
+				changes: JSON.stringify( {
+					job,
+					sharedSkills: [ 'reports' ],
+					ownSkills: { save: [ skill ], remove: [ 'old' ] },
+				} ),
 			},
 			ability
 		)
@@ -118,6 +125,8 @@ it( 'writes only the changed Job section and shared skill policy', async () => {
 			'datamachine/update-agent',
 			{ agent: 'ledger', skill_policy: { mode: 'explicit', allowed: [ 'reports' ] } },
 		],
+		[ 'datamachine/save-agent-skill', { agent: 'ledger', ...skill } ],
+		[ 'datamachine/delete-agent-skill', { agent: 'ledger', name: 'old' } ],
 	] );
 } );
 

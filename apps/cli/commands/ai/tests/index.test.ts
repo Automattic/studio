@@ -837,9 +837,11 @@ describe( 'AI runCommand — group chat', () => {
 		} );
 		const { bot } = ( runStudioAgentTurn as Mock ).mock.calls[ 0 ][ 1 ];
 		await expect( bot.runSiteTool( 'edit_page', {}, stop.signal ) ).rejects.toThrow();
-		expect( ( runWpCliCommand as Mock ).mock.calls.at( -1 )![ 1 ] ).toEqual(
-			expect.arrayContaining( [ 'pending-actions', 'reject', 'act_1' ] )
-		);
+		const { STUDIO_DECISION } = ( runWpCliCommand as Mock ).mock.calls.at( -1 )![ 2 ].env;
+		expect( JSON.parse( Buffer.from( STUDIO_DECISION, 'base64' ).toString() ) ).toEqual( {
+			action_id: 'act_1',
+			decision: 'rejected',
+		} );
 	} );
 
 	it.each( [
@@ -927,7 +929,7 @@ describe( 'AI runCommand — group chat', () => {
 
 		const soul = { filename: 'SOUL.md', layer: 'agent', content: 'Keep answers brief.' };
 		( readOrganizationBots as Mock ).mockResolvedValue( [
-			{ ...studio, files: [ soul ] },
+			{ ...studio, files: [ soul ], sharedSkills: [ 'newsletter' ] },
 			{ id: 'ledger', name: 'Ledger', files: [] },
 		] );
 		( takeHomeTurn as Mock )
@@ -935,10 +937,10 @@ describe( 'AI runCommand — group chat', () => {
 			.mockResolvedValueOnce( { chat: 'home-chat', turn: null } );
 		await say( 'Hello' );
 		expect( resolveAiConnection ).toHaveBeenLastCalledWith( 'wpcom', 'strong', expect.anything() );
-		expect( ( runStudioAgentTurn as Mock ).mock.calls.at( -1 )?.[ 1 ].bot.files ).toEqual( [
-			expect.objectContaining( { filename: 'AGENT.md' } ),
-			soul,
-		] );
+		expect( ( runStudioAgentTurn as Mock ).mock.calls.at( -1 )?.[ 1 ].bot ).toMatchObject( {
+			files: [ { filename: 'AGENT.md' }, soul ],
+			globalSkills: [ 'newsletter' ],
+		} );
 	} );
 
 	it.each( [ true, false ] )(

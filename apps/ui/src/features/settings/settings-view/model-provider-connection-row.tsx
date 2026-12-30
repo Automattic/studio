@@ -22,6 +22,7 @@ import { SettingsHelpLink } from '../settings-help-link';
 import { ProviderSignInContext } from '../settings-dialog/context';
 import { ModelProviderStatus } from './model-provider-status';
 import { ProviderModels, ResetModelsMenuItem } from './provider-models';
+import { getProviderSettingId } from '@/data/settings-sections';
 import { SettingsRow } from './rows';
 import { ModelProviderFormDialog } from './model-provider-form-dialog';
 import styles from './style.module.css';
@@ -137,7 +138,7 @@ export function ModelProviderConnectionRow( {
 		<>
 			<SettingsRow
 				title={ title }
-				settingId={ chatgpt ? 'chatgpt-provider' : grok ? 'grok-provider' : provider + '-provider' }
+				settingId={ getProviderSettingId( provider, method ) }
 				icon={ <ProviderLogo provider={ provider } method={ method } /> }
 				description={
 					connected ? (

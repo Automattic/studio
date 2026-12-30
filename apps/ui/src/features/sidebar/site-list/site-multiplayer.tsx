@@ -11,7 +11,7 @@ import {
 	useSiteBotChats,
 	useSiteChannels,
 } from '@/data/queries/use-site-conversations';
-import { useSiteMentions } from '@/data/queries/use-site-mentions';
+import { useNotifyThreadReplies, useSiteMentions } from '@/data/queries/use-site-mentions';
 import { useSidebarOpen } from '@/data/use-sidebar-collapsed';
 import { useRevealSiteChat } from '@/data/use-open-site';
 import { AttentionMark } from './attention-mark';
@@ -72,14 +72,14 @@ export function useSidebarMultiplayer( {
 		const timer = setInterval( update, 60_000 );
 		return () => clearInterval( timer );
 	}, [ showing ] );
-	const listings = useSiteChannels( sites, showing );
-	const botChats = useSiteBotChats(
-		sites.filter( ( site ) => site.agents?.length ),
+	const notifyThreadReplies = useNotifyThreadReplies( chatHidden );
+	const listings = useSiteChannels(
+		notifyThreadReplies ? allSites : sites,
 		showing,
-		sessions
+		notifyThreadReplies
 	);
-	// Mentions keep polling even when the sidebar or the site's organization is hidden.
-	const mentions = useSiteMentions(
+	// Alerts keep refreshing even when the sidebar or the site's organization is hidden.
+	const { mentions, notifyReplies } = useSiteMentions(
 		allSites.filter( ( { id, agents, hasChannels } ) => {
 			const listing = listings.get( id )?.data;
 			return listing
@@ -87,6 +87,12 @@ export function useSidebarMultiplayer( {
 				: agents?.length || hasChannels;
 		} ),
 		chatHidden
+	);
+	const botChats = useSiteBotChats(
+		( notifyReplies ? allSites : sites ).filter( ( site ) => site.agents?.length ),
+		showing,
+		sessions,
+		notifyReplies
 	);
 	const cached = useCachedSiteConversation( siteId, conversationId );
 	const siteContent = new Map< string, SiteContent >();

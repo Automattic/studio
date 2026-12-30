@@ -1,8 +1,10 @@
-import { Menu } from '@studio/ds';
+import { Button, Menu } from '@studio/ds';
+import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { __, sprintf } from '@wordpress/i18n';
 import { useState } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { useOrganizationBots } from '@/data/queries/use-organization-bots';
 import { useGlobalSkills, useUpdateGlobalSkills } from '@/data/queries/use-global-skills';
 import { SettingsHelpLink } from '../settings-help-link';
 import {
@@ -26,9 +28,12 @@ import type { GlobalSkill, GlobalSkillSource, SkillDraft } from '@/data/core';
  * agents on this computer keep, which Studio links into its folder once switched on.
  */
 export function SkillsPanel( {
+	forBots,
 	onManageSite,
 	onCreateInChat,
 }: {
+	// Each bot has only the skills picked for it.
+	forBots?: boolean;
 	onManageSite?: () => void;
 	// Opens a chat where the agent writes the skill from what the user typed.
 	onCreateInChat?: ( draft: SkillDraft ) => void;
@@ -38,6 +43,7 @@ export function SkillsPanel( {
 	const { data: skills, isLoading, isError, refetch } = useGlobalSkills();
 	const update = useUpdateGlobalSkills();
 	const fileManager = getFileManager();
+	const { data: bots } = useOrganizationBots( { enabled: !! forBots } );
 	const [ query, setQuery ] = useState( '' );
 	const [ source, setSource ] = useState< GlobalSkillSource >( 'studio' );
 	const [ deleting, setDeleting ] = useState< GlobalSkill | null >( null );
@@ -54,6 +60,24 @@ export function SkillsPanel( {
 	const fromAgents = localMachine ? skills.filter( ( skill ) => skill.source === 'agents' ) : [];
 	const listed = source === 'agents' && localMachine ? fromAgents : fromStudio;
 	const shown = listed.filter( ( skill ) => matchesSkillSearch( skill, query ) );
+
+	// Studio's own agent has every skill until some are picked for it.
+	const describeUse = ( skill: GlobalSkill ) => {
+		if ( ! skill.description || ! bots ) return undefined;
+		if ( ! skill.enabled ) return __( 'Off for all bots' );
+		const names = bots
+			.filter( ( { id, sharedSkills } ) =>
+				sharedSkills ? sharedSkills.includes( skill.id ) : id === STUDIO_BOT.id
+			)
+			.map( ( { name } ) => name );
+		return names.length
+			? sprintf(
+					/* translators: %s: the names of one or more bots, separated by commas. */
+					__( 'Used by %s' ),
+					names.join( ', ' )
+			  )
+			: __( 'Not used by any bot' );
+	};
 
 	const actionsFor = ( skill: GlobalSkill, canEdit: boolean ) => (
 		<SkillActions
@@ -155,8 +179,12 @@ export function SkillsPanel( {
 					/>
 				) : null
 			}
-			title={ __( 'Skills for all sites' ) }
-			description={ __( 'Agents use these skills in any site’s chat.' ) }
+			title={ forBots ? __( 'Skills for your bots' ) : __( 'Skills for all sites' ) }
+			description={
+				forBots
+					? __( 'How to do certain tasks. Edit a bot to pick the ones it uses.' )
+					: __( 'Agents use these skills in any site’s chat.' )
+			}
 			link={
 				onManageSite ? (
 					<SettingsSectionLink onClick={ onManageSite }>
@@ -181,11 +209,33 @@ export function SkillsPanel( {
 							key={ `${ skill.source }/${ skill.id }` }
 							skill={ skill }
 							badge={ skill.linked ? <LinkedSkillMark /> : null }
+							usedBy={ forBots && skill.source === 'studio' ? describeUse( skill ) : undefined }
 							enabled={ skill.enabled }
-							onToggle={ ( enabled ) =>
-								update.mutate( { source: skill.source, id: skill.id, enabled } )
+							// What a bot has is picked where the bot is edited.
+							onToggle={
+								forBots && skill.source === 'studio'
+									? undefined
+									: ( enabled ) => update.mutate( { source: skill.source, id: skill.id, enabled } )
 							}
-							actions={ actionsFor( skill, true ) }
+							actions={
+								<>
+									{ forBots && skill.source === 'studio' && ! skill.enabled && (
+										<Button
+											aria-label={ sprintf(
+												/* translators: %s: the skill’s name. */
+												__( 'Turn on %s' ),
+												skill.displayName
+											) }
+											onClick={ () =>
+												update.mutate( { source: 'studio', id: skill.id, enabled: true } )
+											}
+										>
+											{ __( 'Turn on' ) }
+										</Button>
+									) }
+									{ actionsFor( skill, true ) }
+								</>
+							}
 						/>
 					) ) }
 				</SkillsList>

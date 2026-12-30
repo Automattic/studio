@@ -945,6 +945,32 @@ describe( 'Chat pane context menu', () => {
 		}
 	} );
 
+	it( 'opens the provider that refused a turn, which may not be the chat’s own', async () => {
+		await setupChat( {
+			pinnedProvider: 'wpcom',
+			entries: [
+				{
+					type: 'custom',
+					id: 'closed',
+					customType: 'studio.turn_closed',
+					data: {
+						status: 'error',
+						errorMessage: 'Anthropic rejected the API key. Connect Anthropic again in Settings.',
+						refusedBy: 'anthropic',
+					},
+				} as SessionEntry,
+			],
+		} );
+
+		expect( screen.getByRole( 'alert' ) ).toHaveTextContent( 'Anthropic rejected the API key.' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Open Settings' } ) );
+
+		const settings = await screen.findByRole( 'dialog', { name: 'Settings' } );
+		await waitFor( () =>
+			expect( settings.querySelector( '[data-setting-id="anthropic-provider"]' ) ).toBeVisible()
+		);
+	} );
+
 	it.each( [ 'user', 'assistant' ] as const )(
 		'preserves the native context menu on %s messages and their actions',
 		async ( role ) => {

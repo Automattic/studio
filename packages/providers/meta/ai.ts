@@ -1,5 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import { NotConnectedError } from '../errors';
+import { isUnauthorizedError, refusedCredentials } from '../refused-credentials';
 import { metaCatalog } from './catalog';
 import { generateMetaImages } from './images';
 import type { MetaConfig } from './config';
@@ -18,7 +19,9 @@ export const metaAi: NonNullable< ProviderServices< MetaConfig >[ 'ai' ] > = {
 			piProvider: 'meta',
 			apiKey: config.apiKey,
 			rewriteError: ( message ) =>
-				/^429\b/.test( message )
+				isUnauthorizedError( message )
+					? refusedCredentials( 'meta', 'api-key' )
+					: /^429\b/.test( message )
 					? __(
 							'Meta is limiting requests on your API key. Try again shortly, or check your limits at dev.meta.ai.'
 					  )

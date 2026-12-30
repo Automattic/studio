@@ -94,6 +94,7 @@ import { refreshActiveSite } from 'cli/ai/active-site';
 import {
 	readLocalSiteAbilities,
 	resolveLocalSiteAgent,
+	approveSiteBotChange,
 	runLocalSiteAbility,
 	resolveSiteBotApproval,
 	runSiteBotTool,
@@ -1375,7 +1376,12 @@ export async function runCommand( options: {
 					// Ended midway, the site could keep a change waiting that Studio has no ID to decline by.
 					const canEnd = tools.some( ( tool ) => tool.name === name && tool.readonly );
 					const result = await run( name, parameters, canEnd ? signal : undefined );
+					// What others wrote started this one, so the user’s choice isn’t theirs to use.
+					const approves = ! automation?.source && ( await readAgentAutoMode( sessionId ) );
 					return settleHeldChange( result, {
+						approveForUser: approves
+							? ( approval ) => approveSiteBotChange( heldBy, approval )
+							: undefined,
 						askUser: askUserAndPersistAnswers,
 						resolve: ( approval, decision ) => resolveSiteBotApproval( heldBy, approval, decision ),
 						signal,
@@ -1397,14 +1403,18 @@ export async function runCommand( options: {
 		}
 		if ( bot && runs?.id === STUDIO_BOT.id ) {
 			bot.files.unshift( STUDIO_AGENT_FILE );
+			bot.globalSkills = runs.sharedSkills;
 		}
 		if ( bot && runs?.files.some( ( { filename } ) => filename === 'MEMORY.md' ) ) {
 			bot.knowledge = getHomeKnowledge( runs );
 			// Nobody is here to notice when what others wrote gets the bot to change what it does later.
 			if ( ! automation?.source ) {
-				// A bot that lives on the site keeps its memory there.
+				// A bot that lives on the site keeps its memory there. What it learns about the user
+				// goes where all their bots read it.
 				bot.saveMemory = ( change ) =>
-					runs.agentId && siteData
+					change.file === 'USER.md'
+						? saveHomeBotMemory( STUDIO_BOT.id, change )
+						: runs.agentId && siteData
 						? saveSiteBotMemory( siteData, runs.agentId, change )
 						: saveHomeBotMemory( runs.id, change );
 				bot.automations = getBotAutomations( runs.id, sessionId );
@@ -1519,9 +1529,12 @@ export async function runCommand( options: {
 			} );
 		}
 
-		const turnState: { status: TurnStatus; errorMessage?: string; failure?: unknown } = {
-			status: 'interrupted',
-		};
+		const turnState: {
+			status: TurnStatus;
+			errorMessage?: string;
+			refusedBy?: ProviderId;
+			failure?: unknown;
+		} = { status: 'interrupted' };
 		const turnStats = createTurnStatsTracker();
 		let edits: number | undefined;
 		let statsComplete = true;
@@ -1631,8 +1644,12 @@ export async function runCommand( options: {
 				} else {
 					turnState.status = result.success ? 'success' : 'error';
 				}
-				turnState.errorMessage = getAgentEndFailure( event )?.message || undefined;
-				turnState.failure = turnState.errorMessage;
+				const failure = getAgentEndFailure( event );
+				turnState.errorMessage = failure?.message || undefined;
+				turnState.refusedBy = failure?.refusedBy;
+				turnState.failure = failure?.refusedBy
+					? { message: failure.message, status: 401 }
+					: turnState.errorMessage;
 			},
 		} );
 
@@ -1696,6 +1713,7 @@ export async function runCommand( options: {
 				turnState.status = 'error';
 				turnState.failure = error;
 				turnState.errorMessage = __( 'Couldn’t save the edited image. The original is unchanged.' );
+				turnState.refusedBy = undefined;
 			}
 			for ( const item of steering.values() ) item.resolve( false );
 			steering.clear();
@@ -1705,7 +1723,10 @@ export async function runCommand( options: {
 					...( galleryImportFailed && { galleryImportFailed } ),
 					...( galleryUpdate && { galleryUpdate } ),
 					...( turnState.status === 'error' && turnState.errorMessage
-						? { errorMessage: turnState.errorMessage }
+						? {
+								errorMessage: turnState.errorMessage,
+								...( turnState.refusedBy && { refusedBy: turnState.refusedBy } ),
+						  }
 						: {} ),
 				} )
 			);

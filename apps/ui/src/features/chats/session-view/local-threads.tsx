@@ -1,8 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
-import { getFinishedThreadMessage } from '@studio/agent/protocol/sessions/thread';
 import { getSessionTitle } from '@/lib/chat-mention';
-import { useSession } from '@/data/queries/use-sessions';
 import { ThreadOrigin } from '../threads/thread-origin';
 import { ThreadDetails } from '../threads/thread-details';
 import styles from '../threads/style.module.css';
@@ -57,8 +55,6 @@ export function LocalThreadRow( {
 }
 
 export function LocalThreadOrigin( { origin }: { origin: Origin } ) {
-	const { data } = useSession( origin.sessionId );
-	const present = data && getFinishedThreadMessage( data.entries, origin.entryId );
 	return (
 		<ThreadOrigin
 			author={ {
@@ -67,16 +63,6 @@ export function LocalThreadOrigin( { origin }: { origin: Origin } ) {
 				name: threadAuthorName( origin.author ),
 			} }
 			text={ origin.text }
-		>
-			{ present && (
-				<Link
-					to="/sessions/$sessionId"
-					params={ { sessionId: origin.sessionId } }
-					search={ { message: origin.entryId } }
-				>
-					{ __( 'Back to the original message' ) }
-				</Link>
-			) }
-		</ThreadOrigin>
+		/>
 	);
 }

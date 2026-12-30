@@ -36,11 +36,15 @@ const studioSkills = Array.from( builtInDescriptions, ( [ name, description ] ) 
 } ) );
 
 export function useBotSkillsField( {
-	shared = [],
+	isStudio = false,
+	shared = isStudio ? undefined : [],
 	own = [],
 	sites,
 	disabled,
 }: {
+	// WordPress Studio's own agent always has the built-in skills, and all the user's until some
+	// are picked.
+	isStudio?: boolean;
 	shared?: string[];
 	own?: BotSkill[];
 	sites: string[];
@@ -54,7 +58,7 @@ export function useBotSkillsField( {
 	const [ picked, setPicked ] = useState( shared );
 	const [ original ] = useState( own );
 	const [ skills, setSkills ] = useState( own );
-	const count = new Set( [ ...picked, ...skills.map( ( { name } ) => name ) ] ).size;
+	const count = new Set( [ ...( picked ?? [] ), ...skills.map( ( { name } ) => name ) ] ).size;
 	// The row isn't there while the picker is.
 	useEffect( () => {
 		if ( wasOpen.current && ! open ) row.current?.focus();
@@ -84,7 +88,11 @@ export function useBotSkillsField( {
 					onClick={ () => setOpen( true ) }
 				>
 					<span id={ `${ id }-count` }>
-						{ count ? sprintf( _n( '%d skill', '%d skills', count ), count ) : __( 'None' ) }
+						{ ! picked
+							? __( 'All' )
+							: count
+							? sprintf( _n( '%d skill', '%d skills', count ), count )
+							: __( 'None' ) }
 					</span>
 					<ChevronRightIcon data-icon="inline-end" />
 				</Button>
@@ -93,6 +101,7 @@ export function useBotSkillsField( {
 		picker: open && (
 			<SkillPicker
 				id={ id }
+				isStudio={ isStudio }
 				sites={ sites }
 				picked={ picked }
 				setPicked={ setPicked }
@@ -108,8 +117,9 @@ export function useBotSkillsField( {
 
 function SkillPicker( {
 	id,
+	isStudio,
 	sites,
-	picked,
+	picked: chosen,
 	setPicked,
 	skills,
 	setSkills,
@@ -118,8 +128,9 @@ function SkillPicker( {
 	onDone,
 }: {
 	id: string;
+	isStudio: boolean;
 	sites: string[];
-	picked: string[];
+	picked?: string[];
 	setPicked( picked: string[] ): void;
 	skills: BotSkill[];
 	setSkills( skills: BotSkill[] ): void;
@@ -154,6 +165,7 @@ function SkillPicker( {
 			userSkills.set( skill.id, { name: skill.id, description: skill.description } );
 		}
 	}
+	const picked = chosen ?? [ ...userSkills.keys() ];
 	const unavailable =
 		loadingGlobal || siteSkills.some( ( { isPending } ) => isPending )
 			? []
@@ -162,7 +174,7 @@ function SkillPicker( {
 					.map( ( name ) => ( { name, description: __( 'Unavailable' ) } ) );
 	const query = search.trim().toLocaleLowerCase();
 	const groups = [
-		{ label: __( 'WordPress Studio skills' ), items: studioSkills },
+		{ label: __( 'WordPress Studio skills' ), items: isStudio ? [] : studioSkills },
 		{ label: __( 'Your skills' ), items: [ ...userSkills.values(), ...unavailable ] },
 	].map( ( group ) => ( {
 		...group,
@@ -270,6 +282,11 @@ function SkillPicker( {
 					<DialogTitle>{ __( 'Skills' ) }</DialogTitle>
 				</div>
 			</DialogHeader>
+			{ isStudio && (
+				<FieldDescription>
+					{ __( 'WordPress Studio always has its built-in skills. Pick which of yours it uses.' ) }
+				</FieldDescription>
+			) }
 			<Input
 				type="search"
 				aria-label={ __( 'Search skills' ) }
@@ -279,49 +296,51 @@ function SkillPicker( {
 				autoFocus
 			/>
 			<div className={ styles.botSkills }>
-				<div
-					role="group"
-					aria-label={ __( 'This bot’s skills' ) }
-					className={ styles.botToolGroup }
-				>
-					<FieldDescription>{ __( 'This bot’s skills' ) }</FieldDescription>
-					{ skills.map( ( skill ) => (
-						<Field orientation="horizontal" key={ skill.name }>
-							<FieldContent>
-								<FieldTitle>{ skill.name }</FieldTitle>
-								<FieldDescription
-									className={ styles.botSkillDescription }
-									title={ skill.description }
+				{ ! isStudio && (
+					<div
+						role="group"
+						aria-label={ __( 'This bot’s skills' ) }
+						className={ styles.botToolGroup }
+					>
+						<FieldDescription>{ __( 'This bot’s skills' ) }</FieldDescription>
+						{ skills.map( ( skill ) => (
+							<Field orientation="horizontal" key={ skill.name }>
+								<FieldContent>
+									<FieldTitle>{ skill.name }</FieldTitle>
+									<FieldDescription
+										className={ styles.botSkillDescription }
+										title={ skill.description }
+									>
+										{ skill.description }
+									</FieldDescription>
+								</FieldContent>
+								<Button
+									variant="ghost"
+									type="button"
+									aria-label={ sprintf( __( 'Edit %s' ), skill.name ) }
+									onClick={ () => edit( skill ) }
 								>
-									{ skill.description }
-								</FieldDescription>
-							</FieldContent>
-							<Button
-								variant="ghost"
-								type="button"
-								aria-label={ sprintf( __( 'Edit %s' ), skill.name ) }
-								onClick={ () => edit( skill ) }
-							>
-								{ __( 'Edit' ) }
+									{ __( 'Edit' ) }
+								</Button>
+								<Button
+									variant="ghost"
+									type="button"
+									aria-label={ sprintf( __( 'Remove %s' ), skill.name ) }
+									onClick={ () => {
+										setSkills( skills.filter( ( item ) => item !== skill ) );
+									} }
+								>
+									{ __( 'Remove' ) }
+								</Button>
+							</Field>
+						) ) }
+						<div>
+							<Button type="button" variant="outline" onClick={ () => edit() }>
+								{ __( 'Add skill' ) }
 							</Button>
-							<Button
-								variant="ghost"
-								type="button"
-								aria-label={ sprintf( __( 'Remove %s' ), skill.name ) }
-								onClick={ () => {
-									setSkills( skills.filter( ( item ) => item !== skill ) );
-								} }
-							>
-								{ __( 'Remove' ) }
-							</Button>
-						</Field>
-					) ) }
-					<div>
-						<Button type="button" variant="outline" onClick={ () => edit() }>
-							{ __( 'Add skill' ) }
-						</Button>
+						</div>
 					</div>
-				</div>
+				) }
 				{ groups
 					.filter( ( { items } ) => items.length )
 					.map( ( { label, items } ) => (
@@ -353,8 +372,12 @@ function SkillPicker( {
 							) ) }
 						</div>
 					) ) }
-				{ groups.every( ( { items } ) => ! items.length ) && (
-					<FieldDescription>{ __( 'No skills match' ) }</FieldDescription>
+				{ ! loadingGlobal && groups.every( ( { items } ) => ! items.length ) && (
+					<FieldDescription>
+						{ query
+							? __( 'No skills match' )
+							: __( 'You have no skills yet. Add one in the Skills tab.' ) }
+					</FieldDescription>
 				) }
 			</div>
 			<DialogFooter>

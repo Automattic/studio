@@ -78,7 +78,9 @@ const old = {
 };
 const fresh = { ...old, messageId: 'new', createdAt: '2026-12-22T21:31:00Z' };
 let chatHidden = false;
-const poll = ( ...mentions: ( typeof old )[] ) =>
+const poll = (
+	...mentions: ( Omit< typeof old, 'channel' > & { channel: typeof old.channel | null } )[]
+) =>
 	notifySiteMentions( {} as IpcMainInvokeEvent, {
 		siteId: 'wpcom:1',
 		account: 1,
@@ -91,6 +93,7 @@ it.each( [
 	[ 'file:///app/index.html#/sites/wpcom%3A1/conversations/chat', true, 1, true ],
 	[ 'file:///app/index.html#/sites/wpcom%3A1/conversations/chat', true, 0, false ],
 	[ 'http://localhost:8080/sites/wpcom:1/conversations/chat', true, 0, false ],
+	[ 'http://localhost:8080/#/sites/wpcom:1/conversations/chat', true, 0, false ],
 	[ 'file:///app/index.html#/', false, 0, false ],
 ] as const )(
 	'alerts for unseen mentions outside the focused chat (%s, unseen %s, %s alerts, covered by the preview %s)',
@@ -104,6 +107,104 @@ it.each( [
 		window.webContents.getURL.mockReturnValue( 'file:///app/index.html#/' );
 		await poll( ...batch );
 		expect( notifications ).toHaveBeenCalledTimes( count );
+	}
+);
+
+const reply = { ...fresh, author: { displayName: 'Ledger' }, preview: 'The build is ready.' };
+const pollReplies = ( ...replies: ( typeof reply )[] ) =>
+	notifySiteMentions( {} as IpcMainInvokeEvent, {
+		siteId: 'ssh:example',
+		account: null,
+		chatHidden: false,
+		replies,
+	} );
+
+it( 'alerts once for a new finished reply, grouping replies in the same chat', async () => {
+	await pollReplies( { ...reply, messageId: 'history', createdAt: old.createdAt } );
+	expect( notifications ).not.toHaveBeenCalled();
+	const batch = [ reply, { ...reply, messageId: 'another' } ];
+	await pollReplies( ...batch );
+	await pollReplies( ...batch );
+	await pollReplies( { ...reply, createdAt: '2026-12-22T21:32:00Z' } );
+	expect( notifications ).toHaveBeenCalledExactlyOnceWith(
+		{ title: 'Ledger', body: 'The build is ready.' },
+		expect.any( Function )
+	);
+	notifications.mock.calls[ 0 ][ 1 ]();
+	await vi.waitFor( () =>
+		expect( window.webContents.send ).toHaveBeenCalledWith( 'open-site-conversation', {
+			siteId: 'ssh:example',
+			conversationId: 'chat',
+		} )
+	);
+} );
+
+it.each( [ true, false ] )(
+	'does not alert for a focused or seen reply (focused: %s)',
+	async ( focused ) => {
+		await pollReplies();
+		if ( focused ) {
+			window.webContents.getURL.mockReturnValue(
+				'file:///app/index.html#/sites/ssh%3Aexample/conversations/chat'
+			);
+		}
+		await pollReplies( { ...reply, unseen: focused } );
+		window.webContents.getURL.mockReturnValue( 'file:///app/index.html#/' );
+		await pollReplies( reply );
+		expect( notifications ).not.toHaveBeenCalled();
+	}
+);
+
+it.each( [ true, false ] )(
+	'alerts once when both feeds contain the message (reply first: %s)',
+	async ( replyFirst ) => {
+		await poll();
+		const sendReply = ( ...replies: ( typeof reply )[] ) =>
+			notifySiteMentions( {} as IpcMainInvokeEvent, {
+				siteId: 'wpcom:1',
+				account: 1,
+				chatHidden: false,
+				replies,
+			} );
+		await sendReply();
+		const mention = { ...fresh, channel: null, createdAt: '2026-12-22T21:30:59Z' };
+		if ( replyFirst ) {
+			await sendReply( reply );
+			await poll( mention );
+		} else {
+			await poll( mention );
+			await sendReply( reply );
+		}
+		expect( notifications ).toHaveBeenCalledTimes( 1 );
+	}
+);
+
+it.each( [ true, false ] )(
+	'claims a channel reply and mention with the same transcript ID once (reply first: %s)',
+	async ( replyFirst ) => {
+		await poll();
+		const sendReply = () =>
+			notifySiteMentions( {} as IpcMainInvokeEvent, {
+				siteId: 'wpcom:1',
+				account: 1,
+				chatHidden: false,
+				threadReplies: [ reply ],
+			} );
+		// Mention indexing and message creation can occur in different seconds.
+		const sendMention = () => poll( { ...reply, createdAt: '2026-12-22T21:31:01Z' } );
+		await ( replyFirst ? sendReply() : sendMention() );
+		await ( replyFirst ? sendMention() : sendReply() );
+		expect( notifications ).toHaveBeenCalledExactlyOnceWith(
+			{ title: 'Ledger in #general', body: 'The build is ready.' },
+			expect.any( Function )
+		);
+		notifications.mock.calls[ 0 ][ 1 ]();
+		await vi.waitFor( () =>
+			expect( window.webContents.send ).toHaveBeenCalledWith( 'open-site-conversation', {
+				siteId: 'wpcom:1',
+				conversationId: 'chat',
+			} )
+		);
 	}
 );
 

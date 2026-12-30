@@ -1202,6 +1202,12 @@ export interface SiteMembers {
 	canUpdate: boolean;
 }
 
+export interface SiteOrganization {
+	name: string;
+	/** URLs of the other sites in the organization, not including its home. */
+	sites: string[];
+}
+
 export interface SiteBotAccess {
 	people: { id: string; allBots: boolean }[];
 }

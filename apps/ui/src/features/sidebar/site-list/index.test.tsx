@@ -138,6 +138,10 @@ function liveCopy( liveName = 'North Studio', connected = true, agents?: SiteAge
 	} satisfies Parameters< typeof createFakeConnector >[ 1 ];
 }
 
+const northOrganization = { name: 'North team', sites: [] };
+const readNorthOrganization: Connector[ 'runSitesAction' ] = async ( _provider, action, input ) =>
+	action === 'getOrganization' && input?.site === '41' ? northOrganization : null;
+
 describe( 'sidebar organizations', () => {
 	const helper = { id: 'helper', name: 'Site helper' };
 	const group = ( name: string ) => within( screen.getByRole( 'group', { name } ) );
@@ -195,6 +199,63 @@ describe( 'sidebar organizations', () => {
 		expect( switcher( 'My organization' ) ).toBeVisible();
 	} );
 
+	it( 'keeps a live site with a bot but no organization in the personal site list only', async () => {
+		const { user } = await setup( {
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			methods: { ...liveCopy( 'North site', false, [ helper ] ), runSitesAction: async () => null },
+		} );
+		expect( await siteButton( 'North site' ) ).toBeVisible();
+		await user.click( switcher( TEST_USER.displayName ) );
+		const menu = within( await screen.findByRole( 'menu' ) );
+		expect( menu.getAllByRole( 'menuitem' ) ).toEqual( [
+			menu.getByRole( 'menuitem', { name: 'Members' } ),
+		] );
+	} );
+
+	it( 'shows the home and listed live sites in an organization, but not unrelated sites', async () => {
+		const methods = liveCopy( 'North site', true, [ helper ] );
+		const { user } = await setup( {
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			methods: {
+				...methods,
+				listAccountSites: async ( provider ) => {
+					const sites: object[] = await methods.listAccountSites( provider );
+					return sites.flatMap( ( site ) => [
+						site,
+						{ ...site, id: 42, name: 'East site', url: 'http://east.example/', agents: [] },
+						{ ...site, id: 43, name: 'South site', url: 'https://south.example', agents: [] },
+					] ) as never;
+				},
+				getRemoteSites: async ( provider ) => {
+					const connections: object[] = await methods.getRemoteSites( provider );
+					return connections.map( ( connection ) => ( {
+						...connection,
+						id: 42,
+						name: 'East site',
+						url: 'http://east.example/',
+						agents: [],
+					} ) ) as never;
+				},
+				runSitesAction: async ( _provider, action, input ) =>
+					action === 'getOrganization' && input?.site === '41'
+						? { ...northOrganization, sites: [ 'https://east.example' ] }
+						: null,
+			},
+		} );
+		expect( await siteButton( 'South site' ) ).toBeVisible();
+		await user.click( switcher( TEST_USER.displayName ) );
+		await user.click( await screen.findByRole( 'menuitem', { name: 'North team' } ) );
+		expect( switcher( 'North team' ) ).toHaveTextContent( 'North team' );
+		expect( await siteButton( 'North site' ) ).toBeVisible();
+		expect( await siteButton( 'East site' ) ).toBeVisible();
+		expect( await siteButton( 'My site' ) ).toBeVisible();
+		expect(
+			group( 'Sites' ).queryByRole( 'button', { name: 'South site' } )
+		).not.toBeInTheDocument();
+	} );
+
 	it( 'switches organizations without navigating, restores the choice and reveals an outside chat', async () => {
 		const siteChat = ( id: string, ownerSiteId: string ) => ( {
 			summary: makeSession( { id, ownerSiteId, firstPrompt: id, updatedAt: ago( 0 ) } ),
@@ -210,7 +271,10 @@ describe( 'sidebar organizations', () => {
 				siteChat( 'Local recent', 'one' ),
 				siteChat( 'Outside recent', 'two' ),
 			],
-			methods: liveCopy( 'North site', true, [ helper ] ),
+			methods: {
+				...liveCopy( 'North site', true, [ helper ] ),
+				runSitesAction: readNorthOrganization,
+			},
 		};
 		const view = await setup( options );
 		expect( await siteButton( 'Running site' ) ).toBeVisible();
@@ -218,7 +282,7 @@ describe( 'sidebar organizations', () => {
 		const trigger = switcher( TEST_USER.displayName );
 		trigger.focus();
 		await view.user.keyboard( '{Enter}' );
-		const option = await screen.findByRole( 'menuitem', { name: 'North site' } );
+		const option = await screen.findByRole( 'menuitem', { name: 'North team' } );
 		await view.user.keyboard( '{End}' );
 		expect( option ).toHaveFocus();
 		await view.user.keyboard( '{Enter}' );
@@ -237,9 +301,20 @@ describe( 'sidebar organizations', () => {
 		};
 		await expectLiveScope();
 		view.unmount();
-		const restarted = await setup( options );
+		const organization = deferred< typeof northOrganization >();
+		const restarted = await setup( {
+			...options,
+			methods: {
+				...options.methods,
+				runSitesAction: async ( _provider, action ) =>
+					action === 'getOrganization' ? organization.promise : null,
+			},
+		} );
+		expect( await siteButton( 'North site' ) ).toBeVisible();
+		expect( switcher( TEST_USER.displayName ) ).toBeVisible();
+		organization.resolve( northOrganization );
+		await waitFor( () => expect( switcher( 'North team' ) ).toBeVisible() );
 		await expectLiveScope();
-		expect( switcher( 'North site' ) ).toBeVisible();
 		await act( () => restarted.history.push( '/sessions/Outside%20recent' ) );
 		await waitFor( () => expect( switcher( TEST_USER.displayName ) ).toBeVisible() );
 		expect( await siteButton( 'Running site' ) ).toBeVisible();
@@ -250,10 +325,16 @@ describe( 'sidebar organizations', () => {
 
 	it( 'falls back to the personal organization when the selected site disappears', async () => {
 		const options = { user: TEST_USER, preferences: { multiplayer: true } };
-		const view = await setup( { ...options, methods: liveCopy( 'North site', true, [ helper ] ) } );
+		const view = await setup( {
+			...options,
+			methods: {
+				...liveCopy( 'North site', true, [ helper ] ),
+				runSitesAction: readNorthOrganization,
+			},
+		} );
 		await view.user.click( switcher( TEST_USER.displayName ) );
-		await view.user.click( await screen.findByRole( 'menuitem', { name: 'North site' } ) );
-		expect( switcher( 'North site' ) ).toBeVisible();
+		await view.user.click( await screen.findByRole( 'menuitem', { name: 'North team' } ) );
+		expect( switcher( 'North team' ) ).toBeVisible();
 		view.unmount();
 		await setup( options );
 		expect( switcher( TEST_USER.displayName ) ).toBeVisible();
@@ -274,11 +355,12 @@ describe( 'sidebar organizations', () => {
 						{ ...site, id: 42, name: 'South site', url: 'https://south.example' },
 					] ) as never;
 				},
-				runSitesAction: async ( _provider, action ) => ( action === 'listMentions' ? [] : null ),
+				runSitesAction: async ( provider, action, input ) =>
+					action === 'listMentions' ? [] : readNorthOrganization( provider, action, input ),
 			},
 		} );
 		await user.click( switcher( TEST_USER.displayName ) );
-		await user.click( await screen.findByRole( 'menuitem', { name: 'North site' } ) );
+		await user.click( await screen.findByRole( 'menuitem', { name: 'North team' } ) );
 		expect( screen.queryByRole( 'button', { name: 'South site' } ) ).not.toBeInTheDocument();
 		connector.runSitesAction.mockClear();
 		await act( () =>
@@ -448,7 +530,10 @@ describe( 'Sites workspace', () => {
 	it( 'opens from the sidebar, follows the organization, and opens a connected site', async () => {
 		const options = {
 			user: TEST_USER,
-			methods: liveCopy( 'North site', true, [ { id: 'helper', name: 'Site helper' } ] ),
+			methods: {
+				...liveCopy( 'North site', true, [ { id: 'helper', name: 'Site helper' } ] ),
+				runSitesAction: readNorthOrganization,
+			},
 			preferences: { multiplayer: true },
 		};
 		const view = await setup( options );
@@ -465,7 +550,7 @@ describe( 'Sites workspace', () => {
 		await view.user.click(
 			screen.getByRole( 'button', { name: `Organization: ${ TEST_USER.displayName }` } )
 		);
-		await view.user.click( await screen.findByRole( 'menuitem', { name: 'North site' } ) );
+		await view.user.click( await screen.findByRole( 'menuitem', { name: 'North team' } ) );
 		expect( sites.getAllByRole( 'listitem' ) ).toHaveLength( 1 );
 
 		fireEvent.contextMenu( pair );

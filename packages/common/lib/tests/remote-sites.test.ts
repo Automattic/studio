@@ -88,15 +88,18 @@ it( 'records each sync and keeps the times of the others', async () => {
 	} );
 } );
 
-it( 'records when a sync last included the database, and keeps it through file-only syncs', async () => {
-	await rememberRemoteSite( 'wpcom', 'local-a', listedSite, { synced: 'pull', database: true } );
-	const [ pulled ] = await getRemoteSites( 'wpcom', 'local-a' );
-	expect( pulled.lastDatabaseSyncTimestamp ).toBe( pulled.lastPullTimestamp );
+it( 'records when a sync started to copy the database, and keeps it through file-only syncs', async () => {
+	const databaseCopiedAt = Date.parse( '2026-11-01T10:00:00.000Z' );
+	const lastDatabaseSyncTimestamp = '2026-11-01T10:00:00.000Z';
+	await rememberRemoteSite( 'wpcom', 'local-a', listedSite, { synced: 'pull', databaseCopiedAt } );
+	expect( await getRemoteSites( 'wpcom', 'local-a' ) ).toMatchObject( [
+		{ lastDatabaseSyncTimestamp },
+	] );
 
-	await rememberRemoteSite( 'wpcom', 'local-a', listedSite, { synced: 'push', database: false } );
+	await rememberRemoteSite( 'wpcom', 'local-a', listedSite, { synced: 'push' } );
 	const [ pushedFiles ] = await getRemoteSites( 'wpcom', 'local-a' );
 	expect( pushedFiles.lastPushTimestamp ).not.toBeNull();
-	expect( pushedFiles.lastDatabaseSyncTimestamp ).toBe( pulled.lastPullTimestamp );
+	expect( pushedFiles.lastDatabaseSyncTimestamp ).toBe( lastDatabaseSyncTimestamp );
 } );
 
 it( 'starts recording database syncs on a connection saved before them from its last sync', async () => {
@@ -113,7 +116,7 @@ it( 'starts recording database syncs on a connection saved before them from its 
 		];
 	} );
 
-	await rememberRemoteSite( 'wpcom', 'local-a', listedSite, { synced: 'push', database: false } );
+	await rememberRemoteSite( 'wpcom', 'local-a', listedSite, { synced: 'push' } );
 
 	const [ site ] = await getRemoteSites( 'wpcom', 'local-a' );
 	expect( site.lastDatabaseSyncTimestamp ).toBe( lastPullTimestamp );
@@ -251,9 +254,16 @@ it( 'updates an existing destination without dropping other legacy connections',
 } );
 
 it( 'records when a published push included the database', async () => {
-	await recordRemoteSitePublish( 'wpcom', 'local-a', listedSite, 'new-version', true );
+	const copiedAt = '2026-11-01T10:00:00.000Z';
+	await recordRemoteSitePublish(
+		'wpcom',
+		'local-a',
+		listedSite,
+		'new-version',
+		Date.parse( copiedAt )
+	);
 	const [ site ] = await getRemoteSites( 'wpcom', 'local-a' );
-	expect( site.lastDatabaseSyncTimestamp ).toBe( site.lastPushTimestamp );
+	expect( site.lastDatabaseSyncTimestamp ).toBe( copiedAt );
 } );
 
 it( 'keeps existing connections when a new destination is pushed from the CLI', async () => {

@@ -148,7 +148,7 @@ export async function runCommand(
 			...( pushed.launchError
 				? { kind: 'error', message: pushed.launchError }
 				: pushed.completed
-				? { kind: 'success', ...( pushed.warning ? { warning: pushed.warning } : {} ) }
+				? { kind: 'success' }
 				: { kind: 'cancelled' } ),
 		} );
 	}
@@ -184,8 +184,6 @@ type PushOutcome = {
 	remoteSite?: RemoteSite;
 	completed?: boolean;
 	launchError?: string;
-	// Something the user should know about a push that went ahead.
-	warning?: string;
 	// The step a failure is attributed to when its error names no cause of its own.
 	failurePhase?: SyncFailurePhase;
 };
@@ -322,8 +320,7 @@ async function runPush(
 			site.id,
 			remoteSite,
 			logger,
-			confirmOverwriteLiveChanges,
-			pushed
+			confirmOverwriteLiveChanges
 		) )
 	) {
 		return;
@@ -338,6 +335,8 @@ async function runPush(
 		logger.reportSuccess( __( 'SQLite integration configured as needed' ) );
 		reportPhase( 'creatingBackup' );
 	}
+	// What changes on the live site from here on isn't in the pushed copy.
+	const copiedAt = Date.now();
 	const tempDir = await fs.promises.mkdtemp( path.join( os.tmpdir(), 'studio-sync' ) );
 	const removeTempDir = () => fs.promises.rm( tempDir, { recursive: true, force: true } );
 	const forgetTempDir = onCancel( removeTempDir );
@@ -463,7 +462,7 @@ async function runPush(
 					site.id,
 					remoteSite,
 					localVersionId,
-					replacesDatabase
+					replacesDatabase ? copiedAt : undefined
 				);
 			}
 		} catch ( error ) {
@@ -499,8 +498,7 @@ async function confirmLiveChanges(
 	localSiteId: string,
 	remoteSite: RemoteSite,
 	logger: Logger< LoggerAction >,
-	confirmOverwrite: PushFlags[ 'confirmOverwriteLiveChanges' ],
-	pushed: PushOutcome
+	confirmOverwrite: PushFlags[ 'confirmOverwriteLiveChanges' ]
 ): Promise< boolean > {
 	const service = getProviderServices( provider ).sites!;
 	if ( ! service.liveChanges ) {
@@ -520,11 +518,6 @@ async function confirmLiveChanges(
 	} );
 	if ( check.kind === 'skipped' ) {
 		logger.spinner.stop();
-		return true;
-	}
-	if ( check.kind === 'failed' ) {
-		logger.reportWarning( check.warning );
-		pushed.warning = check.warning;
 		return true;
 	}
 	if ( check.kind === 'unchanged' ) {

@@ -124,8 +124,8 @@ export async function saveSnapshotToConfig(
 /**
  * Attaches a pulled preview to the local site it was pulled into, so updating the preview pushes
  * this site to it. A preview already attached to another local site keeps that link. Without
- * `sync`, the pull was partial, so what the two have in common is unknown. `database` is whether
- * the pull included the database.
+ * `sync`, the pull was partial, so what the two have in common is unknown. `databaseCopiedAt`
+ * is when the pull started to copy the database, if it did.
  */
 export async function linkPulledPreview(
 	localSiteId: string,
@@ -133,7 +133,7 @@ export async function linkPulledPreview(
 	preview: PreviewSite,
 	remote: SyncSite,
 	sync?: { versionId?: string; syncedAt: number },
-	database = false
+	databaseCopiedAt?: number
 ): Promise< void > {
 	const fields = previewFields( preview );
 	return updateConfig( ( config ) => {
@@ -148,7 +148,7 @@ export async function linkPulledPreview(
 			const connection = destinationConnection( local, 'wpcom', String( userId ), remote.id );
 			setRemoteSiteDetails( connection, 'wpcom', remote );
 			const pulledAt = sync?.syncedAt ?? Date.now();
-			recordDatabaseSync( connection, database, pulledAt );
+			recordDatabaseSync( connection, databaseCopiedAt );
 			recordTransfer( connection, 'pull', sync ? sync.versionId : null, pulledAt );
 		}
 		if ( ! snapshot.localSiteId ) snapshot.localSiteId = localSiteId;

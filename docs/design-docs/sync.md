@@ -79,11 +79,14 @@ When the user initiates the **Push**, Studio creates a backup archive containing
 
 ### Live changes guard
 
-Pushing the database replaces the live one, so whatever changed on the live site since the local copy was taken would be lost. Before a push that includes the database (`all` or `sqls`) to a WordPress.com site, Studio asks the live site what changed since the connection's last pull or push that included the database (`lastDatabaseSyncTimestamp`; a file-only sync doesn't move it):
+Pushing the database replaces the live one, so whatever changed on the live site since the local copy was taken would be lost. Before a push that includes the database (`all` or `sqls`) to a WordPress.com, Pressable or SSH site, Studio asks the live site what changed since the connection's last pull or push that included the database (`lastDatabaseSyncTimestamp`; a file-only sync doesn't move it, and it is the time the copy started, so a change made during a long pull counts):
 
 - content: posts of any type and status, including pages and trashed posts, modified since then, and media uploaded since then,
 - design: templates, template parts, navigation menus (block and classic), synced patterns and global styles modified since then,
-- comments made since then.
+- comments made since then,
+- on an SSH site, WooCommerce orders placed or updated since then, whether WooCommerce keeps them in its own table or as posts.
+
+Over SSH, Studio counts them in the database with its own WP-CLI, without loading the site's plugins, and corrects for a server clock that differs from the computer's.
 
 WordPress.com filters by these times on its side. Posts and menu items take the time in UTC; the comments and media endpoints compare it with the site's local dates, so Studio sends those the site's local time, using the offset the site's time zone had then rather than today's, and the earlier reading when the clocks went back. When something changed, the push stops before exporting anything:
 
@@ -93,15 +96,16 @@ WordPress.com filters by these times on its side. Posts and menu items take the 
 
 Pulling instead keeps the live changes, but it replaces the local database too, so the local changes would have to be made again.
 
-The check lives in `checkLiveChanges` (`packages/common/lib/sync/live-changes.ts`), which the CLI's push runs; the Studio apps and the agent push through it. A check that fails, for example on a Jetpack site that blocks the posts endpoint, lets the push go ahead and says so in the result. When only some of its requests fail, a change the others found still stops the push.
+The check lives in `checkLiveChanges` (`packages/common/lib/sync/live-changes.ts`), which the CLI's push runs; the Studio apps and the agent push through it. A check that fails, for example on a Jetpack site that blocks the posts endpoint, stops the push the same way, and the message says that Studio could not check. When only some of its requests fail, a change the others found still stops the push.
 
 This is interim protection, not merging. It does not see:
 
-- orders, settings, users or plugin tables,
+- orders on WordPress.com and Pressable sites,
+- settings, users or plugin tables, such as form entries,
+- changes made after the check, while the push runs,
 - items deleted permanently on the live site (emptied trash, a reset template, a deleted comment),
 - changes on a connection that was never synced with the database, or was disconnected and connected again, since there is nothing to compare with,
-- changes made while a long pull was running, since the sync time is when the pull finished,
-- changes hidden by a clock that differs from WordPress.com's, since the sync time comes from the local clock.
+- changes on WordPress.com hidden by a clock that differs from its own, since the sync time comes from the local clock.
 
 The safe site publishing proposal (Automattic/studio#6024, `docs/design-docs/safe-site-publishing.md` on its branch) describes the intended model, which merges live and local changes instead.
 

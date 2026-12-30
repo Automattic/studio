@@ -98,7 +98,7 @@ describe( 'CLI: studio pull', () => {
 			expect( rememberRemoteSite ).toHaveBeenCalledWith( 'wpcom', site.id, remoteSite, {
 				synced: 'pull',
 				localVersionId: version,
-				database,
+				databaseCopiedAt: database ? expect.any( Number ) : undefined,
 			} );
 		}
 	);

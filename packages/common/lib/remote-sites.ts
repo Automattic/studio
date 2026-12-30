@@ -149,18 +149,18 @@ export function setRemoteSiteDetails< Id extends SitesProviderId >(
 	if ( typeof lastPullTimestamp === 'string' ) connection.lastPullTimestamp = lastPullTimestamp;
 }
 
-// Records a sync that just finished, and whether it included the database, which the
-// live-changes check compares with. A provider that receives a static copy has no database.
+// Records a sync that just finished, and when it started to copy the database, if it included it,
+// which the live-changes check compares with. A provider that receives a static copy has no database.
 function recordSync(
 	connection: SiteConnection,
 	provider: SitesProviderId,
 	direction: 'push' | 'pull',
 	localVersionId: string | null | undefined,
-	database: boolean
+	databaseCopiedAt: number | undefined
 ) {
 	const at = Date.now();
 	if ( getProviderSites( provider ).content !== 'static' ) {
-		recordDatabaseSync( connection, database, at );
+		recordDatabaseSync( connection, databaseCopiedAt );
 	}
 	recordTransfer( connection, direction, localVersionId, at );
 }
@@ -172,13 +172,18 @@ export async function rememberRemoteSite< Id extends SitesProviderId >(
 	{
 		synced,
 		localVersionId,
-		database = false,
-	}: { synced?: 'push' | 'pull'; localVersionId?: string | null; database?: boolean } = {}
+		databaseCopiedAt,
+	}: {
+		synced?: 'push' | 'pull';
+		localVersionId?: string | null;
+		databaseCopiedAt?: number;
+	} = {}
 ): Promise< void > {
 	await updateConnections( provider, localSiteId, ( local, account ) => {
 		const connection = destinationConnection( local, provider, account, site.id );
 		setRemoteSiteDetails( connection, provider, site );
-		if ( synced ) recordSync( connection, provider, synced, localVersionId ?? null, database );
+		if ( synced )
+			recordSync( connection, provider, synced, localVersionId ?? null, databaseCopiedAt );
 	} );
 }
 
@@ -227,6 +232,7 @@ export async function saveRemoteSite< Id extends SitesProviderId >(
 		localVersionId: _version,
 		lastPushTimestamp: _push,
 		lastPullTimestamp: _pull,
+		lastDatabaseSyncTimestamp: _databaseSync,
 		...details
 	} = remoteSiteDetails( site );
 	await updateConfig( ( config ) => {
@@ -301,7 +307,7 @@ async function savePublishingSite< Id extends SitesProviderId >(
 	localSiteId: string,
 	site: ProviderSites[ Id ],
 	localVersionId?: string | null,
-	database = false
+	databaseCopiedAt?: number
 ): Promise< void > {
 	await updateConfig( ( config ) => {
 		const account = getAccount( config, provider );
@@ -315,7 +321,7 @@ async function savePublishingSite< Id extends SitesProviderId >(
 		const replacing = ! published || connection.site.launchAfterPush;
 		setRemoteSiteDetails( connection, provider, site );
 		if ( published ) {
-			recordSync( connection, provider, 'push', localVersionId, database );
+			recordSync( connection, provider, 'push', localVersionId, databaseCopiedAt );
 		}
 		if ( replacing ) replacePublishingDestination( config, local, connection );
 	} );
@@ -326,9 +332,9 @@ export function recordRemoteSitePublish< Id extends SitesProviderId >(
 	localSiteId: string,
 	site: ProviderSites[ Id ],
 	localVersionId: string | null,
-	database = false
+	databaseCopiedAt?: number
 ): Promise< void > {
-	return savePublishingSite( provider, localSiteId, site, localVersionId, database );
+	return savePublishingSite( provider, localSiteId, site, localVersionId, databaseCopiedAt );
 }
 
 export function connectPublishingSite< Id extends SitesProviderId >(

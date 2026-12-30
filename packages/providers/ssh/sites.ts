@@ -18,6 +18,7 @@ import {
 import { connectAgent, resolveAgentEndpoint, runPhp } from './agent';
 import { sshProvider, type SshSite } from './descriptor';
 import { openLiveSite } from './live';
+import { fetchLiveChangesOverSsh } from './live-changes';
 import { pullOverSsh } from './pull';
 import { pushOverSsh } from './push';
 import { inSite, shellQuote, uploadWpCli, withSsh, wpJson, type SshConnection } from './shell';
@@ -162,6 +163,7 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 	},
 	push: ( _config, site, content, _options, onStatus, signal ) =>
 		pushOverSsh( connection( site ), content, onStatus, signal ),
+	liveChanges: ( _config, site, since ) => fetchLiveChangesOverSsh( connection( site ), since ),
 	pullArchive: ( _config, site, options, archive, onProgress, signal ) =>
 		pullOverSsh( connection( site ), options, archive, onProgress, signal ),
 	openLive: ( _config, site, options ) => openLiveSite( connection( site ), site.url, options ),

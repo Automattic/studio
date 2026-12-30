@@ -75,6 +75,7 @@ vi.mock( '@studio/providers/services', async ( importOriginal ) => {
 		} ),
 	};
 } );
+vi.mock( 'cli/lib/tracks' );
 vi.mock( 'cli/lib/snapshots', () => ( {
 	getSnapshotsFromConfig: vi.fn().mockResolvedValue( [] ),
 } ) );
@@ -168,7 +169,7 @@ describe( 'CLI: studio push', () => {
 					site.id,
 					expect.objectContaining( { launchAfterPush: false } ),
 					expect.anything(),
-					true
+					expect.any( Number )
 				);
 			}
 			expect( reported().at( -1 ) ).toMatchObject( { kind: failed ? 'error' : 'success' } );
@@ -489,6 +490,7 @@ describe( 'CLI: studio push when the live site changed since the last sync', () 
 	} );
 
 	it( 'does not check a push that leaves the database alone', async () => {
+		vi.spyOn( fs, 'readdirSync' ).mockReturnValueOnce( [] );
 		await runCommand( site.path, [ 'uploads' ], String( remoteSite.id ) );
 
 		expect( wpcomSites.liveChanges ).not.toHaveBeenCalled();
@@ -504,20 +506,16 @@ describe( 'CLI: studio push when the live site changed since the last sync', () 
 		expect( wpcomSites.push ).toHaveBeenCalled();
 	} );
 
-	it( 'warns and pushes when the live site cannot be checked', async () => {
+	it( 'refuses when the live site cannot be checked', async () => {
 		vi.mocked( wpcomSites.liveChanges! ).mockRejectedValue( new Error( 'Forbidden' ) );
-		const messages: string[] = [];
-		const logger = new Logger< never >( { onProgress: ( message ) => messages.push( message ) } );
 
 		await expect(
-			runCommand( site.path, [ 'all' ], String( remoteSite.id ), logger )
-		).resolves.toBe( remoteSite );
-
-		expect( messages ).toContainEqual( expect.stringContaining( 'Could not check Live' ) );
-		expect( reported().at( -1 ) ).toMatchObject( {
-			kind: 'success',
-			warning: expect.stringContaining( 'Could not check Live' ),
+			runCommand( site.path, [ 'all' ], String( remoteSite.id ) )
+		).rejects.toMatchObject( {
+			code: 'live_changed',
+			message: expect.stringContaining( 'Could not check Live' ),
 		} );
+		expect( wpcomSites.push ).not.toHaveBeenCalled();
 	} );
 } );
 
@@ -590,7 +588,7 @@ describe( 'CLI: studio push to a provider that publishes a static copy', () => {
 			site.id,
 			expect.objectContaining( { id: 'spc_2' } ),
 			'before-upload',
-			false
+			undefined
 		);
 		expect(
 			reported().flatMap( ( activity ) =>
@@ -619,7 +617,8 @@ describe( 'CLI: studio push to a provider that publishes a static copy', () => {
 			'spacefast',
 			site.id,
 			expect.objectContaining( { url: renamed.url } ),
-			'before-upload'
+			'before-upload',
+			undefined
 		);
 	} );
 

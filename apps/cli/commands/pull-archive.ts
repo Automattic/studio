@@ -285,6 +285,8 @@ export async function runCommand(
 		const tempDir = await fs.promises.mkdtemp( path.join( os.tmpdir(), 'studio-sync' ) );
 
 		try {
+			// The live site can change while it is copied, so the copy counts from its start.
+			const copiedAt = Date.now();
 			const destPath = await fetchArchive( tempDir );
 			if ( ! destPath ) {
 				return;
@@ -346,7 +348,10 @@ export async function runCommand(
 				await rememberRemoteSite( provider, site.id, remoteSite, {
 					synced: 'pull',
 					localVersionId,
-					database: optionsToSync.includes( 'all' ) || optionsToSync.includes( 'sqls' ),
+					databaseCopiedAt:
+						optionsToSync.includes( 'all' ) || optionsToSync.includes( 'sqls' )
+							? copiedAt
+							: undefined,
 				} );
 			} catch ( error ) {
 				logger.reportError( new LoggerError( 'Failed to save connected site', error ), false );

@@ -37,7 +37,7 @@ export const pushSiteTool = defineTool(
 		'with none, when the user wants Pressable or you suggest it, say to choose **Publish → Connect to an existing site** and pick a Pressable site they already have, listed with their WordPress.com sites, since Publish creates none there; ' +
 		'with none otherwise, ask in plain text for the URL or ID of the WordPress.com site to push to only when the conversation points to one the user already has, without AskUserQuestion, and wait for the reply; ' +
 		'without such a site, neither ask for a URL nor offer another site: say that Publish in WordPress Studio creates a site for it. ' +
-		'A push that includes the database (options all or sqls) replaces the live database, so it fails when posts, pages, media, templates, menus, patterns, styles or comments changed on the live site since the last database pull or push, and the error says what changed. ' +
+		'A push that includes the database (options all or sqls) replaces the live database, so it fails when posts, pages, media, templates, menus, patterns, styles, comments or, over SSH, WooCommerce orders changed on the live site since the last database pull or push, or when Studio could not check, and the error says which. ' +
 		'Then tell the user what changed and that publishing would lose it, and ask whether to publish anyway. If you suggest pulling instead, say that a pull keeps the live changes but replaces the local site, losing its unpublished changes. Call it again with overwriteLiveChanges only when they choose to publish anyway.',
 	{
 		nameOrPath: Type.String( { description: 'The local site name or file system path' } ),

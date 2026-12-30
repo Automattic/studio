@@ -478,6 +478,8 @@ export interface LiveChanges {
 	posts: number;
 	comments: number;
 	siteDesign: number;
+	// WooCommerce orders placed or updated, for a provider that can read them.
+	orders?: number;
 }
 
 export type SiteVisibility = 'public' | 'coming-soon' | 'private';

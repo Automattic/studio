@@ -1102,7 +1102,7 @@ async function refusePushOverLiveChanges() {
 it( 'offers to publish anyway when the live site changed since the last sync', async () => {
 	const { connector, user } = await refusePushOverLiveChanges();
 	await user.click( await screen.findByRole( 'button', { name: 'Publish anyway…' } ) );
-	const dialog = await screen.findByRole( 'alertdialog', { name: 'Publish changes?' } );
+	const dialog = await screen.findByRole( 'alertdialog', { name: /^Publish to .+\?$/ } );
 	expect(
 		within( dialog ).getByText( /Since your last sync, Live has 2 content changes\./ )
 	).toBeVisible();
@@ -1127,7 +1127,7 @@ it( 'offers publishing anyway only while the selection still includes the databa
 		).toMatchObject( { title: 'Publishing didn’t finish', action: undefined } )
 	);
 	await user.click( await screen.findByRole( 'button', { name: 'Publish anyway…' } ) );
-	const dialog = await screen.findByRole( 'alertdialog', { name: 'Publish changes?' } );
+	const dialog = await screen.findByRole( 'alertdialog', { name: /^Publish to .+\?$/ } );
 	expect( within( dialog ).getByRole( 'button', { name: 'Publish anyway' } ) ).toBeVisible();
 	await user.click( within( dialog ).getByRole( 'button', { name: 'What to publish' } ) );
 	await user.click( await screen.findByRole( 'checkbox', { name: /Database/ } ) );

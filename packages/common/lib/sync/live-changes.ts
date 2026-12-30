@@ -29,40 +29,53 @@ export function getLastSyncTime(
 		.at( -1 );
 }
 
-function hasLiveChanges( { posts, comments, siteDesign }: LiveChanges ): boolean {
-	return posts > 0 || comments > 0 || siteDesign > 0;
+function hasLiveChanges( { posts, comments, siteDesign, orders = 0 }: LiveChanges ): boolean {
+	return posts > 0 || comments > 0 || siteDesign > 0 || orders > 0;
+}
+
+function joinParts( parts: string[] ): string {
+	switch ( parts.length ) {
+		case 1:
+			return parts[ 0 ];
+		case 2:
+			return sprintf(
+				/* translators: 1: and 2: counts, such as "2 content changes" and "1 new comment" */
+				__( '%1$s and %2$s' ),
+				...( parts as [ string, string ] )
+			);
+		case 3:
+			return sprintf(
+				/* translators: 1:, 2: and 3: counts, such as "2 content changes", "3 design changes" and "1 new comment" */
+				__( '%1$s, %2$s and %3$s' ),
+				...( parts as [ string, string, string ] )
+			);
+		default:
+			return sprintf(
+				/* translators: 1: to 4: counts, such as "1 new or updated order", "2 content changes", "3 design changes" and "1 new comment" */
+				__( '%1$s, %2$s, %3$s and %4$s' ),
+				...( parts as [ string, string, string, string ] )
+			);
+	}
 }
 
 // Posts, pages and media count as content; templates, template parts, menus, synced patterns and
 // global styles as design.
 function getLiveChangesMessage(
 	siteName: string,
-	{ posts, comments, siteDesign }: LiveChanges
+	{ posts, comments, siteDesign, orders = 0 }: LiveChanges
 ): string {
-	const parts = [
-		posts ? sprintf( _n( '%d content change', '%d content changes', posts ), posts ) : '',
-		siteDesign
-			? sprintf( _n( '%d design change', '%d design changes', siteDesign ), siteDesign )
-			: '',
-		comments ? sprintf( _n( '%d new comment', '%d new comments', comments ), comments ) : '',
-	].filter( Boolean );
-	let changed: string = parts[ 0 ] ?? '';
-	if ( parts.length === 2 ) {
-		changed = sprintf(
-			/* translators: 1: and 2: counts, such as "2 content changes" and "1 new comment" */
-			__( '%1$s and %2$s' ),
-			parts[ 0 ],
-			parts[ 1 ]
-		);
-	} else if ( parts.length === 3 ) {
-		changed = sprintf(
-			/* translators: 1:, 2: and 3: counts, such as "2 content changes", "3 design changes" and "1 new comment" */
-			__( '%1$s, %2$s and %3$s' ),
-			parts[ 0 ],
-			parts[ 1 ],
-			parts[ 2 ]
-		);
-	}
+	const changed = joinParts(
+		[
+			orders
+				? sprintf( _n( '%d new or updated order', '%d new or updated orders', orders ), orders )
+				: '',
+			posts ? sprintf( _n( '%d content change', '%d content changes', posts ), posts ) : '',
+			siteDesign
+				? sprintf( _n( '%d design change', '%d design changes', siteDesign ), siteDesign )
+				: '',
+			comments ? sprintf( _n( '%d new comment', '%d new comments', comments ), comments ) : '',
+		].filter( Boolean )
+	);
 	return sprintf(
 		/* translators: 1: site name, 2: what changed, such as "2 content changes and 5 new comments" */
 		__(
@@ -82,8 +95,8 @@ export type LiveChangesCheck =
 	| { kind: 'unchanged' }
 	// Something changed live: refuse the push, or ask, with `message`.
 	| { kind: 'changed'; message: string }
-	// The check itself failed. The push goes ahead, and the user should see `warning`.
-	| { kind: 'failed'; warning: string };
+	// The check itself failed, so changes may be there: refuse the push, or ask, all the same.
+	| { kind: 'failed'; message: string };
 
 /**
  * Asks the live site what changed since the connection's last database sync. Every Studio app
@@ -108,10 +121,10 @@ export async function checkLiveChanges( {
 	} catch ( error ) {
 		return {
 			kind: 'failed',
-			warning: sprintf(
+			message: sprintf(
 				/* translators: 1: site name, 2: error message */
 				__(
-					'Could not check %1$s for changes made since your last sync, so the push went ahead without that check (%2$s).'
+					'Could not check %1$s for changes made since your last sync (%2$s). Publishing the database replaces the live one, so any such changes would be lost.'
 				),
 				siteName,
 				error instanceof Error ? error.message : String( error )

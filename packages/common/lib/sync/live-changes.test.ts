@@ -75,6 +75,10 @@ describe( 'checkLiveChanges', () => {
 			{ posts: 2, comments: 1, siteDesign: 3 },
 			'Live has 2 content changes, 3 design changes and 1 new comment.',
 		],
+		[
+			{ posts: 2, comments: 1, siteDesign: 3, orders: 1 },
+			'Live has 1 new or updated order, 2 content changes, 3 design changes and 1 new comment.',
+		],
 	] )( 'names what changed in %o', async ( changes, expected ) => {
 		const check = await checkLiveChanges( {
 			connection,
@@ -85,7 +89,7 @@ describe( 'checkLiveChanges', () => {
 		expect( check ).toEqual( { kind: 'changed', message: expect.stringContaining( expected ) } );
 	} );
 
-	it( 'reports a failed check as a warning, so the push can go ahead', async () => {
+	it( 'says so when the check fails, so the push can stop', async () => {
 		const check = await checkLiveChanges( {
 			connection,
 			siteName: 'Live',
@@ -96,7 +100,7 @@ describe( 'checkLiveChanges', () => {
 
 		expect( check ).toEqual( {
 			kind: 'failed',
-			warning: expect.stringMatching( /Could not check Live.*\(Forbidden\)/ ),
+			message: expect.stringMatching( /Could not check Live.*\(Forbidden\)/ ),
 		} );
 	} );
 } );

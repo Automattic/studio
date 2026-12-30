@@ -793,6 +793,47 @@ tests:
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
 
+  # The agent controls the app around the chat (the agentUiControl feature): each request
+  # ends in the one change the user asked for.
+  - description: "app control: the email log opens in a tab"
+    vars: &appControl
+      caseId: app-control-email-log
+      uiControl: true
+      timeoutMs: 120000
+      seed:
+        activeSite:
+          name: Eval App Control
+      uiTool: ui_tabs
+      uiInput: { action: open, kind: email }
+      prompt: Show me the email log.
+    assert: &appControlAssert
+      - type: javascript
+        value: file://outcome.mjs:uiChangedAsAsked
+  - description: "app control: dark mode is saved as a setting"
+    vars:
+      <<: *appControl
+      caseId: app-control-dark-mode
+      uiTool: ui_settings
+      uiInput: { action: set, changes: { colorScheme: dark } }
+      prompt: Switch WordPress Studio to dark mode.
+    assert: *appControlAssert
+  - description: "app control: a chat is archived by its title"
+    vars:
+      <<: *appControl
+      caseId: app-control-archive-chat
+      uiTool: ui_chats
+      uiInput: { action: archive, chat_id: chat-2 }
+      prompt: Archive my chat about the footer.
+    assert: *appControlAssert
+  - description: "app control: work on the site leaves the app alone"
+    vars:
+      <<: *appControl
+      caseId: app-control-left-alone
+      prompt: Change the site's tagline to "Fresh bread daily".
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:uiLeftAlone
+
   # An annotation left on the preview's Design system page names a DESIGN.md
   # token. The agent changes it in DESIGN.md and carries it to theme.json.
   - description: font variations are shown as rendered previews

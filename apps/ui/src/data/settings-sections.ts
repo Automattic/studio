@@ -103,7 +103,7 @@ export const SETTINGS_AI_PROVIDER_IDS = [
 	...AI_PROVIDER_IDS.filter( ( id ) => ! AI_PROVIDER_DISPLAY_ORDER.includes( id ) ),
 ];
 
-export const SETTINGS_SECTION_IDS: readonly SettingsSectionId[] = [
+const SETTINGS_SECTION_IDS: readonly SettingsSectionId[] = [
 	...STUDIO_SECTIONS,
 	...SITE_SECTIONS,
 	'ai',

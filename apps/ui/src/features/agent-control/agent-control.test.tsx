@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 import type { UiControlAction, UiControlResult } from '@studio/agent/protocol/ui-control';
-import type { AgentRunEvent, UserPreferences } from '@/data/core';
+import type { AgentRunEvent, AiSessionSummary, UserPreferences } from '@/data/core';
 import type { ConnectorOverrides } from '@/test/in-memory-connector';
 
 const NOW = '2026-07-01T00:00:00.000Z';
@@ -13,7 +13,8 @@ const NOW = '2026-07-01T00:00:00.000Z';
 async function setup(
 	overrides: ConnectorOverrides = {},
 	sites = [ makeSite( { id: 'one', name: 'First', running: true } ) ],
-	preferences: Partial< UserPreferences > = {}
+	preferences: Partial< UserPreferences > = {},
+	moreSessions: { summary: AiSessionSummary; entries: never[] }[] = []
 ) {
 	const connector = createFakeConnector(
 		{
@@ -24,6 +25,7 @@ async function setup(
 				{ summary: makeSession( { id: 'old', ownerSiteId: 'one', title: 'Before' } ), entries: [] },
 				{ summary: makeSession( { id: 'busy', ownerSiteId: 'one', title: 'Busy' } ), entries: [] },
 				{ summary: makeSession( { id: 'far', ownerSiteId: 'two', title: 'Far' } ), entries: [] },
+				...moreSessions,
 			],
 		},
 		overrides
@@ -73,6 +75,17 @@ it( 'opens, focuses and closes tabs for the agent, and tells it which tabs are o
 
 	await ask( { type: 'tabs.focus', tabId: first.id } );
 	await waitFor( () => expect( emailTab ).toHaveAttribute( 'aria-selected', 'false' ) );
+
+	// WP Admin opens through a sign-in link, which the agent doesn't see.
+	expect(
+		await ask( { type: 'tabs.open', kind: 'admin', path: '/wp-admin/plugins.php' } )
+	).toMatchObject( {
+		data: {
+			tabs: expect.arrayContaining( [
+				expect.objectContaining( { kind: 'admin', path: '/wp-admin/plugins.php' } ),
+			] ),
+		},
+	} );
 
 	expect( await ask( { type: 'tabs.focus', tabId: 'gone' } ) ).toMatchObject( { ok: false } );
 
@@ -242,4 +255,28 @@ it( 'leaves the app alone where the agent has no way to drive it', async () => {
 	} );
 	await act( () => new Promise( ( resolve ) => setTimeout( resolve, 50 ) ) );
 	expect( tabNames() ).toEqual( before );
+} );
+
+it( 'offers channels and the settings of bots only with Multiplayer mode on', async () => {
+	const channel = {
+		summary: makeSession( { id: 'channel', ownerSiteId: 'one', title: 'Team', channelId: 'team' } ),
+		entries: [],
+	};
+	const ask = async ( multiplayer: boolean ) => {
+		const app = await setup( {}, undefined, { multiplayer }, [ channel ] );
+		const answers = [
+			await app.ask( { type: 'chats.list' } ),
+			await app.ask( { type: 'dialogs.open', dialog: 'settings', section: 'nothing' } ),
+		];
+		app.unmount();
+		return JSON.stringify( answers );
+	};
+
+	const off = await ask( false );
+	expect( off ).not.toContain( '"Team"' );
+	expect( off ).not.toContain( 'automations' );
+
+	const on = await ask( true );
+	expect( on ).toContain( '"Team"' );
+	expect( on ).toContain( 'automations' );
 } );

@@ -22,13 +22,14 @@ import { SITE_AGENTS_QUERY_KEY } from '@/data/queries/use-site-agents';
 import { USAGE_NOTICE_QUERY_KEY } from '@/data/queries/use-usage-notice';
 import { USER_PREFERENCES_QUERY_KEY } from '@/data/queries/user-preferences-query';
 import { ACCOUNT_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
-import { isSettingsSection, isSiteSection, SETTINGS_SECTION_IDS } from '@/data/settings-sections';
+import { getSections, isSettingsSection, isSiteSection } from '@/data/settings-sections';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { runPreviewBrowserCommand } from '@/data/preview-browser';
 import { useSessionUIStore } from '@/data/use-session-ui';
 import {
 	DATABASE_HOME_PATH,
 	EMAIL_PREVIEW_PATH,
+	getPagePath,
 	getPreviewRealm,
 	getRealmNavigationPath,
 	getSiteUrl,
@@ -43,7 +44,7 @@ import type {
 	UiTabKind,
 	UiTabState,
 } from '@studio/agent/protocol/ui-control';
-import type { AiSessionSummary, SiteDetails } from '@/data/core';
+import type { AiSessionSummary, SiteDetails, UserPreferences } from '@/data/core';
 
 const KIND_PATHS: Record< UiTabKind, string > = {
 	frontend: '/',
@@ -88,7 +89,7 @@ function describeTabs( workspace: PreviewTabWorkspace ): UiTabState[] {
 	return workspace.tabs.map( ( tab ) => ( {
 		id: tab.id,
 		kind: tab.path === null ? 'blank' : getPreviewRealm( tab.path ),
-		path: tab.path,
+		path: tab.path && getPagePath( tab.path ),
 		title: tab.title,
 		selected: tab.id === workspace.selectedId,
 	} ) );
@@ -127,6 +128,8 @@ export function useAgentUiControl(): void {
 			( await fetchSites( connector, queryClient ) );
 		return local.find( ( candidate ) => candidate.id === id );
 	};
+	const multiplayer = () =>
+		!! queryClient.getQueryData< UserPreferences >( USER_PREFERENCES_QUERY_KEY )?.multiplayer;
 	const readSessions = async () =>
 		queryClient.getQueryData< AiSessionSummary[] >( SESSIONS_QUERY_KEY ) ?? connector.getSessions();
 	// The site on screen when the asking chat is one of its chats. A chat the user left for
@@ -291,11 +294,18 @@ export function useAgentUiControl(): void {
 					return undefined;
 				}
 				const section = action.section ?? 'general';
-				if ( ! isSettingsSection( section ) ) {
+				const { localMachine, globalSkills, checkpoints } = connector.capabilities;
+				const sections = ( [ 'studio', 'site' ] as const ).flatMap( ( scope ) =>
+					getSections( scope, {
+						localMachine,
+						globalSkills,
+						checkpoints,
+						bots: multiplayer(),
+					} ).map( ( { id } ) => id )
+				);
+				if ( ! isSettingsSection( section ) || ! sections.includes( section ) ) {
 					throw new Error(
-						`"${ section }" is not a settings section. The sections: ${ SETTINGS_SECTION_IDS.join(
-							', '
-						) }.`
+						`"${ section }" is not a settings section. The sections: ${ sections.join( ', ' ) }.`
 					);
 				}
 				openSettings(
@@ -326,6 +336,8 @@ export function useAgentUiControl(): void {
 						( session ) =>
 							( !! session.firstPrompt || !! session.title ) &&
 							!! session.archived === !! action.archived &&
+							// The app shows channels only with Multiplayer mode on.
+							( ! session.channelId || multiplayer() ) &&
 							( ! site || aiSessionBelongsToSite( session, site ) )
 					)
 					.sort( ( a, b ) => Date.parse( b.updatedAt ) - Date.parse( a.updatedAt ) );

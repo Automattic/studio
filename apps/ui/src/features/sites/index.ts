@@ -48,6 +48,7 @@ export { SitePreview } from './site-preview';
 export {
 	DATABASE_HOME_PATH,
 	EMAIL_PREVIEW_PATH,
+	getPagePath,
 	getPreviewRealm,
 	getRealmNavigationPath,
 } from './site-preview/address-bar';
@@ -56,7 +57,10 @@ export { usePreviewOpenTracks } from './site-preview/use-preview-open-tracks';
 export { StoppedSitePreview } from './stopped-site-preview';
 export { type AddSiteSection, isAddSiteSection, useOpenAddSite } from './use-open-add-site';
 export { useItemShortcuts } from './use-item-shortcuts';
-export { useSiteManagementActions } from './use-site-management-actions';
+export {
+	useSiteManagementActions,
+	type SiteManagementActionId,
+} from './use-site-management-actions';
 
 export { PanelLayoutControls } from './panel-layout-controls';
 

@@ -70,7 +70,7 @@ interface SessionUIState {
 	tabs: PreviewTabWorkspaces;
 }
 
-type SessionUIAction =
+export type SessionUIAction =
 	| { type: 'panel/set-open'; value: boolean; siteId?: string }
 	| { type: 'panel/toggle' }
 	| { type: 'panel/set-fullscreen'; value: boolean; siteId?: string }

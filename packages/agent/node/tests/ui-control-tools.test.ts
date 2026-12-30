@@ -192,7 +192,7 @@ describe( 'the tools that drive the Studio app', () => {
 				},
 			} )
 		).rejects.toThrow(
-			'Nothing was changed: colorScheme takes one of: system, light, dark; sidebarPins is not a setting; experimental.unknown is not a setting.'
+			'Nothing was changed: colorScheme takes one of: system, light, dark; sidebarPins is not a setting you can change (the user arranges their sidebar); experimental.unknown is not a setting.'
 		);
 		expect( onAskUser ).not.toHaveBeenCalled();
 		expect( settings.write ).not.toHaveBeenCalled();

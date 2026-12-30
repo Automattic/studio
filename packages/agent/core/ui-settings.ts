@@ -14,6 +14,7 @@ import {
 	SUPPORTED_COLOR_SCHEMES,
 } from '@studio/common/lib/user-settings/preferences';
 import { SUPPORTED_TERMINALS } from '@studio/common/lib/user-settings/terminal';
+import { SITES_PROVIDER_IDS } from '@studio/providers';
 import type {
 	UserPreferences,
 	UserPreferencesPatch,
@@ -59,6 +60,7 @@ const SETTINGS = {
 	terminal: { type: 'enum', options: SUPPORTED_TERMINALS },
 	quitSitesBehavior: { type: 'enum', options: QUIT_SITES_BEHAVIORS },
 	defaultSiteDirectory: { type: 'text' },
+	defaultHostingProvider: { type: 'enum', options: SITES_PROVIDER_IDS },
 	autoStartSiteOnChat: BOOLEAN,
 	openChatOnSiteStart: BOOLEAN,
 	hideFrontendAdminBar: BOOLEAN,
@@ -79,6 +81,21 @@ const SETTINGS = {
 >;
 
 type SettingKey = keyof typeof SETTINGS;
+
+// Every other preference the app saves, with why the agent can't change it. A new preference
+// fails the typecheck until it is in one of these two lists.
+const NOT_AGENT_SETTINGS = {
+	experimentalFeatureChange: 'use experimental.<id>',
+	pinnedModelChange: 'the user picks their favorite models',
+	pinnedEffortChange: 'the user picks their favorite models',
+	sidebarPins: 'the user arranges their sidebar',
+	sidebarPinToAdd: 'the user arranges their sidebar',
+	sidebarSectionChange: 'the user arranges their sidebar',
+	sidebarGroupOrder: 'the user arranges their sidebar',
+	sidebarSiteNameChange: 'the user arranges their sidebar',
+	sidebarChatOrder: 'the user arranges their sidebar',
+	surface: 'it is not a setting',
+} as const satisfies Record< Exclude< keyof UserPreferencesPatch, SettingKey >, string >;
 
 const isSettingKey = ( key: string ): key is SettingKey => key in SETTINGS;
 
@@ -157,7 +174,11 @@ export function toPreferencePatches(
 			continue;
 		}
 		if ( ! isSettingKey( key ) ) {
-			problems.push( `${ key } is not a setting` );
+			const reason =
+				key in NOT_AGENT_SETTINGS
+					? ` you can change (${ NOT_AGENT_SETTINGS[ key as keyof typeof NOT_AGENT_SETTINGS ] })`
+					: '';
+			problems.push( `${ key } is not a setting${ reason }` );
 			continue;
 		}
 		const problem = value === null ? undefined : check( SETTINGS[ key ], value );

@@ -33,7 +33,7 @@ import {
 	getPhpMyAdminPath,
 	installBundledPhpMyAdmin,
 } from './lib/dependency-management/phpmyadmin';
-import { scanWordPressFiles } from './lib/native-php/antivirus-scan';
+import { refreshPackedFiles, scanWordPressFiles } from './lib/native-php/antivirus-scan';
 import { whilePreinstallingWpOrgPackages } from './lib/native-php/blueprint-preinstall';
 import { runBlueprint } from './lib/native-php/blueprints';
 import { containsPath, dropCoveredPaths } from './lib/native-php/open-basedir';
@@ -70,6 +70,7 @@ let phpWorkerPool: PhpWorkerPool | null = null;
 let phpProxyServer: http.Server[] | null = null;
 let restartingPromise: Promise< void > | null = null;
 let startupAbortController: AbortController | null = null;
+let packAbortController: AbortController | null = null;
 let startingPromise: Promise< void > | null = null;
 // The `start-server` message whose start is running, so its step times reach only that caller.
 let startingMessageId: string | null = null;
@@ -659,6 +660,7 @@ export async function startServer(
 			stopSignal.throwIfAborted();
 		}
 		phpWorkerPool?.enableIdleTimeout();
+		void packSiteFiles( config, phpVersion );
 	} catch ( error ) {
 		await stopCurrentPhpServer();
 		killPhpProcess();
@@ -675,6 +677,29 @@ export async function startServer(
 		throw error;
 	} finally {
 		startupAbortController = null;
+	}
+}
+
+async function packSiteFiles(
+	config: ServerConfig,
+	phpVersion: ReturnType< typeof resolveSupportedPhpVersion >
+): Promise< void > {
+	if ( process.platform !== 'win32' ) {
+		return;
+	}
+	packAbortController = new AbortController();
+	const { signal } = packAbortController;
+	try {
+		if ( await refreshPackedFiles( config.sitePath, phpVersion, config.siteId, signal ) ) {
+			logToConsole( 'Antivirus software blocked a file this site loaded; restarting PHP server' );
+			restartingPromise ??= restartPhpServer().finally( () => {
+				restartingPromise = null;
+			} );
+		}
+	} catch ( error ) {
+		if ( ! signal.aborted ) {
+			errorToConsole( `Failed to pack the site's files for its next start:`, error );
+		}
 	}
 }
 
@@ -809,6 +834,7 @@ async function stopServer(): Promise< StopServerResult > {
 	}
 
 	runningConfig = null;
+	packAbortController?.abort();
 	await stopSymlinkWatcher();
 	await restartingPromise;
 	await stopSymlinkWatcher();

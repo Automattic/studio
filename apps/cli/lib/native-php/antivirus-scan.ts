@@ -1,9 +1,13 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { readConfig } from '@studio/common/lib/config/store';
 import { getPhpBinaryPath } from 'cli/lib/dependency-management/paths';
-import { getLoadedFilesListPaths } from './site-runtime';
+import { getDefaultPhpArgs } from './config';
+import { getLoadedFilesListPaths, getPackedFilesIndexPath } from './site-runtime';
+import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 
 // The folders holding nearly every file WordPress loads to install itself and to render a
 // page, in the order it needs them. A flat folder has subfolders WordPress rarely loads.
@@ -19,9 +23,21 @@ const WORDPRESS_PHP_FOLDERS = [
 ];
 
 const PHP_PROCESSES = 8;
+const BACKGROUND_PHP_PROCESSES = 4;
 
+// Prints the files it can't open. Antivirus software blocks opening a file it finds a threat in.
 const OPEN_FILES_FROM_STDIN =
-	'while ( ( $file = fgets( STDIN ) ) !== false ) { $handle = @fopen( rtrim( $file ), "rb" ); if ( $handle ) { fclose( $handle ); } }';
+	'while ( ( $file = fgets( STDIN ) ) !== false ) { $file = rtrim( $file ); $handle = @fopen( $file, "rb" ); if ( $handle ) { fclose( $handle ); } elseif ( file_exists( $file ) ) { echo $file, "\\n"; } }';
+
+const PACK_SCRIPT_PATH = path.resolve(
+	import.meta.dirname,
+	// Bundled next to the CLI's php folder; two folders deeper in the source.
+	import.meta.dirname.endsWith( 'native-php' ) ? '../..' : '.',
+	'php',
+	'pack-site-files.php'
+);
+
+type PackedFilesIndex = { zip: string; files: Record< string, [ string, number, number ] > };
 
 async function isPhpExcludedFromDefender(): Promise< boolean > {
 	try {
@@ -76,7 +92,7 @@ export async function listLoadedFiles( sitePath: string, listPath: string ): Pro
  */
 export async function scanWordPressFiles(
 	sitePath: string,
-	phpVersion: Parameters< typeof getPhpBinaryPath >[ 0 ],
+	phpVersion: SupportedPHPVersion,
 	signal?: AbortSignal,
 	siteId?: string
 ): Promise< void > {
@@ -84,35 +100,146 @@ export async function scanWordPressFiles(
 		return;
 	}
 
+	const lists = siteId ? getLoadedFilesListPaths( siteId ) : undefined;
 	const loadedFiles: string[] = [];
-	for ( const listPath of siteId ? Object.values( getLoadedFilesListPaths( siteId ) ) : [] ) {
+	for ( const listPath of lists ? Object.values( lists ) : [] ) {
 		loadedFiles.push( ...( await listLoadedFiles( sitePath, listPath ) ) );
+	}
+	const packed = siteId ? await readPackedFilesIndex( siteId ) : undefined;
+	if ( packed ) {
+		// The start reads the rest from the ZIP, and refreshPackedFiles() has them scanned after it.
+		await openFiles( await listFilesToPack( loadedFiles, packed ), phpVersion, signal );
+		return;
 	}
 	const wordPressFiles: string[] = [];
 	for ( const { folder, recursive } of WORDPRESS_PHP_FOLDERS ) {
 		wordPressFiles.push( ...( await listPhpFiles( path.join( sitePath, folder ), recursive ) ) );
 	}
-	const files = [ ...new Set( [ ...loadedFiles, ...wordPressFiles ] ) ];
-	if ( signal?.aborted ) {
-		return;
+	await openFiles( [ ...new Set( [ ...loadedFiles, ...wordPressFiles ] ) ], phpVersion, signal );
+}
+
+/**
+ * Has antivirus software scan the files a site on Windows just started from its ZIP, and packs
+ * the ones the ZIP lacks for the next start; see `php/packed-files.php`.
+ *
+ * Antivirus software doesn't look inside the ZIP when PHP opens it, so a file it has learned to
+ * recognize since the ZIP was made is caught here. The ZIP is then deleted, and this resolves to
+ * true: the site must restart, to run without that file.
+ */
+export async function refreshPackedFiles(
+	sitePath: string,
+	phpVersion: SupportedPHPVersion,
+	siteId: string,
+	signal: AbortSignal
+): Promise< boolean > {
+	if ( await isPhpExcludedFromDefender() ) {
+		return false;
+	}
+	const indexPath = getPackedFilesIndexPath( siteId );
+	const packed = await readPackedFilesIndex( siteId );
+	let blocked: string[] = [];
+	if ( packed ) {
+		blocked = await openFiles( Object.keys( packed.files ), phpVersion, signal, true );
+		if ( blocked.length ) {
+			// Another program can hold a file for a moment.
+			await setTimeout( 2000, undefined, { signal } );
+			blocked = await openFiles( blocked, phpVersion, signal, true );
+		}
+		if ( blocked.length ) {
+			await fs.promises.rm( indexPath, { force: true } );
+		}
 	}
 
-	const openFiles = ( paths: string[] ) =>
-		new Promise< void >( ( resolve ) => {
-			const php = spawn( getPhpBinaryPath( phpVersion ), [ '-n', '-r', OPEN_FILES_FROM_STDIN ], {
+	const files = await listLoadedFiles( sitePath, getLoadedFilesListPaths( siteId ).start );
+	if (
+		! signal.aborted &&
+		files.length &&
+		( blocked.length || ( await listFilesToPack( files, packed ) ).length )
+	) {
+		await runPhp(
+			[ ...getDefaultPhpArgs( phpVersion ), PACK_SCRIPT_PATH ],
+			JSON.stringify( { site: await fs.promises.realpath( sitePath ), index: indexPath, files } ),
+			phpVersion,
+			signal,
+			true
+		);
+	}
+	return blocked.length > 0 && ! signal.aborted;
+}
+
+async function readPackedFilesIndex( siteId: string ): Promise< PackedFilesIndex | undefined > {
+	try {
+		return JSON.parse( await fs.promises.readFile( getPackedFilesIndexPath( siteId ), 'utf8' ) );
+	} catch {
+		// The site hasn't been packed yet.
+		return undefined;
+	}
+}
+
+// The files the ZIP lacks, or has an older version of.
+async function listFilesToPack( files: string[], packed?: PackedFilesIndex ): Promise< string[] > {
+	const needed = await Promise.all(
+		[ ...new Set( files ) ].map( async ( file ) => {
+			const [ , modified, size ] = packed?.files[ file.replace( /\\/g, '/' ) ] ?? [];
+			const stat = await fs.promises.stat( file ).catch( () => undefined );
+			return stat && ( Math.floor( stat.mtimeMs / 1000 ) !== modified || stat.size !== size );
+		} )
+	);
+	return [ ...new Set( files ) ].filter( ( _file, index ) => needed[ index ] );
+}
+
+// Opens the files with several PHP processes at a time, and resolves to those PHP can't open.
+async function openFiles(
+	files: string[],
+	phpVersion: SupportedPHPVersion,
+	signal?: AbortSignal,
+	inBackground = false
+): Promise< string[] > {
+	const processes = inBackground ? BACKGROUND_PHP_PROCESSES : PHP_PROCESSES;
+	const blocked = await Promise.all(
+		Array.from( { length: Math.min( processes, files.length ) }, ( _, index ) =>
+			runPhp(
+				[ '-n', '-r', OPEN_FILES_FROM_STDIN ],
+				files.filter( ( _file, position ) => position % processes === index ).join( '\n' ),
+				phpVersion,
 				signal,
-				stdio: [ 'pipe', 'ignore', 'ignore' ],
-				windowsHide: true,
-			} );
-			// Nothing depends on this, and a site start reports a PHP that can't run.
-			php.on( 'error', () => resolve() );
-			php.on( 'close', () => resolve() );
-			php.stdin.on( 'error', () => {} );
-			php.stdin.end( paths.join( '\n' ) );
-		} );
-	await Promise.all(
-		Array.from( { length: PHP_PROCESSES }, ( _, index ) =>
-			openFiles( files.filter( ( _file, position ) => position % PHP_PROCESSES === index ) )
+				inBackground
+			)
 		)
 	);
+	return blocked.join( '' ).split( '\n' ).filter( Boolean );
+}
+
+function runPhp(
+	args: string[],
+	input: string,
+	phpVersion: SupportedPHPVersion,
+	signal?: AbortSignal,
+	inBackground = false
+): Promise< string > {
+	return new Promise( ( resolve ) => {
+		if ( signal?.aborted ) {
+			resolve( '' );
+			return;
+		}
+		const php = spawn( getPhpBinaryPath( phpVersion ), args, {
+			signal,
+			stdio: [ 'pipe', 'pipe', 'ignore' ],
+			windowsHide: true,
+		} );
+		if ( inBackground && php.pid ) {
+			try {
+				os.setPriority( php.pid, os.constants.priority.PRIORITY_BELOW_NORMAL );
+			} catch {
+				// It has already exited.
+			}
+		}
+		let output = '';
+		php.stdout.setEncoding( 'utf8' ).on( 'data', ( chunk ) => ( output += chunk ) );
+		// Nothing depends on this, and a site start reports a PHP that can't run.
+		php.on( 'error', () => resolve( '' ) );
+		php.on( 'close', () => resolve( output ) );
+		php.stdin.on( 'error', () => {} );
+		php.stdin.end( input );
+	} );
 }

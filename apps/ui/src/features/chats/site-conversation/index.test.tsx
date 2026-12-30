@@ -1940,6 +1940,68 @@ it.each( [
 	await waitFor( () => expect( answer.closest( '[data-message-id]' ) ).toHaveFocus() );
 } );
 
+it( 'shows where a bot sent messages from here, and goes to them', async () => {
+	const { connector, user } = setup( { path: threadPath } );
+	connector.getSiteConversation.mockRejectedValue( new Error( 'Not found' ) );
+	const to = ( id: string, conversationId: string, runId: string ) => ( {
+		id,
+		conversationId,
+		messageId: `to-${ id }`,
+		runId,
+		agent: 'franklin',
+	} );
+	connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
+		if ( action === 'listChannels' ) {
+			return channelList( [
+				{ id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] },
+				{
+					id: '43',
+					name: 'Office',
+					mainConversationId: 'office-main',
+					threads: [ { id: 'desks', title: 'New desks' } ],
+				},
+			] );
+		}
+		if ( action !== 'readChannelConversation' ) return null;
+		if ( input?.conversation === 'office-main' )
+			return {
+				id: 'office-main',
+				channelId: '43',
+				isMain: true,
+				messages: [
+					{ id: 'to-s1', role: 'assistant', agent: 'franklin', text: 'Is the menu ready?' },
+				],
+			};
+		return {
+			id: 'lunch',
+			channelId: '42',
+			messages: [
+				{ id: 'm1', role: 'user', text: 'Ask the office', sentTo: [ to( 's3', 'desks', 'r2' ) ] },
+				{
+					id: 'm2',
+					role: 'assistant',
+					agent: 'franklin',
+					text: 'Done.',
+					runId: 'r1',
+					sentTo: [ to( 's1', 'office-main', 'r1' ), to( 's2', 'lunch', 'r1' ) ],
+				},
+			],
+		};
+	} );
+	const link = await screen.findByRole( 'link', { name: 'Sent a message to #Office' } );
+	expect(
+		screen
+			.getAllByRole( 'link', { name: /sent a message to/i } )
+			.map( ( { textContent } ) => textContent )
+	).toEqual( [
+		expect.stringMatching( /^Franklin.* sent a message to #Office$/ ),
+		'Sent a message to #Office',
+	] );
+	await user.click( link );
+	const message = await screen.findByText( 'Is the menu ready?' );
+	await waitFor( () => expect( message.closest( '[data-message-id]' ) ).toHaveFocus() );
+} );
+
 it( 'starts the thread on send, posts there with mentions, and stays in the channel', async () => {
 	const { user, history, calls } = setupReplies();
 	const composer = await screen.findByRole( 'combobox', { name: 'Message this channel' } );

@@ -675,6 +675,15 @@ interface SiteTranscriptMessage {
 	runId?: string;
 	// The conversation and turn a bot was in when it sent this one. Only for people who can read that one.
 	sentFrom?: { conversationId: string; runId?: string };
+	// What bots sent to other conversations from here, in the turn that wrote this message, or after it
+	// by a turn that hasn't answered. Only for people who can read the other conversation.
+	sentTo?: {
+		id: string;
+		conversationId: string;
+		messageId: string;
+		runId: string;
+		agent: string;
+	}[];
 	thread?: SiteThreadSummary & { messageCount: number };
 	question?: SiteQuestion;
 	answerTo?: string;

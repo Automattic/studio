@@ -45,7 +45,7 @@ People and bots share channels, and a person mentions a bot to bring it in. Word
 
 **WordPress Studio is the first place to use these bots, not the only one.** It's the most complete one: people create and manage bots there, and work with them beside their sites. People who already work in an AI app such as ChatGPT or Claude can reach the same bots from there _(planned)_. See [Surfaces](#surfaces).
 
-**Here is what running a business together looks like.** A bakery changes its opening hours for the holidays:
+**Here is what running a business together looks like** _(planned)_**.** A bakery changes its opening hours for the holidays:
 
 1. Sam, who works there, asks the bakery's bot to put the holiday hours on the site.
 2. Sam can't edit the site, so the bot shows the change it would make and asks for approval.
@@ -399,7 +399,7 @@ What a turn may do is the narrower of the bot's permissions and the speaker's:
 
 ### Asking for approval
 
-When someone asks for a change they can't make themselves, the bot can prepare it and ask:
+When someone asks for a change they can't make themselves, the bot can prepare it and ask _(planned)_. Today the person asking needs permission to make the change before the bot can prepare it:
 
 1. The bot shows the change it would make, in the conversation.
 2. Someone who is allowed to make that change approves or declines it.
@@ -510,6 +510,8 @@ Bots come first, and channels and teammates follow. Each step is useful without 
 
 **2. Live sites and the team.**
 
+- [ ] A bot preparing a change, for an admin to approve, when the person asking can't make it themselves
+- [ ] A place for invited people to talk to the bots right after they join
 - [ ] Bots in chats on a person's computer that send messages to other channels and threads, and hear back, as they do on live sites
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)
 - [ ] The team channel, and invites from the conversation, which also let the person read the organization's knowledge

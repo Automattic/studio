@@ -10,7 +10,7 @@ import {
 } from '@studio/ds/icons';
 import { DEFAULT_PROVIDER_ID, getDefaultAiModel, normalizeChannelSiteUrl } from '@studio/providers';
 import { Link, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __, _n, _x, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import {
 	Fragment,
@@ -212,6 +212,51 @@ function SentFrom( {
 				: thread?.title
 				? sprintf( /* translators: %s: thread title. */ __( 'Sent from “%s”' ), thread.title )
 				: __( 'Sent from another conversation' ) }
+		</Link>
+	);
+}
+
+// Where a bot sent a message from here, whether or not it says so itself.
+function SentTo( {
+	site,
+	to: { conversationId, messageId },
+	sender,
+}: {
+	site: SiteDetails;
+	to: NonNullable< Message[ 'sentTo' ] >[ number ];
+	// Who sent it, when that isn't clear from the message above.
+	sender?: string;
+} ) {
+	const { channel, addedThread, isPending } = useConversationChannel( site, conversationId );
+	if ( isPending ) return null;
+	const target = channel
+		? `#${ channel.name }`
+		: addedThread?.title
+		? sprintf(
+				/* translators: %s: thread title. */ _x( '“%s”', 'thread title' ),
+				addedThread.title
+		  )
+		: __( 'another conversation' );
+	return (
+		<Link
+			className={ threadStyles.sentTo }
+			to="/sites/$siteId/conversations/$conversationId"
+			params={ { siteId: site.id, conversationId } }
+			hash={ channel?.mainConversationId === conversationId ? `message-${ messageId }` : undefined }
+			hashScrollIntoView={ false }
+		>
+			{ sender
+				? sprintf(
+						/* translators: 1: bot name. 2: channel, such as #Launch, or thread title. */
+						__( '%1$s sent a message to %2$s' ),
+						sender,
+						target
+				  )
+				: sprintf(
+						/* translators: %s: channel, such as #Launch, or thread title. */
+						__( 'Sent to %s' ),
+						target
+				  ) }
 		</Link>
 	);
 }
@@ -545,19 +590,29 @@ export function SiteConversationView( {
 		sentFrom?.conversationId !== origin?.conversationId
 			? sentFrom
 			: undefined;
+	// What a bot sent to this conversation, or to a thread that starts here, is already in view.
+	const sentElsewhere = ( { sentTo }: Message ) =>
+		( multiplayer && sentTo ? sentTo : [] ).filter(
+			( to ) =>
+				to.conversationId !== conversationId &&
+				! data?.messages.some( ( { id } ) => id === to.messageId )
+		);
 	const originSentFrom = origin && sentFromElsewhere( origin.message );
 	const hash = useLocation( { select: ( location ) => location.hash } );
 	const linkedRun = multiplayer && hash.startsWith( 'run-' ) ? hash.slice( 4 ) : undefined;
+	const linkedId = multiplayer && hash.startsWith( 'message-' ) ? hash.slice( 8 ) : undefined;
 	const linkedMessage =
-		linkedRun === undefined
-			? undefined
-			: data?.messages.find( ( { runId } ) => runId === linkedRun )?.id;
+		linkedRun || linkedId
+			? data?.messages.find( ( { id, runId } ) =>
+					linkedRun ? runId === linkedRun : id === linkedId
+			  )?.id
+			: undefined;
 	const [ unansweredRun, setUnansweredRun ] = useState< string >();
 	// While the bot is still working, its answer will show at the end, where the conversation opens.
 	if ( linkedRun && ! linkedMessage && data?.activeAgents?.length && unansweredRun !== linkedRun ) {
 		setUnansweredRun( linkedRun );
 	}
-	const target = linkedRun === unansweredRun ? undefined : linkedRun;
+	const target = linkedRun && linkedRun === unansweredRun ? undefined : linkedRun ?? linkedId;
 	useMessageNavigation( {
 		sessionId: conversationId,
 		messageId: target && linkedMessage,
@@ -1174,6 +1229,19 @@ export function SiteConversationView( {
 															}
 														/>
 													) }
+													{ site &&
+														sentElsewhere( message ).map( ( to ) => (
+															<SentTo
+																key={ to.id }
+																site={ site }
+																to={ to }
+																sender={
+																	to.runId === message.runId
+																		? undefined
+																		: findAgent( to.agent )?.name || to.agent
+																}
+															/>
+														) ) }
 													{ multiplayer && thread && (
 														<ThreadLink
 															siteId={ siteId }

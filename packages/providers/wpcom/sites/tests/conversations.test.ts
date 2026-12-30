@@ -412,6 +412,13 @@ it.each( [
 	else await expect( listing ).resolves.toBeNull();
 } );
 
+const sent = ( id: string, run_id: string ) => ( {
+	id,
+	role: 'system',
+	content: 'Sent a message to another conversation.',
+	metadata: { sent: { session_id: 'office', message_id: `to-${ id }`, run_id, agent: 'franklin' } },
+} );
+
 it.each( [
 	{
 		action: 'openChannel',
@@ -455,6 +462,14 @@ it.each( [
 						last_activity_at: '2026-12-22 21:30:18',
 					},
 				},
+				sent( 's1', 'r2' ),
+				sent( 's2', 'r3' ),
+				{
+					id: 'm2',
+					role: 'assistant',
+					content: 'I asked Ledger.',
+					metadata: { agent_slug: 'franklin', _agents_chat_run_id: 'r2' },
+				},
 			],
 		},
 		expected: {
@@ -478,7 +493,18 @@ it.each( [
 						messageCount: 2,
 						updatedAt: '2026-12-22T21:30:18Z',
 					},
+					// That turn hasn't answered.
+					sentTo: [
+						{
+							id: 's2',
+							conversationId: 'office',
+							messageId: 'to-s2',
+							runId: 'r3',
+							agent: 'franklin',
+						},
+					],
 				},
+				{ id: 'm2', runId: 'r2', sentTo: [ { id: 's1', messageId: 'to-s1' } ] },
 			],
 		},
 	},

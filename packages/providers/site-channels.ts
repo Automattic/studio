@@ -189,6 +189,15 @@ const message = z.object( {
 	thread: threadSummary.extend( { message_count: cursor } ).optional(),
 } );
 
+// What a bot sent to another conversation, noted in the one it sent it from.
+const sentRecord = z.object( {
+	id,
+	role: z.literal( 'system' ),
+	metadata: z.object( {
+		sent: z.object( { session_id: id, message_id: id, run_id: id, agent: id } ),
+	} ),
+} );
+
 const actions: readonly string[] = [
 	'listChannels',
 	'listMentions',
@@ -516,8 +525,8 @@ async function readConversation(
 		} );
 	const read = async ( cursor: number, count?: number ) =>
 		parse( sessionOutput, await request( cursor, count ) ).session;
-	const parseMessages = ( page: Awaited< ReturnType< typeof read > > ) =>
-		page.messages.flatMap( ( value ) => {
+	const parseMessages = ( page: Awaited< ReturnType< typeof read > > ) => {
+		const messages: SiteConversation[ 'messages' ] = page.messages.flatMap( ( value ) => {
 			const parsed = message.safeParse( value );
 			if ( ! parsed.success ) return [];
 			const { id, role, content, metadata, thread, attachments } = parsed.data;
@@ -555,6 +564,26 @@ async function readConversation(
 				},
 			];
 		} );
+		const order = page.messages.map( ( value ) => z.object( { id } ).safeParse( value ).data?.id );
+		page.messages.forEach( ( value, index ) => {
+			const record = sentRecord.safeParse( value ).data;
+			if ( ! record ) return;
+			const { session_id, message_id, run_id, agent } = record.metadata.sent;
+			const before = order.slice( 0, index );
+			const row =
+				messages.filter( ( { runId } ) => runId === run_id ).at( -1 ) ??
+				messages.filter( ( message ) => before.includes( message.id ) ).at( -1 );
+			if ( ! row ) return;
+			( row.sentTo ??= [] ).push( {
+				id: record.id,
+				conversationId: session_id,
+				messageId: message_id,
+				runId: run_id,
+				agent,
+			} );
+		} );
+		return messages;
+	};
 	let start: number;
 	let page: Awaited< ReturnType< typeof read > >;
 	let originMessage: SiteConversation[ 'messages' ][ number ] | undefined;

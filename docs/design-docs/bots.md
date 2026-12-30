@@ -355,7 +355,7 @@ After the dispatch it's an ordinary conversation. People can read it, reply and 
 - **Never silent.** When a run can't happen, for example because the site is out of AI credits, the conversation says so and how to fix it.
 - **Inside the app, for now.** Automations and bots don't yet notify people who are away from WordPress Studio. Email and the mobile app come later _(planned)_.
 
-**Creating one:** ask a bot in chat. It shows the schedule, the channel and the job, and a person confirms before it's switched on. It runs as the person who confirms it, so on a live site that has to be someone who can manage automations there and is in the conversation. A bot only ever proposes a new automation or a change to one.
+**Creating one:** ask a bot in chat. It shows the schedule, the channel and the job, and a person confirms before it's switched on. It runs as the person who confirms it, so on a live site that has to be someone who can manage automations there and is in the conversation. A bot only ever proposes a new automation or a change to one. On a live site that can be any automation, not only a message to itself: read from a source, have AI work on it, and send the result somewhere, such as a new post. The request says what is read, where results go and whether anyone reviews them first.
 
 Data Machine runs the triggers and steps, and Agents API dispatches the message. A reply can go to a chat on the site or out through a bridge such as Discord, and into a site's own channels _(planned)_.
 
@@ -411,7 +411,7 @@ By default the person who asked and the site's admins can decide. Everyone in th
 
 WordPress Studio shows requests in the chat, on live and local sites. Doing so when a bot made in WordPress Studio uses a site's tools is _(planned)_.
 
-**A person can let a bot go ahead** _(in review)_**.** On a live site, someone can have their own approval given automatically for what they ask one bot to do, in that bot's menu in **Settings → Bots**. They're still asked about what other people, other bots or automations want, and about anything the site says always needs a person.
+**A person can let a bot go ahead.** On a live site, someone can have their own approval given automatically for what they ask one bot to do, in that bot's menu in **Settings → Bots**. They're still asked about what other people, other bots or automations want, and about anything the site says always needs a person.
 
 **Approvals add permission. They don't take any away.** A bot that already has full access to a site, such as one with a shell, can still change it without asking. What limits a bot is its own access and the access of the person it answers.
 
@@ -519,7 +519,7 @@ Bots come first, and channels and teammates follow. Each step is useful without 
 - [ ] Turning on bots for a live site that has none, when adding or moving a bot there
 - [ ] Conversations with several bots and people on WordPress.com sites. The site decides who answers and WordPress.com runs each bot; this is on for a test site only
 - [ ] Automations that post in a site's own channels
-- [ ] One tool in Data Machine for creating any automation, including ones that read, use AI and publish, in place of WordPress Studio's own automation tools
+- [ ] Data Machine's tool for creating any automation in chats on a person's computer too, in place of WordPress Studio's own automation tools
 - [ ] Talking to a bot, and reading the organization's knowledge, from AI apps such as ChatGPT and Claude
 - [ ] The mobile app ([#6731](https://github.com/Automattic/studio/pull/6731), draft), with notifications
 - [ ] Email notifications from bots and automations

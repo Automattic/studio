@@ -38,7 +38,7 @@ Do not make a single edit until you have diagnosed every section and listed ever
 
 ### Phase 2 — Fix the whole batch
 
-Work through the plan with targeted `Edit` calls: one file per turn, with all of that file's fixes as separate entries of one `Edit` call, per the system prompt cadence — never batch files into one turn. Do **not** screenshot or inspect between edits. If an edit changes block markup (not just CSS), Studio validates it again and may save an editor fix that changes classes, so read the file again before relying on its classes.
+Work through the plan with targeted `Edit` calls: all of a file's fixes as separate entries of one `Edit` call, and the calls for several files in one turn when they fit the system prompt cadence. Do **not** screenshot or inspect between edits. If an edit changes block markup (not just CSS), Studio validates it again and may save an editor fix that changes classes, so read the file again before relying on its classes.
 
 ### Phase 3 — Re-check what changed
 

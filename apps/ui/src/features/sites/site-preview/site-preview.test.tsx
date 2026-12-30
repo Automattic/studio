@@ -850,18 +850,30 @@ describe( 'site preview controls', () => {
 			name: 'Other Mac',
 			liveRemote: {
 				provider: 'ssh',
-				site: { id: 'me@mac:/site', name: 'Other Mac', url: liveUrl },
+				site: {
+					id: 'me@mac:/site',
+					localSiteId: '',
+					lastPullTimestamp: null,
+					lastPushTimestamp: null,
+					name: 'Other Mac',
+					url: liveUrl,
+					isStaging: false,
+					isPressable: false,
+					syncSupport: 'syncable',
+				},
 			},
 		} );
 		const connector = createFakeConnector();
 		connector.signInLivePreview.mockResolvedValue( `${ liveUrl }/?studio_live_sign_in=once` );
-		const opened = Promise.withResolvers< string >();
-		connector.openLivePreview = vi.fn( () => opened.promise );
+		let opened: ( partition: string ) => void = () => undefined;
+		connector.openLivePreview = vi.fn(
+			() => new Promise< string >( ( resolve ) => ( opened = resolve ) )
+		);
 		await renderPreview( 'desktop', { liveUrl, site }, connector );
 
 		expect( connector.openLivePreview ).toHaveBeenCalledExactlyOnceWith( site.id );
 		expect( document.querySelector( 'webview' ) ).not.toBeInTheDocument();
-		opened.resolve( 'persist:site-preview-mac' );
+		opened( 'persist:site-preview-mac' );
 
 		await waitFor( () => expect( document.querySelectorAll( 'webview' ) ).toHaveLength( 2 ) );
 		for ( const webview of document.querySelectorAll( 'webview' ) ) {

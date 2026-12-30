@@ -27,7 +27,7 @@ describe( 'a bot’s tool policy', () => {
 		const offered = Object.values( BOT_TOOL_CHOICES ).flatMap( ( { tools } ): string[] => tools );
 		const host = {
 			...createFakeHost(),
-			ui: {},
+			ui: { control: vi.fn(), settings: {} },
 			sendFeedback: vi.fn(),
 			completer: {},
 			imageGenerator: {},
@@ -51,7 +51,13 @@ describe( 'a bot’s tool policy', () => {
 			tracks: {} as never,
 		} ).map( ( { name } ) => name );
 		expect( tools ).toEqual(
-			expect.arrayContaining( [ 'search_chats', 'publish_page', 'save_skill', 'Skill' ] )
+			expect.arrayContaining( [
+				'search_chats',
+				'publish_page',
+				'save_skill',
+				'Skill',
+				'ui_settings',
+			] )
 		);
 		expect( offered ).not.toContain( 'Skill' );
 		// The Skills field governs Skill; the built-in chat controls are always available.

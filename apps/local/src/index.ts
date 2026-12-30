@@ -41,6 +41,7 @@ import {
 import { RESERVED_SKILL_NAMES } from '@studio/agent/protocol/reserved-skill-names';
 import { expandSkillCommandPrompt } from '@studio/agent/protocol/slash-commands';
 import { THINKING_SETTINGS } from '@studio/agent/protocol/thinking';
+import { isUiControlResult } from '@studio/agent/protocol/ui-control';
 import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
 import { readBlueprintPreview } from '@studio/blueprints/node';
 import type { Blueprint } from '@studio/blueprints';
@@ -541,7 +542,17 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		surface: 'cliui',
 		client: APP_CLIENT,
 		// Agent-run events on `agent`.
-		emit: ( output ) => sseSend( { channel: output.kind, payload: output.event } ),
+		emit: ( output ) => {
+			sseSend( { channel: output.kind, payload: output.event } );
+			const { event } = output.event;
+			// The agent saved settings in the config file: what the preferences route does beyond saving.
+			if (
+				event.type === 'settings.changed' &&
+				event.keys.some( ( key ) => key.startsWith( 'experimental.' ) )
+			) {
+				void stopOrganizationWhenOff( execute ).catch( ( error ) => console.error( error ) );
+			}
+		},
 	} );
 	const stopAutomations = runAutomationsWhenDue( runManager, runManager.startAgentRun );
 
@@ -3310,6 +3321,16 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} catch ( error ) {
 			res.status( 409 ).json( { error: ( error as Error ).message } );
 		}
+	} );
+
+	api.post( '/runs/:runId/ui-result', ( req: Request, res: Response ) => {
+		const { requestId, result } = req.body as { requestId?: unknown; result?: unknown };
+		if ( typeof requestId !== 'string' || ! isUiControlResult( result ) ) {
+			res.status( 400 ).json( { error: 'A request ID and a result are required.' } );
+			return;
+		}
+		runManager.answerAgentUiRequest( req.params.runId, requestId, result );
+		res.sendStatus( 204 );
 	} );
 
 	app.use( '/api', api );

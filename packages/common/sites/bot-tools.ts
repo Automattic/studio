@@ -30,6 +30,7 @@ export const STUDIO_TOOLS = [
 	'site_start',
 	'site_stop',
 	'site_delete',
+	'site_copy',
 	'site_import',
 	'site_export',
 	'site_push',
@@ -57,6 +58,13 @@ export const STUDIO_TOOLS = [
 	'open_annotation_browser',
 	'offer_new_chat',
 	'send_feedback',
+	'ui_state',
+	'ui_tabs',
+	'ui_dialogs',
+	'ui_layout',
+	'ui_chats',
+	'ui_open_in',
+	'ui_settings',
 ];
 
 /**

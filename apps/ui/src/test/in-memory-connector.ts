@@ -547,6 +547,7 @@ export function createInMemoryConnector(
 				if ( run.runId === runId ) run.phase = 'interrupting';
 		},
 		answerAgentQuestion: async () => {},
+		answerAgentUiRequest: async () => {},
 		onAgentEvent: subscribe( 'onAgentEvent' ),
 		onConnectionRestored: subscribe( 'onConnectionRestored' ),
 		getUserPreferences: async () => ( {

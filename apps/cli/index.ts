@@ -484,6 +484,15 @@ export async function main() {
 			},
 		} )
 		.command( {
+			command: '_prepare-last-site',
+			describe: false, // Hidden command
+			handler: async () => {
+				const { commandHandler } = await import( 'cli/commands/_prepare-last-site' );
+
+				return commandHandler();
+			},
+		} )
+		.command( {
 			command: '_prepare-spare-wordpress',
 			describe: false, // Hidden command
 			handler: async () => {

@@ -63,6 +63,7 @@ import { maybePromptNightlySwitch, startNightlyPromptPoller } from 'src/lib/nigh
 import { canAnnotateWebview, canAttachWebviewImage } from 'src/lib/preview-browser';
 import { forwardPreviewShortcut, isPreviewFindShortcut } from 'src/lib/preview-shortcuts';
 import { parseWebUrl } from 'src/lib/shell-open-external-wrapper';
+import { prepareLastSite } from 'src/lib/prepare-last-site';
 import { getSites, stopAllServers } from 'src/lib/sites';
 import { prepareSpareWordPress } from 'src/lib/spare-wordpress';
 import { refreshSpotlightIndex, setupSpotlight } from 'src/lib/spotlight';
@@ -704,6 +705,7 @@ async function appBoot() {
 		}
 
 		await startCliEventsSubscriber();
+		prepareLastSite();
 		void refreshSpotlightIndex();
 
 		await initializeTour();

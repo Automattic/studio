@@ -85,8 +85,15 @@ export const mcpAgentHost: StudioAgentHost = {
 	agentDesigns: true,
 	sync: {
 		connectedSites: ( site ) => cliAgentHost.sync.connectedSites( site ),
-		push: ( site, options, remoteSite, onProgress, signal ) =>
-			runSync( syncArgs( 'push', site.path, options, remoteSite ), onProgress, signal ),
+		push: ( site, options, remoteSite, onProgress, signal, flags ) =>
+			runSync(
+				[
+					...syncArgs( 'push', site.path, options, remoteSite ),
+					...( flags?.overwriteLiveChanges ? [ '--overwrite-live-changes' ] : [] ),
+				],
+				onProgress,
+				signal
+			),
 		pull: ( site, options, remoteSite, onProgress, signal ) =>
 			runSync(
 				[

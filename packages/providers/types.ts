@@ -522,6 +522,8 @@ export interface SiteConversationSummary {
 	// When its latest message was written.
 	updatedAt?: string;
 	channelId?: string;
+	// The person's own membership, when they can leave. Older sites don't say.
+	access?: { viewer?: string };
 	finishedReply?: {
 		messageId: string;
 		createdAt: string;

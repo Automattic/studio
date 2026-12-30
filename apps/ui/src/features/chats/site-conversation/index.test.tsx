@@ -486,6 +486,33 @@ it.each( [
 	}
 );
 
+it.each( [
+	[ { viewer: 'user:5' }, 'Leave thread' ],
+	[ {}, 'Unfollow thread' ],
+] )( 'opens the thread menu without asking when the site said %j', async ( access, name ) => {
+	const { connector, user } = setup();
+	const thread = { id: 'lunch', title: 'Lunch plans', updatedAt: new Date().toISOString(), access };
+	connector.runSitesAction.mockImplementation( async ( _provider, action ) =>
+		action === 'listChannels'
+			? channelList( [
+					{ id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [ thread ] },
+			  ] )
+			: null
+	);
+	await user.click( await screen.findByRole( 'button', { name: 'Threads for Kitchen' } ) );
+	await user.click(
+		await screen.findByRole( 'button', { name: 'Thread actions for Lunch plans' } )
+	);
+	expect( screen.getByRole( 'menuitem', { name } ) ).toBeVisible();
+	for ( const action of [ 'members', 'readChannelConversation' ] ) {
+		expect( connector.runSitesAction ).not.toHaveBeenCalledWith(
+			'wpcom',
+			action,
+			expect.anything()
+		);
+	}
+} );
+
 it( 'opens the channel menu while the site is still checking access', async () => {
 	const { connector, user } = setup();
 	const members = deferred< object >();

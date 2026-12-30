@@ -417,6 +417,8 @@ WordPress Studio shows requests in the chat, on live and local sites. Doing so w
 
 **A person can let a bot go ahead.** On a live site, someone can have their own approval given automatically for what they ask one bot to do, in that bot's menu in **Settings → Bots**. They're still asked about what other people, other bots or automations want, and about anything the site says always needs a person.
 
+**Whoever manages a bot can set this for others** _(planned)_**,** for everyone or one person, and for everything the bot does or one of its tools. For example, Rich doesn't have to confirm, but publishing always asks. The most specific setting counts, and a tool counts as more specific than a person. Someone who chose to be asked is always asked. None of this lets anyone make a change they couldn't make themselves.
+
 **Confirming isn't a lock.** A bot that already has full access to a site, such as one with a shell, can still change it without asking. What limits a bot is its own access and the access of the person it answers.
 
 **Being allowed to do something doesn't make it safe.** WordPress Studio's agent also asks "are you sure?" before a risky action the person is allowed to take. Every bot needs that check, wherever it runs _(planned)_. It never gives anyone a permission they don't have. A decision model that WordPress.com hosts judges whether an action is risky, instead of rules in the bot's instructions ([#6671](https://github.com/Automattic/studio/issues/6671)).

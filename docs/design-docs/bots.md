@@ -45,7 +45,7 @@ People and bots share channels, and a person mentions a bot to bring it in. Word
 
 **WordPress Studio is the first place to use these bots, not the only one.** It's the most complete one: people create and manage bots there, and work with them beside their sites. People who already work in an AI app such as ChatGPT or Claude can reach the same bots from there _(planned)_. See [Surfaces](#surfaces).
 
-For example, a bakery changes its opening hours:
+**Here is what running a business together looks like.** A bakery changes its opening hours for the holidays:
 
 1. Sam, who works there, asks the bakery's bot to put the holiday hours on the site.
 2. Sam can't edit the site, so the bot shows the change it would make and asks for approval.

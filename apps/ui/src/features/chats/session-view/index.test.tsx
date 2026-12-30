@@ -204,6 +204,21 @@ describe( 'SessionView entitlement', () => {
 			expect( screen.getByRole( 'alert' ) ).toHaveTextContent( notice );
 		}
 	);
+
+	it( 'keeps a chat on screen when the account and its quota load after it', async () => {
+		const connector = chatConnector();
+		const account = deferred< typeof TEST_USER >();
+		connector.getAuthUser.mockReturnValue( account.promise );
+		connector.getStudioAssistantQuota.mockReturnValue( new Promise( () => {} ) );
+		renderApp( { connector, path: PATH } );
+		await composer();
+		const shown = screen.getByRole( 'combobox', COMPOSER );
+
+		account.resolve( TEST_USER );
+		await waitFor( () => expect( connector.getStudioAssistantQuota ).toHaveBeenCalled() );
+
+		expect( shown ).toBeVisible();
+	} );
 } );
 
 describe( 'SessionView scrolling', () => {

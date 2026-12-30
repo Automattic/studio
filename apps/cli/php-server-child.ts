@@ -48,6 +48,7 @@ import {
 	installWordPress,
 	writeSiteUrlPrependFile,
 } from './lib/native-php/site-setup';
+import { getPackedFilesIndexPath } from './lib/native-php/site-runtime';
 import { StaticFiles } from './lib/native-php/static-files';
 import { PhpWorkerPool } from './lib/native-php/worker-pool';
 import { getSiteDatabasePath } from './lib/sqlite-collations';
@@ -71,6 +72,8 @@ let phpProxyServer: http.Server[] | null = null;
 let restartingPromise: Promise< void > | null = null;
 let startupAbortController: AbortController | null = null;
 let packAbortController: AbortController | null = null;
+// Whether PHP would still wait for antivirus software to scan the files the site's ZIP has.
+let needsPackedFiles = false;
 let startingPromise: Promise< void > | null = null;
 // The `start-server` message whose start is running, so its step times reach only that caller.
 let startingMessageId: string | null = null;
@@ -557,6 +560,8 @@ export async function startServer(
 	let credentialsJustInstalled = false;
 
 	void scanWordPressFiles( config.sitePath, phpVersion, stopSignal, config.siteId );
+	needsPackedFiles =
+		process.platform === 'win32' && fs.existsSync( getPackedFilesIndexPath( config.siteId ) );
 
 	try {
 		stopSignal.throwIfAborted();
@@ -700,6 +705,8 @@ async function packSiteFiles(
 		if ( ! signal.aborted ) {
 			errorToConsole( `Failed to pack the site's files for its next start:`, error );
 		}
+	} finally {
+		needsPackedFiles = false;
 	}
 }
 
@@ -792,6 +799,12 @@ async function doStartServer(
 				);
 				killAllLivePhpProcesses();
 				process.exit( code ?? 1 );
+			},
+			async ( port, signal ) => {
+				if ( needsPackedFiles ) {
+					// The same check has this worker load WordPress from the ZIP too.
+					await waitForServerReady( `http://127.0.0.1:${ port }/`, signal );
+				}
 			}
 		);
 		phpWorkerPool = pool;

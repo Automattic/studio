@@ -21,7 +21,7 @@ import {
 import { __ } from '@wordpress/i18n';
 import { useEffect, useId, useRef, useState } from 'react';
 import { getSiteType, siteIcons } from '@/data/site-environment';
-import { getTerminalId } from '@/data/terminals';
+import { getTerminalId } from '@/data/terminal-state';
 import styles from './address-bar.module.css';
 import { getHistoryEntryPath, getPreviewWebUrl } from './browser-state';
 import { PREVIEW_HISTORY_CLEARED_EVENT, recentPreviewLocations } from './preview-browser-settings';
@@ -65,6 +65,15 @@ export const EMAIL_PREVIEW_PATH = 'studio:email';
 
 const isAdminPath = ( path: string ) => /^\/wp-admin(?:[/?#]|$)/.test( path );
 
+/** The page a tab's path leads to: the sign-in WP Admin tabs open through is left out. */
+export function getPagePath( path: string ): string {
+	if ( ! path.startsWith( '/studio-auto-login' ) ) {
+		return path.startsWith( 'http' ) ? getHistoryEntryPath( path ) : path;
+	}
+	const redirectTo = new URLSearchParams( path.split( '?' )[ 1 ] ?? '' ).get( 'redirect_to' ) ?? '';
+	return redirectTo.replace( /^https?:\/\/[^/?#]*/i, '' );
+}
+
 export function getPreviewRealm( path: string ): PreviewRealm {
 	if ( path === DESIGN_SYSTEM_PREVIEW_PATH ) {
 		return 'design';
@@ -75,12 +84,7 @@ export function getPreviewRealm( path: string ): PreviewRealm {
 	if ( getTerminalId( path ) ) {
 		return 'terminal';
 	}
-	let target = path.startsWith( 'http' ) ? getHistoryEntryPath( path ) : path;
-	if ( path.startsWith( '/studio-auto-login' ) ) {
-		const query = path.split( '?' )[ 1 ] ?? '';
-		const redirectTo = new URLSearchParams( query ).get( 'redirect_to' ) ?? '';
-		target = redirectTo.replace( /^https?:\/\/[^/?#]*/i, '' );
-	}
+	const target = getPagePath( path );
 	if ( isAdminPath( target ) ) {
 		return 'admin';
 	}

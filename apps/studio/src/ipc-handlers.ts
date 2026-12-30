@@ -141,7 +141,9 @@ import {
 	type AutomationChange,
 	type BotChange,
 	type ListedBot,
+	runOrganizationKnowledgeRequest,
 } from '@studio/common/sites/organization-bots';
+import type { KnowledgeRequest } from '@studio/common/sites/knowledge';
 import {
 	getOrganizationChannels as listOrganizationChannels,
 	changeOrganizationChannel as changeChannel,
@@ -229,6 +231,7 @@ import {
 import { popupMenu, setupMenu } from 'src/menu';
 import {
 	answerAgentRun,
+	answerAgentUiRequest,
 	steerAgentRun,
 	interruptAgentRun,
 	listActiveAgentRuns,
@@ -247,6 +250,7 @@ import { captureSiteThumbnail } from './lib/capture-site-thumbnail';
 import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
+import type { UiControlResult } from '@studio/agent/protocol/ui-control';
 import type {
 	AiSessionMetadata,
 	ChatQueue,
@@ -314,6 +318,7 @@ export {
 
 export {
 	connectAgentApp,
+	getAboutYou,
 	getAgentApps,
 	getAiSettings,
 	getGlobalAgentInstructions,
@@ -327,6 +332,7 @@ export {
 	selectAiProviderModels,
 	startProviderConnect,
 	cancelProviderConnect,
+	saveAboutYou,
 	saveGlobalAgentInstructions,
 	saveOnboardingHints,
 	saveWapuuScore,
@@ -481,13 +487,15 @@ export async function continueAiSession(
 		images?: StudioChatImage[];
 		files?: StudioChatFileAttachment[];
 		visualAnnotations?: unknown;
+		threadEntryId?: string;
 	} = {}
-): Promise< { runId: string } > {
+): Promise< { runId: string; sessionId?: string } > {
 	const images = validateStudioChatImages( options.images );
 	const files = validateStudioChatFiles( options.files );
 	const visualAnnotations = validateStudioVisualAnnotations( options.visualAnnotations, images );
-	const result = startAgentRun( {
+	const result = await startAgentRun( {
 		sessionId,
+		threadEntryId: options.threadEntryId,
 		prompt: expandSkillCommandPrompt( prompt ),
 		turnId: options.turnId,
 		reply: validateReplyReference( options.reply ),
@@ -500,7 +508,7 @@ export async function continueAiSession(
 	void recordAnnotationSubmitted( {
 		annotationCount: visualAnnotations?.length ?? 0,
 		sessionsRoot: getSessionsDirectory(),
-		sessionId,
+		sessionId: result.sessionId ?? sessionId,
 		record: recordTracksEvent,
 	} );
 	return result;
@@ -606,6 +614,15 @@ export async function answerAiAgentQuestion(
 	answerAgentRun( runId, answers, questionRequestId );
 }
 
+export async function answerAiAgentUiRequest(
+	_event: IpcMainInvokeEvent,
+	runId: string,
+	requestId: string,
+	result: UiControlResult
+): Promise< void > {
+	answerAgentUiRequest( runId, requestId, result );
+}
+
 export async function getGlobalSkills( _event: IpcMainInvokeEvent ): Promise< GlobalSkill[] > {
 	return readGlobalSkills();
 }
@@ -698,6 +715,10 @@ export async function deleteOrganizationBot(
 	id: string
 ): Promise< ListedBot[] > {
 	return deleteBot( executeCliCommand, id );
+}
+
+export async function requestKnowledge( _event: IpcMainInvokeEvent, request: KnowledgeRequest ) {
+	return runOrganizationKnowledgeRequest( executeCliCommand, request );
 }
 
 export async function getOrganizationAutomations(

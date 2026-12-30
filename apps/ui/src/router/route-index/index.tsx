@@ -52,6 +52,16 @@ async function openLastVisited( {
 	const multiplayer = (
 		await queryClient.ensureQueryData( userPreferencesQuery( connector ) ).catch( () => undefined )
 	)?.multiplayer;
+	if (
+		lastVisited.knowledgeScreen &&
+		multiplayer &&
+		( lastVisited.knowledgeScreen.site || connector.capabilities.localMachine !== false )
+	) {
+		throw redirect( {
+			to: '/workspace/knowledge',
+			search: { ...search, ...lastVisited.knowledgeScreen },
+		} );
+	}
 	if ( lastVisited.sitesScreen && multiplayer ) {
 		throw redirect( { to: '/workspace/sites', search } );
 	}

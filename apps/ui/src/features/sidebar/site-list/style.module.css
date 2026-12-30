@@ -15,6 +15,10 @@
 	font-weight: var( --font-weight-semibold );
 }
 
+.organizationForm {
+	display: contents;
+}
+
 body:has( .root [data-reordering] ) .siteThumbnail {
 	display: none;
 }

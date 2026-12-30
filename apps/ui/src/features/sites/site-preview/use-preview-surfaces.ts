@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { siteDesignQueryKey } from '@/data/queries/use-site-design';
 import { siteEmailsQueryKey } from '@/data/queries/use-site-emails';
+import { registerPreviewBrowser } from '@/data/preview-browser';
 import { getPathFromPreviewUrl, getPreviewRealm } from './address-bar';
 import { EMPTY_BROWSER_STATE, getPreviewWebUrl, type BrowserCommand } from './browser-state';
 import {
@@ -147,6 +148,21 @@ export function usePreviewSurfaces( {
 			patchSurface( activeSurfaceKey, { reloadNonce } );
 		}
 	}, [ active, activeRealm, activeSurfaceKey, patchSurface, reloadNonce, sendSurfaceCommand ] );
+
+	// A command from outside the preview, such as the agent's, runs on the tab on screen.
+	const { canGoBack, canGoForward } = browserState;
+	useEffect( () => {
+		if ( ! active ) {
+			return;
+		}
+		return registerPreviewBrowser( ( type ) => {
+			if ( ( type === 'back' && ! canGoBack ) || ( type === 'forward' && ! canGoForward ) ) {
+				return false;
+			}
+			sendSurfaceCommand( activeSurfaceKey, type );
+			return true;
+		} );
+	}, [ active, activeSurfaceKey, canGoBack, canGoForward, sendSurfaceCommand ] );
 
 	return {
 		surfaces: surfaces.byKey,

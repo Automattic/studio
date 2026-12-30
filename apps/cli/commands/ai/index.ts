@@ -24,6 +24,7 @@ import {
 import { CLI_CLIENT } from '@studio/agent/core/clients';
 import { judgeMessage } from '@studio/agent/core/judge-message';
 import { STUDIO_AGENT_FILE } from '@studio/agent/core/studio-agent-instructions';
+import { formatThreadContext, getThreadOrigin } from '@studio/agent/protocol/sessions/thread';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import {
@@ -55,6 +56,7 @@ import {
 	readSelectedAiProvider,
 } from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
+import { isExperimentalFeatureEnabled } from '@studio/common/lib/experimental-features';
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import {
@@ -67,6 +69,7 @@ import {
 	readPinnedModelEffort,
 } from '@studio/common/lib/user-settings/user-preferences';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
+import { getPassedOnPolicy } from '@studio/common/sites/bot-tools';
 import { isBotOnSite, listBotModels, STUDIO_BOT } from '@studio/common/sites/bots';
 import {
 	readOrganizationBots,
@@ -94,13 +97,18 @@ import { refreshActiveSite } from 'cli/ai/active-site';
 import {
 	readLocalSiteAbilities,
 	resolveLocalSiteAgent,
+	approveSiteBotChange,
 	runLocalSiteAbility,
 	resolveSiteBotApproval,
 	runSiteBotTool,
 	saveSiteBotMemory,
 	saveSiteBotReply,
 } from 'cli/ai/local-site-agent';
-import { createAbilityTools, listPolicyAbilities } from 'cli/ai/site-ability-tools';
+import {
+	allowsMoreAbilities,
+	createAbilityTools,
+	listPolicyAbilities,
+} from 'cli/ai/site-ability-tools';
 import { settleHeldChange } from 'cli/ai/site-tool-approval';
 import { saveTurnCheckpoint } from 'cli/ai/turn-checkpoint';
 import {
@@ -118,6 +126,7 @@ import { type AiOutputAdapter, JsonAdapter } from 'cli/ai/output-adapter';
 import { replaySessionHistory } from 'cli/ai/sessions/replay';
 import { getActiveSlashCommands, type SlashCommandContext } from 'cli/ai/slash-commands';
 import { AiChatUI } from 'cli/ai/ui';
+import { requestUiControl, uiSettings } from 'cli/ai/ui-control';
 import { hasAutomaticCheckpoints } from 'cli/lib/checkpoints';
 import { findSiteByFolder } from 'cli/lib/cli-config/sites';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
@@ -423,6 +432,10 @@ export async function runCommand( options: {
 						reloadPreview: () =>
 							emitEvent( { type: 'preview.reload', timestamp: new Date().toISOString() } ),
 						terminals: connectAgentTerminals(),
+						...( isExperimentalFeatureEnabled( 'agentUiControl' ) && {
+							control: requestUiControl,
+							settings: uiSettings,
+						} ),
 				  }
 				: undefined,
 	};
@@ -1144,7 +1157,7 @@ export async function runCommand( options: {
 			} finally {
 				listenForStop();
 				const text = getLastReplyText( sm.getEntries().slice( firstEntry ) );
-				const own = bot?.toolPolicy ? [ bot.toolPolicy ] : [];
+				const own = bot?.toolPolicy ? [ getPassedOnPolicy( bot.toolPolicy ) ] : [];
 				const passedOn = [ ...own, ...( limits.get( turn.agent ) ?? [] ) ];
 				const ended: EndedHomeTurn = {
 					turn,
@@ -1210,6 +1223,17 @@ export async function runCommand( options: {
 
 	async function appendPrompt( data: StudioUserPromptData ) {
 		await append( ( s ) => appendStudioEntry( s, 'studio.user_prompt', data ) );
+		if (
+			data.source === 'prompt' &&
+			typeof process.send === 'function' &&
+			getThreadOrigin( ( await ensureSession() ).getEntries() )
+		) {
+			emitEvent( {
+				type: 'prompt.saved',
+				timestamp: new Date().toISOString(),
+				inputId: data.inputId,
+			} );
+		}
 		if ( data.automation && data.inputId ) {
 			// The app shows what's typed there by itself, but not this.
 			emitEvent( {
@@ -1326,6 +1350,16 @@ export async function runCommand( options: {
 			client,
 			mentions,
 		};
+		// A bot from the home has the abilities of the site it works on. WordPress takes seconds to
+		// list them, so it does while the rest of the turn is prepared.
+		const namedAbilities = listPolicyAbilities( runs?.toolPolicy );
+		const abilities =
+			siteData &&
+			runs &&
+			! runs.agentId &&
+			( namedAbilities.length || ( site?.running && allowsMoreAbilities( runs.toolPolicy ) ) )
+				? readLocalSiteAbilities( siteData )
+				: undefined;
 		const ai = siteBotOptions
 			? resolveLocalSiteAgent( siteData, !! site?.running, siteBotOptions )
 			: ! siteAgentOptions
@@ -1335,6 +1369,7 @@ export async function runCommand( options: {
 			: resolveLocalSiteAgent( siteData, !! site?.running, siteAgentOptions );
 		const bot = runs && ( await readBotFiles( runs ) );
 		if ( bot ) {
+			bot.isStudio = runs?.id === STUDIO_BOT.id;
 			bot.toolPolicies = [ runs?.toolPolicy, ...( replier?.limits ?? [] ) ];
 			if ( runs && runs.id !== STUDIO_BOT.id && ! runs.agentId ) {
 				bot.skills = { shared: runs.sharedSkills ?? [], own: runs.ownSkills ?? [] };
@@ -1351,7 +1386,12 @@ export async function runCommand( options: {
 					// Ended midway, the site could keep a change waiting that Studio has no ID to decline by.
 					const canEnd = tools.some( ( tool ) => tool.name === name && tool.readonly );
 					const result = await run( name, parameters, canEnd ? signal : undefined );
+					// What others wrote started this one, so the user’s choice isn’t theirs to use.
+					const approves = ! automation?.source && ( await readAgentAutoMode( sessionId ) );
 					return settleHeldChange( result, {
+						approveForUser: approves
+							? ( approval ) => approveSiteBotChange( heldBy, approval )
+							: undefined,
 						askUser: askUserAndPersistAnswers,
 						resolve: ( approval, decision ) => resolveSiteBotApproval( heldBy, approval, decision ),
 						signal,
@@ -1364,13 +1404,8 @@ export async function runCommand( options: {
 					runSiteBotTool( siteData, agentId, name, parameters, signal )
 				);
 			}
-			// A bot from the home has the site's abilities its policy names.
-			const abilities = agentId ? [] : listPolicyAbilities( runs?.toolPolicy );
-			if ( abilities.length && siteData ) {
-				const { tools, resolve } = createAbilityTools(
-					await readLocalSiteAbilities( siteData ),
-					abilities
-				);
+			if ( abilities && siteData ) {
+				const { tools, resolve } = createAbilityTools( await abilities, namedAbilities );
 				addSiteTools( siteData, tools, ( name, parameters, signal ) =>
 					runLocalSiteAbility( siteData, resolve( name, parameters ), signal )
 				);
@@ -1378,14 +1413,18 @@ export async function runCommand( options: {
 		}
 		if ( bot && runs?.id === STUDIO_BOT.id ) {
 			bot.files.unshift( STUDIO_AGENT_FILE );
+			bot.globalSkills = runs.sharedSkills;
 		}
 		if ( bot && runs?.files.some( ( { filename } ) => filename === 'MEMORY.md' ) ) {
 			bot.knowledge = getHomeKnowledge( runs );
 			// Nobody is here to notice when what others wrote gets the bot to change what it does later.
 			if ( ! automation?.source ) {
-				// A bot that lives on the site keeps its memory there.
+				// A bot that lives on the site keeps its memory there. What it learns about the user
+				// goes where all their bots read it.
 				bot.saveMemory = ( change ) =>
-					runs.agentId && siteData
+					change.file === 'USER.md'
+						? saveHomeBotMemory( STUDIO_BOT.id, change )
+						: runs.agentId && siteData
 						? saveSiteBotMemory( siteData, runs.agentId, change )
 						: saveHomeBotMemory( runs.id, change );
 				bot.automations = getBotAutomations( runs.id, sessionId );
@@ -1401,6 +1440,8 @@ export async function runCommand( options: {
 			? replier?.message ??
 			  formatReplyPrompt( siteAgent ? prompt.replace( mentionPattern, '@$1' ) : prompt, reply )
 			: 'It’s your turn to reply in this chat.';
+
+		enrichedPrompt += formatThreadContext( getThreadOrigin( sm.getEntries() ) );
 
 		// Non-image files ride as absolute-path references the agent reads with
 		// its file tools (images travel separately as multimodal content blocks).
@@ -1498,9 +1539,12 @@ export async function runCommand( options: {
 			} );
 		}
 
-		const turnState: { status: TurnStatus; errorMessage?: string; failure?: unknown } = {
-			status: 'interrupted',
-		};
+		const turnState: {
+			status: TurnStatus;
+			errorMessage?: string;
+			refusedBy?: ProviderId;
+			failure?: unknown;
+		} = { status: 'interrupted' };
 		const turnStats = createTurnStatsTracker();
 		let edits: number | undefined;
 		let statsComplete = true;
@@ -1610,8 +1654,12 @@ export async function runCommand( options: {
 				} else {
 					turnState.status = result.success ? 'success' : 'error';
 				}
-				turnState.errorMessage = getAgentEndFailure( event )?.message || undefined;
-				turnState.failure = turnState.errorMessage;
+				const failure = getAgentEndFailure( event );
+				turnState.errorMessage = failure?.message || undefined;
+				turnState.refusedBy = failure?.refusedBy;
+				turnState.failure = failure?.refusedBy
+					? { message: failure.message, status: 401 }
+					: turnState.errorMessage;
 			},
 		} );
 
@@ -1675,6 +1723,7 @@ export async function runCommand( options: {
 				turnState.status = 'error';
 				turnState.failure = error;
 				turnState.errorMessage = __( 'Couldn’t save the edited image. The original is unchanged.' );
+				turnState.refusedBy = undefined;
 			}
 			for ( const item of steering.values() ) item.resolve( false );
 			steering.clear();
@@ -1684,7 +1733,10 @@ export async function runCommand( options: {
 					...( galleryImportFailed && { galleryImportFailed } ),
 					...( galleryUpdate && { galleryUpdate } ),
 					...( turnState.status === 'error' && turnState.errorMessage
-						? { errorMessage: turnState.errorMessage }
+						? {
+								errorMessage: turnState.errorMessage,
+								...( turnState.refusedBy && { refusedBy: turnState.refusedBy } ),
+						  }
 						: {} ),
 				} )
 			);

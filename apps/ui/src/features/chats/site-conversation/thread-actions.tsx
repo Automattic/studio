@@ -33,7 +33,12 @@ export function ThreadActions( {
 	const trigger = useRef< HTMLButtonElement >( null );
 	const [ leaving, setLeaving ] = useState< string >();
 	const check = useCheckThreadMembership( site, thread.id );
-	const { access, checking, menu, trigger: triggerProps } = useLazyActionsMenu( check );
+	const {
+		access,
+		checking,
+		menu,
+		trigger: triggerProps,
+	} = useLazyActionsMenu( check, thread.access && { legacy: false, viewer: thread.access.viewer } );
 	const leave = useLeaveThread( site, thread.id, channelId );
 	const forgetChats = useForgetSiteChats( site.id );
 	const { pending, change } = useSetThreadJoined( site, channelId, thread );

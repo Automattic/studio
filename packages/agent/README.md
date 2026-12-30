@@ -91,6 +91,29 @@ A tool, or a mention in the prompt, that only makes sense in some apps depends o
 
 Where guidance goes: the system prompt (`core/system-prompt.ts`) holds only what is always true for every bot; what only Studio's own agent needs, such as its working cadence, is in `core/studio-agent-instructions.ts`; procedures go in skills (`core/skills/`), whose descriptions say when to load them; facts about one tool go in its description.
 
+Before adding text for the agent:
+
+- **If code can do it or check it, write code.** Studio links menu items to their pages and validates blocks when they are saved, so no instruction has to ask for either. Keep text for judgment, such as design and what to ask the user.
+- **Treat "never" and "must" as clues.** They often cover for something the code should handle. Fix that first, then remove the sentence.
+- **Give facts when they matter.** Read them from the site and put them in the tool's result, rather than in a rule the agent has to remember.
+- **Remove the text that code replaces in the same PR**, and show eval results for quality and cost.
+- **Say what to do and when.** State each rule once, in one place.
+- **Skills, tools and error messages work on their own.** Only workflow skills, such as `build-site`, tell the agent to load another.
+
+### Controlling the app
+
+The `ui_*` tools change the Studio app that shows the chat (`host.ui.control`), and its settings (`host.ui.settings`). They are behind the `agentUiControl` experimental feature.
+
+A tool sends one `UiControlAction` (`protocol/ui-control.ts`) to the app, which runs it in `apps/ui/src/features/agent-control` and answers with what it did. The app changes its UI store with the actions its own controls dispatch, so the agent never opens a menu on the way. Settings don't go through the window: the tool saves them in the config file and the app reads them again.
+
+Rules every action keeps:
+
+- It never takes the user out of the chat on screen, and it changes only what is beside the chat that asks.
+- When the app can't do it, it throws with the reason, so the agent never reports something that didn't happen.
+- A setting that guards the agent or records the user's consent is in `UI_GUARDED_SETTINGS`, and the user approves each change.
+
+To add one: add the action to `UiControlAction`, handle it in `use-agent-ui-control.ts`, offer it from the tool of its subject in `core/tools/ui-control.ts`, and name it in `apps/ui/src/features/commands/agent-coverage.test.ts`.
+
 ### Models
 
 The runtime never picks a provider or reads credentials. The app asks the provider serving the chosen model for a connection (`ai.model` in `@studio/providers/services`) and passes it with each turn. The runtime streams through `node/models.ts`, which applies the connection's upstream model name and error rewrite, strips stale screenshots and cleans leaked tool-call markup, whichever provider serves the turn.

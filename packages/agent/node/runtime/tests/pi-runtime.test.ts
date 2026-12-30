@@ -636,9 +636,8 @@ describe( 'pi runtime', () => {
 			options: { deliverAs: 'nextTurn' },
 		} );
 		const tool = getCreatedTool( 'Skill' );
-		expect( tool.description ).toContain( 'domains:' );
 		expect( tool.description ).toContain( 'picked-site-skill:' );
-		expect( tool.description ).not.toMatch( /missing:|build-site:|unpicked-site-skill:/ );
+		expect( tool.description ).not.toMatch( /missing:|domains:|unpicked-site-skill:/ );
 		await expect( tool.execute( 'own', { name: own.name } ) ).resolves.toMatchObject( {
 			content: [ { text: own.instructions } ],
 		} );
@@ -669,13 +668,20 @@ describe( 'pi runtime', () => {
 			prompt: 'hello',
 			model: 'fast',
 			session,
-			bot: { name: 'Reviewer', files: [], skills: { shared: [ 'annotate', own.name ], own: [] } },
+			bot: {
+				name: 'Reviewer',
+				files: [],
+				skills: { shared: [ 'annotate', own.name ], own: [ { ...skill, name: 'review' } ] },
+			},
 		} );
 		const reviewer = mocks.createdSessions[ 2 ].options.customTools?.find(
 			( item ) => item.name === 'Skill'
 		);
-		expect( reviewer?.description ).toContain( 'annotate:' );
-		expect( reviewer?.description ).not.toMatch( /private-ledger|Private annotations/ );
+		expect( reviewer?.description ).toContain( 'review:' );
+		expect( reviewer?.description ).not.toMatch( /private-ledger|annotate:/ );
+		// Only WordPress Studio's own agent manages sites.
+		expect( mocks.createdSessions[ 2 ].options.tools ).toContain( 'wp_cli' );
+		expect( mocks.createdSessions[ 2 ].options.tools ).not.toContain( 'site_push' );
 
 		await runRuntime( { prompt: 'hello', model: 'fast', session: newSession() } );
 		const studio = mocks.createdSessions[ 3 ].options.customTools?.find(

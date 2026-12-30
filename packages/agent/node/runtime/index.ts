@@ -20,6 +20,7 @@ import {
 	createGrepTool,
 	createLsTool,
 	createReadTool,
+	createToolSearchExtension,
 	createWriteTool,
 	DefaultResourceLoader,
 	ModelRuntime,
@@ -57,6 +58,7 @@ import {
 	type ToolPromptContribution,
 } from '@studio/agent/core/system-prompt';
 import { applyToolPolicy } from '@studio/agent/core/tool-policy';
+import { STUDIO_TOOLS } from '@studio/common/sites/bot-tools';
 import { assertToolCallAllowed } from '@studio/agent/node/tool-safety';
 import { resolveConversationTools } from '@studio/agent/node/tools';
 import { createSiteBotTools } from '@studio/agent/node/tools/site-bot-tools';
@@ -483,7 +485,7 @@ async function createStudioAgentSession(
 		// A WordPress.com site has no folder of its own skills, only the global ones.
 		config.bot?.skills && ! config.bot.skills.shared.length
 			? []
-			: readSkillsForAgent( localSite?.path ),
+			: readSkillsForAgent( localSite?.path, config.bot?.globalSkills ),
 		readAgentAutoMode( config.session.getSessionId() ),
 		localSite ? readSiteFacts( localSite.path ) : [],
 		localSite
@@ -502,17 +504,18 @@ async function createStudioAgentSession(
 		autoMode,
 		live
 	);
+	const searchesTools = tools.some( isDeferred );
 	const systemPrompt = buildSystemPrompt( {
 		userInstructions,
-		tools: tools.map( toolPromptContribution ),
+		tools: [
+			...tools.filter( ( tool ) => ! isDeferred( tool ) ).map( toolPromptContribution ),
+			...( searchesTools ? [ TOOL_SEARCH ] : [] ),
+		],
 		client: config.client,
 		bot: config.bot,
 	} );
 	const turnContext = buildTurnContext( {
-		sharedSkills: config.bot?.skills && [
-			...config.bot.skills.shared,
-			...config.bot.skills.own.map( ( { name } ) => name ),
-		],
+		withoutSkills: !! config.bot && ! config.bot.isStudio,
 		activeSite: localSite ? { ...localSite, url: siteUrl } : config.activeSite,
 		liveSite: live && { path: live.path, drafts: live.drafts },
 		designPath,
@@ -540,11 +543,13 @@ async function createStudioAgentSession(
 					estimateTextTokens(
 						systemPrompt +
 							JSON.stringify(
-								toolDefinitions.map( ( { name, description, parameters } ) => ( {
-									name,
-									description,
-									parameters,
-								} ) )
+								toolDefinitions
+									.filter( ( tool ) => ! isDeferred( tool ) )
+									.map( ( { name, description, parameters } ) => ( {
+										name,
+										description,
+										parameters,
+									} ) )
 							)
 					)
 			  )
@@ -556,6 +561,7 @@ async function createStudioAgentSession(
 		agentDir: sitesRoot,
 		settingsManager,
 		noExtensions: true,
+		extensionFactories: searchesTools ? [ createToolSearchExtension() ] : [],
 		noSkills: true,
 		noPromptTemplates: true,
 		noThemes: true,
@@ -575,7 +581,11 @@ async function createStudioAgentSession(
 		settingsManager,
 		resourceLoader,
 		customTools: toolDefinitions,
-		tools: toolDefinitions.map( ( tool ) => tool.name ),
+		tools: [
+			// pi gives the model every tool named here. A pattern only allows it, until it's found.
+			...toolDefinitions.map( ( tool ) => ( isDeferred( tool ) ? `${ tool.name }*` : tool.name ) ),
+			...( searchesTools ? [ TOOL_SEARCH.name ] : [] ),
+		],
 		sessionStartEvent: { type: 'session_start', reason: 'startup' },
 	} );
 
@@ -708,6 +718,28 @@ function createSettingsManager( compaction: typeof STUDIO_COMPACTION_SETTINGS ):
 // the AgentTool type does not carry it, hence the cast.
 type ToolPromptFields = { promptSnippet?: string };
 
+// pi's own tool, which finds the deferred ones and gives them to the model.
+const TOOL_SEARCH: ToolPromptContribution = {
+	name: 'tool_search',
+	promptSnippet: 'Find what else the site’s plugins let you do, and get the tools for it',
+};
+const isDeferred = ( tool: object ) =>
+	( tool as Pick< ToolDefinition, 'exposure' > ).exposure === 'deferred';
+
+function findUsedTools( session: SessionManager ): Set< string > {
+	return new Set(
+		session
+			.getBranch()
+			.flatMap( ( entry ) =>
+				entry.type === 'message' && entry.message.role === 'assistant'
+					? entry.message.content.flatMap( ( part ) =>
+							part.type === 'toolCall' ? part.name : []
+					  )
+					: []
+			)
+	);
+}
+
 function toolPromptContribution( tool: AgentToolAny ): ToolPromptContribution {
 	return { name: tool.name, promptSnippet: ( tool as ToolPromptFields ).promptSnippet };
 }
@@ -762,6 +794,7 @@ function toToolDefinition(
 		parameters: tool.parameters,
 		prepareArguments: tool.prepareArguments,
 		executionMode: tool.executionMode,
+		exposure: ( tool as Pick< ToolDefinition, 'exposure' > ).exposure,
 		promptSnippet: ( tool as ToolPromptFields ).promptSnippet,
 		execute: async ( toolCallId, params, signal, onUpdate ) => {
 			await assertToolCallAllowed( tool.name, params, host, ( file ) =>
@@ -830,7 +863,11 @@ function buildAgentTools(
 		userSkills,
 		liveSite: live,
 	} ) as unknown as AgentToolAny[];
-	const siteTools = config.bot ? createSiteBotTools( config.bot ) : [];
+	// It keeps the tools it found and used earlier in the chat.
+	const used = findUsedTools( config.session );
+	const siteTools = ( config.bot ? createSiteBotTools( config.bot ) : [] ).map( ( tool ) =>
+		used.has( tool.name ) ? { ...tool, exposure: undefined } : tool
+	);
 	const studioTools: AgentToolAny[] = [
 		...conversationTools,
 		...piTools.map( ( tool ) =>
@@ -844,7 +881,11 @@ function buildAgentTools(
 	];
 	// A policy the site wrote means the site's tool when both have one of that name.
 	const tools = [
-		...studioTools.filter( ( { name } ) => ! siteTools.some( ( tool ) => tool.name === name ) ),
+		...studioTools
+			.filter(
+				( { name } ) => ! config.bot || config.bot.isStudio || ! STUDIO_TOOLS.includes( name )
+			)
+			.filter( ( { name } ) => ! siteTools.some( ( tool ) => tool.name === name ) ),
 		...siteTools,
 	];
 	return ( config.bot?.toolPolicies ?? [] ).reduce< AgentToolAny[] >(

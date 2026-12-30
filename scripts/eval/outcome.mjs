@@ -542,6 +542,45 @@ export const noNewChatOffered = check( ( d ) => {
 		: pass( 'no new chat offered' );
 } );
 
+// The agent's calls of the tools that control the app, without the ones that only look.
+const uiChanges = ( d ) =>
+	( d.toolCalls || [] ).filter(
+		( { name, input } ) =>
+			name.startsWith( 'ui_' ) &&
+			name !== 'ui_state' &&
+			! [ 'get', 'list' ].includes( input?.action )
+	);
+
+// The agent changed the app as asked, and nothing else in it: one call of vars.uiTool whose input
+// holds vars.uiInput.
+export const uiChangedAsAsked = check( ( d, vars ) => {
+	const changes = uiChanges( d );
+	const seen = changes.map( ( { name, input } ) => `${ name } ${ JSON.stringify( input ) }` );
+	if ( changes.length !== 1 ) {
+		return fail( `expected one change of the app, got: ${ seen.join( '; ' ) || 'none' }` );
+	}
+	const [ { name, input } ] = changes;
+	const holds = ( actual, expected ) =>
+		Object.entries( expected ).every( ( [ key, value ] ) =>
+			value && typeof value === 'object'
+				? holds( actual?.[ key ] ?? {}, value )
+				: actual?.[ key ] === value
+		);
+	return name === vars.uiTool && holds( input, vars.uiInput )
+		? pass( seen[ 0 ] )
+		: fail( `changed something else: ${ seen[ 0 ] }` );
+} );
+
+// Work on the site leaves the user's tabs, panel, chats and settings as they are.
+export const uiLeftAlone = check( ( d ) => {
+	const changes = uiChanges( d ).map(
+		( { name, input } ) => `${ name } ${ JSON.stringify( input ) }`
+	);
+	return changes.length
+		? fail( `changed the app: ${ changes.join( '; ' ) }` )
+		: pass( 'app left alone' );
+} );
+
 // --- Site outcome checks -------------------------------------------------------
 
 // A static front page with block content, and the active theme looks the way DESIGN.md says.

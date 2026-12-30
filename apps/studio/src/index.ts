@@ -64,6 +64,7 @@ import { canAnnotateWebview, canAttachWebviewImage } from 'src/lib/preview-brows
 import { forwardPreviewShortcut, isPreviewFindShortcut } from 'src/lib/preview-shortcuts';
 import { parseWebUrl } from 'src/lib/shell-open-external-wrapper';
 import { getSites, stopAllServers } from 'src/lib/sites';
+import { prepareSpareWordPress } from 'src/lib/spare-wordpress';
 import { refreshSpotlightIndex, setupSpotlight } from 'src/lib/spotlight';
 import { recordTracksEvent, TRACKS_EVENTS } from 'src/lib/tracks';
 import { getDefenderPromptAnswer } from 'src/lib/windows-helpers';
@@ -716,6 +717,7 @@ async function appBoot() {
 
 		void maybePromptNightlySwitch().catch( Sentry.captureException );
 		startNightlyPromptPoller();
+		prepareSpareWordPress();
 
 		// The app's first run is when no stat was ever bumped.
 		const isFirstLaunch = ! Object.keys( ( await readConfig() ).stats.lastBump ).length;

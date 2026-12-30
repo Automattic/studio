@@ -23,6 +23,8 @@ export interface ComposerHandle {
 	setThread( thread: ThreadTarget ): void;
 	setReplyDraft( reply: ReplyReference, text: string ): void;
 	appendDraft( text: string ): void;
+	/** Adds a mention, as if it was typed at the end. */
+	addMention( mention: string ): void;
 	replaceDraft(
 		text: string,
 		options?: {
@@ -106,6 +108,10 @@ export function useComposerHandle(
 				);
 				// Defer focus to the next paint so the textarea reflects the
 				// new value before we move the caret to the end.
+				queueMicrotask( () => textareaRef.current?.focusAtEnd() );
+			},
+			addMention( mention ) {
+				setValue( ( current ) => `${ current }${ /\S$/.test( current ) ? ' ' : '' }${ mention } ` );
 				queueMicrotask( () => textareaRef.current?.focusAtEnd() );
 			},
 			replaceDraft( text, options ) {

@@ -1,4 +1,4 @@
-export { ComposerAttachmentChip, PendingAttachments } from './attachment-chips';
+export { AttachmentChips, ComposerAttachmentChip, PendingAttachments } from './attachment-chips';
 export { Composer, ComposerSkeleton } from './composer';
 export {
 	clearComposerDraft,

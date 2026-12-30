@@ -21,12 +21,12 @@ import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import type { MemoryChange } from '@studio/agent/core/system-prompt';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
-// `stdout` only when the command succeeded.
+// What the command printed, only when it succeeded.
 async function runWpCli(
 	site: ConfigSite,
 	args: string[],
 	{ env, signal }: { env?: NodeJS.ProcessEnv; signal?: AbortSignal } = {}
-): Promise< { stdout?: string; stderr: string } > {
+): Promise< string | undefined > {
 	signal?.throwIfAborted();
 	using command = await runWpCliCommand( site, args, {
 		phpVersion: resolveSupportedPhpVersion( site.phpVersion ),
@@ -35,10 +35,10 @@ async function runWpCli(
 	const stop = () => command[ Symbol.dispose ]();
 	signal?.addEventListener( 'abort', stop, { once: true } );
 	try {
-		const { exitCode, stdoutText, stderrText } = command.response;
-		const [ code, stdout, stderr ] = await Promise.all( [ exitCode, stdoutText, stderrText ] );
+		const { exitCode, stdoutText } = command.response;
+		const [ code, stdout ] = await Promise.all( [ exitCode, stdoutText ] );
 		signal?.throwIfAborted();
-		return { stdout: code === 0 ? stdout : undefined, stderr };
+		return code === 0 ? stdout : undefined;
 	} finally {
 		signal?.removeEventListener( 'abort', stop );
 	}
@@ -50,7 +50,7 @@ async function runPhp(
 	env: NodeJS.ProcessEnv,
 	signal?: AbortSignal
 ): Promise< unknown > {
-	const { stdout } = await runWpCli( site, [ 'eval', php ], { env, signal } );
+	const stdout = await runWpCli( site, [ 'eval', php ], { env, signal } );
 	try {
 		return stdout && parseJsonFromPhpOutput( stdout );
 	} catch {
@@ -79,7 +79,7 @@ async function trustStudioCertificates(): Promise< void > {
 
 async function findAgentCard( site: ConfigSite, agentId: string, signal?: AbortSignal ) {
 	try {
-		const { stdout } = await runWpCli( site, siteAgentsCommand( getSiteUrl( site ) ), { signal } );
+		const stdout = await runWpCli( site, siteAgentsCommand( getSiteUrl( site ) ), { signal } );
 		return parseSiteAgents( stdout ?? '' ).find( ( { id } ) => id === agentId )?.card;
 	} catch {
 		signal?.throwIfAborted();
@@ -262,6 +262,19 @@ export async function runLocalSiteAbility(
 	return result ?? null;
 }
 
+// Agents API takes a decision only from someone signed in, which PHP run here isn't. This says who
+// decided: the site's administrator, who answered in WordPress Studio.
+const RESOLVE_APPROVAL = `$user = get_user_by( 'login', getenv( 'STUDIO_WP_USER' ) );
+wp_set_current_user( $user ? $user->ID : 0 );
+$ability = wp_get_ability( 'agents/resolve-pending-action' );
+if ( $user && $ability ) {
+	add_filter( 'agents_api_execution_principal', static fn() => AgentsAPI\\AI\\WP_Agent_Execution_Principal::user_session( $user->ID, '__wordpress_user__', 'cli' ), PHP_INT_MAX );
+}
+$result = $user && $ability
+	? $ability->execute( json_decode( base64_decode( getenv( 'STUDIO_DECISION' ) ), true ) )
+	: new WP_Error( 'missing', 'The site can’t take this decision.' );
+echo json_encode( is_wp_error( $result ) ? array( 'error' => $result->get_error_message() ) : array( 'resolved' => true, 'result' => $result['result'] ?? null ) );`;
+
 /**
  * Approves or declines a change the site held, as its administrator, and returns what the change
  * gave. Throws the site's own reason when it refuses, which is for the bot.
@@ -271,27 +284,60 @@ export async function resolveSiteBotApproval(
 	id: string,
 	decision: 'accept' | 'reject'
 ): Promise< unknown > {
-	// Agents API takes a decision only from someone signed in, which PHP run here isn't. This command
-	// is Data Machine's way to decide as a user from the site's own computer.
-	const { stdout, stderr } = await runWpCli( site, [
-		'datamachine',
-		'pending-actions',
-		decision,
-		id,
-		`--user=${ site.adminUsername ?? DEFAULT_ADMIN_USERNAME }`,
-		...( decision === 'accept' ? [ '--format=json' ] : [] ),
-	] );
-	if ( stdout === undefined ) {
-		// WP-CLI's own error comes last, after any PHP warnings.
-		const reason = stderr.match( /^Error: ([\s\S]+)/m )?.[ 1 ].trim();
-		throw new Error( reason || 'The site didn’t complete the request.' );
+	const input = { action_id: id, decision: `${ decision }ed` };
+	const { error, resolved, result } = z
+		.object( {
+			error: z.string().optional(),
+			resolved: z.boolean().optional(),
+			result: z.unknown().optional(),
+		} )
+		.parse(
+			( await runPhp( site, RESOLVE_APPROVAL, {
+				STUDIO_WP_USER: site.adminUsername ?? DEFAULT_ADMIN_USERNAME,
+				STUDIO_DECISION: Buffer.from( JSON.stringify( input ) ).toString( 'base64' ),
+			} ) ) || {}
+		);
+	if ( ! resolved ) {
+		throw new Error( error || 'The site didn’t complete the request.' );
 	}
-	try {
-		return z.object( { result: z.unknown() } ).parse( parseJsonFromPhpOutput( stdout ) ).result;
-	} catch {
-		// The site did it, and what it gave can't be read.
-		return undefined;
+	return result;
+}
+
+// Agents API 0.94 or later. The site still asks about what its plugins say a person must always see,
+// and about what the administrator may not approve.
+const APPROVE_FOR_USER = `$user = get_user_by( 'login', getenv( 'STUDIO_WP_USER' ) );
+wp_set_current_user( $user ? $user->ID : 0 );
+$approve = 'AgentsAPI\\\\AI\\\\Approvals\\\\agents_maybe_approve_pending_action';
+$action = function_exists( $approve ) ? AgentsAPI\\AI\\Approvals\\agents_get_pending_action_store()?->get( getenv( 'STUDIO_ACTION' ) ) : null;
+add_filter( 'agents_api_approval_mode', static fn() => 'approve', PHP_INT_MAX );
+$settled = $action ? $approve( $action ) : null;
+$result = $settled['result'] ?? null;
+echo json_encode( is_wp_error( $result ) ? array( 'error' => $result->get_error_message() ) : array( 'approved' => null !== $settled, 'result' => $result ) );`;
+
+/**
+ * Has the site make a change it held, for a user who chose not to be asked. Undefined when the site
+ * wants them asked about this one. Throws the site's own reason when the change failed.
+ */
+export async function approveSiteBotChange(
+	site: ConfigSite,
+	id: string
+): Promise< { result: unknown } | undefined > {
+	const { error, approved, result } = z
+		.object( {
+			error: z.string().optional(),
+			approved: z.boolean().optional(),
+			result: z.unknown().optional(),
+		} )
+		.parse(
+			( await runPhp( site, APPROVE_FOR_USER, {
+				STUDIO_WP_USER: site.adminUsername ?? DEFAULT_ADMIN_USERNAME,
+				STUDIO_ACTION: id,
+			} ) ) || {}
+		);
+	if ( approved === undefined ) {
+		throw new Error( error || 'The site didn’t complete the request.' );
 	}
+	return approved ? { result } : undefined;
 }
 
 function assertSaved( result: unknown ) {

@@ -11,11 +11,14 @@ import type { AskUserHandler } from '@studio/agent/core/types';
 export async function settleHeldChange(
 	result: unknown,
 	{
+		approveForUser,
 		askUser,
 		resolve,
 		signal,
 		unattended,
 	}: {
+		// Set when the user chose not to be asked. Gives nothing when the site wants them asked anyway.
+		approveForUser?: ( id: string ) => Promise< { result: unknown } | undefined >;
 		askUser: AskUserHandler;
 		// What the change gave when it's made. Rejects with the site's reason when the site refuses.
 		resolve: ( id: string, decision: 'accept' | 'reject' ) => Promise< unknown >;
@@ -28,6 +31,20 @@ export async function settleHeldChange(
 	const held = readHeldChange( result );
 	if ( ! held ) {
 		return result;
+	}
+	const unconfirmed = ( error: unknown ) =>
+		`The site didn’t confirm it: “${ getErrorMessage(
+			error
+		) }”. The change may have been made, or may still be waiting for approval on the site. Do not propose it again. Check what the site has now, and tell the user.`;
+	if ( approveForUser && ! signal?.aborted ) {
+		try {
+			const approved = await approveForUser( held.id );
+			if ( approved ) {
+				return { approval: 'The site made the change.', result: approved.result };
+			}
+		} catch ( error ) {
+			return unconfirmed( error );
+		}
 	}
 	const approve = __( 'Approve' );
 	/* translators: %s is a change a bot wants to make, such as "Edit the About page". */
@@ -63,10 +80,6 @@ export async function settleHeldChange(
 		await resolve( held.id, 'reject' ).catch( () => undefined );
 		throw error;
 	}
-	const unconfirmed = ( error: unknown ) =>
-		`The site didn’t confirm it: “${ getErrorMessage(
-			error
-		) }”. The change may have been made, or may still be waiting for approval on the site. Do not propose it again. Check what the site has now, and tell the user.`;
 	if ( ! unattended && answer === approve ) {
 		try {
 			const result = await resolve( held.id, 'accept' );

@@ -3,15 +3,15 @@ import { defineTool, LOCAL_OVERWRITE } from '@studio/agent/core/tools/define-too
 import { Type } from 'typebox';
 import type { MemoryChange } from '@studio/agent/core/system-prompt';
 
-/** Changes the files of the bot that replies, and no other's. */
+/** Changes the files of the bot that replies, or the user's own, and no other bot's. */
 export const createSaveMemoryTool = ( save: ( change: MemoryChange ) => Promise< void > ) =>
 	defineTool(
 		'save_memory',
-		'Changes one section of a file of your own, which you get in every chat. Keep each fact short, and correct or remove what is no longer true.',
+		'Changes one section of a file you get in every chat. Keep each fact short, and correct or remove what is no longer true.',
 		{
-			file: Type.Enum( [ 'MEMORY.md', 'SOUL.md' ], {
+			file: Type.Enum( [ 'MEMORY.md', 'USER.md', 'SOUL.md' ], {
 				description:
-					'`MEMORY.md` is what you know. `SOUL.md` is who you are and how you work: change it only when the user asks for that.',
+					'`MEMORY.md` is what you know. `USER.md` is about the user, such as their name, work and preferences: all their bots read it, and they can edit it. `SOUL.md` is who you are and how you work: change it only when the user asks for that.',
 			} ),
 			section: Type.String( {
 				minLength: 1,
@@ -25,7 +25,7 @@ export const createSaveMemoryTool = ( save: ( change: MemoryChange ) => Promise<
 		},
 		async ( change ) => {
 			await save( change );
-			return textResult( `Saved in “${ change.section }” of your ${ change.file }.` );
+			return textResult( `Saved in “${ change.section }” of ${ change.file }.` );
 		},
 		{ annotations: LOCAL_OVERWRITE, promptSnippet: 'Change what you know in every chat' }
 	);

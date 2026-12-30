@@ -6,7 +6,8 @@ import { __ } from '@wordpress/i18n';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { getWpcomFrameUrl, getWpcomPageUrl } from '@/data/live-preview';
-import { previewTabsKey, usePreviewTabs } from '@/data/preview-tabs';
+import { previewTabsKey } from '@/data/preview-tabs';
+import { usePreviewTabs } from '@/data/use-session-ui';
 import { useFrontendAdminBar } from '@/data/queries/use-frontend-admin-bar';
 import { useSiteDesign } from '@/data/queries/use-site-design';
 import {
@@ -18,7 +19,7 @@ import {
 import { NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
 import { useResponsivePreview, updateResponsivePreview } from '@/data/responsive-preview';
 import { useIsSiteRestarting } from '@/data/site-restarts';
-import { getTerminalId } from '@/data/terminals';
+import { getTerminalId } from '@/data/terminal-state';
 import {
 	AnnotationOverlay,
 	AnnotationTools,

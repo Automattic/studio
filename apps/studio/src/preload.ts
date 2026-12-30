@@ -185,6 +185,8 @@ const api: IpcApi = {
 	goToWebviewNavigationHistoryEntry: ( webContentsId, index ) =>
 		ipcRendererInvoke( 'goToWebviewNavigationHistoryEntry', webContentsId, index ),
 	isFullscreen: () => ipcRendererInvoke( 'isFullscreen' ),
+	getAboutYou: () => ipcRendererInvoke( 'getAboutYou' ),
+	saveAboutYou: ( content ) => ipcRendererInvoke( 'saveAboutYou', content ),
 	getGlobalAgentInstructions: () => ipcRendererInvoke( 'getGlobalAgentInstructions' ),
 	saveGlobalAgentInstructions: ( content, options ) =>
 		ipcRendererInvoke( 'saveGlobalAgentInstructions', content, options ),
@@ -239,6 +241,7 @@ const api: IpcApi = {
 	getOrganizationChatMembers: ( input ) => ipcRendererInvoke( 'getOrganizationChatMembers', input ),
 	saveOrganizationBot: ( draft ) => ipcRendererInvoke( 'saveOrganizationBot', draft ),
 	deleteOrganizationBot: ( id ) => ipcRendererInvoke( 'deleteOrganizationBot', id ),
+	requestKnowledge: ( request ) => ipcRendererInvoke( 'requestKnowledge', request ),
 	getOrganizationAutomations: () => ipcRendererInvoke( 'getOrganizationAutomations' ),
 	changeOrganizationAutomation: ( change ) =>
 		ipcRendererInvoke( 'changeOrganizationAutomation', change ),
@@ -285,6 +288,7 @@ const api: IpcApi = {
 	steerAiAgentRun: ( ...args ) => ipcRendererInvoke( 'steerAiAgentRun', ...args ),
 	interruptAiAgentRun: ( runId ) => ipcRendererInvoke( 'interruptAiAgentRun', runId ),
 	answerAiAgentQuestion: ( ...args ) => ipcRendererInvoke( 'answerAiAgentQuestion', ...args ),
+	answerAiAgentUiRequest: ( ...args ) => ipcRendererInvoke( 'answerAiAgentUiRequest', ...args ),
 	sendFeedback: ( feedback ) => ipcRendererInvoke( 'sendFeedback', feedback ),
 	openTerminal: ( siteId, size ) => ipcRendererInvoke( 'openTerminal', siteId, size ),
 	getTerminalSnapshot: ( id ) => ipcRendererInvoke( 'getTerminalSnapshot', id ),

@@ -144,6 +144,7 @@ export async function main() {
 				registerCommand: registerAiOrganizationCommand,
 				registerAutomationCommand: registerAiAutomationCommand,
 				registerBotCommand: registerAiBotCommand,
+				registerKnowledgeCommand: registerAiKnowledgeCommand,
 				registerMembersCommand: registerAiMembersCommand,
 				registerChannelCommand: registerAiChannelCommand,
 				registerStopCommand: registerAiOrganizationStopCommand,
@@ -165,6 +166,7 @@ export async function main() {
 		registerAiOrganizationCommand( aiYargs );
 		registerAiAutomationCommand( aiYargs );
 		registerAiBotCommand( aiYargs );
+		registerAiKnowledgeCommand( aiYargs );
 		registerAiMembersCommand( aiYargs );
 		registerAiChannelCommand( aiYargs );
 		registerAiOrganizationStopCommand( aiYargs );
@@ -304,7 +306,7 @@ export async function main() {
 		command: '_publish-status <remoteSiteId>',
 		describe: false,
 		builder: async ( yargs ) => {
-			const { SITES_PROVIDER_IDS } = await import( '@studio/providers' );
+			const { SITES_PROVIDER_IDS } = await import( '@studio/providers/registry' );
 			return yargs
 				.positional( 'remoteSiteId', { type: 'string', demandOption: true } )
 				.option( 'preview', { type: 'boolean' } )
@@ -479,6 +481,15 @@ export async function main() {
 				const { commandHandler: eventsCommandHandler } = await import( 'cli/commands/_events' );
 
 				return eventsCommandHandler( argv.listener );
+			},
+		} )
+		.command( {
+			command: '_prepare-spare-wordpress',
+			describe: false, // Hidden command
+			handler: async () => {
+				const { commandHandler } = await import( 'cli/commands/_prepare-spare-wordpress' );
+
+				return commandHandler();
 			},
 		} )
 		.demandCommand( 1, __( 'You must provide a valid command' ) )

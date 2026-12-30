@@ -19,13 +19,13 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { showToast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
-import { previewTabsKey, usePreviewTabs, type PreviewTab } from '@/data/preview-tabs';
+import { previewTabsKey, type PreviewTab } from '@/data/preview-tabs';
 import { getEnvironmentLabel } from '@/data/site-environment';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { useIsSiteRestarting } from '@/data/site-restarts';
-import { getTerminalId } from '@/data/terminals';
-import { useSessionPreviewUI } from '@/data/use-session-ui';
+import { getTerminalId } from '@/data/terminal-state';
+import { usePreviewTabs, useSessionPreviewUI } from '@/data/use-session-ui';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { getFileManager } from '@/features/sites/open-in-menu/get-file-manager';
@@ -41,6 +41,7 @@ import { useTabReorder } from './use-tab-reorder';
 import type { SiteDetails } from '@/data/core';
 
 function getTabTitle( tab: PreviewTab, siteName: string, live: boolean ) {
+	if ( tab.name ) return tab.name;
 	if ( tab.path === null ) return __( 'New tab' );
 	if ( live ) return tab.title || siteName;
 	const realm = getPreviewRealm( tab.path );

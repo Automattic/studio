@@ -187,3 +187,10 @@ export function useSiteExists( siteId: string | undefined ): boolean | undefined
 	if ( live.data.some( ( site ) => site.id === siteId ) ) return true;
 	return live.isPending || live.isError ? undefined : false;
 }
+
+/** The live sites that have bots of their own. */
+export function useLiveBotSites(): SiteDetails[] {
+	return (
+		useWorkspaceSites()?.filter( ( { id, agents } ) => isLiveSiteId( id ) && agents?.length ) ?? []
+	);
+}

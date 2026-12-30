@@ -1,20 +1,8 @@
-import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useConnector } from '@/data/core';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
-import type { TerminalEvent, TerminalInfo, TerminalLook } from '@studio/common/lib/terminal/types';
-
-// A preview tab shows one of the host's terminals, so a path that is no page on the site names it.
-const TERMINAL_PATH_PREFIX = 'studio:terminal:';
-
-export const terminalPath = ( id: string ) => `${ TERMINAL_PATH_PREFIX }${ id }`;
-
-export function getTerminalId( path: string | null ): string | null {
-	return path?.startsWith( TERMINAL_PATH_PREFIX )
-		? path.slice( TERMINAL_PATH_PREFIX.length )
-		: null;
-}
-
-const terminalQueryKey = ( id: string ) => [ 'terminal', id ] as const;
+import { terminalQueryKey } from '@/data/terminal-state';
+import type { TerminalInfo, TerminalLook } from '@studio/common/lib/terminal/types';
 
 /** Whether the host has terminals and the experimental feature is on. */
 export function useTerminalsAvailable(): boolean {
@@ -47,12 +35,4 @@ export function useTerminalAppLook() {
 		staleTime: 60_000,
 		meta: { persist: false },
 	} );
-}
-
-export function applyTerminalEvent( queryClient: QueryClient, event: TerminalEvent ) {
-	if ( event.type === 'closed' ) {
-		queryClient.setQueryData( terminalQueryKey( event.id ), null );
-	} else if ( event.type !== 'data' ) {
-		queryClient.setQueryData( terminalQueryKey( event.terminal.id ), event.terminal );
-	}
 }

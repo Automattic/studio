@@ -515,10 +515,7 @@ async function createStudioAgentSession(
 		bot: config.bot,
 	} );
 	const turnContext = buildTurnContext( {
-		sharedSkills: config.bot?.skills && [
-			...config.bot.skills.shared,
-			...config.bot.skills.own.map( ( { name } ) => name ),
-		],
+		withoutSkills: !! config.bot && ! config.bot.isStudio,
 		activeSite: localSite ? { ...localSite, url: siteUrl } : config.activeSite,
 		liveSite: live && { path: live.path, drafts: live.drafts },
 		designPath,

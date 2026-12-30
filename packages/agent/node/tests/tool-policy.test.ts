@@ -41,7 +41,10 @@ describe( 'a bot’s tool policy', () => {
 				knowledge: {},
 				automations: {},
 				saveSkill: vi.fn(),
-				skills: { shared: [ 'annotate' ], own: [] },
+				skills: {
+					shared: [],
+					own: [ { name: 'notes', description: 'Notes', instructions: 'Take notes.' } ],
+				},
 			} as never,
 			imageGeneration: true,
 			onAskUser: vi.fn(),

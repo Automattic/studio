@@ -190,8 +190,8 @@ export interface BuildSystemPromptOptions {
 // (see the runtime) rather than in the system prompt, so the prompt stays the
 // same for the whole conversation and its cache holds across turns.
 export interface TurnContextOptions {
-	// If set, name the live site runbook only when the bot can load it.
-	sharedSkills?: string[];
+	// The bot can't load Studio's skills, so the live site's isn't named.
+	withoutSkills?: boolean;
 	// The site this turn works on.
 	activeSite?: SiteInfo | null;
 	// The live site's folders on its server, when the file tools and wp_cli work there.
@@ -215,7 +215,7 @@ export function buildTurnContext( options: TurnContextOptions = {} ): string {
 		options.emailPath,
 		options.facts,
 		options.liveSite,
-		options.sharedSkills
+		options.withoutSkills
 	);
 	return section ? `<studio-context>\n${ section }\n</studio-context>` : '';
 }
@@ -234,9 +234,7 @@ export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): str
 			options.bot.name
 		}, a bot in the user's organization.${ client }
 
-${ options.bot.isStudio ? SHARED_RULES : BOT_RULES }${
-			options.bot.skills ? '' : `\n${ LIVE_SKILL_RULE }`
-		}
+${ options.bot.isStudio ? `${ SHARED_RULES }\n${ LIVE_SKILL_RULE }` : BOT_RULES }
 
 ${ tools }${ userInstructions }${ buildBotSection( options.bot, options.tools ) }
 `;
@@ -295,7 +293,7 @@ function buildActiveSiteSection(
 	emailPath?: string,
 	facts: string[] = [],
 	liveSite?: { path: string; drafts: string },
-	sharedSkills?: string[]
+	withoutSkills?: boolean
 ): string {
 	if ( ! site ) {
 		return '';
@@ -312,9 +310,7 @@ function buildActiveSiteSection(
 					`The file tools and the tools that change a site work on its server: its files are in ${ liveSite.path }, and drafts go in ${ liveSite.drafts }.`,
 			  ]
 			: [] ),
-		...( skill && ( ! sharedSkills || sharedSkills.includes( skill ) )
-			? [ `Skill: ${ skill }` ]
-			: [] ),
+		...( skill && ! withoutSkills ? [ `Skill: ${ skill }` ] : [] ),
 	].join( '\n' ) }`;
 }
 

@@ -2,7 +2,12 @@ import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { RemoteSiteError, siteAbilityError } from './errors';
 import type { RunAbility } from './site-members';
-import type { SiteApproval, SiteApprovalAction, SiteApprovalChange } from './types';
+import type {
+	SiteApproval,
+	SiteApprovalAction,
+	SiteApprovalChange,
+	SiteApprovalMode,
+} from './types';
 
 // What bots in a conversation a WordPress site keeps wait for someone to approve. The site decides
 // who may, and makes the change itself.
@@ -30,9 +35,14 @@ const resolveInput = z.object( {
 	decision: z.enum( [ 'accepted', 'rejected' ] ),
 } );
 
+const modeSchema = z.object( { mode: z.enum( [ 'ask', 'approve' ] ) } );
+const modeInput = z.object( { agent: z.string().min( 1 ) } );
+
 const ACTIONS: readonly string[] = [
 	'approvals',
 	'resolveApproval',
+	'approvalMode',
+	'setApprovalMode',
 ] satisfies SiteApprovalAction[];
 
 export function isSiteApprovalAction( name: string ): name is SiteApprovalAction {
@@ -92,12 +102,16 @@ function failureMessage( code: string | undefined ): string {
 	switch ( code ) {
 		case 'agents_pending_action_already_resolved':
 			return __( 'Someone already decided this.' );
+		case 'rest_ability_not_found':
+		case 'rest_no_route':
+			return __( 'Update the site’s Agents API to use this.' );
 		case 'agents_pending_action_expired':
 			return __( 'This request expired. Ask the bot again.' );
 		case 'agents_pending_action_apply_failed':
 			return __( 'The site couldn’t make the change.' );
 		case 'agents_pending_action_not_found':
 		case 'ability_invalid_permissions':
+		case 'rest_ability_cannot_execute':
 			return __( 'Your WordPress account can’t do this on the site.' );
 		default:
 			return __( 'The site didn’t complete the request.' );
@@ -108,7 +122,17 @@ export async function runSiteApprovalAction(
 	action: SiteApprovalAction,
 	input: Record< string, string >,
 	runAbility: RunAbility
-): Promise< SiteApproval[] | { success: true } > {
+): Promise< SiteApproval[] | { success: true } | { mode: SiteApprovalMode } > {
+	if ( action === 'approvalMode' || action === 'setApprovalMode' ) {
+		const { agent } = modeInput.parse( input );
+		const output =
+			action === 'setApprovalMode'
+				? await runAbility( 'agents/set-approval-mode', { agent, ...modeSchema.parse( input ) } )
+				: await runAbility( 'agents/get-approval-mode', { agent } );
+		const saved = modeSchema.safeParse( output );
+		if ( saved.success ) return saved.data;
+		throw new RemoteSiteError( failureMessage( siteAbilityError( output ) ), 'site_approvals' );
+	}
 	if ( action === 'resolveApproval' ) {
 		const { approval, decision } = resolveInput.parse( input );
 		const output = await runAbility( 'agents/resolve-pending-action', {

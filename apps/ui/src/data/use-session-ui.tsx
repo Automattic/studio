@@ -18,6 +18,7 @@ import {
 	initialWorkspace,
 	openPath,
 	patchTab,
+	previewTabsKey,
 	resetStoppedSiteTab,
 	selectTab,
 	type PreviewTab,
@@ -26,6 +27,7 @@ import {
 } from '@/data/preview-tabs';
 import { getDefaultPanelLayout, PANEL_WIDTHS_RESET_EVENT } from '@/data/resizable-panels';
 import { isSiteRestarting } from '@/data/site-restarts';
+import { applyTerminalEvent, getTerminalId, terminalPath } from '@/data/terminal-state';
 
 // The app's UI store: the layout around the chat (the panel and its tabs), in one place for the
 // whole app. Components read it and change it through the hooks below. The agent changes it the
@@ -318,6 +320,53 @@ function SessionUIStoreRoot( { children }: { children: ReactNode } ) {
 			} ),
 		[ connector, queryClient, store ]
 	);
+
+	useEffect(
+		() =>
+			connector.terminals?.onEvent( ( event ) => {
+				if ( queryClient ) applyTerminalEvent( queryClient, event );
+				if ( event.type === 'closed' ) {
+					const path = terminalPath( event.id );
+					for ( const [ key, workspace ] of Object.entries( store.getState().tabs ) ) {
+						const ids = workspace.tabs
+							.filter( ( tab ) => tab.path === path )
+							.map( ( tab ) => tab.id );
+						if ( ids.length ) {
+							store.dispatch( { type: 'tabs/change', key, change: closeTabs( ids ) } );
+						}
+					}
+				} else if ( event.type === 'opened' && event.terminal.openedBy === 'agent' ) {
+					// The agent's terminal gets a tab, so the user watches what it runs.
+					store.dispatch( {
+						type: 'tabs/change',
+						key: previewTabsKey( event.terminal.siteId ),
+						change: openPath( terminalPath( event.terminal.id ) ),
+					} );
+				}
+			} ),
+		[ connector, queryClient, store ]
+	);
+
+	// A terminal lives as long as a tab shows it.
+	useEffect( () => {
+		const terminals = connector.terminals;
+		if ( ! terminals ) return;
+		let tabs = store.getState().tabs;
+		let shown = new Set< string >();
+		return store.subscribe( () => {
+			if ( store.getState().tabs === tabs ) return;
+			tabs = store.getState().tabs;
+			const next = new Set(
+				Object.values( tabs )
+					.flatMap( ( workspace ) => workspace.tabs )
+					.flatMap( ( tab ) => getTerminalId( tab.path ) ?? [] )
+			);
+			for ( const id of shown ) {
+				if ( ! next.has( id ) ) void terminals.close( id );
+			}
+			shown = next;
+		} );
+	}, [ connector, store ] );
 
 	return <StoreContext.Provider value={ store }>{ children }</StoreContext.Provider>;
 }

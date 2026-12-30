@@ -1,0 +1,84 @@
+/* The terminal draws on a canvas, so it reads its colors from these, which follow the theme:
+   the status colors as they are, and the hues the theme has no token for at their lightness. */
+.root {
+	--terminal-background: var( --chat );
+	--terminal-foreground: var( --foreground );
+	--terminal-dim: var( --muted-foreground );
+	--terminal-selection: var( --selected );
+	--terminal-red: var( --destructive );
+	--terminal-green: var( --success );
+	--terminal-yellow: var( --warning );
+	--terminal-blue: oklch( from var( --destructive ) l c 255 );
+	--terminal-magenta: oklch( from var( --destructive ) l c 320 );
+	--terminal-cyan: oklch( from var( --success ) l c 205 );
+
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	background-color: var( --terminal-background );
+	font-family: var( --font-mono );
+	font-size: var( --text-sm );
+}
+
+.screen {
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	margin: var( --space-2 ) var( --space-3 );
+	overflow: hidden;
+
+	/* The engine makes this element editable to take input, and draws its own cursor. */
+	caret-color: transparent;
+}
+
+.note {
+	flex-shrink: 0;
+	padding: var( --space-2 ) var( --space-3 );
+	border-block-start: 1px solid var( --border );
+	color: var( --muted-foreground );
+	font-family: var( --font-sans );
+	font-size: var( --text-xs );
+	line-height: var( --text-xs--line-height );
+}
+
+.empty {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	justify-content: center;
+	padding: var( --space-6 );
+	color: var( --muted-foreground );
+	font-family: var( --font-sans );
+	font-size: var( --text-sm );
+	text-align: center;
+}
+
+.status {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: var( --space-3 );
+	height: var( --space-3 );
+}
+
+.dot {
+	width: var( --space-2 );
+	height: var( --space-2 );
+	border-radius: var( --radius-full );
+	background-color: var( --muted-foreground );
+}
+
+.dot[data-status='done'] {
+	background-color: var( --success );
+}
+
+.dot[data-status='error'] {
+	background-color: var( --destructive );
+}
+
+.dot[data-status='blocked'] {
+	background-color: var( --warning );
+}

@@ -471,6 +471,17 @@ export interface PushStatus {
 	progress?: number;
 }
 
+// What changed on a live site since a given time: posts (of any type) and pieces of the site's
+// design (templates, template parts, navigation menus, synced patterns, global styles) modified,
+// and comments made.
+export interface LiveChanges {
+	posts: number;
+	comments: number;
+	siteDesign: number;
+	// WooCommerce orders placed or updated, for a provider that can read them.
+	orders?: number;
+}
+
 export type SiteVisibility = 'public' | 'coming-soon' | 'private';
 export type SiteCreationVisibility = Extract< SiteVisibility, 'public' | 'private' >;
 // A site to create on a provider. `input` is what the provider's `NewSiteRows` chose.
@@ -999,6 +1010,13 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		onStatus: ( status: PushStatus ) => void,
 		signal?: AbortSignal
 	): Promise< void | { launchError: string } >;
+	// What changed on the live site after `since` (ISO 8601), for a provider whose push replaces
+	// the site's database: such changes would be lost.
+	liveChanges?(
+		config: Config | undefined,
+		site: Pick< Site, 'id' | 'name' > & Partial< Site >,
+		since: string
+	): Promise< LiveChanges >;
 	previews?: {
 		// Builds a new preview from the content, and resolves once it can be opened.
 		create(
@@ -1184,7 +1202,7 @@ export interface CreatedSiteInvite {
 	email_sent: boolean;
 }
 
-export type SiteInviteAction = 'invites' | 'createChannel' | 'createInvite' | 'cancelInvite';
+export type SiteInviteAction = 'invites' | 'createInviteChannel' | 'createInvite' | 'cancelInvite';
 
 // Response settings are open-ended: a newer site can send fields or values we don't know yet.
 export type SiteBotPolicy = Record< string, unknown >;
@@ -1258,7 +1276,14 @@ export interface SiteApproval {
 	canDecline: boolean;
 }
 
-export type SiteApprovalAction = 'approvals' | 'resolveApproval';
+export type SiteApprovalAction =
+	| 'approvals'
+	| 'resolveApproval'
+	| 'approvalMode'
+	| 'setApprovalMode';
+
+/** Whether a person is asked about what a site's bot wants to change, or has it approved for them. */
+export type SiteApprovalMode = 'ask' | 'approve';
 
 // What a bot does by itself on a site.
 export interface SiteAutomation {

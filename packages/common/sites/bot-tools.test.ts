@@ -21,7 +21,7 @@ it.each( [
 	[
 		'Chat only',
 		allow( [], [ 'studio-own' ] ),
-		{ has: [ 'agent_memory', 'wiki_read', 'schedule_message' ], lacks: [ 'read', 'bash' ] },
+		{ has: [ 'agent_memory', 'wiki_read', 'create_automation' ], lacks: [ 'read', 'bash' ] },
 	],
 	[
 		'picked tools',

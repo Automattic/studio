@@ -69,7 +69,7 @@ export function useMobilePreviewHistory( {
 		activeHistoryIndex: index,
 		historyEntries: paths.map( ( entry, i ) => {
 			const realm = getPreviewRealm( entry );
-			const tool = realm === 'email' || realm === 'design';
+			const tool = realm === 'email' || realm === 'design' || realm === 'terminal';
 			return {
 				index: i,
 				url: tool ? '' : urlFor( entry ),

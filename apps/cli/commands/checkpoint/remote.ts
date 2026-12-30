@@ -41,6 +41,7 @@ export function remoteCheckpoints( value: string ) {
 		);
 	}
 	return {
+		provider,
 		checkpoints,
 		async resolve( site: Awaited< ReturnType< typeof getSiteByFolder > > ) {
 			return forgetRejectedConfig( provider, async () => {

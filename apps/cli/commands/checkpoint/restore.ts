@@ -1,4 +1,5 @@
 import { CheckpointCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
+import { recordDatabaseRestore } from '@studio/common/lib/remote-sites';
 import { __, sprintf } from '@wordpress/i18n';
 import {
 	assertCheckpointsSupported,
@@ -79,25 +80,30 @@ async function restoreRemote(
 	remoteSite: string,
 	review?: ( message: string ) => Promise< boolean >
 ) {
-	const { checkpoints, resolve } = remoteCheckpoints( remoteSite );
+	const { provider, checkpoints, resolve } = remoteCheckpoints( remoteSite );
 	checkpoints.validateId( id );
 	const site = await getSiteByFolder( siteFolder );
 	await withSiteOperation( site.path, 'restore', async () => {
 		const { config, remote } = await resolve( site );
-		const reviewCheckpoint =
-			review &&
-			( ( checkpoint: RemoteCheckpoint ) =>
-				review(
-					sprintf(
-						/* translators: 1: site name, 2: site URL, 3: checkpoint contents */
-						__(
-							'Restore the checkpoint on %1$s (%2$s)? This will replace only what the checkpoint saved: %3$s. The current state of those parts is backed up first. This does not undo changes to uploads or other merged content, or remove plugins, themes, or tables added by a push.'
-						),
-						remote.name,
-						remote.url,
-						describeContents( checkpoint )
-					)
-				) );
+		const reviewCheckpoint = async ( checkpoint: RemoteCheckpoint ) => {
+			const message = sprintf(
+				/* translators: 1: site name, 2: site URL, 3: checkpoint contents */
+				__(
+					'Restore the checkpoint on %1$s (%2$s)? This will replace only what the checkpoint saved: %3$s. The current state of those parts is backed up first. This does not undo changes to uploads or other merged content, or remove plugins, themes, or tables added by a push.'
+				),
+				remote.name,
+				remote.url,
+				describeContents( checkpoint )
+			);
+			if ( review && ! ( await review( message ) ) ) {
+				return false;
+			}
+			// Before the restore, which may finish on the server after the connection drops.
+			if ( checkpoint.contents.includes( 'database' ) ) {
+				await recordDatabaseRestore( provider, site.id, remote.id );
+			}
+			return true;
+		};
 		const undoId = await checkpoints.restore( config, remote, id, reviewCheckpoint );
 		if ( undoId ) {
 			const message = sprintf(

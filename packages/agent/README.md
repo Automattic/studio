@@ -94,10 +94,11 @@ Where guidance goes: the system prompt (`core/system-prompt.ts`) holds only what
 Before adding text for the agent:
 
 - **If code can do it or check it, write code.** Studio links menu items to their pages and validates blocks when they are saved, so no instruction has to ask for either. Keep text for judgment, such as design and what to ask the user.
+- **Treat "never" and "must" as clues.** They often cover for something the code should handle. Fix that first, then remove the sentence.
 - **Give facts when they matter.** Read them from the site and put them in the tool's result, rather than in a rule the agent has to remember.
 - **Remove the text that code replaces in the same PR**, and show eval results for quality and cost.
 - **Say what to do and when.** State each rule once, in one place.
-- **Each skill works on its own.** Only workflow skills, such as `build-site`, tell the agent to load another.
+- **Skills, tools and error messages work on their own.** Only workflow skills, such as `build-site`, tell the agent to load another.
 
 ### Models
 

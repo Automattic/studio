@@ -91,6 +91,14 @@ A tool, or a mention in the prompt, that only makes sense in some apps depends o
 
 Where guidance goes: the system prompt (`core/system-prompt.ts`) holds only what is always true for every bot; what only Studio's own agent needs, such as its working cadence, is in `core/studio-agent-instructions.ts`; procedures go in skills (`core/skills/`), whose descriptions say when to load them; facts about one tool go in its description.
 
+Before adding text for the agent:
+
+- **If code can do it or check it, write code.** Studio links menu items to their pages and validates blocks when they are saved, so no instruction has to ask for either. Keep text for judgment, such as design and what to ask the user.
+- **Give facts when they matter.** Read them from the site and put them in the tool's result, rather than in a rule the agent has to remember.
+- **Remove the text that code replaces in the same PR**, and show eval results for quality and cost.
+- **Say what to do and when.** State each rule once, in one place.
+- **Each skill works on its own.** Only workflow skills, such as `build-site`, tell the agent to load another.
+
 ### Models
 
 The runtime never picks a provider or reads credentials. The app asks the provider serving the chosen model for a connection (`ai.model` in `@studio/providers/services`) and passes it with each turn. The runtime streams through `node/models.ts`, which applies the connection's upstream model name and error rewrite, strips stale screenshots and cleans leaked tool-call markup, whichever provider serves the turn.

@@ -834,6 +834,44 @@ describe( 'useAgentRun queued handoff', () => {
 		emit( 'message_end', [ text( 'Updating the header.' ), toolCall ] );
 		expect( contents() ).toEqual( [ [ text( 'Updating the header.' ), toolCall ] ] );
 	} );
+
+	it( 'shows the file a reply is writing as progress, until the reply ends', async () => {
+		const queryClient = createTestQueryClient();
+		const key = [ ...SESSIONS_QUERY_KEY, 'session-1' ];
+		queryClient.setQueryData( key, session() );
+		const { connector } = await setup( { queryClient } );
+		const write = ( content: string ) => ( {
+			type: 'toolCall',
+			id: 'call-1',
+			name: 'Write',
+			arguments: { path: '/site/wp-content/themes/lumen/style.css', content },
+		} );
+		const emit = ( type: 'message_update' | 'message_end', content: unknown[] ) =>
+			act( () =>
+				connector.emit(
+					'onAgentEvent',
+					event( 'run-1', {
+						type: 'message',
+						timestamp: new Date().toISOString(),
+						message: { type, message: { role: 'assistant', content } },
+					} as AgentRunEvent[ 'event' ] )
+				)
+			);
+		const progress = () =>
+			queryClient
+				.getQueryData< LoadedAiSession >( key )!
+				.entries.map(
+					( entry ) => ( entry as { data?: { message?: string } } ).data?.message ?? null
+				);
+
+		emit( 'message_update', [ write( 'a'.repeat( 300 ) ) ] );
+		expect( progress() ).toEqual( [ null, 'Writing style.css' ] );
+		emit( 'message_update', [ write( 'a'.repeat( 12 * 1024 ) ) ] );
+		await waitFor( () => expect( progress() ).toEqual( [ null, 'Writing style.css (12 KB)' ] ) );
+
+		emit( 'message_end', [ write( 'a'.repeat( 14 * 1024 ) ) ] );
+		expect( progress() ).toEqual( [ null ] );
+	} );
 } );
 
 it( 'consumes a steering acknowledgement once without starting another turn', async () => {

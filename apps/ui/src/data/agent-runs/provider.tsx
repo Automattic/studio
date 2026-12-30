@@ -29,7 +29,12 @@ import {
 	type QueuedPrompt,
 	type SendMessageOptions,
 } from './store';
-import { streamingReplyEntry, type StreamingReply } from './streaming-reply';
+import {
+	fileWriteProgressEntry,
+	streamingReplyEntry,
+	withoutFileWriteProgress,
+	type StreamingReply,
+} from './streaming-reply';
 import type {
 	AgentEvent,
 	AgentRunEvent,
@@ -56,6 +61,14 @@ function replaceEntry( entries: SessionEntry[], entry: SessionEntry ): SessionEn
 	return entries.some( ( candidate ) => candidate.id === entry.id )
 		? entries.map( ( candidate ) => ( candidate.id === entry.id ? entry : candidate ) )
 		: [ ...entries, entry ];
+}
+
+// The reply as it stands, then the progress of the file it is writing, which
+// the turn shows only while it is the last entry.
+function showStreamingReply( entries: SessionEntry[], reply: StreamingReply ): SessionEntry[] {
+	const progress = fileWriteProgressEntry( reply );
+	const shown = replaceEntry( withoutFileWriteProgress( entries ), streamingReplyEntry( reply ) );
+	return progress ? [ ...shown, progress ] : shown;
 }
 
 function getTimestampMs( timestamp: string ): number {
@@ -359,26 +372,21 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 								message: inner.message,
 							};
 							streamingRepliesRef.current.set( sessionId, started );
-							updateCache( sessionId, ( entries ) => [
-								...entries,
-								streamingReplyEntry( started ),
-							] );
+							updateCache( sessionId, ( entries ) => showStreamingReply( entries, started ) );
 							return;
 						}
 						reply.message = inner.message;
 						// Updates arrive per token; one transcript update per frame is enough.
 						reply.frame ??= requestAnimationFrame( () => {
 							reply.frame = undefined;
-							updateCache( sessionId, ( entries ) =>
-								replaceEntry( entries, streamingReplyEntry( reply ) )
-							);
+							updateCache( sessionId, ( entries ) => showStreamingReply( entries, reply ) );
 						} );
 						return;
 					}
 					if ( inner.type === 'message_end' && inner.message.role === 'assistant' ) {
 						const reply = endStreamingReply( payload.sessionId );
 						updateCache( payload.sessionId, ( entries ) =>
-							replaceEntry( entries, {
+							replaceEntry( withoutFileWriteProgress( entries ), {
 								type: 'message',
 								pendingPersistence: true,
 								id: reply?.entryId ?? shortEntryId(),

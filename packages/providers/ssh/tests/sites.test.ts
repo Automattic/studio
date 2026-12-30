@@ -36,6 +36,8 @@ case "$*" in
 		count=0; [ ! -f credentials-count ] || read -r count < credentials-count
 		count=$((count + 1)); echo "$count" > credentials-count
 		printf '{"user_login":"%s","password":"token-%s"}\\n' "$login" "$count" ;;
+	*agents/create-channel*)
+		printf '{"channel":{"id":3,"name":"Team","connector":"","threads":null}}\\n' ;;
 	*"get_bloginfo( 'name' )"*)
 		case "$2" in *"function_exists( 'wp_get_agents' )"*"method_exists( \\$agent, 'is_human_facing' ) && \\$agent->is_human_facing()"*) ;; *) exit 1 ;; esac
 		agents='[]'
@@ -191,6 +193,23 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 			await closed;
 		}
 	}
+
+	it( 'creates a channel from the site’s menu, which picks no bots', async () => {
+		const folder = site();
+		await expect(
+			sshSites.action!(
+				undefined,
+				'createChannel',
+				{ name: 'Team', visibility: 'members' },
+				{
+					id: `deploy@acme.test:${ folder }`,
+					name: 'Acme',
+					url: 'https://acme.test',
+					contentDir: `${ folder }/wp-content`,
+				}
+			)
+		).resolves.toMatchObject( { id: '3', name: 'Team' } );
+	} );
 
 	it( 'approves a bot’s change, and reads who is asked, signed in as the user', async () => {
 		const calls: { path?: string; auth?: string; body: unknown }[] = [];

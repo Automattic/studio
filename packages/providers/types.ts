@@ -1165,7 +1165,7 @@ export interface CreatedSiteInvite {
 	email_sent: boolean;
 }
 
-export type SiteInviteAction = 'invites' | 'createChannel' | 'createInvite' | 'cancelInvite';
+export type SiteInviteAction = 'invites' | 'createInviteChannel' | 'createInvite' | 'cancelInvite';
 
 // Response settings are open-ended: a newer site can send fields or values we don't know yet.
 export type SiteBotPolicy = Record< string, unknown >;

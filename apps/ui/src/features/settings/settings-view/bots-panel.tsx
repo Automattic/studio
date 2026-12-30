@@ -1,8 +1,5 @@
 import {
-	Alert,
-	AlertDescription,
 	AlertDialog,
-	AlertTitle,
 	Button,
 	Checkbox,
 	Dialog,
@@ -18,7 +15,6 @@ import {
 	FieldLabel,
 	FieldTitle,
 	IconButton,
-	Input,
 	Menu,
 	Textarea,
 } from '@studio/ds';
@@ -41,7 +37,7 @@ import {
 import { listPolicyTools } from '@studio/common/sites/bot-tools';
 import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { errorMessage, knownErrorDescription, toast } from '@/data/app-messages';
 import {
 	useOrganizationBots,
@@ -60,6 +56,8 @@ import { getSiteDisplayName } from '@/data/site-display-name';
 import { AgentAvatar } from '@/lib/agent-avatar';
 import { BotAvatar } from './bot-avatar';
 import { BotAccessDialog } from './bot-access-dialog';
+import { SaveError, useBotFormFields, useFailureNotice } from './bot-form-fields';
+import { LiveBotEditDialog } from './live-bot-edit-dialog';
 import { useBotSkillsField } from './bot-skills-field';
 import { useBotToolsField } from './bot-tools-field';
 import { LiveBotConfirmationsDialog } from './live-bot-confirmations-dialog';
@@ -147,39 +145,8 @@ function SetupProgress( { bots, saving }: { bots: OrganizationBot[]; saving: boo
 	) : null;
 }
 
-// Closing a dialog doesn't stop its save, so a notice says when that fails.
-function useFailureNotice( failure: string ) {
-	const closed = useRef( false );
-	useEffect( () => {
-		closed.current = false;
-		return () => {
-			closed.current = true;
-		};
-	}, [] );
-	return ( error: Error ) => {
-		if ( closed.current ) toast.error( failure, { description: knownErrorDescription( error ) } );
-	};
-}
-
 const useDialogUpdate = ( failure: string ) =>
 	useUpdateOrganizationBots( { onError: useFailureNotice( failure ) } );
-
-function SaveError( {
-	title,
-	error,
-	description = knownErrorDescription( error ),
-}: {
-	title: string;
-	error: Error | null;
-	description?: string;
-} ) {
-	return error ? (
-		<Alert variant="destructive">
-			<AlertTitle>{ title }</AlertTitle>
-			{ description && <AlertDescription>{ description }</AlertDescription> }
-		</Alert>
-	) : null;
-}
 
 function StudioBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () => void } ) {
 	const failure = __( 'Couldn’t save bot' );
@@ -290,8 +257,12 @@ function BotFormDialog( {
 	const liveSite = ! bot ? liveSites.find( ( site ) => site.id === siteId ) : undefined;
 	const liveBots = useConversationAgents( liveSite );
 	const saving = save.isPending || add.isPending;
-	const [ name, setName ] = useState( bot?.name ?? '' );
-	const [ job, setJob ] = useState( bot?.job ?? '' );
+	const fields = useBotFormFields( {
+		bot,
+		bots: liveSite ? liveBots ?? [] : bots,
+		disabled: saving,
+	} );
+	const { name: wanted, job } = fields;
 	const [ icon, setIcon ] = useState< string >();
 	const [ readingPicture, setReadingPicture ] = useState( false );
 	const [ pictureError, setPictureError ] = useState( false );
@@ -322,24 +293,8 @@ function BotFormDialog( {
 		sites: allSites ? sites.map( ( { id } ) => id ) : chosenSites,
 		disabled: save.isPending,
 	} );
-	const wanted = name.trim();
-	// Two bots with one name can't be told apart when mentioned.
-	const taken = ( liveSite ? liveBots ?? [] : bots ).some(
-		( other ) =>
-			other.id !== bot?.id && other.name.toLocaleLowerCase() === wanted.toLocaleLowerCase()
-	);
-	const [ submitted, setSubmitted ] = useState( false );
-	const nameInput = useRef< HTMLInputElement >( null );
-	const jobInput = useRef< HTMLTextAreaElement >( null );
-	const noName = ! wanted;
-	// A bot that came from elsewhere may have its job in other words.
-	const noJob = ! job.trim() && ! ( bot && ! bot.job );
 	const noSites = ! liveSite && ! allSites && ! chosenSites.length;
-	const nameError = taken
-		? __( 'Another bot has this name' )
-		: submitted && noName && __( 'Enter a name' );
-	const jobError = submitted && noJob && __( 'Say what it should do' );
-	const sitesError = submitted && noSites && __( 'Choose at least one site' );
+	const sitesError = fields.submitted && noSites && __( 'Choose at least one site' );
 	return (
 		<Dialog
 			open
@@ -363,22 +318,15 @@ function BotFormDialog( {
 							onSubmit={ ( event ) => {
 								event.preventDefault();
 								if ( saving || ( ! liveSite && readingPicture ) ) return;
-								const incomplete = noName || taken || noJob || noSites;
-								setSubmitted( incomplete );
-								if ( noName || taken ) nameInput.current?.focus();
-								else if ( noJob ) jobInput.current?.focus();
-								if ( incomplete ) return;
+								if ( ! fields.validate( noSites ) ) return;
 								if ( liveSite ) {
-									add.mutate(
-										{ site: liveSite, name: wanted, job: job.trim() },
-										{ onSuccess: onClose }
-									);
+									add.mutate( { site: liveSite, name: wanted, job }, { onSuccess: onClose } );
 								} else {
 									save.mutate(
 										{
 											id: bot?.id,
 											name: wanted,
-											job: job.trim(),
+											job,
 											icon,
 											...model.choice,
 											tools: tools.tools,
@@ -444,47 +392,14 @@ function BotFormDialog( {
 										) }
 									</div>
 								) }
-								<Field>
-									<FieldLabel htmlFor={ `${ id }-name` }>{ __( 'Name' ) }</FieldLabel>
-									<Input
-										id={ `${ id }-name` }
-										autoFocus
-										autoComplete="off"
-										maxLength={ 60 }
-										placeholder={ __( 'Bookkeeper' ) }
-										value={ name }
-										disabled={ saving }
-										ref={ nameInput }
-										aria-invalid={ !! nameError || undefined }
-										aria-describedby={ nameError ? `${ id }-name-error` : undefined }
-										onChange={ ( event ) => setName( event.target.value ) }
-									/>
-									<FieldError id={ `${ id }-name-error` }>{ nameError }</FieldError>
-								</Field>
+								{ fields.nameField }
 								{ ! liveSite && pictureError && (
 									<FieldError className={ styles.botPictureError } role="alert">
 										{ __( 'Couldn’t open the picture. Try a PNG, JPEG, WebP, or GIF.' ) }
 									</FieldError>
 								) }
 							</div>
-							<Field>
-								<FieldLabel htmlFor={ `${ id }-job` }>{ __( 'What should it do?' ) }</FieldLabel>
-								<Textarea
-									id={ `${ id }-job` }
-									rows={ 4 }
-									maxLength={ 4000 }
-									placeholder={ __(
-										'Keep track of which clients have paid, and draft reminders for the ones who haven’t.'
-									) }
-									value={ job }
-									disabled={ saving }
-									ref={ jobInput }
-									aria-invalid={ !! jobError || undefined }
-									aria-describedby={ jobError ? `${ id }-job-error` : undefined }
-									onChange={ ( event ) => setJob( event.target.value ) }
-								/>
-								<FieldError id={ `${ id }-job-error` }>{ jobError }</FieldError>
-							</Field>
+							{ fields.jobField }
 							{ ! bot && liveSites.length > 0 && (
 								<Field orientation="horizontal">
 									<FieldTitle>{ __( 'Lives on' ) }</FieldTitle>
@@ -841,7 +756,7 @@ function SiteBotRow( {
 	bot: { id: string; name: string; icon?: string };
 } ) {
 	const trigger = useRef< HTMLButtonElement >( null );
-	const [ open, setOpen ] = useState< 'access' | 'tools' | 'confirmations' >();
+	const [ open, setOpen ] = useState< 'edit' | 'access' | 'tools' | 'confirmations' >();
 	const dialog = { site, bot, returnFocus: trigger, onClose: () => setOpen( undefined ) };
 	return (
 		<SettingsRow
@@ -865,6 +780,10 @@ function SiteBotRow( {
 					}
 				/>
 				<Menu.Popup side="bottom" align="end">
+					<Menu.Item onClick={ () => setOpen( 'edit' ) }>
+						<PencilIcon />
+						{ __( 'Edit' ) }
+					</Menu.Item>
 					<Menu.Item onClick={ () => setOpen( 'access' ) }>
 						<UsersIcon />
 						{ __( 'Who can chat' ) }
@@ -879,6 +798,7 @@ function SiteBotRow( {
 					</Menu.Item>
 				</Menu.Popup>
 			</Menu.Root>
+			{ open === 'edit' && <LiveBotEditDialog { ...dialog } /> }
 			{ open === 'access' && <BotAccessDialog { ...dialog } /> }
 			{ open === 'tools' && <LiveBotToolsDialog { ...dialog } /> }
 			{ open === 'confirmations' && <LiveBotConfirmationsDialog { ...dialog } /> }

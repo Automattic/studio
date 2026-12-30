@@ -57,6 +57,7 @@ import type {
 	SidebarSiteNameChange,
 } from '@studio/common/lib/user-settings/sidebar-sections';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
+import type { VoiceInputStatus } from '@studio/common/lib/voice-input-format';
 import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
 import type { WpEnvironmentType } from '@studio/common/lib/wp-environment-type';
 import type { Checkpoint } from '@studio/common/sites/checkpoints';
@@ -405,6 +406,14 @@ export interface Connector {
 	getFilePath( file: File, signal?: AbortSignal ): Promise< string >;
 	downloadChatImage?( url: string, signal?: AbortSignal ): Promise< Blob | 'too-large' | null >;
 	readLocalMediaFile( path: string ): Promise< LocalMediaFile >;
+
+	// Voice input in the composer, on hosts that can run a speech model. The preference
+	// `voiceInput` says whether to offer it.
+	getVoiceInputStatus?(): Promise< VoiceInputStatus >;
+	// Downloads the speech model unless the host has it already.
+	prepareVoiceInput?(): Promise< void >;
+	// The text spoken in mono samples at `VOICE_INPUT_SAMPLE_RATE`. `language` is a hint.
+	transcribeVoiceInput?( samples: Float32Array, language?: string ): Promise< string >;
 
 	// A ZIP without a Blueprint returns null so Add site can offer to import it as a backup.
 	readBlueprint( source: File | string ): Promise< Blueprint | null >;
@@ -1097,6 +1106,8 @@ export interface UserPreferences {
 	batchAnnotations?: boolean;
 	// Multiplayer mode, an experimental feature. Read-only.
 	multiplayer?: boolean;
+	// Voice input in the composer, an experimental feature. Read-only.
+	voiceInput?: boolean;
 	// The experimental features the host offers in Settings, and whether each is on.
 	experimentalFeatures?: Partial< Record< ExperimentalFeatureId, boolean > >;
 	// Studio Code acts without asking, unless an action could do grave harm
@@ -1126,6 +1137,7 @@ export type WritableUserPreferences = Omit<
 	| 'locale'
 	| 'studioCliExternallyManaged'
 	| 'multiplayer'
+	| 'voiceInput'
 	| 'experimentalFeatures'
 	| 'sidebarSections'
 	| 'sidebarSiteNames'

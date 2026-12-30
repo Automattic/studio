@@ -375,6 +375,9 @@ export function createInMemoryConnector(
 			mimeType: 'image/png',
 			data: new ArrayBuffer( 0 ),
 		} ),
+		getVoiceInputStatus: async () => ( { model: 'ready' } ),
+		prepareVoiceInput: async () => {},
+		transcribeVoiceInput: async () => '',
 		readBlueprint: async () => {
 			throw new Error( 'Not implemented in the fake connector' );
 		},

@@ -31,6 +31,7 @@ import {
 	readQuitSitesBehavior,
 	writeQuitSitesBehavior,
 } from '@studio/common/lib/user-settings/user-preferences';
+import { isVoiceInputEnabled } from '@studio/common/lib/voice-input';
 import { updateSiteMetadata } from '@studio/common/sites/metadata';
 import { closeKeptSshConnections, ownKeptSshConnections } from '@studio/providers/ssh-owner';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -605,9 +606,19 @@ async function appBoot() {
 
 		// By default Electron automatically approves all permissions requests (e.g. notifications, webcam)
 		// We'll opt-in to permissions we specifically need instead.
-		session.defaultSession.setPermissionRequestHandler( ( webContents, permission, callback ) => {
-			callback( false );
-		} );
+		session.defaultSession.setPermissionRequestHandler(
+			( webContents, permission, callback, details ) => {
+				// The microphone, for voice input in the app's own window. Never the camera.
+				callback(
+					permission === 'media' &&
+						'mediaTypes' in details &&
+						details.mediaTypes?.length === 1 &&
+						details.mediaTypes[ 0 ] === 'audio' &&
+						new URL( details.requestingUrl ).origin === new URL( getCurrentRendererUrl() ).origin &&
+						isVoiceInputEnabled()
+				);
+			}
+		);
 
 		session.defaultSession.webRequest.onBeforeSendHeaders(
 			{ urls: YOUTUBE_EMBED_URL_PATTERNS },

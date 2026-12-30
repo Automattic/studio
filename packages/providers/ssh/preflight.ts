@@ -80,12 +80,6 @@ $closed = function ( $path ) {
 	} while ( ! file_exists( $path ) && dirname( $path ) !== $path );
 	return is_dir( $path ) && is_writable( $path ) ? null : $path;
 };
-// The server's caching drop-ins belong to its host.
-foreach ( array( 'advanced-cache.php', 'object-cache.php' ) as $dropin ) {
-	if ( is_file( "$from/$dropin" ) ) {
-		unlink( "$from/$dropin" );
-	}
-}
 foreach ( array( 'plugins', 'themes' ) as $kind ) {
 	foreach ( $names( "$from/$kind" ) as $name ) {
 		// A push replaces what isn't hidden, and leaves alone what the host links in.

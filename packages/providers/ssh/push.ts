@@ -63,6 +63,8 @@ content=${ shellQuote( site.contentDir ) }
 mkdir "$dir/site"
 studio_untar "$dir/site.tar.gz" "$dir/site"
 rm "$dir/site.tar.gz"
+# The server's caching drop-ins belong to its host.
+rm -f "$dir/site/wp-content/advanced-cache.php" "$dir/site/wp-content/object-cache.php"
 ${ CHECK_PUSHED_CONTENT }`;
 }
 

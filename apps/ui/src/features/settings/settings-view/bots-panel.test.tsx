@@ -810,7 +810,7 @@ it( 'moves a bot to a live site', async () => {
 			id: 'ledger',
 			name: 'Ledger',
 			answers: 'mention',
-			toolPolicy: { mode: 'allow', categories: [ 'studio-own' ] },
+			toolPolicy: { mode: 'allow', categories: [ 'studio-own' ], tools: [ 'site_push' ] },
 		},
 	];
 	const moved = () => bots.length === 1;
@@ -837,7 +837,10 @@ it( 'moves a bot to a live site', async () => {
 	renderWithProviders( <BotsPanel />, { connector } );
 	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Move to a live site' } ) );
-	await screen.findByRole( 'dialog' );
+	const dialog = within( await screen.findByRole( 'dialog' ) );
+	expect( dialog.getAllByRole( 'listitem' ).map( ( item ) => item.textContent ) ).toEqual( [
+		'Push to a live site',
+	] );
 	click( 'Move' );
 	expect( await screen.findByText( 'This site can’t run bots yet.' ) ).toBeVisible();
 	click( 'Move' );

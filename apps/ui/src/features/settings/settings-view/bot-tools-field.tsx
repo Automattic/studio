@@ -80,7 +80,7 @@ const getLiveAccessOptions = () => [
 	{
 		value: 'chat' as const,
 		label: __( 'Chat only' ),
-		description: __( 'It has its memory, and what the site’s bots share.' ),
+		description: __( 'It has its memory and automations, and what the site’s bots share.' ),
 	},
 	{
 		value: 'custom' as const,
@@ -118,7 +118,7 @@ const getGroupLabels = () => ( {
 	change: __( 'Make changes' ),
 } );
 
-const getChoiceLabels = (): Record< Choice[ 'id' ], string > => ( {
+export const getChoiceLabels = (): Record< Choice[ 'id' ], string > => ( {
 	readPlugins: __( 'Look things up with the site’s plugins' ),
 	memory: __( 'Save to its memory' ),
 	readKnowledge: __( 'Read what your bots share' ),

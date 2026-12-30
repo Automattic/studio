@@ -176,6 +176,7 @@ const LIVE_SITE_TOOLS: Partial< Record< BotToolChoice, string[] > > = {
 		'wiki_replace_section',
 		'wiki_upsert',
 	],
+	automations: [ 'schedule_message' ],
 	readFiles: [ 'read', 'grep', 'find', 'ls' ],
 	readWordPress: [ 'local_search', 'wordpress_post_reader' ],
 	lookAtPages: [ 'web_fetch' ],
@@ -217,6 +218,25 @@ export function getLiveSiteToolPolicy( policy: unknown ): ToolPolicy | undefined
 				? [ LIVE_SITE_READONLY_CATEGORY ]
 				: [],
 	};
+}
+
+/**
+ * What a bot with limited tools can use here but not on a live site. None when that can't be told,
+ * and then `getLiveSiteToolPolicy` leaves it no tools there.
+ */
+export function listToolsLeftBehind( policy: unknown ): BotToolChoice[] | undefined {
+	if ( ! parseToolPolicy( policy ) ) {
+		return [];
+	}
+	const allowed = listPolicyTools( policy );
+	return (
+		allowed &&
+		( Object.keys( BOT_TOOL_CHOICES ) as BotToolChoice[] ).filter( ( id ) => {
+			const tools: string[] = BOT_TOOL_CHOICES[ id ].tools;
+			const has = ( tool: string ) => allowed.includes( tool );
+			return tools.some( has ) && ! ( LIVE_SITE_TOOLS[ id ] && tools.every( has ) );
+		} )
+	);
 }
 
 // In a list of names, a whole category stands next to the tools.

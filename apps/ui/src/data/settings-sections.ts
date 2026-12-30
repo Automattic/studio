@@ -103,8 +103,14 @@ export const SETTINGS_AI_PROVIDER_IDS = [
 	...AI_PROVIDER_IDS.filter( ( id ) => ! AI_PROVIDER_DISPLAY_ORDER.includes( id ) ),
 ];
 
+const SETTINGS_SECTION_IDS: readonly SettingsSectionId[] = [
+	...STUDIO_SECTIONS,
+	...SITE_SECTIONS,
+	'ai',
+];
+
 export function isSettingsSection( value: unknown ): value is SettingsSectionId {
-	return ( [ ...STUDIO_SECTIONS, ...SITE_SECTIONS, 'ai' ] as unknown[] ).includes( value );
+	return ( SETTINGS_SECTION_IDS as readonly unknown[] ).includes( value );
 }
 
 export function isSiteSection( value: SettingsSectionId ) {

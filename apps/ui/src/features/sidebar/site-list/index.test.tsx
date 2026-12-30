@@ -1250,6 +1250,7 @@ describe( 'sidebar site list', () => {
 		expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'createChannel', {
 			site: '41',
 			name: 'Kitchen',
+			site_url: 'https://north.example',
 		} );
 	} );
 

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { applyToolPolicy } from '@studio/agent/core/tool-policy';
 import { resolveConversationTools } from '@studio/agent/node/tools';
-import { BOT_TOOL_CHOICES } from '@studio/common/sites/bot-tools';
+import { BOT_TOOL_CHOICES, STUDIO_TOOL_CHOICES } from '@studio/common/sites/bot-tools';
 import { createFakeHost } from './fake-host';
 
 const execute = vi.fn( async () => ( { content: [], details: undefined } ) );
@@ -23,11 +23,13 @@ const limit = ( policy: unknown ) =>
 const READ = { mode: 'allow', tools: [], categories: [ 'studio-own', 'studio-read' ] };
 
 describe( 'a bot’s tool policy', () => {
-	it( 'can name every tool of a chat on the Bots screen', () => {
-		const offered = Object.values( BOT_TOOL_CHOICES ).flatMap( ( { tools } ): string[] => tools );
+	it( 'can all be picked on the Bots screen', () => {
+		const offered = [ BOT_TOOL_CHOICES, STUDIO_TOOL_CHOICES ].flatMap( ( choices ) =>
+			Object.values( choices ).flatMap( ( { tools } ): string[] => tools )
+		);
 		const host = {
 			...createFakeHost(),
-			ui: {},
+			ui: { control: vi.fn(), settings: {} },
 			sendFeedback: vi.fn(),
 			completer: {},
 			imageGenerator: {},
@@ -41,14 +43,23 @@ describe( 'a bot’s tool policy', () => {
 				knowledge: {},
 				automations: {},
 				saveSkill: vi.fn(),
-				skills: { shared: [ 'annotate' ], own: [] },
+				skills: {
+					shared: [],
+					own: [ { name: 'notes', description: 'Notes', instructions: 'Take notes.' } ],
+				},
 			} as never,
 			imageGeneration: true,
 			onAskUser: vi.fn(),
 			tracks: {} as never,
 		} ).map( ( { name } ) => name );
 		expect( tools ).toEqual(
-			expect.arrayContaining( [ 'search_chats', 'publish_page', 'save_skill', 'Skill' ] )
+			expect.arrayContaining( [
+				'search_chats',
+				'publish_page',
+				'save_skill',
+				'Skill',
+				'ui_settings',
+			] )
 		);
 		expect( offered ).not.toContain( 'Skill' );
 		// The Skills field governs Skill; the built-in chat controls are always available.

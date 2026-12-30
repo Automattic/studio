@@ -11,13 +11,16 @@ import {
 import {
 	BOT_TOOL_CHOICES,
 	getBotToolAccess,
+	isUnpickedStudioTool,
 	listLivePolicyTools,
 	listPolicyTools,
 	LIVE_SITE_TOOL_CHOICES,
 	parseToolPolicy,
+	STUDIO_TOOL_CHOICES,
 	toLivePolicy,
 	type BotToolAccess,
 	type BotToolChoice,
+	type StudioToolChoice,
 } from '@studio/common/sites/bot-tools';
 import { __, sprintf } from '@wordpress/i18n';
 import { useId, useState } from 'react';
@@ -29,24 +32,34 @@ import type { SiteDetails } from '@/data/core';
 type Picked = BotToolAccess | string[];
 
 interface Choice {
-	id: BotToolChoice | 'readPlugins';
-	group: 'own' | 'read' | 'change';
+	id: BotToolChoice | StudioToolChoice | 'editPosts' | 'readPlugins';
+	group: 'own' | 'read' | 'change' | 'studio';
 	tools: string[];
 	anything: boolean;
 }
 
-const LOCAL_CHOICES: Choice[] = Object.entries( BOT_TOOL_CHOICES ).map( ( [ id, choice ] ) => ( {
-	id: id as BotToolChoice,
-	anything: false,
-	...choice,
-} ) );
+const LOCAL_CHOICES: Choice[] = [
+	...Object.entries( BOT_TOOL_CHOICES ).map( ( [ id, choice ] ) => ( {
+		id: id as BotToolChoice,
+		anything: false,
+		...choice,
+	} ) ),
+	...Object.entries( STUDIO_TOOL_CHOICES ).map( ( [ id, { tools } ] ) => ( {
+		id: id as StudioToolChoice,
+		group: 'studio' as const,
+		tools,
+		anything: false,
+	} ) ),
+];
 
-/** The tools behind each shortcut. */
+/** The tools behind each shortcut. WordPress Studio's own are only ever picked one by one. */
 const getAccessTools = ( choices: Choice[], access: BotToolAccess ) =>
 	choices
 		.filter(
 			( { group } ) =>
-				access === 'all' || group === 'own' || ( access === 'read' && group === 'read' )
+				( access === 'all' && group !== 'studio' ) ||
+				group === 'own' ||
+				( access === 'read' && group === 'read' )
 		)
 		.flatMap( ( { tools } ) => tools );
 
@@ -108,7 +121,7 @@ const getAccessOptions = () => [
 	{
 		value: 'custom' as const,
 		label: __( 'Custom' ),
-		description: __( 'You pick each tool.' ),
+		description: __( 'You pick each tool, including WordPress Studio’s own.' ),
 	},
 ];
 
@@ -116,9 +129,11 @@ const getGroupLabels = () => ( {
 	own: __( 'Memory, automations and skills' ),
 	read: __( 'Read' ),
 	change: __( 'Make changes' ),
+	studio: __( 'WordPress Studio’s tools' ),
 } );
 
-export const getChoiceLabels = (): Record< Choice[ 'id' ], string > => ( {
+const getChoiceLabels = (): Record< Choice[ 'id' ], string > => ( {
+	editPosts: __( 'Write and edit posts and pages' ),
 	readPlugins: __( 'Look things up with the site’s plugins' ),
 	memory: __( 'Save to its memory' ),
 	readKnowledge: __( 'Read what your bots share' ),
@@ -126,18 +141,20 @@ export const getChoiceLabels = (): Record< Choice[ 'id' ], string > => ( {
 	automations: __( 'Set up automations' ),
 	readFiles: __( 'Read and search files' ),
 	readWordPress: __( 'Look up content and settings in WordPress' ),
-	listSites: __( 'See your sites and previews' ),
 	lookAtPages: __( 'Look at pages' ),
+	changeFiles: __( 'Write and edit files' ),
+	runCommands: __( 'Run commands on this computer' ),
+	changeWordPress: __( 'Run any WP-CLI command' ),
+	generateImages: __( 'Generate images' ),
+	saveSkills: __( 'Save skills' ),
+	listSites: __( 'See your sites and previews' ),
+	inspectPages: __( 'Inspect a page’s design' ),
 	checkSpeed: __( 'Check a site’s speed' ),
 	checkSeo: __( 'Check a site’s SEO' ),
 	searchChats: __( 'Search a site’s other chats' ),
 	findDomains: __( 'Look up domains' ),
-	changeFiles: __( 'Write and edit files' ),
-	runCommands: __( 'Run commands on this computer' ),
-	changeWordPress: __( 'Run any WP-CLI command' ),
 	designPages: __( 'Design and build pages' ),
-	generateImages: __( 'Generate images' ),
-	createSites: __( 'Create sites' ),
+	createSites: __( 'Create and duplicate sites' ),
 	runSites: __( 'Start, stop and set up sites' ),
 	deleteSites: __( 'Delete sites' ),
 	moveSites: __( 'Import and export sites' ),
@@ -146,10 +163,10 @@ export const getChoiceLabels = (): Record< Choice[ 'id' ], string > => ( {
 	pullSites: __( 'Pull from a live site' ),
 	changeLiveSites: __( 'Change WordPress.com sites' ),
 	changeDomains: __( 'Change domains' ),
-	saveSkills: __( 'Save skills' ),
 	askForNotes: __( 'Open a page for your notes' ),
 	offerChats: __( 'Suggest a new chat' ),
-	sendFeedback: __( 'Send feedback to the Studio team' ),
+	controlApp: __( 'Control the WordPress Studio app' ),
+	sendFeedback: __( 'Send feedback to the WordPress Studio team' ),
 } );
 
 const getLiveChoiceLabels = () => ( {
@@ -158,7 +175,6 @@ const getLiveChoiceLabels = () => ( {
 	saveKnowledge: __( 'Add to what the site’s bots share' ),
 	readWordPress: __( 'Look up the site’s content' ),
 	runCommands: __( 'Run commands on the site' ),
-	designPages: __( 'Write and edit posts and pages' ),
 } );
 
 // The names to start picking from: what the bot can use now.
@@ -193,7 +209,9 @@ export function useBotToolsField(
 		live
 			? readLivePolicy( policy )
 			: getBotToolAccess( policy ) ??
-			  listPolicyTools( policy )?.filter( ( name ) => name !== 'Skill' )
+			  listPolicyTools( policy )?.filter(
+					( name ) => name !== 'Skill' && ! isUnpickedStudioTool( name, policy )
+			  )
 	);
 	const [ changed, setChanged ] = useState( false );
 	const pick = ( next: Picked ) => {

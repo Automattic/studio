@@ -31,6 +31,7 @@ import { createSaveBotSkillTool, saveSkillTool } from '@studio/agent/node/tools/
 import { createPreviewTool } from './create-preview';
 import { createSiteTool } from './create-site';
 import { deletePreviewTool } from './delete-preview';
+import { copySiteTool } from './copy-site';
 import { deleteSiteTool } from './delete-site';
 import { exportSiteTool } from './export-site';
 import { importSiteTool } from './import-site';
@@ -67,6 +68,7 @@ export function studioToolDefinitions( host: StudioAgentHost ): StudioToolDefini
 		startSiteTool,
 		stopSiteTool,
 		deleteSiteTool,
+		copySiteTool,
 		createPreviewTool,
 		listPreviewsTool,
 		updatePreviewTool,
@@ -116,9 +118,10 @@ export function resolveConversationTools(
 		bot?: SiteBot;
 	}
 ): AnyStudioAgentTool[] {
+	const botSkills = bot && ! bot.isStudio ? bot.skills ?? { shared: [], own: [] } : undefined;
 	return bindConversationTools( studioToolDefinitions( host ), host, {
 		...options,
-		botSkills: bot?.skills,
+		botSkills,
 		chatTools: [
 			...( host.ui && chatScope && ! options.unattended
 				? [ createSearchChatsTool( chatScope ) ]
@@ -134,8 +137,8 @@ export function resolveConversationTools(
 					: [] ),
 			] as StudioToolDefinition[] ),
 		],
-		skillTools: bot?.skills
-			? bot.saveSkill
+		skillTools: botSkills
+			? bot?.saveSkill
 				? [ createSaveBotSkillTool( bot.saveSkill ) ]
 				: []
 			: [ saveSkillTool ],

@@ -28,12 +28,12 @@ import {
 import styles from './style.module.css';
 import type { BotSkill } from '@studio/common/sites/bot-skills';
 
-type SkillEditor = { previous?: string; skill: BotSkill };
-
 const studioSkills = Array.from( builtInDescriptions, ( [ name, description ] ) => ( {
 	name,
 	description,
 } ) );
+
+type SkillEditor = { previous?: string; skill: BotSkill };
 
 export function useBotSkillsField( {
 	isStudio = false,
@@ -174,8 +174,8 @@ function SkillPicker( {
 					.map( ( name ) => ( { name, description: __( 'Unavailable' ) } ) );
 	const query = search.trim().toLocaleLowerCase();
 	const groups = [
-		{ label: __( 'WordPress Studio skills' ), items: isStudio ? [] : studioSkills },
 		{ label: __( 'Your skills' ), items: [ ...userSkills.values(), ...unavailable ] },
+		{ label: __( 'WordPress Studio’s skills' ), items: isStudio ? [] : studioSkills },
 	].map( ( group ) => ( {
 		...group,
 		items: group.items.filter( ( { name, description } ) =>

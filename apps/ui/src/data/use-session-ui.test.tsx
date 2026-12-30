@@ -3,10 +3,13 @@ import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ConnectorProvider } from '@/data/core';
+import { previewTabsKey } from '@/data/preview-tabs';
 import {
 	SessionUIProvider,
+	usePreviewTabs,
 	useSessionPreviewUI,
 	useSessionUIDispatch,
+	useSessionUIStore,
 } from '@/data/use-session-ui';
 import { createFakeConnector } from '@/test/fake-connector';
 import type { ReactNode } from 'react';
@@ -178,3 +181,64 @@ it.each( [ 'setOpen', 'toggle' ] as const )(
 		expect( view.result.current.chatHidden ).toBe( false );
 	}
 );
+
+describe( 'the panel tabs in the store', () => {
+	function renderTabs( connector = createFakeConnector() ) {
+		const view = renderHook(
+			() => ( {
+				tabs: usePreviewTabs( previewTabsKey( 'site-a' ) ),
+				store: useSessionUIStore(),
+			} ),
+			{
+				wrapper: ( { children } ) => (
+					<ConnectorProvider connector={ connector }>
+						<SessionUIProvider>{ children }</SessionUIProvider>
+					</ConnectorProvider>
+				),
+			}
+		);
+		const paths = () => view.result.current.tabs.workspace.tabs.map( ( tab ) => tab.path );
+		return { ...view, connector, paths };
+	}
+
+	it( 'gives a site its first tab, and the same tabs to every reader', () => {
+		const { result, paths } = renderTabs();
+		expect( paths() ).toEqual( [ '/' ] );
+
+		act( () => result.current.tabs.add( '/about/' ) );
+		expect( paths() ).toEqual( [ '/', '/about/' ] );
+		expect( result.current.tabs.selected.path ).toBe( '/about/' );
+		expect(
+			result.current.store
+				.getState()
+				.tabs[ previewTabsKey( 'site-a' ) ].tabs.map( ( tab ) => tab.path )
+		).toEqual( [ '/', '/about/' ] );
+
+		act( () => result.current.tabs.closeMany( [ result.current.tabs.selected.id ] ) );
+		expect( paths() ).toEqual( [ '/' ] );
+	} );
+
+	it( 'sends a stopped site’s tab home, and forgets a deleted site’s tabs', () => {
+		const { result, connector, paths } = renderTabs();
+		act( () => result.current.tabs.add( '/about/' ) );
+
+		act( () =>
+			connector.emit( 'onSiteEvent', {
+				event: SITE_EVENTS.UPDATED,
+				siteId: 'site-a',
+				running: false,
+			} )
+		);
+		expect( paths() ).toEqual( [ '/', '/' ] );
+
+		act( () =>
+			connector.emit( 'onSiteEvent', {
+				event: SITE_EVENTS.DELETED,
+				siteId: 'site-a',
+				running: false,
+			} )
+		);
+		expect( paths() ).toEqual( [ '/' ] );
+		expect( result.current.store.getState().tabs ).toEqual( {} );
+	} );
+} );

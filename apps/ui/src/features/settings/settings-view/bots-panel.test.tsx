@@ -36,6 +36,17 @@ it( 'saves shared picks and a private skill from the bot dialog', async () => {
 				STUDIO_BOT,
 				{ id: 'ledger', name: 'Ledger', sharedSkills: [ 'retired-skill' ] },
 			],
+			getGlobalSkills: async () => [
+				{
+					id: 'newsletter',
+					displayName: 'newsletter',
+					description: 'Writes it.',
+					source: 'studio',
+					enabled: true,
+					linked: false,
+					directory: '/skills/newsletter',
+				},
+			],
 			saveOrganizationBot,
 		}
 	);
@@ -45,21 +56,22 @@ it( 'saves shared picks and a private skill from the bot dialog', async () => {
 	expect( screen.queryByRole( 'searchbox', { name: 'Search skills' } ) ).not.toBeInTheDocument();
 	click( 'Skills 1 skill' );
 	expect( await screen.findByText( 'Unavailable' ) ).toBeVisible();
-	type( 'Search skills', 'annotate' );
 	fireEvent.click( screen.getByRole( 'checkbox', { name: 'annotate' } ) );
+	type( 'Search skills', 'news' );
+	fireEvent.click( screen.getByRole( 'checkbox', { name: 'newsletter' } ) );
 	click( 'Add skill' );
 	type( 'Skill name', 'Check invoices' );
 	type( 'Description', 'Check for unpaid invoices.' );
 	type( 'Instructions', 'Read the ledger.' );
 	click( 'Add skill' );
 	click( 'Done' );
-	expect( screen.getByRole( 'button', { name: 'Skills 3 skills' } ) ).toHaveFocus();
+	expect( screen.getByRole( 'button', { name: 'Skills 4 skills' } ) ).toHaveFocus();
 	click( 'Save' );
 	await waitFor( () =>
 		expect( saveOrganizationBot ).toHaveBeenCalledWith(
 			expect.objectContaining( {
 				id: 'ledger',
-				sharedSkills: [ 'retired-skill', 'annotate' ],
+				sharedSkills: [ 'retired-skill', 'annotate', 'newsletter' ],
 				ownSkillChanges: {
 					save: [
 						{
@@ -286,6 +298,11 @@ it( 'adds, changes and deletes a bot', async () => {
 	await userEvent.click( commands );
 	expect( screen.getByText( /can do anything on this computer/ ) ).toBeVisible();
 	await userEvent.click( commands );
+	// WordPress Studio's own tools are off until picked.
+	expect(
+		screen.getByRole( 'checkbox', { name: 'See your sites and previews' } )
+	).not.toBeChecked();
+	await userEvent.click( screen.getByRole( 'checkbox', { name: 'Push to a live site' } ) );
 	const search = screen.getByRole( 'searchbox', { name: 'Search tools' } );
 	await userEvent.type( search, 'money' );
 	await userEvent.click( await screen.findByRole( 'checkbox', { name: /Refund an order/ } ) );
@@ -296,8 +313,10 @@ it( 'adds, changes and deletes a bot', async () => {
 	click( 'Save' );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	const { tools: picked } = bots[ 1 ].toolPolicy as { tools: string[] };
-	expect( picked ).toContain( 'need_for_speed' );
+	expect( picked ).toContain( 'take_screenshot:read' );
 	expect( picked ).toContain( 'shop/refund-order' );
+	expect( picked ).toContain( 'site_push' );
+	expect( picked ).not.toContain( 'site_list' );
 	expect( picked ).not.toContain( 'Read' );
 	expect( picked ).not.toContain( 'Bash' );
 	await choose( 'Edit' );
@@ -810,7 +829,7 @@ it( 'moves a bot to a live site', async () => {
 			id: 'ledger',
 			name: 'Ledger',
 			answers: 'mention',
-			toolPolicy: { mode: 'allow', categories: [ 'studio-own' ], tools: [ 'site_push' ] },
+			toolPolicy: { mode: 'deny', tools: [ 'Bash' ] },
 		},
 	];
 	const moved = () => bots.length === 1;
@@ -837,10 +856,7 @@ it( 'moves a bot to a live site', async () => {
 	renderWithProviders( <BotsPanel />, { connector } );
 	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Move to a live site' } ) );
-	const dialog = within( await screen.findByRole( 'dialog' ) );
-	expect( dialog.getAllByRole( 'listitem' ).map( ( item ) => item.textContent ) ).toEqual( [
-		'Push to a live site',
-	] );
+	expect( await screen.findByText( /starts there without tools/ ) ).toBeVisible();
 	click( 'Move' );
 	expect( await screen.findByText( 'This site can’t run bots yet.' ) ).toBeVisible();
 	click( 'Move' );

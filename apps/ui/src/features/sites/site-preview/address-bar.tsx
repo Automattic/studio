@@ -63,6 +63,15 @@ export const EMAIL_PREVIEW_PATH = 'studio:email';
 
 const isAdminPath = ( path: string ) => /^\/wp-admin(?:[/?#]|$)/.test( path );
 
+/** The page a tab's path leads to: the sign-in WP Admin tabs open through is left out. */
+export function getPagePath( path: string ): string {
+	if ( ! path.startsWith( '/studio-auto-login' ) ) {
+		return path.startsWith( 'http' ) ? getHistoryEntryPath( path ) : path;
+	}
+	const redirectTo = new URLSearchParams( path.split( '?' )[ 1 ] ?? '' ).get( 'redirect_to' ) ?? '';
+	return redirectTo.replace( /^https?:\/\/[^/?#]*/i, '' );
+}
+
 export function getPreviewRealm( path: string ): PreviewRealm {
 	if ( path === DESIGN_SYSTEM_PREVIEW_PATH ) {
 		return 'design';
@@ -70,12 +79,7 @@ export function getPreviewRealm( path: string ): PreviewRealm {
 	if ( path === EMAIL_PREVIEW_PATH ) {
 		return 'email';
 	}
-	let target = path.startsWith( 'http' ) ? getHistoryEntryPath( path ) : path;
-	if ( path.startsWith( '/studio-auto-login' ) ) {
-		const query = path.split( '?' )[ 1 ] ?? '';
-		const redirectTo = new URLSearchParams( query ).get( 'redirect_to' ) ?? '';
-		target = redirectTo.replace( /^https?:\/\/[^/?#]*/i, '' );
-	}
+	const target = getPagePath( path );
 	if ( isAdminPath( target ) ) {
 		return 'admin';
 	}

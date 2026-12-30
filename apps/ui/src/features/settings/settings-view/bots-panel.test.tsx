@@ -780,6 +780,48 @@ it( 'shows and changes the tools of a bot on a live site', async () => {
 	}
 } );
 
+it( 'has a live site’s bot stop asking the user, once the site takes that', async () => {
+	let mode = 'ask';
+	const refusal = 'Your WordPress account can’t do this on the site.';
+	const runSitesAction = vi.fn( async ( _provider, action, input ) => {
+		if ( action === 'setApprovalMode' ) {
+			if ( runSitesAction.mock.calls.filter( ( [ , name ] ) => name === action ).length === 1 )
+				throw new RemoteSiteError( refusal, 'site_approvals' );
+			mode = input.mode;
+		}
+		return { mode };
+	} );
+	const connector = createFakeConnector(
+		{ user: TEST_USER, preferences: { multiplayer: true } },
+		{
+			listAccountSites: async ( provider ) =>
+				provider === 'wpcom'
+					? ( [ { ...LIVE_SITE, agents: [ { id: 'ledger', name: 'Ledger' } ] } ] as SyncSite[] )
+					: [],
+			listConversationAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
+			runSitesAction,
+		}
+	);
+	renderWithProviders( <BotsPanel />, { connector } );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
+	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Confirming changes' } ) );
+	const dialog = within( await screen.findByRole( 'dialog', { name: 'Confirming changes' } ) );
+	const select = await dialog.findByRole( 'combobox', { name: 'Confirming changes' } );
+	expect( select ).toHaveTextContent( 'Ask for approval' );
+	await userEvent.click( select );
+	await userEvent.click( await screen.findByRole( 'option', { name: 'Approve for me' } ) );
+	fireEvent.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+	expect( await dialog.findByText( refusal ) ).toBeVisible();
+	expect( mode ).toBe( 'ask' );
+	fireEvent.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	expect( runSitesAction ).toHaveBeenLastCalledWith(
+		'wpcom',
+		'setApprovalMode',
+		expect.objectContaining( { agent: 'ledger', mode: 'approve' } )
+	);
+} );
+
 const AUTOMATION: Automation = {
 	id: '7',
 	name: 'Overdue invoices',

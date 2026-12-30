@@ -146,6 +146,16 @@ function getUnsupportedWpCliOptionMessage( args: string[] ): string | null {
 	return `Unsupported WP-CLI option "${ unsupportedOption }": use ASCII hyphens, for example "--porcelain", not a typographic dash.`;
 }
 
+const QUOTED = /"(?:[^"\\]|\\.)*"|'[^']*'/g;
+
+// WP-CLI takes what follows `&&`, `;` or `|` as more arguments of the first command, so
+// `post update 12 page.html && post delete 11` also writes the page over post 11. Quoted text, and
+// post content without quotes, which runs to the end, can hold any of them.
+function joinsCommands( command: string ): boolean {
+	const [ unquoted ] = command.replace( QUOTED, '""' ).split( /--post_content=(?!")/ );
+	return /\s(&&|\|\|?)\s|;(\s|$)/.test( unquoted );
+}
+
 // WordPress saves a post and then reports a failure when the template the post already has isn't one
 // the theme offers, as on every WooCommerce shop page. Its own fallback is the default template.
 function refusedCurrentTemplate( args: string[], stderr: string ): boolean {
@@ -162,6 +172,11 @@ function refusedCurrentTemplate( args: string[], stderr: string ): boolean {
 async function runCommand( command: string, site: SiteAccess, signal?: AbortSignal ) {
 	const notes: string[] = [];
 	try {
+		if ( joinsCommands( command ) ) {
+			throw new Error(
+				'Nothing was run: each `wp_cli` call takes one WP-CLI command, without `&&`, `;` or `|`. Run each command in its own call.'
+			);
+		}
 		const wpCliArgs = splitCommandArgs( command );
 		const unsupportedOptionMessage = getUnsupportedWpCliOptionMessage( wpCliArgs );
 		if ( unsupportedOptionMessage ) {

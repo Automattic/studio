@@ -21,6 +21,7 @@ import {
 import {
 	CameraIcon,
 	EllipsisVerticalIcon,
+	HandRaisedIcon,
 	GlobeIcon,
 	PencilIcon,
 	TrashIcon,
@@ -43,6 +44,7 @@ import {
 	useIsUpdatingOrganizationBots,
 	useUpdateOrganizationBots,
 } from '@/data/queries/use-organization-bots';
+import { getSiteConfirmationSettingLabel } from '@/data/site-confirmations';
 import { isLiveSiteId, useLiveBotSites, useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { useConversationAgents, useCreateSiteBot } from '@/data/queries/use-site-conversations';
 import { useSites } from '@/data/queries/use-sites';
@@ -58,6 +60,7 @@ import { SaveError, useBotFormFields, useFailureNotice } from './bot-form-fields
 import { LiveBotEditDialog } from './live-bot-edit-dialog';
 import { useBotSkillsField } from './bot-skills-field';
 import { useBotToolsField } from './bot-tools-field';
+import { LiveBotConfirmationsDialog } from './live-bot-confirmations-dialog';
 import { LiveBotToolsDialog } from './live-bot-tools-dialog';
 import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
 import styles from './style.module.css';
@@ -753,7 +756,7 @@ function SiteBotRow( {
 	bot: { id: string; name: string; icon?: string };
 } ) {
 	const trigger = useRef< HTMLButtonElement >( null );
-	const [ open, setOpen ] = useState< 'edit' | 'access' | 'tools' >();
+	const [ open, setOpen ] = useState< 'edit' | 'access' | 'tools' | 'confirmations' >();
 	const dialog = { site, bot, returnFocus: trigger, onClose: () => setOpen( undefined ) };
 	return (
 		<SettingsRow
@@ -789,11 +792,16 @@ function SiteBotRow( {
 						<SlidersHorizontalIcon />
 						{ __( 'Tools' ) }
 					</Menu.Item>
+					<Menu.Item onClick={ () => setOpen( 'confirmations' ) }>
+						<HandRaisedIcon />
+						{ getSiteConfirmationSettingLabel() }
+					</Menu.Item>
 				</Menu.Popup>
 			</Menu.Root>
 			{ open === 'edit' && <LiveBotEditDialog { ...dialog } /> }
 			{ open === 'access' && <BotAccessDialog { ...dialog } /> }
 			{ open === 'tools' && <LiveBotToolsDialog { ...dialog } /> }
+			{ open === 'confirmations' && <LiveBotConfirmationsDialog { ...dialog } /> }
 		</SettingsRow>
 	);
 }

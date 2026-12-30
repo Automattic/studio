@@ -78,12 +78,22 @@ steps:
   # Not skipped with the other validation steps: docs and config changes can leak secrets too.
   - label: ":closed_lock_with_key: Gitleaks"
     agents:
-      queue: linter
+      queue: linter-staging
     key: gitleaks
     command: gitleaks
     notify:
       - github_commit_status:
           context: Gitleaks
+
+  - label: ":closed_lock_with_key: Gitleaks (changed files)"
+    agents:
+      queue: linter-staging
+    key: gitleaks-changed
+    depends_on: gitleaks
+    if: build.pull_request.id != null
+    command: gitleaks
+    env:
+      GITLEAKS_OPTION_CHANGED_FILES_ONLY: "true"
 
   - label: ":fastlane: fastlane Helper Tests"
     agents:

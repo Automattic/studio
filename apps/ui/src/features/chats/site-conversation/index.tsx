@@ -349,7 +349,7 @@ function EarlierMessages( {
 			setLoading( false );
 		}
 	};
-	const attemptedReveal = useRef< { id: string; before: number } >( null );
+	const attemptedReveal = useRef< { id: string; before: number; pages: number } >( null );
 	const loadForReveal = useEffectEvent( loadPage );
 	useEffect( () => {
 		if ( ! reveal ) {
@@ -358,8 +358,10 @@ function EarlierMessages( {
 		}
 		if ( ! earlier || loading ) return;
 		const attempted = attemptedReveal.current;
-		if ( attempted?.id === reveal && attempted.before === earlier ) return;
-		attemptedReveal.current = { id: reveal, before: earlier };
+		const pages = attempted?.id === reveal ? attempted.pages : 0;
+		// The bot may never have answered, so this doesn't go through all of a long channel.
+		if ( pages === 10 || ( pages && attempted?.before === earlier ) ) return;
+		attemptedReveal.current = { id: reveal, before: earlier, pages: pages + 1 };
 		void loadForReveal();
 	}, [ reveal, earlier, loading ] );
 	const status = (

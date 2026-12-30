@@ -1096,6 +1096,22 @@ describe( 'Studio AI MCP tools', () => {
 	} );
 
 	it.each( [
+		[ 'post update 12 tmp/home.html && post delete 11 --force', false ],
+		[ 'option get blogname; option get siteurl', false ],
+		[ 'post create --post_content="<p>Hi</p>" --porcelain && post list', false ],
+		[ 'post list | head -5', false ],
+		[ `eval 'echo 1; echo "a && b";'`, true ],
+		[ 'option update blogname "Fish && Chips; Co | Ltd"', true ],
+		[ 'post create --post_content=<p>a; b && c | d</p>', true ],
+	] )( 'wp_cli runs only a single command: %s', async ( command, runs ) => {
+		vi.mocked( host.sites.wpCli ).mockResolvedValue( { exitCode: 0, stdout: 'Done', stderr: '' } );
+		const result = getTool( 'wp_cli' ).rawHandler( { nameOrPath: 'My Site', command } as never );
+
+		await ( runs ? result : expect( result ).rejects.toThrow( 'Nothing was run' ) );
+		expect( host.sites.wpCli ).toHaveBeenCalledTimes( runs ? 1 : 0 );
+	} );
+
+	it.each( [
 		[
 			'keeps unquoted post_content as one trailing literal argument',
 			`post create --post_type=page --post_title="About" --post_status=publish --post_content=<!-- wp:paragraph -->

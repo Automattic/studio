@@ -220,7 +220,7 @@ const LIVE_SITE_TOOLS: Partial< Record< BotToolChoice, string[] > > = {
 		'wiki_replace_section',
 		'wiki_upsert',
 	],
-	automations: [ 'schedule_message' ],
+	automations: [ 'list_automation_options', 'create_automation' ],
 	readFiles: [ 'read', 'grep', 'find', 'ls' ],
 	readWordPress: [ 'local_search', 'wordpress_post_reader' ],
 	lookAtPages: [ 'web_fetch' ],

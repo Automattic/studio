@@ -207,9 +207,12 @@ export function bindConversationTools(
 		...chatTools.map( ( tool ) => bindTool( tool, host ) ),
 		// Only an app whose UI can be driven, with someone watching it.
 		...( host.ui?.control && ! unattended
-			? createUiControlTools( { onAskUser, settings: !! host.ui.settings } ).map( ( tool ) =>
-					bindTool( tool, host )
-			  )
+			? createUiControlTools( {
+					onAskUser,
+					settings: !! host.ui.settings,
+					// As the terminal tools: the terminals are on the app's computer.
+					terminals: !! host.ui.terminals && ! options.liveSite,
+			  } ).map( ( tool ) => bindTool( tool, host ) )
 			: [] ),
 		...( onAskUser
 			? [

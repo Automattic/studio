@@ -13,10 +13,10 @@ import type { PreviewRealm } from './address-bar';
  * one webview: one history stack, and a page loaded after signing in reflects
  * it. phpMyAdmin is a separate tool nothing links to, and the only realm that
  * isn't responsive — so it gets its own surface, which never resizes when the
- * preview flips to it. The design system and the site's email aren't web
- * pages: Studio renders them.
+ * preview flips to it. The design system, the site's email and a terminal
+ * aren't web pages: Studio renders them.
  */
-export type PreviewSurfaceKey = 'site' | 'database' | 'email' | 'design';
+export type PreviewSurfaceKey = 'site' | 'database' | 'email' | 'design' | 'terminal';
 
 export function getSurfaceKey( realm: PreviewRealm ): PreviewSurfaceKey {
 	return realm === 'frontend' || realm === 'admin' || realm === 'staff' ? 'site' : realm;

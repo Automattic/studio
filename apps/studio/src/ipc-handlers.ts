@@ -344,6 +344,15 @@ export {
 export { notifySiteMentions } from 'src/lib/site-mention-notifications';
 export { importSite, exportSite } from 'src/modules/import-export/lib/ipc-handlers';
 
+export {
+	openTerminal,
+	getTerminalSnapshot,
+	writeTerminal,
+	resizeTerminal,
+	closeTerminal,
+	getTerminalLook,
+} from 'src/modules/terminal/terminals';
+
 export async function recordAnalyticsEvent(
 	_event: IpcMainInvokeEvent,
 	// Typed `string` because this crosses the IPC boundary from the (untrusted) renderer; validated

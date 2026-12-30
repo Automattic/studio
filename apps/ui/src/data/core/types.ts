@@ -18,6 +18,12 @@ import type { Blueprint } from '@studio/blueprints';
 import type { AgentApp, AgentAppId } from '@studio/common/lib/agent-apps';
 import type { SiteAgentFile, SiteAgentFileKind } from '@studio/common/lib/agent-skills';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
+import type {
+	TerminalEvent,
+	TerminalInfo,
+	TerminalLook,
+	TerminalSnapshot,
+} from '@studio/common/lib/terminal/types';
 import type { AuthAnalytics, OnboardingAnalytics } from '@studio/common/lib/auth-tracks';
 import type { SiteEvent, SiteListItem, SnapshotEvent } from '@studio/common/lib/cli-events';
 import type { ExperimentalFeatureId } from '@studio/common/lib/experimental-features-list';
@@ -716,6 +722,19 @@ export interface Connector {
 		result: import('@studio/agent/protocol/ui-control').UiControlResult
 	): Promise< void >;
 	onAgentEvent( listener: ( event: AgentRunEvent ) => void ): () => void;
+
+	// The host's terminals, which it shows next to a site's preview and the agent works in. Only
+	// the desktop app has them.
+	terminals?: {
+		open( siteId: string, size?: { cols: number; rows: number } ): Promise< TerminalInfo >;
+		snapshot( id: string ): Promise< TerminalSnapshot | null >;
+		write( id: string, data: string ): void;
+		resize( id: string, cols: number, rows: number ): void;
+		close( id: string ): Promise< void >;
+		// The font and colors of the person's own terminal app, where the host can read them.
+		look(): Promise< TerminalLook | null >;
+		onEvent( listener: ( event: TerminalEvent ) => void ): () => void;
+	};
 	// Fires when a dropped event stream reconnects, so listeners can re-read what they missed.
 	onConnectionRestored?( listener: () => void ): () => void;
 

@@ -43,6 +43,7 @@ it( 'keeps every feature off until it is turned on in Settings', async () => {
 		multiplayer: false,
 		reprintPull: false,
 		agentUiControl: false,
+		terminal: false,
 	} );
 	expect( usesReprintPull( '123' ) ).toBe( false );
 
@@ -51,6 +52,7 @@ it( 'keeps every feature off until it is turned on in Settings', async () => {
 		multiplayer: false,
 		reprintPull: true,
 		agentUiControl: false,
+		terminal: false,
 	} );
 	expect( usesReprintPull( '123' ) ).toBe( true );
 	expect( usesReprintPull( 'spacefast:456' ) ).toBe( false );
@@ -63,13 +65,19 @@ it( 'turns a feature on with its variable, unless it was turned off in Settings'
 		[ '1', true ],
 	] as const ) {
 		vi.stubEnv( 'STUDIO_MULTIPLAYER', value );
-		expect( await read() ).toEqual( { multiplayer, reprintPull: false, agentUiControl: false } );
+		expect( await read() ).toEqual( {
+			multiplayer,
+			reprintPull: false,
+			agentUiControl: false,
+			terminal: false,
+		} );
 	}
 	await choose( 'multiplayer', false );
 	expect( await read() ).toEqual( {
 		multiplayer: false,
 		reprintPull: false,
 		agentUiControl: false,
+		terminal: false,
 	} );
 } );
 

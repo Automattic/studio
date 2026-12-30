@@ -8,6 +8,7 @@ import {
 	UI_BROWSER_COMMANDS,
 	UI_OPEN_IN_DESTINATIONS,
 	UI_TAB_KINDS,
+	UI_TERMINAL_TAB_KIND,
 	type UiControlAction,
 } from '@studio/agent/protocol/ui-control';
 import { __, sprintf } from '@wordpress/i18n';
@@ -46,16 +47,20 @@ function required< T >( value: T | undefined, name: string, action: string ): T 
 	return value;
 }
 
-const uiStateTool = defineTool(
-	'ui_state',
-	'Reads what the Studio app shows right now: the site and chat on screen, whether the sidebar and the panel beside the chat are open, the panel’s tabs with their ids, and the settings section that is open. Call it before you close, focus, navigate or rename a tab, to get its id.',
-	{},
-	async ( _args, { host, signal } ) => control( host, { type: 'state.get' }, signal ),
-	{
-		promptSnippet: 'Read what the Studio app shows: site, chat, panel and tabs',
-		annotations: READ_ONLY,
-	}
-);
+const createUiStateTool = ( terminals: boolean ) =>
+	defineTool(
+		'ui_state',
+		'Reads what the Studio app shows right now: the site and chat on screen, whether the sidebar and the panel beside the chat are open, the panel’s tabs with their ids, and the settings section that is open. Call it before you close, focus, navigate or rename a tab, to get its id.' +
+			( terminals
+				? ' A terminal tab also has a `terminalId`, which the terminal tools take as `terminal`.'
+				: '' ),
+		{},
+		async ( _args, { host, signal } ) => control( host, { type: 'state.get' }, signal ),
+		{
+			promptSnippet: 'Read what the Studio app shows: site, chat, panel and tabs',
+			annotations: READ_ONLY,
+		}
+	);
 
 const TAB_ACTIONS = [
 	'open',
@@ -66,85 +71,97 @@ const TAB_ACTIONS = [
 	...UI_BROWSER_COMMANDS,
 ] as const;
 
-const uiTabsTool = defineTool(
-	'ui_tabs',
-	'Opens, closes, focuses, navigates and renames the tabs of the panel beside the chat, as the user would. The tabs are those of the site on screen: you can’t show another site, because that would take the user out of this chat. The user watches the app change, so use it when they ask to see or arrange something, not as a step of other work. ' +
-		'"open" adds a tab: `kind` picks the site (frontend), WP Admin (admin), WP Admin as the Staff account of a site with a curated admin (staff), the database, the email log (email) or the design system (design), and `path` a page of the site, such as "/about/" or "/wp-admin/plugins.php". It opens the panel. A stopped site has no tabs: start it with site_start first. ' +
-		'"close" closes `tab_id`, the selected tab without it, or every tab with `all`; closing the last tab closes the panel. "focus" selects `tab_id`. "navigate" moves `tab_id`, or the selected tab, to `path`. ' +
-		'"rename" names `tab_id`, or the selected tab, `title`, which stays whatever page the tab shows; an empty `title` brings the page’s own title back. ' +
-		'"back", "forward" and "reload" act on the selected tab. To pick up changes you made to the site, call refresh_browser instead of "reload".',
-	{
-		action: Type.Enum( [ ...TAB_ACTIONS ] ),
-		kind: Type.Optional( Type.Enum( [ ...UI_TAB_KINDS ], { description: 'For "open".' } ) ),
-		path: Type.Optional(
-			Type.String( {
-				description: 'A path on the site, starting with "/". For "open" and "navigate".',
-			} )
-		),
-		tab_id: Type.Optional( Type.String( { description: 'A tab id from ui_state.' } ) ),
-		title: Type.Optional( Type.String( { description: 'For "rename".' } ) ),
-		all: Type.Optional( Type.Boolean( { description: 'For "close": every tab.' } ) ),
-		background: Type.Optional(
-			Type.Boolean( { description: 'For "open": keep the selected tab in front.' } )
-		),
-	},
-	async ( args, { host, signal } ) => {
-		switch ( args.action ) {
-			case 'open':
-				return control(
-					host,
-					{
-						type: 'tabs.open',
-						kind: args.kind,
-						path: args.path,
-						background: args.background,
-					},
-					signal
-				);
-			case 'close':
-				return control(
-					host,
-					{
-						type: 'tabs.close',
-						tabIds: args.tab_id ? [ args.tab_id ] : undefined,
-						all: args.all,
-					},
-					signal
-				);
-			case 'focus':
-				return control(
-					host,
-					{ type: 'tabs.focus', tabId: required( args.tab_id, 'tab_id', 'focus' ) },
-					signal
-				);
-			case 'navigate':
-				return control(
-					host,
-					{
-						type: 'tabs.navigate',
-						tabId: args.tab_id,
-						path: required( args.path, 'path', 'navigate' ),
-					},
-					signal
-				);
-			case 'rename':
-				if ( args.title === undefined ) {
-					throw new Error( '`title` is required for "rename".' );
-				}
-				return control(
-					host,
-					{ type: 'tabs.rename', tabId: args.tab_id, name: args.title },
-					signal
-				);
-			default:
-				return control( host, { type: 'tabs.browser', command: args.action }, signal );
+const TAB_KINDS = Type.Enum( [ ...UI_TAB_KINDS ], { description: 'For "open".' } );
+const TAB_KINDS_WITH_TERMINAL = Type.Enum( [ ...UI_TAB_KINDS, UI_TERMINAL_TAB_KIND ], {
+	description: 'For "open".',
+} );
+
+const createUiTabsTool = ( terminals: boolean ) =>
+	defineTool(
+		'ui_tabs',
+		'Opens, closes, focuses, navigates and renames the tabs of the panel beside the chat, as the user would. The tabs are those of the site on screen: you can’t show another site, because that would take the user out of this chat. The user watches the app change, so use it when they ask to see or arrange something, not as a step of other work. ' +
+			'"open" adds a tab: `kind` picks the site (frontend), WP Admin (admin), WP Admin as the Staff account of a site with a curated admin (staff), the database, the email log (email) or the design system (design), and `path` a page of the site, such as "/about/" or "/wp-admin/plugins.php". It opens the panel. A stopped site has no tabs: start it with site_start first. ' +
+			( terminals
+				? '`kind` "terminal" opens a terminal tab instead, with a shell in the site’s folder for the user to type in; ui_state gives its `terminalId`. To run a command yourself, use terminal_run. '
+				: '' ) +
+			'"close" closes `tab_id`, the selected tab without it, or every tab with `all`; closing the last tab closes the panel. "focus" selects `tab_id`. "navigate" moves `tab_id`, or the selected tab, to `path`. ' +
+			( terminals
+				? 'Closing a terminal tab ends what runs in it, and a terminal tab can’t navigate. '
+				: '' ) +
+			'"rename" names `tab_id`, or the selected tab, `title`, which stays whatever page the tab shows; an empty `title` brings the page’s own title back. ' +
+			'"back", "forward" and "reload" act on the selected tab. To pick up changes you made to the site, call refresh_browser instead of "reload".',
+		{
+			action: Type.Enum( [ ...TAB_ACTIONS ] ),
+			kind: Type.Optional( terminals ? TAB_KINDS_WITH_TERMINAL : TAB_KINDS ),
+			path: Type.Optional(
+				Type.String( {
+					description: 'A path on the site, starting with "/". For "open" and "navigate".',
+				} )
+			),
+			tab_id: Type.Optional( Type.String( { description: 'A tab id from ui_state.' } ) ),
+			title: Type.Optional( Type.String( { description: 'For "rename".' } ) ),
+			all: Type.Optional( Type.Boolean( { description: 'For "close": every tab.' } ) ),
+			background: Type.Optional(
+				Type.Boolean( { description: 'For "open": keep the selected tab in front.' } )
+			),
+		},
+		async ( args, { host, signal } ) => {
+			switch ( args.action ) {
+				case 'open':
+					return control(
+						host,
+						{
+							type: 'tabs.open',
+							kind: args.kind,
+							path: args.path,
+							background: args.background,
+						},
+						signal
+					);
+				case 'close':
+					return control(
+						host,
+						{
+							type: 'tabs.close',
+							tabIds: args.tab_id ? [ args.tab_id ] : undefined,
+							all: args.all,
+						},
+						signal
+					);
+				case 'focus':
+					return control(
+						host,
+						{ type: 'tabs.focus', tabId: required( args.tab_id, 'tab_id', 'focus' ) },
+						signal
+					);
+				case 'navigate':
+					return control(
+						host,
+						{
+							type: 'tabs.navigate',
+							tabId: args.tab_id,
+							path: required( args.path, 'path', 'navigate' ),
+						},
+						signal
+					);
+				case 'rename':
+					if ( args.title === undefined ) {
+						throw new Error( '`title` is required for "rename".' );
+					}
+					return control(
+						host,
+						{ type: 'tabs.rename', tabId: args.tab_id, name: args.title },
+						signal
+					);
+				default:
+					return control( host, { type: 'tabs.browser', command: args.action }, signal );
+			}
+		},
+		{
+			promptSnippet: 'Open, close, focus, navigate and rename the tabs beside the chat',
+			annotations: LOCAL_CHANGE,
 		}
-	},
-	{
-		promptSnippet: 'Open, close, focus, navigate and rename the tabs beside the chat',
-		annotations: LOCAL_CHANGE,
-	}
-);
+	);
 
 const DIALOG_ACTIONS = [ 'open_settings', 'open_add_site', 'close' ] as const;
 
@@ -411,14 +428,17 @@ function createUiSettingsTool( onAskUser: AskUserHandler | undefined ) {
 export function createUiControlTools( {
 	onAskUser,
 	settings,
+	terminals = false,
 }: {
 	onAskUser?: AskUserHandler;
 	// The host can read and save the app's settings.
 	settings?: boolean;
+	// The app has terminal tabs for this chat's site.
+	terminals?: boolean;
 } = {} ): StudioToolDefinition[] {
 	return [
-		uiStateTool,
-		uiTabsTool,
+		createUiStateTool( terminals ),
+		createUiTabsTool( terminals ),
 		uiDialogsTool,
 		uiLayoutTool,
 		uiChatsTool,

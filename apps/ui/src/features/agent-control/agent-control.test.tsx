@@ -1,5 +1,5 @@
 import { act, screen, waitFor } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 import type { UiControlAction, UiControlResult } from '@studio/agent/protocol/ui-control';
@@ -115,6 +115,69 @@ it.each( [
 ] )( 'opens WP Admin as the Staff account of a site (%s)', async ( staffAdmin, answer ) => {
 	const { ask } = await setup( {}, [ makeSite( { id: 'one', running: true, staffAdmin } ) ] );
 	expect( await ask( { type: 'tabs.open', kind: 'staff' } ) ).toMatchObject( answer );
+} );
+
+it( 'opens a terminal tab for the agent, names its terminal, and ends it with the tab', async () => {
+	const terminals = {
+		open: vi.fn().mockResolvedValue( {
+			id: 'term-1',
+			siteId: 'one',
+			title: 'zsh',
+			cwd: '/sites/first',
+			openedBy: 'user',
+			status: 'idle',
+			exitCode: null,
+			cols: 80,
+			rows: 24,
+		} ),
+		snapshot: vi.fn().mockResolvedValue( null ),
+		write: vi.fn(),
+		resize: vi.fn(),
+		close: vi.fn().mockResolvedValue( undefined ),
+		look: vi.fn().mockResolvedValue( null ),
+		onEvent: () => () => {},
+	};
+	const { ask } = await setup( { terminals }, undefined, {
+		experimentalFeatures: { terminal: true },
+	} as Partial< UserPreferences > );
+
+	const opened = await ask( { type: 'tabs.open', kind: 'terminal' } );
+	expect( opened ).toMatchObject( {
+		ok: true,
+		data: {
+			tabs: [
+				{ kind: 'frontend' },
+				{ kind: 'terminal', path: null, terminalId: 'term-1', selected: true },
+			],
+		},
+	} );
+	expect( terminals.open ).toHaveBeenCalledWith( 'one' );
+	await waitFor( () => expect( tabNames() ).toHaveLength( 2 ) );
+	const { id } = ( opened as { data: { tabs: { id: string }[] } } ).data.tabs[ 1 ];
+
+	// A terminal has no page to go to.
+	expect( await ask( { type: 'tabs.navigate', tabId: id, path: '/about/' } ) ).toMatchObject( {
+		ok: false,
+		error: expect.stringContaining( 'terminal tab shows no page' ),
+	} );
+	expect( await ask( { type: 'state.get' } ) ).toMatchObject( {
+		data: { tabs: [ {}, { kind: 'terminal', terminalId: 'term-1' } ] },
+	} );
+
+	await ask( { type: 'tabs.close', tabIds: [ id ] } );
+	await waitFor( () => expect( terminals.close ).toHaveBeenCalledWith( 'term-1' ) );
+} );
+
+it( 'refuses a terminal tab where the app has no terminals, or the feature is off', async () => {
+	const refused = { ok: false, error: 'This site has no terminal tab.' };
+	const first = await setup();
+	expect( await first.ask( { type: 'tabs.open', kind: 'terminal' } ) ).toMatchObject( refused );
+	first.unmount();
+
+	const open = vi.fn();
+	const { ask } = await setup( { terminals: { open, onEvent: () => () => {} } as never } );
+	expect( await ask( { type: 'tabs.open', kind: 'terminal' } ) ).toMatchObject( refused );
+	expect( open ).not.toHaveBeenCalled();
 } );
 
 it( 'opens the settings on a section, and names the sections when one does not exist', async () => {

@@ -90,6 +90,9 @@ export function usePreviewSurfaces( {
 	// replays a stale one when it comes back into view.
 	const sendSurfaceCommand = useCallback(
 		( key: PreviewSurfaceKey, type: BrowserCommand[ 'type' ] ) => {
+			if ( key === 'terminal' ) {
+				return;
+			}
 			if ( key === 'design' || key === 'email' ) {
 				if ( type === 'reload' ) {
 					void queryClient.invalidateQueries( {
@@ -145,7 +148,11 @@ export function usePreviewSurfaces( {
 		if ( ! active || activeRealm === 'admin' || activeRealm === 'staff' ) {
 			return;
 		}
-		if ( activeSurfaceKey === 'design' || activeSurfaceKey === 'email' ) {
+		if (
+			activeSurfaceKey === 'design' ||
+			activeSurfaceKey === 'email' ||
+			activeSurfaceKey === 'terminal'
+		) {
 			sendSurfaceCommand( activeSurfaceKey, 'reload' );
 		} else {
 			patchSurface( activeSurfaceKey, { reloadNonce } );

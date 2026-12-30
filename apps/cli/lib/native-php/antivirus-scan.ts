@@ -28,9 +28,21 @@ const BACKGROUND_PHP_PROCESSES = 4;
 // Every start rewrites a few files, such as wp-config.php, and a start soon has this many scanned.
 const MAX_UNPACKED_FILES = 25;
 
-// Prints the files it can't open. Antivirus software blocks opening a file it finds a threat in.
-const OPEN_FILES_FROM_STDIN =
-	'while ( ( $file = fgets( STDIN ) ) !== false ) { $file = rtrim( $file ); $handle = @fopen( $file, "rb" ); if ( $handle ) { fclose( $handle ); } elseif ( file_exists( $file ) ) { echo $file, "\\n"; } }';
+// Opens the files listed as JSON lines, and prints those that antivirus software blocks: it can't
+// open them. With a file's packed time, size and hash, also prints it if only its contents changed.
+const CHECK_FILES_FROM_STDIN = `while ( ( $line = fgets( STDIN ) ) !== false ) {
+	[ $file, $modified, $size, $hash ] = json_decode( $line, true ) + array( null, null, null, null );
+	$handle = @fopen( $file, "rb" );
+	if ( $handle ) {
+		fclose( $handle );
+		if ( null === $hash || filemtime( $file ) !== $modified || filesize( $file ) !== $size || md5_file( $file ) === $hash ) {
+			continue;
+		}
+	} elseif ( ! file_exists( $file ) ) {
+		continue;
+	}
+	echo $file, "\\n";
+}`;
 
 const PACK_SCRIPT_PATH = path.resolve(
 	import.meta.dirname,
@@ -40,7 +52,10 @@ const PACK_SCRIPT_PATH = path.resolve(
 	'pack-site-files.php'
 );
 
-type PackedFilesIndex = { zip: string; files: Record< string, [ string, number, number ] > };
+type PackedFilesIndex = {
+	zip: string;
+	files: Record< string, [ string, number, number, string ] >;
+};
 
 async function isPhpExcludedFromDefender(): Promise< boolean > {
 	try {
@@ -111,14 +126,24 @@ export async function scanWordPressFiles(
 	const packed = siteId ? await readPackedFilesIndex( siteId ) : undefined;
 	if ( packed ) {
 		// The start reads the rest from the ZIP, and refreshPackedFiles() has them scanned after it.
-		await openFiles( await listFilesToPack( loadedFiles, packed ), phpVersion, signal );
+		const unpacked = await listFilesToPack( loadedFiles, packed );
+		await checkFiles(
+			unpacked.map( ( file ) => [ file ] ),
+			phpVersion,
+			signal
+		);
 		return;
 	}
 	const wordPressFiles: string[] = [];
 	for ( const { folder, recursive } of WORDPRESS_PHP_FOLDERS ) {
 		wordPressFiles.push( ...( await listPhpFiles( path.join( sitePath, folder ), recursive ) ) );
 	}
-	await openFiles( [ ...new Set( [ ...loadedFiles, ...wordPressFiles ] ) ], phpVersion, signal );
+	const files = [ ...new Set( [ ...loadedFiles, ...wordPressFiles ] ) ];
+	await checkFiles(
+		files.map( ( file ) => [ file ] ),
+		phpVersion,
+		signal
+	);
 }
 
 /**
@@ -126,8 +151,9 @@ export async function scanWordPressFiles(
  * the ones the ZIP lacks for the next start; see `php/packed-files.php`.
  *
  * Antivirus software doesn't look inside the ZIP when PHP opens it, so a file it has learned to
- * recognize since the ZIP was made is caught here. The ZIP is then deleted, and this resolves to
- * true: the site must restart, to run without that file.
+ * recognize since the ZIP was made is caught here. So is a file replaced by one with the same
+ * modified time and size, which the start can't tell from the packed one. The ZIP is then
+ * replaced, and this resolves to true: the site must restart, to stop running the packed file.
  */
 export async function refreshPackedFiles(
 	sitePath: string,
@@ -140,15 +166,25 @@ export async function refreshPackedFiles(
 	}
 	const indexPath = getPackedFilesIndexPath( siteId );
 	const packed = await readPackedFilesIndex( siteId );
-	let blocked: string[] = [];
+	let outdated: string[] = [];
 	if ( packed ) {
-		blocked = await openFiles( Object.keys( packed.files ), phpVersion, signal, true );
-		if ( blocked.length ) {
+		const check = ( files: string[] ) =>
+			checkFiles(
+				files.map( ( file ) => {
+					const [ , ...version ] = packed.files[ file ];
+					return [ file, ...version ];
+				} ),
+				phpVersion,
+				signal,
+				true
+			);
+		outdated = await check( Object.keys( packed.files ) );
+		if ( outdated.length ) {
 			// Another program can hold a file for a moment.
 			await setTimeout( 2000, undefined, { signal } );
-			blocked = await openFiles( blocked, phpVersion, signal, true );
+			outdated = await check( outdated );
 		}
-		if ( blocked.length ) {
+		if ( outdated.length ) {
 			await fs.promises.rm( indexPath, { force: true } );
 		}
 	}
@@ -158,7 +194,7 @@ export async function refreshPackedFiles(
 		! signal.aborted &&
 		files.length &&
 		( ! packed ||
-			blocked.length ||
+			outdated.length ||
 			( await listFilesToPack( files, packed ) ).length > MAX_UNPACKED_FILES )
 	) {
 		await runPhp(
@@ -169,14 +205,17 @@ export async function refreshPackedFiles(
 			true
 		);
 	}
-	return blocked.length > 0 && ! signal.aborted;
+	return outdated.length > 0 && ! signal.aborted;
 }
 
 async function readPackedFilesIndex( siteId: string ): Promise< PackedFilesIndex | undefined > {
 	try {
-		return JSON.parse( await fs.promises.readFile( getPackedFilesIndexPath( siteId ), 'utf8' ) );
+		const indexPath = getPackedFilesIndexPath( siteId );
+		const index: PackedFilesIndex = JSON.parse( await fs.promises.readFile( indexPath, 'utf8' ) );
+		await fs.promises.access( path.join( path.dirname( indexPath ), index.zip ) );
+		return index;
 	} catch {
-		// The site hasn't been packed yet.
+		// The site hasn't been packed yet, or its ZIP was deleted.
 		return undefined;
 	}
 }
@@ -193,26 +232,51 @@ async function listFilesToPack( files: string[], packed?: PackedFilesIndex ): Pr
 	return [ ...new Set( files ) ].filter( ( _file, index ) => needed[ index ] );
 }
 
-// Opens the files with several PHP processes at a time, and resolves to those PHP can't open.
-async function openFiles(
-	files: string[],
+// Checks the files with several PHP processes at a time; see CHECK_FILES_FROM_STDIN.
+async function checkFiles(
+	files: ( string | number )[][],
 	phpVersion: SupportedPHPVersion,
 	signal?: AbortSignal,
 	inBackground = false
 ): Promise< string[] > {
 	const processes = inBackground ? BACKGROUND_PHP_PROCESSES : PHP_PROCESSES;
-	const blocked = await Promise.all(
+	const found = await Promise.all(
 		Array.from( { length: Math.min( processes, files.length ) }, ( _, index ) =>
 			runPhp(
-				[ '-n', '-r', OPEN_FILES_FROM_STDIN ],
-				files.filter( ( _file, position ) => position % processes === index ).join( '\n' ),
+				[ '-n', '-r', CHECK_FILES_FROM_STDIN ],
+				files
+					.filter( ( _file, position ) => position % processes === index )
+					.map( ( file ) => JSON.stringify( file ) )
+					.join( '\n' ),
 				phpVersion,
 				signal,
 				inBackground
 			)
 		)
 	);
-	return blocked.join( '' ).split( '\n' ).filter( Boolean );
+	return found.join( '' ).split( '\n' ).filter( Boolean );
+}
+
+/**
+ * Deletes a site's ZIP if the last start that used it never finished, so that a ZIP PHP can't
+ * run from slows one start instead of failing them all. Resolves to whether this start uses one.
+ */
+export async function claimPackedFiles( siteId: string ): Promise< boolean > {
+	const indexPath = getPackedFilesIndexPath( siteId );
+	const claimPath = `${ indexPath }.starting`;
+	if ( fs.existsSync( claimPath ) ) {
+		await fs.promises.rm( indexPath, { force: true } );
+		await fs.promises.rm( claimPath, { force: true } );
+	}
+	if ( process.platform !== 'win32' || ! ( await readPackedFilesIndex( siteId ) ) ) {
+		return false;
+	}
+	await fs.promises.writeFile( claimPath, '' );
+	return true;
+}
+
+export async function releasePackedFiles( siteId: string ): Promise< void > {
+	await fs.promises.rm( `${ getPackedFilesIndexPath( siteId ) }.starting`, { force: true } );
 }
 
 function runPhp(

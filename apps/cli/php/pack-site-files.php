@@ -30,7 +30,7 @@ foreach ( $input['files'] as $position => $file ) {
 		continue;
 	}
 	$zip->addFromString( "$position.php", $contents );
-	$files[ strtr( $file, '\\', '/' ) ] = array( "$position.php", $stat['mtime'], $stat['size'] );
+	$files[ strtr( $file, '\\', '/' ) ] = array( "$position.php", $stat['mtime'], $stat['size'], md5( $contents ) );
 }
 if ( ! $files || ! $zip->close() ) {
 	exit( 1 );

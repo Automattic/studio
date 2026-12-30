@@ -33,7 +33,12 @@ import {
 	getPhpMyAdminPath,
 	installBundledPhpMyAdmin,
 } from './lib/dependency-management/phpmyadmin';
-import { refreshPackedFiles, scanWordPressFiles } from './lib/native-php/antivirus-scan';
+import {
+	claimPackedFiles,
+	refreshPackedFiles,
+	releasePackedFiles,
+	scanWordPressFiles,
+} from './lib/native-php/antivirus-scan';
 import { whilePreinstallingWpOrgPackages } from './lib/native-php/blueprint-preinstall';
 import { runBlueprint } from './lib/native-php/blueprints';
 import { containsPath, dropCoveredPaths } from './lib/native-php/open-basedir';
@@ -559,11 +564,9 @@ export async function startServer(
 	// configured credentials, and no Blueprint ran after it that could change them.
 	let credentialsJustInstalled = false;
 
-	void scanWordPressFiles( config.sitePath, phpVersion, stopSignal, config.siteId );
-	needsPackedFiles =
-		process.platform === 'win32' && fs.existsSync( getPackedFilesIndexPath( config.siteId ) );
-
 	try {
+		needsPackedFiles = await claimPackedFiles( config.siteId );
+		void scanWordPressFiles( config.sitePath, phpVersion, stopSignal, config.siteId );
 		stopSignal.throwIfAborted();
 
 		const blueprint = ! deferInstallCheck ? config.blueprint : undefined;
@@ -665,6 +668,7 @@ export async function startServer(
 			stopSignal.throwIfAborted();
 		}
 		phpWorkerPool?.enableIdleTimeout();
+		await releasePackedFiles( config.siteId );
 		void packSiteFiles( config, phpVersion );
 	} catch ( error ) {
 		await stopCurrentPhpServer();
@@ -696,7 +700,9 @@ async function packSiteFiles(
 	const { signal } = packAbortController;
 	try {
 		if ( await refreshPackedFiles( config.sitePath, phpVersion, config.siteId, signal ) ) {
-			logToConsole( 'Antivirus software blocked a file this site loaded; restarting PHP server' );
+			logToConsole(
+				'A file this site loaded from its ZIP was blocked or replaced; restarting PHP server'
+			);
 			restartingPromise ??= restartPhpServer().finally( () => {
 				restartingPromise = null;
 			} );
@@ -797,6 +803,10 @@ async function doStartServer(
 						index + 1
 					}/${ workerCount } exited unexpectedly (code: ${ code }, signal: ${ signalName })`
 				);
+				if ( needsPackedFiles ) {
+					// In case loading from the ZIP crashed it.
+					fs.rmSync( getPackedFilesIndexPath( config.siteId ), { force: true } );
+				}
 				killAllLivePhpProcesses();
 				process.exit( code ?? 1 );
 			},

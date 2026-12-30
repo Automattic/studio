@@ -8,7 +8,11 @@ import { resolveSupportedPhpVersion } from '@studio/common/lib/php-binary-metada
 import nock from 'nock';
 import { expect, it, vi } from 'vitest';
 import { ensurePhpBinaryAvailable } from 'cli/lib/dependency-management/php-binary';
-import { refreshPackedFiles } from 'cli/lib/native-php/antivirus-scan';
+import {
+	claimPackedFiles,
+	refreshPackedFiles,
+	releasePackedFiles,
+} from 'cli/lib/native-php/antivirus-scan';
 import { spawnPhpProcess } from 'cli/lib/native-php/php-process';
 import {
 	getLoadedFilesListPaths,
@@ -93,6 +97,10 @@ it(
 			expect( await page() ).toBe( 'old' );
 			expect( fs.readFileSync( path.join( site, 'log' ), 'utf8' ) ).toBe( 'x' );
 
+			// The background check compares contents, and packs the file again.
+			expect( await refresh() ).toBe( true );
+			expect( await refresh() ).toBe( false );
+
 			// OPcache checks a file for changes every two seconds.
 			write( plugin, "<?php echo 'changed';", new Date( Date.now() - 30_000 ) );
 			await vi.waitFor( async () => expect( await startCheck() ).toBe( 'changed' ), {
@@ -106,7 +114,16 @@ it(
 				expect( await refresh() ).toBe( true );
 				expect( packedFiles() ).toEqual( [ slashes( index ) ] );
 			}
+
+			// A start that never finished may have failed because of the ZIP.
+			vi.spyOn( process, 'platform', 'get' ).mockReturnValue( 'win32' );
+			expect( await claimPackedFiles( siteId ) ).toBe( true );
+			await releasePackedFiles( siteId );
+			expect( await claimPackedFiles( siteId ) ).toBe( true );
+			expect( await claimPackedFiles( siteId ) ).toBe( false );
+			expect( fs.existsSync( getPackedFilesIndexPath( siteId ) ) ).toBe( false );
 		} finally {
+			vi.restoreAllMocks();
 			server.kill();
 			await once( server, 'exit' );
 			fs.rmSync( root, { recursive: true, force: true, maxRetries: 5 } );

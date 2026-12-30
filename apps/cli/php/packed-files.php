@@ -9,7 +9,7 @@
 final class Studio_Packed_Files {
 	public $context;
 
-	/** @var array<string, array{0: string, 1: int, 2: int}> Name in the ZIP, modified time, size. */
+	/** @var array<string, array{0: string, 1: int, 2: int, 3: string}> Name in the ZIP, modified time, size, MD5. */
 	private static $files = array();
 	private static $zip;
 

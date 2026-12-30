@@ -78,6 +78,59 @@ function preview( text: string ) {
 	return text.length > 500 ? `${ text.slice( 0, 500 ) }…` : text;
 }
 
+const EDITOR_FIX_PATCH_MAX_CHARS = 3000;
+const EDITOR_FIX_MAX_CLASSES = 40;
+
+function classCounts( markup: string ): Map< string, number > {
+	const counts = new Map< string, number >();
+	for ( const [ , value ] of markup.matchAll( /\sclass="([^"]*)"/g ) ) {
+		for ( const name of value.split( /\s+/ ).filter( Boolean ) ) {
+			counts.set( name, ( counts.get( name ) ?? 0 ) + 1 );
+		}
+	}
+	return counts;
+}
+
+function classesGained( before: Map< string, number >, after: Map< string, number > ): string {
+	const names = [ ...after ]
+		.filter( ( [ name, count ] ) => count > ( before.get( name ) ?? 0 ) )
+		.map( ( [ name ] ) => name );
+	return (
+		names.slice( 0, EDITOR_FIX_MAX_CLASSES ).join( ', ' ) +
+		( names.length > EDITOR_FIX_MAX_CLASSES ? ', …' : '' )
+	);
+}
+
+// A long diff of an applied fix is mostly how the editor spells block attributes.
+// CSS depends on the class names, so those stand in for it. A proposed fix is
+// shown in full, because the diff is the only copy of it.
+function describeEditorFix(
+	label: string,
+	content: string,
+	fixed: string,
+	applied: boolean
+): string {
+	const patch = generateUnifiedPatch( label, content, fixed );
+	if ( ! applied || patch.length <= EDITOR_FIX_PATCH_MAX_CHARS ) {
+		return `Review the diff for CSS selector changes.\n${ patch }`;
+	}
+	const before = classCounts( content );
+	const after = classCounts( fixed );
+	const added = classesGained( before, after );
+	const removed = classesGained( after, before );
+	const classes = [
+		added && `Classes added: ${ added }.`,
+		removed && `Classes removed: ${ removed }.`,
+	]
+		.filter( Boolean )
+		.join( ' ' );
+	return `The diff is ${
+		patch.length
+	} characters, too long to show: most of it is how the editor writes block attributes. ${
+		classes || 'No class names changed.'
+	} Check your CSS selectors against these, and read the saved markup if you need the rest.`;
+}
+
 /** Validate new or changed top-level blocks, applying fixes only within their source ranges. */
 export async function reviewBlockMarkup(
 	site: SiteAccess,
@@ -201,11 +254,7 @@ export async function reviewBlockMarkup(
 		notes.push(
 			`${ label }: editor serialization ${
 				applyFix ? 'fix applied' : 'fix proposed'
-			}. Review the diff for CSS selector changes.\n${ generateUnifiedPatch(
-				label,
-				content,
-				fixed
-			) }`
+			}. ${ describeEditorFix( label, content, fixed, applyFix ) }`
 		);
 	} else if ( ( reportSuccess || changed.length ) && ! notes.length ) {
 		notes.push(

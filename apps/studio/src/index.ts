@@ -705,12 +705,12 @@ async function appBoot() {
 		}
 
 		await startCliEventsSubscriber();
-		prepareLastSite();
 		void refreshSpotlightIndex();
 
 		await initializeTour();
 
 		await createMainWindow();
+		prepareLastSite();
 		startAutomations();
 
 		void setupSentryUserId().catch( Sentry.captureException );

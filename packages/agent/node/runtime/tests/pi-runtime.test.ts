@@ -8,6 +8,10 @@ import { getProviderServices } from '@studio/providers/services';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAgent } from '@studio/agent/node/agent';
 import { validateBlocks } from '@studio/agent/core/block-validator';
+import {
+	STUDIO_BASH_COMMAND_MAX_BYTES,
+	STUDIO_FILE_TOOL_MAX_BYTES,
+} from '@studio/agent/core/tool-safety';
 import { createFakeHost, fakeSite } from '../../tests/fake-host';
 import type { AgentSessionEvent, CreateAgentSessionOptions } from '@earendil-works/pi-coding-agent';
 import type { StudioAgentTurnConfig } from '@studio/agent/node/runtime';
@@ -1142,18 +1146,20 @@ describe( 'pi runtime', () => {
 		await expect(
 			write.execute( 'write-call', {
 				path: '/tmp/studio/site/tmp/large.txt',
-				content: 'x'.repeat( 14 * 1024 + 1 ),
+				content: 'x'.repeat( STUDIO_FILE_TOOL_MAX_BYTES + 1 ),
 			} )
 		).rejects.toThrow( /single-call safety limit/ );
 		await expect(
 			edit.execute( 'edit-call', {
 				path: '/tmp/studio/site/tmp/large.txt',
-				edits: [ { oldText: '<!-- anchor -->', newText: 'x'.repeat( 14 * 1024 + 1 ) } ],
+				edits: [
+					{ oldText: '<!-- anchor -->', newText: 'x'.repeat( STUDIO_FILE_TOOL_MAX_BYTES + 1 ) },
+				],
 			} )
 		).rejects.toThrow( /single-call safety limit/ );
 		await expect(
 			bash.execute( 'bash-call', {
-				command: 'x'.repeat( 8 * 1024 + 1 ),
+				command: 'x'.repeat( STUDIO_BASH_COMMAND_MAX_BYTES + 1 ),
 			} )
 		).rejects.toThrow( /single-call safety limit/ );
 	} );

@@ -572,6 +572,26 @@ describe( '/publish slash command', () => {
 		expect( ui.showInfo ).toHaveBeenCalledWith( 'Publish canceled.' );
 	} );
 
+	it.each( [
+		{ answer: 'Publish anyway', shown: 'showSuccess' as const },
+		{ answer: 'Cancel', shown: 'showInfo' as const },
+	] )(
+		'asks before replacing what changed live, and takes $answer',
+		async ( { answer, shown } ) => {
+			const { ctx, askUser, ui } = buildPublishCtx( ( options ) => options[ 1 ].label, 'Publish' );
+			vi.mocked( runPushCommand ).mockImplementationOnce( async ( _p, _o, _r, _l, flags ) => {
+				askUser.mockResolvedValueOnce( { 0: answer } );
+				const overwrite = await flags!.confirmOverwriteLiveChanges!( 'Acme has 1 new comment.' );
+				return overwrite ? ( sameNameSites[ 1 ] as never ) : undefined;
+			} );
+
+			await publishHandler?.( '', ctx );
+
+			expect( askUser.mock.lastCall?.[ 0 ][ 0 ].question ).toBe( 'Acme has 1 new comment.' );
+			expect( ui[ shown ] ).toHaveBeenCalledOnce();
+		}
+	);
+
 	it( 'keeps the plain name as the label when names are unique', async () => {
 		vi.mocked( fetchSyncableSites ).mockResolvedValue( [
 			{ id: 1, name: 'Acme', url: 'https://acme.example', syncSupport: 'syncable' },

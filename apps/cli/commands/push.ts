@@ -493,8 +493,8 @@ async function runPush(
  * Pushing the database replaces the live one, so what changed live since the last pull or push
  * would be lost. When something did, asks with `confirm` when given one, and otherwise refuses
  * with `LIVE_CHANGED_CODE` so the caller can ask and push again with `overwriteLiveChanges`.
- * Resolves false when the user declines. A site never synced has nothing to compare with, and a
- * failed check only warns: neither stops the push.
+ * Resolves false when the user declines. A failed check counts as a change; a site never synced
+ * has nothing to compare with, so the push goes on.
  */
 async function confirmLiveChanges(
 	provider: SitesProviderId,

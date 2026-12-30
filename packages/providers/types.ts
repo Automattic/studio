@@ -995,7 +995,7 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 	// the site's database: such changes would be lost.
 	liveChanges?(
 		config: Config | undefined,
-		site: Pick< Site, 'id' >,
+		site: Pick< Site, 'id' | 'name' > & Partial< Site >,
 		since: string
 	): Promise< LiveChanges >;
 	previews?: {

@@ -1,6 +1,7 @@
 import { Readable } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RemoteSiteError } from '../../../errors';
+import { fetchLiveChangesOverSsh } from '../../../ssh/live-changes';
 import { pushOverSsh } from '../../../ssh/push';
 import { runSsh } from '../../../ssh/shell';
 import { openSiteSsh } from '../../ssh-key';
@@ -18,6 +19,7 @@ import { createTusUpload } from '../upload';
 
 vi.mock( '../api' );
 vi.mock( '../../ssh-key' );
+vi.mock( '../../../ssh/live-changes' );
 vi.mock( '../../../ssh/push' );
 vi.mock( '../../../ssh/shell' );
 vi.mock( '../upload' );
@@ -386,24 +388,43 @@ describe( 'push to Pressable', () => {
 } );
 
 describe( 'liveChanges', () => {
-	it( 'counts what changed on the live site since the given time', async () => {
-		vi.mocked( fetchLiveChangesSince ).mockResolvedValue( {
-			posts: 2,
-			comments: 5,
-			siteDesign: 1,
+	const since = '2026-11-01T00:00:00.000Z';
+	const changes = { posts: 2, comments: 5, siteDesign: 1 };
+
+	it( 'reads the database over SSH, as the push writes it, so a disabled REST API doesn’t matter', async () => {
+		const dispose = vi.fn();
+		const connection = { [ Symbol.asyncDispose ]: dispose };
+		vi.mocked( openSiteSsh ).mockResolvedValue( connection as never );
+		vi.mocked( fetchLiveChangesOverSsh ).mockImplementation( async () => {
+			await new Promise( ( resolve ) => setTimeout( resolve ) );
+			expect( dispose ).not.toHaveBeenCalled();
+			return { ...changes, orders: 1 };
 		} );
 
 		await expect(
-			wpcomSites.liveChanges!( config, { id: 42 }, '2026-11-01T00:00:00.000Z' )
-		).resolves.toEqual( { posts: 2, comments: 5, siteDesign: 1 } );
-		expect( fetchLiveChangesSince ).toHaveBeenCalledWith( 'token', 42, '2026-11-01T00:00:00.000Z' );
+			wpcomSites.liveChanges!( config, { id: 42, name: 'Live' }, since )
+		).resolves.toEqual( { ...changes, orders: 1 } );
+		expect( fetchLiveChangesOverSsh ).toHaveBeenCalledWith( connection, since );
+		expect( fetchLiveChangesSince ).not.toHaveBeenCalled();
+		expect( dispose ).toHaveBeenCalled();
+	} );
+
+	it.each( [
+		[ 'a Pressable site', { id: 42, name: 'Live', isPressable: true } ],
+		[ 'a plan without SSH', { id: 42, name: 'Live' } ],
+	] )( 'asks the REST API for %s', async ( _kind, site ) => {
+		vi.mocked( openSiteSsh ).mockResolvedValue( undefined );
+		vi.mocked( fetchLiveChangesSince ).mockResolvedValue( changes );
+
+		await expect( wpcomSites.liveChanges!( config, site, since ) ).resolves.toEqual( changes );
+		expect( fetchLiveChangesSince ).toHaveBeenCalledWith( 'token', 42, since );
 	} );
 
 	it( 'reports a failed check as a remote site error', async () => {
 		vi.mocked( fetchLiveChangesSince ).mockRejectedValue( new Error( '403' ) );
 
 		await expect(
-			wpcomSites.liveChanges!( config, { id: 42 }, '2026-11-01T00:00:00.000Z' )
+			wpcomSites.liveChanges!( config, { id: 42, name: 'Live' }, since )
 		).rejects.toMatchObject( {
 			message: 'Failed to check the live site for changes',
 			code: 'live_changes',

@@ -8,7 +8,8 @@ import type { LiveChanges } from '../types';
  * order types and tables aren't registered.
  *
  * Left out is what WordPress and WooCommerce write without anyone changing the site: revisions,
- * auto-drafts, caches, unfinished checkouts, and the notes and logs they keep as comments.
+ * auto-drafts, caches, unfinished checkouts, and the notes and logs they keep as comments. So are the
+ * sitemaps Jetpack rebuilds on a schedule.
  */
 const COUNT_CHANGES = `global $wpdb;
 $since = gmdate( 'Y-m-d H:i:s', (int) getenv( 'STUDIO_SINCE' ) );
@@ -21,7 +22,7 @@ $count = function ( $from_where ) use ( $wpdb, $since ) {
 };
 $design = "'wp_template','wp_template_part','wp_navigation','wp_block','wp_global_styles','nav_menu_item','custom_css'";
 $orders = "'shop_order','shop_order_refund','shop_subscription'";
-$ignored = "'revision','customize_changeset','oembed_cache','user_request','scheduled-action','shop_order_placehold','patterns_ai_data'";
+$ignored = "'revision','customize_changeset','oembed_cache','user_request','scheduled-action','shop_order_placehold','patterns_ai_data','jp_sitemap_master','jp_sitemap_index','jp_sitemap','jp_img_sitemap_index','jp_img_sitemap','jp_vid_sitemap_index','jp_vid_sitemap'";
 $posts = "{$wpdb->posts} WHERE post_modified_gmt >= %s AND post_status NOT IN ('auto-draft','wc-checkout-draft')";
 $changes = array(
 	'posts' => $count( "$posts AND post_type NOT IN ($design,$orders,$ignored)" ),

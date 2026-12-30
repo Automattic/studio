@@ -201,12 +201,12 @@ async function confirmCall(
 			  };
 	}
 	// A tool that can not word its question, as for a site that does not exist, fails on its own.
-	const message = await tool.confirmation?.( args as never, host ).catch( () => undefined );
-	return message
+	const confirmation = await tool.confirmation?.( args as never, host ).catch( () => undefined );
+	return confirmation
 		? inputRequired( {
 				inputRequests: {
 					[ CONFIRMATION ]: inputRequired.elicit( {
-						message,
+						message: [ confirmation.question, ...( confirmation.details ?? [] ) ].join( '\n' ),
 						requestedSchema: { type: 'object', properties: {} },
 					} ),
 				},

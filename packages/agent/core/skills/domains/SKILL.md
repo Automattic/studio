@@ -33,6 +33,6 @@ To set records, read them with `domain_lookup` `dns`, then make the whole change
 
 To make a domain the address a WordPress.com-hosted site shows under, use `set_primary`. A site on another host sets its primary domain there.
 
-## Before a change
+## After a change
 
-DNS and nameserver changes can take a site or its email offline. Unless the user gave the exact records or nameservers, get the user's approval first, with `confirm_action` when you have it, naming the domain and what is removed and added. After the change, say it can take from a few minutes up to a day or two to reach everyone.
+Say that a DNS or nameserver change can take from a few minutes up to a day or two to reach everyone.

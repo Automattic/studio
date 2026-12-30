@@ -965,15 +965,12 @@ export class AiChatUI implements AiOutputAdapter {
 				break;
 			}
 			case 'site_delete': {
-				const nameOrPath = toolInput?.nameOrPath;
+				// The user can decline it, which leaves the site.
+				const active = this._activeSite;
 				if (
-					typeof nameOrPath === 'string' &&
-					this._activeSite &&
-					this.isSameSite( this._activeSite, {
-						name: nameOrPath,
-						path: nameOrPath,
-						running: false,
-					} )
+					active &&
+					! active.remoteSite &&
+					! ( await this.findSiteFromAppdata( active.path ) )
 				) {
 					this.clearActiveSite();
 				}

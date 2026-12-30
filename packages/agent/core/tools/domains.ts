@@ -1,3 +1,4 @@
+import { __, sprintf } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, REMOTE_OVERWRITE, REMOTE_READ } from './define-tool';
 import { textResult } from './utils';
@@ -155,6 +156,56 @@ export const domainChangeTool = defineTool(
 	},
 	{
 		annotations: REMOTE_OVERWRITE,
+		confirmation: async ( args ) => {
+			const canGoOffline = __( 'This can take the site or its email offline.' );
+			switch ( args.action ) {
+				// Nothing is bought until the user checks out.
+				case 'add':
+					return undefined;
+				case 'set_primary':
+					return {
+						question: sprintf(
+							// translators: %1$s is a domain, %2$s a site's address.
+							__( 'Make %1$s the primary domain of %2$s?' ),
+							args.domain,
+							args.remoteSite ?? ''
+						),
+					};
+				case 'update_dns':
+					return {
+						// translators: %s is a domain.
+						question: sprintf( __( 'Change the DNS records of %s?' ), args.domain ),
+						details: [
+							...( args.remove ?? [] ).map( ( { type, name, value } ) =>
+								sprintf(
+									// translators: %s is a DNS record, such as "A @ 192.0.2.1".
+									__( 'Remove: %s' ),
+									[ type, name, value ?? __( '(all)' ) ].join( ' ' )
+								)
+							),
+							...( args.add ?? [] ).map( ( { type, name, value } ) =>
+								sprintf(
+									// translators: %s is a DNS record, such as "A @ 192.0.2.1".
+									__( 'Add: %s' ),
+									[ type, name, value ].join( ' ' )
+								)
+							),
+							canGoOffline,
+						],
+					};
+				default:
+					return {
+						// translators: %s is a domain.
+						question: sprintf( __( 'Change the nameservers of %s?' ), args.domain ),
+						details: [
+							args.useWordPressComNameservers
+								? __( 'WordPress.com’s nameservers' )
+								: ( args.nameservers ?? [] ).join( ', ' ),
+							canGoOffline,
+						],
+					};
+			}
+		},
 		promptSnippet:
 			'Put a domain in the WordPress.com cart for the user to buy, make it a site’s primary domain, or change its DNS records or nameservers.',
 	}

@@ -105,7 +105,7 @@ Run `studio mcp --help` for per-assistant install commands and config paths. Doc
 | `site_list` | List all Studio sites with name, path, URL, running status |
 | `site_info` | Site details: status, URL, PHP version, admin credentials |
 | `site_start` / `site_stop` | Start / stop a site server |
-| `site_delete` | Remove a site from Studio (optionally trash its files) |
+| `site_delete` | Remove one or more sites from Studio (optionally trash its files) |
 | `wp_cli` | Run a WP-CLI command against a site (e.g. `plugin install woocommerce --activate`) |
 | `scaffold_theme` | Scaffold + activate a minimal block theme (`theme.json`-based) |
 | `validate_blocks` | Check block markup you wrote on a running site. For edits, supply `previousContent` to leave untouched blocks alone. Text-preserving fixes include a CSS-review diff; text-dropping fixes are reported, not applied. |

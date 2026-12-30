@@ -135,6 +135,7 @@ export const createSiteTool = defineTool(
 						2
 					)
 				),
+				details: { createdSite: site.path },
 				studioArtifacts: [
 					{
 						type: 'site-preview',

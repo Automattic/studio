@@ -89,7 +89,7 @@ const parities: Parity[] = [
 	{
 		tool: deleteSiteTool,
 		register: registerSiteDelete,
-		renamed: { sites: 'nameOrPath', files: 'deleteFiles' },
+		renamed: { files: 'deleteFiles' },
 		leftOut: { 'dry-run': CONFIRMED_BY_CARD, format: TERMINAL_OUTPUT },
 	},
 	{ tool: copySiteTool, register: registerSiteCopy },
@@ -124,7 +124,8 @@ const parities: Parity[] = [
 	{
 		tool: deletePreviewTool,
 		register: registerPreviewDelete,
-		leftOut: { all: 'The tool deletes one preview at a time.' },
+		renamed: { host: 'hosts' },
+		leftOut: { all: 'The tool takes the previews by name, which its card lists.' },
 	},
 ];
 

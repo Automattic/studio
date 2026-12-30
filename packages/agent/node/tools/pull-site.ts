@@ -61,14 +61,19 @@ export const pullSiteTool = defineTool(
 			'Pull a WordPress.com site to a local site. Requires authentication. Specify the remote site URL or ID and sync options.',
 		title: () => __( 'Pull a site' ),
 		annotations: REMOTE_OVERWRITE,
-		confirmation: async ( args, host ) => {
+		confirmation: async ( args, host, createdSites ) => {
 			const site = await host.sites.resolve( args.nameOrPath );
-			return sprintf(
-				// translators: %1$s is the name of a local site, %2$s the name and address of a remote site.
-				__( 'Pull %2$s into "%1$s"? This replaces what is in the local site.' ),
-				site.name,
-				await describeRemoteSite( host, site, args.remoteSite )
-			);
+			return createdSites?.has( site.path )
+				? undefined
+				: {
+						question: sprintf(
+							// translators: %1$s is the name of a local site, %2$s the name and address of a remote site.
+							__( 'Pull %2$s into "%1$s"?' ),
+							site.name,
+							await describeRemoteSite( host, site, args.remoteSite )
+						),
+						details: [ __( 'This replaces what is in the local site.' ) ],
+				  };
 		},
 	}
 );

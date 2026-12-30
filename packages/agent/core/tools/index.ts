@@ -2,6 +2,7 @@ import { emitChatArtifactWidgets } from '@studio/agent/core/chat-artifacts';
 import { createAskUserQuestionTool, createShowQuestionsTool } from './ask-user-question';
 import { composeSectionsTool } from './compose-sections';
 import { createConfirmActionTool } from './confirm-action';
+import { withConfirmations } from './confirmation';
 import { bindTool } from './define-tool';
 import { domainChangeTool, domainLookupTool } from './domains';
 import { createGenerateImagesTool, generateImagesTool } from './generate-images';
@@ -82,7 +83,7 @@ export interface ConversationToolsOptions
 	// Nobody is there to answer in this run: the agent gets no way to ask a question, and
 	// confirm_action stays, declined, so it still stops before what needs approval.
 	unattended?: boolean;
-	// The user's Auto setting, which narrows what confirm_action asks about.
+	// The user's Auto setting: tools run without their own card, and confirm_action asks about less.
 	autoMode?: boolean;
 	unlaunchedPreview?: boolean;
 	tracks: DesignTracksContext;
@@ -188,8 +189,11 @@ export function bindConversationTools(
 		botSkills
 	);
 	const canAskUser = Boolean( onAskUser ) && ! unattended;
+	const studioTools = bindStudioTools( definitions, host, { ...options, canAskUser, tracks } );
 	return [
-		...bindStudioTools( definitions, host, { ...options, canAskUser, tracks } ),
+		...( onAskUser && ! autoMode
+			? withConfirmations( studioTools, host, { onAskUser, unattended, declinedActions } )
+			: studioTools ),
 		...( onAskUser && canAskUser
 			? [
 					bindTool(
@@ -214,8 +218,12 @@ export function bindConversationTools(
 		...( onAskUser
 			? [
 					bindTool(
-						createConfirmActionTool( onAskUser, {
+						createConfirmActionTool( {
+							onAskUser,
 							autoMode,
+							confirmedTools: studioTools
+								.filter( ( tool ) => tool.confirmation )
+								.map( ( tool ) => tool.name ),
 							unlaunchedPreview,
 							unattended,
 							declinedActions,

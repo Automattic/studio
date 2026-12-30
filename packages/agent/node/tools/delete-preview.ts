@@ -1,27 +1,35 @@
-import { __ } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { normalizeHostname } from '@studio/common/lib/normalize-hostname';
 import { Type } from 'typebox';
 import { defineTool, REMOTE_OVERWRITE } from '@studio/agent/core/tools/define-tool';
-import { runPreviewCommand } from './preview-helpers';
+import { deleteEach } from './delete-each';
 
 export const deletePreviewTool = defineTool(
 	'preview_delete',
-	'Deletes a WordPress.com preview site by hostname or URL. Requires WordPress.com authentication.',
+	'Deletes WordPress.com preview sites by hostname or URL. Requires WordPress.com authentication.',
 	{
-		host: Type.String( {
-			description: 'The preview hostname or URL to delete, for example "site.wordpress.com"',
+		hosts: Type.Array( Type.String(), {
+			minItems: 1,
+			description:
+				'The hostname or URL of every preview to delete, for example "site.wordpress.com"',
 		} ),
 	},
-	async ( args, context ) => {
-		const normalizedHost = normalizeHostname( args.host );
-		return runPreviewCommand( async () => {
-			await context.host.previews.delete( normalizedHost, context.onProgress, context.tracks );
-			return `Preview site "${ normalizedHost }" deleted.`;
-		}, 'Failed to delete preview site' );
-	},
+	async ( args, context ) =>
+		deleteEach( args.hosts.map( normalizeHostname ), 'preview site', async ( host ) => {
+			await context.host.previews.delete( host, context.onProgress, context.tracks );
+			return `Preview site "${ host }" deleted.`;
+		} ),
 	{
-		promptSnippet: 'Delete a preview site by hostname',
-		title: () => __( 'Delete a preview site' ),
+		promptSnippet: 'Delete one or more preview sites by hostname',
+		title: () => __( 'Delete preview sites' ),
 		annotations: REMOTE_OVERWRITE,
+		confirmation: async ( { hosts } ) => ( {
+			question: sprintf(
+				// translators: %d is a number of preview sites.
+				_n( 'Delete %d preview site?', 'Delete %d preview sites?', hosts.length ),
+				hosts.length
+			),
+			details: hosts.map( normalizeHostname ),
+		} ),
 	}
 );

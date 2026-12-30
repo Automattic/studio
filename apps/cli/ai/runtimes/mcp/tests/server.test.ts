@@ -396,12 +396,12 @@ describe.each( [ 'old', 'new' ] as const )(
 
 				const { question, text } = await client.callAndAnswer(
 					'site_delete',
-					{ nameOrPath: 'My Blog' },
+					{ sites: [ 'My Blog' ] },
 					'accept'
 				);
 
 				expect( question ).toBe(
-					'Delete the site "My Blog" and its chats, and move its files to the trash?'
+					'Delete the site "My Blog"?\nMy Blog (/sites/my-blog)\nChats are deleted, and files move to the trash.'
 				);
 				expect( text ).toBe( 'Site "My Blog" deleted.' );
 				expect( remove ).toHaveBeenCalledTimes( 1 );
@@ -413,7 +413,7 @@ describe.each( [ 'old', 'new' ] as const )(
 
 				const { text } = await client.callAndAnswer(
 					'site_delete',
-					{ nameOrPath: 'My Blog', deleteFiles: false },
+					{ sites: [ 'My Blog' ], deleteFiles: false },
 					'decline'
 				);
 
@@ -440,8 +440,8 @@ describe.each( [ 'old', 'new' ] as const )(
 				);
 
 				expect( question ).toBe(
-					'Push "My Blog" to Live Blog (https://example.com)? This replaces what is on the remote site.' +
-						( warnsOfUsers ? ` ${ getPushUsersWarning() }` : '' )
+					'Push "My Blog" to Live Blog (https://example.com)?\nThis replaces what is on the remote site.' +
+						( warnsOfUsers ? `\n${ getPushUsersWarning() }` : '' )
 				);
 				expect( push ).not.toHaveBeenCalled();
 				await client.close();
@@ -450,7 +450,7 @@ describe.each( [ 'old', 'new' ] as const )(
 			it( 'runs without a question for a client without forms', async () => {
 				const client = await connect( revision, 'claude-code' );
 
-				const result = await client.call( 'site_delete', { nameOrPath: 'My Blog' } );
+				const result = await client.call( 'site_delete', { sites: [ 'My Blog' ] } );
 
 				expect( result ).toMatchObject( { content: [ { text: 'Site "My Blog" deleted.' } ] } );
 				await client.close();

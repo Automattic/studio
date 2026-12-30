@@ -9,7 +9,7 @@ import {
 	PaperclipIcon,
 } from '@studio/ds/icons';
 import { DEFAULT_PROVIDER_ID, getDefaultAiModel, normalizeChannelSiteUrl } from '@studio/providers';
-import { Link, useNavigate, useRouter } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import {
@@ -74,6 +74,7 @@ import { SessionFrame } from '@/features/chats/session-view/session-frame';
 import { SessionHeader } from '@/features/chats/session-view/session-header';
 import sessionStyles from '@/features/chats/session-view/style.module.css';
 import { useAnchoredScroll } from '@/features/chats/session-view/use-anchored-scroll';
+import { useMessageNavigation } from '@/features/chats/session-view/use-message-navigation';
 import {
 	Composer,
 	hasComposerDraft,
@@ -187,7 +188,13 @@ function ThreadLink( {
 }
 
 // Where a bot was when it sent a message here, so people can see why it did.
-function SentFrom( { site, conversationId }: { site: SiteDetails; conversationId: string } ) {
+function SentFrom( {
+	site,
+	from: { conversationId, runId },
+}: {
+	site: SiteDetails;
+	from: NonNullable< Message[ 'sentFrom' ] >;
+} ) {
 	const { channel, addedThread, isPending } = useConversationChannel( site, conversationId );
 	if ( isPending ) return null;
 	const isMain = channel?.mainConversationId === conversationId;
@@ -197,6 +204,8 @@ function SentFrom( { site, conversationId }: { site: SiteDetails; conversationId
 			className={ threadStyles.sentFrom }
 			to="/sites/$siteId/conversations/$conversationId"
 			params={ { siteId: site.id, conversationId } }
+			hash={ runId && `run-${ runId }` }
+			hashScrollIntoView={ false }
 		>
 			{ isMain
 				? sprintf( /* translators: %s: channel name. */ __( 'Sent from #%s' ), channel.name )
@@ -273,12 +282,14 @@ function EarlierMessages( {
 	earlier,
 	firstId,
 	scrollNode,
+	reveal,
 }: {
 	site: SiteDetails;
 	conversationId: string;
 	earlier?: number;
 	firstId?: string;
 	scrollNode: HTMLElement | null;
+	reveal?: string;
 } ) {
 	const load = useLoadEarlierMessages( site, conversationId );
 	const [ loading, setLoading ] = useState( false );
@@ -327,7 +338,7 @@ function EarlierMessages( {
 				const top = firstId ? getMessageTop( scrollNode, firstId ) : undefined;
 				const { activeElement, body } = document;
 				const refocus = focused && ( activeElement === button.current || activeElement === body );
-				if ( firstId && top !== undefined ) {
+				if ( ! reveal && firstId && top !== undefined ) {
 					held.current = { id: firstId, top, refocus, before: earlier };
 				}
 			} );
@@ -338,6 +349,19 @@ function EarlierMessages( {
 			setLoading( false );
 		}
 	};
+	const attemptedReveal = useRef< { id: string; before: number } >( null );
+	const loadForReveal = useEffectEvent( loadPage );
+	useEffect( () => {
+		if ( ! reveal ) {
+			attemptedReveal.current = null;
+			return;
+		}
+		if ( ! earlier || loading ) return;
+		const attempted = attemptedReveal.current;
+		if ( attempted?.id === reveal && attempted.before === earlier ) return;
+		attemptedReveal.current = { id: reveal, before: earlier };
+		void loadForReveal();
+	}, [ reveal, earlier, loading ] );
 	const status = (
 		<VisuallyHidden role="status">
 			{ loaded ? __( 'Earlier messages loaded' ) : null }
@@ -514,10 +538,30 @@ export function SiteConversationView( {
 	const shown = data?.messages.filter( ( row ) => row.id !== origin?.message.id ) ?? [];
 	// A thread already links to the channel it's in.
 	const sentFromElsewhere = ( { sentFrom }: Message ) =>
-		multiplayer && sentFrom !== conversationId && sentFrom !== origin?.conversationId
+		multiplayer &&
+		sentFrom?.conversationId !== conversationId &&
+		sentFrom?.conversationId !== origin?.conversationId
 			? sentFrom
 			: undefined;
 	const originSentFrom = origin && sentFromElsewhere( origin.message );
+	const hash = useLocation( { select: ( location ) => location.hash } );
+	const linkedRun = multiplayer && hash.startsWith( 'run-' ) ? hash.slice( 4 ) : undefined;
+	const linkedMessage =
+		linkedRun === undefined
+			? undefined
+			: data?.messages.find( ( { runId } ) => runId === linkedRun )?.id;
+	const [ unansweredRun, setUnansweredRun ] = useState< string >();
+	// While the bot is still working, its answer will show at the end, where the conversation opens.
+	if ( linkedRun && ! linkedMessage && data?.activeAgents?.length && unansweredRun !== linkedRun ) {
+		setUnansweredRun( linkedRun );
+	}
+	const target = linkedRun === unansweredRun ? undefined : linkedRun;
+	useMessageNavigation( {
+		sessionId: conversationId,
+		messageId: target && linkedMessage,
+		scrollNode,
+		loaded: ! paused,
+	} );
 	const draftKey = `site-conversation:${ siteId }/${ conversationId }`;
 	const [ fileError, setFileError ] = useState< { key: string; message: string } >();
 	const answerInFlight = useRef( false );
@@ -1011,8 +1055,7 @@ export function SiteConversationView( {
 											)?.avatar,
 										} }
 										above={
-											site &&
-											originSentFrom && <SentFrom site={ site } conversationId={ originSentFrom } />
+											site && originSentFrom && <SentFrom site={ site } from={ originSentFrom } />
 										}
 									>
 										<MessageAttachments files={ origin.message.files } />
@@ -1030,6 +1073,7 @@ export function SiteConversationView( {
 									earlier={ data.earlier }
 									firstId={ shown[ 0 ]?.id }
 									scrollNode={ scrollNode }
+									reveal={ linkedMessage ? undefined : target }
 								/>
 							) }
 							{ groupMessages( shown, identifyPeople ).map( ( [ first, ...rest ] ) => {
@@ -1080,9 +1124,7 @@ export function SiteConversationView( {
 													: undefined;
 											return (
 												<Fragment key={ id }>
-													{ site && sentFrom && (
-														<SentFrom site={ site } conversationId={ sentFrom } />
-													) }
+													{ site && sentFrom && <SentFrom site={ site } from={ sentFrom } /> }
 													{ role === 'user' ? (
 														<UserTurn
 															entryId={ id }

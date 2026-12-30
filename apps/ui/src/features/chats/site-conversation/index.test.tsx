@@ -1841,7 +1841,10 @@ it.each( [
 	}
 );
 
-it( 'links a message a bot sent from elsewhere to where it was then', async () => {
+it.each( [
+	{ working: false, opens: 'the answer it gave there' },
+	{ working: true, opens: 'the end while it is still working there' },
+] )( 'links a message a bot sent from elsewhere to $opens', async ( { working } ) => {
 	const { connector, user, history } = setup( { path: threadPath } );
 	connector.getSiteConversation.mockRejectedValue( new Error( 'Not found' ) );
 	const sent = ( id: string, sentFrom: string ) => ( {
@@ -1850,7 +1853,7 @@ it( 'links a message a bot sent from elsewhere to where it was then', async () =
 		text: `Message ${ id }`,
 		agent: 'franklin',
 		author: 'Franklin',
-		sentFrom,
+		sentFrom: { conversationId: sentFrom, runId: 'run1' },
 	} );
 	const source = sent( 'm1', 'office-main' );
 	connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
@@ -1867,7 +1870,19 @@ it( 'links a message a bot sent from elsewhere to where it was then', async () =
 		}
 		if ( action !== 'readChannelConversation' ) return null;
 		if ( input?.conversation === 'office-main' )
-			return { id: 'office-main', channelId: '43', isMain: true, messages: [] };
+			return {
+				id: 'office-main',
+				channelId: '43',
+				isMain: true,
+				activeAgents: working ? [ 'franklin' ] : [],
+				earlier: input.before ? undefined : 1,
+				messages: input.before
+					? [
+							{ id: 'o1', role: 'user', text: 'Is the menu ready?' },
+							{ id: 'o2', role: 'assistant', text: 'I asked in Kitchen.', runId: 'run1' },
+					  ]
+					: [ { id: 'o3', role: 'user', text: 'Thanks!' } ],
+			};
 		return {
 			id: 'lunch',
 			channelId: '42',
@@ -1887,9 +1902,15 @@ it( 'links a message a bot sent from elsewhere to where it was then', async () =
 		screen.getAllByRole( 'link', { name: /^Sent from / } ).map( ( link ) => link.textContent )
 	).toEqual( [ 'Sent from #Office', 'Sent from “New desks”', 'Sent from another conversation' ] );
 	await user.click( office );
-	await waitFor( () =>
-		expect( history.location.pathname ).toMatch( /conversations\/office-main$/ )
-	);
+	expect( await screen.findByText( 'Thanks!' ) ).toBeVisible();
+	expect( history.location.pathname ).toMatch( /conversations\/office-main$/ );
+	if ( working ) {
+		expect( screen.getByRole( 'button', { name: 'Load earlier messages' } ) ).toBeVisible();
+		expect( screen.queryByText( 'I asked in Kitchen.' ) ).not.toBeInTheDocument();
+		return;
+	}
+	const answer = await screen.findByText( 'I asked in Kitchen.' );
+	await waitFor( () => expect( answer.closest( '[data-message-id]' ) ).toHaveFocus() );
 } );
 
 it( 'starts the thread on send, posts there with mentions, and stays in the channel', async () => {

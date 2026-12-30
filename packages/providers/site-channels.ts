@@ -177,7 +177,10 @@ const message = z.object( {
 			author_display_name: z.string().nullish().catch( undefined ),
 			agent_slug: z.string().nullish().catch( undefined ),
 			_agents_chat_run_id: z.string().min( 1 ).optional().catch( undefined ),
-			origin: z.object( { session_id: id } ).optional().catch( undefined ),
+			origin: z
+				.object( { session_id: id, run_id: z.string().min( 1 ).optional().catch( undefined ) } )
+				.optional()
+				.catch( undefined ),
 			...siteQuestionMetadata,
 		} )
 		.optional()
@@ -539,7 +542,11 @@ async function readConversation(
 					author: metadata?.author_display_name ?? undefined,
 					authorId: metadata?.author_id,
 					agent: metadata?.agent_slug || page.agent_slug || undefined,
-					sentFrom: metadata?.origin?.session_id,
+					...( taskId && { runId: taskId } ),
+					sentFrom: metadata?.origin && {
+						conversationId: metadata.origin.session_id,
+						...( metadata.origin.run_id && { runId: metadata.origin.run_id } ),
+					},
 					thread: thread && { ...threadDetails( thread ), messageCount: thread.message_count },
 				},
 			];

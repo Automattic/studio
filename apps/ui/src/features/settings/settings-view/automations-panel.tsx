@@ -21,8 +21,8 @@ import {
 } from '@studio/ds';
 import { ChatIcon, EllipsisVerticalIcon, PencilIcon, PlayIcon, TrashIcon } from '@studio/ds/icons';
 import { useNavigate } from '@tanstack/react-router';
-import { __, sprintf } from '@wordpress/i18n';
-import { useId, useRef, useState } from 'react';
+import { __, _n, sprintf } from '@wordpress/i18n';
+import { Fragment, useId, useRef, useState } from 'react';
 import { errorMessage, knownErrorDescription } from '@/data/app-messages';
 import { useLiveBotSites } from '@/data/queries/use-live-sites';
 import {
@@ -35,6 +35,7 @@ import {
 	useChangeSiteAutomation,
 	useEditSiteAutomation,
 	useSiteAutomations,
+	useSiteWorkflows,
 } from '@/data/queries/use-site-automations';
 import { useConversationAgents } from '@/data/queries/use-site-conversations';
 import { useUserLocale } from '@/data/queries/use-user-locale';
@@ -46,15 +47,17 @@ import { BotAvatar } from './bot-avatar';
 import { SettingsGroup, SettingsRow, SettingsSelect, SettingsToggle } from './rows';
 import styles from './style.module.css';
 import type { Automation, SiteDetails } from '@/data/core';
-import type { SiteAutomation } from '@studio/providers';
+import type { SiteAutomation, SiteWorkflow } from '@studio/providers';
 import type { ReactNode } from 'react';
 
 function DeleteAutomationDialog( {
 	name,
+	keeps,
 	onDelete,
 	onClose,
 }: {
 	name: string;
+	keeps: string;
 	onDelete: () => void;
 	onClose: () => void;
 } ) {
@@ -71,7 +74,11 @@ function DeleteAutomationDialog( {
 						) }
 					</DialogTitle>
 					<DialogDescription>
-						{ __( 'It won’t run again. Its replies stay in the chat. You can’t undo this.' ) }
+						{ sprintf(
+							/* translators: %s: a sentence saying what stays, like "Its replies stay in the chat." */
+							__( 'It won’t run again. %s You can’t undo this.' ),
+							keeps
+						) }
 					</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
@@ -106,10 +113,12 @@ interface AutomationChangeState {
 function AutomationRow( {
 	automation: { name, reads, last, paused },
 	bot,
+	group,
 	when,
 	details,
 	failed,
 	running,
+	keeps = __( 'Its replies stay in the chat.' ),
 	change,
 	onChange,
 	onOpenChat,
@@ -118,10 +127,14 @@ function AutomationRow( {
 }: {
 	automation: Pick< Automation, 'name' | 'reads' | 'last' | 'paused' >;
 	bot?: { name: string; icon?: string };
+	// What it's filed under, for one without a bot.
+	group?: string;
 	when: string;
 	details?: ReactNode;
 	failed?: boolean;
 	running?: boolean;
+	// What stays when it's deleted.
+	keeps?: string;
 	change: AutomationChangeState;
 	onChange: ( action: 'pause' | 'resume' | 'delete' ) => void;
 	onOpenChat?: () => void;
@@ -129,6 +142,7 @@ function AutomationRow( {
 	onRun?: () => void;
 } ) {
 	const [ deleting, setDeleting ] = useState( false );
+	const owner = bot?.name ?? group;
 	// Shows the choice while the bots' WordPress saves it.
 	const isOn =
 		( change.action === 'resume' || change.action === 'pause' ) && change.isPending
@@ -147,11 +161,11 @@ function AutomationRow( {
 			description={
 				<>
 					<Line>
-						{ bot
+						{ owner
 							? sprintf(
-									/* translators: 1: a bot's name. 2: a schedule, like "Every Monday at 9:00". */
+									/* translators: 1: a bot's name, or a group's. 2: a schedule, like "Every Monday at 9:00". */
 									__( '%1$s · %2$s' ),
-									bot.name,
+									owner,
 									when
 							  )
 							: when }
@@ -234,7 +248,7 @@ function AutomationRow( {
 							{ __( 'Open chat' ) }
 						</Menu.Item>
 					) }
-					{ ( onEdit || onOpenChat ) && <Menu.Separator /> }
+					{ ( onRun || onEdit || onOpenChat ) && <Menu.Separator /> }
 					<Menu.Item destructive onClick={ () => setDeleting( true ) }>
 						<TrashIcon />
 						{ __( 'Delete' ) }
@@ -244,6 +258,7 @@ function AutomationRow( {
 			{ deleting && (
 				<DeleteAutomationDialog
 					name={ name }
+					keeps={ keeps }
 					onDelete={ () => onChange( 'delete' ) }
 					onClose={ () => setDeleting( false ) }
 				/>
@@ -504,23 +519,26 @@ function SiteAutomationRow( {
 	automation,
 }: {
 	site: SiteDetails;
-	automation: SiteAutomation;
+	automation: SiteAutomation | SiteWorkflow;
 } ) {
+	const workflow = 'step' in automation ? undefined : automation;
 	const change = useChangeSiteAutomation( site );
 	const agents = useConversationAgents( site );
 	const locale = useUserLocale();
 	const navigate = useNavigate();
 	const [ editing, setEditing ] = useState( false );
-	const { id, bot, conversation, schedule, paused, ownerLeft, next, failed, running } = automation;
+	const { bot, conversation } = workflow ? {} : ( automation as SiteAutomation );
+	const { id, schedule, paused, ownerLeft, next, failed, running } = automation;
 	return (
 		<>
 			<AutomationRow
 				automation={ automation }
 				bot={ agents?.find( ( agent ) => agent.id === bot ) }
 				when={ describeSchedule( schedule, locale ) }
+				group={ workflow?.group }
 				details={
 					<>
-						<Line>{ getRemoteSiteName( site ) }</Line>
+						{ ! workflow && <Line>{ getRemoteSiteName( site ) }</Line> }
 						{ ownerLeft && (
 							<Line>
 								{ __(
@@ -547,6 +565,7 @@ function SiteAutomationRow( {
 				}
 				failed={ failed }
 				running={ running }
+				keeps={ workflow && __( 'What it made stays on the site.' ) }
 				change={ { action: change.variables?.change, ...change } }
 				onChange={ ( action ) => change.mutate( { automation: id, change: action } ) }
 				onOpenChat={
@@ -558,7 +577,7 @@ function SiteAutomationRow( {
 								} )
 						: undefined
 				}
-				onEdit={ () => setEditing( true ) }
+				onEdit={ workflow ? undefined : () => setEditing( true ) }
 				// It would have nobody's permissions, or nothing from the service that starts it.
 				onRun={
 					ownerLeft || schedule === 'webhook'
@@ -566,7 +585,7 @@ function SiteAutomationRow( {
 						: () => change.mutate( { automation: id, change: 'run' } )
 				}
 			/>
-			{ editing && (
+			{ editing && 'step' in automation && (
 				<EditSiteAutomationDialog
 					site={ site }
 					automation={ automation }
@@ -577,10 +596,142 @@ function SiteAutomationRow( {
 	);
 }
 
+// Rows shown at once. A site can have more than a thousand.
+const PAGE = 50;
+
+function WorkflowsDialog( {
+	site,
+	workflows,
+	onClose,
+}: {
+	site: SiteDetails;
+	workflows: SiteWorkflow[];
+	onClose: () => void;
+} ) {
+	const [ search, setSearch ] = useState( '' );
+	const [ limit, setLimit ] = useState( PAGE );
+	const wanted = search.trim().toLowerCase();
+	const found = workflows.filter( ( { name, group } ) =>
+		`${ name } ${ group ?? '' }`.toLowerCase().includes( wanted )
+	);
+	return (
+		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
+			<DialogContent layout="compact" className={ styles.automationDialog }>
+				<DialogHeader>
+					<DialogTitle>
+						{ sprintf(
+							/* translators: %s: a site's name. */
+							__( 'Other automations on %s' ),
+							getRemoteSiteName( site )
+						) }
+					</DialogTitle>
+					<DialogDescription>
+						{ __( 'These do their work without messaging a bot. Failed ones come first.' ) }
+					</DialogDescription>
+				</DialogHeader>
+				<Input
+					type="search"
+					aria-label={ __( 'Search automations' ) }
+					placeholder={ __( 'Search automations' ) }
+					value={ search }
+					onChange={ ( event ) => {
+						setSearch( event.target.value );
+						setLimit( PAGE );
+					} }
+				/>
+				<div className={ styles.workflowList }>
+					{ found.slice( 0, limit ).map( ( workflow ) => (
+						<SiteAutomationRow key={ workflow.id } site={ site } automation={ workflow } />
+					) ) }
+					{ ! found.length && <p role="status">{ __( 'No automations found.' ) }</p> }
+					{ found.length > limit && (
+						<Button onClick={ () => setLimit( limit + PAGE ) }>{ __( 'Show more' ) }</Button>
+					) }
+				</div>
+			</DialogContent>
+		</Dialog>
+	);
+}
+
+// What a person may need to look at comes first.
+const rank = ( { failed, paused, ownerLeft }: SiteWorkflow ) =>
+	failed && ! paused ? 0 : ownerLeft ? 1 : 2;
+
+// They can be many and need no bot, so they share a row.
+function SiteWorkflowsRow( { site, workflows }: { site: SiteDetails; workflows: SiteWorkflow[] } ) {
+	const [ open, setOpen ] = useState( false );
+	const locale = useUserLocale();
+	const count = ( value: number ) => new Intl.NumberFormat( locale ).format( value );
+	const failing = workflows.filter( ( workflow ) => rank( workflow ) === 0 ).length;
+	return (
+		<SettingsRow
+			title={ __( 'Other automations' ) }
+			showCopyLink={ false }
+			description={
+				<>
+					<Line>{ getRemoteSiteName( site ) }</Line>
+					<Line>
+						{ sprintf(
+							/* translators: %s: a number. */
+							_n(
+								'%s runs without messaging a bot',
+								'%s run without messaging a bot',
+								workflows.length
+							),
+							count( workflows.length )
+						) }
+					</Line>
+					{ failing > 0 && (
+						<Line>
+							{ sprintf(
+								/* translators: %s: a number. */
+								_n( '%s failed on its last run', '%s failed on their last run', failing ),
+								count( failing )
+							) }
+						</Line>
+					) }
+				</>
+			}
+		>
+			<Button
+				aria-label={ sprintf(
+					/* translators: %s: a site's name. */
+					__( 'View other automations on %s' ),
+					getRemoteSiteName( site )
+				) }
+				onClick={ () => setOpen( true ) }
+			>
+				{ __( 'View' ) }
+			</Button>
+			{ open && (
+				<WorkflowsDialog
+					site={ site }
+					workflows={ [ ...workflows ].sort(
+						( a, b ) =>
+							rank( a ) - rank( b ) || a.name.localeCompare( b.name, locale, { numeric: true } )
+					) }
+					onClose={ () => setOpen( false ) }
+				/>
+			) }
+		</SettingsRow>
+	);
+}
+
 // Each site lists its own to the people it lets manage them.
 function SiteAutomations() {
-	const listings = useSiteAutomations( useLiveBotSites() );
-	const shown = listings.filter( ( { data, error } ) => data?.length || error );
+	const sites = useLiveBotSites();
+	const everything = useSiteWorkflows( sites );
+	const listings = useSiteAutomations( sites ).map( ( listing, index ) => ( {
+		...listing,
+		workflows: listing.data
+			? everything[ index ]?.filter(
+					( { id } ) => ! listing.data!.some( ( automation ) => automation.id === id )
+			  )
+			: undefined,
+	} ) );
+	const shown = listings.filter(
+		( { data, error, workflows } ) => data?.length || workflows?.length || error
+	);
 	if ( ! shown.length ) {
 		return null;
 	}
@@ -589,15 +740,14 @@ function SiteAutomations() {
 			title={ __( 'On your live sites' ) }
 			description={ __( 'These run on the site, also when your computer is off.' ) }
 		>
-			{ shown.map( ( { site, data, isFetching, refetch } ) =>
+			{ shown.map( ( { site, data, workflows, isFetching, refetch } ) =>
 				data ? (
-					data.map( ( automation ) => (
-						<SiteAutomationRow
-							key={ `${ site.id }:${ automation.id }` }
-							site={ site }
-							automation={ automation }
-						/>
-					) )
+					<Fragment key={ site.id }>
+						{ data.map( ( automation ) => (
+							<SiteAutomationRow key={ automation.id } site={ site } automation={ automation } />
+						) ) }
+						{ !! workflows?.length && <SiteWorkflowsRow site={ site } workflows={ workflows } /> }
+					</Fragment>
 				) : (
 					<SettingsRow
 						key={ site.id }

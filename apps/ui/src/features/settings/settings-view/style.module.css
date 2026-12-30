@@ -453,6 +453,27 @@
 	max-width: 640px;
 }
 
+.workflowList {
+	display: flex;
+	flex-direction: column;
+	max-height: 60vh;
+	overflow-y: auto;
+}
+
+.workflowList > * + * {
+	border-block-start: 1px solid var( --border );
+}
+
+.workflowList > [data-settings-row] {
+	padding-block: var( --space-3 );
+}
+
+.workflowList > button {
+	align-self: center;
+	flex-shrink: 0;
+	margin-block: var( --space-3 );
+}
+
 .automationSchedule {
 	display: flex;
 	flex-wrap: wrap;

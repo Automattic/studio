@@ -846,6 +846,7 @@ it( 'lists a live site’s automations, and pauses, edits and deletes one', asyn
 			runSitesAction: async ( _provider, action, input ) => {
 				if ( input?.site === '124' ) throw new Error( 'Unreachable' );
 				if ( action === 'automations' ) return automations;
+				if ( action === 'workflows' ) return [];
 				await change( action, input );
 				automations =
 					action === 'editAutomation'
@@ -928,6 +929,63 @@ it( 'lists a live site’s automations, and pauses, edits and deletes one', asyn
 		within( screen.getByRole( 'alertdialog' ) ).getByRole( 'button', { name: 'Delete' } )
 	);
 	await waitFor( () => expect( toggle ).not.toBeInTheDocument() );
+} );
+
+it( 'finds and runs what a live site does without a bot, failed ones first', async () => {
+	const workflow = ( id: string, name: string, values: object = {} ) => ( {
+		id,
+		name,
+		schedule: 'daily',
+		paused: false,
+		next: null,
+		last: 1,
+		running: false,
+		failed: false,
+		...values,
+	} );
+	const change = vi.fn();
+	const connector = createFakeConnector(
+		{ user: TEST_USER, preferences: { multiplayer: true } },
+		{
+			listAccountSites: async ( provider ) =>
+				provider === 'wpcom'
+					? ( [ { ...LIVE_SITE, agents: [ { id: 'ledger', name: 'Ledger' } ] } ] as SyncSite[] )
+					: [],
+			listConversationAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
+			runSitesAction: async ( _provider, action, input ) => {
+				if ( action === 'automations' ) return [];
+				if ( action === 'workflows' )
+					return [
+						...Array.from( { length: 60 }, ( _, index ) =>
+							workflow( `${ index }`, `Venue ${ String( index ).padStart( 2, '0' ) }` )
+						),
+						workflow( '99', 'Zebra Hall', { failed: true, group: 'Austin Events' } ),
+					];
+				change( action, input );
+				return { success: true };
+			},
+		}
+	);
+	renderWithProviders( <AutomationsPanel />, { connector } );
+	const group = within( await screen.findByRole( 'group', { name: 'On your live sites' } ) );
+	expect( await group.findByText( '61 run without messaging a bot' ) ).toBeVisible();
+	expect( group.getByText( '1 failed on its last run' ) ).toBeVisible();
+	await userEvent.click( group.getByRole( 'button', { name: /^View other automations on/ } ) );
+	const dialog = within( await screen.findByRole( 'dialog' ) );
+	expect( dialog.getAllByRole( 'switch' )[ 0 ] ).toHaveAccessibleName( 'Run Zebra Hall' );
+	expect( dialog.getAllByRole( 'switch' ) ).toHaveLength( 50 );
+	fireEvent.change( dialog.getByRole( 'searchbox' ), { target: { value: 'austin' } } );
+	expect( dialog.getAllByRole( 'switch' ) ).toHaveLength( 1 );
+	await userEvent.click( dialog.getByRole( 'button', { name: 'Actions for Zebra Hall' } ) );
+	expect( screen.queryByRole( 'menuitem', { name: 'Edit' } ) ).not.toBeInTheDocument();
+	await userEvent.click( await screen.findByRole( 'menuitem', { name: 'Run now' } ) );
+	await waitFor( () =>
+		expect( change ).toHaveBeenCalledWith( 'changeAutomation', {
+			site: '123',
+			automation: '99',
+			change: 'run',
+		} )
+	);
 } );
 
 it( 'moves a bot to a live site', async () => {

@@ -2,7 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import { RemoteSiteError, siteAbilityError } from './errors';
 import type { RunAbility } from './site-members';
-import type { SiteAutomation, SiteAutomationAction } from './types';
+import type { SiteAutomation, SiteAutomationAction, SiteWorkflow } from './types';
 
 // What bots do by themselves on a WordPress site. Each automation is a flow in the site's Data Machine
 // that ends with a message to a bot. The site decides who may see and change them.
@@ -61,6 +61,7 @@ const time = z
 const flowSchema = z.object( {
 	flow_id: z.coerce.string(),
 	flow_name: z.string(),
+	pipeline_id: z.coerce.string().optional(),
 	// PHP sends an empty one as a list.
 	flow_config: z.record( z.string(), z.unknown() ).catch( {} ),
 	scheduling_config: z.object( {
@@ -78,12 +79,29 @@ const flowSchema = z.object( {
 
 const ACTIONS: readonly string[] = [
 	'automations',
+	'workflows',
 	'changeAutomation',
 	'editAutomation',
 ] satisfies SiteAutomationAction[];
 
 export function isSiteAutomationAction( name: string ): name is SiteAutomationAction {
 	return ACTIONS.includes( name );
+}
+
+// How each one runs, whatever it does.
+function toRuns( flow: z.infer< typeof flowSchema > ) {
+	const { interval, cron_expression, webhook_enabled, paused_reason } = flow.scheduling_config;
+	return {
+		id: flow.flow_id,
+		name: flow.flow_name,
+		schedule: cron_expression || ( webhook_enabled ? 'webhook' : interval || 'manual' ),
+		paused: ! flow.enabled,
+		ownerLeft: ! flow.enabled && paused_reason === 'owner_left' ? true : undefined,
+		next: flow.next_run,
+		last: flow.last_run,
+		running: !! flow.is_running,
+		failed: !! flow.last_run_status?.startsWith( 'failed' ),
+	};
 }
 
 function toAutomation( flow: z.infer< typeof flowSchema > ): SiteAutomation | [] {
@@ -93,29 +111,54 @@ function toAutomation( flow: z.infer< typeof flowSchema > ): SiteAutomation | []
 			.map( ( [ id, value ] ) => [ id, messageSchema.safeParse( value ).data ] as const )
 			.find( ( [ , data ] ) => data ) ?? [];
 	if ( ! step || ! settings ) return [];
-	const { interval, cron_expression, webhook_enabled, paused_reason } = flow.scheduling_config;
 	const { message, agent, session_id } = settings.flow_step_settings;
 	return {
-		id: flow.flow_id,
-		name: flow.flow_name,
+		...toRuns( flow ),
 		message: message ?? '',
 		step,
 		bot: agent || undefined,
 		conversation: session_id || undefined,
-		schedule: cron_expression || ( webhook_enabled ? 'webhook' : interval || 'manual' ),
 		reads: steps
 			.flatMap( ( step ) => readsSchema.safeParse( step ).data?.settings_display ?? [] )
 			.map( ( { display_value } ) => display_value )
 			.find(
 				( value ): value is string => typeof value === 'string' && /^https?:\/\//.test( value )
 			),
-		paused: ! flow.enabled,
-		ownerLeft: ! flow.enabled && paused_reason === 'owner_left' ? true : undefined,
-		next: flow.next_run,
-		last: flow.last_run,
-		running: !! flow.is_running,
-		failed: !! flow.last_run_status?.startsWith( 'failed' ),
 	};
+}
+
+const pipelinesSchema = z.object( {
+	pipelines: z.array( z.object( { pipeline_id: z.coerce.string(), pipeline_name: z.string() } ) ),
+	total: z.number(),
+} );
+
+// As many as the site gives at once.
+const PIPELINES = 100;
+
+// What the site calls the pipelines its flows belong to. Without them, flows only miss their group.
+async function getPipelineNames( runAbility: RunAbility ): Promise< Map< string, string > > {
+	const read = async ( offset: number ) =>
+		pipelinesSchema.safeParse(
+			await runAbility( 'datamachine/get-pipelines', {
+				per_page: PIPELINES,
+				offset,
+				output_mode: 'summary',
+			} )
+		).data;
+	const first = await read( 0 );
+	const offsets = Array.from(
+		{ length: Math.max( 0, Math.ceil( ( first?.total ?? 0 ) / PIPELINES ) - 1 ) },
+		( _, page ) => ( page + 1 ) * PIPELINES
+	);
+	const pages = [ first, ...( await Promise.all( offsets.map( read ) ) ) ];
+	return new Map(
+		pages.flatMap(
+			( page ) =>
+				page?.pipelines.map(
+					( { pipeline_id, pipeline_name } ) => [ pipeline_id, pipeline_name ] as const
+				) ?? []
+		)
+	);
 }
 
 const siteError = ( code?: string ) =>
@@ -150,7 +193,7 @@ export async function runSiteAutomationAction(
 	action: SiteAutomationAction,
 	input: Record< string, string >,
 	runAbility: RunAbility
-): Promise< SiteAutomation[] | { success: true } > {
+): Promise< SiteAutomation[] | SiteWorkflow[] | { success: true } > {
 	if ( action === 'changeAutomation' ) {
 		const parsed = changeInput.parse( input );
 		await change( runAbility, ABILITIES[ parsed.change ], { flow_id: parsed.automation } );
@@ -179,8 +222,15 @@ export async function runSiteAutomationAction(
 		}
 		return { success: true };
 	}
-	// Older versions ignore the step type and return every flow.
-	const output = await runAbility( 'datamachine/get-flows', { step_type: 'message', per_page: 0 } );
+	const listsWorkflows = action === 'workflows';
+	const [ output, names ] = await Promise.all( [
+		runAbility( 'datamachine/get-flows', {
+			// Older versions ignore the step type and return every flow.
+			...( listsWorkflows ? { output_mode: 'list' } : { step_type: 'message' } ),
+			per_page: 0,
+		} ),
+		listsWorkflows ? getPipelineNames( runAbility ) : undefined,
+	] );
 	// The site doesn't have Data Machine, or doesn't show its automations to this person.
 	const code = siteAbilityError( output );
 	if ( code && [ ...REFUSED, ...MISSING ].includes( code ) ) return [];
@@ -188,5 +238,10 @@ export async function runSiteAutomationAction(
 	if ( ! listed.success ) {
 		throw new RemoteSiteError( __( 'The site didn’t complete the request.' ), 'site_automations' );
 	}
-	return listed.data.flows.flatMap( toAutomation );
+	if ( ! listsWorkflows ) return listed.data.flows.flatMap( toAutomation );
+	// Every flow, as this listing doesn't say what each does.
+	return listed.data.flows.map( ( flow ) => {
+		const group = names?.get( flow.pipeline_id ?? '' );
+		return { ...toRuns( flow ), group: group === flow.flow_name ? undefined : group };
+	} );
 }

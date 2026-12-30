@@ -2,7 +2,7 @@ import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import { useConnector } from '@/data/core';
 import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 import type { SiteDetails } from '@/data/core';
-import type { SiteAutomation } from '@studio/providers';
+import type { SiteAutomation, SiteWorkflow } from '@studio/providers';
 
 const automationsKey = ( siteId: string ) => [
 	...SITE_CONVERSATIONS_QUERY_KEY,
@@ -35,6 +35,26 @@ export function useSiteAutomations( sites: SiteDetails[] ) {
 		isFetching,
 		refetch,
 	} ) );
+}
+
+/** What each live site does on a schedule without a bot. Lists those that message one too. */
+export function useSiteWorkflows( sites: SiteDetails[] ) {
+	const connector = useConnector();
+	const results = useQueries( {
+		queries: sites.map( ( { id, liveRemote } ) => ( {
+			// Under the others, so a change refreshes both.
+			queryKey: [ ...automationsKey( id ), 'workflows' ],
+			queryFn: async () =>
+				( await connector.runSitesAction( liveRemote!.provider, 'workflows', {
+					site: String( liveRemote!.site.id ),
+				} ) ) as SiteWorkflow[],
+			enabled: !! liveRemote,
+			staleTime: 60_000,
+			retry: false,
+			meta: { persist: false },
+		} ) ),
+	} );
+	return results.map( ( { data } ) => data );
 }
 
 export function useChangeSiteAutomation( { id, liveRemote }: SiteDetails ) {

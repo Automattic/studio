@@ -1274,7 +1274,18 @@ export interface SiteAutomation {
 	failed: boolean;
 }
 
-export type SiteAutomationAction = 'automations' | 'changeAutomation' | 'editAutomation';
+/** What a site does on a schedule without messaging a bot, such as turning a feed into posts. */
+export interface SiteWorkflow
+	extends Omit< SiteAutomation, 'message' | 'step' | 'bot' | 'conversation' | 'reads' > {
+	// What the site files it under, when that isn't its own name.
+	group?: string;
+}
+
+export type SiteAutomationAction =
+	| 'automations'
+	| 'workflows'
+	| 'changeAutomation'
+	| 'editAutomation';
 
 export type SiteBotAction = 'createBot';
 export type SiteBotToolsAction = 'botTools' | 'setBotTools';

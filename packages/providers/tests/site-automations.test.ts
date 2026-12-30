@@ -86,6 +86,36 @@ it( 'lists what messages a bot', async () => {
 	] );
 } );
 
+it( 'lists everything a site does on a schedule, under the name of its pipeline', async () => {
+	const runAbility = vi.fn( async ( name: string, input: { offset?: number } ) =>
+		name === 'datamachine/get-flows'
+			? {
+					flows: [
+						{
+							...flow( 7, [], { last_run_status: 'failed' } ),
+							flow_config: [],
+							pipeline_id: '101',
+						},
+						{ ...flow( 8, [] ), pipeline_id: 1 },
+					],
+			  }
+			: {
+					total: 101,
+					pipelines: input.offset
+						? [ { pipeline_id: 101, pipeline_name: 'Austin Events' } ]
+						: [ { pipeline_id: 1, pipeline_name: 'Flow 8' } ],
+			  }
+	);
+	expect( await runSiteAutomationAction( 'workflows', {}, runAbility ) ).toEqual( [
+		expect.objectContaining( { id: '7', group: 'Austin Events', failed: true, schedule: 'daily' } ),
+		expect.objectContaining( { id: '8', group: undefined, failed: false } ),
+	] );
+	expect( runAbility ).toHaveBeenCalledWith( 'datamachine/get-flows', {
+		output_mode: 'list',
+		per_page: 0,
+	} );
+} );
+
 it( 'lists none where the site refuses, and fails where it doesn’t answer', async () => {
 	const list = ( output: unknown ) =>
 		runSiteAutomationAction( 'automations', {}, async () => output );

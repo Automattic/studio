@@ -79,7 +79,7 @@ When the user initiates the **Push**, Studio creates a backup archive containing
 
 ### Live changes guard
 
-Pushing the database replaces the live one, so whatever changed on the live site since the local copy was taken would be lost. Before a push that includes the database (`all` or `sqls`) to a WordPress.com, Pressable or SSH site, Studio asks the live site what changed since the connection's last pull or push that included the database (`lastDatabaseSyncTimestamp`; a file-only sync doesn't move it, and it is the time the copy started, so a change made during a long pull counts):
+Pushing the database replaces the live one, so whatever changed on the live site since the local copy was taken would be lost. Before a push that includes the database (`all` or `sqls`) to a WordPress.com, Pressable or SSH site, Studio asks the live site what changed since the connection's last pull or push that included the database (`lastDatabaseSyncTimestamp`; a file-only sync doesn't move it. For a pull it is the time the copy started, so a change made during a long pull counts; for a push, the time the pushed database went live):
 
 - content: posts of any type and status, including pages and trashed posts, modified since then, and media uploaded since then,
 - design: templates, template parts, navigation menus (block and classic), synced patterns and global styles modified since then,

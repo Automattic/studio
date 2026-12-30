@@ -506,6 +506,32 @@ describe( 'CLI: studio push when the live site changed since the last sync', () 
 		expect( wpcomSites.push ).toHaveBeenCalled();
 	} );
 
+	it( 'counts live changes from when the pushed database went live', async () => {
+		vi.mocked( wpcomSites.liveChanges! ).mockResolvedValue( {
+			posts: 0,
+			comments: 0,
+			siteDesign: 0,
+		} );
+		let now = Date.parse( '2026-11-05T10:00:00.000Z' );
+		const clock = vi.spyOn( Date, 'now' ).mockImplementation( () => now );
+		vi.mocked( wpcomSites.push ).mockImplementation(
+			async ( _config, _site, content: PushContent, _options, onStatus ) => {
+				await readArchive( content );
+				now += 60_000;
+				onStatus( { phase: 'finishing' } );
+				now += 60_000;
+				onStatus( { phase: 'finishing' } );
+			}
+		);
+
+		await runCommand( site.path, [ 'all' ], String( remoteSite.id ) );
+		clock.mockRestore();
+
+		expect( vi.mocked( recordRemoteSitePublish ).mock.lastCall?.[ 4 ] ).toBe(
+			Date.parse( '2026-11-05T10:01:00.000Z' )
+		);
+	} );
+
 	it( 'refuses when the live site cannot be checked', async () => {
 		vi.mocked( wpcomSites.liveChanges! ).mockRejectedValue( new Error( 'Forbidden' ) );
 

@@ -88,10 +88,10 @@ it( 'records each sync and keeps the times of the others', async () => {
 	} );
 } );
 
-it( 'records when a sync started to copy the database, and keeps it through file-only syncs', async () => {
-	const databaseCopiedAt = Date.parse( '2026-11-01T10:00:00.000Z' );
+it( 'records when a sync made the databases match, and keeps it through file-only syncs', async () => {
+	const databaseSyncedAt = Date.parse( '2026-11-01T10:00:00.000Z' );
 	const lastDatabaseSyncTimestamp = '2026-11-01T10:00:00.000Z';
-	await rememberRemoteSite( 'wpcom', 'local-a', listedSite, { synced: 'pull', databaseCopiedAt } );
+	await rememberRemoteSite( 'wpcom', 'local-a', listedSite, { synced: 'pull', databaseSyncedAt } );
 	expect( await getRemoteSites( 'wpcom', 'local-a' ) ).toMatchObject( [
 		{ lastDatabaseSyncTimestamp },
 	] );

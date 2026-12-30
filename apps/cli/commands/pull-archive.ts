@@ -348,7 +348,7 @@ export async function runCommand(
 				await rememberRemoteSite( provider, site.id, remoteSite, {
 					synced: 'pull',
 					localVersionId,
-					databaseCopiedAt:
+					databaseSyncedAt:
 						optionsToSync.includes( 'all' ) || optionsToSync.includes( 'sqls' )
 							? copiedAt
 							: undefined,

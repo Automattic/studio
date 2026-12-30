@@ -335,8 +335,6 @@ async function runPush(
 		logger.reportSuccess( __( 'SQLite integration configured as needed' ) );
 		reportPhase( 'creatingBackup' );
 	}
-	// What changes on the live site from here on isn't in the pushed copy.
-	const copiedAt = Date.now();
 	const tempDir = await fs.promises.mkdtemp( path.join( os.tmpdir(), 'studio-sync' ) );
 	const removeTempDir = () => fs.promises.rm( tempDir, { recursive: true, force: true } );
 	const forgetTempDir = onCancel( removeTempDir );
@@ -406,6 +404,9 @@ async function runPush(
 		};
 		process.on( 'SIGINT', onSigint );
 
+		// When the live database became the pushed one. Counting from the push's start would take the
+		// local edits it sent for live ones.
+		let wentLiveAt: number | undefined;
 		const launchAfterPush = 'launchAfterPush' in remoteSite && remoteSite.launchAfterPush;
 		logger.reportStart( LoggerAction.UPLOAD, formatProgressLabel( uploadLabel, 20 ) );
 		try {
@@ -421,6 +422,9 @@ async function runPush(
 						renewConfig: () => readFreshProviderConfig( services ),
 					},
 					( { phase, progress } ) => {
+						if ( phase === 'finishing' ) {
+							wentLiveAt ??= Date.now();
+						}
 						const reported = `${ phase }:${ progress === undefined ? '' : Math.round( progress ) }`;
 						// The upload reports every chunk; the remote steps report every poll, which a
 						// Studio app that restarts or reloads needs to show the push again.
@@ -462,7 +466,7 @@ async function runPush(
 					site.id,
 					remoteSite,
 					localVersionId,
-					replacesDatabase ? copiedAt : undefined
+					replacesDatabase ? wentLiveAt ?? Date.now() : undefined
 				);
 			}
 		} catch ( error ) {

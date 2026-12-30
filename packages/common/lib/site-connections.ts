@@ -19,13 +19,13 @@ export function recordTransfer(
 }
 
 /**
- * Records when a sync started to copy the database, undefined when it left it out. The
- * live-changes check compares with it: what changed live during the copy may not be in it. Runs
- * before `recordTransfer` moves the sync times.
+ * Records when the live and local databases last matched: when a pull started to copy the live
+ * one, or a push replaced it. Undefined when the sync left the database out. The live-changes check
+ * compares with it. Runs before `recordTransfer` moves the sync times.
  */
-export function recordDatabaseSync( connection: SiteConnection, copiedAt: number | undefined ) {
-	if ( copiedAt !== undefined ) {
-		connection.lastDatabaseSyncTimestamp = new Date( copiedAt ).toISOString();
+export function recordDatabaseSync( connection: SiteConnection, syncedAt: number | undefined ) {
+	if ( syncedAt !== undefined ) {
+		connection.lastDatabaseSyncTimestamp = new Date( syncedAt ).toISOString();
 	} else if ( connection.lastDatabaseSyncTimestamp === undefined ) {
 		// Saved before database syncs were recorded: the last sync of any kind is the best guess,
 		// and it stops being one once this sync moves it.

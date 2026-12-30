@@ -1991,7 +1991,7 @@ it( 'shows where a bot sent messages from here, and goes to them', async () => {
 	const link = await screen.findByRole( 'link', { name: 'Sent a message to #Office' } );
 	expect(
 		screen
-			.getAllByRole( 'link', { name: /Sent to|sent a message to/ } )
+			.getAllByRole( 'link', { name: /sent a message to/i } )
 			.map( ( { textContent } ) => textContent )
 	).toEqual( [
 		expect.stringMatching( /^Franklin.* sent a message to #Office$/ ),

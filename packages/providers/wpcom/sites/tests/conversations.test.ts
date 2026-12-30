@@ -283,6 +283,7 @@ it( 'lists followed threads and all pages of threads shared outside readable cha
 							title: 'Lunch',
 							last_activity_at: '2026-12-22 21:30:18',
 							is_following: true,
+							viewer_access: { member: 'user:5', can_leave: true },
 							last_message: {
 								role: 'assistant',
 								author: { agent_slug: 'helper' },
@@ -313,6 +314,7 @@ it( 'lists followed threads and all pages of threads shared outside readable cha
 						id: 'thread',
 						title: 'Lunch',
 						updatedAt: '2026-12-22T21:30:18Z',
+						access: { viewer: 'user:5' },
 						finishedReply: {
 							messageId: 'reply',
 							createdAt: '2026-12-22T21:30:18Z',

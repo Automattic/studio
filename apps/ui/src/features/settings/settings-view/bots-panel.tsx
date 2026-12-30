@@ -506,7 +506,7 @@ function BotFormDialog( {
 							{ liveSite ? (
 								<FieldDescription>
 									{ __(
-										'Everyone the site allows can chat with it, also when your computer is off. You can choose its tools after adding it.'
+										'It runs there even when your computer is off. After adding it, you can choose its tools and who can chat with it.'
 									) }
 								</FieldDescription>
 							) : (

@@ -9,7 +9,7 @@ import {
 	PaperclipIcon,
 } from '@studio/ds/icons';
 import { DEFAULT_PROVIDER_ID, getDefaultAiModel, normalizeChannelSiteUrl } from '@studio/providers';
-import { Link, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import {
@@ -74,7 +74,6 @@ import { SessionFrame } from '@/features/chats/session-view/session-frame';
 import { SessionHeader } from '@/features/chats/session-view/session-header';
 import sessionStyles from '@/features/chats/session-view/style.module.css';
 import { useAnchoredScroll } from '@/features/chats/session-view/use-anchored-scroll';
-import { useMessageNavigation } from '@/features/chats/session-view/use-message-navigation';
 import {
 	Composer,
 	hasComposerDraft,
@@ -274,14 +273,12 @@ function EarlierMessages( {
 	earlier,
 	firstId,
 	scrollNode,
-	reveal,
 }: {
 	site: SiteDetails;
 	conversationId: string;
 	earlier?: number;
 	firstId?: string;
 	scrollNode: HTMLElement | null;
-	reveal?: string;
 } ) {
 	const load = useLoadEarlierMessages( site, conversationId );
 	const [ loading, setLoading ] = useState( false );
@@ -330,7 +327,7 @@ function EarlierMessages( {
 				const top = firstId ? getMessageTop( scrollNode, firstId ) : undefined;
 				const { activeElement, body } = document;
 				const refocus = focused && ( activeElement === button.current || activeElement === body );
-				if ( ! reveal && firstId && top !== undefined ) {
+				if ( firstId && top !== undefined ) {
 					held.current = { id: firstId, top, refocus, before: earlier };
 				}
 			} );
@@ -341,19 +338,6 @@ function EarlierMessages( {
 			setLoading( false );
 		}
 	};
-	const attemptedReveal = useRef< { id: string; before: number } >( null );
-	const loadForReveal = useEffectEvent( loadPage );
-	useEffect( () => {
-		if ( ! reveal ) {
-			attemptedReveal.current = null;
-			return;
-		}
-		if ( ! earlier || loading ) return;
-		const attempted = attemptedReveal.current;
-		if ( attempted?.id === reveal && attempted.before === earlier ) return;
-		attemptedReveal.current = { id: reveal, before: earlier };
-		void loadForReveal();
-	}, [ reveal, earlier, loading ] );
 	const status = (
 		<VisuallyHidden role="status">
 			{ loaded ? __( 'Earlier messages loaded' ) : null }
@@ -534,16 +518,6 @@ export function SiteConversationView( {
 			? sentFrom
 			: undefined;
 	const originSentFrom = origin && sentFromElsewhere( origin.message );
-	const hash = useLocation( { select: ( location ) => location.hash } );
-	const messageId =
-		multiplayer && isChannel && hash.startsWith( 'message-' ) ? hash.slice( 8 ) : undefined;
-	const targetLoaded = !! messageId && !! data?.messages.some( ( row ) => row.id === messageId );
-	useMessageNavigation( {
-		sessionId: conversationId,
-		messageId,
-		scrollNode,
-		loaded: targetLoaded && ! paused,
-	} );
 	const draftKey = `site-conversation:${ siteId }/${ conversationId }`;
 	const [ fileError, setFileError ] = useState< { key: string; message: string } >();
 	const answerInFlight = useRef( false );
@@ -1042,19 +1016,6 @@ export function SiteConversationView( {
 										}
 									>
 										<MessageAttachments files={ origin.message.files } />
-										{ channel && (
-											<Link
-												to="/sites/$siteId/conversations/$conversationId"
-												params={ { siteId, conversationId: origin.conversationId } }
-												hash={ `message-${ origin.message.id }` }
-												hashScrollIntoView={ false }
-											>
-												{ sprintf(
-													/* translators: %s: channel name. */ __( 'View in #%s' ),
-													channelName
-												) }
-											</Link>
-										) }
 									</ThreadOrigin>
 									<div className={ threadStyles.replyDivider }>
 										{ replyCountLabel( origin.replyCount ) }
@@ -1069,7 +1030,6 @@ export function SiteConversationView( {
 									earlier={ data.earlier }
 									firstId={ shown[ 0 ]?.id }
 									scrollNode={ scrollNode }
-									reveal={ targetLoaded ? undefined : messageId }
 								/>
 							) }
 							{ groupMessages( shown, identifyPeople ).map( ( [ first, ...rest ] ) => {

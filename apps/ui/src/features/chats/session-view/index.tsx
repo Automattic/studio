@@ -953,9 +953,19 @@ function SessionViewContent( {
 		}
 	}, [ notFound, navigate ] );
 
+	const isChatLoading =
+		( sessionId && ( isLoading || notFound || ! data ) ) || ( ! ownerSite && ! data );
 	// isQuotaLoading holds the composer back until the entitlement check
 	// resolves, so the view settles once — gate or chat — with no composer
 	// flash. Signed-out and failed quota queries report isLoading false.
+	// The check starts only once the account loads, which can be after the chat
+	// shows: replacing it then would close its dialogs and drop focus.
+	const [ hasShownChat, setHasShownChat ] = useState( false );
+	const showsSkeleton = isChatLoading || ( isQuotaLoading && ! incoming && ! hasShownChat );
+	if ( ! showsSkeleton && ! hasShownChat ) {
+		setHasShownChat( true );
+	}
+
 	if ( error && ! data && ! notFound ) {
 		return (
 			<SessionFrame header={ hideHeader ? null : <div className={ styles.header } /> }>
@@ -967,11 +977,7 @@ function SessionViewContent( {
 		);
 	}
 
-	if (
-		( sessionId && ( isLoading || notFound || ! data ) ) ||
-		( ! ownerSite && ! data ) ||
-		( isQuotaLoading && ! incoming )
-	) {
+	if ( showsSkeleton ) {
 		// Match the loaded view's scroll area while the chat is loading.
 		return (
 			<SessionFrame

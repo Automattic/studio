@@ -1266,6 +1266,12 @@ export type SiteApprovalAction =
 /** Whether a person is asked about what a site's bot wants to change, or has it approved for them. */
 export type SiteApprovalMode = 'ask' | 'approve';
 
+export interface SiteApprovalModes {
+	mode: SiteApprovalMode;
+	source?: 'person' | 'agent' | 'default';
+	everyone?: SiteApprovalMode;
+}
+
 // What a bot does by itself on a site.
 export interface SiteAutomation {
 	id: string;

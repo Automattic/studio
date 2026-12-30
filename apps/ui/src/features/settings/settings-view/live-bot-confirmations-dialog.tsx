@@ -9,10 +9,14 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
+	Field,
+	FieldDescription,
+	FieldGroup,
+	FieldLabel,
 	Spinner,
 } from '@studio/ds';
 import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
 import { useSiteApprovalMode } from '@/data/queries/use-site-approvals';
 import {
@@ -24,11 +28,11 @@ import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
 import type { SiteApprovalMode } from '@studio/providers';
 
-const getOption = ( value: SiteApprovalMode ) => {
+const getOption = ( value: SiteApprovalMode, everyone: boolean ) => {
 	const { label, icon: Icon } = getSiteConfirmationOption( value === 'approve' );
 	return {
 		value,
-		label,
+		label: everyone && value === 'approve' ? __( 'Approve for them' ) : label,
 		icon: <Icon />,
 		description:
 			value === 'approve'
@@ -36,6 +40,39 @@ const getOption = ( value: SiteApprovalMode ) => {
 				: __( 'Shows each request in the chat first.' ),
 	};
 };
+
+function ApprovalModeField( {
+	value,
+	everyone = false,
+	description,
+	disabled,
+	onChange,
+}: {
+	value: SiteApprovalMode;
+	everyone?: boolean;
+	description?: string;
+	disabled: boolean;
+	onChange: ( mode: SiteApprovalMode ) => void;
+} ) {
+	const id = useId();
+	const helpId = description ? `${ id }-help` : undefined;
+	return (
+		<Field>
+			<FieldLabel htmlFor={ id }>
+				{ everyone ? __( 'For everyone else' ) : __( 'For you' ) }
+			</FieldLabel>
+			<SettingsSelect
+				id={ id }
+				aria-describedby={ helpId }
+				value={ value }
+				disabled={ disabled }
+				options={ [ getOption( 'ask', everyone ), getOption( 'approve', everyone ) ] }
+				onChange={ onChange }
+			/>
+			{ description && <FieldDescription id={ helpId }>{ description }</FieldDescription> }
+		</Field>
+	);
+}
 
 /** Whether the user is asked about what a bot that lives on a live site wants to change. */
 export function LiveBotConfirmationsDialog( {
@@ -51,7 +88,10 @@ export function LiveBotConfirmationsDialog( {
 } ) {
 	const { current, save } = useSiteApprovalMode( site, bot.id );
 	const [ chosen, setChosen ] = useState< SiteApprovalMode >();
+	const [ chosenEveryone, setChosenEveryone ] = useState< SiteApprovalMode >();
 	const mode = chosen ?? current.data?.mode;
+	const canManage = current.data?.everyone !== undefined;
+	const everyone = canManage ? chosenEveryone ?? current.data?.everyone : undefined;
 	const closed = useRef( false );
 	useEffect( () => {
 		closed.current = false;
@@ -67,10 +107,15 @@ export function LiveBotConfirmationsDialog( {
 					<DialogTitle>{ getSiteConfirmationSettingLabel() }</DialogTitle>
 					<DialogDescription>
 						{ sprintf(
-							/* translators: %s: a bot’s name. */
-							__(
-								'Choose what happens when you ask %s for a change that needs approval. What other people and automations ask for isn’t affected.'
-							),
+							canManage
+								? /* translators: %s: a bot’s name. */
+								  __(
+										'Choose what happens when someone asks %s for a change that needs approval. What automations and other bots ask for isn’t affected.'
+								  )
+								: /* translators: %s: a bot’s name. */
+								  __(
+										'Choose what happens when you ask %s for a change that needs approval. What other people and automations ask for isn’t affected.'
+								  ),
 							bot.name
 						) }
 					</DialogDescription>
@@ -86,9 +131,17 @@ export function LiveBotConfirmationsDialog( {
 						onSubmit={ ( event ) => {
 							event.preventDefault();
 							if ( save.isPending ) return;
-							if ( mode === current.data?.mode ) return onClose();
+							// An explicit personal edit still matters if a saved bot setting now matches it.
+							const personalChanged =
+								chosen !== undefined &&
+								( chosen !== current.data?.mode || current.data?.source === 'agent' );
+							const everyoneChanged = everyone !== current.data?.everyone;
+							if ( ! personalChanged && ! everyoneChanged ) return onClose();
 							save
-								.mutateAsync( mode )
+								.mutateAsync( {
+									mode: personalChanged ? chosen : undefined,
+									everyone: everyoneChanged ? everyone : undefined,
+								} )
 								.then( () => ! closed.current && onClose() )
 								.catch( ( error ) => {
 									if ( closed.current )
@@ -96,13 +149,29 @@ export function LiveBotConfirmationsDialog( {
 								} );
 						} }
 					>
-						<SettingsSelect
-							label={ getSiteConfirmationSettingLabel() }
-							value={ mode }
-							disabled={ save.isPending }
-							options={ [ getOption( 'ask' ), getOption( 'approve' ) ] }
-							onChange={ setChosen }
-						/>
+						<FieldGroup>
+							<ApprovalModeField
+								value={ mode }
+								description={
+									current.data?.source === 'agent'
+										? __( 'This follows the bot’s setting for everyone.' )
+										: undefined
+								}
+								disabled={ save.isPending }
+								onChange={ ( next ) => setChosen( next === current.data?.mode ? undefined : next ) }
+							/>
+							{ everyone !== undefined && (
+								<ApprovalModeField
+									everyone
+									value={ everyone }
+									description={ __(
+										'Counts for people who haven’t chosen for themselves. Nobody can get a change approved that they couldn’t make.'
+									) }
+									disabled={ save.isPending }
+									onChange={ setChosenEveryone }
+								/>
+							) }
+						</FieldGroup>
 						{ save.error && (
 							<Alert variant="destructive">
 								<AlertTitle>{ failure }</AlertTitle>

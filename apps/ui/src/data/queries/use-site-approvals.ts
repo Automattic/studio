@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useConnector } from '@/data/core';
 import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 import type { SiteConversation, SiteDetails } from '@/data/core';
-import type { SiteApproval, SiteApprovalMode } from '@studio/providers';
+import type { SiteApproval, SiteApprovalModes } from '@studio/providers';
 
 const REFRESH_MS = 30_000;
 
@@ -74,9 +74,11 @@ export function useSiteApprovalMode( { id, liveRemote }: SiteDetails, agent: str
 			site: String( liveRemote!.site.id ),
 			agent,
 			...input,
-		} ) ) as { mode: SiteApprovalMode };
+		} ) ) as SiteApprovalModes;
+	const queryClient = useQueryClient();
+	const queryKey = [ ...SITE_CONVERSATIONS_QUERY_KEY, id, 'approvalMode', agent ];
 	const current = useQuery( {
-		queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, id, 'approvalMode', agent ],
+		queryKey,
 		queryFn: () => run( 'approvalMode' ),
 		gcTime: 0,
 		refetchOnWindowFocus: false,
@@ -84,7 +86,24 @@ export function useSiteApprovalMode( { id, liveRemote }: SiteDetails, agent: str
 		meta: { persist: false },
 	} );
 	const save = useMutation( {
-		mutationFn: ( mode: SiteApprovalMode ) => run( 'setApprovalMode', { mode } ),
+		mutationFn: async ( changes: Partial< Pick< SiteApprovalModes, 'mode' | 'everyone' > > ) => {
+			if ( changes.everyone !== undefined ) {
+				const { mode } = await run( 'setApprovalMode', { mode: changes.everyone, scope: 'agent' } );
+				queryClient.setQueryData< SiteApprovalModes >( queryKey, ( previous ) => {
+					if ( ! previous ) return previous;
+					return previous.source === 'person'
+						? { ...previous, everyone: mode }
+						: { mode, source: 'agent', everyone: mode };
+				} );
+			}
+			if ( changes.mode !== undefined ) {
+				const { mode } = await run( 'setApprovalMode', { mode: changes.mode } );
+				queryClient.setQueryData< SiteApprovalModes >(
+					queryKey,
+					( previous ) => previous && { ...previous, mode, source: 'person' }
+				);
+			}
+		},
 	} );
 	return { current, save };
 }

@@ -75,6 +75,51 @@ it.each( [
 	} );
 } );
 
+it( 'reads the personal and bot approval modes separately', async () => {
+	const runAbility = vi
+		.fn()
+		.mockResolvedValueOnce( { mode: 'ask', source: 'person' } )
+		.mockResolvedValueOnce( { mode: 'approve' } );
+	await expect(
+		runSiteApprovalAction( 'approvalMode', { agent: 'ledger' }, runAbility )
+	).resolves.toEqual( { mode: 'ask', source: 'person', everyone: 'approve' } );
+	expect( runAbility.mock.calls ).toEqual( [
+		[ 'agents/get-approval-mode', { agent: 'ledger' } ],
+		[ 'agents/get-approval-mode', { agent: 'ledger', scope: 'agent' } ],
+	] );
+} );
+
+it.each( [
+	'ability_invalid_permissions',
+	'rest_ability_cannot_execute',
+	'ability_invalid_input',
+] )( 'keeps only the personal mode when the scoped read returns %s', async ( error ) => {
+	const personal = { mode: 'ask', source: 'agent' };
+	const runAbility = vi.fn().mockResolvedValueOnce( personal ).mockResolvedValueOnce( { error } );
+	await expect(
+		runSiteApprovalAction( 'approvalMode', { agent: 'ledger' }, runAbility )
+	).resolves.toEqual( personal );
+} );
+
+it( 'does not hide other failures of the scoped read', async () => {
+	const runAbility = vi
+		.fn()
+		.mockResolvedValueOnce( { mode: 'ask', source: 'default' } )
+		.mockResolvedValueOnce( { error: 'rest_no_route' } );
+	await expect(
+		runSiteApprovalAction( 'approvalMode', { agent: 'ledger' }, runAbility )
+	).rejects.toThrow( 'Update the site’s Agents API to use this.' );
+} );
+
+it( 'passes the scope when saving the bot’s mode', async () => {
+	const runAbility = vi.fn().mockResolvedValue( { mode: 'approve' } );
+	const input = { agent: 'ledger', mode: 'approve', scope: 'agent' };
+	await expect( runSiteApprovalAction( 'setApprovalMode', input, runAbility ) ).resolves.toEqual( {
+		mode: 'approve',
+	} );
+	expect( runAbility ).toHaveBeenCalledWith( 'agents/set-approval-mode', input );
+} );
+
 it( 'says why a decision didn’t count', async () => {
 	const resolve = ( output: unknown ) =>
 		runSiteApprovalAction(

@@ -789,7 +789,7 @@ it( 'has a live site’s bot stop asking the user, once the site takes that', as
 				throw new RemoteSiteError( refusal, 'site_approvals' );
 			mode = input.mode;
 		}
-		return { mode };
+		return { mode, source: 'agent' };
 	} );
 	const connector = createFakeConnector(
 		{ user: TEST_USER, preferences: { multiplayer: true } },
@@ -806,8 +806,10 @@ it( 'has a live site’s bot stop asking the user, once the site takes that', as
 	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Confirming changes' } ) );
 	const dialog = within( await screen.findByRole( 'dialog', { name: 'Confirming changes' } ) );
-	const select = await dialog.findByRole( 'combobox', { name: 'Confirming changes' } );
+	const select = await dialog.findByRole( 'combobox', { name: 'For you' } );
 	expect( select ).toHaveTextContent( 'Ask for approval' );
+	expect( select ).toHaveAccessibleDescription( 'This follows the bot’s setting for everyone.' );
+	expect( dialog.queryByRole( 'combobox', { name: 'For everyone else' } ) ).not.toBeInTheDocument();
 	await userEvent.click( select );
 	await userEvent.click( await screen.findByRole( 'option', { name: 'Approve for me' } ) );
 	fireEvent.click( dialog.getByRole( 'button', { name: 'Save' } ) );
@@ -821,6 +823,60 @@ it( 'has a live site’s bot stop asking the user, once the site takes that', as
 		expect.objectContaining( { agent: 'ledger', mode: 'approve' } )
 	);
 } );
+
+it.each( [ false, true ] )(
+	'saves the bot’s setting first without repeating it on retry (personal edit: %s)',
+	async ( editPersonal ) => {
+		const refusal = 'Your WordPress account can’t do this on the site.';
+		let refusePersonal = true;
+		const runSitesAction = vi.fn( async ( _provider, action, input ) => {
+			if ( action === 'approvalMode' ) return { mode: 'ask', source: 'agent', everyone: 'ask' };
+			if ( action === 'setApprovalMode' && ! input.scope && refusePersonal ) {
+				refusePersonal = false;
+				throw new RemoteSiteError( refusal, 'site_approvals' );
+			}
+			return { mode: input.mode };
+		} );
+		const writes = () =>
+			runSitesAction.mock.calls.filter( ( [ , name ] ) => name === 'setApprovalMode' );
+		const connector = createFakeConnector(
+			{ user: TEST_USER, preferences: { multiplayer: true } },
+			{
+				listAccountSites: async ( provider ) =>
+					provider === 'wpcom'
+						? ( [ { ...LIVE_SITE, agents: [ { id: 'ledger', name: 'Ledger' } ] } ] as SyncSite[] )
+						: [],
+				listConversationAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
+				runSitesAction,
+			}
+		);
+		renderWithProviders( <BotsPanel />, { connector } );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Confirming changes' } ) );
+		const dialog = within( await screen.findByRole( 'dialog', { name: 'Confirming changes' } ) );
+		await userEvent.click( await dialog.findByRole( 'combobox', { name: 'For everyone else' } ) );
+		await userEvent.click( await screen.findByRole( 'option', { name: 'Approve for them' } ) );
+		if ( editPersonal ) {
+			await userEvent.click( dialog.getByRole( 'combobox', { name: 'For you' } ) );
+			await userEvent.click( await screen.findByRole( 'option', { name: 'Approve for me' } ) );
+		}
+		fireEvent.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+		if ( editPersonal ) {
+			expect( await dialog.findByText( refusal ) ).toBeVisible();
+			fireEvent.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+		}
+		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+		expect( writes().map( ( [ , , { mode, scope } ] ) => [ mode, scope ] ) ).toEqual(
+			editPersonal
+				? [
+						[ 'approve', 'agent' ],
+						[ 'approve', undefined ],
+						[ 'approve', undefined ],
+				  ]
+				: [ [ 'approve', 'agent' ] ]
+		);
+	}
+);
 
 const AUTOMATION: Automation = {
 	id: '7',

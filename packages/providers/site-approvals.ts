@@ -6,7 +6,7 @@ import type {
 	SiteApproval,
 	SiteApprovalAction,
 	SiteApprovalChange,
-	SiteApprovalMode,
+	SiteApprovalModes,
 } from './types';
 
 // What bots in a conversation a WordPress site keeps wait for someone to approve. The site decides
@@ -37,6 +37,13 @@ const resolveInput = z.object( {
 
 const modeSchema = z.object( { mode: z.enum( [ 'ask', 'approve' ] ) } );
 const modeInput = z.object( { agent: z.string().min( 1 ) } );
+const personalModeSchema = modeSchema.extend( {
+	source: z.enum( [ 'person', 'agent', 'default' ] ).optional(),
+} );
+const setModeInput = modeInput.extend( {
+	...modeSchema.shape,
+	scope: z.literal( 'agent' ).optional(),
+} );
 
 const ACTIONS: readonly string[] = [
 	'approvals',
@@ -122,13 +129,31 @@ export async function runSiteApprovalAction(
 	action: SiteApprovalAction,
 	input: Record< string, string >,
 	runAbility: RunAbility
-): Promise< SiteApproval[] | { success: true } | { mode: SiteApprovalMode } > {
-	if ( action === 'approvalMode' || action === 'setApprovalMode' ) {
+): Promise< SiteApproval[] | { success: true } | SiteApprovalModes > {
+	if ( action === 'approvalMode' ) {
 		const { agent } = modeInput.parse( input );
-		const output =
-			action === 'setApprovalMode'
-				? await runAbility( 'agents/set-approval-mode', { agent, ...modeSchema.parse( input ) } )
-				: await runAbility( 'agents/get-approval-mode', { agent } );
+		const output = await runAbility( 'agents/get-approval-mode', { agent } );
+		const personal = personalModeSchema.safeParse( output );
+		if ( ! personal.success ) {
+			throw new RemoteSiteError( failureMessage( siteAbilityError( output ) ), 'site_approvals' );
+		}
+		if ( ! personal.data.source ) return personal.data;
+
+		const scoped = await runAbility( 'agents/get-approval-mode', { agent, scope: 'agent' } );
+		const shared = modeSchema.safeParse( scoped );
+		if ( shared.success ) return { ...personal.data, everyone: shared.data.mode };
+		const code = siteAbilityError( scoped );
+		if (
+			code === 'ability_invalid_permissions' ||
+			code === 'rest_ability_cannot_execute' ||
+			code === 'ability_invalid_input'
+		) {
+			return personal.data;
+		}
+		throw new RemoteSiteError( failureMessage( code ), 'site_approvals' );
+	}
+	if ( action === 'setApprovalMode' ) {
+		const output = await runAbility( 'agents/set-approval-mode', setModeInput.parse( input ) );
 		const saved = modeSchema.safeParse( output );
 		if ( saved.success ) return saved.data;
 		throw new RemoteSiteError( failureMessage( siteAbilityError( output ) ), 'site_approvals' );

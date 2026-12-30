@@ -891,7 +891,25 @@ export interface LiveSiteAccess {
 
 // Sends local sites to a provider's sites and brings them back. The provider
 // owns the remote side; Studio builds the content and applies what it pulls.
+export interface RemoteCheckpoint {
+	id: string;
+	createdAt: string;
+	contents: ( 'database' | 'plugins' | 'themes' | 'drop-in' )[];
+	// Older backups have no record of the site they belong to and cannot be restored.
+	unknownOrigin?: { path: string };
+}
+
 export interface SitesServices< Config, Site extends RemoteSite > {
+	checkpoints?: {
+		validateId( id: string ): void;
+		list( config: Config | undefined, site: Site ): Promise< RemoteCheckpoint[] >;
+		restore(
+			config: Config | undefined,
+			site: Site,
+			id: string,
+			confirm?: ( checkpoint: RemoteCheckpoint ) => Promise< boolean >
+		): Promise< string | undefined >;
+	};
 	activation?(
 		config: Config | undefined,
 		id: Site[ 'id' ],

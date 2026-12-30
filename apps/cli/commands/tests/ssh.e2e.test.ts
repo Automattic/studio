@@ -362,4 +362,37 @@ echo $wpdb->get_var( "SELECT CONCAT(created_at, ' ', local_time) FROM studio_eve
 		expect( stdout + stderr ).toContain( '/var/www/missing' );
 		expect( stdout + stderr ).not.toContain( 'syntax error' );
 	} );
+	it( 'restores a server checkpoint and can undo the restore', TEST, async () => {
+		const local = path.join( env.sitesDir, 'checkpoint-source' );
+		const created = await runCli(
+			[ 'site', 'create', '--name', 'Checkpoint Source', '--path', local, '--no-start' ],
+			env
+		);
+		expect( created.code, created.stderr ).toBe( 0 );
+		const remote = [ '--path', local, '--remote-site', REMOTE_SITE ];
+		const checkpoint = ( ...args: string[] ) => runCli( [ 'checkpoint', ...args, ...remote ], env );
+		const title = 'ServerOnlyCheckpointPost';
+		onServer( `acme-wp post create --post_title=${ title } --post_status=publish` );
+		expect( onServer( 'acme-posts' ) ).toContain( title );
+		const pushed = await runCli( [ 'push', ...remote, '--options', 'sqls' ], env );
+		expect( pushed.code, pushed.stderr ).toBe( 0 );
+		expect( onServer( 'acme-posts' ) ).not.toContain( title );
+
+		const list = await checkpoint( 'list', '--format', 'json' );
+		expect( list.code ).toBe( 0 );
+		const [ backup ] = JSON.parse( list.stdout );
+		expect( backup.contents ).toContain( 'database' );
+		const declined = await checkpoint( 'restore', backup.id );
+		expect( declined.code ).not.toBe( 0 );
+		expect( declined.stderr ).toContain( '--yes' );
+		expect( onServer( 'acme-posts' ) ).not.toContain( title );
+
+		const restored = await checkpoint( 'restore', backup.id, '--yes' );
+		expect( restored.code, restored.stderr ).toBe( 0 );
+		expect( onServer( 'acme-posts' ) ).toContain( title );
+		const undo = /To undo, restore (push-\d+)/.exec( restored.stdout )?.[ 1 ];
+		expect( undo ).toBeDefined();
+		expect( await checkpoint( 'restore', undo!, '--yes' ) ).toMatchObject( { code: 0 } );
+		expect( onServer( 'acme-posts' ) ).not.toContain( title );
+	} );
 } );

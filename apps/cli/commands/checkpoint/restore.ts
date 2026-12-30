@@ -18,6 +18,8 @@ import {
 } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
+import { describeContents, remoteCheckpoints } from './remote';
+import type { RemoteCheckpoint } from '@studio/providers';
 import type { Checkpoint } from '@studio/common/sites/checkpoints';
 
 const logger = new Logger< LoggerAction >();
@@ -71,18 +73,80 @@ export async function runCommand(
 	} );
 }
 
+async function restoreRemote(
+	siteFolder: string,
+	id: string,
+	remoteSite: string,
+	review?: ( message: string ) => Promise< boolean >
+) {
+	const { checkpoints, resolve } = remoteCheckpoints( remoteSite );
+	checkpoints.validateId( id );
+	const site = await getSiteByFolder( siteFolder );
+	await withSiteOperation( site.path, 'restore', async () => {
+		const { config, remote } = await resolve( site );
+		const reviewCheckpoint =
+			review &&
+			( ( checkpoint: RemoteCheckpoint ) =>
+				review(
+					sprintf(
+						/* translators: 1: site name, 2: site URL, 3: checkpoint contents */
+						__(
+							'Restore the checkpoint on %1$s (%2$s)? This will replace only what the checkpoint saved: %3$s. The current state of those parts is backed up first. This does not undo changes to uploads or other merged content, or remove plugins, themes, or tables added by a push.'
+						),
+						remote.name,
+						remote.url,
+						describeContents( checkpoint )
+					)
+				) );
+		const undoId = await checkpoints.restore( config, remote, id, reviewCheckpoint );
+		if ( undoId ) {
+			const message = sprintf(
+				/* translators: 1: restored checkpoint ID, 2: checkpoint ID that undoes the restore */
+				__( 'Server checkpoint %1$s restored. To undo, restore %2$s.' ),
+				id,
+				undoId
+			);
+			console.log( message );
+			logger.reportResult( { undoId } );
+		}
+	} );
+}
+
 export const registerCommand = ( yargs: StudioArgv ) => {
 	return yargs.command( {
 		command: 'restore <id>',
 		describe: __( 'Restore the site’s files and database to a checkpoint' ),
 		builder: ( yargs ) =>
-			yargs.positional( 'id', {
-				type: 'string',
-				demandOption: true,
-				description: __( 'ID of the checkpoint, as `studio checkpoint list` shows it' ),
-			} ),
+			yargs
+				.positional( 'id', {
+					type: 'string',
+					demandOption: true,
+					description: __( 'ID of the checkpoint, as `studio checkpoint list` shows it' ),
+				} )
+				.option( 'remote-site', {
+					type: 'string',
+					description: __( 'Restore a checkpoint on a connected remote site' ),
+				} )
+				.option( 'yes', {
+					type: 'boolean',
+					description: __( 'Restore a server checkpoint without prompting' ),
+				} ),
 		handler: async ( argv ) => {
 			try {
+				if ( argv.remoteSite !== undefined ) {
+					if ( ! argv.yes && ! process.stdin.isTTY ) {
+						throw new LoggerError(
+							__( 'Restoring a server checkpoint without a terminal requires --yes.' )
+						);
+					}
+					await restoreRemote(
+						argv.path,
+						argv.id,
+						argv.remoteSite,
+						argv.yes ? undefined : ( message ) => confirm( { message, default: false } )
+					);
+					return;
+				}
 				if (
 					process.stdin.isTTY &&
 					! ( await confirm( {

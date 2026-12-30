@@ -77,6 +77,14 @@ See the Pull section for more details on the available options.
 
 When the user initiates the **Push**, Studio creates a backup archive containing only the files and database the user has selected. Studio then applies it to the site over SSH, as it does for any SSH site (`ssh-sites.md`, WordPress.com sites), with a key WordPress.com gives the site for that push. The process is non-destructive: existing files and data not included in the backup are left unchanged. Pressable sites have no such key, and WordPress.com refuses one to a plan without SSH (the eCommerce and Personal trials), so for those Studio uploads the archive to the WPcom API, which restores the selected components through Jetpack Backup.
 
+### Server checkpoints over SSH
+
+When WordPress Studio pushes to a connected SSH site, it keeps the live tables and plugin and theme folders it replaced, along with any leftover SQLite drop-in it moved aside. `studio checkpoint list --remote-site ssh:<site>` lists the server checkpoints newest first. `studio checkpoint restore <id> --remote-site ssh:<site>` restores a whole checkpoint. It asks for confirmation in a terminal and requires `--yes` without one.
+
+A restore saves the current state of what it will replace before changing the live site and reports the new checkpoint's ID so you can undo the restore. It stages and swaps the saved tables without rewriting URLs or authors, leaves host-linked items alone, and flushes the server cache. A checkpoint does not undo changes to uploads or other merged content, or remove plugins, themes, or tables that the push added.
+
+Each new backup records the server-side site path and save time. WordPress Studio keeps three per site, including the source and undo checkpoint when restoring. Older backups without a manifest have a separate shared limit of three and are listed with their server path as having unknown origin. They cannot be restored because WordPress Studio cannot verify which site they belong to.
+
 ## Limitations
 
 Currently, Studio Sync does not support selective syncing of specific site elements, such as syncing only a single plugin, specific folder, or table. All sync operations involve the entire site, including the full database and wp-content files.

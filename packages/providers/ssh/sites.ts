@@ -16,6 +16,7 @@ import {
 	sshHostInput,
 } from './address';
 import { connectAgent, resolveAgentEndpoint, runPhp } from './agent';
+import { listSshCheckpoints, restoreSshCheckpoint, validateCheckpointId } from './checkpoints';
 import { sshProvider, type SshSite } from './descriptor';
 import { openLiveSite } from './live';
 import { pullOverSsh } from './pull';
@@ -159,6 +160,12 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 				);
 		}
 		throw new Error( `SSH has no ${ name } action.` );
+	},
+	checkpoints: {
+		validateId: validateCheckpointId,
+		list: ( _config, site ) => listSshCheckpoints( connection( site ) ),
+		restore: ( _config, site, id, confirm ) =>
+			restoreSshCheckpoint( connection( site ), id, confirm ),
 	},
 	push: ( _config, site, content, _options, onStatus, signal ) =>
 		pushOverSsh( connection( site ), content, onStatus, signal ),

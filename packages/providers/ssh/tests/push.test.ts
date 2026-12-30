@@ -133,6 +133,7 @@ describe.skipIf( process.platform === 'win32' )( 'pushing over SSH', () => {
 		)!;
 		expect( readdirSync( path.join( server.dir, '.studio-sync', run ) ).sort() ).toEqual( [
 			'backup.sql.gz',
+			'manifest',
 			'old',
 		] );
 		expect(

@@ -3,172 +3,186 @@ import { expect, it, vi } from 'vitest';
 import { runSiteAutomationAction } from '../site-automations';
 
 // As Data Machine returns one.
-const flow = ( id: number, steps: object[], values: object = {} ) => ( {
+const flow = ( id: number, values: object = {} ) => ( {
 	flow_id: id,
 	flow_name: `Flow ${ id }`,
-	flow_config: Object.fromEntries( steps.map( ( step, index ) => [ `step_${ index }`, step ] ) ),
-	scheduling_config: { interval: 'daily' },
+	group: `Flow ${ id }`,
+	owned: false,
+	schedule: 'daily',
 	enabled: true,
+	paused_reason: null,
 	last_run: null,
 	last_run_status: null,
+	is_running: false,
 	next_run: null,
 	...values,
 } );
-const message = ( settings: object ) => ( {
-	step_type: 'message',
-	flow_step_settings: { message: 'Go', ...settings },
-} );
 
-it( 'lists what messages a bot', async () => {
+it( 'lists what each site of a network does by itself', async () => {
 	const runAbility = vi.fn( async () => ( {
-		flows: [
-			flow(
-				1,
-				[
-					{
-						step_type: 'fetch',
-						settings_display: [
-							{ label: 'Items', display_value: 20 },
-							{ label: 'Feed URL', display_value: 'https://example.com/feed' },
-						],
-					},
-					message( { agent: 'ledger', session_id: 'c1' } ),
-				],
-				{
-					scheduling_config: {
-						interval: 'cron',
-						cron_expression: '0 9 * * 1',
+		sites: [
+			{
+				site: 'example.com',
+				name: 'Main',
+				automations: [
+					flow( 1, {
+						schedule: '0 9 * * 1',
+						enabled: false,
 						paused_reason: 'owner_left',
-					},
-					enabled: false,
-					last_run: '2026-12-28 14:00:04',
-					last_run_status: 'failed - no answer',
-				}
-			),
-			flow( 2, [ message( { agent: '', session_id: '', connector: 'roadie' } ) ], {
-				scheduling_config: { interval: 'manual', webhook_enabled: true },
-				next_run: '2027-01-01 00:48:45',
-				is_running: true,
-			} ),
-			flow( 3, [ { step_type: 'ai' } ] ),
-			{ ...flow( 4, [] ), flow_config: [] },
+						last_run: '2026-12-28 14:00:04',
+						last_run_status: 'failed - no answer',
+						work: { step_id: 's1', type: 'message', agent: 'ledger', session_id: 'c1' },
+					} ),
+				],
+			},
+			{
+				site: 'wire.example.com',
+				name: 'Wire',
+				automations: [
+					flow( 1, {
+						group: 'Festivals',
+						owned: true,
+						source: { type: 'rss', name: 'RSS Feed', url: 'https://example.com/feed' },
+						work: { step_id: 's2', type: 'ai' },
+						destination: {
+							type: 'wordpress_publish',
+							name: 'WordPress',
+							post_type: 'News Wire',
+							post_status: 'draft',
+						},
+					} ),
+				],
+			},
+			{ site: 'down.example.com', name: 'Down', automations: [], error: 'No answer.' },
 		],
 	} ) );
+	const plain = { paused: false, next: null, last: null, running: false, failed: false };
 	expect( await runSiteAutomationAction( 'automations', {}, runAbility ) ).toEqual( [
 		{
-			id: '1',
-			name: 'Flow 1',
-			message: 'Go',
-			step: 'step_1',
-			bot: 'ledger',
-			conversation: 'c1',
-			schedule: '0 9 * * 1',
-			reads: 'https://example.com/feed',
-			paused: true,
-			ownerLeft: true,
-			next: null,
-			last: Date.UTC( 2026, 11, 28, 14, 0, 4 ) / 1000,
-			running: false,
-			failed: true,
+			site: 'example.com',
+			name: 'Main',
+			automations: [
+				{
+					...plain,
+					id: '1',
+					name: 'Flow 1',
+					asks: { step: 's1', of: 'message' },
+					bot: 'ledger',
+					conversation: 'c1',
+					owned: false,
+					schedule: '0 9 * * 1',
+					paused: true,
+					ownerLeft: true,
+					last: Date.UTC( 2026, 11, 28, 14, 0, 4 ) / 1000,
+					failed: true,
+				},
+			],
 		},
 		{
-			id: '2',
-			name: 'Flow 2',
-			message: 'Go',
-			step: 'step_0',
-			schedule: 'webhook',
-			paused: false,
-			next: Date.UTC( 2027, 0, 1, 0, 48, 45 ) / 1000,
-			last: null,
-			running: true,
-			failed: false,
+			site: 'wire.example.com',
+			name: 'Wire',
+			automations: [
+				{
+					...plain,
+					id: '1',
+					name: 'Flow 1',
+					group: 'Festivals',
+					asks: { step: 's2', of: 'ai' },
+					source: 'RSS Feed',
+					reads: 'https://example.com/feed',
+					destination: { name: 'WordPress', postType: 'News Wire', status: 'draft' },
+					owned: true,
+					schedule: 'daily',
+				},
+			],
 		},
+		{ site: 'down.example.com', name: 'Down', automations: [], failed: true },
 	] );
 } );
 
-it( 'lists everything a site does on a schedule, under the name of its pipeline', async () => {
-	const runAbility = vi.fn( async ( name: string, input: { offset?: number } ) =>
-		name === 'datamachine/get-flows'
+it( 'lists none where there are none to see, and fails where it can’t tell', async () => {
+	const list = ( listed: unknown, flows?: unknown ) =>
+		runSiteAutomationAction( 'automations', {}, async ( name ) =>
+			name === 'datamachine/list-automations' ? listed : flows
+		);
+	const missing = { error: 'rest_ability_not_found' };
+	expect( await list( { error: 'rest_ability_cannot_execute' } ) ).toEqual( [] );
+	expect( await list( missing, missing ) ).toEqual( [] );
+	await expect( list( missing, { flows: [ 1 ] } ) ).rejects.toThrow( 'Update Data Machine' );
+	await expect( list( undefined ) ).rejects.toThrow( 'The site didn’t complete the request.' );
+} );
+
+it( 'changes one on the site it’s on', async () => {
+	const runAbility = vi.fn( async ( _name: string, input: object ) => {
+		const { ability, input: values } = input as { ability: string; input: { flow_id: number } };
+		if ( values.flow_id === 9 ) return { error: 'flows_not_found' };
+		return ability === 'datamachine/get-flows'
 			? {
 					flows: [
 						{
-							...flow( 7, [], { last_run_status: 'failed' } ),
-							flow_config: [],
-							pipeline_id: '101',
+							scheduling_config: { interval: 'daily', enabled: false },
+							flow_config: {
+								one: { prompt_queue: [ { prompt: 'Write.' } ] },
+								two: { prompt_queue: [ { prompt: 'A' }, { prompt: 'B' } ] },
+								say: { flow_step_settings: { message: 'Go' } },
+							},
 						},
-						{ ...flow( 8, [] ), pipeline_id: 1 },
 					],
 			  }
-			: {
-					total: 101,
-					pipelines: input.offset
-						? [ { pipeline_id: 101, pipeline_name: 'Austin Events' } ]
-						: [ { pipeline_id: 1, pipeline_name: 'Flow 8' } ],
-			  }
-	);
-	expect( await runSiteAutomationAction( 'workflows', {}, runAbility ) ).toEqual( [
-		expect.objectContaining( { id: '7', group: 'Austin Events', failed: true, schedule: 'daily' } ),
-		expect.objectContaining( { id: '8', group: undefined, failed: false } ),
-	] );
-	expect( runAbility ).toHaveBeenCalledWith( 'datamachine/get-flows', {
-		output_mode: 'list',
-		per_page: 0,
+			: { success: true };
 	} );
-} );
+	const on = 'wire.example.com';
+	const ran = () => runAbility.mock.calls.splice( 0 ).map( ( [ , input ] ) => input );
+	const act = (
+		...[ action, input ]: [ Parameters< typeof runSiteAutomationAction >[ 0 ], object ]
+	) => runSiteAutomationAction( action, { automation: '7', on, ...input }, runAbility );
 
-it( 'lists none where the site refuses, and fails where it doesn’t answer', async () => {
-	const list = ( output: unknown ) =>
-		runSiteAutomationAction( 'automations', {}, async () => output );
-	expect( await list( { error: 'ability_invalid_permissions' } ) ).toEqual( [] );
-	expect( await list( { error: 'rest_ability_not_found' } ) ).toEqual( [] );
-	await expect( list( { error: 'wordpress_user' } ) ).rejects.toThrow( 'didn’t complete' );
-	await expect( list( null ) ).rejects.toThrow( 'didn’t complete' );
-} );
-
-it( 'changes one, and says why the site didn’t', async () => {
-	const runAbility = vi
-		.fn()
-		.mockResolvedValueOnce( { success: true } )
-		.mockResolvedValueOnce( { error: 'flows_not_found' } );
-	const input = { automation: '7', change: 'pause' };
-	await runSiteAutomationAction( 'changeAutomation', input, runAbility );
-	expect( runAbility ).toHaveBeenCalledWith( 'datamachine/pause-flow', { flow_id: 7 } );
-	await expect( runSiteAutomationAction( 'changeAutomation', input, runAbility ) ).rejects.toThrow(
-		'no longer on the site'
-	);
-} );
-
-it( 'edits only what changed', async () => {
-	const runAbility = vi.fn().mockResolvedValue( { success: true } );
-	const edit = ( values: Record< string, string > ) =>
-		runSiteAutomationAction(
-			'editAutomation',
-			{ automation: '7', step: 'step_0', ...values },
-			runAbility
-		);
-	await edit( { message: 'Say "hi"\n\\o/' } );
-	await edit( { name: 'Greeting' } );
-	expect( runAbility.mock.calls ).toEqual( [
-		[
-			'datamachine/update-flow-step',
-			{ flow_step_id: 'step_0', flow_step_settings: { message: 'Say "hi"\n\\o/' } },
-		],
-		[ 'datamachine/update-flow', { flow_id: 7, flow_name: 'Greeting' } ],
+	await act( 'changeAutomation', { change: 'pause' } );
+	expect( runAbility.mock.calls[ 0 ][ 0 ] ).toBe( 'datamachine/run-on-site' );
+	expect( ran() ).toEqual( [
+		{ site: on, ability: 'datamachine/pause-flow', input: { flow_id: 7 } },
 	] );
-	runAbility.mockClear();
-	runAbility.mockResolvedValueOnce( {
-		flows: [ { scheduling_config: { interval: 'daily', enabled: false, timezone: 'Asia/Tokyo' } } ],
+	await expect( act( 'changeAutomation', { automation: '9', change: 'run' } ) ).rejects.toThrow(
+		'This automation is no longer on the site.'
+	);
+
+	expect( await act( 'automationMessage', { step: 'one', of: 'ai' } ) ).toEqual( {
+		message: 'Write.',
 	} );
-	await edit( { schedule: '0 9 * * 1' } );
-	expect( runAbility ).toHaveBeenLastCalledWith( 'datamachine/update-flow', {
-		flow_id: 7,
-		scheduling_config: {
-			interval: 'cron',
-			cron_expression: '0 9 * * 1',
-			enabled: false,
-			timezone: 'Asia/Tokyo',
+	expect( await act( 'automationMessage', { step: 'two', of: 'ai' } ) ).toEqual( {
+		message: null,
+	} );
+	expect( await act( 'automationMessage', { step: 'say', of: 'message' } ) ).toEqual( {
+		message: 'Go',
+	} );
+	ran();
+
+	await act( 'editAutomation', {
+		step: 'one',
+		of: 'ai',
+		message: 'Shorter.',
+		schedule: '0 9 * * *',
+	} );
+	await act( 'editAutomation', { step: 'say', of: 'message', message: 'Stop' } );
+	expect( ran() ).toEqual( [
+		{
+			site: on,
+			ability: 'datamachine/update-flow-step',
+			input: { flow_step_id: 'one', user_message: 'Shorter.' },
 		},
-	} );
-	runAbility.mockResolvedValue( { error: 'flow_step_not_found' } );
-	await expect( edit( { message: 'Hi' } ) ).rejects.toThrow( 'no longer on the site' );
+		{ site: on, ability: 'datamachine/get-flows', input: { flow_id: 7 } },
+		{
+			site: on,
+			ability: 'datamachine/update-flow',
+			input: {
+				flow_id: 7,
+				scheduling_config: { interval: 'cron', enabled: false, cron_expression: '0 9 * * *' },
+			},
+		},
+		{
+			site: on,
+			ability: 'datamachine/update-flow-step',
+			input: { flow_step_id: 'say', flow_step_settings: { message: 'Stop' } },
+		},
+	] );
 } );

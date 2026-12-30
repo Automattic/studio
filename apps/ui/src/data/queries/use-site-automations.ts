@@ -1,8 +1,8 @@
-import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useConnector } from '@/data/core';
 import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 import type { SiteDetails } from '@/data/core';
-import type { SiteAutomation, SiteWorkflow } from '@studio/providers';
+import type { SiteAutomations } from '@studio/providers';
 
 const automationsKey = ( siteId: string ) => [
 	...SITE_CONVERSATIONS_QUERY_KEY,
@@ -10,7 +10,10 @@ const automationsKey = ( siteId: string ) => [
 	'automations',
 ];
 
-/** What bots do by themselves on each live site. Empty where the site doesn't show the user any. */
+/**
+ * What each live site does by itself, with the other sites of its network. Empty where the site doesn't
+ * show the user any.
+ */
 export function useSiteAutomations( sites: SiteDetails[] ) {
 	const connector = useConnector();
 	const results = useQueries( {
@@ -19,11 +22,17 @@ export function useSiteAutomations( sites: SiteDetails[] ) {
 			queryFn: async () =>
 				( await connector.runSitesAction( liveRemote!.provider, 'automations', {
 					site: String( liveRemote!.site.id ),
-				} ) ) as SiteAutomation[],
+				} ) ) as SiteAutomations[],
 			enabled: !! liveRemote,
 			staleTime: 60_000,
-			refetchInterval: ( { state }: { state: { data?: SiteAutomation[] } } ) =>
-				state.data?.some( ( { running } ) => running ) ? 5_000 : false,
+			refetchInterval: ( { state }: { state: { data?: SiteAutomations[] } } ) =>
+				// A site with many always has some running, and lists them all each time.
+				state.data?.some(
+					( { automations } ) =>
+						automations.length <= 50 && automations.some( ( { running } ) => running )
+				)
+					? 5_000
+					: false,
 			retry: false,
 			meta: { persist: false },
 		} ) ),
@@ -37,31 +46,38 @@ export function useSiteAutomations( sites: SiteDetails[] ) {
 	} ) );
 }
 
-/** What each live site does on a schedule without a bot. Lists those that message one too. */
-export function useSiteWorkflows( sites: SiteDetails[] ) {
+/** What an automation asks each time, read when it's edited. Null when it asks several things in turn. */
+export function useSiteAutomationMessage(
+	{ id, liveRemote }: SiteDetails,
+	input: { automation: string; on: string; step: string; of: string } | undefined
+) {
 	const connector = useConnector();
-	const results = useQueries( {
-		queries: sites.map( ( { id, liveRemote } ) => ( {
-			// Under the others, so a change refreshes both.
-			queryKey: [ ...automationsKey( id ), 'workflows' ],
-			queryFn: async () =>
-				( await connector.runSitesAction( liveRemote!.provider, 'workflows', {
+	return useQuery( {
+		queryKey: [ ...automationsKey( id ), 'message', input ],
+		queryFn: async () =>
+			(
+				( await connector.runSitesAction( liveRemote!.provider, 'automationMessage', {
 					site: String( liveRemote!.site.id ),
-				} ) ) as SiteWorkflow[],
-			enabled: !! liveRemote,
-			staleTime: 60_000,
-			retry: false,
-			meta: { persist: false },
-		} ) ),
+					...input!,
+				} ) ) as { message: string | null }
+			 ).message,
+		enabled: !! input,
+		gcTime: 0,
+		refetchOnWindowFocus: false,
+		retry: false,
+		meta: { persist: false },
 	} );
-	return results.map( ( { data } ) => data );
 }
 
 export function useChangeSiteAutomation( { id, liveRemote }: SiteDetails ) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	return useMutation( {
-		mutationFn: ( input: { automation: string; change: 'pause' | 'resume' | 'delete' | 'run' } ) =>
+		mutationFn: ( input: {
+			automation: string;
+			on: string;
+			change: 'pause' | 'resume' | 'delete' | 'run';
+		} ) =>
 			connector.runSitesAction( liveRemote!.provider, 'changeAutomation', {
 				site: String( liveRemote!.site.id ),
 				...input,
@@ -78,7 +94,9 @@ export function useEditSiteAutomation( { id, liveRemote }: SiteDetails ) {
 	return useMutation( {
 		mutationFn: ( input: {
 			automation: string;
-			step: string;
+			on: string;
+			step?: string;
+			of?: string;
 			name?: string;
 			message?: string;
 			schedule?: string;

@@ -894,8 +894,8 @@ it( 'lists a live site’s automations, and pauses, edits and deletes one', asyn
 		{
 			id: '7',
 			name: 'Overdue invoices',
-			message: 'List them.',
-			step: 'step_7',
+			asks: { step: 'step_7', of: 'message' },
+			owned: true,
 			bot: 'ledger',
 			conversation: 'chat-1',
 			schedule: '0 9 * * 1,5',
@@ -907,6 +907,7 @@ it( 'lists a live site’s automations, and pauses, edits and deletes one', asyn
 			failed: true,
 		},
 	];
+	let message = 'List them.';
 	const change = vi.fn().mockRejectedValueOnce( new RemoteSiteError( 'Your account can’t.' ) );
 	const connector = createFakeConnector(
 		{ user: TEST_USER, preferences: { multiplayer: true } },
@@ -927,12 +928,14 @@ it( 'lists a live site’s automations, and pauses, edits and deletes one', asyn
 			listConversationAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
 			runSitesAction: async ( _provider, action, input ) => {
 				if ( input?.site === '124' ) throw new Error( 'Unreachable' );
-				if ( action === 'automations' ) return automations;
-				if ( action === 'workflows' ) return [];
+				if ( action === 'automations' )
+					return [ { site: 'franklin.example.com', name: 'Franklin Works', automations } ];
+				if ( action === 'automationMessage' ) return { message };
 				await change( action, input );
+				message = input?.message ?? message;
 				automations =
 					action === 'editAutomation'
-						? automations.map( ( item ) => ( { ...item, message: input!.message } ) )
+						? automations
 						: input?.change === 'delete'
 						? []
 						: automations.map( ( item ) => ( {
@@ -961,6 +964,7 @@ it( 'lists a live site’s automations, and pauses, edits and deletes one', asyn
 	await waitFor( () => expect( toggle ).not.toBeChecked() );
 	expect( change ).toHaveBeenLastCalledWith( 'changeAutomation', {
 		site: '123',
+		on: 'franklin.example.com',
 		automation: '7',
 		change: 'pause',
 	} );
@@ -973,7 +977,7 @@ it( 'lists a live site’s automations, and pauses, edits and deletes one', asyn
 	};
 	await choose( 'Edit' );
 	const dialog = within( await screen.findByRole( 'dialog', { name: 'Edit automation' } ) );
-	const box = dialog.getByRole( 'textbox', { name: 'What should the bot do?' } );
+	const box = await dialog.findByRole( 'textbox', { name: 'What should the bot do?' } );
 	expect( box ).toHaveValue( 'List them.' );
 	expect( dialog.getByRole( 'button', { name: 'Save' } ) ).toBeDisabled();
 	await userEvent.type( box, ' Oldest first.' );
@@ -984,8 +988,10 @@ it( 'lists a live site’s automations, and pauses, edits and deletes one', asyn
 	await waitFor( () => expect( box ).not.toBeInTheDocument() );
 	expect( change ).toHaveBeenLastCalledWith( 'editAutomation', {
 		site: '123',
+		on: 'franklin.example.com',
 		automation: '7',
 		step: 'step_7',
+		of: 'message',
 		message: 'List them. Oldest first.',
 	} );
 	await choose( 'Edit' );
@@ -997,8 +1003,8 @@ it( 'lists a live site’s automations, and pauses, edits and deletes one', asyn
 	await waitFor( () =>
 		expect( change ).toHaveBeenLastCalledWith( 'editAutomation', {
 			site: '123',
+			on: 'franklin.example.com',
 			automation: '7',
-			step: 'step_7',
 			schedule: '30 14 * * 1',
 		} )
 	);
@@ -1013,10 +1019,11 @@ it( 'lists a live site’s automations, and pauses, edits and deletes one', asyn
 	await waitFor( () => expect( toggle ).not.toBeInTheDocument() );
 } );
 
-it( 'finds and runs what a live site does without a bot, failed ones first', async () => {
-	const workflow = ( id: string, name: string, values: object = {} ) => ( {
+it( 'has every automation of a network in one list, failed ones first', async () => {
+	const automation = ( id: string, name: string, values: object = {} ) => ( {
 		id,
 		name,
+		owned: false,
 		schedule: 'daily',
 		paused: false,
 		next: null,
@@ -1025,47 +1032,97 @@ it( 'finds and runs what a live site does without a bot, failed ones first', asy
 		failed: false,
 		...values,
 	} );
+	const drafts = {
+		asks: { step: 's1', of: 'ai' },
+		source: 'Reddit',
+		destination: { name: 'WordPress', postType: 'News Wire', status: 'draft' },
+	};
 	const change = vi.fn();
+	const site = ( name: string, automations: object[], failed?: boolean ) => ( {
+		site: `${ name.toLowerCase() }.example.com`,
+		name,
+		automations,
+		failed,
+	} );
 	const connector = createFakeConnector(
 		{ user: TEST_USER, preferences: { multiplayer: true } },
 		{
 			listAccountSites: async ( provider ) =>
 				provider === 'wpcom'
-					? ( [ { ...LIVE_SITE, agents: [ { id: 'ledger', name: 'Ledger' } ] } ] as SyncSite[] )
+					? ( [
+							{ ...LIVE_SITE, agents: [ { id: 'ledger', name: 'Ledger' } ] },
+							// Of the same network, and connected by itself.
+							{
+								...LIVE_SITE,
+								id: 124,
+								name: 'Shop',
+								url: 'https://shop.example.com',
+								agents: [ { id: 'ledger', name: 'Ledger' } ],
+							},
+					  ] as SyncSite[] )
 					: [],
 			listConversationAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
 			runSitesAction: async ( _provider, action, input ) => {
-				if ( action === 'automations' ) return [];
-				if ( action === 'workflows' )
-					return [
-						...Array.from( { length: 60 }, ( _, index ) =>
-							workflow( `${ index }`, `Venue ${ String( index ).padStart( 2, '0' ) }` )
-						),
-						workflow( '99', 'Zebra Hall', { failed: true, group: 'Austin Events' } ),
-					];
-				change( action, input );
-				return { success: true };
+				if ( action === 'automationMessage' ) return { message: 'Write a post.' };
+				if ( action !== 'automations' ) {
+					change( action, input );
+					return { success: true };
+				}
+				const shop = site( 'Shop', [ automation( '1', 'Stock check' ) ] );
+				return input?.site === '124'
+					? [ shop ]
+					: [
+							site( 'Franklin', [ automation( '1', 'Overdue invoices', { bot: 'ledger' } ) ] ),
+							site( 'Events', [
+								...Array.from( { length: 60 }, ( _, index ) =>
+									automation( `${ index + 1 }`, `Venue ${ index + 1 }` )
+								),
+								automation( '99', 'Zebra Hall', { failed: true, group: 'Austin Events' } ),
+							] ),
+							site( 'Wire', [ automation( '1', 'Festival news', { owned: true, ...drafts } ) ] ),
+							site( 'Down', [], true ),
+							shop,
+					  ];
 			},
 		}
 	);
 	renderWithProviders( <AutomationsPanel />, { connector } );
 	const group = within( await screen.findByRole( 'group', { name: 'On your live sites' } ) );
-	expect( await group.findByText( '61 run without messaging a bot' ) ).toBeVisible();
+	expect( await group.findByText( '64 automations' ) ).toBeVisible();
 	expect( group.getByText( '1 failed on its last run' ) ).toBeVisible();
-	await userEvent.click( group.getByRole( 'button', { name: /^View other automations on/ } ) );
+	expect( group.getByText( 'Down' ) ).toBeVisible();
+	const names = ( within: typeof group ) =>
+		within.getAllByRole( 'switch' ).map( ( item ) => item.getAttribute( 'aria-label' ) );
+	expect( names( group ) ).toEqual( [
+		'Run Zebra Hall',
+		'Run Festival news',
+		'Run Overdue invoices',
+		'Run Stock check',
+		'Run Venue 1',
+	] );
+	expect( group.getByText( 'Reddit → News Wire (drafts) · Every day' ) ).toBeVisible();
+
+	await userEvent.click( group.getByRole( 'button', { name: 'View all' } ) );
 	const dialog = within( await screen.findByRole( 'dialog' ) );
-	expect( dialog.getAllByRole( 'switch' )[ 0 ] ).toHaveAccessibleName( 'Run Zebra Hall' );
 	expect( dialog.getAllByRole( 'switch' ) ).toHaveLength( 50 );
-	fireEvent.change( dialog.getByRole( 'searchbox' ), { target: { value: 'austin' } } );
-	expect( dialog.getAllByRole( 'switch' ) ).toHaveLength( 1 );
-	await userEvent.click( dialog.getByRole( 'button', { name: 'Actions for Zebra Hall' } ) );
-	expect( screen.queryByRole( 'menuitem', { name: 'Edit' } ) ).not.toBeInTheDocument();
-	await userEvent.click( await screen.findByRole( 'menuitem', { name: 'Run now' } ) );
+	const search = ( value: string ) =>
+		fireEvent.change( dialog.getByRole( 'searchbox' ), { target: { value } } );
+	search( 'austin' );
+	expect( names( dialog ) ).toEqual( [ 'Run Zebra Hall' ] );
+	search( 'news wire' );
+	await userEvent.click( dialog.getByRole( 'button', { name: 'Actions for Festival news' } ) );
+	await userEvent.click( await screen.findByRole( 'menuitem', { name: 'Edit' } ) );
+	const box = await screen.findByRole( 'textbox', { name: 'What should AI do?' } );
+	await userEvent.type( box, ' Keep it short.' );
+	await userEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
 	await waitFor( () =>
-		expect( change ).toHaveBeenCalledWith( 'changeAutomation', {
+		expect( change ).toHaveBeenCalledWith( 'editAutomation', {
 			site: '123',
-			automation: '99',
-			change: 'run',
+			on: 'wire.example.com',
+			automation: '1',
+			step: 's1',
+			of: 'ai',
+			message: 'Write a post. Keep it short.',
 		} )
 	);
 } );

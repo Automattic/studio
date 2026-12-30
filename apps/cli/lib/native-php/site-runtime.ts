@@ -16,3 +16,16 @@ export function getSiteRuntimeDirectory( siteId: string ): string {
 		process.platform === 'win32' ? canonicalizePath( getConfigDirectory() ) : getConfigDirectory();
 	return path.join( configDirectory, 'site-runtime', siteId );
 }
+
+/**
+ * Where a site on Windows lists the PHP files it loaded, one file per kind of request, in the
+ * order a start and the pages opened after it need them.
+ */
+export function getLoadedFilesListPaths( siteId: string ) {
+	const directory = getSiteRuntimeDirectory( siteId );
+	return {
+		start: path.join( directory, 'loaded-files-start.txt' ),
+		home: path.join( directory, 'loaded-files-home.txt' ),
+		dashboard: path.join( directory, 'loaded-files-dashboard.txt' ),
+	};
+}

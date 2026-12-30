@@ -1,11 +1,12 @@
 import { isContextOverflow } from '@earendil-works/pi-ai';
 import { __, sprintf } from '@wordpress/i18n';
 import { NotConnectedError } from '../errors';
+import { refusedCredentials } from '../refused-credentials';
 import { getRefusedKeyMessage } from './account';
 import { toConfigModels, type LocalLlmConfig } from './config';
 import { getServerAddress, LOCAL_LLM_MODEL_PREFIX } from './descriptor';
 import { fetchChatModels, fetchModelEntries, readModelFacts, RefusedKeyError } from './server';
-import type { AiConnection, CatalogModel, ProviderServices } from '../types';
+import type { AiConnection, CatalogModel, ProviderServices, RefusedCredentials } from '../types';
 import type { AssistantMessage } from '@earendil-works/pi-ai';
 
 // Compaction plans for a window this size when the server doesn't say what it runs the model
@@ -44,7 +45,7 @@ function readReason( body: string ): string {
  * refused key, and a request the server refuses, with the server's reason. Leaves context
  * overflows, rate limits and server errors as they are, so pi compacts or retries them.
  */
-function rewriteError( message: string, address: string ): string | undefined {
+function rewriteError( message: string, address: string ): string | RefusedCredentials | undefined {
 	const [ , status, body = '' ] = /^(\d{3})\b:?\s*([\s\S]*)$/.exec( message.trim() ) ?? [];
 	if ( ! status ) {
 		return /connection error|fetch failed|ECONNREFUSED|ECONNRESET|socket hang up|other side closed|timed out|terminated/i.test(
@@ -54,7 +55,7 @@ function rewriteError( message: string, address: string ): string | undefined {
 			: undefined;
 	}
 	if ( status === '401' || status === '403' ) {
-		return getRefusedKeyMessage();
+		return refusedCredentials( 'local-llm', 'api-key', getRefusedKeyMessage() );
 	}
 	const overflow = isContextOverflow( {
 		stopReason: 'error',

@@ -43,6 +43,8 @@ export function AgentQuestion( {
 	footer,
 	sending,
 	answerField,
+	plainText = false,
+	readOnly,
 	onChooseFreeForm,
 	ref,
 	tabIndex,
@@ -61,6 +63,8 @@ export function AgentQuestion( {
 	footer?: ReactNode;
 	sending?: boolean;
 	answerField?: ComponentProps< typeof Textarea >;
+	plainText?: boolean;
+	readOnly?: { answer?: ReactNode; description?: string; showChoices?: boolean };
 	onChooseFreeForm?: () => void;
 	ref?: Ref< HTMLFieldSetElement >;
 	tabIndex?: number;
@@ -103,7 +107,7 @@ export function AgentQuestion( {
 		: answerOptions.map( ( option ) => option.label );
 	const customSelected = !! answerField?.value?.toString().trim();
 	const hasSelection = displayedSelection.length > 0 || customSelected;
-	const ownFreeFormLabel = findOwnFreeFormOptionLabel( options );
+	const ownFreeFormLabel = plainText ? undefined : findOwnFreeFormOptionLabel( options );
 	const inline = !! answerField;
 	const viewable = options.filter( ( option ) => option.image );
 	const hasImages = viewable.length > 0;
@@ -161,9 +165,25 @@ export function AgentQuestion( {
 				className={ styles.questionnaire }
 			>
 				<QuestionnaireTitle>
-					<InlineMarkdown>{ question }</InlineMarkdown>
+					{ plainText ? question : <InlineMarkdown>{ question }</InlineMarkdown> }
 				</QuestionnaireTitle>
-				{ inactive ? (
+				{ readOnly ? (
+					readOnly.answer ??
+					( readOnly.showChoices && options.length ? (
+						<ul>
+							{ options.map( ( { label, description } ) => (
+								<li key={ label }>
+									{ label }
+									{ description && (
+										<QuestionnaireDescription>{ description }</QuestionnaireDescription>
+									) }
+								</li>
+							) ) }
+						</ul>
+					) : readOnly.description ? (
+						<QuestionnaireDescription>{ readOnly.description }</QuestionnaireDescription>
+					) : null )
+				) : inactive ? (
 					<QuestionnaireDescription>
 						{ pickedLabel === SKIPPED_QUESTION ? __( 'Skipped' ) : __( 'Not answered' ) }
 					</QuestionnaireDescription>
@@ -185,6 +205,7 @@ export function AgentQuestion( {
 										shortcutPosition="start"
 										key={ index }
 										label={ option.label }
+										description={ plainText ? option.description : undefined }
 										shortcut={ isInteractive ? shortcut( index ) : undefined }
 										disabled={ ! isInteractive }
 										checked={ checked }

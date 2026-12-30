@@ -159,3 +159,121 @@ export function listPolicyTools( policy: unknown ): string[] | undefined {
 		  ]
 		: undefined;
 }
+
+/**
+ * What the same choices are called on a live site, where a bot runs on the site's own computer with
+ * Pi's tools, and has the tools of the site's plugins. A choice that isn't here has no use there, or
+ * no tool yet.
+ */
+const LIVE_SITE_TOOLS: Partial< Record< BotToolChoice, string[] > > = {
+	memory: [ 'agent_memory', 'agent_daily_memory' ],
+	readKnowledge: [ 'wiki_search', 'wiki_read', 'wiki_list', 'wiki_tree' ],
+	saveKnowledge: [
+		'wiki_create',
+		'wiki_update',
+		'wiki_append',
+		'wiki_patch',
+		'wiki_replace_section',
+		'wiki_upsert',
+	],
+	automations: [ 'schedule_message' ],
+	readFiles: [ 'read', 'grep', 'find', 'ls' ],
+	readWordPress: [ 'local_search', 'wordpress_post_reader' ],
+	lookAtPages: [ 'web_fetch' ],
+	changeFiles: [ 'write', 'edit' ],
+	runCommands: [ 'bash' ],
+	// WP-CLI is a command there.
+	changeWordPress: [ 'bash' ],
+	designPages: [ 'upsert_post', 'insert_content' ],
+	generateImages: [ 'image_generation' ],
+};
+
+// Data Machine's category for everything the site's plugins can do that only reads.
+const LIVE_SITE_READONLY_CATEGORY = 'readonly';
+
+/**
+ * A bot's tool policy for a live site, or none when it may use everything. It only names tools the
+ * bot was given: a choice with some of its tools missing is left out, and so is every tool of a
+ * policy this can't read. The tools of a site's plugins keep their names.
+ */
+export function getLiveSiteToolPolicy( policy: unknown ): ToolPolicy | undefined {
+	const parsed = parseToolPolicy( policy );
+	if ( ! parsed ) {
+		return undefined;
+	}
+	const allowed = listPolicyTools( policy ) ?? [];
+	const choices = Object.entries( BOT_TOOL_CHOICES ).filter( ( [ , { tools } ] ) =>
+		tools.every( ( tool ) => allowed.includes( tool ) )
+	);
+	return {
+		mode: 'allow',
+		tools: [
+			...new Set( [
+				...choices.flatMap( ( [ id ] ) => LIVE_SITE_TOOLS[ id as BotToolChoice ] ?? [] ),
+				...allowed.filter( ( tool ) => tool.includes( '/' ) ),
+			] ),
+		],
+		categories:
+			parsed.mode === 'allow' && parsed.categories.includes( READ_TOOLS_CATEGORY )
+				? [ LIVE_SITE_READONLY_CATEGORY ]
+				: [],
+	};
+}
+
+/**
+ * What a bot with limited tools can use here but not on a live site. None when that can't be told,
+ * and then `getLiveSiteToolPolicy` leaves it no tools there.
+ */
+export function listToolsLeftBehind( policy: unknown ): BotToolChoice[] | undefined {
+	if ( ! parseToolPolicy( policy ) ) {
+		return [];
+	}
+	const allowed = listPolicyTools( policy );
+	return (
+		allowed &&
+		( Object.keys( BOT_TOOL_CHOICES ) as BotToolChoice[] ).filter( ( id ) => {
+			const tools: string[] = BOT_TOOL_CHOICES[ id ].tools;
+			const has = ( tool: string ) => allowed.includes( tool );
+			return tools.some( has ) && ! ( LIVE_SITE_TOOLS[ id ] && tools.every( has ) );
+		} )
+	);
+}
+
+// In a list of names, a whole category stands next to the tools.
+const CATEGORY_PREFIX = 'category:';
+
+/** The choices for a bot on a live site, by the names its tools have there. */
+export const LIVE_SITE_TOOL_CHOICES = [
+	...Object.entries( BOT_TOOL_CHOICES ).flatMap( ( [ key, choice ] ) => {
+		const id = key as BotToolChoice;
+		const tools = LIVE_SITE_TOOLS[ id ];
+		// Running commands covers WP-CLI there.
+		return tools && id !== 'changeWordPress'
+			? [ { id, group: choice.group, tools, anything: 'anything' in choice } ]
+			: [];
+	} ),
+	{
+		id: 'readPlugins' as const,
+		group: 'read' as const,
+		tools: [ `${ CATEGORY_PREFIX }${ LIVE_SITE_READONLY_CATEGORY }` ],
+		anything: false,
+	},
+];
+
+/** The names a live bot's `allow` policy lists. None for one that isn't a plain list. */
+export function listLivePolicyTools( policy: unknown ): string[] | undefined {
+	const parsed = parseToolPolicy( policy );
+	return parsed?.mode === 'allow'
+		? [ ...parsed.tools, ...parsed.categories.map( ( name ) => `${ CATEGORY_PREFIX }${ name }` ) ]
+		: undefined;
+}
+
+/** The policy that allows these names on a live site. */
+export function toLivePolicy( names: string[] ): ToolPolicy {
+	const isCategory = ( name: string ) => name.startsWith( CATEGORY_PREFIX );
+	return {
+		mode: 'allow',
+		tools: names.filter( ( name ) => ! isCategory( name ) ),
+		categories: names.filter( isCategory ).map( ( name ) => name.slice( CATEGORY_PREFIX.length ) ),
+	};
+}

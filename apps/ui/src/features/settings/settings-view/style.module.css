@@ -5,6 +5,12 @@
 	line-height: 24px;
 }
 
+.botsSettings {
+	display: flex;
+	flex-direction: column;
+	gap: var( --space-6 );
+}
+
 .preferencesPanel {
 	display: flex;
 	flex-direction: column;
@@ -442,6 +448,21 @@
 	display: contents;
 }
 
+/* Room for a long message. */
+.automationDialog {
+	max-width: 640px;
+}
+
+.automationSchedule {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var( --space-2 );
+}
+
+.automationSchedule input {
+	width: auto;
+}
+
 .providerChoices {
 	display: grid;
 	gap: var( --space-2 );
@@ -596,6 +617,48 @@
 
 .rowIcon:has( > .botAvatar ) {
 	--settings-icon-offset: 0px;
+}
+
+.leftBehind {
+	color: var( --muted-foreground );
+	font-size: var( --text-xxs );
+	line-height: var( --text-xxs--line-height );
+	list-style: disc;
+	margin: 4px 0 0;
+	max-height: 160px;
+	overflow-y: auto;
+	padding-inline-start: 20px;
+}
+
+.botAccessList {
+	display: grid;
+	gap: 8px;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.botAccessList li,
+.botAccessName,
+.botAccessLoading {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.botAccessList li {
+	justify-content: space-between;
+}
+
+.botAccessName {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.botAccessNote {
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+	text-align: end;
 }
 
 .botAvatar > * {

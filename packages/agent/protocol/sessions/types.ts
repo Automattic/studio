@@ -10,6 +10,19 @@ export interface AiSessionMetadata {
 	unread?: boolean;
 }
 
+export interface ThreadAuthor {
+	type: 'person' | 'bot';
+	id: string;
+	name?: string;
+}
+
+export interface ThreadOrigin {
+	sessionId: string;
+	entryId: string;
+	author: ThreadAuthor;
+	text: string;
+}
+
 export interface AiSessionSummary extends AiSessionMetadata {
 	id: string;
 	filePath: string;
@@ -25,6 +38,12 @@ export interface AiSessionSummary extends AiSessionMetadata {
 	ownerSiteId?: string;
 	channelId?: string;
 	isChannelMain?: boolean;
+	threadOrigin?: ThreadOrigin;
+	threadActivity?: {
+		participants: ThreadAuthor[];
+		replyCount: number;
+		lastReply?: { author: ThreadAuthor; preview: string; createdAt: string };
+	};
 	ownerSitePath?: string;
 	ownerSiteName?: string;
 	// The most recently selected execution target during the session.

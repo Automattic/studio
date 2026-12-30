@@ -1,5 +1,11 @@
+export type AgentFetch = (
+	url: string | URL,
+	init: Pick< RequestInit, 'method' | 'headers' | 'signal' | 'redirect' > & { body?: string }
+) => Promise< Response >;
+
 export interface EndpointOptions extends Pick< RequestInit, 'redirect' > {
 	endpoint: string;
+	fetch?: AgentFetch;
 	headers?: HeadersInit;
 	// Refresh rejected credentials without restarting an accepted turn (e.g. during polling).
 	refreshHeaders?: ( signal?: AbortSignal ) => Promise< HeadersInit >;
@@ -35,7 +41,7 @@ export function createRpcRequest(
 			for ( const [ name, value ] of Object.entries( protocolHeaders ) ) {
 				headers.set( name, value );
 			}
-			const response = await fetch( endpoint.endpoint, {
+			const response = await ( endpoint.fetch ?? fetch )( endpoint.endpoint, {
 				method: 'POST',
 				headers,
 				body,

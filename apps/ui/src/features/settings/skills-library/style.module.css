@@ -81,6 +81,10 @@
 	-webkit-line-clamp: 3;
 }
 
+.usedBy {
+	display: block;
+}
+
 .error,
 .dialogError {
 	color: var( --destructive );

@@ -33,7 +33,7 @@ import {
 	getPhpMyAdminPath,
 	installBundledPhpMyAdmin,
 } from './lib/dependency-management/phpmyadmin';
-import { scanWordPressFilesAhead } from './lib/native-php/antivirus-scan';
+import { scanWordPressFiles } from './lib/native-php/antivirus-scan';
 import { whilePreinstallingWpOrgPackages } from './lib/native-php/blueprint-preinstall';
 import { runBlueprint } from './lib/native-php/blueprints';
 import { containsPath, dropCoveredPaths } from './lib/native-php/open-basedir';
@@ -140,7 +140,11 @@ export async function waitForServerReady( url: string, signal?: AbortSignal ): P
 	while ( true ) {
 		signal?.throwIfAborted();
 		try {
-			const response = await fetch( url, { redirect: 'manual', signal } );
+			const response = await fetch( url, {
+				redirect: 'manual',
+				signal,
+				headers: { 'X-Studio-Start-Check': '1' },
+			} );
 			// Leaving the body unread can crash undici's parser when the server closes the
 			// connection to end the response, as the PHP dev server does.
 			await response.body?.cancel();
@@ -551,7 +555,7 @@ export async function startServer(
 	// configured credentials, and no Blueprint ran after it that could change them.
 	let credentialsJustInstalled = false;
 
-	void scanWordPressFilesAhead( config.sitePath, phpVersion, stopSignal );
+	void scanWordPressFiles( config.sitePath, phpVersion, stopSignal, config.siteId );
 
 	try {
 		stopSignal.throwIfAborted();
@@ -882,7 +886,7 @@ async function ipcMessageHandler( packet: unknown ) {
 				const blueprintPhpVersion = resolveSupportedPhpVersion( blueprintConfig.phpVersion ?? '' );
 				const blueprint = blueprintConfig.blueprint;
 				const setUpSignal = abortController.signal;
-				void scanWordPressFilesAhead( blueprintConfig.sitePath, blueprintPhpVersion, setUpSignal );
+				void scanWordPressFiles( blueprintConfig.sitePath, blueprintPhpVersion, setUpSignal );
 				await preinstallingBlueprintPackages( blueprintConfig, blueprint, setUpSignal, async () => {
 					await ensureWpConfig(
 						blueprintConfig.sitePath,

@@ -428,6 +428,9 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		setAgentInstructionsEnabled,
 		saveAgentInstructions,
 
+		getAboutYou: async () => null,
+		saveAboutYou: local( 'saveAboutYou' ),
+
 		getAiSettings: async () => readAiSettings(),
 		connectProvider: local( 'connectProvider' ),
 		startProviderConnect: local( 'startProviderConnect' ),
@@ -489,6 +492,9 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		getOrganizationBots: async () => [],
 		saveOrganizationBot: async () => [],
 		deleteOrganizationBot: async () => [],
+		requestKnowledge: async () => {
+			throw new Error( __( 'Knowledge pages are only available on this computer.' ) );
+		},
 		getOrganizationAutomations: async () => [],
 		changeOrganizationAutomation: async () => [],
 		moveOrganizationBot: async () => [],

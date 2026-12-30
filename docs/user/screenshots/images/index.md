@@ -26,8 +26,8 @@ Shots with annotations also have a `<name>-annotated.webp`.
 | `site-settings.webp` | site-settings | Settings dialog, Site scope → General (site name, site folder, WordPress version, local domain, credentials) | `sites.md` | `2025/01/site-settings.png` |
 | `site-settings-php.webp` | site-settings | Site settings → Development (Runtime: Environment, PHP version, File access; Debugging) | `php-runtimes.md` | `2025/01/site-settings-php.png` |
 | `settings-studio-cli.webp` | studio-settings | Settings → General → Enable the CLI in your terminal | `cli.md` | `2025/05/app-settings-account.png` |
-| `settings-skills.webp` | studio-settings | Settings → Skills: Skills for all sites, WordPress Studio and Other agents tabs, and Add skill | `agent-skills-wordpress-studio.md` | `2026/04/app-settings-skills.png` |
-| `settings-mcp.webp` | studio-settings | Settings → Agents (coding agents, and Manual MCP setup with the MCP configuration) | `mcp-on-studio.md` | `2026/04/app-settings-mcp.png` |
+| `settings-skills.webp` | studio-settings | Settings → Skills: Skills for all sites, WordPress Studio and Other AI apps tabs, and Add skill | `agent-skills-wordpress-studio.md` | `2026/04/app-settings-skills.png` |
+| `settings-mcp.webp` | studio-settings | Settings → AI apps (coding agents, and Manual MCP setup with the MCP configuration) | `mcp-on-studio.md` | `2026/04/app-settings-mcp.png` |
 | `main-window-signed-in.webp` | signed-in | Main window, signed in: the account menu button at the bottom of the sidebar | `index.md` | — |
 | `account-menu.webp` | signed-in | Account menu: name, email, Usage, Manage models, Support, Changelog, Settings, Log out | `index.md` | — |
 | `composer-add-menu.webp` | signed-in | Composer + menu, signed in: Add files, the commands and the skills in one list | `studio-code/index.md` | — |

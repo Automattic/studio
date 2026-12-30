@@ -99,7 +99,7 @@ type RenderItem =
 	| { kind: 'gallery-update'; key: string; update: GalleryUpdate; undone: string[] }
 	| { kind: 'progress'; key: string; text: string }
 	| { kind: 'checkpoint-saving'; key: string; siteId: string; first: boolean }
-	| { kind: 'error-marker'; key: string; message: string };
+	| { kind: 'error-marker'; key: string; message: string; refusedBy?: string };
 
 // A turn’s collapsible activity and elapsed time.
 export interface TurnActivity {
@@ -565,6 +565,7 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 					kind: 'error-marker',
 					key: `${ entryIndex }:error`,
 					message: ( data.errorMessage ?? '' ).replace( ANSI_STYLE_SEQUENCE, '' ),
+					...( data.refusedBy && { refusedBy: data.refusedBy } ),
 				} );
 			}
 			continue;

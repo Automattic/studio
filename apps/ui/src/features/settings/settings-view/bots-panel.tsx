@@ -28,6 +28,8 @@ import {
 	GlobeIcon,
 	PencilIcon,
 	TrashIcon,
+	UsersIcon,
+	SlidersHorizontalIcon,
 } from '@studio/ds/icons';
 import {
 	AI_PROVIDER_IDS,
@@ -35,6 +37,7 @@ import {
 	getAiModels,
 	getProviderAccountLabel,
 } from '@studio/providers';
+import { listToolsLeftBehind } from '@studio/common/sites/bot-tools';
 import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -44,7 +47,7 @@ import {
 	useIsUpdatingOrganizationBots,
 	useUpdateOrganizationBots,
 } from '@/data/queries/use-organization-bots';
-import { isLiveSiteId, useWorkspaceSites } from '@/data/queries/use-live-sites';
+import { isLiveSiteId, useLiveBotSites, useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { useConversationAgents } from '@/data/queries/use-site-conversations';
 import { useSites } from '@/data/queries/use-sites';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
@@ -53,10 +56,11 @@ import { useModelAccess } from '@/features/composer';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { AgentAvatar } from '@/lib/agent-avatar';
-import { AutomationsGroup } from './automations-group';
 import { BotAvatar } from './bot-avatar';
+import { BotAccessDialog } from './bot-access-dialog';
 import { useBotSkillsField } from './bot-skills-field';
-import { useBotToolsField } from './bot-tools-field';
+import { getChoiceLabels, useBotToolsField } from './bot-tools-field';
+import { LiveBotToolsDialog } from './live-bot-tools-dialog';
 import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
 import styles from './style.module.css';
 import type { OrganizationBot, SiteDetails } from '@/data/core';
@@ -177,36 +181,57 @@ function StudioBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () 
 	const failure = __( 'Couldn’t save bot' );
 	const save = useDialogUpdate( failure );
 	const { choice, field } = useBotModelField( bot, save.isPending );
+	const skills = useBotSkillsField( {
+		isStudio: true,
+		shared: bot.sharedSkills,
+		sites: [],
+		disabled: save.isPending,
+	} );
 	return (
-		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
+		<Dialog
+			open
+			onOpenChange={ ( open, details ) => {
+				if ( open ) return;
+				if ( skills.leaveSkills && details.reason === 'escape-key' ) skills.leaveSkills();
+				else onClose();
+			} }
+		>
 			<DialogContent layout="compact">
-				<DialogHeader>
-					<DialogTitle>{ __( 'Edit bot' ) }</DialogTitle>
-					<DialogDescription>
-						{ __( 'The model WordPress Studio uses in your chats.' ) }
-					</DialogDescription>
-				</DialogHeader>
-				<form
-					className={ styles.providerDialogForm }
-					onSubmit={ ( event ) => {
-						event.preventDefault();
-						if ( ! save.isPending ) {
-							save.mutate( { id: STUDIO_BOT.id, ...choice }, { onSuccess: onClose } );
-						}
-					} }
-				>
-					{ field }
-					<SetupProgress bots={ [ bot ] } saving={ save.isPending } />
-					<SaveError title={ failure } error={ save.error } />
-					<DialogFooter>
-						<DialogClose render={ <Button /> } disabled={ save.isPending }>
-							{ __( 'Cancel' ) }
-						</DialogClose>
-						<Button variant="accent" type="submit" loading={ save.isPending }>
-							{ __( 'Save' ) }
-						</Button>
-					</DialogFooter>
-				</form>
+				{ skills.picker || (
+					<>
+						<DialogHeader>
+							<DialogTitle>{ __( 'Edit bot' ) }</DialogTitle>
+							<DialogDescription>
+								{ __( 'The model and skills WordPress Studio uses in your chats.' ) }
+							</DialogDescription>
+						</DialogHeader>
+						<form
+							className={ styles.providerDialogForm }
+							onSubmit={ ( event ) => {
+								event.preventDefault();
+								if ( ! save.isPending ) {
+									save.mutate(
+										{ id: STUDIO_BOT.id, ...choice, sharedSkills: skills.sharedSkills },
+										{ onSuccess: onClose }
+									);
+								}
+							} }
+						>
+							{ field }
+							{ skills.field }
+							<SetupProgress bots={ [ bot ] } saving={ save.isPending } />
+							<SaveError title={ failure } error={ save.error } />
+							<DialogFooter>
+								<DialogClose render={ <Button /> } disabled={ save.isPending }>
+									{ __( 'Cancel' ) }
+								</DialogClose>
+								<Button variant="accent" type="submit" loading={ save.isPending }>
+									{ __( 'Save' ) }
+								</Button>
+							</DialogFooter>
+						</form>
+					</>
+				) }
 			</DialogContent>
 		</Dialog>
 	);
@@ -505,6 +530,18 @@ function BotFormDialog( {
 	);
 }
 
+/** Changes a bot from outside the Bots screen. */
+export function EditBotDialog( { id, onClose }: { id: string; onClose: () => void } ) {
+	const { data } = useOrganizationBots( { enabled: true } );
+	const bot = data?.find( ( candidate ) => candidate.id === id );
+	if ( ! bot ) return null;
+	return bot.id === STUDIO_BOT.id ? (
+		<StudioBotDialog bot={ bot } onClose={ onClose } />
+	) : (
+		<BotFormDialog bot={ bot } bots={ data ?? [] } onClose={ onClose } />
+	);
+}
+
 function BotRuleDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () => void } ) {
 	const id = useId();
 	const failure = __( 'Couldn’t save bot' );
@@ -633,7 +670,9 @@ function MoveBotDialog( {
 	const failure = __( 'Couldn’t move bot' );
 	const move = useDialogUpdate( failure );
 	const [ site, setSite ] = useState( sites[ 0 ].id );
-	const limited = !! bot.toolPolicy;
+	const leftBehindId = useId();
+	const leftBehind = listToolsLeftBehind( bot.toolPolicy );
+	const labels = getChoiceLabels();
 	return (
 		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
 			<DialogContent layout="compact">
@@ -646,13 +685,9 @@ function MoveBotDialog( {
 						) }
 					</DialogTitle>
 					<DialogDescription>
-						{ limited
-							? __(
-									'You chose which tools this bot can use, and live sites can’t limit a bot’s tools yet. It stays on this computer until they can.'
-							  )
-							: __(
-									'It keeps running when your computer is off, and the site’s team can chat with it. Its instructions, memory and automations go with it. Your chats stay here, and it can’t reach this computer’s sites and files from there.'
-							  ) }
+						{ __(
+							'It keeps running when your computer is off, and the site’s team can chat with it. Its instructions, memory and automations go with it. Your chats and shared knowledge stay here, and it can’t reach this computer’s sites and files from there.'
+						) }
 					</DialogDescription>
 				</DialogHeader>
 				<form
@@ -687,10 +722,29 @@ function MoveBotDialog( {
 								value: id,
 								label: getSiteDisplayName( name ),
 							} ) ) }
-							disabled={ move.isPending || limited }
+							disabled={ move.isPending }
 							onChange={ setSite }
 						/>
 					</Field>
+					{ ! leftBehind && (
+						<FieldDescription>
+							{ __(
+								'Its tool limits can’t be copied, so it starts there without tools. You can choose them after the move.'
+							) }
+						</FieldDescription>
+					) }
+					{ !! leftBehind?.length && (
+						<div>
+							<FieldDescription id={ leftBehindId }>
+								{ __( 'It can’t do these on a live site:' ) }
+							</FieldDescription>
+							<ul className={ styles.leftBehind } aria-labelledby={ leftBehindId }>
+								{ leftBehind.map( ( id ) => (
+									<li key={ id }>{ labels[ id ] }</li>
+								) ) }
+							</ul>
+						</div>
+					) }
 					{ move.isPending && (
 						<FieldDescription role="status">
 							{ __( 'Moving. This can take a few minutes. It answers here until it’s done.' ) }
@@ -705,7 +759,7 @@ function MoveBotDialog( {
 						<DialogClose render={ <Button /> } disabled={ move.isPending }>
 							{ __( 'Cancel' ) }
 						</DialogClose>
-						<Button variant="accent" type="submit" loading={ move.isPending } disabled={ limited }>
+						<Button variant="accent" type="submit" loading={ move.isPending }>
 							{ __( 'Move' ) }
 						</Button>
 					</DialogFooter>
@@ -718,14 +772,56 @@ function MoveBotDialog( {
 // The bots that live on a site, which its WordPress manages.
 function SiteBotRows( { site }: { site: SiteDetails } ) {
 	return useConversationAgents( site )?.map( ( bot ) => (
+		<SiteBotRow key={ bot.id } site={ site } bot={ bot } />
+	) );
+}
+
+function SiteBotRow( {
+	site,
+	bot,
+}: {
+	site: SiteDetails;
+	bot: { id: string; name: string; icon?: string };
+} ) {
+	const trigger = useRef< HTMLButtonElement >( null );
+	const [ open, setOpen ] = useState< 'access' | 'tools' >();
+	const dialog = { site, bot, returnFocus: trigger, onClose: () => setOpen( undefined ) };
+	return (
 		<SettingsRow
-			key={ bot.id }
 			title={ bot.name }
 			showCopyLink={ false }
 			icon={ <BotAvatar name={ bot.name } icon={ bot.icon } /> }
 			description={ getRemoteSiteName( site ) }
-		/>
-	) );
+		>
+			<Menu.Root>
+				<Menu.Trigger
+					render={
+						<IconButton
+							ref={ trigger }
+							icon={ <EllipsisVerticalIcon /> }
+							label={ sprintf(
+								/* translators: %s: a bot's name. */
+								__( 'Actions for %s' ),
+								bot.name
+							) }
+						/>
+					}
+				/>
+				<Menu.Popup side="bottom" align="end">
+					<Menu.Item onClick={ () => setOpen( 'access' ) }>
+						<UsersIcon />
+						{ __( 'Who can chat' ) }
+					</Menu.Item>
+					<Menu.Item onClick={ () => setOpen( 'tools' ) }>
+						<SlidersHorizontalIcon />
+						{ __( 'Tools' ) }
+					</Menu.Item>
+				</Menu.Popup>
+			</Menu.Root>
+			{ open === 'access' && <BotAccessDialog { ...dialog } /> }
+			{ open === 'tools' && <LiveBotToolsDialog { ...dialog } /> }
+		</SettingsRow>
+	);
 }
 
 /** The bots in the chats on this computer: Studio's own agent, and the ones the user added. */
@@ -735,9 +831,7 @@ export function BotsPanel() {
 	const isUpdating = useIsUpdatingOrganizationBots();
 	const sites = useBotSites();
 	const workspaceSites = useWorkspaceSites();
-	const liveSites = workspaceSites?.filter(
-		( { id, agents } ) => isLiveSiteId( id ) && agents?.length
-	);
+	const liveSites = useLiveBotSites();
 	const botHosts = workspaceSites?.filter( canTakeBots ) ?? [];
 	const [ dialog, setDialog ] = useState< {
 		bot?: OrganizationBot;
@@ -913,11 +1007,10 @@ export function BotsPanel() {
 					) }
 				</SettingsRow>
 			</SettingsGroup>
-			<AutomationsGroup bots={ data ?? [] } />
-			{ !! liveSites?.length && (
+			{ !! liveSites.length && (
 				<SettingsGroup
 					title={ __( 'On your live sites' ) }
-					description={ __( 'Each site’s admins manage its bots in WordPress.' ) }
+					description={ __( 'Each site’s admins manage its bots.' ) }
 				>
 					{ liveSites.map( ( site ) => (
 						<SiteBotRows key={ site.id } site={ site } />

@@ -1,6 +1,8 @@
 import { IpcMainInvokeEvent, nativeTheme, shell } from 'electron';
 import {
+	readAboutYou,
 	readGlobalInstructionsFile,
+	writeAboutYou,
 	writeGlobalInstructions,
 } from '@studio/agent/node/global-instructions';
 import { isAgentAppId, type AgentApp } from '@studio/common/lib/agent-apps';
@@ -132,6 +134,14 @@ export async function saveOnboardingHints(
 
 export async function getGlobalAgentInstructions(): Promise< string > {
 	return ( await readGlobalInstructionsFile() ) ?? '';
+}
+
+export async function getAboutYou(): Promise< string | null > {
+	return readAboutYou();
+}
+
+export async function saveAboutYou( _event: IpcMainInvokeEvent, content: string ): Promise< void > {
+	await writeAboutYou( content );
 }
 
 export async function getAiSettings() {

@@ -89,9 +89,10 @@ export function LiveBotConfirmationsDialog( {
 	const { current, save } = useSiteApprovalMode( site, bot.id );
 	const [ chosen, setChosen ] = useState< SiteApprovalMode >();
 	const [ chosenEveryone, setChosenEveryone ] = useState< SiteApprovalMode >();
-	const mode = chosen ?? current.data?.mode;
 	const canManage = current.data?.everyone !== undefined;
 	const everyone = canManage ? chosenEveryone ?? current.data?.everyone : undefined;
+	const follows = current.data?.source === 'agent';
+	const mode = chosen ?? ( follows ? everyone : undefined ) ?? current.data?.mode;
 	const closed = useRef( false );
 	useEffect( () => {
 		closed.current = false;
@@ -132,14 +133,17 @@ export function LiveBotConfirmationsDialog( {
 							event.preventDefault();
 							if ( save.isPending ) return;
 							// An explicit personal edit still matters if a saved bot setting now matches it.
-							const personalChanged =
-								chosen !== undefined &&
-								( chosen !== current.data?.mode || current.data?.source === 'agent' );
 							const everyoneChanged = everyone !== current.data?.everyone;
+							// Without a choice of their own, the bot's new setting would count for them too.
+							const personalChanged =
+								( chosen !== undefined && ( chosen !== current.data?.mode || follows ) ) ||
+								( everyoneChanged && current.data?.source === 'default' );
 							if ( ! personalChanged && ! everyoneChanged ) return onClose();
+							// Kept for another try, once the bot's setting is saved.
+							if ( personalChanged ) setChosen( mode );
 							save
 								.mutateAsync( {
-									mode: personalChanged ? chosen : undefined,
+									mode: personalChanged ? mode : undefined,
 									everyone: everyoneChanged ? everyone : undefined,
 								} )
 								.then( () => ! closed.current && onClose() )
@@ -153,12 +157,12 @@ export function LiveBotConfirmationsDialog( {
 							<ApprovalModeField
 								value={ mode }
 								description={
-									current.data?.source === 'agent'
+									follows && chosen === undefined
 										? __( 'This follows the bot’s setting for everyone.' )
 										: undefined
 								}
 								disabled={ save.isPending }
-								onChange={ ( next ) => setChosen( next === current.data?.mode ? undefined : next ) }
+								onChange={ setChosen }
 							/>
 							{ everyone !== undefined && (
 								<ApprovalModeField

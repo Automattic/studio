@@ -824,13 +824,18 @@ it( 'has a live site’s bot stop asking the user, once the site takes that', as
 	);
 } );
 
-it.each( [ false, true ] )(
-	'saves the bot’s setting first without repeating it on retry (personal edit: %s)',
-	async ( editPersonal ) => {
+it.each( [
+	[ 'agent', false, [] ],
+	[ 'agent', true, [ 'approve', 'approve' ] ],
+	// Without a choice of their own, what the dialog shows for them stays.
+	[ 'default', false, [ 'ask', 'ask' ] ],
+] )(
+	'saves the bot’s setting first without repeating it on retry (source: %s, personal edit: %s)',
+	async ( source, editPersonal, personal ) => {
 		const refusal = 'Your WordPress account can’t do this on the site.';
 		let refusePersonal = true;
 		const runSitesAction = vi.fn( async ( _provider, action, input ) => {
-			if ( action === 'approvalMode' ) return { mode: 'ask', source: 'agent', everyone: 'ask' };
+			if ( action === 'approvalMode' ) return { mode: 'ask', source, everyone: 'ask' };
 			if ( action === 'setApprovalMode' && ! input.scope && refusePersonal ) {
 				refusePersonal = false;
 				throw new RemoteSiteError( refusal, 'site_approvals' );
@@ -861,20 +866,15 @@ it.each( [ false, true ] )(
 			await userEvent.click( await screen.findByRole( 'option', { name: 'Approve for me' } ) );
 		}
 		fireEvent.click( dialog.getByRole( 'button', { name: 'Save' } ) );
-		if ( editPersonal ) {
+		if ( personal.length ) {
 			expect( await dialog.findByText( refusal ) ).toBeVisible();
 			fireEvent.click( dialog.getByRole( 'button', { name: 'Save' } ) );
 		}
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
-		expect( writes().map( ( [ , , { mode, scope } ] ) => [ mode, scope ] ) ).toEqual(
-			editPersonal
-				? [
-						[ 'approve', 'agent' ],
-						[ 'approve', undefined ],
-						[ 'approve', undefined ],
-				  ]
-				: [ [ 'approve', 'agent' ] ]
-		);
+		expect( writes().map( ( [ , , { mode, scope } ] ) => [ mode, scope ] ) ).toEqual( [
+			[ 'approve', 'agent' ],
+			...personal.map( ( mode ) => [ mode, undefined ] ),
+		] );
 	}
 );
 

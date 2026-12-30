@@ -3,6 +3,7 @@ import { siteDetailsSchema, siteStatusSchema } from '@studio/common/lib/cli-even
 import { captureException } from '@studio/common/lib/error-reporting';
 import { siteOperationSchema } from '@studio/common/lib/site-operation';
 import { snapshotSchema } from '@studio/common/types/snapshot';
+import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 
 /**
  * The shape of `~/.studio/config.json`. Each top-level key is a section, parsed on its own so a
@@ -107,10 +108,15 @@ const savedRemoteSiteSchema = z.looseObject( {
 	site: z.record( z.string(), z.unknown() ),
 } );
 
+// Sites from before the PHP version could be picked don't have one, and ran on 8.0. This is the
+// closest version still supported.
+const PHP_VERSION_WHEN_UNKNOWN: SupportedPHPVersion = '8.3';
+
 export const configSiteSchema = siteDetailsSchema
 	.omit( { emailPath: true, phpMyAdminSupported: true } )
 	.extend( {
 		url: z.string().optional(),
+		phpVersion: z.string().default( PHP_VERSION_WHEN_UNKNOWN ),
 		tracksId: z.string().optional(),
 		latestCliPid: z.number().optional(),
 		// True once a full reprint pull has completed at least once.

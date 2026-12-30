@@ -149,7 +149,7 @@ A bot reaches a site in one of three ways:
 
 In WordPress Studio, **Add bot** asks for a name and what the bot should do. Everything else has a default that can be changed later, including which sites the bot is on: all of them, or only the ones chosen. In the chats of other sites it isn't offered and never answers. Choosing a site installs nothing on it: the bot stays one bot, with one memory, in its home. Installing a bot from the same place is _(planned)_.
 
-**A bot can also be added to a live site from WordPress Studio** _(planned)_. **Add bot** asks where the bot lives: on this computer, or on one of the person's live sites that can run bots. On a live site, the bot is created in that site's own WordPress, with the same name, job and model, and only the site's admins can do it. It runs on the server, so everyone the site allows can talk to it while the person's computer is off.
+**A bot can also live on a live site.** **Add bot** asks where the bot lives: on this computer, or on one of the person's live sites that already has bots. On a live site it takes a name and a job, and the bot is created in that site's own WordPress. Only the site's admins can add one. It runs on the server, so everyone the site allows can talk to it while the person's computer is off, and other bots can give it work right away. Choosing its model, picture and skills there, and turning on bots for a live site that has none, are _(planned)_.
 
 Adding a bot changes nothing for the bots already there. It answers in the chats and channels started with it, and elsewhere when it's mentioned. See [Who answers](#who-answers).
 
@@ -501,7 +501,8 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] The team channel, and invites from the conversation, which also let the person read the organization's knowledge
 - [ ] Changing a bot's answering settings by asking it, in local chats
 - [ ] Channels linked to several sites and accounts
-- [ ] **Add bot** on a live site
+- [ ] Editing and deleting a live site's bot in WordPress Studio: its name, job and skills, then its model and picture
+- [ ] Turning on bots for a live site that has none, when adding or moving a bot there
 - [ ] Conversations with several bots and people on WordPress.com sites. The site decides who answers and WordPress.com runs each bot; this is on for a test site only
 - [ ] Automations that post in a site's own channels
 - [ ] The mobile app ([#6731](https://github.com/Automattic/studio/pull/6731), draft), with notifications

@@ -18,7 +18,10 @@ it( 'lists the conversation’s requests with what each would change', async () 
 			request( 'elsewhere', { session_id: 'c2' } ),
 			request( 'email', {
 				preview: { to: 'someone else' },
-				apply_input: { to: 'ana@acme.test', copies: [ 'dana@acme.test' ] },
+				apply_input: {
+					ability: 'shop/email',
+					input: { to: 'ana@acme.test', copies: [ 'dana@acme.test' ] },
+				},
 				allowed_decisions: [],
 			} ),
 			request( 'edit', {

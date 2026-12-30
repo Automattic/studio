@@ -98,7 +98,13 @@ function readChanges( preview: unknown, input: unknown ): SiteApprovalChange[] {
 	}
 	const text = ( value: unknown ) =>
 		typeof value === 'string' ? value : JSON.stringify( value, null, 2 );
-	const values = z.record( z.string(), z.unknown() ).safeParse( input );
+	// A tool of another plugin runs an ability with its own input. The summary says which.
+	const ability = z
+		.strictObject( { ability: z.string(), input: z.record( z.string(), z.unknown() ) } )
+		.safeParse( input );
+	const values = z
+		.record( z.string(), z.unknown() )
+		.safeParse( ability.success ? ability.data.input : input );
 	return Object.entries( values.data ?? {} ).map( ( [ label, value ] ) => ( {
 		label,
 		after: text( value ),

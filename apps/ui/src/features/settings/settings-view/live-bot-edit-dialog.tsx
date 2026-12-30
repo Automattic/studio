@@ -33,10 +33,10 @@ function EditBotForm( {
 	save,
 	failure,
 	onClose,
-	leave,
+	leaveRef,
 }: Omit< EditDialogProps, 'returnFocus' > & {
 	// Goes back from the skill picker, while it has the dialog to itself.
-	leave: RefObject< ( () => void ) | undefined >;
+	leaveRef: RefObject< ( () => void ) | undefined >;
 	details: SiteBotDetails;
 	save: ReturnType< typeof useEditSiteBot >[ 'save' ];
 	failure: string;
@@ -58,7 +58,7 @@ function EditBotForm( {
 		disabled: save.isPending,
 	} );
 	useEffect( () => {
-		leave.current = leaveSkills;
+		leaveRef.current = leaveSkills;
 	} );
 	return (
 		<>
@@ -134,15 +134,15 @@ export function LiveBotEditDialog( { site, bot, onClose, returnFocus }: EditDial
 		bot.id,
 		useFailureNotice( failure, errorMessage )
 	);
-	const leave = useRef< () => void >( undefined );
+	const leaveRef = useRef< () => void >( undefined );
 	return (
 		<Dialog
 			open
 			onOpenChange={ ( open, event ) => {
 				if ( open ) return;
-				if ( leave.current && event.reason === 'escape-key' ) {
+				if ( leaveRef.current && event.reason === 'escape-key' ) {
 					event.cancel();
-					leave.current();
+					leaveRef.current();
 				} else onClose();
 			} }
 		>
@@ -152,7 +152,7 @@ export function LiveBotEditDialog( { site, bot, onClose, returnFocus }: EditDial
 						site={ site }
 						bot={ bot }
 						onClose={ onClose }
-						leave={ leave }
+						leaveRef={ leaveRef }
 						details={ details.data }
 						save={ save }
 						failure={ failure }

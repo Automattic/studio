@@ -15,7 +15,8 @@ interface SiteConnection {
 	localSiteId: string;
 }
 
-const siteUrlKey = ( url?: string ) => normalizeChannelSiteUrl( url )?.replace( /^https?:/, '' );
+export const siteUrlKey = ( url?: string ) =>
+	normalizeChannelSiteUrl( url )?.replace( /^https?:/, '' );
 
 function organizationSiteIds(
 	homeId: string,
@@ -107,6 +108,10 @@ export function useSidebarOrganization( {
 
 	return {
 		enabled,
+		liveSites,
+		eligibleHomes: organizationReads.flatMap( ( { site, result } ) =>
+			! site.agentsOnly && result.isSuccess && result.data === null ? [ site ] : []
+		),
 		organizations,
 		selected: switchHome ? undefined : selected,
 		siteIds: switchHome ? undefined : siteIds,

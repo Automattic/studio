@@ -138,7 +138,7 @@ function liveCopy( liveName = 'North Studio', connected = true, agents?: SiteAge
 	} satisfies Parameters< typeof createFakeConnector >[ 1 ];
 }
 
-const northOrganization = { name: 'North team', sites: [] };
+const northOrganization = { name: 'North team', sites: [] as string[] };
 const readNorthOrganization: Connector[ 'runSitesAction' ] = async ( _provider, action, input ) =>
 	action === 'getOrganization' && input?.site === '41' ? northOrganization : null;
 
@@ -208,9 +208,159 @@ describe( 'sidebar organizations', () => {
 		expect( await siteButton( 'North site' ) ).toBeVisible();
 		await user.click( switcher( TEST_USER.displayName ) );
 		const menu = within( await screen.findByRole( 'menu' ) );
-		expect( menu.getAllByRole( 'menuitem' ) ).toEqual( [
-			menu.getByRole( 'menuitem', { name: 'Members' } ),
-		] );
+		expect( await menu.findByRole( 'menuitem', { name: 'New organization' } ) ).toBeVisible();
+		expect( menu.queryByRole( 'menuitem', { name: 'Edit organization' } ) ).not.toBeInTheDocument();
+	} );
+
+	async function manageOrganization(
+		initial: typeof northOrganization | null,
+		{ beforeWrite, refuse }: { beforeWrite?: Promise< void >; refuse?: boolean } = {}
+	) {
+		let saved = initial;
+		const methods = liveCopy( 'North site', false, [ helper ] );
+		const view = await setup( {
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			methods: {
+				...methods,
+				listAccountSites: async ( provider ) => {
+					const sites: object[] = await methods.listAccountSites( provider );
+					return sites.length
+						? ( [
+								...sites,
+								{
+									...sites[ 0 ],
+									id: 42,
+									name: 'East site',
+									url: 'http://east.example/',
+									agents: [],
+								},
+								{
+									...sites[ 0 ],
+									id: 43,
+									name: 'South site',
+									url: 'https://south.example',
+									syncSupport: 'missing-permissions',
+									hostingFeatures: true,
+								},
+						  ] as never )
+						: [];
+				},
+				runSitesAction: async ( _provider, action, input ) => {
+					if ( action === 'getOrganization' ) return input?.site === '41' ? saved : null;
+					if ( action !== 'updateOrganization' ) return null;
+					await beforeWrite;
+					if ( refuse )
+						throw new Error( 'Only an administrator of this site can change its organization.' );
+					saved =
+						input?.organization === 'null'
+							? null
+							: { name: input!.name, sites: JSON.parse( input!.sites ) };
+					return saved;
+				},
+			},
+		} );
+		await view.user.click( switcher( TEST_USER.displayName ) );
+		if ( initial ) {
+			await view.user.click( await screen.findByRole( 'menuitem', { name: initial.name } ) );
+			await view.user.click( switcher( initial.name ) );
+		}
+		const title = initial ? 'Edit organization' : 'New organization';
+		await view.user.click( await screen.findByRole( 'menuitem', { name: title } ) );
+		const dialog = within( await screen.findByRole( 'dialog', { name: title } ) );
+		return {
+			...view,
+			dialog,
+			name: dialog.getByRole( 'textbox', { name: 'Name' } ),
+			save: dialog.getByRole( 'button', { name: 'Save' } ),
+		};
+	}
+
+	it( 'creates and selects an organization on an eligible home', async () => {
+		const write = deferred< void >();
+		const { user, connector, dialog, name, save } = await manageOrganization( null, {
+			beforeWrite: write.promise,
+		} );
+		expect( save ).toBeDisabled();
+		await user.type( name, 'North team' );
+		expect( save ).toBeDisabled();
+		await user.click( dialog.getByRole( 'combobox', { name: 'Home' } ) );
+		const list = within( await screen.findByRole( 'listbox' ) );
+		expect( list.getAllByRole( 'option' ) ).toHaveLength( 1 );
+		await user.click( list.getByRole( 'option', { name: 'North site' } ) );
+		expect( dialog.queryByRole( 'checkbox', { name: 'North site' } ) ).not.toBeInTheDocument();
+		await user.click( dialog.getByRole( 'checkbox', { name: 'East site' } ) );
+		connector.runSitesAction.mockClear();
+		await user.click( save );
+		expect( save ).toHaveAttribute( 'aria-busy', 'true' );
+		await user.click( save );
+		expect( connector.runSitesAction ).toHaveBeenCalledTimes( 1 );
+		write.resolve();
+		await waitFor( () => expect( switcher( 'North team' ) ).toBeVisible() );
+		expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'getOrganization', {
+			site: '41',
+		} );
+		expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'updateOrganization', {
+			site: '41',
+			name: 'North team',
+			sites: '["http://east.example/"]',
+		} );
+	} );
+
+	it( 'keeps unseen sites while editing the name and visible sites', async () => {
+		const { user, connector, dialog, name, save } = await manageOrganization( {
+			...northOrganization,
+			sites: [ 'https://east.example', 'https://unseen.example' ],
+		} );
+		expect( dialog.queryByRole( 'combobox', { name: 'Home' } ) ).not.toBeInTheDocument();
+		const east = dialog.getByRole( 'checkbox', { name: 'East site' } );
+		expect( east ).toBeChecked();
+		await user.click( east );
+		await user.clear( name );
+		await user.type( name, 'North renamed' );
+		await user.click( save );
+		await waitFor( () => expect( switcher( 'North renamed' ) ).toBeVisible() );
+		expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'updateOrganization', {
+			site: '41',
+			name: 'North renamed',
+			sites: '["https://unseen.example"]',
+		} );
+	} );
+
+	it( 'shows a refusal and keeps the draft', async () => {
+		const { user, dialog, name, save } = await manageOrganization( northOrganization, {
+			refuse: true,
+		} );
+		await user.type( name, ' draft' );
+		const east = dialog.getByRole( 'checkbox', { name: 'East site' } );
+		await user.click( east );
+		await user.click( save );
+		expect( await dialog.findByRole( 'alert' ) ).toHaveTextContent(
+			'Only an administrator of this site can change its organization.'
+		);
+		expect( name ).toHaveValue( 'North team draft' );
+		expect( east ).toBeChecked();
+		expect( save ).toBeEnabled();
+	} );
+
+	it( 'asks before deleting and goes back to the personal organization', async () => {
+		const { user, connector, dialog } = await manageOrganization( northOrganization );
+		await user.click( dialog.getByRole( 'button', { name: 'Delete organization' } ) );
+		const confirmation = within(
+			await screen.findByRole( 'alertdialog', { name: 'Delete organization?' } )
+		);
+		expect( confirmation.getByText( 'The sites, bots and conversations stay.' ) ).toBeVisible();
+		expect( connector.runSitesAction ).not.toHaveBeenCalledWith(
+			'wpcom',
+			'updateOrganization',
+			expect.anything()
+		);
+		await user.click( confirmation.getByRole( 'button', { name: 'Delete' } ) );
+		await waitFor( () => expect( switcher( TEST_USER.displayName ) ).toBeVisible() );
+		expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'updateOrganization', {
+			site: '41',
+			organization: 'null',
+		} );
 	} );
 
 	it( 'shows the home and listed live sites in an organization, but not unrelated sites', async () => {
@@ -283,8 +433,10 @@ describe( 'sidebar organizations', () => {
 		trigger.focus();
 		await view.user.keyboard( '{Enter}' );
 		const option = await screen.findByRole( 'menuitem', { name: 'North team' } );
+		const members = screen.getByRole( 'menuitem', { name: 'Members' } );
+		await waitFor( () => expect( members ).toHaveFocus() );
 		await view.user.keyboard( '{End}' );
-		expect( option ).toHaveFocus();
+		await waitFor( () => expect( option ).toHaveFocus() );
 		await view.user.keyboard( '{Enter}' );
 		expect( view.history.location.pathname ).toBe( '/sites/one' );
 		const expectLiveScope = async () => {

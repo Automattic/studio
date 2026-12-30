@@ -2,6 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import http from 'node:http';
 import { pipeline } from 'node:stream';
+import { __ } from '@wordpress/i18n';
+import { RemoteSiteError } from '../errors';
 import { isLoopbackHost } from '../site-agent';
 import { forwardSsh, openSsh } from './shell';
 import { connection } from './sites';
@@ -27,7 +29,7 @@ function withoutHopHeaders( raw: string[] ): string[] {
 /**
  * Starts an HTTP proxy on this computer, for a browser that shows a site whose address only its
  * server can open. Requests for the site go through SSH, with the site's own address as the host;
- * others go out from this computer. Resolves undefined for a site this computer opens itself.
+ * others are sent to HTTPS, which the browser opens itself. Resolves undefined for a site this computer opens itself.
  */
 export async function startPreviewProxy( site: SshSite ): Promise< PreviewProxy | undefined > {
 	const { origin, protocol, hostname, port } = new URL( site.url );
@@ -56,7 +58,9 @@ export async function startPreviewProxy( site: SshSite ): Promise< PreviewProxy 
 				return;
 			}
 			response.writeHead( 502, { 'Content-Type': 'text/plain; charset=utf-8' } );
-			response.end( error instanceof Error ? error.message : String( error ) );
+			response.end(
+				error instanceof RemoteSiteError ? error.message : __( 'Could not reach the site.' )
+			);
 		};
 		if ( request.headers[ 'proxy-authorization' ] !== authorization ) {
 			response.writeHead( 407, { 'Proxy-Authenticate': 'Basic realm="Studio"' } ).end();
@@ -64,13 +68,18 @@ export async function startPreviewProxy( site: SshSite ): Promise< PreviewProxy 
 		}
 		try {
 			const requested = new URL( request.url ?? '' );
-			const tunnel = requested.origin === origin ? await connect() : undefined;
+			if ( requested.origin !== origin ) {
+				requested.protocol = 'https:';
+				response.writeHead( 307, { Location: requested.href } ).end();
+				return;
+			}
+			const tunnel = await connect();
 			const forwarded = http.request(
-				requested,
 				{
+					path: requested.pathname + requested.search,
 					method: request.method,
 					headers: [ ...withoutHopHeaders( request.rawHeaders ), 'Connection', 'close' ],
-					...( tunnel && { createConnection: () => tunnel.stream } ),
+					createConnection: () => tunnel.stream,
 				},
 				( answer ) => {
 					response.writeHead( answer.statusCode!, withoutHopHeaders( answer.rawHeaders ) );
@@ -78,12 +87,8 @@ export async function startPreviewProxy( site: SshSite ): Promise< PreviewProxy 
 				}
 			);
 			forwarded.on( 'error', ( error ) => {
-				tunnel?.stream.destroy();
-				if ( tunnel ) {
-					void tunnel.failure.then( ( failure ) => fail( failure ?? error ) );
-				} else {
-					fail( error );
-				}
+				tunnel.stream.destroy();
+				void tunnel.failure.then( ( failure ) => fail( failure ?? error ) );
 			} );
 			response.on( 'close', () => forwarded.destroy() );
 			pipeline( request, forwarded, () => undefined );

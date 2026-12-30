@@ -49,7 +49,10 @@ export function parseSshAddress( address: string ): SshTarget | undefined {
 }
 
 export function sitePath( value: string ): string {
-	return value.trim().replace( /(.)\/+$/, '$1' );
+	const path = value.trim();
+	let end = path.length;
+	while ( end > 1 && path[ end - 1 ] === '/' ) end--;
+	return path.slice( 0, end );
 }
 
 // Whether the value names a WordPress folder: not the server's root, on one line.

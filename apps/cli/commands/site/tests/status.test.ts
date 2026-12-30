@@ -135,7 +135,6 @@ describe( 'CLI: studio site status', () => {
 
 			await runCommand( '/path/to/site', 'json' );
 
-			expect( consoleSpy ).not.toHaveBeenCalledWith( expect.stringContaining( '"runtime"' ) );
 			expect( consoleSpy ).toHaveBeenCalledWith(
 				expect.stringContaining( '"fileAccess": "All files"' )
 			);

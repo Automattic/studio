@@ -344,7 +344,6 @@ describe( 'site skills library', () => {
 		expect( screen.queryByText( '/brand-voice' ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( 'This site' ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( 'All sites' ) ).not.toBeInTheDocument();
-		expect( screen.queryByRole( 'group', { name: 'Filter skills' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'keeps the original state and shows an error when updating fails', async () => {

@@ -83,11 +83,9 @@ it( 'lists previews across sites, excludes other accounts and reports account-wi
 		expect( connector.copyText ).toHaveBeenCalledWith( 'https://one.example.com' )
 	);
 	const link = screen.getByRole( 'button', { name: 'one.example.com' } );
-	expect( screen.queryByRole( 'button', { name: 'Open' } ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'button', { name: 'two.example.com' } ) ).not.toBeInTheDocument();
 	fireEvent.click( link );
 	expect( connector.openExternalUrl ).toHaveBeenCalledWith( 'https://one.example.com' );
-	expect( screen.queryByRole( 'button', { name: 'Delete all' } ) ).not.toBeInTheDocument();
 	expect( connector.deleteAllSnapshots ).not.toHaveBeenCalled();
 } );
 
@@ -154,7 +152,6 @@ it( 'keeps expired previews accessible when there are no live previews', async (
 		},
 	] );
 	await screen.findByRole( 'button', { name: 'Show expired previews (1)' } );
-	expect( screen.queryByText( /preview sites used/ ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'group', { name: 'Live previews' } ) ).not.toBeInTheDocument();
 	fireEvent.click( screen.getByRole( 'button', { name: 'Show expired previews (1)' } ) );
 	expect( screen.getByText( 'expired.example.com' ) ).toBeVisible();

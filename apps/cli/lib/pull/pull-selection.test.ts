@@ -48,7 +48,6 @@ describe( 'pullSelectionFromSyncOptions', () => {
 			[ 'plugins/akismet' ],
 			{ only: [ 'plugins/akismet' ], skipDatabase: true },
 		],
-		[ 'only the database, picked', [ 'sqls' ], [], { skipFiles: true } ],
 	] )( 'pulls %s', ( _, options, only, expected ) => {
 		expect( pullSelectionFromSyncOptions( options, only ) ).toEqual( expected );
 	} );

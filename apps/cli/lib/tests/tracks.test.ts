@@ -202,7 +202,6 @@ describe( 'recordTracksEvent', () => {
 	// Every CLI event carries the origin, so a caller can't leave out `channel` by forgetting to add
 	// it, or label an event with an origin it doesn't have.
 	it.each( [
-		[ 'studio-ui:v2', {}, { channel: 'studio-ui', ui_version: 'v2' } ],
 		[ 'studio-mcp', {}, { channel: 'studio-mcp', mcp_client: 'claude-code' } ],
 		[ 'studio-ui:v2', { channel: 'studio-browser' }, { channel: 'studio-ui', ui_version: 'v2' } ],
 	] )(

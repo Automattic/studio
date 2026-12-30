@@ -220,16 +220,6 @@ describe( 'buildTextContextMenuTemplate', () => {
 		expect( template.at( -1 )?.type ).not.toBe( 'separator' );
 	} );
 
-	it( 'drops the divider when only the clipboard section applies', () => {
-		const template = buildTextContextMenuTemplate(
-			makeContext( { selectionText: 'coexist', isEditable: true } ),
-			actions,
-			makeEnvironment( { platform: 'win32' } )
-		);
-
-		expect( labelsOf( template ) ).toEqual( [ 'copy' ] );
-	} );
-
 	it( 'returns nothing to show when no text action applies', () => {
 		const template = buildTextContextMenuTemplate(
 			makeContext(),

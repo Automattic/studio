@@ -88,12 +88,6 @@ async function renderHeader(
 	};
 }
 
-const headerButtons = ( name: string | RegExp ) =>
-	within( document.querySelector< HTMLElement >( '[data-site-header-actions]' )! ).queryAllByRole(
-		'button',
-		{ name }
-	);
-
 function readyGuest( extra: Record< string, unknown > = {} ) {
 	const webview = document.querySelector( 'webview' ) as HTMLElement;
 	Object.assign( webview, {
@@ -111,15 +105,10 @@ it( 'keeps icon-only annotation available with publishing feedback', async () =>
 	setAnnotating( 'annotate-site', true );
 	const { user } = await renderHeader( 'annotate-site', createFakeConnector(), 600 );
 	const webview = readyGuest();
-	expect(
-		screen.queryByRole( 'button', { name: 'More preview actions' } )
-	).not.toBeInTheDocument();
-	expect( screen.queryByRole( 'button', { name: 'Share' } ) ).not.toBeInTheDocument();
 	const publish = screen.getByRole( 'button', { name: /^Publish…$/ } );
 	const annotation = screen.getByRole( 'button', { name: 'Annotate' } );
 	await waitFor( () => expect( annotation ).toBeEnabled() );
 	expect( screen.getByRole( 'button', { name: /^Publish…$/ } ) ).toBeVisible();
-	expect( headerButtons( /^Send/ ) ).toHaveLength( 0 );
 	expect( annotation ).toHaveAttribute( 'aria-pressed', 'true' );
 	expect( screen.getByRole( 'button', { name: /^Publish…$/ } ) ).toHaveAttribute(
 		'data-variant',
@@ -153,7 +142,6 @@ it( 'keeps icon-only annotation available with publishing feedback', async () =>
 	expect( screen.getByRole( 'button', { name: 'Annotate' } ) ).toBeEnabled();
 	expect( screen.queryByRole( 'menuitemcheckbox', { name: 'Annotate' } ) ).not.toBeInTheDocument();
 	expect( screen.getByRole( 'button', { name: /^Publish…$/ } ) ).toBeInTheDocument();
-	expect( headerButtons( 'Send 1 annotation' ) ).toHaveLength( 0 );
 } );
 
 it( 'marks saved annotations with a dot while keeping Publish primary', async () => {
@@ -176,8 +164,6 @@ it( 'marks saved annotations with a dot while keeping Publish primary', async ()
 		'neutral'
 	);
 	expect( annotate ).toHaveAccessibleDescription( '1 annotation ready to send' );
-	expect( screen.queryByRole( 'button', { name: 'Send 1 annotation' } ) ).not.toBeInTheDocument();
-	expect( screen.queryByRole( 'button', { name: 'Review annotations' } ) ).not.toBeInTheDocument();
 	await user.click( annotate );
 	expect( annotate ).toHaveAttribute( 'aria-pressed', 'true' );
 	expect( annotate.querySelector( '[data-slot="notification-dot"]' ) ).toBeInTheDocument();
@@ -213,9 +199,6 @@ it( 'keeps browser actions directly available in a narrow preview', async () => 
 		[ 'Reload', () => expect( webview.reload ).toHaveBeenCalledOnce() ],
 	] as const;
 	for ( const [ name, effect ] of effects ) {
-		expect(
-			screen.queryByRole( 'button', { name: 'More preview actions' } )
-		).not.toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'Back' } ) ).toHaveAttribute(
 			'aria-disabled',
 			'true'
@@ -267,9 +250,6 @@ it( 'keeps the device toolbar available in browser options as the row compacts',
 	expect( screen.getByRole( 'menuitem', { name: 'Developer tools' } ) ).toHaveFocus();
 	await user.keyboard( '{Escape}' );
 	expect( screen.getByRole( 'button', { name: 'Browser options' } ) ).toHaveFocus();
-	expect(
-		screen.queryByRole( 'button', { name: 'More preview actions' } )
-	).not.toBeInTheDocument();
 	await user.keyboard( '{ArrowDown}' );
 	await user.click( screen.getByRole( 'menuitem', { name: 'Hide device toolbar' } ) );
 	expect( screen.queryByRole( 'toolbar', { name: 'Responsive preview' } ) ).not.toBeInTheDocument();
@@ -329,7 +309,6 @@ it( 'keeps site actions in the main header without mobile browser overflow', asy
 	expect( document.querySelector( '[data-site-header-actions]' ) ).toContainElement(
 		screen.getByRole( 'button', { name: 'Stop site' } )
 	);
-	expect( screen.queryByRole( 'button', { name: 'Share' } ) ).not.toBeInTheDocument();
 	const publish = screen.getByRole( 'button', { name: /^Publish…$/ } );
 	expect( browser ).toContainElement( screen.getByRole( 'textbox', { name: 'Address' } ) );
 	expect( mainHeader ).not.toContainElement( browser );
@@ -337,19 +316,12 @@ it( 'keeps site actions in the main header without mobile browser overflow', asy
 	expect( document.querySelector( '[data-site-header-actions]' ) ).not.toContainElement( annotate );
 	expect( browser ).not.toContainElement( publish );
 	await resize( 540 );
-	expect(
-		screen.queryByRole( 'button', { name: 'More preview actions' } )
-	).not.toBeInTheDocument();
 	expect( document.querySelector( '[data-site-header-actions]' ) ).toContainElement(
 		screen.getByRole( 'button', { name: 'Stop site' } )
 	);
 	for ( const name of [ 'Back', 'Reload', 'Browser options' ] )
 		expect( within( browser ).getByRole( 'button', { name } ) ).toBeVisible();
-	expect( screen.queryByRole( 'button', { name: 'Responsive mode' } ) ).not.toBeInTheDocument();
 	await resize( 1000 );
-	expect(
-		screen.queryByRole( 'button', { name: 'More preview actions' } )
-	).not.toBeInTheDocument();
 	expect( screen.getByRole( 'button', { name: /^Publish…$/ } ) ).toBe( publish );
 } );
 
@@ -387,9 +359,6 @@ it( 'keeps browser navigation focused when the preview narrows', async () => {
 	await resize( 360, 1000 );
 	expect( screen.getByRole( 'button', { name: 'Reload' } ) ).toHaveFocus();
 	await resize( 1000 );
-	expect(
-		screen.queryByRole( 'button', { name: 'More preview actions' } )
-	).not.toBeInTheDocument();
 	expect( screen.getByRole( 'button', { name: 'Reload' } ) ).toHaveFocus();
 } );
 

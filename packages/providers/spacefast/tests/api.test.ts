@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { publishFiles } from '../api';
 import { spacefastSites } from '../sites';
 import type { PushFile } from '../../types';
@@ -159,6 +159,13 @@ describe( 'publishFiles', () => {
 			throw new TypeError( 'fetch failed' );
 		} );
 		vi.mocked( fetch ).mockImplementation( reachable );
+		const { setTimeout } = globalThis;
+		const timers = vi
+			.spyOn( globalThis, 'setTimeout' )
+			.mockImplementation( ( callback, ms = 0, ...args ) =>
+				setTimeout( callback, ms === 2000 ? 0 : ms, ...args )
+			);
+		onTestFinished( () => timers.mockRestore() );
 
 		await publishFiles( getApiKey, 'spc_1', files, () => {} );
 

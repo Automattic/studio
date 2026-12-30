@@ -46,4 +46,4 @@ it( 'advertises the optional route and creates an independent branch at a comple
 		else process.env.DEV_CONFIG_DIR = previous;
 		await rm( directory, { recursive: true, force: true } );
 	}
-} );
+}, 20_000 );

@@ -322,15 +322,6 @@ describe( 'command palette', () => {
 		}
 	} );
 
-	it( 'does not offer notification history', async () => {
-		await renderPalette();
-		await openPalette();
-		search( 'notifications' );
-		expect(
-			screen.queryByRole( 'option', { name: 'Show notifications' } )
-		).not.toBeInTheDocument();
-	} );
-
 	it( 'changes only the active chat’s confirmations and offers the reverse action', async () => {
 		resetAppMessagesForTests();
 		const connector = createFakeConnector( {

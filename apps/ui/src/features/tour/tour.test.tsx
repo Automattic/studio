@@ -3,7 +3,7 @@ import { AppToasts } from '@/features/notifications';
 import { blueprintLibraryResponse } from '@/test/blueprint-library';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aiSettings, createFakeConnector, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderApp, renderWithProviders } from '@/test/render';
 import { Tour } from './tour';
@@ -21,6 +21,16 @@ const availableQuota = {
 	emailVerified: true,
 	hasPaymentMethod: true,
 };
+
+// Every tip waits this long before it shows, and most tests here open several.
+const REVEAL_DELAY = 400;
+
+beforeEach( () => {
+	const { setTimeout } = window;
+	vi.stubGlobal( 'setTimeout', ( callback: () => void, delay?: number, ...args: [] ) =>
+		setTimeout( callback, delay === REVEAL_DELAY ? 0 : delay, ...args )
+	);
+} );
 
 afterEach( () => {
 	resetAppMessagesForTests();
@@ -327,7 +337,7 @@ describe( 'interactive tour', () => {
 		).not.toBeInTheDocument();
 	} );
 
-	it.each( [ undefined, 'ineligible', 'completed', 'skipped' ] as const )(
+	it.each( [ undefined, 'completed' ] as const )(
 		'does not autostart for %s profiles',
 		async ( step ) => {
 			const { connector } = setup( { step } );

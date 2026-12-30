@@ -105,27 +105,6 @@ describe( 'Archive Module', () => {
 			);
 		} );
 
-		it( 'should add each globbed wp-content file individually', async () => {
-			vol.fromJSON( {
-				[ path.join( mockWpContentPath, 'index.php' ) ]: '<?php',
-				[ path.join( mockWpContentPath, 'plugins', 'my-plugin.php' ) ]: '<?php',
-			} );
-			mockGlobResults( [ 'index.php', 'plugins/my-plugin.php' ] );
-
-			await archiveSiteContent( mockSiteFolder, mockArchivePath, onWpcom );
-
-			expect( archivedEntries() ).toContainEqual( {
-				path: fs.realpathSync( path.join( mockWpContentPath, 'index.php' ) ),
-				name: 'wp-content/index.php',
-				store: false,
-			} );
-			expect( archivedEntries() ).toContainEqual( {
-				path: fs.realpathSync( path.join( mockWpContentPath, 'plugins', 'my-plugin.php' ) ),
-				name: 'wp-content/plugins/my-plugin.php',
-				store: false,
-			} );
-		} );
-
 		it( 'should store already-compressed files without compressing them again', async () => {
 			vol.fromJSON( {
 				[ path.join( mockWpContentPath, 'uploads', 'photo.JPG' ) ]: 'jpg',

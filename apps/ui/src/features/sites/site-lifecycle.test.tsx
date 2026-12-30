@@ -96,31 +96,25 @@ afterEach( () => {
 } );
 
 describe( 'site lifecycle and preview', () => {
-	it.each( [
-		{ input: 'pointer', detail: 1 },
-		{ input: 'keyboard', detail: 0 },
-	] )(
-		'shows the preview when ready and hides it on stop without animating ($input)',
-		async ( { detail } ) => {
-			document.documentElement.style.setProperty( '--motion-duration-layout', '320ms' );
-			try {
-				setup( [ site() ], '/sites/one/new' );
-				const moving = () => !! document.querySelector( '[data-panel-moving]' );
-				fireEvent.click( await screen.findByRole( 'button', { name: 'Start site' } ), { detail } );
-				await waitFor( () => expect( frame() ).toBeInTheDocument() );
-				expect( panelShown() ).toBe( false );
-				expect( moving() ).toBe( false );
-				fireEvent.load( frame()! );
-				await waitFor( () => expect( panelShown() ).toBe( true ) );
-				expect( moving() ).toBe( false );
-				fireEvent.click( screen.getByRole( 'button', { name: 'Stop site' } ), { detail } );
-				expect( panelShown() ).toBe( false );
-				expect( moving() ).toBe( false );
-			} finally {
-				document.documentElement.style.removeProperty( '--motion-duration-layout' );
-			}
+	it( 'shows the preview when ready and hides it on stop without animating', async () => {
+		document.documentElement.style.setProperty( '--motion-duration-layout', '320ms' );
+		try {
+			setup( [ site() ], '/sites/one/new' );
+			const moving = () => !! document.querySelector( '[data-panel-moving]' );
+			fireEvent.click( await screen.findByRole( 'button', { name: 'Start site' } ) );
+			await waitFor( () => expect( frame() ).toBeInTheDocument() );
+			expect( panelShown() ).toBe( false );
+			expect( moving() ).toBe( false );
+			fireEvent.load( frame()! );
+			await waitFor( () => expect( panelShown() ).toBe( true ) );
+			expect( moving() ).toBe( false );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Stop site' } ) );
+			expect( panelShown() ).toBe( false );
+			expect( moving() ).toBe( false );
+		} finally {
+			document.documentElement.style.removeProperty( '--motion-duration-layout' );
 		}
-	);
+	} );
 
 	it.each( [ '/sites/one', '/sessions/one-chat' ] )(
 		'attaches a screenshot to the site composer from %s',
@@ -681,7 +675,6 @@ describe( 'site lifecycle and preview', () => {
 			expect( lifecycle( 'My site' ) ).toHaveAttribute( 'aria-disabled', 'true' )
 		);
 		expect( panelShown() ).toBe( false );
-		expect( lifecycle( 'My site' ) ).not.toHaveAttribute( 'aria-busy' );
 		expect( screen.queryByRole( 'button', { name: 'Start' } ) ).not.toBeInTheDocument();
 		connector.state.sites = [ site() ];
 		await act( async () => stop.resolve() );

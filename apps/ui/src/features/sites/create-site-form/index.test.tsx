@@ -838,7 +838,6 @@ describe( 'CreateSiteForm fields', () => {
 	it( 'offers file access choices without a PHP runtime choice', async () => {
 		const { onSubmit } = await renderForm( { initialValues: { name: 'Runtime' } } );
 		advanced();
-		expect( screen.queryByRole( 'combobox', { name: /runtime/i } ) ).not.toBeInTheDocument();
 		expect( screen.getByRole( 'combobox', { name: 'File access' } ) ).toHaveTextContent(
 			'All files'
 		);

@@ -104,9 +104,6 @@ describe( 'Chat model picker', () => {
 				expect.objectContaining( { account_choice: 'browser' } )
 			)
 		);
-		expect(
-			screen.queryByRole( 'dialog', { name: 'Do more with WordPress' } )
-		).not.toBeInTheDocument();
 	} );
 
 	it( 'shows an unpinned model after the saved pins only while it is active', async () => {

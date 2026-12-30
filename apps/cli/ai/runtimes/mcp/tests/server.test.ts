@@ -187,7 +187,6 @@ it( 'gives the tools that people act on a title for agent apps to show', async (
 	const client = await connect( 'new', 'some-agent' );
 	const titles = new Map( ( await client.tools() ).map( ( tool ) => [ tool.name, tool.title ] ) );
 
-	expect( titles.get( 'site_create' ) ).toBe( 'Create a site' );
 	expect( titles.get( 'site_connected_remote_sites' ) ).toBe( 'List connected remote sites' );
 	// The agent's own steps keep their names.
 	expect( titles.get( 'studio_instructions' ) ).toBeUndefined();

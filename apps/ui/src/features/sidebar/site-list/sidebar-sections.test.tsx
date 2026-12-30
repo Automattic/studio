@@ -612,7 +612,6 @@ describe( 'sidebar site sections', () => {
 		expect( within( pinned ).getByRole( 'button', { name: /First chat/ } ) ).toBe( pinnedChat );
 		expect( chatButtons( siteChats ) ).toEqual( siteOrder );
 		expect( chatButtons( recent ) ).toEqual( recentOrder );
-		expect( screen.queryByRole( 'group', { name: 'Needs input' } ) ).not.toBeInTheDocument();
 		expect( connector.state.preferences.sidebarPins ).toEqual( [ 'chat:first' ] );
 		expect( connector.state.preferences.sidebarChatOrder ).toEqual( {
 			one: [ 'third', 'second' ],
@@ -709,17 +708,9 @@ describe( 'sidebar site sections', () => {
 				within( chatButton ).getByRole( 'status', { name: 'WordPress Studio needs an answer.' } )
 			).toBeVisible()
 		);
-		expect( screen.queryByRole( 'group', { name: 'Needs input' } ) ).not.toBeInTheDocument();
 		expect( chatButton ).toBeVisible();
 		expect( chatRow.queryByRole( 'button', { name: 'Pin chat' } ) ).not.toBeInTheDocument();
 		expect( chatRow.queryByRole( 'button', { name: 'Archive chat' } ) ).not.toBeInTheDocument();
-		expect( within( siteButton ).queryByText( 'Needs input' ) ).not.toBeInTheDocument();
-		fireEvent.click( siteButton );
-		expect( within( siteButton ).queryByText( 'Needs input' ) ).not.toBeInTheDocument();
-		fireEvent.click( siteButton );
-		await waitFor( () =>
-			expect( within( siteButton ).queryByText( 'Needs input' ) ).not.toBeInTheDocument()
-		);
 	} );
 } );
 

@@ -60,9 +60,6 @@ describe( 'InviteDialog', () => {
 
 		await user.click( await within( dialog ).findByRole( 'button', { name: 'Share on X' } ) );
 
-		expect(
-			within( dialog ).queryByRole( 'button', { name: 'Share on LinkedIn' } )
-		).not.toBeInTheDocument();
 		expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 1 );
 		const [ [ xShareUrl ] ] = connector.openExternalUrl.mock.calls;
 		const xShare = new URL( xShareUrl );

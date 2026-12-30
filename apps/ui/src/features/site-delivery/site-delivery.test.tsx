@@ -114,7 +114,6 @@ it( 'routes external publishing requests to the replacement panel', async () => 
 		} )
 	);
 	expect( await screen.findByRole( 'dialog', { name: publishPanelName } ) ).toBeVisible();
-	expect( screen.queryByRole( 'button', { name: 'Previews' } ) ).not.toBeInTheDocument();
 	expect( connector.pushSite ).not.toHaveBeenCalled();
 } );
 
@@ -130,7 +129,6 @@ describe( 'Share popover', () => {
 		const button = await screen.findByRole( 'button', { name: /^Publish…$/ } );
 		await actions.click( button );
 		expect( await screen.findByRole( 'dialog', { name: publishPanelName } ) ).toBeVisible();
-		expect( screen.queryByRole( 'dialog', { name: 'Share and publish' } ) ).not.toBeInTheDocument();
 		expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
 		await actions.click( await screen.findByRole( 'button', { name: 'Create preview' } ) );
 		await waitFor( () => expect( connector.publishPreviewSite ).toHaveBeenCalledTimes( 1 ) );
@@ -258,7 +256,6 @@ it( 'keeps a single preview upload running when the popover is reopened', async 
 	expect(
 		within( panel ).getByRole( 'combobox', { name: 'Who can view' } )
 	).toHaveAccessibleDescription( 'Anyone with the link' );
-	expect( within( panel ).queryByRole( 'heading', { name: 'Previews' } ) ).not.toBeInTheDocument();
 	expect(
 		within( panel ).queryByRole( 'button', { name: 'Publish somewhere else' } )
 	).not.toBeInTheDocument();
@@ -366,9 +363,6 @@ it( 'retries failed creation only when Create preview is clicked', async () => {
 			getVisibleToasts().some( ( toast ) => toast.description === 'Preview upload failed' )
 		).toBe( true )
 	);
-	expect(
-		screen.queryByText( 'Creating your preview', { selector: 'h3' } )
-	).not.toBeInTheDocument();
 	expect( document.querySelector( '[data-slot="preview-row-skeleton"]' ) ).not.toBeInTheDocument();
 	expect( connector.publishPreviewSite ).toHaveBeenCalledTimes( 1 );
 	await actions.keyboard( '{Escape}' );
@@ -464,12 +458,8 @@ it( 'publishes changes to the latest preview and clears the changes label', asyn
 	await selectDestination( actions, 'Latest preview' );
 	expect( screen.getByRole( 'link', { name: /^Open preview:/ } ) ).toBeVisible();
 	expect( screen.getByRole( 'dialog', { name: publishPanelName } ) ).toBeVisible();
-	expect(
-		screen.queryByRole( 'button', { name: 'WordPress.com dashboard' } )
-	).not.toBeInTheDocument();
 	const update = await screen.findByRole( 'button', { name: 'Update' } );
 	expect( update ).toHaveAttribute( 'data-variant', 'accent' );
-	expect( screen.queryByRole( 'button', { name: 'Done' } ) ).not.toBeInTheDocument();
 	await actions.click( update );
 	await waitFor( () =>
 		expect( connector.publishPreviewSite ).toHaveBeenCalledExactlyOnceWith(
@@ -486,7 +476,6 @@ it( 'publishes changes to the latest preview and clears the changes label', asyn
 	expect( connector.publishPreviewSite ).toHaveBeenCalledTimes( 1 );
 	await act( async () => finish() );
 	await screen.findByRole( 'button', { name: /^Publish…$/ } );
-	expect( screen.queryByRole( 'button', { name: 'Done' } ) ).not.toBeInTheDocument();
 	await waitFor( () =>
 		expect( screen.getByRole( 'button', { name: 'Update' } ) ).not.toHaveAttribute(
 			'aria-disabled',
@@ -583,7 +572,6 @@ it( 'creates another preview without replacing the existing preview and copies i
 	const actions = userEvent.setup();
 	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
 	const panel = await screen.findByRole( 'dialog', { name: publishPanelName } );
-	expect( within( panel ).queryByRole( 'heading', { name: 'Previews' } ) ).not.toBeInTheDocument();
 	await actions.click( screen.getByRole( 'button', { name: 'Publish somewhere else' } ) );
 	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
 	await actions.click( await screen.findByRole( 'button', { name: 'Create preview' } ) );
@@ -940,7 +928,6 @@ it( 'chooses the connected website and keeps preview updates separate from live 
 			optionsToSync: [ 'all' ],
 		} )
 	);
-	expect( screen.queryByRole( 'dialog', { name: 'Share and publish' } ) ).not.toBeInTheDocument();
 	expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
 } );
@@ -1013,7 +1000,6 @@ it( 'keeps a connection created by pulling a preview out of the live destination
 	const actions = userEvent.setup();
 	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
 	expect( await screen.findByRole( 'group', { name: /^Preview: / } ) ).toBeVisible();
-	expect( screen.queryByRole( 'button', { name: 'Choose destination' } ) ).not.toBeInTheDocument();
 	expect( screen.getByRole( 'button', { name: 'Update…' } ) ).toBeVisible();
 	expect( screen.getByRole( 'link', { name: /^Open preview:/ } ) ).toBeVisible();
 } );
@@ -1070,7 +1056,6 @@ it.each( [ false, true ] )(
 		expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
 		const trigger = screen.getByRole( 'button', { name: /^Publish…$/ } );
 		expect( trigger ).toHaveFocus();
-		expect( screen.queryByText( 'Expires on', { selector: 'span' } ) ).not.toBeInTheDocument();
 		await actions.click( trigger );
 		if ( hasLiveSite ) {
 			expect( screen.queryByRole( 'button', { name: 'Add a domain' } ) ).not.toBeInTheDocument();
@@ -1509,18 +1494,15 @@ it( 'opens and copies a preview from its preview row', async () => {
 	expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
 		'https://copy.example.com/?share=test'
 	);
-
-	expect( screen.queryByRole( 'button', { name: 'Copy preview link' } ) ).not.toBeInTheDocument();
 } );
 
 it( 'shows destination controls for an unpublished site', async () => {
-	const connector = setup();
+	setup();
 	const actions = userEvent.setup();
 	await actions.click( await screen.findByRole( 'button', { name: 'Publish…' } ) );
 	const panel = await screen.findByRole( 'dialog', { name: publishPanelName } );
 	expect( within( panel ).getByText( 'Destination', { exact: true } ) ).toBeVisible();
 	expect( within( panel ).queryByRole( 'button', { name: 'Expires' } ) ).not.toBeInTheDocument();
-	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
 } );
 
 it( 'checks access while refreshing stored visibility', async () => {
@@ -1625,14 +1607,11 @@ it( 'keeps the preview update action and acknowledges the changes dot', async ()
 	await waitFor( () => expect( share.querySelector( '[data-pulse]' ) ).toBeInTheDocument() );
 	await actions.click( share );
 	expect( screen.getByRole( 'group', { name: /^Preview: / } ) ).toBeVisible();
-	expect( screen.queryByRole( 'status', { name: 'Publishing status' } ) ).not.toBeInTheDocument();
-	expect( screen.queryByText( 'Local changes to share' ) ).not.toBeInTheDocument();
 	expect(
 		screen.getByRole( 'button', {
 			name: 'Update',
 		} )
 	).toBeVisible();
-	expect( screen.queryByRole( 'button', { name: 'Copy preview link' } ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'button', { name: 'What to publish' } ) ).not.toBeInTheDocument();
 	expect( share.querySelector( '[data-pulse]' ) ).not.toBeInTheDocument();
 	await actions.click( screen.getByRole( 'button', { name: 'Update' } ) );
@@ -1743,7 +1722,6 @@ it( 'refreshes the primary address and launch state after checkout without publi
 	expect( screen.getByRole( 'combobox', { name: 'Who can view' } ) ).toHaveTextContent(
 		'Only you'
 	);
-	expect( screen.queryByRole( 'button', { name: 'Copy preview link' } ) ).not.toBeInTheDocument();
 	await actions.keyboard( '{Escape}' );
 	await waitFor( () =>
 		expect( screen.queryByRole( 'dialog', { name: publishPanelName } ) ).not.toBeInTheDocument()
@@ -1945,10 +1923,6 @@ it.each( [ false, true, null ] )(
 		expect( published ).toBeVisible();
 		expect( published ).toHaveTextContent( /^Last updated / );
 		expect( published ).toHaveAttribute( 'datetime', remote.lastPushTimestamp );
-		expect( screen.queryByText( 'Your latest changes are live.' ) ).not.toBeInTheDocument();
-		expect(
-			screen.queryByText( "You have changes that aren't live yet." )
-		).not.toBeInTheDocument();
 		expect( !! screen.queryByRole( 'img', { name: 'Local changes' } ) ).toBe(
 			localChanged === true
 		);

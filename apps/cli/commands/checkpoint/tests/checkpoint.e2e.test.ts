@@ -178,7 +178,11 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio checkpoint', () 
 			await cli( 'wp', 'option', 'update', 'blogname', 'First', '--path', sitePath );
 			await cli( 'checkpoint', 'create', '--path', sitePath, '--name', 'Before redesign' );
 			const [ named ] = await list( sitePath );
-			expect( named.origin ).toEqual( { kind: 'manual', name: 'Before redesign' } );
+			expect( named ).toEqual( {
+				id: expect.stringMatching( /^[0-9a-f]{8}$/ ),
+				createdAt: expect.any( String ),
+				origin: { kind: 'manual', name: 'Before redesign' },
+			} );
 			await cli( 'wp', 'option', 'update', 'blogname', 'Second', '--path', sitePath );
 
 			await cli( 'checkpoint', 'restore', named.id, '--path', sitePath );
@@ -197,25 +201,6 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio checkpoint', () 
 
 			await cli( 'checkpoint', 'delete', '--all', '--path', sitePath );
 			expect( await list( sitePath ) ).toEqual( [] );
-		}
-	);
-
-	it(
-		'lists each checkpoint’s id, date and origin',
-		{ tags: [ 'e2e' ], timeout: 180_000 },
-		async () => {
-			const sitePath = await createSite( 'listed-site', false );
-			await cli( 'checkpoint', 'create', '--path', sitePath );
-
-			const listed = await list( sitePath );
-			expect( listed ).toEqual( [
-				{
-					id: expect.stringMatching( /^[0-9a-f]{8}$/ ),
-					createdAt: expect.any( String ),
-					origin: { kind: 'manual' },
-				},
-			] );
-			expect( ( await cli( '--help' ) ).stdout ).toMatch( /studio checkpoint/ );
 		}
 	);
 

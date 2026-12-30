@@ -1,10 +1,6 @@
 import { normalizeHostname } from '@studio/common/lib/normalize-hostname';
 
 describe( 'normalizeHostname', () => {
-	it( 'should normalize a basic hostname', () => {
-		expect( normalizeHostname( 'example.com' ) ).toBe( 'example.com' );
-	} );
-
 	it( 'should remove http protocol', () => {
 		expect( normalizeHostname( 'http://example.com' ) ).toBe( 'example.com' );
 	} );

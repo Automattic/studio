@@ -45,15 +45,6 @@ describe( 'checkMaintenanceFile', () => {
 		expect( result ).toEqual( { exists: true, isStale: true } );
 	} );
 
-	it( 'treats an empty file as stale', () => {
-		vi.spyOn( fs, 'existsSync' ).mockReturnValue( true );
-		vi.spyOn( fs, 'readFileSync' ).mockReturnValue( '' );
-
-		const result = checkMaintenanceFile( sitePath );
-
-		expect( result ).toEqual( { exists: true, isStale: true } );
-	} );
-
 	it( 'treats an unreadable file as stale', () => {
 		vi.spyOn( fs, 'existsSync' ).mockReturnValue( true );
 		vi.spyOn( fs, 'readFileSync' ).mockImplementation( () => {

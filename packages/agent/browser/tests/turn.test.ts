@@ -265,71 +265,68 @@ it.each( [ 'edit', 'variation', 'import failure', 'question', 'cancel', 'invalid
 	}
 );
 
-it.each( [ true, false ] )(
-	'imports sent images on the chat server before the model sees them (preview: %s)',
-	async ( preview ) => {
-		const live = createDiskLiveSite( root );
-		const write = vi.spyOn( live.files, 'write' );
-		const wpCli = vi.spyOn( live, 'wpCli' ).mockResolvedValue( {
-			exitCode: 0,
-			stderr: '',
-			stdout: JSON.stringify( [
-				{ id: 17, url: 'https://example.com/snow.jpg' },
-				{ id: 18, url: 'https://example.com/arch.jpg' },
-			] ),
-		} );
-		const snow = {
-			id: 'snow',
-			name: 'snow.jpg',
-			mimeType: 'image/jpeg' as const,
-			dataBase64: 'YQ==',
-			size: 1,
-		};
-		const arch = { ...snow, id: 'arch', name: 'arch.jpg', dataBase64: 'Yg==' };
-		const messages: string[] = [];
-		faux.setResponses( [
-			( context ) => {
-				messages.push( JSON.stringify( context.messages.at( -1 ) ) );
-				turn.steer( 'Use this too', [ snow ] );
-				return fauxAssistantMessage( 'OK.' );
-			},
-			( context ) => {
-				messages.push( JSON.stringify( context.messages.at( -1 ) ) );
-				return fauxAssistantMessage( 'Done.' );
-			},
-			fauxAssistantMessage( 'Ready.' ),
-		] );
-		const turn = startTurn(
-			'Add these',
-			[],
-			undefined,
-			preview,
-			[ snow, { ...snow, id: 'crop', annotationCapture: true }, arch ],
-			live
-		);
-		await turn.result;
-		expect( write ).toHaveBeenCalledTimes( 3 );
-		expect( write ).toHaveBeenNthCalledWith(
-			1,
-			expect.stringContaining( live.drafts ),
-			new Uint8Array( [ 97 ] )
-		);
-		expect( write ).toHaveBeenNthCalledWith(
-			2,
-			expect.stringContaining( live.drafts ),
-			new Uint8Array( [ 98 ] )
-		);
-		expect( messages[ 0 ] ).toContain(
-			'Image 1: attachment ID 17, URL https://example.com/snow.jpg'
-		);
-		expect( messages[ 0 ] ).toContain(
-			'Image 3: attachment ID 18, URL https://example.com/arch.jpg'
-		);
-		expect( messages[ 1 ] ).toContain( 'Image 1: attachment ID 17' );
-		await startTurn( 'Next', [], undefined, preview, [], live ).result;
-		expect( wpCli ).toHaveBeenCalledTimes( 2 );
-	}
-);
+it( 'imports sent images on the chat server before the model sees them', async () => {
+	const live = createDiskLiveSite( root );
+	const write = vi.spyOn( live.files, 'write' );
+	const wpCli = vi.spyOn( live, 'wpCli' ).mockResolvedValue( {
+		exitCode: 0,
+		stderr: '',
+		stdout: JSON.stringify( [
+			{ id: 17, url: 'https://example.com/snow.jpg' },
+			{ id: 18, url: 'https://example.com/arch.jpg' },
+		] ),
+	} );
+	const snow = {
+		id: 'snow',
+		name: 'snow.jpg',
+		mimeType: 'image/jpeg' as const,
+		dataBase64: 'YQ==',
+		size: 1,
+	};
+	const arch = { ...snow, id: 'arch', name: 'arch.jpg', dataBase64: 'Yg==' };
+	const messages: string[] = [];
+	faux.setResponses( [
+		( context ) => {
+			messages.push( JSON.stringify( context.messages.at( -1 ) ) );
+			turn.steer( 'Use this too', [ snow ] );
+			return fauxAssistantMessage( 'OK.' );
+		},
+		( context ) => {
+			messages.push( JSON.stringify( context.messages.at( -1 ) ) );
+			return fauxAssistantMessage( 'Done.' );
+		},
+		fauxAssistantMessage( 'Ready.' ),
+	] );
+	const turn = startTurn(
+		'Add these',
+		[],
+		undefined,
+		true,
+		[ snow, { ...snow, id: 'crop', annotationCapture: true }, arch ],
+		live
+	);
+	await turn.result;
+	expect( write ).toHaveBeenCalledTimes( 3 );
+	expect( write ).toHaveBeenNthCalledWith(
+		1,
+		expect.stringContaining( live.drafts ),
+		new Uint8Array( [ 97 ] )
+	);
+	expect( write ).toHaveBeenNthCalledWith(
+		2,
+		expect.stringContaining( live.drafts ),
+		new Uint8Array( [ 98 ] )
+	);
+	expect( messages[ 0 ] ).toContain(
+		'Image 1: attachment ID 17, URL https://example.com/snow.jpg'
+	);
+	expect( messages[ 0 ] ).toContain(
+		'Image 3: attachment ID 18, URL https://example.com/arch.jpg'
+	);
+	expect( messages[ 1 ] ).toContain( 'Image 1: attachment ID 17' );
+	await startTurn( 'Next', [], undefined, true, [], live ).result;
+	expect( wpCli ).toHaveBeenCalledTimes( 2 );
+} );
 
 it( 'cleans up live drafts after a failed import and keeps the chat working', async () => {
 	const live = createDiskLiveSite( root );

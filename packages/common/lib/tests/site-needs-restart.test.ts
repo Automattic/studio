@@ -17,32 +17,21 @@ describe( 'siteNeedsRestart', () => {
 		).toBe( false );
 	} );
 
-	it( 'returns true when domain changed', () => {
-		expect( siteNeedsRestart( { domainChanged: true } ) ).toBe( true );
-	} );
-
-	it( 'returns true when https changed', () => {
-		expect( siteNeedsRestart( { httpsChanged: true } ) ).toBe( true );
-	} );
-
-	it( 'returns true when php changed', () => {
-		expect( siteNeedsRestart( { phpChanged: true } ) ).toBe( true );
-	} );
-
-	it( 'returns true when wp changed', () => {
-		expect( siteNeedsRestart( { wpChanged: true } ) ).toBe( true );
-	} );
-
-	it( 'returns true when xdebug changed', () => {
-		expect( siteNeedsRestart( { xdebugChanged: true } ) ).toBe( true );
-	} );
-
-	it( 'returns true when script debug changed', () => {
-		expect( siteNeedsRestart( { scriptDebugChanged: true } ) ).toBe( true );
-	} );
-
-	it( 'returns true when environment type changed', () => {
-		expect( siteNeedsRestart( { environmentTypeChanged: true } ) ).toBe( true );
+	it.each( [
+		'domainChanged',
+		'httpsChanged',
+		'phpChanged',
+		'wpChanged',
+		'fileAccessChanged',
+		'xdebugChanged',
+		'phpWorkersChanged',
+		'credentialsChanged',
+		'debugLogChanged',
+		'debugDisplayChanged',
+		'scriptDebugChanged',
+		'environmentTypeChanged',
+	] as const )( 'returns true when %s is set', ( key ) => {
+		expect( siteNeedsRestart( { [ key ]: true } ) ).toBe( true );
 	} );
 
 	it( 'returns true when multiple settings changed', () => {

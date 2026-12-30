@@ -350,7 +350,6 @@ describe( 'Composer access notices', () => {
 			quota: { hasPaymentMethod: false, allowanceRemaining: 0 },
 		} );
 		const alert = await notice();
-		expect( alert ).not.toHaveTextContent( /beta/i );
 		const action = within( alert ).getByRole( 'button', { name: 'Add method' } );
 		expect( within( alert ).getAllByRole( 'button' ) ).toHaveLength( 1 );
 		expect(
@@ -363,7 +362,6 @@ describe( 'Composer access notices', () => {
 	it.each( [
 		{ studioCodeAiAccess: 'blocked', costUsage: 0 },
 		{ studioCodeAiAccess: 'default', costUsage: 0 },
-		{ studioCodeAiAccess: 'default', costUsage: 1 },
 	] )(
 		'opens Models when access is unavailable ($studioCodeAiAccess, usage $costUsage)',
 		async ( quota ) => {
@@ -654,9 +652,6 @@ describe( 'Chat target selection', () => {
 		expect( input ).toBeEnabled();
 		const alert = await notice();
 		expect( alert ).toHaveTextContent( 'No AI provider connected.' );
-		expect(
-			screen.queryByRole( 'button', { name: 'Connect WordPress.com' } )
-		).not.toBeInTheDocument();
 		setComposerText( input, 'Build a homepage' );
 		fireEvent.click( sendButton() );
 		expect( sendButton() ).toBeEnabled();

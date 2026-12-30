@@ -100,10 +100,9 @@ describe( 'preview annotation sessions', () => {
 		expect( stagedCount() ).toBe( 0 );
 	} );
 
-	it( 'adds notes to the batch by default without an inline setting', async () => {
+	it( 'adds notes to the batch by default', async () => {
 		const { onSend } = await setup();
 		const id = add( 'Save this for later' );
-		expect( screen.queryByRole( 'checkbox', { name: 'Batch notes' } ) ).not.toBeInTheDocument();
 		save();
 		expect( onSend ).not.toHaveBeenCalled();
 		expect( session().notes.find( ( note ) => note.id === id ) ).toMatchObject( {
@@ -251,7 +250,7 @@ describe( 'preview annotation sessions', () => {
 		expect( session().notes[ 0 ].id ).toBe( id );
 	} );
 
-	it( 'sends the open note from its button without rendering a batch send action', async () => {
+	it( 'sends the open note from its button', async () => {
 		const { onSend } = await setup( vi.fn(), false );
 		const id = add( 'Make this heading larger' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send annotation' } ) );
@@ -260,7 +259,6 @@ describe( 'preview annotation sessions', () => {
 		expect( session().notes[ 0 ].id ).toBe( id );
 		expect( session().active ).toBe( true );
 		expect( session().editingId ).toBeNull();
-		expect( screen.queryByRole( 'button', { name: 'Send 1 annotation' } ) ).not.toBeInTheDocument();
 	} );
 
 	it.each( [ 'ctrlKey' ] )(

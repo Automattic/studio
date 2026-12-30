@@ -974,21 +974,11 @@ describe( 'Composer parity', () => {
 		expect( screen.queryByRole( 'option', { name: 'Stop site' } ) ).not.toBeInTheDocument();
 	} );
 
-	it.each( [ false, true ] )(
-		'omits the Auto-start command and chip for a stopped site with the preference set to %s',
-		async ( autoStartSiteOnChat ) => {
-			await setup(
-				{ onStartSite: vi.fn() },
-				createFakeConnector( { preferences: { autoStartSiteOnChat } } )
-			);
-			fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-			expect( await screen.findByRole( 'option', { name: 'Start site' } ) ).toBeVisible();
-			expect( screen.queryByRole( 'option', { name: /^Auto-start\b/ } ) ).not.toBeInTheDocument();
-			expect(
-				screen.queryByRole( 'button', { name: 'Remove Auto-start' } )
-			).not.toBeInTheDocument();
-		}
-	);
+	it( 'offers Start site in the Add menu for a stopped site', async () => {
+		await setup( { onStartSite: vi.fn() } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
+		expect( await screen.findByRole( 'option', { name: 'Start site' } ) ).toBeVisible();
+	} );
 
 	it( 'restores text and files after a rejected send', async () => {
 		const onSend = vi.fn().mockRejectedValue( new Error( 'Disconnected' ) );

@@ -232,10 +232,6 @@ describe( 'PreviewAddressBar', () => {
 		expect( screen.getByRole( 'option', { name: /Example Site/ } ) ).toBeVisible();
 		await user.keyboard( '{Enter}' );
 		expect( onNavigate ).toHaveBeenLastCalledWith( '/about' );
-		await user.click( input );
-		await user.clear( input );
-		await user.keyboard( 'hello world{Enter}' );
-		expect( onNavigate ).toHaveBeenLastCalledWith( '/?s=hello%20world' );
 	} );
 
 	it( 'flags an address off the site, and Escape restores the URL', async () => {

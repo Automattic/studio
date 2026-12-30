@@ -258,7 +258,6 @@ it( 'sends selected and skipped answers together without stopping the run', asyn
 	} );
 	expect( connector.interruptAgentRun ).not.toHaveBeenCalled();
 	await waitFor( () => expect( screen.getAllByText( 'Skipped' ) ).toHaveLength( 2 ) );
-	expect( screen.queryByRole( 'button', { name: 'Answer questions' } ) ).not.toBeInTheDocument();
 } );
 
 it( 'leaves the question open when queueing behind another message', async () => {
@@ -577,7 +576,6 @@ it( 'uses the Stop button to resume a held queue after adding a draft', async ()
 	fireEvent.keyDown( input, { key: 'Enter' } );
 	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
 	expect( within( queue ).getByText( 'Next change' ) ).toBeVisible();
-	expect( within( queue ).queryByText( 'Queued' ) ).not.toBeInTheDocument();
 	const stop = await screen.findByRole( 'button', { name: 'Stop response' } );
 	await userEvent.click( stop );
 	await waitFor( () => expect( connector.interruptAgentRun ).toHaveBeenCalledOnce() );
@@ -626,7 +624,6 @@ it.each( [ '', 'Separate draft' ] )(
 			await act( async () => fireEvent.keyDown( input, { key: 'Enter' } ) );
 		}
 		const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
-		expect( within( queue ).queryByText( 'Queued' ) ).not.toBeInTheDocument();
 		connector.continueSession.mockRejectedValueOnce( new Error( 'Disconnected' ) );
 		emitRun( connector, {
 			type: 'run.exited',
@@ -853,34 +850,6 @@ it( 'dispatches the order chosen with the queue handles without changing the com
 		expect.any( Object )
 	);
 	expect( composerText( input ) ).toBe( 'Keep this separate draft' );
-} );
-
-it( 'queues an unrelated draft without skipping the first question', async () => {
-	const { connector, input } = await setupQueue();
-	vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( 'MacIntel' );
-	const timestamp = new Date().toISOString();
-	emitRun( connector, { type: 'run.started', timestamp } );
-	emitRun( connector, {
-		type: 'question.asked',
-		timestamp,
-		questions: [
-			{
-				question: 'Which layout?',
-				options: [ { label: 'Grid', description: 'Use two columns.' } ],
-			},
-		],
-	} );
-	await screen.findByRole( 'radio', { name: 'Grid' } );
-	expect( screen.queryByText( 'Use two columns.' ) ).not.toBeInTheDocument();
-	setComposerText( input, 'Change the footer too.' );
-	await act( async () => fireEvent.keyDown( input, { key: 'Enter', metaKey: true } ) );
-	expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
-	expect( screen.getByRole( 'radio', { name: /Grid/ } ) ).toBeEnabled();
-	expect(
-		within( screen.getByRole( 'region', { name: 'Queued messages' } ) ).getByText(
-			'Change the footer too.'
-		)
-	).toBeVisible();
 } );
 
 it( 'starts a repeated batch on the first question and keeps the old answers read-only', async () => {

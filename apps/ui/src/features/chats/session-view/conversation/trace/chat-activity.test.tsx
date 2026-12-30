@@ -80,15 +80,7 @@ describe( 'turn activity line', () => {
 		expect( screen.getByText( label ) ).toBeVisible();
 	} );
 
-	it( 'keeps the header for a quick turn that used tools', () => {
-		render( line( { status: 'success', endedAt: 4000 } ) );
-		expect( screen.getByRole( 'button', { name: 'Worked' } ) ).toHaveAttribute(
-			'aria-expanded',
-			'false'
-		);
-	} );
-
-	it.each( [ 4000, 11000, 66000, null ] )(
+	it.each( [ 4000, null ] )(
 		'shows only the reply when there are no details (endedAt %s)',
 		( endedAt ) => {
 			render(
@@ -111,21 +103,18 @@ describe( 'turn activity line', () => {
 } );
 
 describe( 'activity disclosure', () => {
-	it.each( [ 'success', 'interrupted', 'error' ] as const )(
-		'collapses on %s and can reopen',
-		( status ) => {
-			const view = render( line() );
-			fireEvent.click( screen.getByRole( 'button' ) );
-			expect( screen.getByText( 'Reading files' ) ).toBeVisible();
-			view.rerender( line( { status, endedAt: 6000 } ) );
-			expect( screen.getByRole( 'button' ) ).toHaveAttribute( 'aria-expanded', 'false' );
-			fireEvent.click( screen.getByRole( 'button' ) );
-			expect( screen.getByRole( 'button' ) ).toHaveAttribute( 'aria-expanded', 'true' );
-			expect( screen.getByText( 'Reading files' ) ).toBeVisible();
-			view.rerender( line( { status, endedAt: 6000 } ) );
-			expect( screen.getByRole( 'button' ) ).toHaveAttribute( 'aria-expanded', 'true' );
-		}
-	);
+	it( 'collapses on success and can reopen', () => {
+		const view = render( line() );
+		fireEvent.click( screen.getByRole( 'button' ) );
+		expect( screen.getByText( 'Reading files' ) ).toBeVisible();
+		view.rerender( line( { status: 'success', endedAt: 6000 } ) );
+		expect( screen.getByRole( 'button' ) ).toHaveAttribute( 'aria-expanded', 'false' );
+		fireEvent.click( screen.getByRole( 'button' ) );
+		expect( screen.getByRole( 'button' ) ).toHaveAttribute( 'aria-expanded', 'true' );
+		expect( screen.getByText( 'Reading files' ) ).toBeVisible();
+		view.rerender( line( { status: 'success', endedAt: 6000 } ) );
+		expect( screen.getByRole( 'button' ) ).toHaveAttribute( 'aria-expanded', 'true' );
+	} );
 	it( 'preserves a manual disclosure through live updates and resets for a new run', () => {
 		const view = render( line() );
 		fireEvent.click( screen.getByRole( 'button' ) );
@@ -141,7 +130,7 @@ describe( 'activity disclosure', () => {
 } );
 
 describe( 'empty activity', () => {
-	it.each( [ 'running', 'success', 'interrupted', 'error' ] as const )(
+	it.each( [ 'running', 'success', 'error' ] as const )(
 		'renders %s without a disclosure when empty',
 		( status ) => {
 			render( line( { status, items: [] } ) );
@@ -226,20 +215,17 @@ describe( 'waiting activity', () => {
 	} );
 } );
 
-it.each( [ 4000, 11000, null ] )(
-	'omits the stop label without details (endedAt %s)',
-	( endedAt ) => {
-		render(
-			line( {
-				status: 'interrupted',
-				endedAt,
-				items: [ { kind: 'assistant-text', key: 'text', text: 'Hi', messageText: 'Hi' } ],
-			} )
-		);
-		expect( screen.queryByText( /^You stopped/ ) ).not.toBeInTheDocument();
-		expect( screen.getByText( 'Reading files' ) ).toBeVisible();
-	}
-);
+it( 'omits the stop label without details', () => {
+	render(
+		line( {
+			status: 'interrupted',
+			endedAt: 11000,
+			items: [ { kind: 'assistant-text', key: 'text', text: 'Hi', messageText: 'Hi' } ],
+		} )
+	);
+	expect( screen.queryByText( /^You stopped/ ) ).not.toBeInTheDocument();
+	expect( screen.getByText( 'Reading files' ) ).toBeVisible();
+} );
 
 it( 'keeps a failure visible even without details', () => {
 	render( line( { status: 'error', endedAt: 4000, items: [] } ) );

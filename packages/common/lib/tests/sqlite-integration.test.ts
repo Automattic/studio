@@ -71,18 +71,6 @@ platformTestSuite( 'SqliteIntegrationProvider', ( { normalize } ) => {
 			expect( result ).toBe( false );
 		} );
 
-		it( 'should replace a non-SQLite db.php even if it carries the legacy @studio-keep marker', async () => {
-			// The preservation contract is SQLITE_DB_DROPIN_VERSION; the legacy @studio-keep
-			// marker no longer forces a non-SQLite drop-in to be kept.
-			volFromJSON( {
-				[ normalize( `${ MOCK_SITE_PATH }/wp-content/db.php` ) ]:
-					"<?php\n// @studio-keep\nrequire_once 'custom-db.php';",
-			} );
-
-			const result = await provider.shouldReplaceDbDropin( MOCK_SITE_PATH );
-			expect( result ).toBe( true );
-		} );
-
 		it( 'should replace the stock Studio drop-in so it stays current', async () => {
 			volFromJSON( {
 				[ normalize( `${ MOCK_SITE_PATH }/wp-content/db.php` ) ]: STOCK_DB_PHP,

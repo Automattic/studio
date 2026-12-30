@@ -131,11 +131,6 @@ describe( 'Conversation Ask User questions', () => {
 				[ 'Page?' ],
 				onAnswerQuestion
 			);
-			expect(
-				within( screen.getByRole( 'group', { name: 'Page?' } ) ).queryByRole( 'button', {
-					name: 'Send answers',
-				} )
-			).not.toBeInTheDocument();
 			fireEvent.click( screen.getByRole( 'radio', { name: 'Gallery' } ) );
 			expect( onAnswerQuestion ).toHaveBeenCalledWith( 'Page?', 'Gallery' );
 			expect( screen.getByRole( 'definition' ) ).toHaveTextContent( 'Gallery' );
@@ -202,8 +197,6 @@ describe( 'Conversation Ask User questions', () => {
 		expect( darkMode ).toHaveTextContent( 'Activate dark mode?' );
 		expect( darkMode.nextElementSibling ).toHaveTextContent( 'Yes' );
 		expect( screen.queryByRole( 'radio' ) ).not.toBeInTheDocument();
-		expect( screen.queryByRole( 'button', { name: /^Edit question/ } ) ).not.toBeInTheDocument();
-		expect( screen.queryByText( /^Asking question/ ) ).not.toBeInTheDocument();
 	} );
 
 	it.each( [ false, true ] )( 'shows only the submitted answer (multiple: %s)', ( multiSelect ) => {

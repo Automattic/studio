@@ -761,12 +761,6 @@ describe( 'Add site flow', () => {
 		const blank = await screen.findByRole( 'button', { name: 'Start with Blank site' } );
 		await waitFor( () => expect( blank ).toHaveFocus() );
 		expect( screen.getByRole( 'tab', { name: 'Import' } ) ).toBeInTheDocument();
-		expect( screen.queryByRole( 'tab', { name: 'Upload' } ) ).not.toBeInTheDocument();
-		expect( screen.queryByRole( 'button', { name: 'Upload Blueprint…' } ) ).not.toBeInTheDocument();
-
-		expect(
-			screen.queryByRole( 'combobox', { name: 'Blueprint collection' } )
-		).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'searchbox' ) ).not.toBeInTheDocument();
 		expect( screen.getAllByText( 'Create a new WordPress' ) ).toHaveLength( 1 );
 		expect(
@@ -1282,7 +1276,7 @@ describe( 'Modal-wide file drops', () => {
 		}
 	);
 
-	it.each( [ 'create', 'connect', 'upload', 'import' ] )(
+	it.each( [ 'create', 'connect', 'import' ] )(
 		'opens the shared setup for a backup ZIP dropped on %s',
 		async ( section ) => {
 			const { connector } = setup( { path: '/?addSite=' + section } );
@@ -1373,15 +1367,13 @@ describe( 'Modal-wide file drops', () => {
 		expect( await screen.findByText( 'backup-My Store.zip' ) ).toBeVisible();
 	} );
 
-	it.each( [ 'header', 'sidebar', 'gallery', 'upload', 'import', 'setup' ] )(
+	it.each( [ 'header', 'sidebar', 'gallery', 'import', 'setup' ] )(
 		'accepts a ZIP on %s exactly once and uses the Blueprint site title',
 		async ( area ) => {
 			const { connector } = setup( {
 				path:
 					area === 'import'
 						? '/?addSite=import'
-						: area === 'upload'
-						? '/?addSite=upload'
 						: area === 'setup'
 						? '/?addSite=blank'
 						: '/?addSite=create',
@@ -1393,8 +1385,6 @@ describe( 'Modal-wide file drops', () => {
 					? await within( dialog ).findByRole( 'tab', { name: 'New' } )
 					: area === 'header'
 					? await within( dialog ).findByText( 'Create a new WordPress' )
-					: area === 'upload'
-					? await within( dialog ).findByText( /Drop your file.* here/ )
 					: area === 'import'
 					? await within( dialog ).findByText( /Drop your file.* here/ )
 					: area === 'setup'

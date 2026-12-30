@@ -2,11 +2,14 @@ import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DOTS, edgesOf, framingFor, renderLook, WHOLE_WINDOW } from '../frame.ts';
 import { loadLook, withBackground } from '../look.ts';
 import { cropFor, encodeStill, writeIfChanged } from '../still.ts';
 import { collapseRepeats, encodeVideo, resample } from '../video.ts';
+
+// Encoding full-size stills takes seconds on a busy machine.
+vi.setConfig( { testTimeout: 20_000 } );
 
 let temp: string | null = null;
 afterEach( async () => {

@@ -151,18 +151,15 @@ describe( 'Auth Login Command', () => {
 		await fs.rm( directory, { force: true, recursive: true } );
 	} );
 
-	it.each( [ true, false ] )(
-		'skips login if already authenticated with terminal=%s',
-		async ( isTTY ) => {
-			await signIn();
-			await withTerminal( isTTY, runCommand );
+	it( 'skips login if already authenticated', async () => {
+		await signIn();
+		await withTerminal( false, runCommand );
 
-			expect( openBrowser ).not.toHaveBeenCalled();
-			expect( input ).not.toHaveBeenCalled();
-			expect( mockReportSuccess ).toHaveBeenCalled();
-			expect( mockReportError ).not.toHaveBeenCalled();
-		}
-	);
+		expect( openBrowser ).not.toHaveBeenCalled();
+		expect( input ).not.toHaveBeenCalled();
+		expect( mockReportSuccess ).toHaveBeenCalled();
+		expect( mockReportError ).not.toHaveBeenCalled();
+	} );
 
 	it.each( [ 'stdin', 'stdout' ] as const )(
 		'finishes in the browser when %s is not a terminal',

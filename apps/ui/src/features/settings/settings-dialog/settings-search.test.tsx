@@ -1,5 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { aiSettings, createFakeConnector, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 
@@ -23,6 +23,10 @@ async function renderSearch( section = 'keyboard', signedIn = true ) {
 const row = ( id: string ) => document.querySelector( `[data-setting-id="${ id }"]` );
 
 describe( 'Settings search', () => {
+	afterEach( () => {
+		vi.useRealTimers();
+	} );
+
 	it.each( [ 'click', 'Enter' ] )(
 		'keeps the query and matches after selecting by %s',
 		async ( method ) => {
@@ -149,6 +153,7 @@ describe( 'Settings search', () => {
 
 	it( 'highlights the whole field without moving focus and restarts when selected again', async () => {
 		const { input, unmount } = await renderSearch();
+		vi.useFakeTimers( { shouldAdvanceTime: true } );
 		input.focus();
 		fireEvent.change( input, { target: { value: 'theme' } } );
 		fireEvent.keyDown( input, { key: 'Enter' } );
@@ -158,9 +163,8 @@ describe( 'Settings search', () => {
 		expect( within( field as HTMLElement ).getByText( 'Interface theme' ) ).not.toHaveAttribute(
 			'data-settings-match'
 		);
-		await waitFor( () => expect( field ).not.toHaveAttribute( 'data-settings-match' ), {
-			timeout: 4000,
-		} );
+		await act( () => vi.advanceTimersByTimeAsync( 3000 ) );
+		expect( field ).not.toHaveAttribute( 'data-settings-match' );
 		expect( input ).toHaveFocus();
 		fireEvent.click( screen.getByRole( 'option', { name: 'Interface theme' } ) );
 		await waitFor( () => expect( field ).toHaveAttribute( 'data-settings-match' ) );

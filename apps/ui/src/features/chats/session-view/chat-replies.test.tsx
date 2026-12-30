@@ -381,7 +381,6 @@ it( 'shows just the question when the user follows up with a regular message', a
 	expect( screen.getByText( question ) ).toBeVisible();
 	expect( screen.getByText( 'Use green instead.' ) ).toBeVisible();
 	expect( screen.queryByRole( 'radio' ) ).not.toBeInTheDocument();
-	expect( screen.queryByText( 'Answered in the chat' ) ).not.toBeInTheDocument();
 	expect( screen.queryByText( 'Not answered' ) ).not.toBeInTheDocument();
 } );
 
@@ -496,7 +495,6 @@ it( 'keeps answers in the inline card until Send and leaves the composer draft a
 	] );
 	const first = await screen.findByRole( 'group', { name: 'Palette?' } );
 	expect( first.closest( '[data-chat-transcript]' ) ).not.toBeNull();
-	expect( screen.queryByRole( 'region', { name: 'Questions' } ) ).not.toBeInTheDocument();
 	setComposerText( input, 'Keep this draft' );
 	const field = screen.getByRole( 'textbox', { name: 'Something else' } );
 	fireEvent.change( field, { target: { value: '2 shades of green' } } );
@@ -1081,8 +1079,6 @@ it( 'jumps to the original message every time the same reply reference is clicke
 		expect( target ).toHaveFocus();
 	}
 	jump.mockRestore();
-	expect( screen.queryByRole( 'button', { name: 'Return to reply' } ) ).not.toBeInTheDocument();
-	expect( screen.queryByText( /^\d+ repl(?:y|ies)$/ ) ).not.toBeInTheDocument();
 } );
 
 it( 'follows an earlier assistant message without expanding its tool details', async () => {

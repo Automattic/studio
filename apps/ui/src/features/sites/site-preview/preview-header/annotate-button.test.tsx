@@ -114,10 +114,6 @@ describe( 'annotation count', () => {
 		expect( button.querySelector( '[data-slot="notification-dot"]' ) ).toBeInTheDocument();
 		expect( button ).toHaveTextContent( /^$/ );
 		expect( button ).toHaveAccessibleDescription( '2 annotations ready to send' );
-		expect( screen.queryByRole( 'button', { name: /Send.*annotation/ } ) ).not.toBeInTheDocument();
-		expect(
-			screen.queryByRole( 'button', { name: 'Review annotations' } )
-		).not.toBeInTheDocument();
 		await user.click( button );
 		expect( onClick ).toHaveBeenCalledOnce();
 		expect( button ).toHaveAttribute( 'aria-pressed', 'true' );

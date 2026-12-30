@@ -213,7 +213,7 @@ While it is only on one computer, its bots don't follow the person to their phon
 
 Memory is what one bot has learned. **Knowledge** is what the whole organization knows: how the business works, its clients, its style, its decisions. Every bot there reads the same pages, so nobody explains the business to each bot in turn.
 
-**A site can have knowledge of its own** _(planned)_**.** It's opened from that site, in every organization the site is in. **Knowledge** at the top of the sidebar is the organization's.
+**A site can have knowledge of its own.** It's opened from that site's menu, in every organization the site is in. **Knowledge** at the top of the sidebar is the organization's.
 
 - It's kept in the home WordPress, as pages people can read and edit.
 - Pages form a tree: a page can have others inside it, such as **Clients**, then **Acme**, then **Pricing**. People and bots see the same tree, and a bot puts a new page where it belongs.
@@ -223,7 +223,7 @@ Memory is what one bot has learned. **Knowledge** is what the whole organization
 - A page can be limited to certain people, such as one that holds client records.
 - A file such as a PDF can be added, and becomes a page people and bots can search. The organization's AI model reads the PDF. The original file can usually be opened by anyone who has its link, even when the knowledge is private.
 - Joining an organization lets a person read its knowledge _(planned)_.
-- WordPress Studio has a **Knowledge** screen, opened from the sidebar, to read, edit, add and delete pages. It holds the knowledge that bots on the person's computer share. Live sites, a page's history, limiting who can read a page and adding PDFs join it later _(planned)_.
+- WordPress Studio has a **Knowledge** screen, opened from the sidebar, to read, edit, add and delete pages. In a person's own organization, it holds the knowledge that bots on their computer share. In a shared one, it holds the home's. A live site's pages can only be read there. Editing them, a page's history, limiting who can read a page and adding PDFs join it later _(planned)_.
 
 [Intelligence](https://github.com/Automattic/intelligence) provides it. It's a WordPress plugin that keeps the pages as a wiki in the home, stored as WordPress posts, and gives every bot the same search and read tools. It can also search outside sources that the organization connects. It is its own plugin, installed when a home is set up, so it works on sites that don't use WordPress Studio.
 
@@ -488,12 +488,11 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): whether a site's pages still render after a change ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
 - [ ] Approvals when a bot made in WordPress Studio uses a local site's tools
 - [ ] The same "are you sure?" check for every bot, using the decision model WordPress.com hosts
-- [ ] The **Knowledge** screen for live sites, then a page's history, limiting who can read a page, and adding PDFs
+- [ ] Editing a live site's pages in the **Knowledge** screen, then a page's history, limiting who can read a page, and adding PDFs
 - [ ] Automations on live sites: starting them from events, and counting each run toward the site's usage
 
 **2. Live sites and the team.**
 
-- [ ] Knowledge that belongs to one site, opened from that site
 - [ ] Bots in chats on a person's computer that send messages to other channels and threads, and hear back, as they do on live sites
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)
 - [ ] The team channel, and invites from the conversation, which also let the person read the organization's knowledge

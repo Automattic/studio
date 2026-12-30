@@ -3,6 +3,11 @@ import { isSiteAutomationAction, runSiteAutomationAction } from './site-automati
 import { isSiteBotToolsAction, runSiteBotToolsAction } from './site-bot-tools';
 import { isSiteChannelAction, runSiteChannelAction } from './site-channels';
 import { uploadSiteConversationFile } from './site-file-upload';
+import {
+	isSiteKnowledgeAction,
+	runSiteKnowledgeAction,
+	type SiteKnowledgeAction,
+} from './site-knowledge';
 import { isSiteMemberAction, runSiteMemberAction, type RunAbility } from './site-members';
 import { getSiteOrganization, updateSiteOrganization } from './site-organization';
 import type {
@@ -20,6 +25,7 @@ export type SiteConversationAction =
 	| SiteAutomationAction
 	| SiteBotToolsAction
 	| SiteChannelAction
+	| SiteKnowledgeAction
 	| 'getOrganization'
 	| 'updateOrganization'
 	| 'uploadConversationFile';
@@ -33,7 +39,8 @@ export function isSiteConversationAction( name: string ): name is SiteConversati
 		isSiteApprovalAction( name ) ||
 		isSiteAutomationAction( name ) ||
 		isSiteBotToolsAction( name ) ||
-		isSiteChannelAction( name )
+		isSiteChannelAction( name ) ||
+		isSiteKnowledgeAction( name )
 	);
 }
 
@@ -42,6 +49,7 @@ export function runSiteConversationAction(
 	input: Record< string, string >,
 	runAbility: RunAbility
 ) {
+	if ( isSiteKnowledgeAction( action ) ) return runSiteKnowledgeAction( action, input, runAbility );
 	if ( action === 'getOrganization' ) return getSiteOrganization( runAbility );
 	if ( action === 'updateOrganization' ) return updateSiteOrganization( input, runAbility );
 	if ( action === 'uploadConversationFile' ) return uploadSiteConversationFile( input, runAbility );

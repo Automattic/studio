@@ -996,16 +996,21 @@ export function SiteList( {
 		</>
 	);
 
-	const knowledgeNavigation = multiplayer && localMachine && (
+	const knowledgeSite = organization.selected?.site.id;
+	const viewingKnowledge = useRouterState( {
+		select: ( { location } ) =>
+			location.pathname === '/workspace/knowledge' && location.search.site === knowledgeSite,
+	} );
+	const knowledgeNavigation = multiplayer && ( localMachine || knowledgeSite ) && (
 		<SidebarMenu>
 			<SidebarMenuItem>
 				<SidebarMenuButton
-					active={ pathname === '/workspace/knowledge' }
-					aria-current={ pathname === '/workspace/knowledge' ? 'page' : undefined }
+					active={ viewingKnowledge }
+					aria-current={ viewingKnowledge ? 'page' : undefined }
 					onClick={ () => {
 						onSiteOpen?.();
-						if ( pathname !== '/workspace/knowledge' )
-							void navigate( { to: '/workspace/knowledge' } );
+						if ( ! viewingKnowledge )
+							void navigate( { to: '/workspace/knowledge', search: { site: knowledgeSite } } );
 					} }
 				>
 					<BookOpenIcon />

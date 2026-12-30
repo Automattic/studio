@@ -42,14 +42,14 @@ function LoadError( {
 	retry: () => void;
 	fetching: boolean;
 } ) {
+	if ( error instanceof KnowledgeUnavailable )
+		return <p className={ styles.description }>{ error.message }</p>;
 	return (
 		<>
 			<PageError error={ error } />
-			{ ! ( error instanceof KnowledgeUnavailable ) && (
-				<Button loading={ fetching } onClick={ retry }>
-					{ __( 'Retry' ) }
-				</Button>
-			) }
+			<Button loading={ fetching } onClick={ retry }>
+				{ __( 'Retry' ) }
+			</Button>
 		</>
 	);
 }

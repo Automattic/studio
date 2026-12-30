@@ -20,8 +20,8 @@ export class KnowledgeUnavailable extends Error {
 	constructor( reason: 'missing' | 'refused' ) {
 		super(
 			reason === 'missing'
-				? __( "This site doesn't have Knowledge." )
-				: __( "You don't have access to this site's Knowledge." )
+				? __( "This site doesn’t have Knowledge." )
+				: __( "You don’t have access to this site’s Knowledge." )
 		);
 	}
 }

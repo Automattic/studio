@@ -23,6 +23,7 @@ import { useSiteOrganizationMembers } from '@/data/queries/use-site-members';
 import { getSiteConfirmationSettingLabel } from '@/data/site-confirmations';
 import {
 	getConfirmationOption,
+	LiveBotConfirmationExceptionForm,
 	LiveBotConfirmationExceptions,
 } from './live-bot-confirmation-exceptions';
 import { SettingsSelect } from './rows';
@@ -85,6 +86,8 @@ export function LiveBotConfirmationsDialog( {
 	const [ chosenExceptions, setChosenExceptions ] = useState< SiteApprovalException[] >();
 	const saved = current.data?.exceptions;
 	const exceptions = chosenExceptions ?? saved;
+	const [ adding, setAdding ] = useState< boolean >();
+	const addButton = useRef< HTMLButtonElement >( null );
 	const canManage = current.data?.everyone !== undefined;
 	const everyone = canManage ? chosenEveryone ?? current.data?.everyone : undefined;
 	const follows = current.data?.source === 'agent';
@@ -101,20 +104,24 @@ export function LiveBotConfirmationsDialog( {
 		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
 			<DialogContent layout="compact" finalFocus={ returnFocus }>
 				<DialogHeader>
-					<DialogTitle>{ getSiteConfirmationSettingLabel() }</DialogTitle>
+					<DialogTitle>
+						{ adding ? __( 'Add exception' ) : getSiteConfirmationSettingLabel() }
+					</DialogTitle>
 					<DialogDescription>
-						{ sprintf(
-							canManage
-								? /* translators: %s: a bot’s name. */
-								  __(
-										'Choose what happens when someone asks %s for a change that needs approval. What automations and other bots ask for isn’t affected.'
-								  )
-								: /* translators: %s: a bot’s name. */
-								  __(
-										'Choose what happens when you ask %s for a change that needs approval. What other people and automations ask for isn’t affected.'
-								  ),
-							bot.name
-						) }
+						{ adding
+							? __( 'Choose a person, a change, or both. It counts once you save.' )
+							: sprintf(
+									canManage
+										? /* translators: %s: a bot’s name. */
+										  __(
+												'Choose what happens when someone asks %s for a change that needs approval. What automations and other bots ask for isn’t affected.'
+										  )
+										: /* translators: %s: a bot’s name. */
+										  __(
+												'Choose what happens when you ask %s for a change that needs approval. What other people and automations ask for isn’t affected.'
+										  ),
+									bot.name
+							  ) }
 					</DialogDescription>
 				</DialogHeader>
 				{ current.error ? (
@@ -122,6 +129,19 @@ export function LiveBotConfirmationsDialog( {
 						<AlertTitle>{ __( 'Couldn’t load your choice' ) }</AlertTitle>
 						<AlertDescription>{ errorMessage( current.error ) }</AlertDescription>
 					</Alert>
+				) : adding ? (
+					<LiveBotConfirmationExceptionForm
+						people={ roster }
+						tools={ tools }
+						onCancel={ () => setAdding( false ) }
+						onAdd={ ( added ) => {
+							setChosenExceptions( [
+								...( exceptions ?? [] ).filter( ( other ) => ! isSameException( other, added ) ),
+								added,
+							] );
+							setAdding( false );
+						} }
+					/>
 				) : mode ? (
 					<form
 						className={ styles.providerDialogForm }
@@ -187,7 +207,12 @@ export function LiveBotConfirmationsDialog( {
 									people={ roster }
 									tools={ tools }
 									disabled={ save.isPending }
-									onChange={ setChosenExceptions }
+									addButton={ addButton }
+									focusAdd={ adding === false }
+									onAdd={ () => setAdding( true ) }
+									onRemove={ ( removed ) =>
+										setChosenExceptions( exceptions.filter( ( other ) => other !== removed ) )
+									}
 								/>
 							) }
 						</FieldGroup>

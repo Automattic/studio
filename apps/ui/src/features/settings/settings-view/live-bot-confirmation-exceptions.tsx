@@ -9,9 +9,10 @@ import {
 	FieldGroup,
 	FieldLabel,
 	FieldTitle,
+	Spinner,
 } from '@studio/ds';
 import { __, sprintf } from '@wordpress/i18n';
-import { useId, useState, type RefObject } from 'react';
+import { useEffect, useId, useState, type RefObject } from 'react';
 import { errorMessage } from '@/data/app-messages';
 import { getSiteConfirmationOption } from '@/data/site-confirmations';
 import { SettingsSelect } from './rows';
@@ -48,14 +49,19 @@ const toolLabel = ( { name, label }: SiteApprovalTool ) => {
 
 function ExceptionSelect< T extends string >( {
 	label,
+	focusFirst = false,
 	...select
 }: {
 	label: string;
+	focusFirst?: boolean;
 	value: T;
 	options: { value: T; label: string }[];
 	onChange: ( value: T ) => void;
 } ) {
 	const id = useId();
+	useEffect( () => {
+		if ( focusFirst ) document.getElementById( id )?.focus();
+	}, [ focusFirst, id ] );
 	return (
 		<Field>
 			<FieldLabel htmlFor={ id }>{ label }</FieldLabel>
@@ -79,6 +85,15 @@ const toolOptions = ( tools: Tools ) =>
 	( tools.data ?? [] )
 		.map( ( tool ) => ( { value: tool.name, label: toolLabel( tool ) } ) )
 		.sort( byLabel );
+
+function LoadingChoices() {
+	return (
+		<p role="status" className={ styles.botAccessLoading }>
+			<Spinner />
+			{ __( 'Loading people and changes…' ) }
+		</p>
+	);
+}
 
 /** The people and changes a bot's setting for everyone doesn't count for. */
 export function LiveBotConfirmationExceptions( {
@@ -126,33 +141,37 @@ export function LiveBotConfirmationExceptions( {
 			<FieldDescription>
 				{ __( 'People or changes that work differently. Anyone who chose to be asked still is.' ) }
 			</FieldDescription>
-			{ exceptions.length > 0 && (
-				<ul className={ styles.botAccessList }>
-					{ exceptions.map( ( exception ) => (
-						<li key={ `${ exception.person ?? '' }/${ exception.tool ?? '' }` }>
-							<span className={ styles.botException }>
-								<span>{ nameOf( exception ) }</span>
-								<span className={ styles.botExceptionMode }>
-									{ getConfirmationOption( exception.mode, true ).label }
+			{ exceptions.length > 0 && ( people.isPending || tools.isPending ) ? (
+				<LoadingChoices />
+			) : (
+				exceptions.length > 0 && (
+					<ul className={ styles.botAccessList }>
+						{ exceptions.map( ( exception ) => (
+							<li key={ `${ exception.person ?? '' }/${ exception.tool ?? '' }` }>
+								<span className={ styles.botException }>
+									<span>{ nameOf( exception ) }</span>
+									<span className={ styles.botExceptionMode }>
+										{ getConfirmationOption( exception.mode, true ).label }
+									</span>
 								</span>
-							</span>
-							<Button
-								disabled={ disabled }
-								aria-label={ sprintf(
-									/* translators: %s: a person, a kind of change, or both. */
-									__( 'Remove %s' ),
-									nameOf( exception )
-								) }
-								onClick={ () => {
-									onRemove( exception );
-									addButton.current?.focus();
-								} }
-							>
-								{ __( 'Remove' ) }
-							</Button>
-						</li>
-					) ) }
-				</ul>
+								<Button
+									disabled={ disabled }
+									aria-label={ sprintf(
+										/* translators: %s: a person, a kind of change, or both. */
+										__( 'Remove %s' ),
+										nameOf( exception )
+									) }
+									onClick={ () => {
+										onRemove( exception );
+										addButton.current?.focus();
+									} }
+								>
+									{ __( 'Remove' ) }
+								</Button>
+							</li>
+						) ) }
+					</ul>
+				)
 			) }
 			<div>
 				<Button ref={ addButton } autoFocus={ focusAdd } disabled={ disabled } onClick={ onAdd }>
@@ -193,6 +212,7 @@ export function LiveBotConfirmationExceptionForm( {
 		>
 			<FieldGroup>
 				<ExceptionSelect
+					focusFirst
 					label={ __( 'Person' ) }
 					value={ person }
 					options={ [ { value: ANY, label: __( 'Everyone' ) }, ...peopleOptions( people ) ] }
@@ -214,6 +234,7 @@ export function LiveBotConfirmationExceptionForm( {
 					onChange={ setMode }
 				/>
 			</FieldGroup>
+			{ ( people.isPending || tools.isPending ) && <LoadingChoices /> }
 			{ failed && (
 				<Alert variant="destructive">
 					<AlertTitle>

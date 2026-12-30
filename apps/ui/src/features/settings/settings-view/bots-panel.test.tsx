@@ -916,9 +916,11 @@ it( 'sets how a live site’s bot confirms one kind of change, and only repeats 
 	fireEvent.click( dialog.getByRole( 'button', { name: 'Add exception' } ) );
 	const add = dialog.getByRole( 'button', { name: 'Add' } );
 	expect( add ).toBeDisabled();
+	expect( dialog.getByRole( 'combobox', { name: 'Person' } ) ).toHaveFocus();
 	await userEvent.click( dialog.getByRole( 'combobox', { name: 'Change' } ) );
 	await userEvent.click( await screen.findByRole( 'option', { name: 'Refund order' } ) );
 	fireEvent.click( add );
+	expect( dialog.getByRole( 'button', { name: 'Add exception' } ) ).toHaveFocus();
 	expect( dialog.getByRole( 'button', { name: 'Remove Refund order' } ) ).toBeVisible();
 	fireEvent.click( dialog.getByRole( 'button', { name: 'Save' } ) );
 	expect( await dialog.findByText( 'Not now.' ) ).toBeVisible();

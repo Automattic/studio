@@ -225,7 +225,8 @@ type RuntimeTool = {
 	description: string;
 	execute: (
 		toolCallId: string,
-		params: Record< string, unknown >
+		params: Record< string, unknown >,
+		signal?: AbortSignal
 	) => Promise< { content: Array< { type: string; text: string } > } >;
 };
 

@@ -15,6 +15,7 @@ describe( 'isSiteFolderDeleted', () => {
 	} );
 
 	afterEach( () => {
+		vi.restoreAllMocks();
 		fs.rmSync( root, { recursive: true, force: true } );
 	} );
 
@@ -42,6 +43,20 @@ describe( 'isSiteFolderDeleted', () => {
 		fs.rmdirSync( sitePath );
 		await expect( isSiteFolderDeleted( sitePath ) ).resolves.toBe( false );
 	} );
+
+	it.each( [ '/Volumes/Bakery', '/mnt/bakery', '/media/bakery', '/run/media/sam/Bakery' ] )(
+		'keeps a site that is the whole disk at %s',
+		async ( diskPath ) => {
+			vi.spyOn( fs.promises, 'stat' ).mockImplementation( async ( file ) => {
+				if ( file === diskPath ) {
+					throw Object.assign( new Error( 'no such file' ), { code: 'ENOENT' } );
+				}
+				return { isDirectory: () => true } as fs.Stats;
+			} );
+			vi.spyOn( fs.promises, 'readdir' ).mockResolvedValue( [ 'Another disk' ] as never );
+			await expect( isSiteFolderDeleted( diskPath ) ).resolves.toBe( false );
+		}
+	);
 
 	it( 'keeps a site whose folder cannot be read', async () => {
 		vi.spyOn( fs.promises, 'readdir' ).mockRejectedValueOnce(

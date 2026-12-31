@@ -248,6 +248,16 @@ describe( 'getMuPlugins error capture', () => {
 	} );
 } );
 
+describe( 'getMuPlugins WP-CLI', () => {
+	it( 'should keep the WooCommerce setup wizard from ending a WP-CLI command', async () => {
+		const dir = await getMuPlugins();
+		const content = await readFile( join( dir, '0-wp-cli-no-setup-wizard-redirect.php' ), 'utf8' );
+		expect( content ).toMatch(
+			/if \( defined\( 'WP_CLI' \) && WP_CLI \) \{\s+add_filter\( 'woocommerce_enable_setup_wizard', '__return_false' \);\s+\}/
+		);
+	} );
+} );
+
 describe( 'getMuPlugins admin API', () => {
 	it( 'should set the admin password only when it differs from the stored one', async () => {
 		const muPluginsDir = await getMuPlugins();

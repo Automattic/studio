@@ -354,6 +354,18 @@ STUDIO_PREVIEW_SHORTCUTS;
 	`,
 	} );
 
+	muPlugins.push( {
+		filename: '0-wp-cli-no-setup-wizard-redirect.php',
+		content: `<?php
+			// WooCommerce sends the first admin load after it activates to its setup wizard, then exits.
+			// A WP-CLI command that loads the admin, such as "plugin install", would end there with no
+			// output and do nothing. A person who opens wp-admin still gets the wizard.
+			if ( defined( 'WP_CLI' ) && WP_CLI ) {
+				add_filter( 'woocommerce_enable_setup_wizard', '__return_false' );
+			}
+	`,
+	} );
+
 	// WP-CLI specific: Studio commands
 	muPlugins.push( {
 		filename: '0-studio-cli-commands.php',

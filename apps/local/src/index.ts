@@ -225,6 +225,8 @@ import {
 	deleteAllCheckpoints,
 	deleteCheckpoint,
 	getCheckpoints,
+	getServerCheckpoints,
+	restoreServerCheckpoint,
 	getCheckpointStorage,
 	restoreCheckpoint,
 } from '@studio/common/sites/checkpoints';
@@ -2599,6 +2601,38 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 						'wpcom'
 				)
 			);
+		} )
+	);
+
+	api.get(
+		'/sites/:id/remote-sites/:provider/:remoteSiteId/checkpoints',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( ! provider ) return;
+			res.json(
+				await getServerCheckpoints(
+					execute,
+					req.params.id,
+					provider,
+					remoteSiteIdParam( provider, req )
+				)
+			);
+		} )
+	);
+
+	api.post(
+		'/sites/:id/remote-sites/:provider/:remoteSiteId/checkpoints/:checkpointId/restore',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( ! provider ) return;
+			await restoreServerCheckpoint(
+				execute,
+				req.params.id,
+				provider,
+				remoteSiteIdParam( provider, req ),
+				req.params.checkpointId
+			);
+			res.sendStatus( 204 );
 		} )
 	);
 

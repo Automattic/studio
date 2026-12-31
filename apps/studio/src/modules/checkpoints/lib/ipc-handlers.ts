@@ -6,10 +6,39 @@ import {
 	getCheckpoints as getCheckpointsFromCli,
 	getCheckpointStorage as measureCheckpointStorage,
 	restoreCheckpoint as restoreCheckpointViaCli,
+	getServerCheckpoints as getServerCheckpointsFromCli,
+	restoreServerCheckpoint as restoreServerCheckpointViaCli,
 	type Checkpoint,
 } from '@studio/common/sites/checkpoints';
 import { setSiteCheckpointsEnabled as writeSiteCheckpointsEnabled } from '@studio/common/sites/metadata';
 import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
+
+import type { SitesProviderId } from '@studio/providers';
+
+export async function getServerCheckpoints(
+	_event: IpcMainInvokeEvent,
+	siteId: string,
+	provider: SitesProviderId,
+	remoteSiteId: string | number
+) {
+	return getServerCheckpointsFromCli( executeCliCommand, siteId, provider, remoteSiteId );
+}
+
+export async function restoreServerCheckpoint(
+	_event: IpcMainInvokeEvent,
+	siteId: string,
+	provider: SitesProviderId,
+	remoteSiteId: string | number,
+	checkpointId: string
+) {
+	await restoreServerCheckpointViaCli(
+		executeCliCommand,
+		siteId,
+		provider,
+		remoteSiteId,
+		checkpointId
+	);
+}
 
 export async function getCheckpoints(
 	_event: IpcMainInvokeEvent,

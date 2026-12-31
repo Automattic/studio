@@ -33,6 +33,7 @@ export const sshProvider: Provider< undefined, SshSite > = {
 		summary: () => __( 'A WordPress site on your own server.' ),
 		pull: true,
 		selective: true,
+		serverCheckpoints: () => true,
 		content: 'archive',
 		connect: {
 			// The user's `ssh` reaches the server.

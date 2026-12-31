@@ -5,7 +5,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createCliRunner } from '@studio/common/lib/cli-process';
 import { updateConfig } from '@studio/common/lib/config/store';
 import { getCheckpointsDirectory } from '@studio/common/lib/well-known-paths';
-import { getCheckpoints, getCheckpointStorage } from './checkpoints';
+import {
+	getCheckpoints,
+	getCheckpointStorage,
+	getServerCheckpoints,
+	restoreServerCheckpoint,
+} from './checkpoints';
 
 let configDir: string;
 
@@ -61,3 +66,53 @@ it( 'returns checkpoints without logging the prompts in the list', async () => {
 	expect( await getCheckpoints( executeCliCommand, 'a' ) ).toEqual( checkpoints );
 	expect( log ).not.toHaveBeenCalledWith( expect.stringContaining( 'Private prompt' ) );
 } );
+
+it.each( [
+	{ provider: 'ssh', remoteId: 'example-ssh-id', remoteArg: 'ssh:example-ssh-id' },
+	{ provider: 'wpcom', remoteId: 42, remoteArg: '42' },
+] as const )(
+	'lists and restores server checkpoints using the $provider site’s CLI address',
+	async ( { provider, remoteId, remoteArg } ) => {
+		const checkpoint = {
+			id: 'push-1760000000000',
+			createdAt: '2025-10-09T08:53:20.000Z',
+			contents: [ 'database', 'plugins' ],
+		};
+		const cliBinary = path.join( configDir, 'cli.mjs' );
+		writeFileSync(
+			cliBinary,
+			`process.send( { action: 'result', value: process.argv[3] === 'list' ? ${ JSON.stringify( [
+				checkpoint,
+			] ) } : { undoId: 'push-1760000000001' } } );`
+		);
+		const { executeCliCommand } = createCliRunner( { cliBinary } );
+		const execute = vi.fn( executeCliCommand );
+
+		expect( await getServerCheckpoints( execute, 'a', provider, remoteId ) ).toEqual( [
+			checkpoint,
+		] );
+		await restoreServerCheckpoint( execute, 'a', provider, remoteId, checkpoint.id );
+		expect( execute.mock.calls.map( ( [ args ] ) => args ) ).toEqual( [
+			[
+				'checkpoint',
+				'list',
+				'--path',
+				'/sites/a',
+				'--remote-site',
+				remoteArg,
+				'--format',
+				'json',
+			],
+			[
+				'checkpoint',
+				'restore',
+				checkpoint.id,
+				'--path',
+				'/sites/a',
+				'--remote-site',
+				remoteArg,
+				'--yes',
+			],
+		] );
+	}
+);

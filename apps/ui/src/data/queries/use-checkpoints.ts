@@ -1,10 +1,78 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
 import { errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { SITES_QUERY_KEY } from '@/data/queries/use-sites';
 import type { SiteDetails } from '@/data/core';
 import { getSiteDisplayName } from '@/data/site-display-name';
+
+import type { SitesProviderId } from '@studio/providers';
+
+const RESTORE_CHECKPOINT_KEY = 'restore-checkpoint';
+
+export function useIsRestoringCheckpoint( siteId: string ) {
+	return useIsMutating( { mutationKey: [ RESTORE_CHECKPOINT_KEY, siteId ] } ) > 0;
+}
+
+function serverCheckpointsKey(
+	siteId: string,
+	provider: SitesProviderId,
+	remoteSiteId: string | number
+) {
+	return [ 'server-checkpoints', siteId, provider, remoteSiteId ] as const;
+}
+
+export function useServerCheckpoints(
+	siteId: string,
+	provider: SitesProviderId,
+	remoteSiteId: string | number
+) {
+	const connector = useConnector();
+	return useQuery( {
+		queryKey: serverCheckpointsKey( siteId, provider, remoteSiteId ),
+		queryFn: () => connector.getServerCheckpoints( siteId, provider, remoteSiteId ),
+		enabled: !! connector.capabilities.serverCheckpoints,
+		refetchOnMount: 'always',
+		refetchOnWindowFocus: false,
+		refetchOnReconnect: false,
+		retry: false,
+		meta: { persist: false },
+	} );
+}
+
+export function useRestoreServerCheckpoint(
+	siteId: string,
+	provider: SitesProviderId,
+	remoteSiteId: string | number,
+	name: string
+) {
+	const connector = useConnector();
+	const queryClient = useQueryClient();
+	return useMutation( {
+		mutationKey: [ RESTORE_CHECKPOINT_KEY, siteId ],
+		mutationFn: ( checkpointId: string ) =>
+			connector.restoreServerCheckpoint( siteId, provider, remoteSiteId, checkpointId ),
+		onMutate: () =>
+			toast.processing(
+				/* translators: %s: live site name */
+				sprintf( __( 'Restoring %s…' ), name ),
+				{ id: `restore-server-checkpoint-${ siteId }` }
+			),
+		onSuccess: ( _result, _checkpointId, noticeId ) => {
+			/* translators: %s: live site name */
+			toast.success( sprintf( __( '%s restored' ), name ), { id: noticeId } );
+			return queryClient.invalidateQueries( {
+				queryKey: serverCheckpointsKey( siteId, provider, remoteSiteId ),
+			} );
+		},
+		onError: ( error, _checkpointId, noticeId ) => {
+			toast.error( __( 'Couldn’t restore the server checkpoint' ), {
+				id: noticeId,
+				description: errorMessage( error ) || undefined,
+			} );
+		},
+	} );
+}
 
 const CHECKPOINTS_QUERY_KEY = [ 'checkpoints' ] as const;
 const CHECKPOINT_STORAGE_QUERY_KEY = [ 'checkpoint-storage' ] as const;
@@ -60,6 +128,7 @@ export function useRestoreCheckpoint( site: Pick< SiteDetails, 'id' | 'name' > )
 	const queryClient = useQueryClient();
 	const refresh = useRefreshCheckpoints();
 	return useMutation( {
+		mutationKey: [ RESTORE_CHECKPOINT_KEY, site.id ],
 		mutationFn: ( checkpointId: string ) => connector.restoreCheckpoint( site.id, checkpointId ),
 		onMutate: () =>
 			toast.processing(

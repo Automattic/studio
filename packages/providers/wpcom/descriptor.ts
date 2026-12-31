@@ -138,6 +138,7 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 		maxPushSize: 5 * 1024 * 1024 * 1024,
 		pull: true,
 		selective: true,
+		serverCheckpoints: ( site ) => ! site.isPressable,
 		content: 'archive',
 		newSite: 'checkout',
 		intro: {

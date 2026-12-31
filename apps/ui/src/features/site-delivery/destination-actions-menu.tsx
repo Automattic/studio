@@ -8,6 +8,7 @@ import {
 } from '@studio/ds/icons';
 import { getProviderSites } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
+import { History } from 'lucide-react';
 import { useConnector, type Snapshot } from '@/data/core';
 import { trackPreviewLink } from '@/data/preview-link-tracks';
 import { CopyLinkMenuItem } from '@/features/clipboard';
@@ -105,6 +106,7 @@ export function DestinationActionsMenu( {
 	triggerRef,
 	onPullPreview,
 	onDeletePreview,
+	onServerCheckpoints,
 	onDisconnect,
 }: {
 	selected: PublishTarget;
@@ -115,6 +117,7 @@ export function DestinationActionsMenu( {
 	triggerRef: Ref< HTMLButtonElement >;
 	onPullPreview?: () => void;
 	onDeletePreview: ( snapshot: Snapshot ) => void;
+	onServerCheckpoints: () => void;
 	onDisconnect: () => void;
 } ) {
 	const connector = useConnector();
@@ -131,6 +134,14 @@ export function DestinationActionsMenu( {
 			{ remote ? (
 				<>
 					<HostedSiteMenuItems provider={ selected.provider } site={ remote } url={ url } />
+					{ connector.capabilities.serverCheckpoints &&
+						getProviderSites( selected.provider ).serverCheckpoints?.( remote ) && (
+							<PublishMenuItem
+								icon={ <History /> }
+								label={ __( 'Server checkpoints…' ) }
+								onClick={ onServerCheckpoints }
+							/>
+						) }
 					<Menu.Separator />
 					<PublishMenuItem
 						icon={ <UnlinkIcon /> }

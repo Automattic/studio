@@ -576,6 +576,111 @@ it( 'keeps a failed disconnect open for retry and preserves the preview after su
 	expect( await screen.findByRole( 'button', { name: 'Publish somewhere else' } ) ).toBeVisible();
 } );
 
+const serverCheckpoint = {
+	id: 'push-1760000000000',
+	createdAt: '2025-10-09T08:53:20.000Z',
+	contents: [ 'database', 'plugins', 'themes' ] as const,
+};
+
+async function openServerCheckpoints( user: ReturnType< typeof setup >[ 'user' ] ) {
+	await openFirstDestination();
+	const menu = await openSiteActions( user );
+	await user.click( within( menu ).getByRole( 'menuitem', { name: 'Server checkpoints…' } ) );
+	return screen.findByRole( 'dialog', { name: `Server checkpoints for ${ live.name }` } );
+}
+
+it( 'loads server checkpoints on demand and shows the undo checkpoint after a confirmed restore', async () => {
+	const checkpoint = { ...serverCheckpoint, contents: [ ...serverCheckpoint.contents ] };
+	const { connector, user } = setup( { getServerCheckpoints: async () => [ checkpoint ] } );
+	expect( connector.getServerCheckpoints ).not.toHaveBeenCalled();
+	const dialog = await openServerCheckpoints( user );
+	expect( await within( dialog ).findByText( /Database, Plugins,? and Themes/ ) ).toBeVisible();
+	expect( connector.getServerCheckpoints ).toHaveBeenCalledExactlyOnceWith(
+		site.id,
+		'wpcom',
+		live.id
+	);
+	await user.click( within( dialog ).getByRole( 'button', { name: 'Restore' } ) );
+	const confirmation = await screen.findByRole( 'alertdialog', {
+		name: `Restore a checkpoint on ${ live.name }?`,
+	} );
+	expect( connector.restoreServerCheckpoint ).not.toHaveBeenCalled();
+	connector.getServerCheckpoints.mockResolvedValue( [
+		{ id: 'push-1760000001000', createdAt: '2025-10-09T08:53:21.000Z', contents: [ 'database' ] },
+		checkpoint,
+	] );
+	await user.click( within( confirmation ).getByRole( 'button', { name: 'Restore checkpoint' } ) );
+	expect( connector.restoreServerCheckpoint ).toHaveBeenCalledExactlyOnceWith(
+		site.id,
+		'wpcom',
+		live.id,
+		checkpoint.id
+	);
+	await waitFor( () =>
+		expect( within( dialog ).getAllByRole( 'button', { name: 'Restore' } ) ).toHaveLength( 2 )
+	);
+} );
+
+it( 'shows the server’s error and lets the user retry loading checkpoints', async () => {
+	const { connector, user } = setup( {
+		getServerCheckpoints: async () => {
+			throw new Error( 'This plan doesn’t support SSH.' );
+		},
+	} );
+	const dialog = await openServerCheckpoints( user );
+	expect( await within( dialog ).findByRole( 'alert' ) ).toHaveTextContent(
+		'This plan doesn’t support SSH.'
+	);
+	connector.getServerCheckpoints.mockResolvedValue( [] );
+	await user.click( within( dialog ).getByRole( 'button', { name: 'Try again' } ) );
+	expect( await within( dialog ).findByText( /keeps the last three/ ) ).toBeVisible();
+} );
+
+it( 'shows an older checkpoint without offering to restore it', async () => {
+	const { user } = setup( {
+		getServerCheckpoints: async () => [
+			{ ...serverCheckpoint, contents: [ 'database' ], unknownOrigin: { path: '/backups/old' } },
+		],
+	} );
+	const dialog = await openServerCheckpoints( user );
+	expect(
+		await within( dialog ).findByText( /can’t verify which site this checkpoint belongs to/ )
+	).toBeVisible();
+	expect( within( dialog ).queryByRole( 'button', { name: 'Restore' } ) ).not.toBeInTheDocument();
+} );
+
+it( 'offers server checkpoints for a WordPress.com site but not a Pressable site', async () => {
+	const pressable = {
+		...live,
+		id: 43,
+		name: 'Pressable site',
+		url: 'https://pressable.example',
+		isPressable: true,
+	};
+	const getSites = async ( provider: string ) =>
+		provider === 'wpcom' ? [ live, pressable ] : [];
+	const { user } = setup( {
+		getRemoteSites: getSites,
+		listAccountSites: getSites,
+		getSiteVisibility: async ( _provider, id ) => ( {
+			url: id === pressable.id ? pressable.url : live.url,
+			launchStatus: 'launched',
+			visibility: 'public',
+		} ),
+	} );
+	await openShare();
+	await switchTo( 'lente.blog' );
+	const menu = await openSiteActions( user );
+	expect( within( menu ).getByRole( 'menuitem', { name: 'Server checkpoints…' } ) ).toBeVisible();
+	await user.keyboard( '{Escape}' );
+	await switchTo( 'pressable.example' );
+	expect(
+		within( await openSiteActions( user ) ).queryByRole( 'menuitem', {
+			name: 'Server checkpoints…',
+		} )
+	).not.toBeInTheDocument();
+} );
+
 it( 'renders the selected provider capabilities and retains another destination’s change dot', async () => {
 	const { user, connector } = setup();
 	await openFirstDestination();
@@ -593,6 +698,7 @@ it( 'renders the selected provider capabilities and retains another destination�
 		'Manage on WordPress.com',
 		'Manage domains',
 		'View backups',
+		'Server checkpoints…',
 		'Disconnect site…',
 	] );
 	await user.click( within( menu ).getByRole( 'menuitem', { name: 'Manage on WordPress.com' } ) );

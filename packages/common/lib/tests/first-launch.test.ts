@@ -80,15 +80,12 @@ it( 'adds the coarse bucket to activation events and leaves other events unchang
 
 	await expect( getActivationTracksProps( TRACKS_EVENTS.PREVIEW_SITE_CREATE ) ).resolves.toEqual( {
 		days_since_first_launch_bucket: '1-7',
-		within_7d_of_first_launch: true,
 	} );
 	await expect( getActivationTracksProps( TRACKS_EVENTS.SYNC_PUSH ) ).resolves.toEqual( {
 		days_since_first_launch_bucket: '1-7',
-		within_7d_of_first_launch: true,
 	} );
 	await expect( getActivationTracksProps( TRACKS_EVENTS.SITE_EXPORT ) ).resolves.toEqual( {
 		days_since_first_launch_bucket: '1-7',
-		within_7d_of_first_launch: true,
 	} );
 	await expect( getActivationTracksProps( TRACKS_EVENTS.SITE_START ) ).resolves.toEqual( {} );
 } );
@@ -116,12 +113,12 @@ it( 'keeps signed-in activation props free of the install id and the raw timesta
 
 	expect( identity ).toEqual( { type: 'wpcom:user_id', id: '123' } );
 	expect( props.days_since_first_launch_bucket ).toBe( '0' );
-	expect( props.within_7d_of_first_launch ).toBe( true );
 	expect( payload ).not.toContain( installId );
 	expect( payload ).not.toContain( String( firstLaunchAt ) );
 	expect( props ).not.toHaveProperty( 'analyticsId' );
 	expect( props ).not.toHaveProperty( 'install_id' );
 	expect( props ).not.toHaveProperty( 'firstLaunchAt' );
+	expect( props ).not.toHaveProperty( 'within_7d_of_first_launch' );
 } );
 
 it( 'reuses the config file time for an older install that has no first-launch stat', async () => {

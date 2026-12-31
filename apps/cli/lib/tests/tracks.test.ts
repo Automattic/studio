@@ -231,7 +231,6 @@ it( 'adds the first-launch bucket to activation events and never the install id 
 		event === TRACKS_EVENTS.SITE_EXPORT
 			? {
 					days_since_first_launch_bucket: '1-7',
-					within_7d_of_first_launch: true,
 			  }
 			: {}
 	);
@@ -255,11 +254,11 @@ it( 'adds the first-launch bucket to activation events and never the install id 
 		expect( call[ 1 ] ).toEqual( { type: 'wpcom:user_id', id: '12345' } );
 		expect( call[ 2 ] ).toMatchObject( {
 			days_since_first_launch_bucket: '1-7',
-			within_7d_of_first_launch: true,
 		} );
 		expect( JSON.stringify( call ) ).not.toContain( 'install-uuid' );
 		expect( call[ 2 ] ).not.toHaveProperty( 'firstLaunchAt' );
 		expect( call[ 2 ] ).not.toHaveProperty( 'analyticsId' );
+		expect( call[ 2 ] ).not.toHaveProperty( 'within_7d_of_first_launch' );
 	}
 	expect( mockRecord.mock.calls[ 3 ][ 2 ] ).not.toHaveProperty( 'days_since_first_launch_bucket' );
 } );

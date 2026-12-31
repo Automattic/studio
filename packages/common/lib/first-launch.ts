@@ -122,9 +122,7 @@ export async function getActivationTracksProps( event: TracksEventName ): Promis
 	if ( firstLaunchAt === undefined ) {
 		return {};
 	}
-	const bucket = daysSinceFirstLaunchBucket( firstLaunchAt );
 	return {
-		days_since_first_launch_bucket: bucket,
-		within_7d_of_first_launch: bucket === '0' || bucket === '1-7',
+		days_since_first_launch_bucket: daysSinceFirstLaunchBucket( firstLaunchAt ),
 	};
 }

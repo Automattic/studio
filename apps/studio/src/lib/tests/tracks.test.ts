@@ -135,7 +135,6 @@ it( 'adds the first-launch bucket to activation events and never the install id 
 	mockOptedOut.mockResolvedValue( false );
 	mockActivationProps.mockResolvedValue( {
 		days_since_first_launch_bucket: '0',
-		within_7d_of_first_launch: true,
 	} );
 	mockIdentify.mockImplementation( async ( props ) => ( {
 		identity: { type: 'wpcom:user_id', id: '12345' },
@@ -147,7 +146,6 @@ it( 'adds the first-launch bucket to activation events and never the install id 
 	expect( mockIdentify ).toHaveBeenCalledWith(
 		expect.objectContaining( {
 			days_since_first_launch_bucket: '0',
-			within_7d_of_first_launch: true,
 		} )
 	);
 	expect( mockRecord ).toHaveBeenCalledWith(
@@ -155,9 +153,9 @@ it( 'adds the first-launch bucket to activation events and never the install id 
 		{ type: 'wpcom:user_id', id: '12345' },
 		expect.objectContaining( {
 			days_since_first_launch_bucket: '0',
-			within_7d_of_first_launch: true,
 		} )
 	);
+	expect( mockRecord.mock.calls[ 0 ][ 2 ] ).not.toHaveProperty( 'within_7d_of_first_launch' );
 	expect( JSON.stringify( mockRecord.mock.calls[ 0 ] ) ).not.toContain( 'install-uuid' );
 } );
 

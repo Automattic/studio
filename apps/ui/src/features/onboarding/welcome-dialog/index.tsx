@@ -19,6 +19,8 @@ import { AccountPromptDialog } from '@/features/account';
 import styles from './style.module.css';
 import type { OnboardingAnalytics } from '@studio/common/lib/auth-tracks';
 
+type WelcomeAction = NonNullable< OnboardingAnalytics[ 'action' ] >;
+
 export function WelcomeDialog() {
 	return useWelcomeOpen() ? <WelcomeFlow /> : null;
 }
@@ -35,6 +37,7 @@ function WelcomeFlow() {
 	const [ finishing, setFinishing ] = useState( false );
 	const [ finishError, setFinishError ] = useState( false );
 	const finishingRef = useRef( false );
+	const actionRef = useRef< WelcomeAction | undefined >( undefined );
 	const analyticsId = useId();
 	const popup = useRef< HTMLDivElement | null >( null );
 	const [ journeyId ] = useState( () => crypto.randomUUID() );
@@ -51,7 +54,10 @@ function WelcomeFlow() {
 	);
 
 	const finish = useCallback(
-		async ( completionPath: OnboardingAnalytics[ 'completion_path' ] = 'dismissed' ) => {
+		async (
+			completionPath: OnboardingAnalytics[ 'completion_path' ] = 'dismissed',
+			action: WelcomeAction | undefined = actionRef.current
+		) => {
 			if ( finishingRef.current ) return;
 			finishingRef.current = true;
 			setFinishing( true );
@@ -59,6 +65,7 @@ function WelcomeFlow() {
 			try {
 				await connector.setOnboardingCompleted( true, {
 					completion_path: completionPath,
+					...( action ? { action } : {} ),
 					journey_id: journeyId,
 				} );
 				queryClient.setQueryData( ONBOARDING_COMPLETED_QUERY_KEY, true );
@@ -100,13 +107,29 @@ function WelcomeFlow() {
 			} }
 			title={ __( 'Welcome to WordPress Studio' ) }
 			description={ __(
-				'With a WordPress.com account, you can build with the agent, share previews, and publish.'
+				'Create a site on your computer in seconds. Log in to WordPress.com to build with the agent, share previews, and publish.'
 			) }
 			source="onboarding"
 			analytics={ { placement: 'welcome', intent: 'onboarding', journey_id: journeyId } }
-			onSkip={ () => void finish( 'continue_without_account' ) }
-			onAuthenticateStart={ () => setAuthenticationStarted( true ) }
-			onContinue={ authUser ? () => void finish( 'authenticated_continue' ) : undefined }
+			leadAction={ {
+				label: __( 'Create your first site' ),
+				onClick: () => {
+					actionRef.current = 'create_site';
+					void finish( 'continue_without_account', 'create_site' );
+				},
+			} }
+			onAuthenticateStart={ () => {
+				actionRef.current = 'log_in';
+				setAuthenticationStarted( true );
+			} }
+			onContinue={
+				authUser
+					? () => {
+							actionRef.current = 'log_in';
+							void finish( 'authenticated_continue', 'log_in' );
+					  }
+					: undefined
+			}
 			busy={ finishing || authLoading }
 			disabled={ savePreferences.isPending }
 			beforeActions={

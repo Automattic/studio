@@ -36,6 +36,7 @@ export function AccountPrompt( {
 	onContinue,
 	onSkip,
 	secondaryLabel,
+	leadAction,
 	busy,
 	disabled,
 	flush,
@@ -55,6 +56,7 @@ export function AccountPrompt( {
 	onContinue?: () => void;
 	onSkip?: () => void;
 	secondaryLabel?: string;
+	leadAction?: { label: string; onClick: () => void };
 	busy?: boolean;
 	disabled?: boolean;
 	/** Drops the offsets that space it inside a dialog, for a container that spaces it already. */
@@ -86,12 +88,23 @@ export function AccountPrompt( {
 		offline && ! onContinue
 			? __( 'Connect to the internet to log in or create an account.' )
 			: description;
+	const accountIsSecondary = Boolean( leadAction );
 	const actions = (
 		<>
 			{ beforeActions }
-			{ onContinue ? (
+			{ leadAction && (
 				<Button
 					variant="accent"
+					size="xl"
+					disabled={ busy || disabled }
+					onClick={ leadAction.onClick }
+				>
+					{ leadAction.label }
+				</Button>
+			) }
+			{ onContinue ? (
+				<Button
+					variant={ accountIsSecondary ? 'outline' : 'accent' }
 					loadingMode="replace"
 					size="xl"
 					disabled={ busy || disabled }
@@ -106,10 +119,11 @@ export function AccountPrompt( {
 					analytics={ context }
 					scope={ scope }
 					disabled={ busy || disabled }
+					secondary={ accountIsSecondary }
 					onAuthenticateStart={ onAuthenticateStart }
 				/>
 			) }
-			{ onSkip && (
+			{ onSkip && ! leadAction && (
 				<Button variant="muted-ghost" disabled={ busy || disabled } onClick={ onSkip }>
 					{ secondaryLabel ?? __( 'Not now' ) }
 				</Button>

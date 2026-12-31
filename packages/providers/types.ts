@@ -375,6 +375,9 @@ export interface Provider< Config = unknown, Site extends RemoteSite = RemoteSit
 		paidDefaultModel?: AiModelId;
 		// The model that designs a site, whatever model the chat is on; the chat's without one.
 		designModel?: AiModelId;
+		// The cheapest model, for a short call beside the chat such as suggesting the next message:
+		// one model, or the one that goes with the chat's. Without one, Studio makes no such call.
+		cheapModel?: AiModelId | ( ( chatModel: AiModelId ) => AiModelId | undefined );
 		// Whether the account generates images; without it, the provider doesn't.
 		generatesImages?( config: Config ): boolean;
 		// The provider runs more models than it lists: the account's owner picks which to offer
@@ -900,9 +903,28 @@ export interface LiveSiteAccess {
 	close(): Promise< void >;
 }
 
+// What a push replaced on a remote site, saved there so it can be restored.
+export interface RemoteCheckpoint {
+	id: string;
+	createdAt: string;
+	contents: ( 'database' | 'plugins' | 'themes' | 'drop-in' )[];
+	// Older backups have no record of the site they belong to and cannot be restored.
+	unknownOrigin?: { path: string };
+}
+
 // Sends local sites to a provider's sites and brings them back. The provider
 // owns the remote side; Studio builds the content and applies what it pulls.
 export interface SitesServices< Config, Site extends RemoteSite > {
+	checkpoints?: {
+		validateId( id: string ): void;
+		list( config: Config | undefined, site: Site ): Promise< RemoteCheckpoint[] >;
+		restore(
+			config: Config | undefined,
+			site: Site,
+			id: string,
+			confirm?: ( checkpoint: RemoteCheckpoint ) => Promise< boolean >
+		): Promise< string | undefined >;
+	};
 	activation?(
 		config: Config | undefined,
 		id: Site[ 'id' ],

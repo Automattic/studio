@@ -609,8 +609,10 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			return uploadFile( file, signal );
 		},
 
-		getVoiceInputStatus: () => api< VoiceInputStatus >( '/voice-input' ),
-		prepareVoiceInput: () => api< void >( '/voice-input/model', { method: 'POST' } ),
+		getVoiceInputStatus: ( model ) =>
+			api< VoiceInputStatus >( `/voice-input${ model ? `?model=${ model }` : '' }` ),
+		prepareVoiceInput: ( model ) =>
+			api< void >( `/voice-input/model${ model ? `?model=${ model }` : '' }`, { method: 'POST' } ),
 		async transcribeVoiceInput( samples, language ) {
 			const query = language ? `?language=${ encodeURIComponent( language ) }` : '';
 			const { text } = await api< { text: string } >( `/voice-input/transcriptions${ query }`, {

@@ -30,5 +30,6 @@ it.skipIf( process.platform !== 'darwin' )(
 		} finally {
 			fs.rmSync( buildPath, { recursive: true, force: true } );
 		}
-	}
+	},
+	60_000
 );

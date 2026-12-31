@@ -99,6 +99,7 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 		defaultModel: 'fast',
 		paidDefaultModel: 'balanced',
 		designModel: 'strong',
+		cheapModel: 'fast',
 		generatesImages: () => true,
 	},
 	sites: {

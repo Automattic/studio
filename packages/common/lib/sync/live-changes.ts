@@ -86,7 +86,9 @@ function getLiveChangesMessage(
 	);
 }
 
-type SyncedConnection = Parameters< typeof getLastSyncTime >[ 0 ];
+type SyncedConnection =
+	| ( NonNullable< Parameters< typeof getLastSyncTime >[ 0 ] > & { databaseRestored?: boolean } )
+	| undefined;
 
 /** What the live-changes check found before a push that replaces the live database. */
 export type LiveChangesCheck =
@@ -111,6 +113,18 @@ export async function checkLiveChanges( {
 	siteName: string;
 	fetchChanges: ( since: string ) => Promise< LiveChanges >;
 } ): Promise< LiveChangesCheck > {
+	if ( connection?.databaseRestored ) {
+		return {
+			kind: 'changed',
+			message: sprintf(
+				/* translators: %s: site name */
+				__(
+					'The database of %s was restored from a server checkpoint since your last sync. Publishing the database replaces it, so what the restore brought back would be lost.'
+				),
+				siteName
+			),
+		};
+	}
 	const since = getLastSyncTime( connection );
 	if ( ! since ) {
 		return { kind: 'skipped' };

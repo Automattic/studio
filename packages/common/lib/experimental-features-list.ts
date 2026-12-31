@@ -55,8 +55,7 @@ export const EXPERIMENTAL_FEATURES: Record< ExperimentalFeatureId, ExperimentalF
 	},
 	voiceInput: {
 		name: () => __( 'Voice input' ),
-		description: () =>
-			__( 'Speak your message in the composer. A speech model on this computer writes it.' ),
+		description: () => __( 'Speak your message in the composer instead of typing it.' ),
 		owner: 'senadir',
 		envVar: 'STUDIO_VOICE_INPUT',
 		// The ones transcribe.cpp publishes a native library for.

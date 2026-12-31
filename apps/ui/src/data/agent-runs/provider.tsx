@@ -293,6 +293,9 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 					dispatchSession( payload.sessionId, { type: 'turn_completed' } );
 					return;
 				}
+				case 'prompt.suggested':
+					dispatchSession( payload.sessionId, { type: 'prompt_suggested', text: event.text } );
+					return;
 				case 'run.interrupting':
 					dispatchSession( payload.sessionId, { type: 'interrupt_requested' } );
 					return;

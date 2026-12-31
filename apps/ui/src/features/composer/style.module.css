@@ -123,7 +123,12 @@
 	padding: var( --space-2 ) 0;
 }
 
-.shell[data-inline] .placeholder {
+.shell[data-inline] .waveform {
+	margin-inline: 0;
+	margin-block-end: var( --space-2 );
+}
+
+.shell[data-inline] :is( .placeholder, .emptyWaveform ) {
 	inset-block-start: var( --space-2 );
 	inset-inline: 0;
 }
@@ -155,6 +160,31 @@
 	font-size: var( --text-sm );
 	line-height: var( --text-sm--line-height );
 	pointer-events: none;
+}
+
+.suggestion {
+	composes: placeholder;
+	display: flex;
+	gap: var( --space-2 );
+	align-items: center;
+	overflow: visible;
+}
+
+.suggestionText {
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+	min-width: 0;
+}
+
+.waveform {
+	position: relative;
+	margin-inline: var( --composer-input-inset );
+}
+
+/* Takes the placeholder's line. */
+.emptyWaveform {
+	position: absolute;
+	inset-block-start: var( --composer-input-inset );
+	inset-inline: var( --composer-input-inset );
 }
 
 .leftActions,

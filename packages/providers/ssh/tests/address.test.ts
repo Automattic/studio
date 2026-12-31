@@ -18,6 +18,16 @@ describe( 'parseSshAddress', () => {
 		} );
 	} );
 
+	it( 'reads one site of a network', () => {
+		for ( const [ address, site ] of [
+			[ 'deploy@acme.com:/srv/www?site=news.acme.com', 'news.acme.com' ],
+			[ 'ssh://deploy@acme.com:2222/srv/www?site=acme.com/news', 'acme.com/news' ],
+		] ) {
+			expect( parseSshAddress( address ) ).toMatchObject( { path: '/srv/www', site } );
+			expect( formatSshAddress( parseSshAddress( address )! ) ).toBe( address );
+		}
+	} );
+
 	it( 'refuses what ssh would read as an option, or a shell would run', () => {
 		for ( const address of [
 			'-oProxyCommand=evil:/srv',

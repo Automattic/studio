@@ -12,7 +12,11 @@ import { PROTOCOL_PREFIX } from '../../packages/common/constants';
 import { RecommendedPHPVersion } from '../../packages/common/types/php-versions';
 import { dmgLayout } from '../../scripts/dmg-layout';
 import { copyVcRuntimeToSpeechEngine } from '../../scripts/speech-engine-vc-runtime';
-import { buildNetworkPathNative, buildSpotlightNative } from './native/build';
+import {
+	buildNetworkPathNative,
+	buildSpotlightNative,
+	buildSystemSpeechNative,
+} from './native/build';
 import { squirrelWindowsSign, windowsSign } from './windowsSign';
 import type { ForgeConfig } from '@electron-forge/shared-types';
 
@@ -24,8 +28,9 @@ const displayName = 'WordPress Studio';
 
 const config: ForgeConfig = {
 	packagerConfig: {
-		// The speech engine's libraries are loaded by the system, which can't read the archive.
-		asar: { unpack: '{native/*.node,**/node_modules/@transcribe-cpp/**}' },
+		// The system loads the speech engine's libraries and runs the system-speech program, and it
+		// can't read the archive.
+		asar: { unpack: '{**/native/system-speech,**/node_modules/@transcribe-cpp/**}' },
 		// macOS only lets an app handle URL schemes its Info.plist declares.
 		protocols: [ { name: 'Studio', schemes: [ PROTOCOL_PREFIX ] } ],
 		extendInfo: {
@@ -42,6 +47,7 @@ const config: ForgeConfig = {
 				if ( platform === 'darwin' ) {
 					buildSpotlightNative( arch, path.join( buildPath, 'native', 'spotlight.node' ) );
 					buildNetworkPathNative( arch, path.join( buildPath, 'native', 'network-path.node' ) );
+					buildSystemSpeechNative( arch, path.join( buildPath, 'native', 'system-speech' ) );
 				}
 			},
 		],
@@ -240,10 +246,12 @@ const config: ForgeConfig = {
 				} );
 
 			// Packages that ship prebuilt binaries per platform, such as the keychain's, install the
-			// target's: Windows and Linux arm64 builds run on x64 machines.
+			// target's: Windows and Linux arm64 builds run on x64 machines. Install scripts run on the build
+			// machine, where koffi's can't load the target's binary and then needs CMake to compile one.
 			const targetEnv = {
 				npm_config_os: platform,
 				npm_config_cpu: arch,
+				npm_config_ignore_scripts: 'true',
 				...( platform === 'linux' && { npm_config_libc: 'glibc' } ),
 			};
 

@@ -37,6 +37,7 @@ import { SettingsHelpLink } from '../settings-help-link';
 import { AccountDataSection } from './account-data-section';
 import { AccountSection } from './account-section';
 import { ColorTintSettings } from './color-tint-settings';
+import { DictationSection } from './dictation-section';
 import { ExperimentalSection } from './experimental-section';
 import { UNSET, toPreferencesFormData, toPreferencesPatch } from './preferences';
 import {
@@ -352,6 +353,17 @@ function PreferencesPanel( {
 						onChange={ ( batchAnnotations ) => onChange( { batchAnnotations } ) }
 					/>
 				</SettingsRow>
+				<SettingsRow
+					settingId="prompt-suggestions"
+					title={ __( 'Suggest your next message' ) }
+					description={ __( 'Press Tab in the composer to use the suggestion.' ) }
+				>
+					<SettingsToggle
+						label={ __( 'Suggest your next message' ) }
+						checked={ data.promptSuggestions }
+						onChange={ ( promptSuggestions ) => onChange( { promptSuggestions } ) }
+					/>
+				</SettingsRow>
 				{ showSiteConfirmations && (
 					<SettingsRow
 						settingId="site-confirmations"
@@ -386,6 +398,7 @@ function PreferencesPanel( {
 					</SettingsRow>
 				) }
 			</SettingsGroup>
+			{ connector.capabilities.localMachine && <DictationSection /> }
 			<SidebarSettings />
 			<SettingsGroup title={ __( 'Interface' ) }>
 				<SettingsRow

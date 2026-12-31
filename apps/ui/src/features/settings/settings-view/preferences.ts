@@ -35,6 +35,7 @@ export interface PreferencesFormData {
 	openChatOnSiteStart: boolean;
 	hideFrontendAdminBar: boolean;
 	batchAnnotations: boolean;
+	promptSuggestions: boolean;
 }
 
 // The saved locale can be any string the main process resolved (including ones
@@ -64,6 +65,7 @@ export function toPreferencesFormData( prefs: UserPreferences ): PreferencesForm
 		openChatOnSiteStart:
 			prefs.openChatOnSiteStart ?? INTERFACE_PREFERENCE_DEFAULTS.openChatOnSiteStart,
 		batchAnnotations: prefs.batchAnnotations ?? INTERFACE_PREFERENCE_DEFAULTS.batchAnnotations,
+		promptSuggestions: prefs.promptSuggestions ?? INTERFACE_PREFERENCE_DEFAULTS.promptSuggestions,
 		hideFrontendAdminBar: prefs.hideFrontendAdminBar ?? DEFAULT_HIDE_FRONTEND_ADMIN_BAR,
 	};
 }

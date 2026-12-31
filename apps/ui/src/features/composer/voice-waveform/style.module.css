@@ -1,0 +1,27 @@
+.root {
+	height: 20px;
+	overflow: hidden;
+	color: var( --accent-text );
+	pointer-events: none;
+	animation: appear var( --motion-duration-overlay ) var( --motion-ease-enter );
+}
+
+.root:dir( rtl ) {
+	transform: scaleX( -1 );
+}
+
+.bars {
+	position: absolute;
+	inset-block-start: 0;
+	right: 0;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2px;
+	stroke-linecap: round;
+}
+
+@keyframes appear {
+	from {
+		opacity: 0;
+	}
+}

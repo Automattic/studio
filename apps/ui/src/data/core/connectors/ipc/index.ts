@@ -323,8 +323,9 @@ export function createIpcConnector(): Connector {
 			return ( await ipcApi.readLocalMediaFile( path ) ) as LocalMediaFile;
 		},
 
-		getVoiceInputStatus: () => ipcApi.getVoiceInputStatus() as Promise< VoiceInputStatus >,
-		prepareVoiceInput: () => ipcApi.prepareVoiceInput() as Promise< void >,
+		getVoiceInputStatus: ( model ) =>
+			ipcApi.getVoiceInputStatus( model ) as Promise< VoiceInputStatus >,
+		prepareVoiceInput: ( model ) => ipcApi.prepareVoiceInput( model ) as Promise< void >,
 		transcribeVoiceInput: ( samples, language ) =>
 			ipcApi.transcribeVoiceInput(
 				new Float32Array( samples ).buffer,

@@ -22,6 +22,7 @@ import {
 	DEFAULT_PROVIDER_ID,
 	generatesImages,
 	getAiModels,
+	getCheapAiModel,
 	getDesignAiModel,
 	getProvider,
 	NotConnectedError,
@@ -136,6 +137,16 @@ export async function resolveAiConnection(
 		}
 		throw error;
 	}
+}
+
+// The provider's cheapest model, for a short call beside a chat on `chat`. Nothing when the
+// provider names none or the model can't be reached: the call is then skipped, not reported.
+export async function resolveCheapAiConnection(
+	chat: ChatModel,
+	options: ConnectOptions = {}
+): Promise< AiConnection | undefined > {
+	const model = getCheapAiModel( chat.provider, chat.model );
+	return model && connect( chat.provider, model, options ).catch( () => undefined );
 }
 
 // The remote site's own agent, which a chat that chose it talks to in place of the model.

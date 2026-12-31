@@ -20,7 +20,7 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 		'inspect_design',
 		'Inspects the RENDERED DOM of a live page to diagnose visual issues at their root cause. ' +
 			"Given CSS selectors, returns each matched element's tag and class list, bounding box (so you can see actual rendered width/height vs intent), " +
-			'the start of its inner HTML, curated computed styles (box model, background, typography, flex/grid, borders), ' +
+			'curated computed styles (box model, background, typography, flex/grid, borders), ' +
 			'and the ancestor chain of layout classes (is-layout-constrained, alignfull, wp-block-group) that controls width and spacing. ' +
 			'Margin, padding, background, border, shadow, flex/grid, position, transform, opacity, text-align and letter-spacing styles that are not listed have their default value, such as `0px`, `none` or `normal`. ' +
 			"A selector's first match lists its styles in `computedStyle`. Each later match lists in `differsFromFirst` only the styles that differ from the first match; an empty object means the same styles. " +

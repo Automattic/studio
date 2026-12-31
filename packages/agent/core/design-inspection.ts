@@ -138,7 +138,7 @@ function trimAncestor( ancestor: string ): string {
 }
 
 const MAX_MATCHES_PER_SELECTOR = 5;
-const HTML_PREVIEW_LENGTH = 240;
+const HTML_PREVIEW_LENGTH = 400;
 const ANCESTOR_DEPTH = 6;
 
 export interface DesignInspectionOptions {
@@ -199,7 +199,7 @@ export async function inspectPage(
 						computed[ prop ] = style.getPropertyValue( prop ).trim();
 					}
 					const rect = el.getBoundingClientRect();
-					const html = el.innerHTML.replace( /\s+/g, ' ' ).trim();
+					const html = el.outerHTML;
 					return {
 						tag: el.tagName.toLowerCase(),
 						id: el.id || undefined,
@@ -211,7 +211,7 @@ export async function inspectPage(
 							height: Math.round( rect.height ),
 						},
 						computedStyle: computed,
-						innerHTMLPreview:
+						outerHTMLPreview:
 							html.length > htmlPreviewLength ? html.slice( 0, htmlPreviewLength ) + '…' : html,
 					};
 				};

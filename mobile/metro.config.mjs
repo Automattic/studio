@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { getDefaultConfig } from 'expo/metro-config.js';
+import { getDefaultConfig } from 'expo/metro-config';
 
 // The app shares Studio's own code for talking to sites. Its packages are in the repository's root.
 const root = path.resolve( import.meta.dirname, '..' );

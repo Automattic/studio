@@ -1,8 +1,9 @@
 import { META_MODELS } from '@earendil-works/pi-ai/providers/meta.models';
 import { fetchModelList, piCatalog, versionOf } from '../catalog';
-import { MODELS_URL } from './account';
 import { META_AI_MODELS } from './descriptor';
 import type { MetaConfig } from './config';
+
+export const MODELS_URL = 'https://api.meta.ai/v1/models';
 
 /**
  * Muse models, such as `muse-spark-1.3`, the newest of Studio's families (Spark, Wonder)

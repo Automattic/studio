@@ -415,7 +415,7 @@ The site's admins can decide too. Everyone in the conversation sees the request,
 
 WordPress Studio shows requests in the chat, on live and local sites.
 
-**A person can let a bot go ahead.** On a live site, someone can have their own approval given automatically for what they ask one bot to do, in that bot's menu in **Settings → Bots**. They're still asked about what other people, other bots or automations want, and about anything the site says always needs a person.
+**A person can let a bot go ahead.** On a live site, someone can have their own approval given automatically for what they ask one bot to do, from a request itself or in that bot's menu in **Settings → Bots**. It can be for everything, or for one kind of change. They're still asked about what other people, other bots or automations want, and about anything the site says always needs a person.
 
 **Whoever manages a bot can set this for others,** for everyone or one person, and for every change or one kind of change. For example, Rich doesn't have to confirm, but refunding an order always asks. It's under **Confirming changes** in the bot's menu. The most specific setting counts, and a kind of change counts as more specific than a person. Someone who chose to be asked is always asked. None of this lets anyone make a change they couldn't make themselves.
 

@@ -77,6 +77,38 @@ See the Pull section for more details on the available options.
 
 When the user initiates the **Push**, Studio creates a backup archive containing only the files and database the user has selected. Studio then applies it to the site over SSH, as it does for any SSH site (`ssh-sites.md`, WordPress.com sites), with a key WordPress.com gives the site for that push. The process is non-destructive: existing files and data not included in the backup are left unchanged. Pressable sites have no such key, and WordPress.com refuses one to a plan without SSH (the eCommerce and Personal trials), so for those Studio uploads the archive to the WPcom API, which restores the selected components through Jetpack Backup.
 
+### Live changes guard
+
+Pushing the database replaces the live one, so whatever changed on the live site since the local copy was taken would be lost. Before a push that includes the database (`all` or `sqls`) to a WordPress.com, Pressable or SSH site, Studio asks the live site what changed since the connection's last pull or push that included the database (`lastDatabaseSyncTimestamp`; a file-only sync doesn't move it. For a pull it is the time the copy started, so a change made during a long pull counts; for a push, the time the pushed database went live):
+
+- content: posts of any type and status, including pages and trashed posts, modified since then, and media uploaded since then,
+- design: templates, template parts, navigation menus (block and classic), synced patterns and global styles modified since then,
+- comments made since then,
+- over SSH, WooCommerce orders placed or updated since then, whether WooCommerce keeps them in its own table or as posts.
+
+The check goes the way the push does. Over SSH, for SSH sites and WordPress.com sites, Studio counts them in the database with its own WP-CLI, without loading the site's plugins, and corrects for a server clock that differs from the computer's.
+
+Pressable sites and WordPress.com plans without SSH go through the WordPress.com REST API, which filters by these times on its side. Posts and menu items take the time in UTC; the comments and media endpoints compare it with the site's local dates, so Studio sends those the site's local time, using the offset the site's time zone had then rather than today's, and the earlier reading when the clocks went back. When something changed, the push stops before exporting anything:
+
+- In a terminal, `studio push` says what changed and asks whether to overwrite it. Without a terminal it fails with the code `live_changed`; `--overwrite-live-changes` pushes anyway.
+- The Publish panel's notice says what changed, and its update button becomes **Publish anyway** while the selection still includes the database. Confirming it pushes again with `overwriteLiveChanges`.
+- The Studio Code agent's `site_push` tool fails with the same message and takes `overwriteLiveChanges` once the user chooses to publish anyway.
+
+Pulling instead keeps the live changes, but it replaces the local database too, so the local changes would have to be made again.
+
+The check lives in `checkLiveChanges` (`packages/common/lib/sync/live-changes.ts`), which the CLI's push runs; the Studio apps and the agent push through it. A check that fails, for example on a site without SSH that turned off its REST API, stops the push the same way, and the message says that Studio could not check. When only some of its API requests fail, a change the others found still stops the push.
+
+This is interim protection, not merging. It does not see:
+
+- orders on sites without SSH access from Studio, such as Pressable ones,
+- settings, users or plugin tables, such as form entries,
+- changes made after the check, while the push runs,
+- items deleted permanently on the live site (emptied trash, a reset template, a deleted comment),
+- changes on a connection that was never synced with the database, or was disconnected and connected again, since there is nothing to compare with,
+- changes on those sites hidden by a clock that differs from WordPress.com's, since the sync time comes from the local clock.
+
+The safe site publishing proposal (Automattic/studio#6024, `docs/design-docs/safe-site-publishing.md` on its branch) describes the intended model, which merges live and local changes instead.
+
 ## Limitations
 
 Currently, Studio Sync does not support selective syncing of specific site elements, such as syncing only a single plugin, specific folder, or table. All sync operations involve the entire site, including the full database and wp-content files.

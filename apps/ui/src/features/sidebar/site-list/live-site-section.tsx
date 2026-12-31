@@ -1,6 +1,7 @@
 import {
 	Badge,
 	Menu,
+	NotificationDot,
 	SidebarIconButton,
 	SidebarMenuActions,
 	SidebarMenuButton,
@@ -10,31 +11,26 @@ import {
 	ThumbnailPreviewTrigger,
 	type createThumbnailPreviewHandle,
 } from '@studio/ds';
-import { EllipsisVerticalIcon, SquarePenIcon, TriangleAlertIcon } from '@studio/ds/icons';
-import { useParams } from '@tanstack/react-router';
+import { HashIcon, SquarePenIcon, TriangleAlertIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { useState, type MouseEvent, type PointerEvent } from 'react';
+import { useRef, useState, type ReactNode, type RefObject } from 'react';
+import { canStartSiteChat } from '@/data/use-open-site';
 import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
 import { describePreviewExpiry } from '@/data/live-preview';
 import { getEnvironmentLabel, getSiteType, siteIcons } from '@/data/site-environment';
-import { getRemoteSiteName } from '@/data/remote-site-name';
 import { sitePinKey } from '@/data/queries/use-sidebar-pins';
-import { useSiteConversations } from '@/data/queries/use-site-conversations';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useUserLocale } from '@/data/queries/use-user-locale';
-import { useSidebarOpen } from '@/data/use-sidebar-collapsed';
 import { LiveSiteMenuItems, SiteSectionSubmenu, useLiveSiteActions } from '@/features/sites';
-import { BulkMenu, useIsBulkTarget, useRowPressed, useSelectableRow } from './selection';
+import { useRowPressed, useSelectableRow } from './selection';
+import { SiteRowActionsMenu, SiteRowMenu } from './site-row-menu';
 import { memoRow } from './sidebar-reorderable-list';
 import { SiteChats, SiteChatsToggle } from './site-chats';
 import styles from './style.module.css';
 import type { SiteRow } from './sidebar-collections';
 import type { AiSessionSummary } from '@/data/core';
 import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
-
-const stopPropagation = ( event: MouseEvent< HTMLElement > | PointerEvent< HTMLElement > ) =>
-	event.stopPropagation();
 
 // A remote site in live mode: its chats work on it directly, and it has no server to start.
 export const LiveSiteSection = memoRow( function LiveSiteSection( {
@@ -56,6 +52,13 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	onReorderChats,
 	onSiteOpen,
 	itemProps,
+	showUnread,
+	mentioned,
+	conversationUnread,
+	conversationActive,
+	multiplayerContent,
+	channelLayout,
+	onNewChannel,
 }: {
 	rowLabel: string;
 	thumbnailPreview: ReturnType< typeof createThumbnailPreviewHandle< string > >;
@@ -75,11 +78,17 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	onReorderChats: ( row: SiteRow, ids: string[] ) => void;
 	onSiteOpen?: () => void;
 	itemProps?: ReorderableItemProps;
+	showUnread?: boolean;
+	mentioned?: boolean;
+	conversationUnread?: boolean;
+	conversationActive?: boolean;
+	multiplayerContent?: ReactNode;
+	channelLayout?: boolean;
+	onNewChannel?: ( focus: RefObject< HTMLButtonElement | null > ) => void;
 } ) {
 	const { site } = row;
 	const SiteIcon = siteIcons[ getSiteType( site.liveRemote?.site ) ];
 	const selectable = useSelectableRow( sitePinKey( site.id ) );
-	const bulk = useIsBulkTarget( sitePinKey( site.id ) );
 	const pressed = useRowPressed( sitePinKey( site.id ) );
 	const [ menuOpen, setMenuOpen ] = useState< 'context' | 'actions' | null >( null );
 	const handleMenuChange = ( menu: 'context' | 'actions', open: boolean ) => {
@@ -94,25 +103,42 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	const { draft } = useSiteChatDraft( site.id );
 	const pendingChat =
 		draft.pendingPrompt !== undefined && ! chats.some( ( chat ) => chat.id === draft.sessionId );
-	const conversations = useSiteConversations( site, useSidebarOpen() && expanded );
-	const activeConversationId = useParams( {
-		strict: false,
-		select: ( params ) => ( params.siteId === site.id ? params.conversationId : undefined ),
-	} );
-	const hasChats = chats.length > 0 || pendingChat || conversations.length > 0;
-	const showChats = expanded && ( hasChats || loadError );
+	const hasChats = chats.length > 0 || pendingChat;
+	const hasContent = hasChats || !! multiplayerContent;
+	const showContent = expanded && ( hasContent || loadError );
+	const unread =
+		showUnread &&
+		! showContent &&
+		( conversationUnread || chats.some( ( chat ) => chat.unread && chat.id !== activeSessionId ) );
 	const agentActivity = useSiteAgentActivity( row.sessionIds );
 	const needsInput = ! expanded && agentActivity === 'pending-question';
 	const highlighted =
 		isContextActive ||
 		( isChatActive &&
-			( ! showChats ||
-				( ! activeSessionId &&
-					! pendingChat &&
-					! conversations.some( ( { id } ) => id === activeConversationId ) ) ) );
+			( ! showContent || ( ! activeSessionId && ! pendingChat && ! conversationActive ) ) );
 	const actions = useLiveSiteActions( site, { onOpen: onSiteOpen } );
-	const siteName = getRemoteSiteName( site );
+	const labelRef = useRef< HTMLButtonElement >( null );
+	const actionsRef = useRef< HTMLButtonElement >( null );
+	const channelItem = ( focus: RefObject< HTMLButtonElement | null > ) =>
+		onNewChannel && (
+			<Menu.Item onClick={ () => onNewChannel( focus ) }>
+				<HashIcon />
+				{ __( 'New channel' ) }
+			</Menu.Item>
+		);
 	const sectionMenu = <SiteSectionSubmenu siteIds={ [ site.id ] } pinned={ actions.pinned } />;
+	const actionsMenu = (
+		<SiteRowActionsMenu
+			triggerRef={ actionsRef }
+			actions={ actions }
+			open={ menuOpen === 'actions' }
+			onOpenChange={ ( open ) => handleMenuChange( 'actions', open ) }
+		>
+			{ channelItem( actionsRef ) }
+			<LiveSiteMenuItems actions={ actions } sectionMenu={ sectionMenu } />
+		</SiteRowActionsMenu>
+	);
+	const canToggle = !! onToggle && ( hasContent || loadError );
 
 	return (
 		<SidebarMenuItem { ...itemProps } className={ clsx( styles.site, itemProps?.className ) }>
@@ -122,68 +148,71 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 				disabled={ menuOpen !== null || !! itemProps?.[ 'data-reorder-preview' ] }
 				render={
 					<SidebarMenuRow>
-						<Menu.ContextMenuRoot
+						<SiteRowMenu
+							actions={ actions }
 							open={ menuOpen === 'context' }
 							onOpenChange={ ( open ) => handleMenuChange( 'context', open ) }
-						>
-							<Menu.ContextMenuTrigger
-								{ ...actions.shortcuts }
-								render={
-									<SidebarMenuButton
-										render={ <div /> }
-										{ ...selectable }
-										active={ highlighted }
-										className={ styles.siteRow }
-										data-has-expiry={ !! expiry || undefined }
-										data-needs-input={ ( ! narrow && needsInput ) || undefined }
-										onClick={ () => onSelectSite( site ) }
-									>
-										<SiteIcon />
-										<div className={ styles.siteText }>
-											<SidebarMenuLabel
-												render={ <button type="button" /> }
-												aria-description={ note ?? __( 'Live site' ) }
-												aria-current={ isChatActive || isContextActive ? 'page' : undefined }
-												aria-pressed={ pressed }
-												aria-keyshortcuts={ itemProps?.[ 'data-reorder-keys' ] }
-												aria-expanded={ ! narrow && onToggle && hasChats ? showChats : undefined }
-											>
-												{ rowLabel }
-											</SidebarMenuLabel>
-
-											{ note && <span className={ styles.environment }>{ note }</span> }
-										</div>
-									</SidebarMenuButton>
-								}
-							/>
-							{ bulk ? (
-								<BulkMenu
-									sourceSiteId={ site.id }
-									onClose={ () => setMenuOpen( null ) }
-									onClick={ stopPropagation }
-									onPointerDown={ stopPropagation }
-								/>
-							) : (
-								<Menu.ContextPopup
-									aria-label={ siteName }
-									onClick={ stopPropagation }
-									onPointerDown={ stopPropagation }
-									{ ...actions.shortcuts }
+							trigger={
+								<SidebarMenuButton
+									render={ <div /> }
+									{ ...selectable }
+									active={ highlighted }
+									className={ styles.siteRow }
+									data-has-expiry={ !! expiry || undefined }
+									data-needs-input={ ( ! narrow && needsInput ) || undefined }
+									onClick={ () => onSelectSite( site ) }
 								>
-									<LiveSiteMenuItems actions={ actions } sectionMenu={ sectionMenu } />
-								</Menu.ContextPopup>
-							) }
-						</Menu.ContextMenuRoot>
+									<SiteIcon />
+									<div className={ styles.siteText }>
+										<SidebarMenuLabel
+											render={ <button type="button" ref={ labelRef } /> }
+											aria-description={ note ?? __( 'Live site' ) }
+											aria-current={
+												isContextActive ||
+												( isChatActive && ! ( showContent && conversationActive ) )
+													? 'page'
+													: undefined
+											}
+											aria-pressed={ pressed }
+											aria-keyshortcuts={ itemProps?.[ 'data-reorder-keys' ] }
+											aria-expanded={ ! narrow && onToggle && hasContent ? showContent : undefined }
+										>
+											{ rowLabel }
+										</SidebarMenuLabel>
+
+										{ note && <span className={ styles.environment }>{ note }</span> }
+									</div>
+									{ ! showContent && mentioned ? (
+										<Badge
+											variant="accent"
+											size="count"
+											role="img"
+											aria-label={ __( 'You were mentioned' ) }
+										>
+											@
+										</Badge>
+									) : unread ? (
+										<NotificationDot position="inline" label={ __( 'Unread' ) } />
+									) : null }
+								</SidebarMenuButton>
+							}
+						>
+							{ channelItem( labelRef ) }
+							<LiveSiteMenuItems actions={ actions } sectionMenu={ sectionMenu } />
+						</SiteRowMenu>
 						{ narrow ? (
-							onToggle &&
-							( hasChats || loadError ) && (
+							canToggle ? (
 								<SiteChatsToggle
 									needsInput={ needsInput }
 									name={ rowLabel }
-									expanded={ showChats }
+									expanded={ showContent }
 									onToggle={ () => onToggle( site.id ) }
-								/>
-							)
+								>
+									{ onNewChannel && actionsMenu }
+								</SiteChatsToggle>
+							) : onNewChannel ? (
+								<SidebarMenuActions data-reorder-exclude>{ actionsMenu }</SidebarMenuActions>
+							) : null
 						) : (
 							<SidebarMenuActions
 								showOnHover={ ! highlighted && ! needsInput }
@@ -201,28 +230,14 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 										<TriangleAlertIcon />
 									</Badge>
 								) : null }
-								<SidebarIconButton
-									icon={ <SquarePenIcon /> }
-									label={ sprintf( __( 'New chat for %s' ), rowLabel ) }
-									onClick={ actions.newChat }
-								/>
-								<Menu.Root
-									modal={ false }
-									onOpenChange={ ( open ) => handleMenuChange( 'actions', open ) }
-								>
-									<Menu.Trigger
-										render={
-											<SidebarIconButton
-												icon={ <EllipsisVerticalIcon /> }
-												label={ sprintf( __( 'Actions for %s' ), rowLabel ) }
-												{ ...actions.shortcuts }
-											/>
-										}
+								{ ! channelLayout && ( ! showUnread || canStartSiteChat( site ) ) && (
+									<SidebarIconButton
+										icon={ <SquarePenIcon /> }
+										label={ sprintf( __( 'New chat for %s' ), rowLabel ) }
+										onClick={ actions.newChat }
 									/>
-									<Menu.Popup aria-label={ siteName } { ...actions.shortcuts }>
-										<LiveSiteMenuItems actions={ actions } sectionMenu={ sectionMenu } />
-									</Menu.Popup>
-								</Menu.Root>
+								) }
+								{ actionsMenu }
 							</SidebarMenuActions>
 						) }
 					</SidebarMenuRow>
@@ -231,7 +246,8 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 			{ actions.inviteDialog }
 			{ actions.renameDialog }
 			{ actions.removeDialog }
-			{ showChats && (
+			{ showContent && multiplayerContent }
+			{ ! channelLayout && expanded && ( hasChats || loadError ) && (
 				<SiteChats
 					site={ site }
 					chats={ chats }
@@ -243,12 +259,10 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 						pendingChat
 							? {
 									label: draft.pendingPrompt ?? '',
-									active: isChatActive && ! activeSessionId && ! activeConversationId,
+									active: isChatActive && ! activeSessionId,
 							  }
 							: undefined
 					}
-					conversations={ conversations }
-					activeConversationId={ activeConversationId }
 					onOpenDraft={ actions.newChat }
 					onReorderChats={ ( ids ) => onReorderChats( row, ids ) }
 					onSiteOpen={ onSiteOpen }

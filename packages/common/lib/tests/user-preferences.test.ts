@@ -102,6 +102,33 @@ it( 'keeps the sidebar preferences, which default to recent chats shown and site
 	} );
 } );
 
+it( 'keeps the microphone for voice input, which defaults to the system’s', async () => {
+	const context = { sitesRoot: configDir };
+	const microphone = async () => ( await readUserPreferences( context ) ).microphone;
+	const save = ( name: string | null ) =>
+		writeUserPreferences( userPreferencesPatchSchema.parse( { microphone: name } ), context );
+	expect( await microphone() ).toBeNull();
+	await save( 'Studio Display Microphone' );
+	expect( await microphone() ).toBe( 'Studio Display Microphone' );
+	await save( null );
+	expect( await microphone() ).toBeNull();
+} );
+
+it( 'keeps the speech model for voice input, and uses the default for one it does not know', async () => {
+	const context = { sitesRoot: configDir };
+	const speechModel = async () => ( await readUserPreferences( context ) ).speechModel;
+	expect( await speechModel() ).toBe( 'whisper-base' );
+	await writeUserPreferences(
+		userPreferencesPatchSchema.parse( { speechModel: 'parakeet-v3' } ),
+		context
+	);
+	expect( await speechModel() ).toBe( 'parakeet-v3' );
+	await updateConfig( ( config ) => {
+		config.preferences.speechModel = 'from-a-newer-build';
+	} );
+	expect( await speechModel() ).toBe( 'whisper-base' );
+} );
+
 it( 'keeps concurrent sidebar renames independent when saving and resetting', async () => {
 	const context = { sitesRoot: configDir, installedApps: {} as never };
 	const rename = ( siteId: string, name: string | null ) =>

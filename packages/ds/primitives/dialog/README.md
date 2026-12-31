@@ -4,7 +4,7 @@ Use a dialog when someone needs to complete a focused task or confirm a conseque
 
 Use the shared dialog corner radius and content inset for every standard dialog. In multi-panel dialogs, apply the inset within each panel.
 
-Use `layout="compact"` for small forms, short messages with actions, and confirmations. The body and footer share the heading’s horizontal inset. Use `DialogFooter` for the actions and let the dialog supply the spacing around them.
+Use `layout="compact"` for small forms, short messages with actions, and confirmations. The body and footer share the heading’s horizontal inset. Use `DialogFooter` for the actions and let the dialog supply the spacing around them. Put it last in the dialog, or last in a form that is, so the actions stay in view while a tall dialog scrolls.
 
 Use `layout="illustrated"` for prompts with artwork above a centered title, description, and actions. Pass the artwork to `DialogHeader` as `illustration`.
 

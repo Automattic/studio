@@ -19,6 +19,21 @@ if [ "$1" = -O ]; then
 fi
 printf '%s\\n' "$@" > "$FAKE_SSH_ARGS"
 if [ -n "$FAKE_SSH_FAIL" ]; then echo "$FAKE_SSH_FAIL" >&2; exit 255; fi
+previous=
+for arg; do
+	[ "$arg" != -- ] || break
+	if [ "$previous" = -W ]; then
+		exec "$FAKE_SSH_NODE" -e '
+			const [ , host, port ] = /^(.*):(\\d+)$/.exec(process.argv[1]);
+			const remote = require("node:net").connect(Number(port), host);
+			remote.on("error", () => process.exit(255));
+			remote.on("close", () => process.stdin.destroy());
+			process.stdin.pipe(remote);
+			remote.pipe(process.stdout);
+		' "$arg"
+	fi
+	previous="$arg"
+done
 # Like 20i's gateway, which runs one session per connection: a shared connection's second one fails.
 case "$FAKE_SSH_ONE_SESSION $*" in 1*' ControlMaster=no '*)
 	echo 'SSH onward connection unavailable; session closed.' >&2; exit 255 ;;
@@ -27,6 +42,14 @@ esac
 case " $* " in *' ControlMaster=yes '*) : > "$control" ;; esac
 for command; do :; done
 [ -z "$FAKE_SSH_GATEWAY" ] || command=$(printf '%s' "$command" | tr '\\n' ' ' | xargs printf '%s ')
+# Scripts Studio sends on stdin, so a test can read what would run on the server.
+case "$command" in *'exec sh -c $(cat)'*)
+	script="$FAKE_SSH_ARGS.script"
+	cat > "$script"
+	cat "$script" >> "$FAKE_SSH_ARGS.scripts"
+	exec "$FAKE_SSH_SHELL" -c "$command" < "$script"
+	;;
+esac
 exec "$FAKE_SSH_SHELL" -c "$command"
 `;
 
@@ -95,6 +118,7 @@ export function useFakeServer( wp: string, profile = GATEWAY ): { dir: string } 
 		vi.spyOn( os, 'homedir' ).mockReturnValue( server.dir );
 		vi.stubEnv( 'FAKE_SSH_ARGS', path.join( server.dir, 'args' ) );
 		vi.stubEnv( 'FAKE_SSH_SHELL', profile.shell );
+		vi.stubEnv( 'FAKE_SSH_NODE', process.execPath );
 		vi.stubEnv( 'FAKE_SSH_GATEWAY', profile.gateway ? '1' : '' );
 		writeFileSync( path.join( server.dir, 'studio-wp-cli.phar' ), 'phar' );
 		vi.stubEnv( 'STUDIO_WP_CLI_PHAR', path.join( server.dir, 'studio-wp-cli.phar' ) );

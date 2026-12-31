@@ -3,12 +3,14 @@ import { galleryId, imageEntry } from '@/data/image-reply';
 import toolStyles from '@/features/chats/tool-link/style.module.css';
 import { mentionPattern } from '@studio/agent/protocol/bot-mention';
 import { AgentAvatar } from '@/lib/agent-avatar';
+import { AuthorMenu } from '@/features/chats/author-menu';
 import { chatMentionPattern } from '@/lib/chat-mention';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
-import { AttachmentChip, AttachmentChipTrigger, StudioIcon } from '@studio/ds';
-import { MessageSquareTextIcon, AttachmentIcon, CodeIcon } from '@studio/ds/icons';
+import { AttachmentChip, AttachmentChipTrigger } from '@studio/ds';
+import { MessageSquareTextIcon, AttachmentIcon, ClockIcon, CodeIcon } from '@studio/ds/icons';
+import { isSiteFileUrl, type SiteConversationFile } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
-import { memo, type ReactNode } from 'react';
+import { memo, useState, type ComponentProps, type ReactNode } from 'react';
 import { MessageActions, type MessageMenuProps } from './message-menu';
 import { Markdown } from '@/features/chats/markdown';
 import { ImageGallery } from '../image-gallery';
@@ -124,16 +126,60 @@ function ReferenceChip( {
 	);
 }
 
+// The file's link stays below, so an image this computer can't load isn't an error.
+function FileImage( { url, label }: { url: string; label: string } ) {
+	const [ failed, setFailed ] = useState( false );
+	return failed ? null : (
+		<img
+			className={ styles.fileImage }
+			src={ url }
+			alt={ label }
+			loading="lazy"
+			decoding="async"
+			referrerPolicy="no-referrer"
+			onError={ () => setFailed( true ) }
+		/>
+	);
+}
+
+export function MessageAttachments( { files }: { files?: SiteConversationFile[] } ) {
+	const safe = files?.filter( ( file ) => isSiteFileUrl( file.url ) );
+	if ( ! safe?.length ) return null;
+	return (
+		<ul className={ styles.userAttachments } aria-label={ __( 'Attachments' ) }>
+			{ safe.map( ( { url, filename, mediaType }, index ) => (
+				<li key={ index }>
+					{ mediaType.startsWith( 'image/' ) && <FileImage url={ url } label={ filename } /> }
+					<AttachmentChip
+						render={ <a href={ url } target="_blank" rel="noopener noreferrer" /> }
+						className={ styles.userAttachment }
+						title={ filename }
+					>
+						<AttachmentIcon kind="file" mimeType={ mediaType } />
+						<span className={ styles.userAttachmentName }>{ filename }</span>
+					</AttachmentChip>
+				</li>
+			) ) }
+		</ul>
+	);
+}
+
 export const UserTurn = memo( function UserTurn( {
 	entryId,
 	showActions,
+	authorName,
+	peer,
 	compactActions,
+	threadAction,
+	threadRow,
 	reply,
 	onReply,
 	onOpenReply,
 	onOpenChat,
 	text,
+	automation,
 	attachments,
+	files,
 	replyPreview,
 	annotation,
 	checkpointError,
@@ -141,14 +187,21 @@ export const UserTurn = memo( function UserTurn( {
 }: {
 	entryId?: string;
 	showActions: boolean;
+	authorName?: string;
+	peer?: boolean;
 	compactActions?: boolean;
+	threadAction?: ComponentProps< typeof MessageActions >[ 'threadAction' ];
+	threadRow?: import('react').ReactNode;
 	reply?: ReplyReference;
 	onReply?: ( entryId: string, text: string, imageId?: string ) => void;
 
 	onOpenReply?: ( reply: ReplyReference ) => void;
 	onOpenChat?: ( sessionId: string ) => void;
 	text: string;
+	// The name of the automation that sent it.
+	automation?: string;
 	attachments?: StudioChatAttachmentSummary[];
+	files?: SiteConversationFile[];
 	replyPreview?: string;
 	annotation?: StudioVisualAnnotationSummary;
 	checkpointError?: string;
@@ -206,11 +259,16 @@ export const UserTurn = memo( function UserTurn( {
 	return (
 		<div
 			className={ styles.userTurn }
+			role={ authorName ? 'group' : undefined }
+			aria-label={ authorName }
+			data-peer={ peer || undefined }
 			data-gallery-only={ galleryOnly || undefined }
+			data-automation={ automation ? '' : undefined }
 			data-message-id={ entryId }
 			{ ...joinedAttributes( joined ) }
 			{ ...{ [ MESSAGE_TEXT_ATTRIBUTE ]: text, [ SCROLL_ANCHOR_ATTRIBUTE ]: '' } }
 		>
+			<MessageAttachments files={ files } />
 			{ text && attachmentList }
 			{ referenceLabel && (
 				<ReferenceChip
@@ -226,7 +284,7 @@ export const UserTurn = memo( function UserTurn( {
 				{ text ? (
 					<div
 						className={ styles.userText }
-						data-side="user"
+						data-side={ automation ? undefined : peer ? 'peer' : 'user' }
 						{ ...joinedAttributes( {
 							...joined,
 							joinedAbove:
@@ -234,7 +292,15 @@ export const UserTurn = memo( function UserTurn( {
 								( joined.joinedAbove && ! thumbnailAboveText ),
 						} ) }
 					>
-						<div className={ styles.userTextBody }>{ renderUserText( text, onOpenChat ) }</div>
+						{ automation && (
+							<div className={ styles.agentName }>
+								<ClockIcon aria-hidden="true" width="1em" height="1em" />
+								{ automation }
+							</div>
+						) }
+						<div className={ styles.userTextBody }>
+							{ peer ? text.replace( mentionPattern, '@$1' ) : renderUserText( text, onOpenChat ) }
+						</div>
 					</div>
 				) : (
 					attachmentList
@@ -242,6 +308,7 @@ export const UserTurn = memo( function UserTurn( {
 				{ showActions && (
 					<MessageActions
 						text={ text }
+						threadAction={ threadAction }
 						compact={ compactActions }
 						onReply={
 							! galleryOnly && entryId && onReply
@@ -259,6 +326,7 @@ export const UserTurn = memo( function UserTurn( {
 					/>
 				) }
 			</div>
+			{ threadRow }
 			{ checkpointError ? (
 				<p className={ styles.checkpointNote }>
 					{ __( 'No checkpoint was saved for this message.' ) }
@@ -271,37 +339,47 @@ export const UserTurn = memo( function UserTurn( {
 export const AssistantText = memo( function AssistantText( {
 	showActions = true,
 	compactActions,
+	threadAction,
+	threadRow,
 	entryId,
 	onBranch,
 	checkpoint,
 	onReply,
 	text,
 	messageText,
+	authorName,
+	agentId,
 	agentName,
 	agentIcon,
 	showAvatar,
-	byStudio,
 	copyText,
+	files,
 	streaming,
 	...joined
 }: {
 	showActions?: boolean;
 	compactActions?: boolean;
+	threadAction?: ComponentProps< typeof MessageActions >[ 'threadAction' ];
+	threadRow?: import('react').ReactNode;
 	entryId?: string;
 	onReply?: ( entryId: string, text: string ) => void;
 	text: string;
 	messageText: string;
+	authorName?: string;
+	agentId?: string;
 	agentName?: string;
 	agentIcon?: string;
 	showAvatar?: boolean;
-	byStudio?: boolean;
 	copyText?: string;
+	files?: SiteConversationFile[];
 	streaming?: boolean;
 } & MessageMenuProps &
 	Joined ) {
 	return (
 		<div
 			className={ styles.assistantTurn }
+			role={ authorName ? 'group' : undefined }
+			aria-label={ authorName }
 			data-message-id={ entryId }
 			{ ...joinedAttributes( joined ) }
 			{ ...{
@@ -311,22 +389,21 @@ export const AssistantText = memo( function AssistantText( {
 		>
 			<div className={ styles.assistantText } { ...joinedAttributes( joined ) }>
 				{ agentName && (
-					<div className={ styles.agentName }>
+					<AuthorMenu
+						author={ { type: 'bot', id: agentId, name: agentName } }
+						className={ styles.agentName }
+					>
 						{ showAvatar && <AgentAvatar name={ agentName } icon={ agentIcon } /> }
 						{ agentName }
-					</div>
+					</AuthorMenu>
 				) }
-				{ byStudio && (
-					<div className={ styles.agentName }>
-						<StudioIcon className={ styles.studioIcon } />
-						{ __( 'Studio' ) }
-					</div>
-				) }
-				<Markdown streaming={ streaming }>{ text }</Markdown>
+				{ text && <Markdown streaming={ streaming }>{ text }</Markdown> }
+				<MessageAttachments files={ files } />
 			</div>
 			{ showActions && (
 				<MessageActions
 					text={ copyText }
+					threadAction={ threadAction }
 					compact={ compactActions }
 					onBranch={ onBranch }
 					checkpoint={ checkpoint }
@@ -337,6 +414,7 @@ export const AssistantText = memo( function AssistantText( {
 					}
 				/>
 			) }
+			{ threadRow }
 		</div>
 	);
 } );

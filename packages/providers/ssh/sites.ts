@@ -5,7 +5,9 @@ import { describeSiteAgents, SITE_AGENTS_PHP, siteAgentsSchema } from '../site-a
 import { RemoteSiteError } from '../errors';
 import { runSiteAbility } from '../site-abilities';
 import { isSiteInviteAction, runSiteInviteAction } from '../site-invites';
-import { isSiteMemberAction, runSiteMemberAction } from '../site-members';
+import { isSiteApprovalAction } from '../site-approvals';
+import { runAgentRestAbility } from '../site-file-upload';
+import { isSiteConversationAction, runSiteConversationAction } from '../site-conversation-actions';
 import {
 	formatSshAddress,
 	isPhpCommand,
@@ -14,16 +16,17 @@ import {
 	sitePath,
 	sshHostInput,
 } from './address';
-import { connectAgent, resolveAgentEndpoint, runPhp } from './agent';
+import { connectAgent, listSiteAgents, resolveAgentEndpoint, runPhp } from './agent';
 import { sshProvider, type SshSite } from './descriptor';
 import { openLiveSite } from './live';
+import { fetchLiveChangesOverSsh } from './live-changes';
 import { pullOverSsh } from './pull';
 import { pushOverSsh } from './push';
 import { inSite, shellQuote, uploadWpCli, withSsh, wpJson, type SshConnection } from './shell';
 import { addSshHost, listSshHosts } from './ssh-config';
 import type { ResolveFrom, SitesServices } from '../types';
 
-function connection( site: Pick< SshSite, 'id' > & Partial< SshSite > ): SshConnection {
+export function connection( site: Pick< SshSite, 'id' > & Partial< SshSite > ): SshConnection {
 	const target = parseSshAddress( site.id );
 	const php = site.php || 'php';
 	if ( ! target || ! site.contentDir || ! isPhpCommand( php ) ) {
@@ -124,6 +127,7 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 	resolve: ( _config, from ) => resolve( from ),
 	agent: ( _config, id, options ) => connectAgent( id, options, connection ),
 	conversations: {
+		agents: ( _config, id ) => listSiteAgents( id, connection ),
 		list: async ( _config, id, agentId ) =>
 			listConversations( await resolveAgentEndpoint( id, agentId, connection ) ),
 		get: async ( _config, id, agentId, conversationId ) =>
@@ -137,11 +141,24 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 			return addSshHost( parseForm( sshHostInput(), { port: '', key: '', ...input } ) );
 		}
 		if ( site ) {
+			// The site takes a decision only from someone signed in, which WP-CLI isn't.
+			if ( name === 'uploadConversationFile' || isSiteApprovalAction( name ) ) {
+				const agentId = input.agentId || site.agents?.[ 0 ]?.id;
+				if ( ! agentId )
+					throw new RemoteSiteError( __( 'This site’s agent is unavailable.' ), 'ssh_agent' );
+				return runSiteConversationAction( name, input, async ( ability, values ) =>
+					runAgentRestAbility(
+						await resolveAgentEndpoint( site.id, agentId, connection ),
+						ability,
+						values
+					)
+				);
+			}
 			const run = ( php: string ) =>
 				runPhp( connection( site ), site.url, php, site.wpUser?.trim() ?? '' );
 			if ( isSiteInviteAction( name ) ) return runSiteInviteAction( name, input, run );
-			if ( isSiteMemberAction( name ) )
-				return runSiteMemberAction( name, input, ( ability, abilityInput ) =>
+			if ( isSiteConversationAction( name ) )
+				return runSiteConversationAction( name, input, ( ability, abilityInput ) =>
 					runSiteAbility( ability, abilityInput, run )
 				);
 		}
@@ -149,6 +166,7 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 	},
 	push: ( _config, site, content, _options, onStatus, signal ) =>
 		pushOverSsh( connection( site ), content, onStatus, signal ),
+	liveChanges: ( _config, site, since ) => fetchLiveChangesOverSsh( connection( site ), since ),
 	pullArchive: ( _config, site, options, archive, onProgress, signal ) =>
 		pullOverSsh( connection( site ), options, archive, onProgress, signal ),
 	openLive: ( _config, site, options ) => openLiveSite( connection( site ), site.url, options ),

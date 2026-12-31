@@ -293,7 +293,6 @@ export function applyWorkspaceSiteOrder(
 	if ( order.some( ( id ) => ! ranks.includes( id ) ) ) {
 		throw new Error( 'The sites in this section changed while reordering.' );
 	}
-	// Begin with the destination's visible sort when switching it to manual.
 	const base = manual ? ranks : mergeVisibleOrder( ranks, visibleOrder );
 	const scope = insertion ? base : base.filter( ( id ) => visible.has( id ) );
 	const remaining = scope.filter( ( id ) => id !== siteId );

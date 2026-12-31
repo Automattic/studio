@@ -7,6 +7,7 @@ import {
 } from '@/data/use-composer-attachments';
 import { toComposerDraftAttachments } from '@/features/composer/composer-submission';
 import type { ComposerDraftEdit } from './use-composer-draft-edit';
+import type { ThreadTarget } from './draft-store';
 import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 import type { StudioChatFileAttachment, StudioChatImage } from '@/data/core';
 
@@ -19,8 +20,11 @@ import type { StudioChatFileAttachment, StudioChatImage } from '@/data/core';
 export interface ComposerHandle {
 	editDraft( edit: ComposerDraftEdit ): void;
 	setReply( reply: ReplyReference ): void;
+	setThread( thread: ThreadTarget ): void;
 	setReplyDraft( reply: ReplyReference, text: string ): void;
 	appendDraft( text: string ): void;
+	/** Adds a mention, as if it was typed at the end. */
+	addMention( mention: string ): void;
 	replaceDraft(
 		text: string,
 		options?: {
@@ -41,6 +45,7 @@ export function useComposerHandle(
 		value,
 		setValue,
 		setReply,
+		setThread,
 		attachments,
 		restoreAttachments,
 		textareaRef,
@@ -49,6 +54,7 @@ export function useComposerHandle(
 	}: {
 		reply?: ReplyReference;
 		setReply: ( reply: ReplyReference | undefined ) => void;
+		setThread: ( thread: ThreadTarget ) => void;
 		value: string;
 		setValue: Dispatch< SetStateAction< string > >;
 		attachments: ComposerAttachment[];
@@ -70,6 +76,10 @@ export function useComposerHandle(
 			},
 			setReply( reply ) {
 				setReply( reply );
+				queueMicrotask( () => textareaRef.current?.focusAtEnd() );
+			},
+			setThread( thread ) {
+				setThread( thread );
 				queueMicrotask( () => textareaRef.current?.focusAtEnd() );
 			},
 			setReplyDraft( reference, text ) {
@@ -100,6 +110,10 @@ export function useComposerHandle(
 				// new value before we move the caret to the end.
 				queueMicrotask( () => textareaRef.current?.focusAtEnd() );
 			},
+			addMention( mention ) {
+				setValue( ( current ) => `${ current }${ /\S$/.test( current ) ? ' ' : '' }${ mention } ` );
+				queueMicrotask( () => textareaRef.current?.focusAtEnd() );
+			},
 			replaceDraft( text, options ) {
 				setReply( options?.reply );
 				setValue( text );
@@ -120,6 +134,7 @@ export function useComposerHandle(
 			editDraft,
 			reply,
 			setReply,
+			setThread,
 			restoreAttachments,
 			value,
 			attachments,

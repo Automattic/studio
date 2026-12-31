@@ -51,3 +51,27 @@ export function useSetAgentInstructionsEnabled() {
 		},
 	} );
 }
+
+const ABOUT_YOU_QUERY_KEY = [ 'about-you' ] as const;
+
+export function useAboutYou() {
+	const connector = useConnector();
+	return useQuery( {
+		queryKey: ABOUT_YOU_QUERY_KEY,
+		queryFn: () => connector.getAboutYou(),
+		// Bots add to it in chats.
+		staleTime: 0,
+	} );
+}
+
+export function useSaveAboutYou() {
+	const connector = useConnector();
+	const queryClient = useQueryClient();
+	return useMutation( {
+		mutationFn: ( { content }: { content: string } ) =>
+			connector.saveAboutYou( content ).then( () => content ),
+		onSuccess: ( content ) => {
+			queryClient.setQueryData< string | null >( ABOUT_YOU_QUERY_KEY, content );
+		},
+	} );
+}

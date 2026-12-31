@@ -28,6 +28,7 @@ import { runCommand as runNameserversCommand } from 'cli/commands/domain/nameser
 import { runCommand as runDomainPrimaryCommand } from 'cli/commands/domain/primary';
 import { runCommand as runDomainSearchCommand } from 'cli/commands/domain/search';
 import { runCommand as runExportCommand } from 'cli/commands/export';
+import { runCommand as runCopySiteCommand } from 'cli/commands/site/copy';
 import { runCommand as runImportCommand } from 'cli/commands/import';
 import { runCommand as runCreatePreviewCommand } from 'cli/commands/preview/create';
 import {
@@ -210,6 +211,7 @@ export const cliAgentHost: StudioAgentHost = {
 			runStopSiteCommand( StopMode.STOP_SINGLE_SITE, site.path, new Logger( { onProgress } ) ),
 		delete: ( site, deleteFiles, onProgress ) =>
 			runDeleteSiteCommand( site.path, deleteFiles, new Logger( { onProgress } ) ),
+		copy: ( site, onProgress ) => runCopySiteCommand( site.path, new Logger( { onProgress } ) ),
 		isRunning: ( site ) => withDaemon( async () => Boolean( await isServerRunning( site.id ) ) ),
 		import: ( site, file, onProgress ) =>
 			runImportCommand( site.path, file, false, false, new Logger( { onProgress } ) ),
@@ -263,12 +265,13 @@ export const cliAgentHost: StudioAgentHost = {
 	},
 	sync: {
 		connectedSites: ( site ) => connectedRemoteSites( site, true ),
-		push: async ( site, options, remoteSite, onProgress ) =>
+		push: async ( site, options, remoteSite, onProgress, _signal, flags ) =>
 			runPushCommand(
 				site.path,
 				parseSyncOptions( options ),
 				remoteSite,
-				new Logger( { onProgress } )
+				new Logger( { onProgress } ),
+				{ overwriteLiveChanges: flags?.overwriteLiveChanges }
 			),
 		pull: async ( site, options, remoteSite, onProgress ) =>
 			usesReprintPull( remoteSite )

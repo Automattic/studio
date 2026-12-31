@@ -17,6 +17,8 @@ import {
 import { isSupportedLocale } from '@studio/common/lib/locale';
 import { updateConfigAndMuPluginSettings } from '@studio/common/lib/mu-plugin-settings';
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
+import { getSpeechModel, isVoiceInputEnabled } from '@studio/common/lib/voice-input';
+import { SPEECH_MODEL_IDS, type SpeechModelId } from '@studio/common/lib/voice-input-format';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
 import {
@@ -104,6 +106,13 @@ export interface UserPreferences extends ColorTint {
 	batchAnnotations: boolean;
 	// Multiplayer mode, an experimental feature. Read-only.
 	multiplayer: boolean;
+	// Voice input, an experimental feature that also needs a speech engine for this computer. Read-only.
+	voiceInput: boolean;
+	// The microphone voice input records, by name: its id differs in each browser. `null` is the
+	// system's default.
+	microphone: string | null;
+	// The speech model voice input uses.
+	speechModel: SpeechModelId;
 	// The experimental features offered in Settings, and whether each is on.
 	experimentalFeatures: Partial< Record< ExperimentalFeatureId, boolean > >;
 	// Studio Code acts without asking for confirmation, unless an action could do
@@ -179,6 +188,8 @@ export const userPreferencesPatchSchema = z.object( {
 	experimentalFeatureChange: z
 		.object( { id: z.enum( EXPERIMENTAL_FEATURE_IDS ), enabled: z.boolean() } )
 		.optional(),
+	microphone: z.string().min( 1 ).nullish(),
+	speechModel: z.enum( SPEECH_MODEL_IDS ).nullish(),
 	agentAutoMode: z.boolean().nullish(),
 	checkpointsEnabled: z.boolean().nullish(),
 	accentColor: z
@@ -220,6 +231,8 @@ const STORED_KEYS = [
 	[ 'hideFrontendAdminBar', 'hideFrontendAdminBar' ],
 	[ 'followUpBehavior', 'followUpBehavior' ],
 	[ 'batchAnnotations', 'batchAnnotations' ],
+	[ 'microphone', 'microphone' ],
+	[ 'speechModel', 'speechModel' ],
 	[ 'agentAutoMode', 'agentAutoMode' ],
 	[ 'checkpointsEnabled', 'checkpointsEnabled' ],
 	[ 'accentColor', 'accentColor' ],
@@ -245,6 +258,18 @@ function getDefaultSiteDirectory( config: Preferences, sitesRoot: string ): stri
 // Where new and duplicated sites go: the user's preference, else the sites root.
 export async function readDefaultSiteDirectory( sitesRoot: string ): Promise< string > {
 	return getDefaultSiteDirectory( ( await readConfig() ).preferences, sitesRoot );
+}
+
+/** The thinking level set for one of the user's favorite models in settings, if any. */
+export async function readPinnedModelEffort(
+	provider: string,
+	model: string
+): Promise< ThinkingLevel | undefined > {
+	const { preferences } = await readConfig();
+	const key = provider + ':' + model;
+	return readPinnedModels( preferences ).includes( key )
+		? pinnedModelEffortsSchema.catch( {} ).parse( preferences.pinnedModelEfforts )[ key ]
+		: undefined;
 }
 
 export async function readUserPreferences( {
@@ -320,6 +345,9 @@ export async function readUserPreferences( {
 			.parse( config.openChatOnSiteStart ),
 		batchAnnotations: z.boolean().catch( batchAnnotations ).parse( config.batchAnnotations ),
 		multiplayer: isMultiplayerEnabled(),
+		voiceInput: isVoiceInputEnabled(),
+		microphone: nonEmptyString.safeParse( config.microphone ).data ?? null,
+		speechModel: getSpeechModel(),
 		experimentalFeatures: await readExperimentalFeatures(),
 		followUpBehavior: config.followUpBehavior === 'steer' ? 'steer' : 'queue',
 		agentAutoMode: config.agentAutoMode === true,

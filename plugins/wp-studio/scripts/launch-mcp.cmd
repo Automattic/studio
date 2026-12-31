@@ -23,5 +23,5 @@ for /f "delims=" %%s in ('where studio 2^>nul') do (
 	exit /b
 )
 
-echo WordPress Studio needs Node.js 22 or later, or the Studio desktop app. 1>&2
+echo WordPress Studio needs Node.js 22.15 or later, or the Studio desktop app. 1>&2
 exit /b 1

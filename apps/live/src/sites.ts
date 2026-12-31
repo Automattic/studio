@@ -15,10 +15,10 @@ import { readSidebarSites } from './user-settings';
 export {
 	getSiteConversation,
 	getWpcomSiteVisibility as getSiteVisibility,
-	isSiteMemberAction,
+	isSiteConversationAction,
 	listConversationAgents,
 	listSiteConversations,
-	runConversationMemberAction,
+	runConversationAction,
 	setWpcomSiteVisibility as setSiteVisibility,
 } from '@studio/providers/wpcom/browser';
 import type { AccountSite } from '@studio/common/lib/remote-sites';
@@ -191,8 +191,15 @@ export function sendSiteConversationMessage(
 	auth: { token: string; blogId: number },
 	agentId: string,
 	conversationId: string,
-	{ text, mentions }: SiteConversationMessage
+	{ text, mentions, files, answer }: SiteConversationMessage
 ): Promise< void > {
-	const options = { agentId, sessionId: conversationId, client: APP_CLIENT, mentions };
+	const options = {
+		agentId,
+		sessionId: conversationId,
+		client: APP_CLIENT,
+		mentions,
+		files,
+		answer,
+	};
 	return sendToAgent( createSiteAgentConnection( auth, options ), text );
 }

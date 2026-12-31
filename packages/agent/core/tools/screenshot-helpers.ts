@@ -6,6 +6,7 @@ import {
 	type PageTarget,
 } from '@studio/agent/core/pages';
 import { platform } from '@studio/agent/core/platform';
+import { sidewaysScroll } from '@studio/agent/core/sideways-scroll';
 import type { StudioAgentHost } from '@studio/agent/core/host';
 import type { Page } from 'playwright';
 
@@ -75,6 +76,8 @@ export interface ScreenshotCapture {
 	status: number;
 	/** The text of a bot-protection check the page still showed, captured instead of the page. */
 	browserCheck?: string;
+	/** How far a page captured whole scrolls sideways, and what sticks out, when it does. */
+	sidewaysScroll?: string;
 }
 
 /** A JPEG copy that fits {@link MODEL_IMAGE_MAX_EDGE_PX}, or undefined when the capture already does. */
@@ -300,6 +303,7 @@ export async function captureScreenshotBuffer(
 			capturedHeight,
 			offset,
 			clipped: offset + capturedHeight < documentHeight,
+			sidewaysScroll: await sidewaysScroll( page ),
 			...pageResult,
 		};
 	} finally {

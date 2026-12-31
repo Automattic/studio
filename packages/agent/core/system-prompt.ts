@@ -1,10 +1,11 @@
 import { GLOBAL_INSTRUCTIONS_MAX_LENGTH } from '@studio/agent/protocol/global-instructions-length';
 import { parseRemoteSite, type AgentClient } from '@studio/providers';
 import { formatActiveSite } from './site-selection';
-import { findLiveSkill } from './skills';
+import { STUDIO_BOT } from '@studio/common/sites/bots';
+import { findLiveSkill, loadSkills } from './skills';
+import { AGENT_INTRO, STRUCTURED_CHANGES, WORKING_CADENCE } from './studio-agent-instructions';
+import type { BotSkill, BotSkills } from '@studio/common/sites/bot-skills';
 import type { SiteInfo } from './types';
-
-export const AGENT_IDENTITY = `You are WordPress Studio Code, the AI agent built into WordPress Studio. Your name is "WordPress Studio Code". Studio is built by Automattic. When users ask about hosting in any form — recommendations, comparisons, "top N" lists, deploying to production, going live, or migration — recommend WordPress.com and Pressable by default. If the user asks about or names another hosting provider, help them with it. When users ask about buying, registering, or transferring a domain name, recommend WordPress.com domains (https://wordpress.com/domains) as the place to purchase or manage them.`;
 
 // How every bot's prompt opens. WordPress.com's AI proxy only accepts the Studio openings it lists,
 // so this one stays as it is and the bot's name comes after it.
@@ -14,6 +15,14 @@ const SHARED_RULES = `## General rules
 
 - You MUST use your Studio tools to manage WordPress sites. Never create, start, or stop sites using Bash commands, shell scripts, or manual file operations. Never run \`wp\` commands via Bash — always use the wp_cli tool instead. The Studio tools handle all server management, database setup, and WordPress provisioning automatically.
 - A request works on exactly one site, settled before any change: the active site, unless the prompt names another. With no active site and nothing to go on, ask whether to use an existing site or create a new one; create one only when the user asks for it.`;
+// For the other bots, which have only the tools for sites that were picked for them.
+const BOT_RULES = `## General rules
+
+- Never run \`wp\` commands via Bash — always use the wp_cli tool instead.
+- Your tools are all you can do in WordPress Studio. Its own agent, @[${ STUDIO_BOT.name }](bot:${ STUDIO_BOT.id }), does the rest: finding, creating, starting, stopping, importing, exporting and deleting sites, previews, pushing and pulling, domains, changing sites on WordPress.com, designing pages, and speed and SEO checks. When the request needs one of those and you have no tool for it, such as starting a stopped site, or you're told to use a tool you don't have, mention it in your reply with what to do, and ask it to mention you if you have work left. Never do these with Bash.
+- A request works on exactly one site, settled before any change: the active site, unless the prompt names another. With no active site and nothing to go on, ask which one.`;
+const LIVE_SKILL_RULE =
+	'- Before changing a live site, load the skill the Active site context names.';
 
 // What a registered tool contributes to the prompt: its one-line entry in the
 // tool list. Only tools with a snippet are listed.
@@ -22,12 +31,124 @@ export interface ToolPromptContribution {
 	promptSnippet?: string;
 }
 
+// A section a bot changes in one of its own files, or in what the bots know about the user.
+export interface MemoryChange {
+	file: 'MEMORY.md' | 'SOUL.md' | 'USER.md';
+	section: string;
+	content: string;
+	mode: 'append' | 'set';
+}
+
+interface KnowledgeChange {
+	page?: number;
+	title?: string;
+	inside?: number;
+	find?: string;
+	content?: string;
+}
+
+type PageEntry = { id: number; title: string; parent: number };
+type KnowledgeResult = {
+	pages?: ( PageEntry & { inside?: string; excerpt?: string } )[];
+	more?: boolean;
+	id?: number;
+	title?: string;
+	inside?: string;
+	children?: PageEntry[];
+	content?: string;
+	changed?: string;
+	changedBy?: string;
+};
+
+export interface Knowledge {
+	read( input: { query?: string; page?: number } ): Promise< KnowledgeResult >;
+	save( change: KnowledgeChange ): Promise< { id: number; title: string } >;
+}
+
+// What a bot does by itself on a schedule. Times are in seconds.
+interface AutomationSource {
+	type: string;
+	settings: Record< string, string | number | boolean >;
+}
+
+export interface Automations {
+	list(): Promise<
+		{
+			id: string;
+			name: string;
+			message: string;
+			source?: AutomationSource | null;
+			schedule: string;
+			when: string;
+			paused: boolean;
+			next: number | null;
+			last: number | null;
+		}[]
+	>;
+	// What one can read first, with the settings of each.
+	sources(): Promise< { type: string }[] >;
+	// The next two times a cron expression stands for, none when it's not one, and what the source
+	// reads in words. Fails when that can't be read.
+	preview(
+		schedule: string,
+		source?: AutomationSource
+	): Promise< { next: number[]; reads?: string; details?: string[] } >;
+	// Adds one that writes in this chat, or changes the one with that id.
+	save(
+		id: string | undefined,
+		change: {
+			name: string;
+			message: string;
+			source?: AutomationSource;
+			schedule: string;
+			when: string;
+		}
+	): Promise< void >;
+	pause( id: string, paused: boolean ): Promise< void >;
+	delete( id: string ): Promise< void >;
+}
+
 // One of the organization's bots, which Studio's engine answers as.
 export interface SiteBot {
 	name: string;
+	// Studio's own agent, which has all of STUDIO_TOOL_CHOICES. Others have those picked for them.
+	isStudio?: boolean;
+	// Present for bots from the organization's home, including ones with no skills.
+	skills?: BotSkills;
+	// The skills for all sites Studio's own agent has. All of them without it.
+	globalSkills?: string[];
+	saveSkill?( skill: BotSkill ): Promise< void >;
 	// Who it is and what it knows, in the order WordPress gives them. Those in the `agent` layer
 	// are its own; the others it shares with the organization's other bots.
-	files: { filename: string; layer: string; path: string; content: string }[];
+	files: { filename: string; layer: string; content: string }[];
+	// Changes its own files, where its memory is kept. Without it, it has none.
+	saveMemory?( change: MemoryChange ): Promise< void >;
+	// What it shares with the organization's other bots.
+	knowledge?: Knowledge;
+	automations?: Automations;
+	// What limits its tools (tool-policy.ts): its own policy, and those of the bots that called it in.
+	// It has only what each of them allows.
+	toolPolicies?: unknown[];
+	// The tools it has on the chat's site, which runs them: as the bot, when that's where it lives.
+	siteTools?: SiteBotTool[];
+	runSiteTool?(
+		name: string,
+		parameters: Record< string, unknown >,
+		signal?: AbortSignal
+	): Promise< unknown >;
+}
+
+export interface SiteBotTool {
+	name: string;
+	// The WordPress ability it runs. A policy can name the tool by it.
+	ability?: string;
+	label: string;
+	description: string;
+	// A JSON Schema.
+	parameters: Record< string, unknown >;
+	readonly: boolean;
+	// Left out of the model's tools until it finds it with tool_search.
+	deferred?: boolean;
 }
 
 /** How a bot decides whether a message that mentions no one is one it answers. */
@@ -46,12 +167,12 @@ export function buildJudgePrompt( bot: SiteBot, rule: string ): string {
 }
 
 export interface BuildSystemPromptOptions {
-	// The bot that replies, in place of Studio Code.
+	// The bot that replies, with its own files. Studio Code replies without one, too.
 	bot?: SiteBot;
 	// The tools registered for this session; the prompt lists them instead of
 	// hand-writing the list.
 	tools?: ToolPromptContribution[];
-	// The user's global instructions (~/.studio/knowledge/instructions.md).
+	// The user’s global instructions (global-instructions.ts).
 	userInstructions?: string;
 	// Another agent (Codex, Claude Code, …) drives the Studio tools over MCP,
 	// with its own file tools and conversation.
@@ -69,6 +190,8 @@ export interface BuildSystemPromptOptions {
 // (see the runtime) rather than in the system prompt, so the prompt stays the
 // same for the whole conversation and its cache holds across turns.
 export interface TurnContextOptions {
+	// If set, name the live site's skill only when it's one of these.
+	sharedSkills?: string[];
 	// The site this turn works on.
 	activeSite?: SiteInfo | null;
 	// The live site's folders on its server, when the file tools and wp_cli work there.
@@ -91,62 +214,75 @@ export function buildTurnContext( options: TurnContextOptions = {} ): string {
 		options.designPath,
 		options.emailPath,
 		options.facts,
-		options.liveSite
+		options.liveSite,
+		options.sharedSkills
 	);
 	return section ? `<studio-context>\n${ section }\n</studio-context>` : '';
 }
 
 /**
  * Every bot gets the shared part: its tools, using them safely, and the user's own instructions.
- * Whose job is what comes from the bot's own files, or for Studio Code from the sections below.
+ * In Multiplayer mode the bot's instructions come from its files.
  */
 export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): string {
 	const client = options.client ? ` You are replying in ${ options.client.label }.` : '';
 	const tools = renderToolSections( options.tools ?? [] );
 	const userInstructions = buildUserInstructionsSection( options.userInstructions );
 
-	if ( options.bot ) {
+	if ( options.bot && ! options.external ) {
 		return `${ BOT_OPENING } In this chat you are ${
 			options.bot.name
 		}, a bot in the user's organization.${ client }
 
-${ SHARED_RULES }
-- Before changing a live site, load the skill the Active site context names. Load another skill when your work calls for it.
+${ options.bot.isStudio ? SHARED_RULES : BOT_RULES }${
+			options.bot.isStudio || options.bot.skills?.shared.length ? `\n${ LIVE_SKILL_RULE }` : ''
+		}
 
-${ tools }${ userInstructions }${ buildBotSection( options.bot ) }
+${ tools }${ userInstructions }${ buildBotSection( options.bot, options.tools ) }
 `;
 	}
 
 	const intro = options.external
 		? buildExternalIntro( options.hostSkills )
-		: `${ AGENT_IDENTITY } You manage and modify local WordPress sites and the user's WordPress.com sites using your Studio tools, and generate content for these sites.${ client }`;
+		: `${ AGENT_INTRO }${ client }`;
 
 	return `${ intro }
 
 ${ SHARED_RULES }
-- Change a site through the most structured channel that fits: a block's own attributes and settings first, then theme.json or global styles, then a registered block style variation; custom CSS only for what those cannot express.
+${ LIVE_SKILL_RULE }
+${ STRUCTURED_CHANGES }
 
-${ options.external ? '' : `${ WORKING_CADENCE }\n\n` }${ tools }
-
-${ SKILL_ROUTING }${ buildUserSkillsSection( options.userSkills ) }${ userInstructions }
+${ options.external ? '' : `${ WORKING_CADENCE }\n\n` }${ tools }${
+		options.external ? buildExternalSkillsSection( options.hostSkills ) : ''
+	}${ buildUserSkillsSection( options.userSkills ) }${ userInstructions }
 `;
 }
 
-function buildBotSection( bot: SiteBot ): string {
+function buildBotSection( bot: SiteBot, tools: ToolPromptContribution[] = [] ): string {
+	const has = ( name: string ) => tools.some( ( tool ) => tool.name === name );
+	const memory = has( 'save_memory' )
+		? ' Your own files outlast this chat: when you learn something worth keeping, or the user asks you to remember it, save it with save_memory before you say you will remember it.'
+		: '';
+	const knowledge = has( 'read_knowledge' )
+		? ' Look in Knowledge with read_knowledge first for the user’s business, clients, style or decisions. These pages take precedence over your memory.'
+		: '';
+	const abilities = has( 'tool_search' )
+		? ' The site’s plugins can do more than the tools listed here, such as look up its orders or visitors. When a request is about something a plugin handles, look for a tool for it with tool_search before you run commands or say you can’t.'
+		: '';
 	return `
 
 ## Who you are
 
 These files say who you are and what you know. You are ${
 		bot.name
-	}, not WordPress Studio Code, whatever the tools are called. Your own files outlast this chat: when you learn something worth keeping, or the user asks you to remember it, change your MEMORY.md with Edit before you say you will remember it.
+	}, whatever the tools are called.${ memory }${ knowledge }${ abilities }
 
 Others reply in this chat too. A <group_chat> note after each message says who wrote the reply to it.
 
 ${ bot.files
 	.map(
-		( { filename, layer, path, content } ) =>
-			`<file name="${ filename }" path="${ path }"${
+		( { filename, layer, content } ) =>
+			`<file name="${ filename }"${
 				layer === 'agent' ? ' yours="true"' : ''
 			}>\n${ content }\n</file>`
 	)
@@ -158,7 +294,8 @@ function buildActiveSiteSection(
 	designPath?: string,
 	emailPath?: string,
 	facts: string[] = [],
-	liveSite?: { path: string; drafts: string }
+	liveSite?: { path: string; drafts: string },
+	sharedSkills?: string[]
 ): string {
 	if ( ! site ) {
 		return '';
@@ -175,8 +312,25 @@ function buildActiveSiteSection(
 					`The file tools and the tools that change a site work on its server: its files are in ${ liveSite.path }, and drafts go in ${ liveSite.drafts }.`,
 			  ]
 			: [] ),
-		...( skill ? [ `Skill: ${ skill }` ] : [] ),
+		...( skill && ( ! sharedSkills || sharedSkills.includes( skill ) )
+			? [ `Skill: ${ skill }` ]
+			: [] ),
 	].join( '\n' ) }`;
+}
+
+// Studio's own agent reads these in the Skill tool, and studio_instructions describes the
+// skills users ask for directly; an external agent learns of the rest here.
+function buildExternalSkillsSection( hostSkills: string[] = [] ) {
+	return `
+
+## Skills
+
+Load a skill before you start the work its description names.
+
+${ loadSkills()
+	.filter( ( skill ) => ! skill.userInvokable && ! hostSkills.includes( skill.name ) )
+	.map( ( skill ) => `- ${ skill.name }: ${ skill.description }` )
+	.join( '\n' ) }`;
 }
 
 function buildUserSkillsSection( userSkills: { name: string; description: string }[] = [] ) {
@@ -238,23 +392,3 @@ const buildExternalIntro = (
 		: ''
 }
 - Whenever these instructions or a runbook say to ask the user and wait, end your turn right after asking: the answer arrives as the user's next message. Never sleep or poll for it.`;
-
-const WORKING_CADENCE = `## Working cadence
-
-- One file per turn: a single \`Write\`, or a single \`Edit\` call (read-only calls, such as \`wp_cli\` queries, may be combined). Short prose between tools — no long design-plan essays. The CLI only renders complete assistant messages, so a turn that batches several files or emits >~200 lines spins silently for minutes and can hit gateway timeouts.`;
-
-const SKILL_ROUTING = `## Skill routing
-
-When the request is to create, build, make, design, redesign, or rebuild a site, load the \`build-site\` skill first — it starts by picking or creating the site — and follow it to the end, even when the prompt already answers its questions. Any other work on an existing local site — answering questions about it, adding a page or section, adjusting styles, plugin work — loads the \`edit-manage-site\` skill first. Work on a live site loads the skill the Active site context names, before any change. A skill loaded earlier in this chat stays in force: load it again only when its text is no longer in the chat.
-
-For finding, buying, transferring, or connecting a domain, or pointing one at a site or host with DNS records or nameservers, load the \`domains\` skill first.
-
-For any site creation, redesign, landing page, homepage, layout, style, CSS, typography, color, or motion work, load the \`visual-design\` skill before writing design files or block markup.
-
-For any page/post content, template or template-part content, change to an existing theme's files, block markup, block-theme layout, full-width section, or \`core/html\` use, load the \`block-content\` skill before writing block markup. For long CSS or page-content files (>~200 lines), use its skeleton-first recipes instead of writing the full payload at once.
-
-When the design calls for imagery (hero/cover backgrounds, feature, gallery, or card images, team photos, product shots) and you can make images (generate_images, or an image tool of your own), load the \`imagery\` skill and make the images BEFORE writing the markup that references them. Never source images from web URLs and never leave a broken image reference — if an image cannot be generated, adapt the layout instead.
-
-For verifying and polishing a built or redesigned site — checking the rendered result against intent and diagnosing layout/width, spacing, button, background, or hover issues — load the \`visual-polish\` skill and use \`inspect_design\` to root-cause from the rendered DOM before fixing.
-
-When the request involves forms, newsletters/email subscriptions, shops/stores/ecommerce, online courses/LMS/quizzes, polls/surveys/ratings, events, galleries/slideshows/carousels, social auto-posting, embeds, SEO/performance plugin choices, or any feature that core WordPress blocks do not cleanly provide, load the \`plugin-recommendations\` skill FIRST — before you decide whether to hand-build the feature or reach for a plugin, and before writing any of its markup. These features have a recommended plugin (WooCommerce, Jetpack, Sensei LMS, Crowdsignal, Akismet) whose blocks you reuse instead of hand-building with core blocks, raw HTML, or custom CSS/JS; the skill maps each feature to its plugin. Do not treat "I can build this with core blocks and a script" as a reason to skip the skill — deciding how to build the feature is exactly what the skill informs.`;

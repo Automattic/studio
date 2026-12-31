@@ -442,7 +442,9 @@ async function pullSite(
 			} finally {
 				await disconnectFromDaemon();
 			}
-			const pulledAt = isFullPull( selection ) ? Date.now() : undefined;
+			const startedAt = Date.now();
+			const databaseSyncedAt = selection.skipDatabase ? undefined : startedAt;
+			const pulledAt = isFullPull( selection ) ? startedAt : undefined;
 			const plan = planReprintPull(
 				studioMetadata,
 				apiUrl,
@@ -559,12 +561,14 @@ async function pullSite(
 						sourceSite.wpComSite,
 						pulledAt === undefined
 							? undefined
-							: { syncedAt: pulledAt, versionId: localVersionId ?? undefined }
+							: { syncedAt: pulledAt, versionId: localVersionId ?? undefined },
+						databaseSyncedAt
 					);
 				} else {
 					await rememberRemoteSite( 'wpcom', site.id, sourceSite.wpComSite, {
 						synced: 'pull',
 						localVersionId,
+						databaseSyncedAt,
 					} );
 				}
 			} catch ( error ) {

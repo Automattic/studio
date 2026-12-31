@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -26,6 +27,7 @@ const mocks = vi.hoisted( () => ( {
 	onCustomMessage: null as ( () => void ) | null,
 	onPrompt: null as ( () => Promise< void > ) | null,
 	readToolRoots: [] as string[],
+	bashToolOptions: undefined as unknown,
 	toolBodies: {} as Record< string, ( () => Promise< void > ) | undefined >,
 	studioRoot: '/tmp/studio-ai-pi-runtime',
 	configRoot: '/tmp/studio-ai-pi-runtime-config',
@@ -52,7 +54,10 @@ vi.mock( '@earendil-works/pi-coding-agent', async ( importOriginal ) => {
 		},
 		createWriteTool: actual.createWriteTool,
 		createEditTool: actual.createEditTool,
-		createBashTool: () => stub( 'Bash' ),
+		createBashTool: ( _root: string, options?: unknown ) => {
+			mocks.bashToolOptions = options;
+			return stub( 'Bash' );
+		},
 		createGrepTool: () => stub( 'Grep' ),
 		createFindTool: () => stub( 'Glob' ),
 		createLsTool: () => stub( 'Ls' ),
@@ -1136,6 +1141,31 @@ describe( 'pi runtime', () => {
 		expect( takeScreenshot( 1 )?.description ).toContain( 'This model cannot view images' );
 		expect( takeScreenshot( 1 )?.description ).not.toContain( 'analyze visually' );
 	} );
+
+	it.skipIf( process.platform === 'win32' )(
+		'lets a Bash command call python where the computer has only python3',
+		async () => {
+			const bin = await mkdtemp( path.join( os.tmpdir(), 'studio-fake-bin-' ) );
+			await writeFile( path.join( bin, 'python3' ), '#!/bin/sh\necho "python3 got $*"\n', {
+				mode: 0o755,
+			} );
+			await runRuntime( {
+				prompt: 'hello',
+				model: 'balanced',
+				session: newSession(),
+			} );
+			const { spawnHook } = mocks.bashToolOptions as {
+				spawnHook: ( context: { command: string; cwd: string; env: NodeJS.ProcessEnv } ) => {
+					env: NodeJS.ProcessEnv;
+				};
+			};
+			const { env } = spawnHook( { command: 'python make-page.py', cwd: bin, env: { PATH: bin } } );
+			expect( execFileSync( 'python', [ 'make-page.py' ], { env, encoding: 'utf8' } ) ).toBe(
+				'python3 got make-page.py\n'
+			);
+			await rm( bin, { recursive: true, force: true } );
+		}
+	);
 
 	it( 'rejects oversized direct Write, Edit, and Bash payloads', async () => {
 		await runRuntime( {

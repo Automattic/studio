@@ -50,6 +50,7 @@ import {
 import { createResultNotes } from '@studio/agent/node/result-notes';
 import { withBlockMarkupReview } from '@studio/agent/core/block-markup-review';
 import { createCallOrder, type CallOrder } from '@studio/agent/node/runtime/call-order';
+import { aliasPythonInShell } from '@studio/agent/node/runtime/python-alias';
 import { createLiveFileTools, serverPath } from '@studio/agent/node/runtime/live-file-tools';
 import { findActiveSiteDesign, readSiteFacts } from '@studio/agent/node/site-facts';
 import {
@@ -925,7 +926,7 @@ function buildAgentTools(
 				renameTool( createReadTool( root ), 'Read' ),
 				withDesignSystemPreview( renameTool( createWriteTool( root ), 'Write' ), host, root ),
 				withDesignSystemPreview( renameTool( createEditTool( root ), 'Edit' ), host, root ),
-				renameTool( createBashTool( root ), 'Bash' ),
+				renameTool( createBashTool( root, { spawnHook: aliasPythonInShell } ), 'Bash' ),
 				renameTool( createGrepTool( root ), 'Grep' ),
 				renameTool( createFindTool( root ), 'Glob' ),
 				renameTool( createLsTool( root ), 'Ls' ),

@@ -135,9 +135,18 @@ describe( 'openrouter ai', () => {
 	} );
 
 	it( 'says what an OpenRouter error status means', () => {
-		expect( rewriteOpenrouterError( '402 Insufficient credits' ) ).toContain( 'credits ran out' );
-		expect( rewriteOpenrouterError( '429: {"error":{}}' ) ).toContain( 'limiting requests' );
-		expect( rewriteOpenrouterError( 'socket hang up' ) ).toBeUndefined();
+		const rewrite = ( message: string ) => rewriteOpenrouterError( message, 'Kimi K3' );
+		expect( rewrite( '402 Insufficient credits' ) ).toContain( 'credits ran out' );
+		expect(
+			rewrite( '402: {"metadata":{"limit_source":"openrouter_in_flight_budget"}}' )
+		).toMatchObject( { retryable: true } );
+		expect( rewrite( '403: {"message":"Input was flagged"}' ) ).toContain( 'moderation' );
+		expect(
+			rewrite( '403: {"message":"This model is not available in your region.","code":403}' )
+		).toBe( 'Kimi K3 isn’t available in your region. Pick another model.' );
+		expect(
+			rewrite( '403: {"message":"Budget limit exceeded (weekly limit).","code":403}' )
+		).toContain( 'reached a usage limit' );
 	} );
 } );
 

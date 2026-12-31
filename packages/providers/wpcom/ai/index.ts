@@ -1,5 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { NotConnectedError } from '../../errors';
+import { isUnauthorizedError, refusedCredentials } from '../../refused-credentials';
+import { describeRequestError } from '../../request-errors';
 import { WPCOM_AI_MODELS } from '../descriptor';
 import { getAiGatewayBaseUrl } from './gateway';
 import { generateWpcomImages } from './images';
@@ -51,10 +53,20 @@ const TIERS: Record< string, Tier > = {
 // code, not the status, is the gate: hosted upstreams return their own 429s
 // for rate limits, and those should keep retrying. The out-of-credits 402
 // (`studio_out_of_credits`) passes through: pi doesn't retry it.
-function rewriteUsageCapError( message: string ): string | undefined {
-	return /\bcost_cap_exceeded\b/i.test( message )
-		? `Monthly usage limit reached: ${ message }`
-		: undefined;
+function rewriteWpcomError(
+	message: string,
+	modelName: string
+): ReturnType< NonNullable< AiConnection[ 'rewriteError' ] > > {
+	if ( /\bcost_cap_exceeded\b/i.test( message ) ) {
+		return `Monthly usage limit reached: ${ message }`;
+	}
+	if ( isUnauthorizedError( message ) ) {
+		return refusedCredentials( 'wpcom', 'sign-in' );
+	}
+	// The apps key their notices on the proxy's own codes.
+	return /\bstudio_\w+/i.test( message )
+		? undefined
+		: describeRequestError( 'wpcom', message, { modelName } );
 }
 
 export const wpcomAi: NonNullable< ProviderServices< WpcomConfig >[ 'ai' ] > = {
@@ -109,7 +121,7 @@ export const wpcomAi: NonNullable< ProviderServices< WpcomConfig >[ 'ai' ] > = {
 					: headers,
 			},
 			requestModelId,
-			rewriteError: rewriteUsageCapError,
+			rewriteError: ( message ) => rewriteWpcomError( message, model.label() ),
 		};
 	},
 	generateImages: generateWpcomImages,

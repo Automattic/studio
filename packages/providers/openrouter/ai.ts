@@ -1,13 +1,14 @@
 import { OPENROUTER_MODELS } from '@earendil-works/pi-ai/providers/openrouter.models';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { NotConnectedError } from '../errors';
 import { isUnauthorizedError, refusedCredentials } from '../refused-credentials';
+import { describeRequestError, getErrorStatus } from '../request-errors';
 import { OPENROUTER_API_URL, OPENROUTER_HEADERS } from './api';
 import { listOpenrouterModels, selectOpenrouterModels } from './catalog';
 import { OPENROUTER_MODEL_PREFIX } from './descriptor';
 import type { OpenrouterConfig, OpenrouterPickedModel } from './config';
 import type { AiModelId } from '../models';
-import type { AiConnection, ProviderServices, RefusedCredentials } from '../types';
+import type { AiConnection, ProviderServices } from '../types';
 import type { Api, Model } from '@earendil-works/pi-ai';
 
 const CONTEXT_WINDOW = 200_000;
@@ -33,22 +34,43 @@ function findModel( slug: string, picked?: OpenrouterPickedModel ): Model< Api >
 	);
 }
 
-// Errors by HTTP status, said for the user. pi starts a stream error's message
-// with the status.
-const getErrors = (): Record< number, string > => ( {
-	402: __(
-		'Your OpenRouter credits ran out, or this key reached its credit limit. Add credits on openrouter.ai.'
-	),
-	403: __( 'OpenRouter’s moderation refused this request.' ),
-	429: __( 'OpenRouter is limiting requests on your key. Try again shortly.' ),
-} );
-
-export function rewriteOpenrouterError( message: string ): string | RefusedCredentials | undefined {
+export function rewriteOpenrouterError(
+	message: string,
+	modelName: string
+): ReturnType< NonNullable< AiConnection[ 'rewriteError' ] > > {
 	if ( isUnauthorizedError( message ) ) {
 		return refusedCredentials( 'openrouter', 'api-key' );
 	}
-	const status = message.match( /^(\d{3})\b/ )?.[ 1 ];
-	return status ? getErrors()[ Number( status ) ] : undefined;
+	const status = getErrorStatus( message );
+	// Requests still running hold this much of the credits, so it clears once they end.
+	if ( status === 402 && ! message.includes( 'openrouter_in_flight_budget' ) ) {
+		return __(
+			'Your OpenRouter credits ran out, or this key reached its credit limit. Add credits on openrouter.ai.'
+		);
+	}
+	if ( status === 402 ) {
+		return {
+			message: __( 'OpenRouter is limiting requests on your key. Try again shortly.' ),
+			retryable: true,
+		};
+	}
+	// A 403 is also a budget, a region or a permission, which its message says.
+	if ( status === 403 && /flagged|moderation/i.test( message ) ) {
+		return __( 'OpenRouter’s moderation refused this request.' );
+	}
+	if ( /no endpoints found matching your (?:data policy|guardrail)/i.test( message ) ) {
+		return sprintf(
+			/* translators: %s: a model's name, such as Kimi K3 */
+			__(
+				'Your OpenRouter privacy settings rule out %s. Change them at openrouter.ai/settings/privacy, or pick another model.'
+			),
+			modelName
+		);
+	}
+	return describeRequestError( 'openrouter', message, {
+		modelName,
+		billingSite: 'openrouter.ai',
+	} );
 }
 
 export const openrouterAi: NonNullable< ProviderServices< OpenrouterConfig >[ 'ai' ] > = {
@@ -69,7 +91,7 @@ export const openrouterAi: NonNullable< ProviderServices< OpenrouterConfig >[ 'a
 			apiKey: config.apiKey,
 			headers: OPENROUTER_HEADERS,
 			requestModelId: slug,
-			rewriteError: rewriteOpenrouterError,
+			rewriteError: ( message ) => rewriteOpenrouterError( message, model.name ),
 			model: {
 				...model,
 				id: modelId,

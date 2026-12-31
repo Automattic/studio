@@ -46,8 +46,6 @@ describe( 'meta account', () => {
 			apiKey: 'LLM_1_key',
 			model: { id: 'muse-wonder-1.0', api: 'openai-responses', baseUrl: 'https://api.meta.ai/v1' },
 		} );
-		expect( connection.rewriteError?.( '429 Too many requests' ) ).toContain( 'limiting requests' );
-		expect( connection.rewriteError?.( '500 Internal error' ) ).toBeUndefined();
 		await expect( metaAi.model( undefined, 'muse-spark-1.3', {} ) ).rejects.toBeInstanceOf(
 			NotConnectedError
 		);

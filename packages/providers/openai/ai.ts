@@ -1,6 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { NotConnectedError } from '../errors';
 import { isUnauthorizedError, refusedCredentials } from '../refused-credentials';
+import { describeRequestError } from '../request-errors';
 import { openaiCatalog } from './catalog';
 import { generateOpenaiImages } from './images';
 import type { OpenaiConfig } from './config';
@@ -11,11 +12,11 @@ const getPlanErrors = () => ( {
 	subscription_sharing_usage_limit_exceeded: __(
 		'You reached your ChatGPT plan’s usage limit. Manage usage at chatgpt.com/settings/usage.'
 	),
+	subscription_sharing_workplace_individual_usage_limit_exceeded: __(
+		'You reached the usage limit your ChatGPT workspace sets. Ask its admin to raise it.'
+	),
 	subscription_sharing_user_not_eligible: __(
 		'Your ChatGPT plan can’t be used in WordPress Studio.'
-	),
-	subscription_sharing_usage_unavailable: __(
-		'ChatGPT plan usage is unavailable right now. Try again shortly.'
 	),
 } );
 
@@ -38,6 +39,12 @@ export const openaiAi: NonNullable< ProviderServices< OpenaiConfig >[ 'ai' ] > =
 				if ( planError ) {
 					return planError;
 				}
+				if ( /subscription_sharing_(?:usage|user)_unavailable/.test( message ) ) {
+					return {
+						message: __( 'ChatGPT plan usage is unavailable right now. Try again shortly.' ),
+						retryable: true,
+					};
+				}
 				if (
 					isUnauthorizedError( message ) ||
 					message.includes( 'subscription_sharing_invalid_user' )
@@ -50,7 +57,11 @@ export const openaiAi: NonNullable< ProviderServices< OpenaiConfig >[ 'ai' ] > =
 								__( 'Your ChatGPT sign-in no longer works. Connect ChatGPT again in Settings.' )
 						  );
 				}
-				return undefined;
+				return describeRequestError( 'openai', message, {
+					modelName: model.name,
+					billingSite:
+						config.method === 'api-key' ? 'platform.openai.com' : 'chatgpt.com/settings/usage',
+				} );
 			},
 			model,
 		};

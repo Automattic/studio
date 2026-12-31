@@ -1364,6 +1364,34 @@ describe( 'pi runtime', () => {
 		expect( live ).toBe( local );
 	} );
 
+	it( "gives the model Studio's rare tools only once it asks for them", async () => {
+		const session = newSession();
+		await runRuntime( { prompt: 'hi', model: 'fast', session } );
+
+		const first = mocks.createdSessions[ 0 ].options;
+		expect( first.tools ).toEqual( expect.arrayContaining( [ 'wp_cli', 'tool_search' ] ) );
+		expect( first.tools ).toContain( 'site_push*' );
+		expect( first.tools ).not.toContain( 'site_push' );
+		const prompt = first.resourceLoader?.getSystemPrompt() ?? '';
+		const [ available, toLoad ] = prompt
+			.slice( prompt.indexOf( '## Available tools' ) )
+			.split( '## Tools to load first' );
+		expect( available ).toContain( '- wp_cli:' );
+		expect( available ).not.toContain( '- site_push' );
+		expect( toLoad ).toContain( '- site_push' );
+		expect( toLoad ).toContain( '- preview_create' );
+
+		// A tool the chat already called stays loaded on its later turns.
+		session.appendMessage( {
+			role: 'assistant',
+			content: [ { type: 'toolCall', id: 'push', name: 'site_push', arguments: {} } ],
+		} as never );
+		await runRuntime( { prompt: 'again', model: 'fast', session } );
+		const later = mocks.createdSessions[ 1 ].options;
+		expect( later.tools ).toContain( 'site_push' );
+		expect( later.tools ).toContain( 'site_pull*' );
+	} );
+
 	it( 'creates each AgentSession with the requested model', async () => {
 		const session = newSession();
 		const otherStudioModel = 'fast';

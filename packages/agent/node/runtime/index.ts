@@ -508,7 +508,9 @@ async function createStudioAgentSession(
 	const systemPrompt = buildSystemPrompt( {
 		userInstructions,
 		tools: [
-			...tools.filter( ( tool ) => ! isDeferred( tool ) ).map( toolPromptContribution ),
+			...tools
+				.filter( ( tool ) => ! isDeferred( tool ) || RARE_STUDIO_TOOLS.has( tool.name ) )
+				.map( toolPromptContribution ),
 			...( searchesTools ? [ TOOL_SEARCH ] : [] ),
 		],
 		client: config.client,
@@ -721,8 +723,34 @@ type ToolPromptFields = { promptSnippet?: string };
 // pi's own tool, which finds the deferred ones and gives them to the model.
 const TOOL_SEARCH: ToolPromptContribution = {
 	name: 'tool_search',
-	promptSnippet: 'Find what else the site’s plugins let you do, and get the tools for it',
+	promptSnippet:
+		'Load a tool listed under "Tools to load first", or find what else the site’s plugins let you do and get the tools for it',
 };
+
+// Studio's own tools that few chats call, and none before the model could know to ask: moving a
+// site in or out, sync and previews, domains, the audits. Their definitions are a fifth of what
+// every request carries, so the model gets one only when it asks `tool_search` for it. The tools
+// of the site-building flow and the first site steps stay direct, and so does `wpcom_request`,
+// which a chat on a remote site works through.
+const RARE_STUDIO_TOOLS = new Set( [
+	'site_set',
+	'site_delete',
+	'site_import',
+	'site_export',
+	'site_push',
+	'site_pull',
+	'site_connected_remote_sites',
+	'preview_create',
+	'preview_list',
+	'preview_update',
+	'preview_delete',
+	'domain_lookup',
+	'domain_change',
+	'need_for_speed',
+	'rank_me_up',
+	'install_taxonomy_scripts',
+	'open_annotation_browser',
+] );
 const isDeferred = ( tool: object ) =>
 	( tool as Pick< ToolDefinition, 'exposure' > ).exposure === 'deferred';
 
@@ -741,7 +769,11 @@ function findUsedTools( session: SessionManager ): Set< string > {
 }
 
 function toolPromptContribution( tool: AgentToolAny ): ToolPromptContribution {
-	return { name: tool.name, promptSnippet: ( tool as ToolPromptFields ).promptSnippet };
+	return {
+		name: tool.name,
+		promptSnippet: ( tool as ToolPromptFields ).promptSnippet,
+		...( isDeferred( tool ) ? { deferred: true } : {} ),
+	};
 }
 
 // The folder the file tools and the shell start from: the chat's local site, so a relative path
@@ -868,8 +900,15 @@ function buildAgentTools(
 	const siteTools = ( config.bot ? createSiteBotTools( config.bot ) : [] ).map( ( tool ) =>
 		used.has( tool.name ) ? { ...tool, exposure: undefined } : tool
 	);
+	// Studio's own agent loads its rare tools on demand, whichever site is active, so its prompt
+	// stays the same from site to site. A bot has the tools its policy picked.
+	const defersRareTools = ! config.bot || config.bot.isStudio;
 	const studioTools: AgentToolAny[] = [
-		...conversationTools,
+		...conversationTools.map( ( tool ) =>
+			defersRareTools && RARE_STUDIO_TOOLS.has( tool.name ) && ! used.has( tool.name )
+				? { ...tool, exposure: 'deferred' as const }
+				: tool
+		),
 		...piTools.map( ( tool ) =>
 			tool.name === 'Write' || tool.name === 'Edit'
 				? withBlockMarkupReview( tool, { host, liveSite: live }, ( file ) => {

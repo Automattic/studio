@@ -29,6 +29,8 @@ const LIVE_SKILL_RULE =
 export interface ToolPromptContribution {
 	name: string;
 	promptSnippet?: string;
+	// The model does not have it until `tool_search` loads it, so it is listed apart, by name.
+	deferred?: boolean;
 }
 
 // A section a bot changes in one of its own files, or in what the bots know about the user.
@@ -368,12 +370,29 @@ ${ instructions }`;
 
 function renderToolSections( tools: ToolPromptContribution[] ): string {
 	const list = tools
-		.filter( ( tool ) => tool.promptSnippet )
+		.filter( ( tool ) => ! tool.deferred && tool.promptSnippet )
 		.map( ( tool ) => `- ${ tool.name }: ${ tool.promptSnippet }` )
+		.join( '\n' );
+	// The model can only ask for a tool it knows of, so each one is named, with or without a snippet.
+	const deferred = tools
+		.filter( ( tool ) => tool.deferred )
+		.map( ( tool ) =>
+			tool.promptSnippet ? `- ${ tool.name }: ${ tool.promptSnippet }` : `- ${ tool.name }`
+		)
 		.join( '\n' );
 	return `## Available tools
 
-${ list || '(none)' }`;
+${ list || '(none)' }${
+		deferred
+			? `
+
+## Tools to load first
+
+These tools are not loaded yet. When you need one, including when a skill names it, call \`tool_search\` with its name as the query and \`limit: 1\`, then call the tool in your next step.
+
+${ deferred }`
+			: ''
+	}`;
 }
 
 const buildExternalIntro = (

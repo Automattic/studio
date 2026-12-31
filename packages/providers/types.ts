@@ -657,6 +657,12 @@ export interface SiteConversationFile {
 	mediaType: string;
 }
 
+// What `readConversationFile` resolves: the file's bytes in base64.
+export interface SiteFileData {
+	data: string;
+	mediaType: string;
+}
+
 interface SiteQuestion {
 	text: string;
 	choices: { label: string; description?: string }[];

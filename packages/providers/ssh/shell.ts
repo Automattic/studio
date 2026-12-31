@@ -646,6 +646,14 @@ export async function withSsh< T >(
 	}
 }
 
+// Signs in once for the `forwardSsh` calls that follow, again once that closes. Windows' OpenSSH
+// can't share a connection.
+export async function keepSsh( target: SshHost ): Promise< void > {
+	if ( process.platform !== 'win32' ) {
+		await ( await openSsh( target, { keep: true } ) ).close();
+	}
+}
+
 /**
  * A connection to `address` as the server reaches it, over the kept connection if there is one. A
  * keeper only runs commands, so ssh signs in separately there. `failure` resolves once ssh ends,

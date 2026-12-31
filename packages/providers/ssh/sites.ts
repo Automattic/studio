@@ -6,6 +6,8 @@ import { RemoteSiteError } from '../errors';
 import { runSiteAbility } from '../site-abilities';
 import { isSiteInviteAction, runSiteInviteAction } from '../site-invites';
 import { isSiteApprovalAction } from '../site-approvals';
+import { isLoopbackHost } from '../loopback';
+import { READ_CONVERSATION_FILE, readSiteFile } from '../site-file-read';
 import { runAgentRestAbility } from '../site-file-upload';
 import { isSiteConversationAction, runSiteConversationAction } from '../site-conversation-actions';
 import {
@@ -16,13 +18,22 @@ import {
 	sitePath,
 	sshHostInput,
 } from './address';
+import { agentForward } from './agent-forward';
 import { connectAgent, listSiteAgents, resolveAgentEndpoint, runPhp } from './agent';
 import { sshProvider, type SshSite } from './descriptor';
 import { openLiveSite } from './live';
 import { fetchLiveChangesOverSsh } from './live-changes';
 import { pullOverSsh } from './pull';
 import { pushOverSsh } from './push';
-import { inSite, shellQuote, uploadWpCli, withSsh, wpJson, type SshConnection } from './shell';
+import {
+	inSite,
+	keepSsh,
+	shellQuote,
+	uploadWpCli,
+	withSsh,
+	wpJson,
+	type SshConnection,
+} from './shell';
 import { addSshHost, listSshHosts } from './ssh-config';
 import type { ResolveFrom, SitesServices } from '../types';
 
@@ -121,6 +132,20 @@ async function resolve( from: ResolveFrom ): Promise< SshSite > {
 	};
 }
 
+// A loopback address is the server's own, so its files come through SSH.
+async function readFile( site: SshSite, url: string ) {
+	const { hostname, origin, protocol } = new URL( site.url );
+	if ( ! isLoopbackHost( hostname ) ) {
+		return readSiteFile( url, origin );
+	}
+	const target = connection( site );
+	return readSiteFile( url, origin, async ( ...request ) => {
+		if ( protocol !== 'http:' ) throw new Error( 'SSH forwards only plain HTTP.' );
+		await keepSsh( target );
+		return agentForward( target, origin )( ...request );
+	} );
+}
+
 export const sshSites: SitesServices< undefined, SshSite > = {
 	// The connections are the sites: the user connects each one.
 	list: async () => [],
@@ -141,6 +166,7 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 			return addSshHost( parseForm( sshHostInput(), { port: '', key: '', ...input } ) );
 		}
 		if ( site ) {
+			if ( name === READ_CONVERSATION_FILE ) return readFile( site, input.url );
 			// The site takes a decision only from someone signed in, which WP-CLI isn't.
 			if ( name === 'uploadConversationFile' || isSiteApprovalAction( name ) ) {
 				const agentId = input.agentId || site.agents?.[ 0 ]?.id;

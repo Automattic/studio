@@ -6,6 +6,7 @@ import { isValidElement, memo, useMemo } from 'react';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { CopyButton } from '@/features/chats/copy-button';
+import { SiteImage } from '@/features/chats/site-files';
 import { ToolLink } from '@/features/chats/tool-link';
 import { CODE_TEXT_ATTRIBUTE } from '@/features/chats/use-text-context-menu';
 import { closeOpenMarkdown, splitMarkdownBlocks } from './blocks';
@@ -58,7 +59,7 @@ const baseComponents: Components = {
 	h4: ( { children } ) => <h4 className={ styles.h4 }>{ children }</h4>,
 	img: ( { src, alt, title } ) => (
 		<span className={ styles.imageFrame }>
-			<img src={ src } alt={ alt } title={ title } />
+			<SiteImage src={ src } alt={ alt } title={ title } fallback={ alt } />
 		</span>
 	),
 	ul: ( { children } ) => <ul className={ styles.ul }>{ children }</ul>,

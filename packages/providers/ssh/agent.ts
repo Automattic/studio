@@ -4,12 +4,12 @@ import {
 	describeSiteAgents,
 	SITE_AGENTS_PHP,
 	siteAgentsSchema,
-	isLoopbackHost,
 	resolveSiteAgentEndpoint,
 	type SiteAgentAccess,
 	type SiteAgentKeychain,
 } from '../site-agent';
 import { RemoteSiteError } from '../errors';
+import { isLoopbackHost } from '../loopback';
 import { agentForward } from './agent-forward';
 import { inSite, shellQuote, uploadWpCli, withSsh, wpJson, type SshConnection } from './shell';
 import type { SshSite } from './descriptor';

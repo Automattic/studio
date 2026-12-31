@@ -171,6 +171,8 @@ The A2A client uses the chat session ID as its context ID and retries with a fre
 
 For SSH sites on `localhost`, `127.0.0.1`, or `[::1]`, WordPress Studio reads the Agent Card, sends messages and streams replies, and loads chats through SSH. The site can stay closed to the network. Nothing listens on the person's computer, and the site's address and how it opens in a browser stay the same. Sites with public addresses are reached directly.
 
+The images and files in a chat on such a site come the same way (`packages/providers/site-file-read.ts`), from the site's own address only and without the user's password: images show in the chat, and a click on a file saves it. In the Desktop app, a link to one of the site's pages opens in the browser panel. A chat on a public site loads its images directly, and reads one the app doesn't allow through the same action.
+
 A running local site offers its agents the same way, through the same code (`packages/providers/site-agent.ts`). See [Local site agents](./providers.md#local-site-agents).
 
 ## Security

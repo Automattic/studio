@@ -459,6 +459,58 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 		);
 	} );
 
+	it( 'reads a chat’s file through SSH, from the site’s own address and without credentials', async () => {
+		const seen: { url?: string; headers: IncomingHttpHeaders }[] = [];
+		const website = createServer( ( req, res ) => {
+			seen.push( { url: req.url, headers: req.headers } );
+			if ( req.url === '/moved.png' ) {
+				res.writeHead( 302, { Location: 'http://127.0.0.1/secret' } ).end();
+			} else if ( req.url === '/huge.zip' ) {
+				res.writeHead( 200 ).end( Buffer.alloc( 33 * 1024 * 1024 ) );
+			} else if ( req.url === '/uploads/menu.png' ) {
+				res.writeHead( 200, { 'Content-Type': 'image/png; charset=binary' } ).end( 'png' );
+			} else {
+				res.writeHead( 404 ).end( 'Not found' );
+			}
+		} );
+		website.listen( 0, '127.0.0.1' );
+		await once( website, 'listening' );
+		const url = `http://127.0.0.1:${ ( website.address() as AddressInfo ).port }`;
+		const folder = site();
+		const remote = {
+			id: `deploy@acme.test:${ folder }`,
+			name: 'Acme',
+			contentDir: `${ folder }/wp-content`,
+			url,
+		};
+		const read = ( file: string ) =>
+			sshSites.action!( undefined, 'readConversationFile', { url: file }, remote );
+		try {
+			await expect( read( `${ url }/uploads/menu.png` ) ).resolves.toEqual( {
+				data: Buffer.from( 'png' ).toString( 'base64' ),
+				mediaType: 'image/png',
+			} );
+			expect( seen[ 0 ].headers ).not.toHaveProperty( 'authorization' );
+			expect( readFileSync( path.join( server.dir, 'args' ), 'utf8' ) ).toContain( '-W' );
+
+			await expect( read( `${ url }/missing.png` ) ).rejects.toThrow( 'couldn’t be read' );
+			await expect( read( `${ url }/moved.png` ) ).rejects.toThrow( 'couldn’t be read' );
+			await expect( read( `${ url }/huge.zip` ) ).rejects.toThrow( 'too large' );
+			const requests = seen.length;
+			for ( const other of [ 'http://127.0.0.1:1/a.png', 'https://example.test/a.png', 'nope' ] ) {
+				await expect( read( other ) ).rejects.toThrow( 'couldn’t be read' );
+			}
+			expect( seen ).toHaveLength( requests );
+
+			vi.stubEnv( 'FAKE_SSH_FAIL', 'Permission denied (publickey).' );
+			await expect( read( `${ url }/uploads/menu.png` ) ).rejects.toThrow(
+				'didn’t accept your SSH key'
+			);
+		} finally {
+			website.close();
+		}
+	} );
+
 	it( 'shows a site on localhost to a browser that signs in to the proxy', async () => {
 		const seen: { url?: string; headers: IncomingHttpHeaders; body: string }[] = [];
 		const website = createServer( async ( req, res ) => {

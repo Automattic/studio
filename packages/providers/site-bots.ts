@@ -63,10 +63,9 @@ const botSlug = ( name: string ) =>
 		.slice( 0, 40 )
 		.replace( /^-|-$/g, '' ) || 'bot';
 
-function failureMessage(
-	code: string | undefined,
-	operation: 'create' | 'read' | 'update'
-): string {
+type BotOperation = 'create' | 'read' | 'update' | 'delete';
+
+function failureMessage( code: string | undefined, operation: BotOperation ): string {
 	switch ( code ) {
 		case 'ability_invalid_permissions':
 		case 'agents_access_forbidden':
@@ -79,9 +78,10 @@ function failureMessage(
 		case 'outdated_agents_api':
 		case 'rest_ability_not_found':
 		case 'rest_no_route':
-			return operation === 'create'
-				? __( 'The site needs Data Machine to add a bot.' )
-				: __( 'Update Data Machine on the site to edit this bot.' );
+			if ( operation === 'create' ) return __( 'The site needs Data Machine to add a bot.' );
+			if ( operation === 'delete' )
+				return __( 'Update Data Machine on the site to delete this bot.' );
+			return __( 'Update Data Machine on the site to edit this bot.' );
 		case 'wordpress_user':
 			return __( 'Enter an existing WordPress user in the site’s connection settings.' );
 		default:
@@ -89,7 +89,7 @@ function failureMessage(
 	}
 }
 
-function siteBotAccess( operation: 'create' | 'read' | 'update', runAbility: RunAbility ) {
+function siteBotAccess( operation: BotOperation, runAbility: RunAbility ) {
 	const failure = ( output?: unknown, cause?: unknown ) =>
 		new RemoteSiteError(
 			failureMessage( siteAbilityError( output ), operation ),
@@ -112,8 +112,9 @@ function siteBotAccess( operation: 'create' | 'read' | 'update', runAbility: Run
 	// Bot operators can read individual grants; only site admins can read the wildcard grants.
 	const requireAdmin = async () =>
 		checked( accessSchema, await run( 'agents/list-agent-users', { agent: '*' } ) );
+	const lookupAgent = ( agent: string ) => run( 'datamachine/get-agent', { agent } );
 	const getAgent = async ( agent: string ) =>
-		checked( agentSchema, await run( 'datamachine/get-agent', { agent } ) ).agent;
+		checked( agentSchema, await lookupAgent( agent ) ).agent;
 	const writeMemory = async ( agent_id: number, section: string, content: string ) =>
 		checked(
 			writtenSchema,
@@ -135,7 +136,7 @@ function siteBotAccess( operation: 'create' | 'read' | 'update', runAbility: Run
 			? ''
 			: checked( z.object( { content: z.string() } ), output ).content.trim();
 	};
-	return { run, failure, checked, requireAdmin, getAgent, writeMemory, readMemory };
+	return { run, failure, checked, requireAdmin, lookupAgent, getAgent, writeMemory, readMemory };
 }
 
 export async function createSiteBot( input: Record< string, string >, runAbility: RunAbility ) {
@@ -234,4 +235,22 @@ export async function updateSiteBot( input: Record< string, string >, runAbility
 		);
 	}
 	return { success: true } as const;
+}
+
+export async function deleteSiteBot( input: Record< string, string >, runAbility: RunAbility ) {
+	const { run, checked, requireAdmin, lookupAgent } = siteBotAccess( 'delete', runAbility );
+	const alreadyGone = () => ( {
+		success: true as const,
+		message: failureMessage( 'agent_not_found', 'delete' ),
+	} );
+	await requireAdmin();
+	const lookup = await lookupAgent( checked( nameSchema, input.agent ) );
+	if ( siteAbilityError( lookup ) === 'agent_not_found' ) return alreadyGone();
+	const {
+		agent: { agent_id },
+	} = checked( agentSchema, lookup );
+	const output = await run( 'datamachine/delete-agent', { agent_id, delete_files: true } );
+	return siteAbilityError( output ) === 'agent_not_found'
+		? alreadyGone()
+		: checked( writtenSchema, output );
 }

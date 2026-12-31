@@ -64,7 +64,7 @@ export async function listSiteConversations( auth: SiteAuth, agentId: string ) {
 export async function listConversationAgents( {
 	token,
 	blogId,
-}: SiteAuth ): Promise< SiteAgent[] > {
+}: SiteAuth ): Promise< SiteAgent[] | null > {
 	const answer = accessibleAgents.safeParse(
 		jetpackBridgeInnerBody(
 			await postJetpackBridge(
@@ -76,7 +76,7 @@ export async function listConversationAgents( {
 		)
 	);
 	// A site without this has only its main agent.
-	if ( ! answer.success ) return [];
+	if ( ! answer.success ) return null;
 	return Promise.all(
 		answer.data.data.agents.map( async ( { slug, label, avatar_url: avatar } ) => ( {
 			id: slug,

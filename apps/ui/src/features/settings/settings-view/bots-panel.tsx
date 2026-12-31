@@ -46,7 +46,11 @@ import {
 } from '@/data/queries/use-organization-bots';
 import { getSiteConfirmationSettingLabel } from '@/data/site-confirmations';
 import { isLiveSiteId, useLiveBotSites, useWorkspaceSites } from '@/data/queries/use-live-sites';
-import { useConversationAgents, useCreateSiteBot } from '@/data/queries/use-site-conversations';
+import {
+	useConversationAgents,
+	useCreateSiteBot,
+	useDeleteSiteBot,
+} from '@/data/queries/use-site-conversations';
 import { useSites } from '@/data/queries/use-sites';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
 import { ModelProviderIcon } from '@/features/model-presentation';
@@ -64,6 +68,7 @@ import { LiveBotConfirmationsDialog } from './live-bot-confirmations-dialog';
 import { LiveBotToolsDialog } from './live-bot-tools-dialog';
 import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
 import styles from './style.module.css';
+import type { ComponentProps, RefObject } from 'react';
 import type { OrganizationBot, SiteDetails } from '@/data/core';
 
 // The sites whose chats a bot can be in: the ones on this computer.
@@ -595,42 +600,117 @@ function BotRuleDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () =>
 	);
 }
 
-function DeleteBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () => void } ) {
+const deleteBotFailure = () => __( 'Couldn’t delete bot' );
+
+function DeleteBotDialog( {
+	name,
+	onClose,
+	onDelete,
+	pending,
+	error,
+	description,
+	errorDescription,
+	finalFocus,
+}: {
+	name: string;
+	onClose: () => void;
+	onDelete: () => void;
+	pending: boolean;
+	error: Error | null;
+	description: string;
+	errorDescription?: string;
+	finalFocus?: ComponentProps< typeof DialogContent >[ 'finalFocus' ];
+} ) {
 	const cancel = useRef< HTMLButtonElement >( null );
-	const failure = __( 'Couldn’t delete bot' );
-	const remove = useDialogUpdate( failure );
 	return (
 		<AlertDialog open onOpenChange={ ( open ) => ! open && onClose() }>
-			<DialogContent layout="compact" initialFocus={ cancel }>
+			<DialogContent layout="compact" initialFocus={ cancel } finalFocus={ finalFocus }>
 				<DialogHeader>
 					<DialogTitle>
 						{ sprintf(
 							/* translators: %s: a bot's name. */
 							__( 'Delete %s?' ),
-							bot.name
+							name
 						) }
 					</DialogTitle>
-					<DialogDescription>
-						{ __(
-							'This deletes its instructions and everything it remembers. Its replies stay in your chats. You can’t undo this.'
-						) }
-					</DialogDescription>
+					<DialogDescription>{ description }</DialogDescription>
 				</DialogHeader>
-				<SaveError title={ failure } error={ remove.error } />
+				<SaveError title={ deleteBotFailure() } error={ error } description={ errorDescription } />
 				<DialogFooter>
-					<Button ref={ cancel } disabled={ remove.isPending } onClick={ onClose }>
+					<Button ref={ cancel } disabled={ pending } onClick={ onClose }>
 						{ __( 'Cancel' ) }
 					</Button>
-					<Button
-						variant="destructive"
-						loading={ remove.isPending }
-						onClick={ () => remove.mutate( { remove: bot.id }, { onSuccess: onClose } ) }
-					>
+					<Button variant="destructive" loading={ pending } onClick={ onDelete }>
 						{ __( 'Delete' ) }
 					</Button>
 				</DialogFooter>
 			</DialogContent>
 		</AlertDialog>
+	);
+}
+
+function LocalBotDeleteDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () => void } ) {
+	const remove = useDialogUpdate( deleteBotFailure() );
+	return (
+		<DeleteBotDialog
+			name={ bot.name }
+			onClose={ onClose }
+			onDelete={ () => remove.mutate( { remove: bot.id }, { onSuccess: onClose } ) }
+			pending={ remove.isPending }
+			error={ remove.error }
+			description={ __(
+				'This deletes its instructions and everything it remembers. Its replies stay in your chats. You can’t undo this.'
+			) }
+		/>
+	);
+}
+
+function LiveBotDeleteDialog( {
+	site,
+	bot,
+	onClose,
+	returnFocus,
+	fallbackFocus,
+}: {
+	site: SiteDetails;
+	bot: { id: string; name: string };
+	onClose: () => void;
+	returnFocus: RefObject< HTMLButtonElement | null >;
+	fallbackFocus: RefObject< HTMLButtonElement | null >;
+} ) {
+	const remove = useDeleteSiteBot(
+		site,
+		bot.id,
+		useFailureNotice( deleteBotFailure(), errorMessage )
+	);
+	const deleting = useRef( false );
+	return (
+		<DeleteBotDialog
+			name={ bot.name }
+			onClose={ onClose }
+			onDelete={ () => {
+				if ( deleting.current ) return;
+				deleting.current = true;
+				remove.mutate( undefined, {
+					onError: () => {
+						deleting.current = false;
+					},
+					onSuccess: ( { message } ) => {
+						if ( message ) toast.success( message );
+						onClose();
+					},
+				} );
+			} }
+			pending={ remove.isPending }
+			error={ remove.error }
+			errorDescription={ remove.error ? errorMessage( remove.error ) : undefined }
+			description={ __(
+				"This deletes its instructions and everything it remembers, and pauses its automations. Its replies stay in the site's chats. You can't undo this."
+			) }
+			finalFocus={ () =>
+				( ! deleting.current && returnFocus.current ) || fallbackFocus.current || true
+			}
+		/>
 	);
 }
 
@@ -742,21 +822,29 @@ function MoveBotDialog( {
 }
 
 // The bots that live on a site, which its WordPress manages.
-function SiteBotRows( { site }: { site: SiteDetails } ) {
+function SiteBotRows( {
+	site,
+	fallbackFocus,
+}: {
+	site: SiteDetails;
+	fallbackFocus: RefObject< HTMLButtonElement | null >;
+} ) {
 	return useConversationAgents( site )?.map( ( bot ) => (
-		<SiteBotRow key={ bot.id } site={ site } bot={ bot } />
+		<SiteBotRow key={ bot.id } site={ site } bot={ bot } fallbackFocus={ fallbackFocus } />
 	) );
 }
 
 function SiteBotRow( {
 	site,
 	bot,
+	fallbackFocus,
 }: {
 	site: SiteDetails;
 	bot: { id: string; name: string; icon?: string };
+	fallbackFocus: RefObject< HTMLButtonElement | null >;
 } ) {
 	const trigger = useRef< HTMLButtonElement >( null );
-	const [ open, setOpen ] = useState< 'edit' | 'access' | 'tools' | 'confirmations' >();
+	const [ open, setOpen ] = useState< 'edit' | 'access' | 'tools' | 'confirmations' | 'delete' >();
 	const dialog = { site, bot, returnFocus: trigger, onClose: () => setOpen( undefined ) };
 	return (
 		<SettingsRow
@@ -796,12 +884,18 @@ function SiteBotRow( {
 						<HandRaisedIcon />
 						{ getSiteConfirmationSettingLabel() }
 					</Menu.Item>
+					<Menu.Separator />
+					<Menu.Item destructive onClick={ () => setOpen( 'delete' ) }>
+						<TrashIcon />
+						{ __( 'Delete' ) }
+					</Menu.Item>
 				</Menu.Popup>
 			</Menu.Root>
 			{ open === 'edit' && <LiveBotEditDialog { ...dialog } /> }
 			{ open === 'access' && <BotAccessDialog { ...dialog } /> }
 			{ open === 'tools' && <LiveBotToolsDialog { ...dialog } /> }
 			{ open === 'confirmations' && <LiveBotConfirmationsDialog { ...dialog } /> }
+			{ open === 'delete' && <LiveBotDeleteDialog { ...dialog } fallbackFocus={ fallbackFocus } /> }
 		</SettingsRow>
 	);
 }
@@ -814,6 +908,7 @@ export function BotsPanel() {
 	const sites = useBotSites();
 	const workspaceSites = useWorkspaceSites();
 	const liveSites = useLiveBotSites();
+	const addButton = useRef< HTMLButtonElement >( null );
 	const botHosts = workspaceSites?.filter( canTakeBots ) ?? [];
 	const [ dialog, setDialog ] = useState< {
 		bot?: OrganizationBot;
@@ -975,11 +1070,12 @@ export function BotsPanel() {
 					error={ error && ! isFetching ? errorMessage( error ) : undefined }
 				>
 					{ error && ! data ? (
-						<Button loading={ isFetching } onClick={ () => void refetch() }>
+						<Button ref={ addButton } loading={ isFetching } onClick={ () => void refetch() }>
 							{ __( 'Retry' ) }
 						</Button>
 					) : (
 						<Button
+							ref={ addButton }
 							loading={ ! data || isSavingClosed }
 							disabled={ ! data || isUpdating }
 							onClick={ () => setDialog( {} ) }
@@ -995,12 +1091,12 @@ export function BotsPanel() {
 					description={ __( 'Each site’s admins manage its bots.' ) }
 				>
 					{ liveSites.map( ( site ) => (
-						<SiteBotRows key={ site.id } site={ site } />
+						<SiteBotRows key={ site.id } site={ site } fallbackFocus={ addButton } />
 					) ) }
 				</SettingsGroup>
 			) }
 			{ dialog?.bot && dialog.action === 'delete' ? (
-				<DeleteBotDialog bot={ dialog.bot } onClose={ close } />
+				<LocalBotDeleteDialog bot={ dialog.bot } onClose={ close } />
 			) : dialog?.bot && dialog.action === 'move' ? (
 				<MoveBotDialog bot={ dialog.bot } sites={ botHosts } onClose={ close } />
 			) : dialog?.bot?.id === STUDIO_BOT.id && ! dialog.action ? (

@@ -577,6 +577,56 @@ it( 'edits a live bot’s job and skills, and refreshes its name', async () => {
 	} );
 } );
 
+it( 'keeps a refused live bot deletion open, then removes the bot on retry', async () => {
+	const accountAgents = [ { id: 'ledger', name: 'Ledger' } ];
+	let agents = accountAgents;
+	let refuse = ( _error: Error ) => {};
+	const runSitesAction = vi
+		.fn( async () => {
+			agents = [];
+			return { success: true };
+		} )
+		.mockImplementationOnce( () => new Promise( ( _, reject ) => ( refuse = reject ) ) );
+	const connector = createFakeConnector(
+		{ user: TEST_USER, preferences: { multiplayer: true } },
+		{
+			listAccountSites: async ( provider ) =>
+				provider === 'wpcom' ? ( [ { ...LIVE_SITE, agents: accountAgents } ] as SyncSite[] ) : [],
+			listConversationAgents: async () => agents,
+			runSitesAction,
+		}
+	);
+	renderWithProviders( <BotsPanel />, { connector } );
+	const actions = await screen.findByRole( 'button', { name: 'Actions for Ledger' } );
+	await userEvent.click( actions );
+	await userEvent.click( await screen.findByRole( 'menuitem', { name: 'Delete' } ) );
+	const confirmation = within(
+		await screen.findByRole( 'alertdialog', { name: 'Delete Ledger?' } )
+	);
+	expect( confirmation.getByText( /pauses its automations/ ) ).toBeVisible();
+	await waitFor( () =>
+		expect( confirmation.getByRole( 'button', { name: 'Cancel' } ) ).toHaveFocus()
+	);
+	const remove = confirmation.getByRole( 'button', { name: 'Delete' } );
+	await userEvent.click( remove );
+	expect( remove ).toHaveAttribute( 'aria-disabled', 'true' );
+	await userEvent.click( remove );
+	expect( runSitesAction ).toHaveBeenCalledTimes( 1 );
+	const refusal = 'Your WordPress account can’t do this on the site.';
+	refuse( new RemoteSiteError( refusal, 'site_bot_delete' ) );
+	expect( await confirmation.findByText( refusal ) ).toBeVisible();
+	expect( actions ).toBeInTheDocument();
+	await userEvent.click( remove );
+	expect( runSitesAction ).toHaveBeenCalledTimes( 2 );
+	expect( runSitesAction ).toHaveBeenLastCalledWith( 'wpcom', 'deleteBot', {
+		site: '123',
+		agent: 'ledger',
+	} );
+	await waitFor( () => expect( actions ).not.toBeInTheDocument() );
+	expect( screen.queryByRole( 'alertdialog' ) ).not.toBeInTheDocument();
+	await waitFor( () => expect( screen.getByRole( 'button', { name: 'Add bot' } ) ).toHaveFocus() );
+} );
+
 function liveBotAccessFixture( refuseRemoval = false ) {
 	const avatar = 'https://franklin.example.com/dana.png';
 	let people = [

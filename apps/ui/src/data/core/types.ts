@@ -497,8 +497,11 @@ export interface Connector {
 		conversationId: string,
 		message: SiteConversationMessage
 	): Promise< void >;
-	// The site's agents that can take part in its conversations.
-	listConversationAgents( provider: SitesProviderId, id: string | number ): Promise< SiteAgent[] >;
+	// The site's agents that can take part in its conversations, or null if it cannot list them.
+	listConversationAgents(
+		provider: SitesProviderId,
+		id: string | number
+	): Promise< SiteAgent[] | null >;
 	getSiteConversation(
 		provider: SitesProviderId,
 		id: string | number,

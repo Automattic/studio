@@ -1,3 +1,6 @@
+import { sendThreadReply } from './sessions/manage';
+import { loadAiSession } from './sessions/store';
+import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { collectQuestionAnswers } from '@studio/agent/protocol/agent-events';
 import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { fork, type ChildProcess } from 'node:child_process';
@@ -9,6 +12,11 @@ import { isDevRun } from '@studio/common/lib/dev-run';
 import { captureException } from '@studio/common/lib/error-reporting';
 import { updateSessionMetadata } from '@studio/common/lib/session-metadata';
 import { recordAgentRun, recordAgentSend, type AgentSurface } from '@studio/agent/node/agent-stats';
+import {
+	AGENT_TERMINALS_ENV,
+	answerTerminalRequest,
+	isTerminalRequest,
+} from '@studio/agent/node/terminal-channel';
 import type { AgentClient } from '@studio/providers';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
 import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
@@ -21,7 +29,9 @@ import type {
 	StudioChatImage,
 } from '@studio/agent/protocol/chat-images';
 import type { JsonEvent } from '@studio/agent/protocol/json-events';
+import type { UiControlResult } from '@studio/agent/protocol/ui-control';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
+import type { AgentTerminals } from '@studio/common/lib/terminal/types';
 
 /**
  * Runs the Studio Code agent as a CLI child process: forks the CLI
@@ -42,6 +52,7 @@ interface AgentRun {
 	interruptAttempts: number;
 	eventQueue: Promise< void >;
 	startedAt: number;
+	closed: Promise< void >;
 	pendingSteers: Map< string, ( delivered?: boolean ) => void >;
 	steeringRequests: Map< string, Promise< boolean > >;
 	questionRequestId?: string;
@@ -68,6 +79,9 @@ export interface AgentRunManagerConfig {
 	// `STUDIO_TRACKS_ORIGIN` for the forked CLI, which emits the chat events; without it they fall
 	// back to `channel: studio-cli`. Called per fork, as the renderer can change. Unset by `studio ui`.
 	getTracksOrigin?: () => string;
+	// The app's terminals, which the agent then works in. Called per fork, as the user can turn
+	// them off. Unset by `studio ui`, which has none.
+	getTerminals?: () => AgentTerminals | undefined;
 }
 
 interface StartAgentRunOptions {
@@ -79,10 +93,18 @@ interface StartAgentRunOptions {
 	images?: StudioChatImage[];
 	files?: StudioChatFileAttachment[];
 	visualAnnotations?: StudioVisualAnnotationSummary[];
+	// Runs this automation, which has its own message, if it's due.
+	automation?: string;
 }
 
 export interface AgentRunManager {
 	startAgentRun( options: StartAgentRunOptions ): { runId: string };
+	startThreadReply(
+		root: string,
+		entryId: string,
+		options: StartAgentRunOptions,
+		onStart?: ( runId: string ) => void
+	): Promise< { runId: string; sessionId: string } >;
 	listActiveAgentRuns(): ActiveAgentRun[];
 	steerAgentRun(
 		runId: string,
@@ -95,6 +117,8 @@ export interface AgentRunManager {
 		answers: Record< string, string >,
 		questionRequestId?: string
 	): void;
+	// Hands the agent the app's answer to a `ui.request` event.
+	answerAgentUiRequest( runId: string, requestId: string, result: UiControlResult ): void;
 }
 
 const INTERRUPT_FORCE_KILL_TIMEOUT_MS = 2000;
@@ -117,7 +141,7 @@ function writeInputPayloadFile( payload: StudioAiSessionInputPayload ): {
 }
 
 export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRunManager {
-	const { cliBinary, nodeBinary, surface, client, getTracksOrigin } = config;
+	const { cliBinary, nodeBinary, surface, client, getTracksOrigin, getTerminals } = config;
 
 	// Two subprocesses resuming the same session id would race on the JSONL
 	// recorder, so we reject the second one here.
@@ -167,6 +191,7 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			visualAnnotations,
 			turnId,
 			reply,
+			automation,
 		} = options;
 
 		if ( runsBySessionId.has( sessionId ) ) {
@@ -192,7 +217,9 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 				  } )
 				: undefined;
 		const args = [ 'code', 'sessions', 'resume', sessionId ];
-		if ( inputPayload ) {
+		if ( automation ) {
+			args.push( '--automation', automation );
+		} else if ( inputPayload ) {
 			args.push( '--input-payload', inputPayload.path );
 		} else {
 			args.push( prompt );
@@ -201,6 +228,7 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		if ( displayMessage && ! inputPayload ) {
 			args.push( '--display-message', displayMessage );
 		}
+		const terminals = getTerminals?.();
 		const child = fork( cliBinary, args, {
 			// Agent events arrive over the Node IPC channel (via `process.send`
 			// in the child). stdout/stderr are ignored — the child's `emitEvent`
@@ -216,6 +244,7 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			env: {
 				...process.env,
 				...( getTracksOrigin ? { STUDIO_TRACKS_ORIGIN: getTracksOrigin() } : {} ),
+				[ AGENT_TERMINALS_ENV ]: terminals ? '1' : '',
 			},
 		} );
 
@@ -227,6 +256,7 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			interruptAttempts: 0,
 			eventQueue: Promise.resolve(),
 			startedAt,
+			closed: new Promise( ( resolve ) => child.once( 'close', () => resolve() ) ),
 			pendingQuestions: [],
 			pendingSteers: new Map(),
 			steeringRequests: new Map(),
@@ -242,10 +272,25 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		} );
 
 		child.on( 'message', ( message ) => {
+			if ( isTerminalRequest( message ) ) {
+				if ( terminals ) {
+					void answerTerminalRequest( terminals, message ).then( ( response ) => {
+						if ( child.connected ) {
+							child.send( response );
+						}
+					} );
+				}
+				return;
+			}
 			// The CLI's `Logger` also writes to this IPC channel with a different
 			// shape (`{ action, status, message }`) on error paths. Forward only
 			// messages that look like the CLI JSON transport envelope.
-			if ( message && typeof message === 'object' && 'type' in message ) {
+			if (
+				message &&
+				typeof message === 'object' &&
+				'type' in message &&
+				message.type !== 'prompt.saved'
+			) {
 				enqueueJsonEvent( run, message as JsonEvent );
 			}
 		} );
@@ -418,5 +463,53 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		);
 		return request;
 	}
-	return { steerAgentRun, startAgentRun, listActiveAgentRuns, interruptAgentRun, answerAgentRun };
+	function answerAgentUiRequest( runId: string, requestId: string, result: UiControlResult ): void {
+		const run = runsById.get( runId );
+		// A run that ended has nobody waiting for the answer.
+		if ( run?.child.connected && ! run.interrupted ) {
+			run.child.send( { type: 'ui.result', requestId, result } );
+		}
+	}
+
+	return {
+		steerAgentRun,
+		startAgentRun,
+		listActiveAgentRuns,
+		interruptAgentRun,
+		answerAgentRun,
+		answerAgentUiRequest,
+		startThreadReply: ( root, entryId, options, onStart ) =>
+			sendThreadReply( root, options.sessionId, entryId, async ( sessionId ) => {
+				// A reply sent right after the first one waits for the bot to finish.
+				await runsBySessionId.get( sessionId )?.closed;
+				const turnId = options.turnId ?? crypto.randomUUID();
+				const { runId } = startAgentRun( { ...options, sessionId, turnId } );
+				const run = runsById.get( runId )!;
+				const saved = new Promise< boolean >( ( resolve ) => {
+					const onMessage = ( event: JsonEvent ) => {
+						if ( event?.type === 'prompt.saved' && event.inputId === turnId ) {
+							run.child.off( 'message', onMessage );
+							resolve( true );
+						}
+					};
+					run.child.on( 'message', onMessage );
+					void run.closed.then( () => resolve( false ) );
+				} );
+				onStart?.( runId );
+				if ( ! ( await saved ) ) {
+					// A subprocess can exit after persisting the prompt but before IPC delivers it.
+					const { entries } = await loadAiSession( root, sessionId );
+					if (
+						! entries.some(
+							( entry ) =>
+								isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) &&
+								entry.data?.inputId === turnId
+						)
+					) {
+						throw new Error( 'The reply was not saved.' );
+					}
+				}
+				return { runId, sessionId };
+			} ),
+	};
 }

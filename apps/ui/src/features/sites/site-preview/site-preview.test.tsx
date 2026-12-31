@@ -843,6 +843,39 @@ describe( 'site preview controls', () => {
 		expect( connector.signInLivePreview ).toHaveBeenCalledExactlyOnceWith( 'wpcom:456' );
 	} );
 
+	it( 'shows a site only its server can open in the session that reaches it', async () => {
+		const liveUrl = 'http://localhost:8881';
+		const site = makeSite( {
+			id: 'ssh:me@mac:/site',
+			name: 'Other Mac',
+			liveRemote: {
+				provider: 'ssh',
+				site: {
+					id: 'me@mac:/site',
+					name: 'Other Mac',
+					url: liveUrl,
+					contentDir: '/site/wp-content',
+				},
+			},
+		} );
+		const connector = createFakeConnector();
+		connector.signInLivePreview.mockResolvedValue( `${ liveUrl }/?studio_live_sign_in=once` );
+		let opened: ( partition: string ) => void = () => undefined;
+		connector.openLivePreview = vi.fn(
+			() => new Promise< string >( ( resolve ) => ( opened = resolve ) )
+		);
+		await renderPreview( 'desktop', { liveUrl, site }, connector );
+
+		expect( connector.openLivePreview ).toHaveBeenCalledExactlyOnceWith( site.id );
+		expect( document.querySelector( 'webview' ) ).not.toBeInTheDocument();
+		opened( 'persist:site-preview-mac' );
+
+		await waitFor( () => expect( document.querySelectorAll( 'webview' ) ).toHaveLength( 2 ) );
+		for ( const webview of document.querySelectorAll( 'webview' ) ) {
+			expect( webview ).toHaveAttribute( 'partition', 'persist:site-preview-mac' );
+		}
+	} );
+
 	it( 'shows the loading state for WP Admin until a framed live site is signed in', async () => {
 		const liveUrl = 'https://example.wordpress.com';
 		const site = makeSite( { id: 'wpcom:456', name: 'Live site' } );
@@ -1218,13 +1251,13 @@ describe( 'preview browser menu', () => {
 			'Show device toolbar',
 			'Take screenshot',
 			'Developer tools',
-			'Appearance',
+			'Site color scheme',
 			'Clear browsing data',
 		] );
 		expect(
 			within( screen.getByRole( 'menu', { name: 'Browser options' } ) ).getByRole( 'separator' )
 				.nextElementSibling
-		).toHaveTextContent( 'Appearance' );
+		).toHaveTextContent( 'Site color scheme' );
 		await user.click( screen.getByRole( 'menuitem', { name: 'Developer tools' } ) );
 		expect( openWebviewDevTools ).toHaveBeenCalledExactlyOnceWith( 42 );
 	} );
@@ -1244,7 +1277,7 @@ describe( 'preview browser menu', () => {
 		expect( connector.openSiteUrl ).toHaveBeenCalledWith( 'one', '/about/', { autoLogin: false } );
 	} );
 
-	it( 'changes the preview appearance without changing Studio preferences', async () => {
+	it( 'changes the site color scheme in the preview without changing Studio preferences', async () => {
 		const connector = createFakeConnector();
 		const { user } = await renderPreview( 'desktop', {}, connector );
 		const setWebviewColorScheme = vi.fn().mockResolvedValue( undefined );
@@ -1253,8 +1286,12 @@ describe( 'preview browser menu', () => {
 		fireEvent( preview, new Event( 'dom-ready' ) );
 		screen.getByRole( 'button', { name: 'Browser options' } ).focus();
 		await user.keyboard( '{ArrowDown}' );
-		fireEvent.click( screen.getByRole( 'menuitem', { name: 'Appearance' } ) );
-		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'Dark' } ) );
+		fireEvent.click( screen.getByRole( 'menuitem', { name: 'Site color scheme' } ) );
+		expect(
+			await screen.findByRole( 'group', { name: 'Site color scheme' } )
+		).toHaveAccessibleDescription( /if the site supports it/ );
+		expect( screen.getByRole( 'menuitemradio', { name: 'Match WordPress Studio' } ) ).toBeChecked();
+		fireEvent.click( screen.getByRole( 'menuitemradio', { name: 'Dark' } ) );
 		await waitFor( () => expect( setWebviewColorScheme ).toHaveBeenLastCalledWith( 42, 'dark' ) );
 		expect( connector.setUserPreferences ).not.toHaveBeenCalled();
 	} );
@@ -1282,7 +1319,9 @@ describe( 'preview browser menu', () => {
 		await openBrowserOptions( user );
 		expect( screen.getByRole( 'menuitem', { name: /^(Show|Hide) admin bar$/ } ) ).toBeVisible();
 		expect( screen.queryByRole( 'menuitem', { name: 'Developer tools' } ) ).not.toBeInTheDocument();
-		expect( screen.queryByRole( 'menuitem', { name: 'Appearance' } ) ).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole( 'menuitem', { name: 'Site color scheme' } )
+		).not.toBeInTheDocument();
 		expect(
 			screen.getByRole( 'button', { name: 'Open this page in your browser' } )
 		).toBeInTheDocument();

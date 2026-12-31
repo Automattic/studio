@@ -18,11 +18,16 @@ import {
 } from '@studio/agent/protocol/errors';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { formatUsageCapNotice } from '@studio/common/lib/studio-assistant-quota';
-import { VisuallyHidden } from '@studio/ds';
+import { STUDIO_BOT } from '@studio/common/sites/bots';
+import { Button, VisuallyHidden } from '@studio/ds';
+import { normalizeProviderId } from '@studio/providers';
 import { replaceEqualDeep } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
 import { Fragment, memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getSubmittedInputIds } from '@/data/agent-runs/store';
+import { useAiSettings } from '@/data/queries/use-ai-settings';
+import { getProviderSettingId } from '@/data/settings-sections';
+import { useOpenSettings } from '@/data/use-open-settings';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { GalleryEditActivity, GalleryEditStatus } from './image-gallery/edit-status';
@@ -54,7 +59,7 @@ import { SavingCheckpoint } from './saving-checkpoint';
 import styles from './style.module.css';
 import type { PendingQuestion, QueuedPrompt, SendMessageOptions } from '@/data/agent-runs/store';
 import type { LoadedAiSession, SessionEntry } from '@/data/core';
-import type { SiteAgent } from '@studio/providers';
+import type { ProviderId, SiteAgent } from '@studio/providers';
 import type { TranscriptItem } from '@/features/chats/session-view/conversation/transcript-items';
 
 // Three 28px actions and their gap fit beside an 81.66% bubble at this width.
@@ -84,14 +89,41 @@ const ChatArtifact = memo( function ChatArtifact( {
 	return <div className={ styles.mediaArtifacts }>{ rows }</div>;
 } );
 
+// Opens the connection of the provider that refused the turn, which a bot's own model may set.
+function RefusedProviderAction( { provider }: { provider: ProviderId } ) {
+	const openSettings = useOpenSettings();
+	const { data: settings } = useAiSettings();
+	const account = settings?.accounts[ provider ];
+	const method = account?.connected ? account.method : undefined;
+	return (
+		<div className={ styles.markerAction }>
+			<Button
+				variant="outline"
+				onClick={ () =>
+					openSettings( 'providers', undefined, getProviderSettingId( provider, method ) )
+				}
+			>
+				{ __( 'Open Settings' ) }
+			</Button>
+		</div>
+	);
+}
+
 // In-flow marker for a turn that ended in an error. The proxy's quota
 // refusals get dedicated copy instead of the raw provider message: the
 // monthly usage cap shows the reset date once the quota query resolves.
-const TurnErrorMarker = memo( function TurnErrorMarker( { message }: { message: string } ) {
+const TurnErrorMarker = memo( function TurnErrorMarker( {
+	message,
+	refusedBy,
+}: {
+	message: string;
+	refusedBy?: string;
+} ) {
 	const isUsageCap = isUsageCapError( message );
 	const isAccessRequired = isAiAccessRequiredError( message );
 	const { data: quota } = useStudioAssistantQuota( { enabled: isUsageCap || isAccessRequired } );
 	const [ noticeText, setNoticeText ] = useState< string >();
+	const refusedProvider = refusedBy ? normalizeProviderId( refusedBy ) : undefined;
 
 	// Out of credits says nothing here: the purchase card has already taken
 	// the composer's place, and repeating it in the transcript is noise.
@@ -120,6 +152,7 @@ const TurnErrorMarker = memo( function TurnErrorMarker( { message }: { message: 
 				} }
 			>
 				{ text }
+				{ refusedProvider && <RefusedProviderAction provider={ refusedProvider } /> }
 			</div>
 			<MessageActions text={ typeof text === 'string' ? text : noticeText } />
 		</div>
@@ -141,7 +174,8 @@ function useTranscriptItems(
 	entries: SessionEntry[],
 	running: boolean,
 	startedAt: number | null,
-	sessionId: string
+	sessionId: string,
+	showStudioAvatar: boolean
 ) {
 	const streaming = running ? getStreamingTail( entries ) : undefined;
 	const baseEntries = useStableItems( streaming ? entries.slice( 0, -1 ) : entries );
@@ -164,7 +198,9 @@ function useTranscriptItems(
 				: baseItems,
 		[ baseEntries, baseItems, startedAt, streaming ]
 	);
-	const studioReplyKeys = useStableItems( useMemo( () => getStudioReplyKeys( items ), [ items ] ) );
+	const studioReplyKeys = useStableItems(
+		useMemo( () => getStudioReplyKeys( items, showStudioAvatar ), [ items, showStudioAvatar ] )
+	);
 	const history = useMemo( () => galleryHistory( baseItems ), [ baseItems ] );
 	return { items, baseEntries, history, studioReplyKeys };
 }
@@ -286,6 +322,7 @@ export const Conversation = memo( function Conversation( {
 	data,
 	siteAgents,
 	showAvatars,
+	showStudioAvatar = false,
 	isRunning,
 	startedAt,
 	pendingQuestions,
@@ -296,6 +333,9 @@ export const Conversation = memo( function Conversation( {
 	onAnswerQuestion,
 	onAnswerQuestions,
 	onBranch,
+	onThreadReply,
+	threadRow,
+	origin,
 	onOpenChat,
 	branchTitle,
 	revealMessage,
@@ -310,6 +350,7 @@ export const Conversation = memo( function Conversation( {
 	data: LoadedAiSession;
 	siteAgents?: SiteAgent[];
 	showAvatars?: boolean;
+	showStudioAvatar?: boolean;
 	isRunning: boolean;
 	startedAt: number | null;
 	pendingQuestions: Set< string >;
@@ -320,6 +361,9 @@ export const Conversation = memo( function Conversation( {
 	onAnswerQuestion: ( question: string, label: string ) => void;
 	onAnswerQuestions?: ( updates: Record< string, string > ) => Promise< boolean >;
 	onBranch?: ( entryId: string ) => void;
+	onThreadReply?: ( entryId: string ) => void;
+	threadRow?: ( entryId: string ) => ReactNode;
+	origin?: ReactNode;
 	onOpenChat?: ( sessionId: string ) => void;
 	branchTitle?: string;
 	revealMessage?: { entryId: string; request: number };
@@ -353,7 +397,8 @@ export const Conversation = memo( function Conversation( {
 		entries,
 		isRunning,
 		startedAt,
-		data.summary.id
+		data.summary.id,
+		showStudioAvatar
 	);
 	const submitted = sendingPrompt ? getSubmittedInputIds( entries ) : undefined;
 	const today = useToday();
@@ -425,6 +470,14 @@ export const Conversation = memo( function Conversation( {
 					joinedAbove: canJoinBubbles( visibleRows[ index - 1 ], item ),
 					joinedBelow: canJoinBubbles( item, visibleRows[ index + 1 ] ),
 				};
+				const entryId = 'entryId' in item ? item.entryId : undefined;
+				const threadAction =
+					entryId &&
+					onThreadReply &&
+					( item.kind === 'user-text' || ( item.kind === 'assistant-text' && ! item.streaming ) ) &&
+					getCompletedTurnBoundary( baseEntries, entryId )
+						? { open: false, inMenu: true, run: () => onThreadReply( entryId ) }
+						: undefined;
 				switch ( item.kind ) {
 					case 'branch-origin':
 						return (
@@ -440,6 +493,8 @@ export const Conversation = memo( function Conversation( {
 							<UserTurn
 								onOpenChat={ onOpenChat }
 								entryId={ item.entryId }
+								threadAction={ threadAction }
+								threadRow={ entryId ? threadRow?.( entryId ) : undefined }
 								showActions={ true }
 								compactActions={ compactActions }
 								reply={ item.reply }
@@ -447,6 +502,7 @@ export const Conversation = memo( function Conversation( {
 								onReply={ onReply }
 								key={ item.key }
 								text={ item.text }
+								automation={ item.automation }
 								attachments={ item.attachments }
 								replyPreview={ item.replyPreview }
 								annotation={ item.annotation }
@@ -455,7 +511,10 @@ export const Conversation = memo( function Conversation( {
 							/>
 						);
 					case 'assistant-text': {
-						const agent = siteAgents?.find( ( { id } ) => id === item.agent );
+						const byStudio = studioReplyKeys.includes( item.key );
+						const agent = byStudio
+							? STUDIO_BOT
+							: siteAgents?.find( ( { id } ) => id === item.agent );
 						return (
 							<AssistantText
 								key={ item.key }
@@ -463,6 +522,8 @@ export const Conversation = memo( function Conversation( {
 								showActions={ true }
 								compactActions={ compactActions }
 								entryId={ item.entryId }
+								threadAction={ threadAction }
+								threadRow={ entryId ? threadRow?.( entryId ) : undefined }
 								onBranch={
 									item.key === lastMessageKey &&
 									item.entryId &&
@@ -476,10 +537,10 @@ export const Conversation = memo( function Conversation( {
 								onReply={ onReply }
 								text={ item.text }
 								messageText={ item.messageText }
-								agentName={ item.agent && ( agent?.name || item.agentName || item.agent ) }
+								agentId={ agent?.id }
+								agentName={ agent?.name || ( item.agent && ( item.agentName || item.agent ) ) }
 								agentIcon={ agent?.icon }
-								showAvatar={ showAvatars }
-								byStudio={ studioReplyKeys.includes( item.key ) }
+								showAvatar={ byStudio || showAvatars }
 								copyText={ item.copyText }
 								streaming={ item.streaming }
 								{ ...joined }
@@ -579,7 +640,13 @@ export const Conversation = memo( function Conversation( {
 							/>
 						);
 					case 'error-marker':
-						return <TurnErrorMarker key={ item.key } message={ item.message } />;
+						return (
+							<TurnErrorMarker
+								key={ item.key }
+								message={ item.message }
+								refusedBy={ item.refusedBy }
+							/>
+						);
 					case 'checkpoint-saving':
 						return (
 							<SavingCheckpoint key={ item.key } siteId={ item.siteId } first={ item.first } />
@@ -597,6 +664,8 @@ export const Conversation = memo( function Conversation( {
 			onAnswerQuestion,
 			onAnswerQuestions,
 			onBranch,
+			onThreadReply,
+			threadRow,
 			data.summary.id,
 			onOpenChat,
 			onOpenReply,
@@ -658,6 +727,7 @@ export const Conversation = memo( function Conversation( {
 				data-compact-actions={ compactActions || undefined }
 				data-session-id={ data.summary.id }
 			>
+				{ origin }
 				{ groups.map( ( group ) => (
 					<Fragment key={ group.items[ 0 ].key }>
 						{ group.separatorAt !== undefined && (

@@ -9,7 +9,7 @@ The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named 
 ## Before you start
 
 - Cursor, installed.
-- Node.js 22 or later on your `PATH`. The terminal steps also need Git.
+- Node.js 22.15 or later on your `PATH`. The terminal steps also need Git.
 
 ## Install the plugin from Cursor’s marketplace
 
@@ -24,7 +24,7 @@ Cursor reviews each new version of a marketplace plugin, so this copy can be a r
 ## Install the plugin from WordPress Studio
 
 1.  In WordPress Studio, open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux).
-2.  Select **Agents**. If the **Cursor** row shows **Installed**, you already have the plugin.
+2.  Select **AI apps**. If the **Cursor** row shows **Installed**, you already have the plugin.
 3.  Click **View plugin** next to **Cursor** to open [WordPress Studio in Cursor’s marketplace](https://cursor.com/marketplace/wordpress/wp-studio).
 4.  Add the plugin in Cursor, then [check that Cursor is connected](#check-that-cursor-is-connected).
 
@@ -83,7 +83,7 @@ Replace Coffee Shop with the name of one of your sites.
 
 ## Troubleshooting
 
-### Why does the Agents page still show View plugin?
+### Why does the AI apps page still show View plugin?
 
 WordPress Studio can confirm local copies only. **View plugin** stays available after a marketplace installation. Check in Cursor that the plugin is installed and enabled for your project.
 

@@ -4,6 +4,7 @@ import { platform } from '@studio/agent/core/platform';
 import { findSkill, loadSkills } from '@studio/agent/core/skills';
 import { defineTool, READ_ONLY, type StudioToolDefinition } from './define-tool';
 import type { ToolResultSkill } from '@studio/agent/protocol/tools';
+import type { BotSkills } from '@studio/common/sites/bot-skills';
 import type { UserSkill } from '@studio/common/lib/user-skills';
 
 export function renderSkill( name: string ): string {
@@ -37,11 +38,53 @@ const renderIndex = ( skills: { name: string; description: string }[] ) =>
 
 // Returns `null` when no skills are discovered so the caller skips
 // registering the tool entirely. `excluded` skills need tools the host lacks.
-// `userSkills` are the user's own, for the active site and for all sites.
+// `userSkills` are the user's own, for the active site and for all sites. With `botSkills`, it has only
+// those and the ones picked from Studio's and the user's.
 export function createSkillTool(
 	excluded: string[] = [],
-	userSkills: UserSkill[] = []
+	userSkills: UserSkill[] = [],
+	botSkills?: BotSkills
 ): StudioToolDefinition | null {
+	if ( botSkills ) {
+		const available = new Map<
+			string,
+			{ name: string; description: string; read: () => string | Promise< string > }
+		>();
+		for ( const skill of loadSkills() ) {
+			if ( botSkills.shared.includes( skill.name ) && ! excluded.includes( skill.name ) ) {
+				available.set( skill.name, { ...skill, read: () => renderSkill( skill.name ) } );
+			}
+		}
+		for ( const skill of selectUserSkills( userSkills ) ) {
+			if ( botSkills.shared.includes( skill.name ) ) {
+				available.set( skill.name, { ...skill, read: () => renderUserSkill( skill ) } );
+			}
+		}
+		for ( const skill of botSkills.own ) {
+			available.set( skill.name, { ...skill, read: () => skill.instructions } );
+		}
+		if ( ! available.size ) return null;
+		return defineTool(
+			'Skill',
+			`Load the instructions for a skill before starting the work its description covers, or when the user asks for it by name.\n\nAvailable skills:\n${ renderIndex(
+				[ ...available.values() ]
+			) }`,
+			{
+				name: Type.Enum( [ ...available.keys() ], {
+					description: 'The name of the skill to load.',
+				} ),
+			},
+			async ( { name } ) => {
+				const skill = available.get( name );
+				if ( ! skill ) throw new Error( `Unknown skill: ${ name }` );
+				return {
+					content: [ { type: 'text' as const, text: await skill.read() } ],
+					details: { skill: { name, description: skill.description } },
+				};
+			},
+			{ annotations: READ_ONLY }
+		);
+	}
 	const skills = loadSkills().filter( ( skill ) => ! excluded.includes( skill.name ) );
 	if ( skills.length === 0 ) return null;
 

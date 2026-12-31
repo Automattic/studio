@@ -1,6 +1,6 @@
 ---
 name: visual-polish
-description: Verify and polish a built or redesigned site by diagnosing rendered-DOM defects against intent, fixing them in one planned batch, and re-checking what changed.
+description: Diagnose and fix what looks off on a page (layout and width, spacing, alignment, buttons, backgrounds, hover), and verify and polish a built or redesigned site. Load it before fixing a visual complaint — it finds the cause in the rendered DOM with inspect_design, fixes the defects in one planned batch, and re-checks what changed.
 ---
 
 # Visual Polish

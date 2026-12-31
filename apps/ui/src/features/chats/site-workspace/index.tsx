@@ -8,12 +8,14 @@ export function SiteWorkspace( {
 	siteId,
 	headerStart,
 	hideHeader,
+	headerEndTarget,
 	panelVisible,
 }: {
 	sessionId?: string;
 	siteId: string;
 	headerStart?: ReactNode;
 	hideHeader?: boolean;
+	headerEndTarget?: HTMLElement | null;
 	panelVisible?: boolean;
 } ) {
 	const messageId = useRouterState( {
@@ -29,6 +31,7 @@ export function SiteWorkspace( {
 					siteId={ siteId }
 					headerStart={ headerStart }
 					hideHeader={ hideHeader }
+					headerEndTarget={ headerEndTarget }
 					panelVisible={ panelVisible }
 				/>
 			</div>

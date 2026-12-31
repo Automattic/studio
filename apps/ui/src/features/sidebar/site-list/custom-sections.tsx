@@ -9,7 +9,13 @@ import {
 	SidebarIconButton,
 	Menu,
 } from '@studio/ds';
-import { EllipsisVerticalIcon, PencilIcon, PlusIcon, TrashIcon } from '@studio/ds/icons';
+import {
+	EllipsisVerticalIcon,
+	PencilIcon,
+	PlusIcon,
+	SiteGlobeIcon,
+	TrashIcon,
+} from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState, type ComponentProps } from 'react';
 import type { SiteFilter } from '@/data/use-sidebar-view';
@@ -25,6 +31,7 @@ export function SiteGroupMenu( {
 	onRemove,
 	filter,
 	onFilter,
+	onOpenAll,
 }: {
 	name?: string;
 	sorts?: ComponentProps< typeof SiteSortMenuItems >;
@@ -33,6 +40,7 @@ export function SiteGroupMenu( {
 	onRemove?: () => void;
 	filter: SiteFilter;
 	onFilter?: ( filter: SiteFilter ) => void;
+	onOpenAll?: () => void;
 } ) {
 	const [ confirming, setConfirming ] = useState( false );
 	const cancelRef = useRef< HTMLButtonElement >( null );
@@ -49,6 +57,15 @@ export function SiteGroupMenu( {
 					}
 				/>
 				<Menu.Popup side="bottom" align="start">
+					{ onOpenAll && (
+						<>
+							<Menu.Item onClick={ onOpenAll }>
+								<SiteGlobeIcon />
+								{ __( 'Manage sites' ) }
+							</Menu.Item>
+							<Menu.Separator />
+						</>
+					) }
 					{ sorts && <SiteSortMenuItems { ...sorts } /> }
 					{ onFilter && <SiteFilterMenu filter={ filter } onChange={ onFilter } /> }
 					{ ( sorts || onFilter ) && ( onCreate || onRename ) && <Menu.Separator /> }

@@ -53,6 +53,7 @@ export interface AnnotationAnchor {
 }
 
 interface AnnotationOverlayProps {
+	textOnly?: boolean;
 	directSendOnly?: boolean;
 	reservedImage?: ComposerImageAttachment;
 	sendDisabled?: boolean;
@@ -70,6 +71,7 @@ const CORNER_OFFSET = 8;
 /** The note editor drawn over an annotated preview. */
 export function AnnotationOverlay( {
 	directSendOnly = false,
+	textOnly = false,
 	reservedImage,
 	sendDisabled = false,
 	siteId,
@@ -109,6 +111,7 @@ export function AnnotationOverlay( {
 				<NoteEditor
 					key={ note.id }
 					directSendOnly={ directSendOnly }
+					textOnly={ textOnly }
 					reservedImage={ reservedImage }
 					sendDisabled={ sendDisabled }
 					toolsRef={ toolsRef }
@@ -128,6 +131,7 @@ function NoteEditor( {
 	reservedImage,
 	sendDisabled,
 	directSendOnly,
+	textOnly,
 	toolsRef,
 	siteId,
 	note,
@@ -137,6 +141,7 @@ function NoteEditor( {
 	onSend,
 }: {
 	directSendOnly: boolean;
+	textOnly: boolean;
 	reservedImage?: ComposerImageAttachment;
 	sendDisabled: boolean;
 	siteId: string;
@@ -205,7 +210,7 @@ function NoteEditor( {
 		},
 		[ setAttachmentError ]
 	);
-	const isDragging = useFileDrop( editorNode, addImages );
+	const isDragging = useFileDrop( textOnly ? null : editorNode, addImages );
 
 	useEffect( () => {
 		const current = getSiteAnnotations( siteId ).notes.find( ( item ) => item.id === note.id );
@@ -326,7 +331,11 @@ function NoteEditor( {
 		needsFullEditor,
 	] );
 
-	const hasContent = hasAnnotationContent( note );
+	// The note can come from a chat that takes images.
+	const unsendableImages = textOnly && note.images.length > 0;
+	const hasContent = textOnly
+		? !! note.comment.trim() && ! unsendableImages
+		: hasAnnotationContent( note );
 	const { data: preferences } = useUserPreferences();
 	const batchByDefault = preferences?.batchAnnotations ?? true;
 	const shouldBatch = ( modified: boolean ) => ! directSendOnly && batchByDefault !== modified;
@@ -393,7 +402,11 @@ function NoteEditor( {
 					) ) }
 				</ul>
 			) : null }
-			{ attachmentError && <FieldError className={ styles.error }>{ attachmentError }</FieldError> }
+			{ ( attachmentError || unsendableImages ) && (
+				<FieldError className={ styles.error }>
+					{ attachmentError ?? __( 'Images can’t be sent here' ) }
+				</FieldError>
+			) }
 			<div className={ styles.composer }>
 				<Textarea
 					className={ styles.input }
@@ -408,6 +421,7 @@ function NoteEditor( {
 						changeAnnotation( siteId, note.id, { comment: event.target.value } )
 					}
 					onPaste={ ( event ) => {
+						if ( textOnly ) return;
 						const files = getComposerClipboardFiles( event.clipboardData );
 						if ( files.length ) {
 							event.preventDefault();

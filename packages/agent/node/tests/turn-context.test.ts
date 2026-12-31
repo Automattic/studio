@@ -14,7 +14,13 @@ describe( 'buildTurnContext', () => {
 	it( 'states a local site with its design system, email folder and facts', () => {
 		expect(
 			buildTurnContext( {
-				activeSite: { id: 'site-1', name: 'Mailer', path: '/sites/mailer', running: true },
+				activeSite: {
+					id: 'site-1',
+					name: 'Mailer',
+					path: '/sites/mailer',
+					running: true,
+					url: 'http://localhost:8890',
+				},
 				designPath: '/sites/mailer/DESIGN.md',
 				emailPath: '/email/site-1',
 				facts: [ 'WordPress 7.2.', "Active theme: ipsum, WordPress 7.2's default theme." ],
@@ -24,7 +30,7 @@ describe( 'buildTurnContext', () => {
 				'<studio-context>',
 				'## Active site',
 				'',
-				'"Mailer" at /sites/mailer (running), design system: /sites/mailer/DESIGN.md, email it sends: /email/site-1 (one .eml file per message)',
+				'"Mailer" at /sites/mailer (running at http://localhost:8890), design system: /sites/mailer/DESIGN.md, email it sends: /email/site-1 (one .eml file per message)',
 				'WordPress 7.2.',
 				"Active theme: ipsum, WordPress 7.2's default theme.",
 				'</studio-context>',

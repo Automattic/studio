@@ -8,10 +8,12 @@ import {
 	getLargePastedTextFile,
 	mergeComposerAttachments,
 	prepareComposerAttachments,
+	prepareSiteComposerAttachment,
 	toComposerSendAttachments,
 	type ComposerAttachment,
 	type ComposerSendAttachments,
 } from '@studio/agent/protocol/composer-attachments';
+import { SITE_CHAT_MAX_FILES, SITE_CHAT_MAX_FILE_BYTES } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from '@/data/app-messages';
@@ -54,7 +56,11 @@ function getAttachmentMessages() {
 
 export function useComposerAttachments(
 	initialAttachments: ComposerAttachment[] = [],
-	{ onError, retainFailures = false }: { onError?: () => void; retainFailures?: boolean } = {}
+	{
+		onError,
+		retainFailures = false,
+		siteFiles = false,
+	}: { onError?: () => void; retainFailures?: boolean; siteFiles?: boolean } = {}
 ) {
 	const connector = useConnector();
 	const [ pendingAttachments, setPendingAttachments ] = useState< PendingAttachment[] >( [] );
@@ -138,6 +144,16 @@ export function useComposerAttachments(
 				file = source;
 			}
 
+			if ( siteFiles ) {
+				if ( file.size > SITE_CHAT_MAX_FILE_BYTES ) return __( 'Files must be 8 MB or smaller.' );
+				const full = () => attachmentsRef.current.length >= SITE_CHAT_MAX_FILES;
+				if ( full() ) return __( 'You can attach up to 8 files per message.' );
+				const item = await prepareSiteComposerAttachment( file, signal );
+				if ( signal.aborted ) return null;
+				if ( full() ) return __( 'You can attach up to 8 files per message.' );
+				setTrackedAttachments( [ ...attachmentsRef.current, item ] );
+				return null;
+			}
 			const prepared = await prepareComposerAttachments( [ file ], {
 				resolveFilePath: ( item ) => connector.getFilePath( item, signal ),
 				signal,
@@ -158,7 +174,7 @@ export function useComposerAttachments(
 			);
 			return merged.error;
 		},
-		[ connector, setTrackedAttachments ]
+		[ connector, setTrackedAttachments, siteFiles ]
 	);
 
 	const attach = useCallback(
@@ -212,7 +228,7 @@ export function useComposerAttachments(
 							toast.error( failure, { id: 'composer-attachment-limit' } );
 							continue;
 						}
-						if ( retainFailures && failure !== messages.imageTooLarge ) {
+						if ( retainFailures && ( siteFiles || failure !== messages.imageTooLarge ) ) {
 							setFailures( ( current ) => [
 								...current,
 								{ id: item.id, reason: failure, kind: item.kind },
@@ -229,7 +245,7 @@ export function useComposerAttachments(
 				}
 			}
 		},
-		[ attachFile, retainFailures, setError ]
+		[ attachFile, retainFailures, setError, siteFiles ]
 	);
 
 	const addFiles = useCallback(

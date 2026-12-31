@@ -397,7 +397,11 @@ it( 'filters each section independently and keeps Local sites visible when pagin
 	expect( filterMenu.getByRole( 'menuitemradio', { name: 'Live' } ) ).toBeChecked();
 	await user.keyboard( '{Escape}' );
 	await waitFor( () => expect( clientFilter ).toHaveFocus() );
-	await user.keyboard( '{Enter}{Home}{Enter}' );
+	await user.keyboard( '{Enter}' );
+	await waitFor( () =>
+		expect( screen.getByRole( 'menuitem', { name: 'Reset filter' } ) ).toHaveFocus()
+	);
+	await user.keyboard( '{Home}{Enter}' );
 	await waitFor( () =>
 		expect( clients.getByRole( 'button', { name: 'Add site to Clients' } ) ).toHaveFocus()
 	);

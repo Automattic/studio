@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { __, sprintf } from '@wordpress/i18n';
 import { Document, isMap, parse, parseDocument } from 'yaml';
-import { isErrnoException } from './is-errno-exception';
+import { isErrnoException } from './is-errno-exception.ts';
 import {
 	getSkillDisplayName,
 	getSkillId,
@@ -12,7 +12,7 @@ import {
 	SKILL_NAME_PATTERN,
 	type SkillDetails,
 	type SkillDraft,
-} from './skill-draft';
+} from './skill-draft.ts';
 
 export { getSkillDisplayName };
 

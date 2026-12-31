@@ -7,6 +7,7 @@ import {
 import { changeAiSettings } from '@studio/common/lib/ai-provider-tracks';
 import { describeAccount, disconnectProvider } from '@studio/common/lib/ai-settings';
 import { isAutomatticianFromToken, readAuthToken } from '@studio/common/lib/auth-token';
+import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import {
 	clampQuotaFraction,
@@ -91,7 +92,11 @@ export interface SlashCommandDef {
 export function getActiveSlashCommands(): SlashCommandDef[] {
 	// Alphabetical order is what the autocomplete shows for a bare `/`; once
 	// the user types a query, fuzzy-match scoring takes over the ordering.
-	return [ ...AI_CHAT_SLASH_COMMANDS ].sort( ( a, b ) => a.name.localeCompare( b.name ) );
+	// With multiplayer on, each bot's settings say what it runs on.
+	const unavailable = isMultiplayerEnabled() ? [ 'model', 'provider', 'thinking' ] : [];
+	return AI_CHAT_SLASH_COMMANDS.filter( ( { name } ) => ! unavailable.includes( name ) ).sort(
+		( a, b ) => a.name.localeCompare( b.name )
+	);
 }
 
 function isPromptAbortError( error: unknown ): boolean {
@@ -890,16 +895,37 @@ export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
 				);
 				ctx.ui.setBusy( true );
 
-				await runPushCommand(
+				const pushed = await runPushCommand(
 					site.path,
 					[ 'all' ],
 					String( remoteSite.id ),
 					new Logger( {
 						onProgress: ( message, update ) => ctx.ui.setLoaderMessage( message, update ),
-					} )
+					} ),
+					{
+						confirmOverwriteLiveChanges: async ( message ) => {
+							ctx.ui.setBusy( false );
+							const overwriteLabel = __( 'Publish anyway' );
+							const overwrite = await ctx.ui.askUser( [
+								{
+									question: message,
+									options: [
+										{ label: overwriteLabel, description: remoteSite.url },
+										{ label: __( 'Cancel' ), description: '' },
+									],
+								},
+							] );
+							ctx.ui.setBusy( true );
+							return Object.values( overwrite )[ 0 ] === overwriteLabel;
+						},
+					}
 				);
 
 				ctx.ui.setBusy( false );
+				if ( ! pushed ) {
+					ctx.ui.showInfo( __( 'Publish canceled.' ) );
+					return 'continue';
+				}
 				ctx.ui.showSuccess(
 					sprintf( __( 'Published to %s' ), remoteSite.url ) + '\n\n   ' + remoteSite.url
 				);

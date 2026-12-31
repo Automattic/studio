@@ -2,7 +2,6 @@ import path from 'node:path';
 import { suppressPunycodeWarning } from '@studio/common/lib/suppress-punycode-warning';
 import { ownKeptSshConnections } from '@studio/providers/ssh-owner';
 import { __, sprintf } from '@wordpress/i18n';
-import semver from 'semver';
 import yargs from 'yargs';
 import { registerCommand as registerExportStaticCommand } from 'cli/commands/export-static.command';
 import { registerCommand as registerExportCommand } from 'cli/commands/export.command';
@@ -44,19 +43,6 @@ export async function main() {
 	await setupUpdateNotifier( version );
 
 	const yargsLocale = await loadTranslations();
-
-	if ( semver.lt( process.version, __MINIMUM_NODE_VERSION__ ) ) {
-		console.error(
-			sprintf(
-				__(
-					'Studio CLI requires Node.js %s or newer. You are running %s.\nUpgrade Node.js and run this command again.\nDownload: https://nodejs.org/en/download'
-				),
-				__MINIMUM_NODE_VERSION__,
-				process.version
-			)
-		);
-		process.exit( 1 );
-	}
 
 	const configError = await prepareConfig( version );
 	if ( configError ) {
@@ -154,7 +140,15 @@ export async function main() {
 			{ registerCommand: registerAiCommand },
 			{ registerCommand: registerAiConnectCommand },
 			{ registerCommand: registerAiSignInPreviewCommand },
-			{ registerCommand: registerAiOrganizationCommand, registerBotCommand: registerAiBotCommand },
+			{
+				registerCommand: registerAiOrganizationCommand,
+				registerAutomationCommand: registerAiAutomationCommand,
+				registerBotCommand: registerAiBotCommand,
+				registerKnowledgeCommand: registerAiKnowledgeCommand,
+				registerMembersCommand: registerAiMembersCommand,
+				registerChannelCommand: registerAiChannelCommand,
+				registerStopCommand: registerAiOrganizationStopCommand,
+			},
 			{ setSshAgentHost },
 			{ sshAgentHost },
 		] = await Promise.all( [
@@ -170,7 +164,12 @@ export async function main() {
 		registerAiConnectCommand( aiYargs );
 		registerAiSignInPreviewCommand( aiYargs );
 		registerAiOrganizationCommand( aiYargs );
+		registerAiAutomationCommand( aiYargs );
 		registerAiBotCommand( aiYargs );
+		registerAiKnowledgeCommand( aiYargs );
+		registerAiMembersCommand( aiYargs );
+		registerAiChannelCommand( aiYargs );
+		registerAiOrganizationStopCommand( aiYargs );
 		aiYargs.command(
 			'sessions',
 			__( 'List, resume, and delete code sessions' ),
@@ -307,7 +306,7 @@ export async function main() {
 		command: '_publish-status <remoteSiteId>',
 		describe: false,
 		builder: async ( yargs ) => {
-			const { SITES_PROVIDER_IDS } = await import( '@studio/providers' );
+			const { SITES_PROVIDER_IDS } = await import( '@studio/providers/registry' );
 			return yargs
 				.positional( 'remoteSiteId', { type: 'string', demandOption: true } )
 				.option( 'preview', { type: 'boolean' } )
@@ -482,6 +481,15 @@ export async function main() {
 				const { commandHandler: eventsCommandHandler } = await import( 'cli/commands/_events' );
 
 				return eventsCommandHandler( argv.listener );
+			},
+		} )
+		.command( {
+			command: '_prepare-spare-wordpress',
+			describe: false, // Hidden command
+			handler: async () => {
+				const { commandHandler } = await import( 'cli/commands/_prepare-spare-wordpress' );
+
+				return commandHandler();
 			},
 		} )
 		.demandCommand( 1, __( 'You must provide a valid command' ) )

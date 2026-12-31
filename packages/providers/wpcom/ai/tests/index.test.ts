@@ -77,7 +77,7 @@ describe( 'wpcom ai', () => {
 			expect( message ).toBe(
 				'Monthly usage limit reached: 429 {"error":{"code":"cost_cap_exceeded"}}'
 			);
-			expect( retryable( message! ) ).toBe( false );
+			expect( retryable( message as string ) ).toBe( false );
 		} );
 
 		// Hosted upstreams 429 for their own rate limits, and those should keep retrying.

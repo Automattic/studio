@@ -80,9 +80,9 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 	const onServer = ( command: string ) =>
 		execFileSync( 'ssh', [ 'acme', command ], { encoding: 'utf8' } );
 	const wp = ( ...args: string[] ) => runCli( [ 'wp', '--path', sitePath, ...args ], env );
-	const sync = ( command: 'pull' | 'push', options: string ) =>
+	const sync = ( command: 'pull' | 'push', options: string, ...flags: string[] ) =>
 		runCli(
-			[ command, '--path', sitePath, '--remote-site', REMOTE_SITE, '--options', options ],
+			[ command, '--path', sitePath, '--remote-site', REMOTE_SITE, '--options', options, ...flags ],
 			env
 		);
 
@@ -119,6 +119,56 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 		}
 	);
 
+	it(
+		'stops before it replaces an order and a comment made live since the last sync',
+		TEST,
+		async () => {
+			onServer(
+				'acme-wp post create --post_type=shop_order --post_title=LiveOrder --post_status=wc-processing'
+			);
+			onServer( 'acme-wp comment create --comment_post_ID=1 --comment_content=LiveComment' );
+			const orders = () =>
+				onServer( 'acme-wp post list --post_type=shop_order --field=post_title' );
+
+			const refused = await sync( 'push', 'all' );
+			expect( refused.code ).not.toBe( 0 );
+			expect( refused.stdout + refused.stderr ).toContain( '1 new or updated order' );
+			expect( refused.stdout + refused.stderr ).toContain( '1 new comment' );
+			expect( orders() ).toContain( 'LiveOrder' );
+
+			// Files alone leave the database as it is.
+			expect( await sync( 'push', 'themes' ) ).toMatchObject( { code: 0 } );
+			expect( orders() ).toContain( 'LiveOrder' );
+
+			expect( await sync( 'push', 'all', '--overwrite-live-changes' ) ).toMatchObject( {
+				code: 0,
+			} );
+			expect( orders() ).not.toContain( 'LiveOrder' );
+			expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
+		}
+	);
+
+	it( 'changes nothing on the server when it can’t replace one of the plugins', TEST, async () => {
+		const plugin = 'wp-content/plugins/prod-only';
+		const live = `/var/www/html/${ plugin }`;
+		const local = path.join( sitePath, plugin, 'prod-only.php' );
+		const original = fs.readFileSync( local, 'utf8' );
+		fs.writeFileSync( local, `${ original }// Edited` );
+		await wp( 'post', 'create', '--post_title=Held back', '--post_status=publish' );
+		onServer( `chmod 555 ${ live }` );
+
+		const refused = await sync( 'push', 'all' );
+		onServer( `chmod 755 ${ live }` );
+		expect( refused.code ).not.toBe( 0 );
+		expect( refused.stdout + refused.stderr ).toContain( live );
+		expect( onServer( 'acme-posts' ) ).not.toContain( 'Held back' );
+		expect( onServer( `cat ${ live }/prod-only.php` ) ).toBe( original );
+
+		expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
+		expect( onServer( 'acme-posts' ) ).toContain( 'Held back' );
+		expect( onServer( `cat ${ live }/prod-only.php` ) ).toContain( 'Edited' );
+	} );
+
 	it( 'keeps the server’s Coming Soon setting, on or absent', TEST, async () => {
 		const onServerNow = () =>
 			onServer(
@@ -136,6 +186,50 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 		expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
 		expect( onServerNow() ).toBe( '' );
 		await wp( 'option', 'delete', 'wpcom_public_coming_soon' );
+	} );
+
+	it(
+		'keeps the server’s admin email, including a pending change or its absence',
+		TEST,
+		async () => {
+			const pendingEmail = () =>
+				onServer( 'acme-wp option list --search=new_admin_email --field=option_value' ).trim();
+			await wp( 'option', 'update', 'admin_email', 'admin@localhost.com' );
+			onServer( 'acme-wp option update admin_email boss@acme.test' );
+			onServer( 'acme-wp option update new_admin_email pending@acme.test' );
+			expect( await sync( 'push', 'sqls' ) ).toMatchObject( { code: 0 } );
+			expect( onServer( 'acme-wp option get admin_email' ).trim() ).toBe( 'boss@acme.test' );
+			expect( pendingEmail() ).toBe( 'pending@acme.test' );
+
+			// A pending change on the local site must not land on a server that has none.
+			await wp( 'option', 'update', 'new_admin_email', 'pending@localhost.com' );
+			onServer( 'acme-wp option delete new_admin_email' );
+			expect( await sync( 'push', 'sqls' ) ).toMatchObject( { code: 0 } );
+			expect( onServer( 'acme-wp option get admin_email' ).trim() ).toBe( 'boss@acme.test' );
+			expect( pendingEmail() ).toBe( '' );
+			await wp( 'option', 'delete', 'new_admin_email' );
+		}
+	);
+
+	it( 'keeps the server’s Jetpack active modules', TEST, async () => {
+		const modules = () =>
+			onServer( 'acme-wp option list --search=jetpack_active_modules --format=json' ).trim();
+		// Quotes in the command would be dropped by the gateway server.
+		const setModules = ( php: string ) => {
+			execFileSync( 'ssh', [ 'acme', 'cat > /tmp/studio-jetpack-modules.php' ], { input: php } );
+			onServer( 'acme-wp eval-file /tmp/studio-jetpack-modules.php' );
+		};
+		setModules( "<?php\nupdate_option( 'jetpack_active_modules', array( 'sso', 'stats' ) );\n" );
+		await wp( 'option', 'delete', 'jetpack_active_modules' );
+		expect( await sync( 'push', 'sqls' ) ).toMatchObject( { code: 0 } );
+		expect( modules() ).toContain( 'sso' );
+		expect( modules() ).toContain( 'stats' );
+
+		setModules( "<?php\ndelete_option( 'jetpack_active_modules' );\n" );
+		await wp( 'option', 'update', 'jetpack_active_modules', '["sso"]', '--format=json' );
+		expect( await sync( 'push', 'sqls' ) ).toMatchObject( { code: 0 } );
+		expect( modules() ).toBe( '[]' );
+		onServer( 'rm -f /tmp/studio-jetpack-modules.php' );
 	} );
 
 	it( 'keeps Jetpack active on a server that has it', TEST, async () => {
@@ -184,15 +278,33 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 		);
 	} );
 
-	it( 'pushes only the plugins when asked, leaving the database alone', TEST, async () => {
-		await wp( 'post', 'create', '--post_title=Not pushed', '--post_status=publish' );
-		const plugin = path.join( sitePath, 'wp-content/plugins/local-only/local-only.php' );
-		fs.mkdirSync( path.dirname( plugin ) );
-		fs.writeFileSync( plugin, '<?php // Plugin Name: Local only\n' );
-		expect( await sync( 'push', 'plugins' ) ).toMatchObject( { code: 0 } );
-		expect( onServer( 'ls /var/www/html/wp-content/plugins' ) ).toContain( 'local-only' );
-		expect( onServer( 'acme-posts' ) ).not.toContain( 'Not pushed' );
-	} );
+	it(
+		'pushes only the plugins when asked, leaving the database and other files alone',
+		TEST,
+		async () => {
+			await wp( 'post', 'create', '--post_title=Not pushed', '--post_status=publish' );
+			const plugin = path.join( sitePath, 'wp-content/plugins/local-only/local-only.php' );
+			fs.mkdirSync( path.dirname( plugin ) );
+			fs.writeFileSync( plugin, '<?php // Plugin Name: Local only\n' );
+			const unpushed = [
+				'uploads/unpushed.txt',
+				'mu-plugins/unpushed.php',
+				'themes/unpushed/style.css',
+			];
+			for ( const file of unpushed ) {
+				const local = path.join( sitePath, 'wp-content', file );
+				fs.mkdirSync( path.dirname( local ), { recursive: true } );
+				fs.writeFileSync( local, '' );
+			}
+			expect( await sync( 'push', 'plugins' ) ).toMatchObject( { code: 0 } );
+			expect( onServer( 'find /var/www/html/wp-content -name "unpushed*"' ) ).toBe( '' );
+			for ( const file of unpushed ) {
+				fs.rmSync( path.join( sitePath, 'wp-content', file ) );
+			}
+			expect( onServer( 'ls /var/www/html/wp-content/plugins' ) ).toContain( 'local-only' );
+			expect( onServer( 'acme-posts' ) ).not.toContain( 'Not pushed' );
+		}
+	);
 
 	it(
 		'pushes to a MySQL site that a leftover SQLite drop-in marks, and moves the drop-in to the backup',

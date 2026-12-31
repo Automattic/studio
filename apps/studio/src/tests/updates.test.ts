@@ -375,6 +375,22 @@ describe( 'update status emissions', () => {
 		}
 	} );
 
+	it( 'says how to update a Windows copy that has no Update.exe, without reporting it', async () => {
+		Object.defineProperty( process, 'platform', { value: 'win32', configurable: true } );
+		setupUpdates();
+
+		await getHandler( 'error' )?.( new Error( 'Can not find Squirrel' ) );
+
+		expect( Sentry.captureException ).not.toHaveBeenCalled();
+		expect( getLastEmittedStatus() ).toEqual( {
+			state: 'error',
+			currentVersion: '1.8.2',
+			reason: 'generic',
+			detail:
+				'This copy of WordPress Studio can’t update itself. Download the latest installer and run it to get updates.',
+		} );
+	} );
+
 	it( 'retries a minute after Update.exe prints nothing, then hourly if it happens again', async () => {
 		vi.useFakeTimers();
 		try {

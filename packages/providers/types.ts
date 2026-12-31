@@ -1281,6 +1281,8 @@ export interface SiteApproval {
 	changes: SiteApprovalChange[];
 	canApprove: boolean;
 	canDecline: boolean;
+	agent?: string;
+	tool?: string;
 }
 
 export type SiteApprovalAction =

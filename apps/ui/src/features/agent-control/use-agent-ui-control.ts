@@ -5,6 +5,7 @@ import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useAgentRunStore } from '@/data/agent-runs/context';
 import { useConnector } from '@/data/core';
+import { isMysqlSite } from '@/data/mysql-site';
 import {
 	closeTabs,
 	initialWorkspace,
@@ -375,12 +376,17 @@ export function useAgentUiControl(): void {
 					return undefined;
 				}
 				const section = action.section ?? 'general';
+				const site =
+					isSettingsSection( section ) && isSiteSection( section )
+						? await siteOf( action.siteId )
+						: undefined;
 				const { localMachine, globalSkills, checkpoints } = connector.capabilities;
 				const sections = ( [ 'studio', 'site' ] as const ).flatMap( ( scope ) =>
 					getSections( scope, {
 						localMachine,
 						globalSkills,
 						checkpoints,
+						siteOnMysql: !! site && isMysqlSite( site ),
 						bots: multiplayer(),
 					} ).map( ( { id } ) => id )
 				);
@@ -389,11 +395,7 @@ export function useAgentUiControl(): void {
 						`"${ section }" is not a settings section. The sections: ${ sections.join( ', ' ) }.`
 					);
 				}
-				openSettings(
-					section,
-					isSiteSection( section ) ? ( await siteOf( action.siteId ) ).id : undefined,
-					action.focus
-				);
+				openSettings( section, site?.id, action.focus );
 				return undefined;
 			}
 			case 'dialogs.close':

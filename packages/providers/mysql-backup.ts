@@ -70,6 +70,10 @@ foreach ( array_filter( explode( ',', getenv( 'STUDIO_TABLES' ) ) ) as $table ) 
 			$values = '';
 		}
 	}
+	// The rows are read as they arrive, so a failure partway looks like the last row.
+	if ( mysqli_errno( $db ) ) {
+		WP_CLI::error( mysqli_error( $db ) );
+	}
 	if ( '' !== $values ) {
 		$write( "INSERT INTO \`$table\` ($columns) VALUES $values;\\n" );
 	}

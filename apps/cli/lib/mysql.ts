@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { DEFAULT_PHP_VERSION } from '@studio/common/constants';
 import { parseJsonFromPhpOutput } from '@studio/common/lib/php-output-parser';
@@ -142,13 +144,20 @@ export async function hashMysqlTables( database: SiteMysqlDatabase ): Promise< s
 	return runMysqlCommand( database, [ 'hash', ...( await listMysqlTables( database ) ) ] );
 }
 
+/** Writes the tables to `file`, which keeps what it had when the export fails. */
 export async function exportMysqlTables( database: MysqlDatabase, file: string, tables: string[] ) {
-	await runMysqlCommand( database, [ 'run' ], {
-		STUDIO_SCRIPT: EXPORT_SQL,
-		STUDIO_FILE: file,
-		STUDIO_TABLES: tables.join( ',' ),
-		STUDIO_PORTABLE: '1',
-	} );
+	const partial = `${ file }.${ randomUUID() }.partial`;
+	try {
+		await runMysqlCommand( database, [ 'run' ], {
+			STUDIO_SCRIPT: EXPORT_SQL,
+			STUDIO_FILE: partial,
+			STUDIO_TABLES: tables.join( ',' ),
+			STUDIO_PORTABLE: '1',
+		} );
+		await fs.rename( partial, file );
+	} finally {
+		await fs.rm( partial, { force: true } );
+	}
 }
 
 export async function importMysqlFile( database: MysqlDatabase, file: string ) {

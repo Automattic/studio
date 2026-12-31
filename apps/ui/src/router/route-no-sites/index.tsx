@@ -1,3 +1,4 @@
+import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import {
 	Empty,
 	EmptyContent,
@@ -9,13 +10,19 @@ import {
 } from '@studio/ds';
 import { createRoute, useNavigate, useSearch } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
-import { useContext, useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { useConnector } from '@/data/core';
 import { useWelcomeOpen } from '@/data/queries/use-onboarding-completed';
 import { useWorkspaceSiteLists } from '@/data/queries/use-live-sites';
 import { StartPageContext, StartSiteContext } from '@/features/cloud';
 import { StartComposer } from '@/features/chats';
 import { WorkspaceHeader } from '@/features/sidebar';
-import { PreviewParticles, useOpenAddSite } from '@/features/sites';
+import {
+	PreviewParticles,
+	trackAddSiteEvent,
+	useOpenAddSite,
+	useTrackWhenVisible,
+} from '@/features/sites';
 import { dashboardLayoutRoute } from '../layout-dashboard';
 import styles from './style.module.css';
 
@@ -34,6 +41,7 @@ export function NoSites() {
 }
 
 function NoSitesContent() {
+	const connector = useConnector();
 	const { local: sites, live } = useWorkspaceSiteLists();
 	const navigate = useNavigate();
 	const startSite = useContext( StartSiteContext );
@@ -46,6 +54,10 @@ function NoSitesContent() {
 	const hasSites = !! ( sites.data?.length || live.data?.length );
 	const empty = sites.isSuccess && ! live.isPending && ! hasSites;
 	const offered = useRef( false );
+	const [ addSiteSeen, setAddSiteSeen ] = useState( !! addSite );
+	useEffect( () => {
+		if ( addSite ) setAddSiteSeen( true );
+	}, [ addSite ] );
 	useEffect( () => {
 		if ( welcome ) offered.current = true;
 		if ( ! startSite && empty && welcome === false && ! offered.current ) {
@@ -60,7 +72,16 @@ function NoSitesContent() {
 			void navigate( { to: '/', search: true, replace: true } );
 		}
 	}, [ hasSites, addSite, navigate ] );
-	if ( ( sites.isError || ( startSite && live.isError ) ) && ! hasSites ) {
+	const loadFailed = ( sites.isError || ( !! startSite && live.isError ) ) && ! hasSites;
+	const startHereVisible = empty && ! startSite && welcome === false && ! addSite && addSiteSeen;
+	useTrackWhenVisible(
+		startHereVisible || ( loadFailed && welcome === false && ! addSite ),
+		'no-sites',
+		() => {
+			trackAddSiteEvent( connector, TRACKS_EVENTS.NO_SITES_VIEWED );
+		}
+	);
+	if ( loadFailed ) {
 		return (
 			<Empty>
 				<EmptyHeader>
@@ -69,9 +90,13 @@ function NoSitesContent() {
 				<EmptyContent>
 					<Button
 						loading={ sites.isFetching }
-						onClick={ () =>
-							live.isError && startSite ? window.location.reload() : sites.refetch()
-						}
+						onClick={ () => {
+							trackAddSiteEvent( connector, TRACKS_EVENTS.NO_SITES_ACTION_CLICKED, {
+								action: 'try_again',
+							} );
+							if ( live.isError && startSite ) window.location.reload();
+							else void sites.refetch();
+						} }
 					>
 						{ __( 'Try again' ) }
 					</Button>
@@ -92,7 +117,17 @@ function NoSitesContent() {
 				<EmptyTitle className={ styles.title }>{ __( 'Welcome to WordPress Studio' ) }</EmptyTitle>
 			</EmptyHeader>
 			<EmptyContent>
-				<Button variant="accent" size="xl" data-add-first-site onClick={ () => openAddSite() }>
+				<Button
+					variant="accent"
+					size="xl"
+					data-add-first-site
+					onClick={ () => {
+						trackAddSiteEvent( connector, TRACKS_EVENTS.NO_SITES_ACTION_CLICKED, {
+							action: 'start_here',
+						} );
+						openAddSite();
+					} }
+				>
 					{ __( 'Start here' ) }
 				</Button>
 			</EmptyContent>

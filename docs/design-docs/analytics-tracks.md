@@ -404,8 +404,8 @@ start / creation is counted once whether it originated in a UI or the standalone
 
 The shared agentic add-site dialog emits these through `Connector.trackEvent` in Desktop
 (`channel=studio-ui`, `ui_version=v2`) and `studio ui` (`channel=studio-browser`, `ui_version=v2`).
-Each event records one visible user action. Opening the dialog, rendering cards/screenshots, and Back
-navigation emit none of these events.
+Each event records one visible user action. Rendering cards/screenshots and Back navigation emit none
+of these Blueprint events.
 
 | Event                                      | User action                                                              | Event-specific props                                                                      |
 | ------------------------------------------ | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
@@ -430,6 +430,26 @@ titles, paths, emails, credentials, or raw errors are sent. Tracking failures do
 Register all five event names and their listed props, plus the wrapper-attached `channel`,
 `ui_version`, `is_a11n`, `platform`, `arch`, and `app_version` props. `blueprint_slug` and `use_case`
 are custom properties; `placement` adds the two fixed values above for these events.
+
+#### Add-site dialog and no-sites events
+
+The same renderer `Connector.trackEvent` path records Add site dialog and empty-workspace events.
+`flow_type` reuses the `studio_site_created` values. Blueprint path views stay on
+`studio_blueprint_viewed`; Blank picks stay on `studio_blank_site_selected`. View events fire once
+per presentation, not on re-render. Tab views fire when that tab becomes visible. Closing the dialog
+after a successful create emits no close event.
+
+| Event                            | When                                                                 | Event-specific props                                                                                                                                     |
+| -------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `studio_add_site_dialog_opened`  | Add site dialog becomes visible                                      | None                                                                                                                                                     |
+| `studio_add_site_dialog_closed`  | Dialog closes without creating a site                                | `flow_type` (`new`/`blueprint`/`import`/`sync`/`ai`/`static_site_import`) for the tab or start path showing at close                                     |
+| `studio_add_site_path_viewed`    | A start path or tab becomes visible                                  | `flow_type` (`new` for the New gallery or Blank setup, `import` for the Import tab, `sync` for Existing site, `ai` when the Instructions field is shown) |
+| `studio_add_site_path_selected`  | Import, static import, Existing site, or AI prompt is picked         | `flow_type` (`import`/`static_site_import`/`sync`/`ai`)                                                                                                  |
+| `studio_no_sites_viewed`         | No-sites Start here screen (or its load-error state) becomes visible | None                                                                                                                                                     |
+| `studio_no_sites_action_clicked` | Start here or Try again is clicked                                   | `action` (`start_here`/`try_again`)                                                                                                                      |
+
+These events send no site names, URLs, file paths, prompt text, install IDs, or other PII. The AI
+path records only that Instructions were shown or submitted, never the text.
 
 #### Site operation events
 

@@ -4,6 +4,7 @@ import {
 	resolveSessionModelForProvider,
 } from '@studio/agent/protocol/sessions/model';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
+import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { canUsePaidAiModels } from '@studio/common/lib/studio-assistant-quota';
 import {
 	Alert,
@@ -47,6 +48,7 @@ import {
 	saveComposerDraft,
 	useComposerNotice,
 } from '@/features/composer';
+import { trackAddSiteEvent, useAddSitePathViewed } from './add-site-tracks';
 import { useAddSite } from './context';
 import styles from './style.module.css';
 import type { CreatedSite, SetupBrief } from './context';
@@ -95,6 +97,7 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	const provider = getEffectiveSessionProvider( [], settings );
 	const notice = useComposerNotice( provider );
 	const providerConnected = !! settings?.accounts[ provider ].connected;
+	useAddSitePathViewed( enabled && providerConnected, 'ai' );
 	const model = resolveSessionModelForProvider( [], provider, {
 		canUsePaidModels: canUsePaidAiModels( quota, user?.email ),
 		account: settings?.accounts[ provider ],
@@ -269,6 +272,9 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 				enabled && ( prompt || attachments.length )
 					? { prompt, attachments: toComposerSendAttachments( attachments ) }
 					: null;
+			if ( brief.current ) {
+				trackAddSiteEvent( connector, TRACKS_EVENTS.ADD_SITE_PATH_SELECTED, { flow_type: 'ai' } );
+			}
 			return !! brief.current;
 		},
 		finish: async ( site: CreatedSite ) => {

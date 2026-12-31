@@ -58,6 +58,13 @@ import { pendingBackupSlot } from '@/features/sites/pending-backup';
 import { pendingBlueprintSlot } from '@/features/sites/pending-blueprint';
 import { pendingSiteFolderSlot } from '@/features/sites/pending-site-folder';
 import { pendingSshSiteSlot } from '@/features/sites/pending-ssh-site';
+import {
+	getAddSiteFlowType,
+	getAddSitePathView,
+	trackAddSiteEvent,
+	useAddSitePathViewed,
+	useTrackWhenVisible,
+} from './add-site-tracks';
 import { getUseCases } from './blueprint-catalog';
 import { BlueprintDetails } from './blueprint-details';
 import { BlueprintGallery } from './blueprint-gallery';
@@ -200,6 +207,15 @@ export function AddSiteDialog() {
 	const [ sshFromLink, setSshFromLink ] = useState( false );
 	const { source, setSource, adoptFolder, folderResetKey, removeFolder } = useSetupSource();
 	const briefDraftKey = useId();
+	const createdSiteRef = useRef( false );
+	const closedTrackedRef = useRef( false );
+	const dialogVisible = !! addSite && ! settings;
+	useTrackWhenVisible( dialogVisible, addSite ?? '', () => {
+		createdSiteRef.current = false;
+		closedTrackedRef.current = false;
+		trackAddSiteEvent( connector, TRACKS_EVENTS.ADD_SITE_DIALOG_OPENED );
+	} );
+	useAddSitePathViewed( dialogVisible, getAddSitePathView( view, source ) );
 	useEffect( () => {
 		if ( addSite ) return;
 		scrollPositions.current.clear();
@@ -309,16 +325,20 @@ export function AddSiteDialog() {
 	);
 	const selectBackup = useCallback(
 		( backup: File | { name: string; path: string } ) => {
+			trackAddSiteEvent( connector, TRACKS_EVENTS.ADD_SITE_PATH_SELECTED, { flow_type: 'import' } );
 			selectSetupSource( { type: 'import', backup } );
 		},
-		[ selectSetupSource ]
+		[ connector, selectSetupSource ]
 	);
 	const canImportStaticSites = connector.capabilities.staticSiteImport === true;
 	const selectStaticSite = useCallback(
 		( staticSource: string, name = getStaticSiteName( staticSource ) ) => {
+			trackAddSiteEvent( connector, TRACKS_EVENTS.ADD_SITE_PATH_SELECTED, {
+				flow_type: 'static_site_import',
+			} );
 			selectSetupSource( { type: 'static', source: staticSource, name } );
 		},
-		[ selectSetupSource ]
+		[ connector, selectSetupSource ]
 	);
 	const pendingBackup = useSyncExternalStore(
 		pendingBackupSlot.subscribe,
@@ -407,6 +427,7 @@ export function AddSiteDialog() {
 			if ( request !== folderRequest.current ) return;
 			const validated = validateSelectedSitePath( folder, match !== -1, false );
 			if ( validated.error ) throw new Error( validated.error );
+			trackAddSiteEvent( connector, TRACKS_EVENTS.ADD_SITE_PATH_SELECTED, { flow_type: 'import' } );
 			setSource( { type: 'folder', folder } );
 			pendingSiteFolderSlot.set( folder );
 			showSetup();
@@ -467,6 +488,12 @@ export function AddSiteDialog() {
 		}
 	};
 	const close = () => {
+		if ( ! createdSiteRef.current && ! closedTrackedRef.current ) {
+			closedTrackedRef.current = true;
+			trackAddSiteEvent( connector, TRACKS_EVENTS.ADD_SITE_DIALOG_CLOSED, {
+				flow_type: getAddSiteFlowType( { view, source, briefDraftKey } ),
+			} );
+		}
 		activeVisit.current = null;
 		void router.navigate( {
 			to: '.',
@@ -485,6 +512,7 @@ export function AddSiteDialog() {
 		site,
 		{ sessionId, openSite } = {}
 	) => {
+		createdSiteRef.current = true;
 		const open = sessionId
 			? () => openSiteChat( site.id, sessionId )
 			: openSite ??
@@ -788,6 +816,9 @@ export function AddSiteDialog() {
 							query={ connectQuery }
 							onQueryChange={ setConnectQuery }
 							onConnect={ ( provider, remote ) => {
+								trackAddSiteEvent( connector, TRACKS_EVENTS.ADD_SITE_PATH_SELECTED, {
+									flow_type: 'sync',
+								} );
 								selectSetupSource( { type: 'connect', provider, remote } );
 							} }
 						/>

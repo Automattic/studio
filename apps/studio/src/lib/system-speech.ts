@@ -7,12 +7,15 @@ import path from 'path';
  * packaged apps only (see forge.config.ts), beside the archive because the system runs it.
  */
 export function setupSystemSpeech() {
+	if ( process.platform !== 'darwin' || ! app.isPackaged ) {
+		return;
+	}
 	const program = path.join(
 		app.getAppPath().replace( /app\.asar$/, 'app.asar.unpacked' ),
 		'native',
 		'system-speech'
 	);
-	if ( process.platform === 'darwin' && fs.existsSync( program ) ) {
+	if ( fs.existsSync( program ) ) {
 		process.env.STUDIO_SYSTEM_SPEECH = program;
 	}
 }

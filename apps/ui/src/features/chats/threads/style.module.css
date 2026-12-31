@@ -1,0 +1,145 @@
+.threadLink {
+	position: relative;
+	align-self: flex-end;
+	max-inline-size: calc( 100% - var( --space-5 ) );
+	margin-inline-end: var( --space-5 );
+	padding: var( --space-1 ) var( --space-2 );
+	border-radius: var( --radius-md );
+	color: var( --foreground );
+	text-decoration: none;
+}
+
+.threadLink[data-leading] {
+	align-self: flex-start;
+	margin-inline: var( --space-5 ) 0;
+}
+
+.threadLink::before {
+	position: absolute;
+	inset-block-start: calc( -1 * var( --space-2 ) );
+	inset-inline-end: calc( -1 * var( --space-3 ) );
+	inline-size: var( --space-3 );
+	block-size: var( --space-5 );
+	border-block-end: 1px solid color-mix( in srgb, var( --muted-foreground ) 60%, transparent );
+	border-inline-end: 1px solid color-mix( in srgb, var( --muted-foreground ) 60%, transparent );
+	border-end-end-radius: var( --radius-md );
+	content: '';
+	pointer-events: none;
+}
+
+.threadLink[data-leading]::before {
+	inset-inline: calc( -1 * var( --space-3 ) ) auto;
+	border-inline-start: 1px solid color-mix( in srgb, var( --muted-foreground ) 60%, transparent );
+	border-inline-end: 0;
+	border-end-end-radius: 0;
+	border-end-start-radius: var( --radius-md );
+}
+
+.threadListItem {
+	justify-content: flex-start;
+	text-align: start;
+	padding-block: var( --space-2 );
+}
+
+.threadSummary {
+	display: grid;
+	min-inline-size: 0;
+	gap: var( --space-1 );
+}
+
+.threadHeadline,
+.threadActivity,
+.threadFaces {
+	display: flex;
+	align-items: center;
+	gap: var( --space-2 );
+	min-inline-size: 0;
+}
+
+.threadActivity {
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+
+.threadActivity bdi,
+.threadDetails,
+.threadFaces {
+	flex: none;
+	white-space: nowrap;
+}
+
+.threadFaces {
+	gap: var( --space-1 );
+}
+
+.threadFaces > span {
+	display: flex;
+}
+
+.threadTitle,
+.threadPreview {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.threadTitle {
+	font-size: var( --text-sm );
+	font-weight: var( --font-weight-medium );
+}
+
+.threadOrigin {
+	display: grid;
+	gap: var( --space-2 );
+}
+
+.sentFrom,
+.sentTo {
+	align-self: flex-start;
+	justify-self: start;
+	color: var( --accent-text );
+	font-size: var( --text-xs );
+	overflow-wrap: anywhere;
+}
+
+.replyDivider {
+	display: flex;
+	align-items: center;
+	gap: var( --space-2 );
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+
+.replyDivider::after {
+	flex: 1;
+	border-block-end: 1px solid var( --border );
+	content: '';
+}
+
+.speakerName {
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+
+.threadLink:hover,
+.threadLink:focus-visible {
+	background: var( --hover );
+}
+
+.threadLink:focus-visible {
+	outline: var( --focus-width ) solid var( --ring );
+}
+
+.threadDetails {
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+
+.originAuthor {
+	display: flex;
+	align-items: center;
+	gap: var( --space-1 );
+	min-width: 0;
+	overflow-wrap: anywhere;
+}

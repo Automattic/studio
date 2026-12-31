@@ -166,3 +166,12 @@
 		opacity: 0;
 	}
 }
+
+.colorSchemeNote {
+	max-width: 220px;
+	margin: 0;
+	padding: var( --space-1 ) var( --space-control-inline );
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+	text-wrap: pretty;
+}

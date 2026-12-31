@@ -108,6 +108,12 @@ import {
 } from '@studio/common/lib/sync/local-file-tree';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import { createUploadPath } from '@studio/common/lib/uploads';
+import {
+	getVoiceInputStatus as readVoiceInputStatus,
+	prepareVoiceInput as downloadVoiceInputModel,
+	transcribeVoiceInput as transcribeVoiceInputSamples,
+} from '@studio/common/lib/voice-input';
+import type { SpeechModelId, VoiceInputStatus } from '@studio/common/lib/voice-input-format';
 import { getStudioUserAgent } from '@studio/common/lib/user-agent';
 import { supportedEditorConfig, SupportedEditor } from '@studio/common/lib/user-settings/editor';
 import {
@@ -127,12 +133,29 @@ import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser
 import { readPreferredTerminal } from '@studio/common/lib/user-settings/user-preferences';
 import { undoSessionImage } from '@studio/common/sites/gallery-edit';
 import {
+	automationChangeSchema,
+	changeOrganizationAutomation as changeAutomation,
 	deleteOrganizationBot as deleteBot,
+	getOrganizationAutomations as listAutomations,
+	moveOrganizationBot as moveBot,
 	getOrganizationBots as listOrganizationBots,
+	getOrganizationChatMembers as organizationChatMembers,
+	chatMembersInputSchema,
+	type ChatMembersInput,
 	saveOrganizationBot as saveBot,
+	type Automation,
+	type AutomationChange,
 	type BotChange,
 	type ListedBot,
+	runOrganizationKnowledgeRequest,
 } from '@studio/common/sites/organization-bots';
+import type { KnowledgeRequest } from '@studio/common/sites/knowledge';
+import {
+	getOrganizationChannels as listOrganizationChannels,
+	changeOrganizationChannel as changeChannel,
+	organizationChannelChangeSchema,
+	type OrganizationChannelChange,
+} from '@studio/common/sites/organization-channels';
 import { getProcessManagerHome, getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { getSiteEditOptions } from '@studio/common/sites/edit';
@@ -162,6 +185,7 @@ import {
 	type SiteEmail,
 	type SiteEmailSummary,
 } from '@studio/common/sites/site-email';
+import { readSiteAbilities, type ListedSiteAbility } from '@studio/common/sites/site-abilities';
 import { readSiteAgents } from '@studio/common/sites/site-agents';
 import { siteStyles } from '@studio/common/sites/site-identity';
 import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
@@ -213,6 +237,7 @@ import {
 import { popupMenu, setupMenu } from 'src/menu';
 import {
 	answerAgentRun,
+	answerAgentUiRequest,
 	steerAgentRun,
 	interruptAgentRun,
 	listActiveAgentRuns,
@@ -231,6 +256,7 @@ import { captureSiteThumbnail } from './lib/capture-site-thumbnail';
 import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
+import type { UiControlResult } from '@studio/agent/protocol/ui-control';
 import type {
 	AiSessionMetadata,
 	ChatQueue,
@@ -252,6 +278,7 @@ export {
 	getSitePublishStatus,
 	cancelSyncOperation,
 	connectLiveSite,
+	openLivePreview,
 	signInLivePreview,
 	getSiteCreationVisibility,
 	getSiteConversation,
@@ -298,6 +325,7 @@ export {
 
 export {
 	connectAgentApp,
+	getAboutYou,
 	getAgentApps,
 	getAiSettings,
 	getGlobalAgentInstructions,
@@ -311,6 +339,7 @@ export {
 	selectAiProviderModels,
 	startProviderConnect,
 	cancelProviderConnect,
+	saveAboutYou,
 	saveGlobalAgentInstructions,
 	saveOnboardingHints,
 	saveWapuuScore,
@@ -319,7 +348,17 @@ export {
 	setUserPreferences,
 } from 'src/modules/user-settings/lib/ipc-handlers';
 
+export { notifySiteMentions } from 'src/lib/site-mention-notifications';
 export { importSite, exportSite } from 'src/modules/import-export/lib/ipc-handlers';
+
+export {
+	openTerminal,
+	getTerminalSnapshot,
+	writeTerminal,
+	resizeTerminal,
+	closeTerminal,
+	getTerminalLook,
+} from 'src/modules/terminal/terminals';
 
 export async function recordAnalyticsEvent(
 	_event: IpcMainInvokeEvent,
@@ -409,7 +448,9 @@ export async function branchAiSession(
 export async function createAiSession(
 	_event: IpcMainInvokeEvent,
 	siteId?: string,
-	remoteSite?: RemoteSessionSite
+	remoteSite?: RemoteSessionSite,
+	channelId?: string,
+	isChannelMain?: boolean
 ): Promise< AiSessionSummary > {
 	const sessionsRoot = getSessionsDirectory();
 	const site = siteId ? await readSite( siteId ) : undefined;
@@ -420,6 +461,8 @@ export async function createAiSession(
 	const summary = await createHydratedAiSession( sessionsRoot, {
 		site: site ? { id: site.id, name: site.name, path: site.path } : undefined,
 		remoteSite,
+		channelId,
+		isChannelMain,
 	} );
 
 	// Fires from Main, not the CLI: sessions are created in-process.
@@ -451,13 +494,15 @@ export async function continueAiSession(
 		images?: StudioChatImage[];
 		files?: StudioChatFileAttachment[];
 		visualAnnotations?: unknown;
+		threadEntryId?: string;
 	} = {}
-): Promise< { runId: string } > {
+): Promise< { runId: string; sessionId?: string } > {
 	const images = validateStudioChatImages( options.images );
 	const files = validateStudioChatFiles( options.files );
 	const visualAnnotations = validateStudioVisualAnnotations( options.visualAnnotations, images );
-	const result = startAgentRun( {
+	const result = await startAgentRun( {
 		sessionId,
+		threadEntryId: options.threadEntryId,
 		prompt: expandSkillCommandPrompt( prompt ),
 		turnId: options.turnId,
 		reply: validateReplyReference( options.reply ),
@@ -470,7 +515,7 @@ export async function continueAiSession(
 	void recordAnnotationSubmitted( {
 		annotationCount: visualAnnotations?.length ?? 0,
 		sessionsRoot: getSessionsDirectory(),
-		sessionId,
+		sessionId: result.sessionId ?? sessionId,
 		record: recordTracksEvent,
 	} );
 	return result;
@@ -576,6 +621,15 @@ export async function answerAiAgentQuestion(
 	answerAgentRun( runId, answers, questionRequestId );
 }
 
+export async function answerAiAgentUiRequest(
+	_event: IpcMainInvokeEvent,
+	runId: string,
+	requestId: string,
+	result: UiControlResult
+): Promise< void > {
+	answerAgentUiRequest( runId, requestId, result );
+}
+
 export async function getGlobalSkills( _event: IpcMainInvokeEvent ): Promise< GlobalSkill[] > {
 	return readGlobalSkills();
 }
@@ -638,6 +692,24 @@ export async function getOrganizationBots( _event: IpcMainInvokeEvent ): Promise
 	return listOrganizationBots( executeCliCommand );
 }
 
+export async function getOrganizationChannels( _event: IpcMainInvokeEvent ) {
+	return listOrganizationChannels();
+}
+
+export async function changeOrganizationChannel(
+	_event: IpcMainInvokeEvent,
+	change: OrganizationChannelChange
+) {
+	return changeChannel( executeCliCommand, organizationChannelChangeSchema.parse( change ) );
+}
+
+export async function getOrganizationChatMembers(
+	_event: IpcMainInvokeEvent,
+	input: ChatMembersInput
+) {
+	return organizationChatMembers( executeCliCommand, chatMembersInputSchema.parse( input ) );
+}
+
 export async function saveOrganizationBot(
 	_event: IpcMainInvokeEvent,
 	draft: BotChange
@@ -650,6 +722,31 @@ export async function deleteOrganizationBot(
 	id: string
 ): Promise< ListedBot[] > {
 	return deleteBot( executeCliCommand, id );
+}
+
+export async function requestKnowledge( _event: IpcMainInvokeEvent, request: KnowledgeRequest ) {
+	return runOrganizationKnowledgeRequest( executeCliCommand, request );
+}
+
+export async function getOrganizationAutomations(
+	_event: IpcMainInvokeEvent
+): Promise< Automation[] > {
+	return listAutomations();
+}
+
+export async function changeOrganizationAutomation(
+	_event: IpcMainInvokeEvent,
+	change: AutomationChange
+): Promise< Automation[] > {
+	return changeAutomation( executeCliCommand, automationChangeSchema.parse( change ) );
+}
+
+export async function moveOrganizationBot(
+	_event: IpcMainInvokeEvent,
+	id: string,
+	site: string
+): Promise< ListedBot[] > {
+	return moveBot( executeCliCommand, id, site );
 }
 
 export async function getSiteAgentFiles(
@@ -1255,6 +1352,13 @@ export async function getSiteAgents(
 	return readSiteAgents( executeCliCommand, id );
 }
 
+export async function getSiteAbilities(
+	_event: IpcMainInvokeEvent,
+	id: string
+): Promise< ListedSiteAbility[] > {
+	return readSiteAbilities( executeCliCommand, id );
+}
+
 export async function fixSiteDesignDrift(
 	_event: IpcMainInvokeEvent,
 	id: string,
@@ -1388,6 +1492,28 @@ export async function saveUploadedFile(
 	const { path } = createUploadPath( name );
 	await fsPromises.writeFile( path, Buffer.from( data ) );
 	return path;
+}
+
+export function getVoiceInputStatus(
+	_event: IpcMainInvokeEvent,
+	model?: SpeechModelId
+): Promise< VoiceInputStatus > {
+	return readVoiceInputStatus( model );
+}
+
+export function prepareVoiceInput(
+	_event: IpcMainInvokeEvent,
+	model?: SpeechModelId
+): Promise< void > {
+	return downloadVoiceInputModel( model );
+}
+
+export function transcribeVoiceInput(
+	_event: IpcMainInvokeEvent,
+	samples: ArrayBuffer,
+	language?: string
+): Promise< string > {
+	return transcribeVoiceInputSamples( new Float32Array( samples ), { language } );
 }
 
 export async function readLocalMediaFile(

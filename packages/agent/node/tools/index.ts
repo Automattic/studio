@@ -24,10 +24,15 @@ import { validateBlocksTool } from '@studio/agent/core/tools/validate-blocks';
 import { runWpCliTool } from '@studio/agent/core/tools/wp-cli';
 import { createWpcomRequestTool } from '@studio/agent/core/tools/wpcom-request';
 import { createResultNotes } from '@studio/agent/node/result-notes';
-import { saveSkillTool } from '@studio/agent/node/tools/save-skill';
+import { createAutomationTools } from '@studio/agent/node/tools/automations';
+import { createKnowledgeTools } from '@studio/agent/node/tools/knowledge';
+import { createSaveMemoryTool } from '@studio/agent/node/tools/save-memory';
+import { createSaveBotSkillTool, saveSkillTool } from '@studio/agent/node/tools/save-skill';
+import { createTerminalTools } from '@studio/agent/node/tools/terminal';
 import { createPreviewTool } from './create-preview';
 import { createSiteTool } from './create-site';
 import { deletePreviewTool } from './delete-preview';
+import { copySiteTool } from './copy-site';
 import { deleteSiteTool } from './delete-site';
 import { exportSiteTool } from './export-site';
 import { importSiteTool } from './import-site';
@@ -50,6 +55,7 @@ import type {
 	StudioToolDefinition,
 } from '@studio/agent/core/tools/define-tool';
 import type { StudioAgentHost } from '@studio/agent/core/host';
+import type { SiteBot } from '@studio/agent/core/system-prompt';
 
 export { withChatArtifactEmission, type StudioToolsOptions } from '@studio/agent/core/tools';
 
@@ -63,6 +69,7 @@ export function studioToolDefinitions( host: StudioAgentHost ): StudioToolDefini
 		startSiteTool,
 		stopSiteTool,
 		deleteSiteTool,
+		copySiteTool,
 		createPreviewTool,
 		listPreviewsTool,
 		updatePreviewTool,
@@ -105,14 +112,45 @@ export function resolveConversationTools(
 	host: StudioAgentHost,
 	{
 		chatScope,
+		bot,
 		...options
-	}: ConversationToolsOptions & { chatScope?: { siteId: string; sessionId: string } }
+	}: ConversationToolsOptions & {
+		chatScope?: { siteId: string; sessionId: string };
+		bot?: SiteBot;
+	}
 ): AnyStudioAgentTool[] {
+	const botSkills = bot && ! bot.isStudio ? bot.skills ?? { shared: [], own: [] } : undefined;
 	return bindConversationTools( studioToolDefinitions( host ), host, {
 		...options,
-		chatTools:
-			host.ui && chatScope && ! options.unattended ? [ createSearchChatsTool( chatScope ) ] : [],
-		skillTools: [ saveSkillTool ],
+		botSkills,
+		chatTools: [
+			...( host.ui && chatScope && ! options.unattended
+				? [ createSearchChatsTool( chatScope ) ]
+				: [] ),
+			// The terminals are on the app's computer, so a live site has none. Nobody watches an
+			// unattended run, so nobody could approve what it types.
+			...( host.ui?.terminals && ! options.liveSite && ! options.unattended
+				? createTerminalTools( host.ui.terminals, {
+						onAskUser: options.onAskUser,
+						autoMode: options.autoMode === true,
+				  } )
+				: [] ),
+			...( [
+				...( bot?.saveMemory ? [ createSaveMemoryTool( bot.saveMemory ) ] : [] ),
+				...( bot?.knowledge ? createKnowledgeTools( bot.knowledge ) : [] ),
+				...( bot?.automations
+					? createAutomationTools(
+							bot.automations,
+							options.unattended ? undefined : options.onAskUser
+					  )
+					: [] ),
+			] as StudioToolDefinition[] ),
+		],
+		skillTools: botSkills
+			? bot?.saveSkill
+				? [ createSaveBotSkillTool( bot.saveSkill ) ]
+				: []
+			: [ saveSkillTool ],
 	} );
 }
 

@@ -276,6 +276,20 @@ describe( 'createIpcConnector errors', () => {
 		).rejects.toThrow( /^This ZIP could not be read\.$/ );
 	} );
 
+	it( 'shows why a channel didn’t open without the IPC envelope', async () => {
+		const createAiSession = vi
+			.fn()
+			.mockRejectedValue(
+				new Error(
+					"Error invoking remote method 'createAiSession': Error: That channel is no longer available."
+				)
+			);
+		vi.stubGlobal( 'ipcApi', { createAiSession } );
+		await expect(
+			createIpcConnector().createSession( undefined, undefined, '2', true )
+		).rejects.toThrow( /^That channel is no longer available\.$/ );
+	} );
+
 	it( 'shows why a skill was not saved without the IPC envelope', async () => {
 		const createSkill = vi
 			.fn()

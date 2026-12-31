@@ -138,6 +138,12 @@ describe( 'getAppCommands', () => {
 		expect( ids( 'commands' ) ).not.toContain( 'collapse-all' );
 	} );
 
+	it( 'only finds channel chats with Multiplayer mode on', () => {
+		const inChannel = [ chat( 'main', '', '2026-01-01', { channelId: '2', isChannelMain: true } ) ];
+		expect( getPaletteChats( inChannel, sites, true ) ).toHaveLength( 1 );
+		expect( getPaletteChats( inChannel, sites, false ) ).toEqual( [] );
+	} );
+
 	it( 'opens a site without resuming its latest chat', () => {
 		commands.find( ( { id } ) => id === 'site-oak' )!.run();
 		expect( openSite ).toHaveBeenCalledWith( sites[ 1 ] );

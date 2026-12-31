@@ -28,7 +28,7 @@ import { useSiteActions } from '@/features/sites';
 import { useRowPressed, useSelectableRow } from './selection';
 import { memoRow } from './sidebar-reorderable-list';
 import { SiteChats, SiteChatsToggle } from './site-chats';
-import { SiteRowMenu } from './site-row-menu';
+import { LocalRowMenuItems, SiteRowMenu } from './site-row-menu';
 import { getSiteStatus } from './site-status';
 import { SiteStatusButton } from './site-status-button';
 import styles from './style.module.css';
@@ -54,6 +54,9 @@ export const SiteSection = memoRow( function SiteSection( {
 	onReorderChats,
 	onSiteOpen,
 	itemProps,
+	showUnread,
+	channel,
+	channelUnread,
 }: {
 	row: SiteRow;
 	// A live site has the same name, so this row says where it is.
@@ -76,6 +79,9 @@ export const SiteSection = memoRow( function SiteSection( {
 	onSiteOpen?: () => void;
 	// Drag handling, when the row is in a reorderable list.
 	itemProps?: ReorderableItemProps;
+	showUnread?: boolean;
+	channel?: React.ReactNode;
+	channelUnread?: boolean;
 } ) {
 	const { site } = row;
 	const siteName = getSiteDisplayName( site.name );
@@ -91,7 +97,8 @@ export const SiteSection = memoRow( function SiteSection( {
 	const { draft } = useSiteChatDraft( site.id );
 	const pendingChat =
 		draft.pendingPrompt !== undefined && ! chats.some( ( chat ) => chat.id === draft.sessionId );
-	const showChats = expanded && ( chats.length > 0 || pendingChat || loadError );
+	const hasChats = !! channel || chats.length > 0 || pendingChat;
+	const showChats = expanded && ( hasChats || loadError );
 	const agentActivity = useSiteAgentActivity( row.sessionIds );
 	const needsInput = ! expanded && agentActivity === 'pending-question';
 	// Highlighted, with its actions showing, unless its open chat is listed under it.
@@ -149,23 +156,30 @@ export const SiteSection = memoRow( function SiteSection( {
 								aria-current={ isChatActive || isContextActive ? 'page' : undefined }
 								aria-pressed={ pressed }
 								aria-keyshortcuts={ itemProps?.[ 'data-reorder-keys' ] }
-								aria-expanded={
-									! narrow && onToggle && ( chats.length > 0 || pendingChat )
-										? showChats
-										: undefined
-								}
+								aria-expanded={ ! narrow && onToggle && hasChats ? showChats : undefined }
 							>
 								{ siteName }
 							</SidebarMenuLabel>
 							{ hasNamesake && <span className={ styles.environment }>{ __( 'Local' ) }</span> }
 						</div>
+						{ showUnread &&
+							! showChats &&
+							( channelUnread ||
+								chats.some( ( chat ) => chat.unread && chat.id !== activeSessionId ) ) && (
+								<NotificationDot position="inline" label={ __( 'Unread' ) } />
+							) }
 					</SidebarMenuButton>
 				}
-			/>
+			>
+				<LocalRowMenuItems
+					actions={ actions }
+					closeMenu={ () => handleMenuChange( 'context', false ) }
+				/>
+			</SiteRowMenu>
 			{ ! isPreview &&
 				( narrow ? (
 					onToggle &&
-					( chats.length > 0 || pendingChat || loadError ) && (
+					( hasChats || loadError ) && (
 						<SiteChatsToggle
 							needsInput={ needsInput }
 							name={ siteName }
@@ -190,27 +204,29 @@ export const SiteSection = memoRow( function SiteSection( {
 								<TriangleAlertIcon />
 							</Badge>
 						) : null }
-						<SidebarIconButton
-							icon={ <SquarePenIcon /> }
-							label={ sprintf( __( 'New chat for %s' ), siteName ) }
-							onClick={ () => {
-								const shown = preview?.current();
-								const hideChat =
-									isChatActive &&
-									! activeSessionId &&
-									!! site.running &&
-									shown?.siteId === site.id &&
-									shown.open &&
-									! shown.chatHiddenBySiteId[ site.id ] &&
-									! hasComposerDraft( `site:${ site.id }` ) &&
-									! draft.failedPrompts?.length &&
-									! draft.firstSend &&
-									getStagedAnnotations( site.id ).length === 0;
-								if ( ! hideChat ) return actions.newChat();
-								onSiteOpen?.();
-								runLayoutTransition( () => preview?.setChatHidden( true, site.id ) );
-							} }
-						/>
+						{ ! channel && (
+							<SidebarIconButton
+								icon={ <SquarePenIcon /> }
+								label={ sprintf( __( 'New chat for %s' ), siteName ) }
+								onClick={ () => {
+									const shown = preview?.current();
+									const hideChat =
+										isChatActive &&
+										! activeSessionId &&
+										!! site.running &&
+										shown?.siteId === site.id &&
+										shown.open &&
+										! shown.chatHiddenBySiteId[ site.id ] &&
+										! hasComposerDraft( `site:${ site.id }` ) &&
+										! draft.failedPrompts?.length &&
+										! draft.firstSend &&
+										getStagedAnnotations( site.id ).length === 0;
+									if ( ! hideChat ) return actions.newChat();
+									onSiteOpen?.();
+									runLayoutTransition( () => preview?.setChatHidden( true, site.id ) );
+								} }
+							/>
+						) }
 						<SiteStatusButton
 							menuOpen={ openMenu === 'actions' }
 							onMenuOpenChange={ ( open ) => handleMenuChange( 'actions', open ) }
@@ -236,24 +252,25 @@ export const SiteSection = memoRow( function SiteSection( {
 				/>
 			) }
 			{ actions.dialogs }
-			{ showChats && (
-				<SiteChats
-					site={ site }
-					chats={ chats }
-					loadError={ loadError }
-					reorderable={ reorderable }
-					activeSessionId={ activeSessionId }
-					revealChatId={ revealChatId }
-					pendingChat={
-						pendingChat
-							? { label: draft.pendingPrompt ?? '', active: isChatActive && ! activeSessionId }
-							: undefined
-					}
-					onOpenDraft={ actions.newChat }
-					onReorderChats={ ( ids ) => onReorderChats( row, ids ) }
-					onSiteOpen={ onSiteOpen }
-				/>
-			) }
+			{ showChats &&
+				( channel || (
+					<SiteChats
+						site={ site }
+						chats={ chats }
+						loadError={ loadError }
+						reorderable={ reorderable }
+						activeSessionId={ activeSessionId }
+						revealChatId={ revealChatId }
+						pendingChat={
+							pendingChat
+								? { label: draft.pendingPrompt ?? '', active: isChatActive && ! activeSessionId }
+								: undefined
+						}
+						onOpenDraft={ actions.newChat }
+						onReorderChats={ ( ids ) => onReorderChats( row, ids ) }
+						onSiteOpen={ onSiteOpen }
+					/>
+				) ) }
 		</SidebarMenuItem>
 	);
 } );

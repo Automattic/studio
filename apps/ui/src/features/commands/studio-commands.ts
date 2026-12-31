@@ -84,12 +84,14 @@ export function getGroupLabel( group: GroupId ) {
 	}[ group ];
 }
 
-// Most recently updated first.
+// Most recently updated first. Channels are only there with Multiplayer mode on.
 export function getPaletteChats(
 	sessions: AiSessionSummary[],
-	sites: SiteDetails[]
+	sites: SiteDetails[],
+	multiplayer?: boolean
 ): PaletteChat[] {
 	return sessions
+		.filter( ( session ) => multiplayer || ! session.channelId )
 		.map( ( session ) => ( { session, site: findAiSessionOwnerSite( sites, session ) } ) )
 		.sort(
 			( a, b ) =>
@@ -406,6 +408,7 @@ export function getChatCommands(
 	session: AiSessionSummary,
 	actions: ReturnType< typeof useChatActions >
 ): PaletteCommand[] {
+	if ( session.isChannelMain ) return [];
 	const description = getSessionTitle( session );
 	return [
 		{

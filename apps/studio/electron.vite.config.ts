@@ -44,6 +44,9 @@ export default defineConfig( {
 		build: {
 			sourcemap: uploadSourceMaps ? 'hidden' : false,
 			rolldownOptions: {
+				// Shared code imports some modules dynamically to keep the CLI's startup fast. The main
+				// process also loads them statically, so they are never split here.
+				checks: { ineffectiveDynamicImport: false },
 				input: {
 					index: resolve( __dirname, 'src/index.ts' ),
 				},

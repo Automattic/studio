@@ -148,6 +148,8 @@ async function main(): Promise< void > {
 	run( 'npm run cli:package:standalone', undefined, {
 		npm_config_os: platformArg,
 		npm_config_cpu: archArg,
+		// koffi's install script can't load another platform's binary; see forge.config.ts.
+		npm_config_ignore_scripts: 'true',
 		...( platformArg === 'linux' && { npm_config_libc: 'glibc' } ),
 	} );
 

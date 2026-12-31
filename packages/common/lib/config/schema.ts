@@ -44,7 +44,8 @@ const installSchema = z.looseObject( {
 	// Anonymous Tracks install id. See `docs/design-docs/analytics-tracks.md`.
 	analyticsId: optional( z.string() ),
 	sentryUserId: optional( z.string() ),
-	// Keys the ids logged-in Tracks events carry in place of the anonymous ones. Never sent.
+	// Keys the ids logged-in Tracks events carry in place of the anonymous ones, and `install_key`.
+	// The secret itself is never sent.
 	accountTracksKey: optional( z.string() ),
 	// The stable id providers' sign-ins name this computer with.
 	signInHostId: optional( z.string() ),

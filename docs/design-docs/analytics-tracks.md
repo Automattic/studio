@@ -69,14 +69,25 @@ standalone CLI and `studio mcp` included. `studio mcp` has no
 terminal to show the notice in, so its events are linked only once the notice was seen in a Studio
 app or the CLI on that computer.
 
-A linked event never carries the install UUID, so the install's anonymous events, earlier or later,
-can't be joined to the account. The same goes for the random ids that join events to each other
-(`site_id`, `preview_id`, `ai_session_id`, `journey_id`, `auth_attempt_id`, `attempt_id`, `turn_id`, `draw_id`). On
-a linked event each is replaced by an HMAC of it and the user id under `install.accountTracksKey`, a
-random secret that never leaves the computer. One account's linked events still join each other, but
-never an anonymous event or another account's on the same computer.
-`journey_started_at` is dropped from linked events. `identifyTracksEvent()`
-(`packages/common/lib/install.ts`) is the single place this is decided; both wrappers call it.
+A linked event never carries the install UUID. The random ids that join events to each other
+(`site_id`, `preview_id`, `ai_session_id`, `journey_id`, `auth_attempt_id`, `attempt_id`, `turn_id`, `draw_id`)
+are likewise rewritten: on a linked event each is replaced by an HMAC of it and the user id under
+`install.accountTracksKey`, a random secret that never leaves the computer. One account's linked
+events still join each other by those ids, and never join another account's on the same computer.
+`journey_started_at` is dropped from linked events.
+
+Every event from the Desktop app, `studio ui`, the standalone CLI and `studio mcp` also carries
+`install_key`: an HMAC of the install UUID under the same local secret, independent of the
+WordPress.com account. Anonymous and linked events from one install share that key, so a funnel
+anchored on first launch can follow the install across sign-in, logout and a later login. The
+Tracks identity (`_ut`/`_ui`) is unchanged: anonymous events stay on the install UUID, linked
+events stay on the user id, and WordPress Studio does not send `_aliasUser`. Join install-level
+funnels on `install_key`, not on `_ui`. WordPress Studio Cloud has no local install and does not
+send `install_key`.
+
+`identifyTracksEvent()` (`packages/common/lib/install.ts`) is the single place identity and
+`install_key` are decided; both wrappers call it. Events recorded before this property existed
+cannot be recovered: history since 2.6.0 has no `install_key` to join on.
 
 Set the `STUDIO_DEBUG_TRACKS` env var to log the exact pixel URL for each event. Note this only helps
 where the sender actually runs — see Testing below for what fires in which build.
@@ -85,7 +96,10 @@ where the sender actually runs — see Testing below for what fires in which bui
 
 - **Anonymous install UUID.** Generated on first event and stored as `install.analyticsId` in
   `config.json`. Because the desktop app and the CLI read the same file, both attribute
-  events to the same install. It is only ever sent on anonymous events.
+  events to the same install. It is only ever sent as `_ui` on anonymous events.
+- **`install_key`.** HMAC of that UUID under `install.accountTracksKey`, attached to every local
+  event. Stable across sign-in, logout and account switches on the same computer. Not the install
+  UUID, and not the user id.
 - **WordPress.com user id.** The identity of linked events (above). No email, display name or other
   account detail is attached. Logging out returns the install to its anonymous id.
 - **Usage notice seen.** `preferences.usageNoticeSeen` in `config.json`, shared by every app and the
@@ -304,22 +318,23 @@ Studio adopts the data team's standardized shared property names so events aggre
 other products. Prefer a standard name over a bespoke one; only introduce a custom property when
 none fits, and flag it for registration.
 
-| Property                   | Meaning                                                               | Studio values                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| -------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `channel`                  | Entry platform / application                                          | `studio-ui` (Electron app), `studio-browser` (browser UI served by `studio ui`), `studio-cli` (bare terminal invocation), `studio-mcp` (an agent app running `studio mcp`), `studio-cloud` (WordPress Studio Cloud)                                                                                                                                                                                                                                                    |
-| `is_a11n`                  | Automattician flag (shared across products)                           | `true` / `false` (derived from the auth token email domain)                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `is_test`                  | Dev or test environment (shared across products)                      | `true` / `false`, never omitted. Set by the environment, never by the person: `true` for a CLI dev build a developer forced to send (`STUDIO_FORCE_CLI_TELEMETRY`), a throwaway config (`DEV_CONFIG_DIR`), the agent evals, and development, test, CI and E2E runs (`isTestEnvironment` in `analytics-environment.ts`)                                                                                                                                                 |
-| `platform`                 | OS                                                                    | `darwin`, `win32`, `linux`; on `channel=studio-cloud`, the browser, as in `browser_name`, or `other`                                                                                                                                                                                                                                                                                                                                                                   |
-| `browser_name`             | **Custom (Studio-only):** the browser Studio is used in               | `chrome`, `safari`, `firefox`, `edge`, `opera` or `samsung`, on `channel=studio-browser` and `channel=studio-cloud`; absent for any other browser. Chromium browsers that don't name themselves, such as Brave, count as `chrome`                                                                                                                                                                                                                                      |
-| `browser_version`          | **Custom (Studio-only):** that browser's version                      | `143.0`, `26.2`, …                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `arch`                     | CPU architecture                                                      | `arm64`, `x64`, …                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `app_version`              | Product version                                                       | e.g. `1.15.0`. Exclude `1.0.0` from queries: no release has it, so those events came from the desktop boot unit test (`apps/studio/src/tests/index.test.ts`), which mocks `app.getVersion()` to `1.0.0` and sends a first launch from a fresh install on every boot. Until November 2026 the senders stopped it only on `CI` or `NODE_ENV=test`, and Vitest sets `NODE_ENV` only when it is unset; they now also refuse any Vitest run and any unpackaged desktop app. |
-| `ui_version`               | **Custom (Studio-only):** which renderer chrome is running            | `v1` (Classic, until October 2026), `v2` (agentic). Orthogonal to `channel`: it does **not** encode Electron-vs-browser, so the browser UI is `studio-browser` + `v2` — it serves the same `apps/ui` bundle the desktop reports as `v2`. Absent for `studio-cli` and `studio-mcp`. No standard slot — must be registered as a Studio-custom property.                                                                                                                  |
-| `mcp_client`               | **Custom (Studio-only):** the agent app, on `channel=studio-mcp`      | The MCP client name from the handshake: `codex-mcp-client` (Codex, in the ChatGPT app or terminal), `claude-code`, …                                                                                                                                                                                                                                                                                                                                                   |
-| `plugin`, `plugin_version` | **Custom (Studio-only):** the Studio plugin that started `studio mcp` | `wp-studio@studio` and the plugin's version; absent when `studio mcp` was configured by hand, which is how plugin and hand-configured use are told apart                                                                                                                                                                                                                                                                                                               |
+| Property                   | Meaning                                                                 | Studio values                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `channel`                  | Entry platform / application                                            | `studio-ui` (Electron app), `studio-browser` (browser UI served by `studio ui`), `studio-cli` (bare terminal invocation), `studio-mcp` (an agent app running `studio mcp`), `studio-cloud` (WordPress Studio Cloud)                                                                                                                                                                                                                                                    |
+| `is_a11n`                  | Automattician flag (shared across products)                             | `true` / `false` (derived from the auth token email domain)                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `is_test`                  | Dev or test environment (shared across products)                        | `true` / `false`, never omitted. Set by the environment, never by the person: `true` for a CLI dev build a developer forced to send (`STUDIO_FORCE_CLI_TELEMETRY`), a throwaway config (`DEV_CONFIG_DIR`), the agent evals, and development, test, CI and E2E runs (`isTestEnvironment` in `analytics-environment.ts`)                                                                                                                                                 |
+| `platform`                 | OS                                                                      | `darwin`, `win32`, `linux`; on `channel=studio-cloud`, the browser, as in `browser_name`, or `other`                                                                                                                                                                                                                                                                                                                                                                   |
+| `browser_name`             | **Custom (Studio-only):** the browser Studio is used in                 | `chrome`, `safari`, `firefox`, `edge`, `opera` or `samsung`, on `channel=studio-browser` and `channel=studio-cloud`; absent for any other browser. Chromium browsers that don't name themselves, such as Brave, count as `chrome`                                                                                                                                                                                                                                      |
+| `browser_version`          | **Custom (Studio-only):** that browser's version                        | `143.0`, `26.2`, …                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `arch`                     | CPU architecture                                                        | `arm64`, `x64`, …                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `app_version`              | Product version                                                         | e.g. `1.15.0`. Exclude `1.0.0` from queries: no release has it, so those events came from the desktop boot unit test (`apps/studio/src/tests/index.test.ts`), which mocks `app.getVersion()` to `1.0.0` and sends a first launch from a fresh install on every boot. Until November 2026 the senders stopped it only on `CI` or `NODE_ENV=test`, and Vitest sets `NODE_ENV` only when it is unset; they now also refuse any Vitest run and any unpackaged desktop app. |
+| `ui_version`               | **Custom (Studio-only):** which renderer chrome is running              | `v1` (Classic, until October 2026), `v2` (agentic). Orthogonal to `channel`: it does **not** encode Electron-vs-browser, so the browser UI is `studio-browser` + `v2` — it serves the same `apps/ui` bundle the desktop reports as `v2`. Absent for `studio-cli` and `studio-mcp`. No standard slot — must be registered as a Studio-custom property.                                                                                                                  |
+| `mcp_client`               | **Custom (Studio-only):** the agent app, on `channel=studio-mcp`        | The MCP client name from the handshake: `codex-mcp-client` (Codex, in the ChatGPT app or terminal), `claude-code`, …                                                                                                                                                                                                                                                                                                                                                   |
+| `plugin`, `plugin_version` | **Custom (Studio-only):** the Studio plugin that started `studio mcp`   | `wp-studio@studio` and the plugin's version; absent when `studio mcp` was configured by hand, which is how plugin and hand-configured use are told apart                                                                                                                                                                                                                                                                                                               |
+| `install_key`              | **Custom (Studio-only):** stable pseudonymous key for one local install | HMAC of the install UUID. Present on Desktop, `studio ui`, CLI and `studio mcp` events, anonymous or linked. Absent on WordPress Studio Cloud. Join install-level funnels on this property. Must be registered.                                                                                                                                                                                                                                                        |
 
-Common props (`platform`, `arch`, `app_version`, `is_a11n`, `is_test`, and `channel`/`ui_version`) are attached by the
-wrappers — pass only event-specific props. A caller can't override `is_test`. On the desktop the wrapper's `commonProps()` attaches
+Common props (`platform`, `arch`, `app_version`, `is_a11n`, `is_test`, `install_key`, and `channel`/`ui_version`) are attached by the
+wrappers — pass only event-specific props. A caller can't override `is_test` or `install_key`. On the desktop the wrapper's `commonProps()` attaches
 `channel: studio-ui` and `ui_version: v2`; the
 CLI wrapper resolves `channel`/`ui_version` from `STUDIO_TRACKS_ORIGIN`, and on `studio-mcp` adds
 `mcp_client`, `plugin` and `plugin_version` from `STUDIO_MCP_CLIENT`, `STUDIO_PLUGIN_ID` and
@@ -381,8 +396,9 @@ can never reach an event prop.
 ## Event catalog
 
 Every event also carries the common props `channel`, `ui_version`, `is_a11n`, `is_test`, `platform`, `arch`,
-`app_version` (attached by the wrappers; `ui_version` is absent for pure-CLI `channel=studio-cli`
-events). The tables below list the event-specific props, grouped by kind.
+`app_version` and, except on WordPress Studio Cloud, `install_key` (attached by the wrappers;
+`ui_version` is absent for pure-CLI `channel=studio-cli` events). The tables below list the
+event-specific props, grouped by kind.
 
 #### Lifecycle events
 
@@ -847,7 +863,7 @@ Neither event carries the invite link or its code.
 4. **Register the event and all its eventprops** via the Tracks Registration tool. Registration adds
    documentation and CI integrity checks — it does not gate collection or queryability (a validly-named
    event is already queryable in Superset without it). Register every prop the event carries, including the
-   wrapper-attached common props (`channel`, `is_a11n`, `is_test`, `platform`, `arch`, `app_version`, `ui_version`);
+   wrapper-attached common props (`channel`, `is_a11n`, `is_test`, `platform`, `arch`, `app_version`, `ui_version`, `install_key`);
    only the reserved Tracks defaults (timestamp, etc.) come for free.
 5. Add a row to the event catalog above.
 
@@ -927,16 +943,26 @@ What fires depends on the build, so pick the right method:
 The install UUID is a persistent pseudonymous identifier. Anonymous events (`_ut=anon`) carry it;
 linked events carry the WordPress.com user id instead, which is personal data, so they are no longer
 anonymous. Linking goes forward only: nothing is linked before the person has seen the disclosure
-(onboarding or the usage notice), and a linked event carries no id an anonymous event also carries,
-so past anonymous events can't be tied to the account. WordPress Studio Cloud has no such notice: it
-links every event, says so in its Settings, and records nothing before sign-in. Standalone CLI use stays anonymous. No other
+(onboarding or the usage notice), and a linked event still does not carry the install UUID or any
+join id an anonymous event carries. WordPress Studio Cloud has no such notice: it
+links every event, says so in its Settings, and records nothing before sign-in. The standalone CLI
+and `studio mcp` follow the same notice rule as the app. No other
 account detail is sent, and events still carry no site names or paths. Analytics defaults ON with an
 opt-out in Settings and onboarding; opting out stops linked and anonymous events alike, so someone who
 opts out from the notice never has anything linked. `is_a11n` is a boolean flag, not an identifier.
 
+`install_key` is the deliberate exception to "no shared id". It is a second pseudonymous install
+identifier, present on both anonymous and linked events from the same computer. Anyone with Tracks
+access can use it to associate that install's anonymous history with the WordPress.com account that
+later signed in on it. That is weaker than the 2.6 rule that past anonymous events could not be
+tied to the account. It is narrower than putting the install UUID on linked events, narrower than
+a Tracks `_aliasUser` (which would merge the two identities in the Tracks identity graph, including
+across installs of the same account), and it leaves site, preview, journey and turn ids rewritten
+on linked events. Two WordPress.com accounts used on one computer share the install's `install_key`.
+
 A consequence for analysis: an account journey that starts logged out and finishes logged in (a
-sign-in) can't be joined across the sign-in by `journey_id` or `auth_attempt_id`, because the linked
-outcome carries its own values.
+sign-in) still can't be joined across the sign-in by `journey_id` or `auth_attempt_id`, because the
+linked outcome carries its own values. Join that install's events on `install_key` instead.
 
 ### Account journey result meaning
 
@@ -1009,8 +1035,9 @@ site, dismissing the pause notice and starting another attempt. Pausing alone re
 Exit delivery is best effort, so report an observation window for attempts without a terminal
 event. A user can resume saved progress in a later attempt.
 
-Measure subsequent site creation, account connection, chat, annotation and publishing within
-the same Tracks identity and a stated time window. Those events carry their own identifiers.
-An anonymous identity represents an installation. A signed-in identity can span installations,
-so a time-based match supports account-level attribution only. A sent prompt records a
+Measure subsequent site creation, account connection, chat, annotation and publishing on the
+same `install_key` and a stated time window. Those events carry their own identifiers, and a
+signed-in event's `site_id` / `attempt_id` will not match the anonymous ones. An anonymous
+Tracks identity represents an installation. A signed-in identity can span installations, so
+account-level attribution still uses `_ui` when `_ut=wpcom:user_id`. A sent prompt records a
 resolved dispatch. Use turn completion to measure agent success.

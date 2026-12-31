@@ -48,12 +48,25 @@ async function getOrCreateAccountTracksKey(): Promise< string > {
 // Scoped to the account as well as the install, so two accounts used on one computer don't share
 // ids either.
 function accountScopedId( key: string, userId: string, prop: string, value: string ): string {
-	const hex = createHmac( 'sha256', key )
-		.update( `${ userId }:${ prop }:${ value }` )
-		.digest( 'hex' );
+	return hmacUuid( key, `${ userId }:${ prop }:${ value }` );
+}
+
+function hmacUuid( key: string, value: string ): string {
+	const hex = createHmac( 'sha256', key ).update( value ).digest( 'hex' );
 	return [ 0, 8, 12, 16, 20 ]
 		.map( ( start, index, starts ) => hex.slice( start, starts[ index + 1 ] ?? 32 ) )
 		.join( '-' );
+}
+
+/**
+ * Stable per install, independent of the WordPress.com account. Sent on anonymous and linked
+ * events so a funnel can follow one install across sign-in, without putting the install UUID on
+ * a linked event or the user id on an anonymous one.
+ */
+async function getInstallKey(): Promise< string > {
+	const installId = await getOrCreateAnalyticsInstallId();
+	const key = await getOrCreateAccountTracksKey();
+	return hmacUuid( key, `install:install_key:${ installId }` );
 }
 
 async function unlinkFromInstall( props: TracksProps, userId: string ): Promise< TracksProps > {
@@ -75,23 +88,28 @@ async function unlinkFromInstall( props: TracksProps, userId: string ): Promise<
 /**
  * Who an event is attributed to. Logged in to WordPress.com, it is the account, but only once the
  * person has seen that usage statistics are linked to it (`preferences.usageNoticeSeen`), in a
- * Studio app or the CLI. Linking goes forward only: a logged-in event carries neither the install
- * id nor any id an anonymous event carries. Otherwise the event is anonymous, attributed to the
- * install.
+ * Studio app or the CLI. A logged-in event still carries neither the install UUID nor any join id
+ * an anonymous event carries. Every event from this computer also carries `install_key`, an HMAC
+ * of the install UUID, so install-level funnels can join across that identity switch. Otherwise
+ * the event is anonymous, attributed to the install.
  */
 export async function identifyTracksEvent(
 	props: TracksProps
 ): Promise< { identity: TracksIdentity; props: TracksProps } > {
+	const withInstallKey = { ...props, install_key: await getInstallKey() };
 	if ( ( await readConfig() ).preferences.usageNoticeSeen === true ) {
 		const userId = await getCurrentUserId();
 		if ( userId ) {
 			return {
 				identity: { type: 'wpcom:user_id', id: String( userId ) },
-				props: await unlinkFromInstall( props, String( userId ) ),
+				props: await unlinkFromInstall( withInstallKey, String( userId ) ),
 			};
 		}
 	}
-	return { identity: { type: 'anon', id: await getOrCreateAnalyticsInstallId() }, props };
+	return {
+		identity: { type: 'anon', id: await getOrCreateAnalyticsInstallId() },
+		props: withInstallKey,
+	};
 }
 
 // The Desktop app mints it; the CLI only reads it, so its reports count the same install.

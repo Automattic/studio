@@ -55,8 +55,60 @@ it( 'attributes events to the WordPress.com user once the usage notice is seen, 
 	const { identity, props } = await identifyTracksEvent( { channel: 'studio-ui' } );
 
 	expect( identity ).toEqual( { type: 'wpcom:user_id', id: '123' } );
-	expect( props ).toEqual( { channel: 'studio-ui' } );
+	expect( props.channel ).toBe( 'studio-ui' );
+	expect( props.install_key ).toMatch(
+		/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+	);
 	expect( JSON.stringify( { identity, props } ) ).not.toContain( installId );
+} );
+
+it( 'puts the same install_key on anonymous and linked events so a funnel can join them', async () => {
+	await setUp( { loggedIn: false, noticeSeen: false } );
+	const anonymous = await identifyTracksEvent( { channel: 'studio-ui', install_key: 'caller' } );
+	await setUp();
+	const linked = await identifyTracksEvent( { channel: 'studio-ui' } );
+
+	expect( anonymous.identity.type ).toBe( 'anon' );
+	expect( linked.identity.type ).toBe( 'wpcom:user_id' );
+	expect( anonymous.props.install_key ).toBe( linked.props.install_key );
+	expect( anonymous.props.install_key ).not.toBe( 'caller' );
+	expect( anonymous.props.install_key ).not.toBe( anonymous.identity.id );
+	expect( JSON.stringify( linked ) ).not.toContain( anonymous.identity.id );
+} );
+
+it( 'keeps the same install_key after logout and after signing in to another account', async () => {
+	await setUp();
+	const firstAccount = await identifyTracksEvent( {} );
+
+	await updateConfig( ( { providers } ) => {
+		delete providers.configs.wpcom;
+	} );
+	const loggedOut = await identifyTracksEvent( {} );
+
+	await updateConfig( ( { providers } ) => {
+		providers.configs.wpcom = {
+			token: 'token',
+			expiresAt: Date.now() + 60_000,
+			user: { id: 456, email: 'other@example.com', displayName: 'Other' },
+		};
+	} );
+	const secondAccount = await identifyTracksEvent( {} );
+
+	expect( loggedOut.identity.type ).toBe( 'anon' );
+	expect( secondAccount.identity ).toEqual( { type: 'wpcom:user_id', id: '456' } );
+	expect( loggedOut.props.install_key ).toBe( firstAccount.props.install_key );
+	expect( secondAccount.props.install_key ).toBe( firstAccount.props.install_key );
+} );
+
+it( 'gives two installs different install keys', async () => {
+	const first = await identifyTracksEvent( {} );
+	rmSync( configDir, { recursive: true, force: true } );
+	configDir = mkdtempSync( path.join( os.tmpdir(), 'studio-install-' ) );
+	process.env.DEV_CONFIG_DIR = configDir;
+	const second = await identifyTracksEvent( {} );
+
+	expect( second.identity.id ).not.toBe( first.identity.id );
+	expect( second.props.install_key ).not.toBe( first.props.install_key );
 } );
 
 it( 'keeps events anonymous when logged out', async () => {
@@ -97,7 +149,8 @@ it( 'gives logged-in events their own join ids, so they never join the anonymous
 	const first = await identifyTracksEvent( props );
 	const second = await identifyTracksEvent( props );
 
-	expect( anonymous.props ).toEqual( props );
+	expect( anonymous.props ).toEqual( { ...props, install_key: anonymous.props.install_key } );
+	expect( first.props.install_key ).toBe( anonymous.props.install_key );
 	expect( first.props.channel ).toBe( 'studio-ui' );
 	expect( first.props ).not.toHaveProperty( 'journey_started_at' );
 	for ( const prop of [ 'site_id', 'journey_id', 'ai_session_id' ] as const ) {
@@ -144,4 +197,5 @@ it( 'gives each account its own join ids, so two accounts on one computer never 
 	expect( other.props.site_id ).not.toBe( first.props.site_id );
 	expect( other.props.site_id ).not.toBe( props.site_id );
 	expect( other.props.attempt_id ).not.toBe( first.props.attempt_id );
+	expect( other.props.install_key ).toBe( first.props.install_key );
 } );

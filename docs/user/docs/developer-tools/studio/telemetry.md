@@ -20,7 +20,8 @@ Usage events help the WordPress Studio team:
 
 Linking only applies going forward:
 
-- Events sent while you’re logged in don’t carry the random install ID, so your earlier anonymous usage is never joined to your account.
+- Events sent while you’re logged in don’t carry the random install ID.
+- Every event from this computer, logged in or not, also carries a separate install key. WordPress Studio uses that key to count one install from first launch through later signed-in use, including after you log out and back in. The key is not the install ID and not your WordPress.com user ID. Because the same key is on anonymous and signed-in events from this computer, those events can be counted together.
 - Nothing is linked until you’ve seen this explained. On a new install, that’s during onboarding. If you already used WordPress Studio before version 2.6.0, it’s once you close the one-time **Usage data and your account** notice in the app, with either **Got it** or **Open Settings**. If you had turned usage statistics off, you don’t see the notice and nothing is linked.
 - On a linked event, the random IDs for a site, preview, or chat are replaced with values that are specific to your account, so they can’t be matched to the IDs on anonymous events from the same computer.
 
@@ -37,6 +38,7 @@ Every event records:
 - Whether you’re logged in with an Automattic employee account (yes or no, worked out from the email domain on this computer; the email itself isn’t sent)
 - Whether the event comes from a development or test setup (yes or no)
 - The random install ID or, when you’re logged in, your WordPress.com user ID
+- A separate install key that stays the same for this install whether you are logged in or not
 
 Most events add a few details of their own, such as whether an action succeeded, how long it took, or which option you chose. Failures are reported as a short category, such as `timeout` or `disk_full`, never as the error message. Some events include a random ID that WordPress Studio creates for a site, preview, or chat, so events about the same one can be counted together. These IDs aren’t made from the site’s name or address.
 

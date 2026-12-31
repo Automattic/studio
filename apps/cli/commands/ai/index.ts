@@ -164,7 +164,6 @@ import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry
 import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
 import type { LoadedAiSession, TurnStatus } from '@studio/agent/protocol/sessions/types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
-import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { TracksProps } from '@studio/common/lib/record-tracks-event';
 
 const logger = new Logger< string >();

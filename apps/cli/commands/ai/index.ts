@@ -9,6 +9,7 @@ import {
 import { getMentions, mentionPattern } from '@studio/agent/protocol/bot-mention';
 import {
 	closeSharedBrowser,
+	connectAgentTerminals,
 	createAgent,
 	createTurnStatsTracker,
 	resolveResumeSessionContext,
@@ -67,6 +68,7 @@ import {
 	readPinnedModelEffort,
 } from '@studio/common/lib/user-settings/user-preferences';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
+import { getPassedOnPolicy } from '@studio/common/sites/bot-tools';
 import { isBotOnSite, listBotModels, STUDIO_BOT } from '@studio/common/sites/bots';
 import {
 	readOrganizationBots,
@@ -123,6 +125,7 @@ import { type AiOutputAdapter, JsonAdapter } from 'cli/ai/output-adapter';
 import { replaySessionHistory } from 'cli/ai/sessions/replay';
 import { getActiveSlashCommands, type SlashCommandContext } from 'cli/ai/slash-commands';
 import { AiChatUI } from 'cli/ai/ui';
+import { requestUiControl, uiSettings } from 'cli/ai/ui-control';
 import { hasAutomaticCheckpoints } from 'cli/lib/checkpoints';
 import { findSiteByFolder } from 'cli/lib/cli-config/sites';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
@@ -427,6 +430,9 @@ export async function runCommand( options: {
 						},
 						reloadPreview: () =>
 							emitEvent( { type: 'preview.reload', timestamp: new Date().toISOString() } ),
+						terminals: connectAgentTerminals(),
+						control: requestUiControl,
+						settings: uiSettings,
 				  }
 				: undefined,
 	};
@@ -1148,7 +1154,7 @@ export async function runCommand( options: {
 			} finally {
 				listenForStop();
 				const text = getLastReplyText( sm.getEntries().slice( firstEntry ) );
-				const own = bot?.toolPolicy ? [ bot.toolPolicy ] : [];
+				const own = bot?.toolPolicy ? [ getPassedOnPolicy( bot.toolPolicy ) ] : [];
 				const passedOn = [ ...own, ...( limits.get( turn.agent ) ?? [] ) ];
 				const ended: EndedHomeTurn = {
 					turn,
@@ -1360,6 +1366,7 @@ export async function runCommand( options: {
 			: resolveLocalSiteAgent( siteData, !! site?.running, siteAgentOptions );
 		const bot = runs && ( await readBotFiles( runs ) );
 		if ( bot ) {
+			bot.isStudio = runs?.id === STUDIO_BOT.id;
 			bot.toolPolicies = [ runs?.toolPolicy, ...( replier?.limits ?? [] ) ];
 			if ( runs && runs.id !== STUDIO_BOT.id && ! runs.agentId ) {
 				bot.skills = { shared: runs.sharedSkills ?? [], own: runs.ownSkills ?? [] };

@@ -2,7 +2,7 @@ import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { classifySyncFailure } from '@studio/common/lib/sync/classify-sync-failure';
 import { getSyncSiteTracksProps } from '@studio/common/lib/sync/sync-type';
 import { getProviderSites } from '@studio/providers';
-import { useQueryClient } from '@tanstack/react-query';
+import { isCancelledError, useQueryClient } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import { dismissToast, toast } from '@/data/app-messages';
@@ -25,6 +25,13 @@ const SITE_READY_POLL_MS = 5_000;
 const isSettling = ( remote: SyncSite | undefined ) =>
 	! remote || remote.syncSupport === 'needs-transfer';
 const wait = ( ms: number ) => new Promise( ( resolve ) => setTimeout( resolve, ms ) );
+
+const connectFailureMessage = ( error: unknown ) =>
+	isCancelledError( error )
+		? __( 'Couldn’t load your WordPress.com sites.' )
+		: error instanceof Error
+		? error.message
+		: String( error );
 
 // Why the website picked at checkout couldn't be connected, per
 // local site, with the event to replay on Try again.
@@ -145,7 +152,7 @@ export function useSyncConnectSiteListener(): AutoPushRequest | null {
 			);
 		} catch ( error ) {
 			handled.current.delete( key );
-			const message = error instanceof Error ? error.message : String( error );
+			const message = connectFailureMessage( error );
 			setSetupFailure( studioSiteId, { error: message, event } );
 			toast.error( __( 'Couldn’t connect your new site' ), {
 				id: noticeId,

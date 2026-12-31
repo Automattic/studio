@@ -12,6 +12,8 @@ The toggle is saved as `preferences.experimentalFeatures` in `~/.studio/config.j
 
 An entry marked `internal` offers its toggle, and its Settings search entry, only to people signed in with an Automattic account, while we test it ourselves. If it is already on for someone else, they still see the toggle, so they can turn it off. This decides what WordPress Studio shows. It isn't access control.
 
+An entry with `platforms` runs only on those computers (Node's `<platform>-<arch>`, such as `win32-x64`). On the others the feature is off, whatever was chosen or set, and it has no toggle.
+
 ## Checking a feature
 
 - In Node (the CLI, the Desktop main process, `studio ui`'s server): `isExperimentalFeatureEnabled( id )` from `@studio/common/lib/experimental-features`.

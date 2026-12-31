@@ -42,6 +42,7 @@ import type { AuthAnalytics, OnboardingAnalytics } from '@studio/common/lib/auth
 import type { SiteEvent, SiteListItem, SnapshotEvent } from '@studio/common/lib/cli-events';
 import { TRACKS_EVENTS, type TracksAuthSource } from '@studio/common/lib/record-tracks-event';
 import type { SyncEvent } from '@studio/common/lib/sync/activity';
+import type { VoiceInputStatus } from '@studio/common/lib/voice-input-format';
 import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
 import type { CatalogModel } from '@studio/providers';
 
@@ -607,6 +608,18 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			// back the server-side temp path the path-based operations expect.
 			return uploadFile( file, signal );
 		},
+
+		getVoiceInputStatus: () => api< VoiceInputStatus >( '/voice-input' ),
+		prepareVoiceInput: () => api< void >( '/voice-input/model', { method: 'POST' } ),
+		async transcribeVoiceInput( samples, language ) {
+			const query = language ? `?language=${ encodeURIComponent( language ) }` : '';
+			const { text } = await api< { text: string } >( `/voice-input/transcriptions${ query }`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/octet-stream' },
+				body: new Float32Array( samples ).buffer,
+			} );
+			return text;
+		},
 		downloadChatImage,
 		async readLocalMediaFile( filePath ): Promise< LocalMediaFile > {
 			const response = await request( `/media/read?path=${ encodeURIComponent( filePath ) }` );
@@ -1015,6 +1028,12 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			await api( `/runs/${ encodeURIComponent( runId ) }/answer`, {
 				method: 'POST',
 				body: JSON.stringify( { answers, questionRequestId } ),
+			} );
+		},
+		async answerAgentUiRequest( runId, requestId, result ) {
+			await api( `/runs/${ encodeURIComponent( runId ) }/ui-result`, {
+				method: 'POST',
+				body: JSON.stringify( { requestId, result } ),
 			} );
 		},
 		onAgentEvent( listener ) {

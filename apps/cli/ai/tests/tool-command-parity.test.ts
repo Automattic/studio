@@ -4,6 +4,7 @@
 import { createPreviewTool } from '@studio/agent/node/tools/create-preview';
 import { createSiteTool } from '@studio/agent/node/tools/create-site';
 import { deletePreviewTool } from '@studio/agent/node/tools/delete-preview';
+import { copySiteTool } from '@studio/agent/node/tools/copy-site';
 import { deleteSiteTool } from '@studio/agent/node/tools/delete-site';
 import { exportSiteTool } from '@studio/agent/node/tools/export-site';
 import { importSiteTool } from '@studio/agent/node/tools/import-site';
@@ -18,6 +19,7 @@ import { stopSiteTool } from '@studio/agent/node/tools/stop-site';
 import { updatePreviewTool } from '@studio/agent/node/tools/update-preview';
 import yargs from 'yargs';
 import { registerCommand as registerSiteSet } from 'cli/commands/config/set';
+import { registerCommand as registerSiteCopy } from 'cli/commands/site/copy.command';
 import { registerCommand as registerExport } from 'cli/commands/export.command';
 import { registerCommand as registerImport } from 'cli/commands/import.command';
 import { registerCommand as registerPreviewCreate } from 'cli/commands/preview/create';
@@ -90,6 +92,7 @@ const parities: Parity[] = [
 		renamed: { sites: 'nameOrPath', files: 'deleteFiles' },
 		leftOut: { 'dry-run': CONFIRMED_BY_CARD, format: TERMINAL_OUTPUT },
 	},
+	{ tool: copySiteTool, register: registerSiteCopy },
 	{ tool: listSitesTool, register: registerSiteList, leftOut: { format: TERMINAL_OUTPUT } },
 	{ tool: getSiteInfoTool, register: registerSiteStatus, leftOut: { format: TERMINAL_OUTPUT } },
 	{ tool: importSiteTool, register: registerImport },
@@ -132,10 +135,10 @@ interface JsonSchema {
 // The options and choices a command shows its users. Hidden options are the plumbing the
 // Studio apps pass, not choices a person makes.
 async function commandOptions( register: Parity[ 'register' ] ) {
-	let builder: ( yargs: unknown ) => unknown = () => undefined;
+	let builder: ( yargs: unknown ) => unknown = ( options ) => options;
 	register( {
-		command: ( definition: { builder: typeof builder } ) => {
-			builder = definition.builder;
+		command: ( definition: { builder?: typeof builder } ) => {
+			builder = definition.builder ?? builder;
 		},
 	} as never );
 	// yargs has `getOptions` on every instance but leaves it out of its types.

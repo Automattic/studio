@@ -1,6 +1,7 @@
 import { GLOBAL_INSTRUCTIONS_MAX_LENGTH } from '@studio/agent/protocol/global-instructions-length';
 import { parseRemoteSite, type AgentClient } from '@studio/providers';
 import { formatActiveSite } from './site-selection';
+import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { findLiveSkill, loadSkills } from './skills';
 import { AGENT_INTRO, STRUCTURED_CHANGES, WORKING_CADENCE } from './studio-agent-instructions';
 import type { BotSkill, BotSkills } from '@studio/common/sites/bot-skills';
@@ -14,6 +15,12 @@ const SHARED_RULES = `## General rules
 
 - You MUST use your Studio tools to manage WordPress sites. Never create, start, or stop sites using Bash commands, shell scripts, or manual file operations. Never run \`wp\` commands via Bash — always use the wp_cli tool instead. The Studio tools handle all server management, database setup, and WordPress provisioning automatically.
 - A request works on exactly one site, settled before any change: the active site, unless the prompt names another. With no active site and nothing to go on, ask whether to use an existing site or create a new one; create one only when the user asks for it.`;
+// For the other bots, which have only the tools for sites that were picked for them.
+const BOT_RULES = `## General rules
+
+- Never run \`wp\` commands via Bash — always use the wp_cli tool instead.
+- Your tools are all you can do in WordPress Studio. Its own agent, @[${ STUDIO_BOT.name }](bot:${ STUDIO_BOT.id }), does the rest: finding, creating, starting, stopping, importing, exporting and deleting sites, previews, pushing and pulling, domains, changing sites on WordPress.com, designing pages, and speed and SEO checks. When the request needs one of those and you have no tool for it, such as starting a stopped site, or you're told to use a tool you don't have, mention it in your reply with what to do, and ask it to mention you if you have work left. Never do these with Bash.
+- A request works on exactly one site, settled before any change: the active site, unless the prompt names another. With no active site and nothing to go on, ask which one.`;
 const LIVE_SKILL_RULE =
 	'- Before changing a live site, load the skill the Active site context names.';
 
@@ -104,6 +111,8 @@ export interface Automations {
 // One of the organization's bots, which Studio's engine answers as.
 export interface SiteBot {
 	name: string;
+	// Studio's own agent, which has all of STUDIO_TOOL_CHOICES. Others have those picked for them.
+	isStudio?: boolean;
 	// Present for bots from the organization's home, including ones with no skills.
 	skills?: BotSkills;
 	// The skills for all sites Studio's own agent has. All of them without it.
@@ -181,7 +190,7 @@ export interface BuildSystemPromptOptions {
 // (see the runtime) rather than in the system prompt, so the prompt stays the
 // same for the whole conversation and its cache holds across turns.
 export interface TurnContextOptions {
-	// If set, name the live site runbook only when the bot can load it.
+	// If set, name the live site's skill only when it's one of these.
 	sharedSkills?: string[];
 	// The site this turn works on.
 	activeSite?: SiteInfo | null;
@@ -225,7 +234,9 @@ export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): str
 			options.bot.name
 		}, a bot in the user's organization.${ client }
 
-${ SHARED_RULES }${ options.bot.skills ? '' : `\n${ LIVE_SKILL_RULE }` }
+${ options.bot.isStudio ? SHARED_RULES : BOT_RULES }${
+			options.bot.isStudio || options.bot.skills?.shared.length ? `\n${ LIVE_SKILL_RULE }` : ''
+		}
 
 ${ tools }${ userInstructions }${ buildBotSection( options.bot, options.tools ) }
 `;

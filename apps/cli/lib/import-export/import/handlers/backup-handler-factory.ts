@@ -13,8 +13,9 @@ export interface BackupHandler extends ImportExportEventEmitter {
 }
 
 const EXCLUDED_FILES_PATTERNS = [
-	/^__MACOSX\/.*/, // macOS resource fork folder in zip archives
+	/(^|\/)__MACOSX(\/|$)/, // macOS resource fork folder in zip archives
 	/(^|\/)\.DS_Store$/, // macOS Finder metadata
+	/(^|\/)\._[^/]+$/, // AppleDouble metadata files written by macOS tar
 ];
 
 export function isFileAllowed( filePath: string ) {

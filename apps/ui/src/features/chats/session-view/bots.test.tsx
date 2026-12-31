@@ -212,6 +212,7 @@ it( 'sets when a running site’s bot answers in a new local chat', async () => 
 	await user.click( dialog.getByRole( 'button', { name: 'More options' } ) );
 	expect( dialog.queryByText( 'Other messages it doesn’t answer' ) ).not.toBeInTheDocument();
 	await user.click( dialog.getByRole( 'combobox', { name: 'First message in the chat' } ) );
+	expect( await screen.findByRole( 'option', { name: 'Answer when mentioned' } ) ).toBeVisible();
 	expect(
 		screen.queryByRole( 'option', { name: 'Answer commands only' } )
 	).not.toBeInTheDocument();

@@ -18,6 +18,12 @@ import type { Blueprint } from '@studio/blueprints';
 import type { AgentApp, AgentAppId } from '@studio/common/lib/agent-apps';
 import type { SiteAgentFile, SiteAgentFileKind } from '@studio/common/lib/agent-skills';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
+import type {
+	TerminalEvent,
+	TerminalInfo,
+	TerminalLook,
+	TerminalSnapshot,
+} from '@studio/common/lib/terminal/types';
 import type { AuthAnalytics, OnboardingAnalytics } from '@studio/common/lib/auth-tracks';
 import type { SiteEvent, SiteListItem, SnapshotEvent } from '@studio/common/lib/cli-events';
 import type { ExperimentalFeatureId } from '@studio/common/lib/experimental-features-list';
@@ -57,6 +63,7 @@ import type {
 	SidebarSiteNameChange,
 } from '@studio/common/lib/user-settings/sidebar-sections';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
+import type { VoiceInputStatus } from '@studio/common/lib/voice-input-format';
 import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
 import type { WpEnvironmentType } from '@studio/common/lib/wp-environment-type';
 import type { Checkpoint } from '@studio/common/sites/checkpoints';
@@ -307,6 +314,9 @@ export interface Connector {
 	): Promise< string >;
 	// Deletes a site `createLiveSite` made that isn't launched yet.
 	removeLiveSite?( siteId: string ): Promise< void >;
+	// Opens the way to a live site that only its server can open, and resolves the browser session to
+	// show it in, or null when any session can. Only the Desktop app has sessions.
+	openLivePreview?( siteId: string ): Promise< string | null >;
 	// Signs the preview in to a live site as its administrator, where the host frames the site:
 	// resolves the address to load in a frame once, or null when the site can't be signed in to.
 	signInLivePreview( siteId: string ): Promise< string | null >;
@@ -405,6 +415,14 @@ export interface Connector {
 	getFilePath( file: File, signal?: AbortSignal ): Promise< string >;
 	downloadChatImage?( url: string, signal?: AbortSignal ): Promise< Blob | 'too-large' | null >;
 	readLocalMediaFile( path: string ): Promise< LocalMediaFile >;
+
+	// Voice input in the composer, on hosts that can run a speech model. The preference
+	// `voiceInput` says whether to offer it.
+	getVoiceInputStatus?(): Promise< VoiceInputStatus >;
+	// Downloads the speech model unless the host has it already.
+	prepareVoiceInput?(): Promise< void >;
+	// The text spoken in mono samples at `VOICE_INPUT_SAMPLE_RATE`. `language` is a hint.
+	transcribeVoiceInput?( samples: Float32Array, language?: string ): Promise< string >;
 
 	// A ZIP without a Blueprint returns null so Add site can offer to import it as a backup.
 	readBlueprint( source: File | string ): Promise< Blueprint | null >;
@@ -706,7 +724,27 @@ export interface Connector {
 		answers: Record< string, string >,
 		questionRequestId?: string
 	): Promise< void >;
+	// Answers a `ui.request` agent event with what the app did. Absent where the agent has no
+	// tools that drive the app.
+	answerAgentUiRequest?(
+		runId: string,
+		requestId: string,
+		result: import('@studio/agent/protocol/ui-control').UiControlResult
+	): Promise< void >;
 	onAgentEvent( listener: ( event: AgentRunEvent ) => void ): () => void;
+
+	// The host's terminals, which it shows next to a site's preview and the agent works in. Only
+	// the desktop app has them.
+	terminals?: {
+		open( siteId: string, size?: { cols: number; rows: number } ): Promise< TerminalInfo >;
+		snapshot( id: string ): Promise< TerminalSnapshot | null >;
+		write( id: string, data: string ): void;
+		resize( id: string, cols: number, rows: number ): void;
+		close( id: string ): Promise< void >;
+		// The font and colors of the person's own terminal app, where the host can read them.
+		look(): Promise< TerminalLook | null >;
+		onEvent( listener: ( event: TerminalEvent ) => void ): () => void;
+	};
 	// Fires when a dropped event stream reconnects, so listeners can re-read what they missed.
 	onConnectionRestored?( listener: () => void ): () => void;
 
@@ -1090,6 +1128,8 @@ export interface UserPreferences {
 	batchAnnotations?: boolean;
 	// Multiplayer mode, an experimental feature. Read-only.
 	multiplayer?: boolean;
+	// Voice input in the composer, an experimental feature. Read-only.
+	voiceInput?: boolean;
 	// The experimental features the host offers in Settings, and whether each is on.
 	experimentalFeatures?: Partial< Record< ExperimentalFeatureId, boolean > >;
 	// Studio Code acts without asking, unless an action could do grave harm
@@ -1119,6 +1159,7 @@ export type WritableUserPreferences = Omit<
 	| 'locale'
 	| 'studioCliExternallyManaged'
 	| 'multiplayer'
+	| 'voiceInput'
 	| 'experimentalFeatures'
 	| 'sidebarSections'
 	| 'sidebarSiteNames'

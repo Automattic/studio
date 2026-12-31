@@ -38,7 +38,7 @@ function setup( {
 	connector.runSitesAction.mockImplementation( async ( _provider, action, input = {} ) => {
 		if ( action === 'invites' ) return structuredClone( site );
 		if ( [ 'listChannels', 'listMentions', 'getOrganization' ].includes( action ) ) return null;
-		if ( action === 'createChannel' ) {
+		if ( action === 'createInviteChannel' ) {
 			const channel = { id: 5, name: input.name };
 			site.channels.push( channel );
 			return channel;
@@ -92,8 +92,8 @@ it( 'makes a link to a new channel once, even when the first invite fails, and c
 	expect( await dialog.findByRole( 'alert' ) ).toHaveTextContent( 'Couldn’t create invite' );
 	await user.click( dialog.getByRole( 'button', { name: 'Create link' } ) );
 	expect( await dialog.findByRole( 'textbox', { name: 'Invite link' } ) ).toHaveValue( link );
-	expect( calls( 'createChannel' ) ).toEqual( [
-		[ 'ssh', 'createChannel', { site: server.id, name: 'Team', agents: 'helper' } ],
+	expect( calls( 'createInviteChannel' ) ).toEqual( [
+		[ 'ssh', 'createInviteChannel', { site: server.id, name: 'Team', agents: 'helper' } ],
 	] );
 	expect( calls( 'createInvite' ).at( -1 )![ 2 ] ).toEqual( {
 		site: server.id,
@@ -122,7 +122,7 @@ it( 'emails an invite to an existing channel and all bots', async () => {
 	await user.click( dialog.getByRole( 'checkbox', { name: 'All bots' } ) );
 	await user.click( dialog.getByRole( 'button', { name: 'Send invite' } ) );
 	expect( await dialog.findByText( /Invite sent to dana@example.com/ ) ).toBeVisible();
-	expect( calls( 'createChannel' ) ).toHaveLength( 0 );
+	expect( calls( 'createInviteChannel' ) ).toHaveLength( 0 );
 	expect( calls( 'createInvite' )[ 0 ][ 2 ] ).toMatchObject( {
 		channel: '3',
 		agents: '*',
@@ -144,7 +144,7 @@ it( 'says what an invite needs before asking the site for it', async () => {
 	await user.type( name, 'Kitchen' );
 	await user.click( dialog.getByRole( 'checkbox', { name: 'Baker' } ) );
 	expect( dialog.queryByRole( 'alert' ) ).not.toBeInTheDocument();
-	expect( calls( 'createChannel' ) ).toHaveLength( 0 );
+	expect( calls( 'createInviteChannel' ) ).toHaveLength( 0 );
 } );
 
 it.each( [ 'link', 'failure' ] )(

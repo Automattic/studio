@@ -1,0 +1,19 @@
+.button[aria-pressed='true'] {
+	animation: recordingPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes recordingPulse {
+	50% {
+		opacity: 0.6;
+	}
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+	.button[aria-pressed='true'] {
+		animation: none;
+	}
+}
+
+.description {
+	text-wrap: pretty;
+}

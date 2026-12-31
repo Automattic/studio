@@ -58,6 +58,7 @@ import {
 	type ToolPromptContribution,
 } from '@studio/agent/core/system-prompt';
 import { applyToolPolicy } from '@studio/agent/core/tool-policy';
+import { isUnpickedStudioTool } from '@studio/common/sites/bot-tools';
 import { assertToolCallAllowed } from '@studio/agent/node/tool-safety';
 import { resolveConversationTools } from '@studio/agent/node/tools';
 import { createSiteBotTools } from '@studio/agent/node/tools/site-bot-tools';
@@ -65,8 +66,13 @@ import {
 	findLastAssistant,
 	getAgentEndTurnResult,
 	getEmptyStopContinuation,
+	getLengthStopContinuation,
+	getLengthStopError,
 	isEmptyStop,
+	isLengthStop,
 	MAX_EMPTY_STOP_CONTINUES,
+	MAX_LENGTH_STOP_CONTINUES,
+	withLengthStopError,
 } from '@studio/agent/protocol/session-events';
 import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
 import type { StudioAgentHost } from '@studio/agent/core/host';
@@ -80,6 +86,7 @@ type AgentToolAny = AgentTool< any >;
 type ProviderConfigInput = Parameters< ModelRuntime[ 'registerProvider' ] >[ 1 ];
 
 const EMPTY_STOP_CONTINUE_TYPE = 'studio.empty_stop_continue';
+const LENGTH_STOP_CONTINUE_TYPE = 'studio.length_stop_continue';
 const STUDIO_COMPACTION_SETTINGS = {
 	enabled: true,
 	reserveTokens: 16_384,
@@ -339,6 +346,7 @@ async function runAgentSessionTurn(
 	let live: LiveSiteAccess | undefined;
 	let photo: Awaited< ReturnType< typeof prepareLiveGalleryEdit > >;
 	let succeeded = false;
+	let lengthStopFailed = false;
 	const preview: PreviewState = { stale: false };
 	try {
 		const remoteSite = config.activeSite?.remoteSite;
@@ -386,11 +394,54 @@ async function runAgentSessionTurn(
 		let emptyStopContinues = 0;
 		let continueAfterEmptyStop = false;
 		let continuation = '';
+		let lengthStops = 0;
+		let lengthStopContinues = 0;
+		let continueAfterLengthStop = false;
 		const overflowEnding = createOverflowEnding( config.ai );
 		unsubscribe = session.subscribe( ( event ) => {
 			// A delivered steer can change the user's instructions mid-turn.
 			if ( event.type === 'message_start' && event.message.role === 'user' ) {
 				config.declinedActions.clear();
+			}
+			if ( event.type === 'message_end' && event.message.role === 'assistant' ) {
+				if ( ! isLengthStop( event.message ) ) {
+					lengthStops = 0;
+					lengthStopContinues = 0;
+				} else if ( ++lengthStops > MAX_LENGTH_STOP_CONTINUES ) {
+					lengthStopFailed = true;
+					void session?.abort();
+				}
+			}
+			if ( event.type === 'agent_end' && ! event.willRetry && lengthStopFailed ) {
+				succeeded = false;
+				overflowEnding
+					.handle( withLengthStopError( event, getLengthStopError() ) )
+					.forEach( ( item ) => config.onEvent( item ) );
+				return;
+			}
+			if (
+				event.type === 'agent_end' &&
+				! event.willRetry &&
+				! controller.signal.aborted &&
+				lengthStopContinues < MAX_LENGTH_STOP_CONTINUES
+			) {
+				const lastAssistant = findLastAssistant( event.messages );
+				if ( isLengthStop( lastAssistant ) ) {
+					continueAfterLengthStop = true;
+					config.onEvent( { ...event, willRetry: true } );
+					return;
+				}
+			}
+			if (
+				event.type === 'agent_end' &&
+				! event.willRetry &&
+				isLengthStop( findLastAssistant( event.messages ) )
+			) {
+				succeeded = false;
+				overflowEnding
+					.handle( withLengthStopError( event, getLengthStopError() ) )
+					.forEach( ( item ) => config.onEvent( item ) );
+				return;
 			}
 			if (
 				event.type === 'agent_end' &&
@@ -427,12 +478,28 @@ async function runAgentSessionTurn(
 				mimeType: image.mimeType,
 			} ) ),
 		} );
-		while ( continueAfterEmptyStop ) {
-			continueAfterEmptyStop = false;
+		while ( continueAfterEmptyStop || continueAfterLengthStop ) {
 			if ( controller.signal.aborted ) {
 				config.onEvent( syntheticErrorAgentEnd( 'aborted', '' ) );
 				break;
 			}
+			if ( lengthStopFailed ) {
+				break;
+			}
+			if ( continueAfterLengthStop ) {
+				continueAfterLengthStop = false;
+				lengthStopContinues++;
+				await session.sendCustomMessage(
+					{
+						customType: LENGTH_STOP_CONTINUE_TYPE,
+						content: getLengthStopContinuation(),
+						display: false,
+					},
+					{ triggerTurn: true }
+				);
+				continue;
+			}
+			continueAfterEmptyStop = false;
 			emptyStopContinues++;
 			await session.sendCustomMessage(
 				{
@@ -443,13 +510,24 @@ async function runAgentSessionTurn(
 				{ triggerTurn: true }
 			);
 		}
+		if ( lengthStopFailed ) {
+			succeeded = false;
+		}
 		overflowEnding.flush( controller.signal.aborted ).forEach( ( item ) => config.onEvent( item ) );
 		await getPendingWork( config.session ).settle();
 		if ( succeeded && ! controller.signal.aborted ) await photo?.finish();
 	} catch ( error ) {
 		const aborted = controller.signal.aborted;
-		const message = aborted ? '' : error instanceof Error ? error.message : String( error );
-		config.onEvent( syntheticErrorAgentEnd( aborted ? 'aborted' : 'error', message ) );
+		const message = lengthStopFailed
+			? getLengthStopError()
+			: aborted
+			? ''
+			: error instanceof Error
+			? error.message
+			: String( error );
+		config.onEvent(
+			syntheticErrorAgentEnd( aborted && ! lengthStopFailed ? 'aborted' : 'error', message )
+		);
 	} finally {
 		if ( preview.stale ) config.host.ui?.reloadPreview();
 		unsubscribeMedia?.();
@@ -514,10 +592,7 @@ async function createStudioAgentSession(
 		bot: config.bot,
 	} );
 	const turnContext = buildTurnContext( {
-		sharedSkills: config.bot?.skills && [
-			...config.bot.skills.shared,
-			...config.bot.skills.own.map( ( { name } ) => name ),
-		],
+		sharedSkills: config.bot && ! config.bot.isStudio ? config.bot.skills?.shared ?? [] : undefined,
 		activeSite: localSite ? { ...localSite, url: siteUrl } : config.activeSite,
 		liveSite: live && { path: live.path, drafts: live.drafts },
 		designPath,
@@ -883,7 +958,15 @@ function buildAgentTools(
 	];
 	// A policy the site wrote means the site's tool when both have one of that name.
 	const tools = [
-		...studioTools.filter( ( { name } ) => ! siteTools.some( ( tool ) => tool.name === name ) ),
+		...studioTools
+			.filter(
+				( { name } ) =>
+					! config.bot ||
+					config.bot.isStudio ||
+					// Its own policy is the first.
+					! isUnpickedStudioTool( name, config.bot.toolPolicies?.[ 0 ] )
+			)
+			.filter( ( { name } ) => ! siteTools.some( ( tool ) => tool.name === name ) ),
 		...siteTools,
 	];
 	return ( config.bot?.toolPolicies ?? [] ).reduce< AgentToolAny[] >(

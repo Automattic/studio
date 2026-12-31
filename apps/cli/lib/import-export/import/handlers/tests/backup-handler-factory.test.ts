@@ -3,7 +3,7 @@ import os from 'os';
 import path from 'path';
 import zlib from 'zlib';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { BackupHandlerFactory } from '../backup-handler-factory';
+import { BackupHandlerFactory, isFileAllowed } from '../backup-handler-factory';
 import { BackupHandlerSql } from '../backup-handler-sql';
 import { BackupHandlerTarGz } from '../backup-handler-tar-gz';
 import { BackupHandlerWpress } from '../backup-handler-wpress';
@@ -103,6 +103,33 @@ describe( 'BackupHandlerFactory', () => {
 			expect( BackupHandlerFactory.create( { path: filePath, type: '' } ) ).toBeInstanceOf(
 				BackupHandlerWpress
 			);
+		} );
+	} );
+
+	describe( 'isFileAllowed', () => {
+		it.each( [
+			'sql/db.sql',
+			'wp-content/uploads/photo.jpg',
+			'app/sql/local.sql',
+			'notes._hidden.sql',
+		] )( 'allows %s', ( filePath ) => {
+			expect( isFileAllowed( filePath ) ).toBe( true );
+		} );
+
+		it.each( [
+			'sql/._db.sql',
+			'._db.sql',
+			'wp-content/uploads/._photo.jpg',
+			'app/sql/._local.sql',
+			'./sql/._db.sql',
+			'__MACOSX/sql/._db.sql',
+			'__MACOSX/',
+			'__MACOSX',
+			'./__MACOSX/sql/db.sql',
+			'.DS_Store',
+			'wp-content/.DS_Store',
+		] )( 'skips macOS metadata entry %s', ( filePath ) => {
+			expect( isFileAllowed( filePath ) ).toBe( false );
 		} );
 	} );
 

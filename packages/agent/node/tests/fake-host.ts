@@ -58,6 +58,7 @@ export function createFakeHost( sitesRoot = '/sites' ): StudioAgentHost {
 			stop: vi.fn( async () => {} ),
 			delete: vi.fn( async () => ( { warnings: [] } ) ),
 			isRunning: vi.fn( async () => true ),
+			copy: vi.fn( async () => ( { name: 'My Site Copy', path: '/sites/my-site-copy' } ) ),
 			import: vi.fn( async () => {} ),
 			export: vi.fn( async () => {} ),
 			wpCli: vi.fn( async () => ( { exitCode: 0, stdout: '', stderr: '' } ) ),

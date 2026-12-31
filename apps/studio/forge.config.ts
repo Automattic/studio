@@ -11,6 +11,7 @@ import { globSync } from 'glob';
 import { PROTOCOL_PREFIX } from '../../packages/common/constants';
 import { RecommendedPHPVersion } from '../../packages/common/types/php-versions';
 import { dmgLayout } from '../../scripts/dmg-layout';
+import { copyVcRuntimeToSpeechEngine } from '../../scripts/speech-engine-vc-runtime';
 import { buildNetworkPathNative, buildSpotlightNative } from './native/build';
 import { squirrelWindowsSign, windowsSign } from './windowsSign';
 import type { ForgeConfig } from '@electron-forge/shared-types';
@@ -23,7 +24,8 @@ const displayName = 'WordPress Studio';
 
 const config: ForgeConfig = {
 	packagerConfig: {
-		asar: { unpack: 'native/*.node' },
+		// The speech engine's libraries are loaded by the system, which can't read the archive.
+		asar: { unpack: '{native/*.node,**/node_modules/@transcribe-cpp/**}' },
 		// macOS only lets an app handle URL schemes its Info.plist declares.
 		protocols: [ { name: 'Studio', schemes: [ PROTOCOL_PREFIX ] } ],
 		extendInfo: {
@@ -32,6 +34,8 @@ const config: ForgeConfig = {
 			// Finder, the Dock and the menu bar then take the name from the
 			// InfoPlist.strings written below.
 			LSHasLocalizedDisplayName: true,
+			NSMicrophoneUsageDescription:
+				'WordPress Studio uses the microphone for voice input in the composer.',
 		},
 		afterCopy: [
 			async ( { buildPath, platform, arch } ) => {
@@ -358,6 +362,12 @@ const config: ForgeConfig = {
 					STUDIO_PHP_BINARY_DOWNLOAD_REQUIRED: '1',
 				}
 			);
+
+			// transcribe.cpp has no Windows arm64 build, so only x64 ships the speech engine.
+			if ( platform === 'win32' && arch === 'x64' ) {
+				console.log( 'Copying the Visual C++ runtime beside the speech engine...' );
+				copyVcRuntimeToSpeechEngine( bundledPhpBinaryRoot, [ studioNodeModules, cliNodeModules ] );
+			}
 
 			// Build CLI launcher executable for Windows AppX (Microsoft Store).
 			// AppX packages require AppExecutionAlias with an .exe target — batch files won't work.

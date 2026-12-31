@@ -67,12 +67,15 @@ export function useWorkspaceHistory() {
 
 	const available = entries.filter( ( entry ) => {
 		if ( entry.pathname === '/workspace/knowledge' ) {
-			const page = ( item: Location ) => new URLSearchParams( item.search ).get( 'page' );
+			const search = new URLSearchParams( entry.search );
+			const current = new URLSearchParams( location.search );
 			return (
 				!! preferences?.multiplayer &&
-				capabilities.localMachine !== false &&
+				( search.has( 'site' ) || capabilities.localMachine !== false ) &&
 				! hasDialog( entry ) &&
-				( entry.pathname !== location.pathname || page( entry ) !== page( location ) )
+				( entry.pathname !== location.pathname ||
+					search.get( 'site' ) !== current.get( 'site' ) ||
+					search.get( 'page' ) !== current.get( 'page' ) )
 			);
 		}
 		if ( hasDialog( entry ) || entry.pathname === location.pathname ) return false;

@@ -47,7 +47,7 @@ export function useSiteInvites(
 		meta: { persist: false },
 	} );
 	const createChannel = async ( name: string, agents: string[] ) => {
-		const channel = ( await run( 'createChannel', {
+		const channel = ( await run( 'createInviteChannel', {
 			name,
 			agents: agents.join( ',' ),
 		} ) ) as SiteInviteChannel;

@@ -23,7 +23,7 @@ function site( id: number, overrides: Partial< SyncSite > = {} ): SyncSite {
 
 type TestProps = Pick<
 	ComponentProps< typeof ConnectPanel >,
-	'onConnect' | 'ssh' | 'sshDraft' | 'sshFromLink'
+	'onConnect' | 'ssh' | 'sshDraft' | 'sshFromLink' | 'resolved' | 'onResolved'
 >;
 
 function TestConnectPanel( props: TestProps ) {
@@ -146,6 +146,34 @@ describe( 'ConnectPanel', () => {
 			name: 'acme',
 			server: 'deploy@acme.com',
 		} );
+	} );
+
+	it( 'connects one site of a network by itself', async () => {
+		const input = { host: 'acme', path: '/srv/www' };
+		const network = {
+			id: 'acme:/srv/www',
+			name: 'Acme',
+			url: 'https://acme.com',
+			contentDir: '/srv/www/wp-content',
+			multisite: true as const,
+			networkSites: [ { name: 'Acme News', address: 'news.acme.com' } ],
+		};
+		const news = { ...network, id: 'acme:/srv/www?site=news.acme.com', name: 'Acme News' };
+		const onResolved = vi.fn();
+		const { connector } = setup( [], {
+			ssh: true,
+			onResolved,
+			sshDraft: input,
+			resolved: network,
+		} );
+		connector.resolveRemoteSite.mockResolvedValue( news );
+		fireEvent.click( await screen.findByRole( 'combobox', { name: 'What to connect' } ) );
+		const option = await screen.findByRole( 'option', { name: /Acme News/ } );
+		fireEvent.pointerDown( option, { pointerType: 'mouse' } );
+		fireEvent.click( option );
+		const picked = { ...input, site: 'news.acme.com' };
+		await waitFor( () => expect( onResolved ).toHaveBeenCalledWith( news, picked ) );
+		expect( connector.resolveRemoteSite ).toHaveBeenCalledWith( 'ssh', picked );
 	} );
 
 	describe( 'filled in by a link', () => {

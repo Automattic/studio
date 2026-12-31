@@ -1,12 +1,16 @@
+import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { APP_CLIENT } from '@studio/agent/core/clients';
 import { runAutomationsWhenDue } from '@studio/agent/node/automations';
 import { createAgentRunManager } from '@studio/agent/node/run-manager';
 import { getExistingMainWindow } from 'src/main-window';
 import { getTracksOriginEnv } from 'src/modules/cli/lib/execute-command';
+import { agentTerminalsEnabled, getAgentTerminals } from 'src/modules/terminal/terminals';
+import { applyAgentSettingsChange } from 'src/modules/user-settings/lib/ipc-handlers';
 import { getBundledNodeBinaryPath, getCliPath } from 'src/storage/paths';
 import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
+import type { UiControlResult } from '@studio/agent/protocol/ui-control';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 import type { WebContents } from 'electron';
 
@@ -31,11 +35,17 @@ const runManager = createAgentRunManager( {
 	client: APP_CLIENT,
 	// Resolved per run; without it the CLI child attributes desktop chat to `channel: studio-cli`.
 	getTracksOrigin: getTracksOriginEnv,
+	getTerminals: () => ( agentTerminalsEnabled() ? getAgentTerminals() : undefined ),
 	emit: ( output ) => {
 		// Nobody started an automation's run, so it shows in the window there is.
 		const webContents = runWebContents.get( output.runId ) ?? getExistingMainWindow()?.webContents;
 		if ( webContents && ! webContents.isDestroyed() ) {
 			webContents.send( 'ai-agent-event', output.event );
+		}
+		if ( output.event.event.type === 'settings.changed' ) {
+			void applyAgentSettingsChange( output.event.event.keys ).catch( ( error ) =>
+				console.error( error )
+			);
 		}
 		// The run is over once it exits; drop its mapping so a destroyed window
 		// doesn't linger.
@@ -55,9 +65,12 @@ export interface StartAgentRunOptions {
 	files?: StudioChatFileAttachment[];
 	visualAnnotations?: StudioVisualAnnotationSummary[];
 	webContents: WebContents;
+	threadEntryId?: string;
 }
 
-export function startAgentRun( options: StartAgentRunOptions ): { runId: string } {
+export async function startAgentRun(
+	options: StartAgentRunOptions
+): Promise< { runId: string; sessionId?: string } > {
 	const {
 		sessionId,
 		prompt,
@@ -74,7 +87,7 @@ export function startAgentRun( options: StartAgentRunOptions ): { runId: string 
 	// after a successful start — keyed by the unique runId — is in time, and a
 	// rejected start (e.g. a concurrent run on the same session) never touches
 	// another run's routing.
-	const result = runManager.startAgentRun( {
+	const input = {
 		sessionId,
 		prompt,
 		displayMessage,
@@ -83,10 +96,21 @@ export function startAgentRun( options: StartAgentRunOptions ): { runId: string 
 		visualAnnotations,
 		turnId,
 		reply,
-	} );
-	runWebContents.set( result.runId, webContents );
-	// Abort the run if the window that started it goes away.
-	webContents.once( 'destroyed', () => runManager.interruptAgentRun( result.runId ) );
+	};
+	const route = ( runId: string ) => {
+		runWebContents.set( runId, webContents );
+		webContents.once( 'destroyed', () => runManager.interruptAgentRun( runId ) );
+	};
+	if ( options.threadEntryId !== undefined ) {
+		return runManager.startThreadReply(
+			getSessionsDirectory(),
+			options.threadEntryId,
+			input,
+			route
+		);
+	}
+	const result = runManager.startAgentRun( input );
+	route( result.runId );
 	return result;
 }
 
@@ -115,4 +139,12 @@ export function answerAgentRun(
 	questionRequestId?: string
 ): void {
 	runManager.answerAgentRun( runId, answers, questionRequestId );
+}
+
+export function answerAgentUiRequest(
+	runId: string,
+	requestId: string,
+	result: UiControlResult
+): void {
+	runManager.answerAgentUiRequest( runId, requestId, result );
 }

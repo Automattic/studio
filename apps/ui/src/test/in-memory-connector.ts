@@ -43,6 +43,8 @@ import type {
 	UserPreferences,
 } from '@/data/core';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
+import { __ } from '@wordpress/i18n';
+import type { KnowledgePage } from '@studio/common/sites/knowledge';
 import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
 
 type Methods = {
@@ -67,6 +69,7 @@ export interface FakeConnectorState {
 	sites: SiteDetails[];
 	sessions: LoadedAiSession[];
 	chatQueues: ChatQueue[];
+	knowledgePages: KnowledgePage[];
 	user: AuthUser | null;
 	onboardingCompleted: boolean;
 	tourProgress: TourProgress;
@@ -189,6 +192,7 @@ export function createInMemoryConnector(
 		sites: [],
 		sessions: [],
 		chatQueues: [],
+		knowledgePages: [],
 		user: TEST_USER,
 		onboardingCompleted: true,
 		emails: {},
@@ -201,6 +205,7 @@ export function createInMemoryConnector(
 		},
 		preferences: { ...defaultPreferences(), ...initial.preferences },
 	};
+	let nextKnowledgeId = Math.max( 0, ...state.knowledgePages.map( ( page ) => page.id ) ) + 1;
 	const connectedAgentApps = new Set< AgentAppId >();
 	type AnyListener = ( ...args: never[] ) => void;
 	const listeners = new Map< string, Set< AnyListener > >();
@@ -245,13 +250,19 @@ export function createInMemoryConnector(
 			emitSiteEvent( SITE_EVENTS.UPDATED, site );
 		}
 	};
+	let aboutYou = '';
 	let agentInstructions = '';
 	let agentInstructionsEnabled = true;
 
 	// Studio Cloud's own: a test that needs them passes them in.
 	const methods: Omit<
 		Methods,
-		'exportAccountData' | 'deleteAccountData' | 'getOrganizationChatMembers' | 'notifySiteMentions'
+		| 'exportAccountData'
+		| 'deleteAccountData'
+		| 'getOrganizationChatMembers'
+		| 'notifySiteMentions'
+		| 'getOrganizationChannels'
+		| 'changeOrganizationChannel'
 	> = {
 		init: async () => {},
 		getAuthUser: async () => state.user,
@@ -282,6 +293,7 @@ export function createInMemoryConnector(
 		},
 		createLiveSite: async ( name ) => `wpcom:${ name }`,
 		removeLiveSite: async () => {},
+		openLivePreview: async () => null,
 		signInLivePreview: async () => null,
 		deleteSite: async ( id ) => {
 			const site = state.sites.find( ( entry ) => entry.id === id );
@@ -342,6 +354,7 @@ export function createInMemoryConnector(
 		captureSitePreview: async () => null,
 		getSiteDesign: async () => null,
 		getSiteAgents: async () => [],
+		getSiteAbilities: async () => [],
 		fixSiteDesignDrift: async () => null,
 		exportFullSite: async () => null,
 		exportDatabase: async () => null,
@@ -363,6 +376,9 @@ export function createInMemoryConnector(
 			mimeType: 'image/png',
 			data: new ArrayBuffer( 0 ),
 		} ),
+		getVoiceInputStatus: async () => ( { model: 'ready' } ),
+		prepareVoiceInput: async () => {},
+		transcribeVoiceInput: async () => '',
 		readBlueprint: async () => {
 			throw new Error( 'Not implemented in the fake connector' );
 		},
@@ -385,7 +401,7 @@ export function createInMemoryConnector(
 		} ),
 		listSiteConversations: async () => [],
 		sendSiteConversationMessage: async () => undefined,
-		listConversationAgents: async () => [],
+		listConversationAgents: async () => null,
 		getSiteConversation: async () => {
 			throw new Error( 'Mock the conversation to open it in this test.' );
 		},
@@ -444,10 +460,21 @@ export function createInMemoryConnector(
 			session.summary = { ...session.summary, ...patch };
 			return session.summary;
 		},
-		createSession: async ( siteId, remoteSite ) => {
+		createSession: async ( siteId, remoteSite, channelId, isChannelMain ) => {
+			if ( isChannelMain ) {
+				const existing = state.sessions.find(
+					( { summary } ) =>
+						summary.isChannelMain &&
+						summary.channelId === channelId &&
+						summary.ownerSiteId === ( remoteSite?.id ?? siteId )
+				);
+				if ( existing ) return existing.summary;
+			}
 			const site = state.sites.find( ( entry ) => entry.id === siteId );
 			const summary = makeSession( {
 				id: `session-${ nextId++ }`,
+				...( channelId && { channelId } ),
+				...( isChannelMain && { isChannelMain } ),
 				ownerSiteId: remoteSite?.id ?? site?.id,
 				ownerSitePath: site?.path,
 				ownerSiteName: remoteSite?.name ?? site?.name,
@@ -471,6 +498,7 @@ export function createInMemoryConnector(
 				...source.summary,
 				id: `session-${ nextId++ }`,
 				skipConfirmations: undefined,
+				isChannelMain: undefined,
 				title: undefined,
 			} );
 			const entries = source.entries.slice(
@@ -523,6 +551,7 @@ export function createInMemoryConnector(
 				if ( run.runId === runId ) run.phase = 'interrupting';
 		},
 		answerAgentQuestion: async () => {},
+		answerAgentUiRequest: async () => {},
 		onAgentEvent: subscribe( 'onAgentEvent' ),
 		onConnectionRestored: subscribe( 'onConnectionRestored' ),
 		getUserPreferences: async () => ( {
@@ -549,6 +578,7 @@ export function createInMemoryConnector(
 			if ( experimentalFeatureChange ) {
 				const { id, enabled } = experimentalFeatureChange;
 				preferences.experimentalFeatures = { ...preferences.experimentalFeatures, [ id ]: enabled };
+				if ( id === 'multiplayer' ) preferences.multiplayer = enabled;
 			}
 			if (
 				preferences.sidebarSections &&
@@ -630,6 +660,10 @@ export function createInMemoryConnector(
 		selectDefaultSiteDirectory: async () => null,
 		isCertificateTrusted: async () => false,
 		trustCertificate: async () => {},
+		getAboutYou: async () => aboutYou,
+		saveAboutYou: async ( content ) => {
+			aboutYou = content;
+		},
 		getAgentInstructions: async () => agentInstructions,
 		getAgentInstructionsEnabled: async () => agentInstructionsEnabled,
 		setAgentInstructionsEnabled: async ( enabled ) => {
@@ -711,6 +745,98 @@ export function createInMemoryConnector(
 		getOrganizationBots: async () => [],
 		saveOrganizationBot: async () => [],
 		deleteOrganizationBot: async () => [],
+		requestKnowledge: async ( request ) => {
+			const pages = state.knowledgePages;
+			const summary = ( { id, title, parent }: KnowledgePage ) => ( {
+				id,
+				title,
+				parent: pages.some( ( item ) => item.id === parent ) ? parent : 0,
+			} );
+			const summaries = pages.map( summary );
+			if ( request.action === 'list' )
+				return { pages: summaries.sort( ( a, b ) => a.title.localeCompare( b.title ) ) };
+			const stamp = {
+				modified: new Date().toISOString(),
+				changed: crypto.randomUUID(),
+				changedBy: null,
+			};
+			const sameTitle = ( a: string, b: string ) => a.toLocaleLowerCase() === b.toLocaleLowerCase();
+			const taken = ( title: string, inside: number, ...except: number[] ) =>
+				summaries.some(
+					( item ) =>
+						! except.includes( item.id ) && item.parent === inside && sameTitle( item.title, title )
+				);
+			const checkPlace = ( inside: number ) => {
+				if ( inside && ! summaries.some( ( item ) => item.id === inside ) )
+					throw new Error( __( 'The place you picked is no longer available.' ) );
+			};
+			const checkTitle = ( title: string, inside: number, except?: number ) => {
+				if ( ! title.trim() ) throw new Error( __( 'Enter a title for the page.' ) );
+				if ( taken( title, inside, except ?? 0 ) )
+					throw new Error(
+						__(
+							'There’s already a page with that title in this place. Choose another title or place.'
+						)
+					);
+			};
+			if ( request.action === 'add' ) {
+				const inside = request.inside ?? 0;
+				const title = request.title.trim();
+				checkPlace( inside );
+				checkTitle( title, inside );
+				if ( ! request.content.trim() ) throw new Error( __( 'Write some text to add a page.' ) );
+				const id = nextKnowledgeId++;
+				pages.push( { id, title, content: request.content, parent: inside, ...stamp } );
+				return { id, title };
+			}
+			const page = pages.find( ( item ) => item.id === request.page );
+			if ( ! page ) throw new Error( __( 'This page was deleted.' ) );
+			const { id, parent } = summary( page );
+			if ( request.action === 'read' ) return { ...page, parent };
+			const branch = new Set( [ id ] );
+			for ( const ancestor of branch ) {
+				for ( const item of summaries ) if ( item.parent === ancestor ) branch.add( item.id );
+			}
+			if ( request.action === 'delete' ) {
+				if ( branch.size > 1 && ! request.descendants )
+					throw new Error( __( 'Choose whether to keep or delete the pages inside.' ) );
+				if ( request.descendants === 'keep' ) {
+					const children = pages.filter( ( item ) => item.parent === id );
+					if (
+						children.some(
+							( child, index ) =>
+								taken( child.title, parent, id ) ||
+								children.slice( 0, index ).some( ( item ) => sameTitle( child.title, item.title ) )
+						)
+					) {
+						throw new Error(
+							__(
+								'Can’t keep the pages inside because a page with the same title is already there. Rename one of those pages first.'
+							)
+						);
+					}
+					children.forEach( ( child ) => Object.assign( child, stamp, { parent } ) );
+				}
+				state.knowledgePages = pages.filter( ( item ) =>
+					request.descendants === 'delete' ? ! branch.has( item.id ) : item.id !== id
+				);
+				return { success: true };
+			}
+			if ( request.action === 'move' ) {
+				checkPlace( request.inside );
+				if ( branch.has( request.inside ) )
+					throw new Error( __( 'A page can’t move into itself or a page inside it.' ) );
+				if ( request.inside !== parent ) checkTitle( page.title, request.inside, id );
+				Object.assign( page, stamp, { parent: request.inside } );
+			} else {
+				if ( page.changed !== request.changed )
+					throw new Error( __( 'This page changed while you were editing it.' ) );
+				const title = request.title.trim();
+				if ( title !== page.title ) checkTitle( title, parent, id );
+				Object.assign( page, stamp, { title, content: request.content } );
+			}
+			return { id, title: page.title };
+		},
 		getOrganizationAutomations: async () => [],
 		changeOrganizationAutomation: async () => [],
 		moveOrganizationBot: async () => [],

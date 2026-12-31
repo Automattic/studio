@@ -1,5 +1,5 @@
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
-import { readAutomations } from '@studio/common/sites/organization-bots';
+import { isChatHeld, readAutomations } from '@studio/common/sites/organization-bots';
 import type { AgentRunManager } from '@studio/agent/node/run-manager';
 
 const CHECK_EVERY = 30_000;
@@ -27,7 +27,8 @@ export function runAutomationsWhenDue(
 				next * 1000 > Date.now() ||
 				( before?.next === next && Date.now() - before.at < RETRY_AFTER ) ||
 				// It waits until the chat is quiet.
-				listActiveAgentRuns().some( ( { sessionId } ) => sessionId === chat )
+				listActiveAgentRuns().some( ( { sessionId } ) => sessionId === chat ) ||
+				( await isChatHeld( chat ) )
 			) {
 				continue;
 			}

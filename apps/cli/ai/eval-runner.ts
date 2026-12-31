@@ -465,6 +465,7 @@ function readInput(): EvalRunnerInput {
 
 	return {
 		ui: vars.ui === true,
+		uiControl: vars.uiControl === true,
 		prompt: ( vars.prompt as string ) ?? prompt,
 		followUps,
 		answers,

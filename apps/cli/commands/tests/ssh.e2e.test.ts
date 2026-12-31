@@ -12,9 +12,10 @@
  *   docker run -d -p 127.0.0.1:2222:2222 -v /tmp/studio-ssh-e2e.pub:/key.pub:ro -e KIND=gateway studio-ssh-e2e-server
  *   STUDIO_SSH_E2E_KEY=/tmp/studio-ssh-e2e npm test -- --project cli --tagsFilter='e2e' ssh.e2e
  */
-import { execFileSync } from 'child_process';
+import { execFile, execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
+import { promisify } from 'util';
 import { createFauxCore, fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai';
 import { createBrowserAgent, type BrowserAgentTurnConfig } from '@studio/agent/browser';
 import { EXPORT_SQL, IMPORT_SQL } from '@studio/providers/mysql-backup';
@@ -80,9 +81,9 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 	const onServer = ( command: string ) =>
 		execFileSync( 'ssh', [ 'acme', command ], { encoding: 'utf8' } );
 	const wp = ( ...args: string[] ) => runCli( [ 'wp', '--path', sitePath, ...args ], env );
-	const sync = ( command: 'pull' | 'push', options: string ) =>
+	const sync = ( command: 'pull' | 'push', options: string, ...flags: string[] ) =>
 		runCli(
-			[ command, '--path', sitePath, '--remote-site', REMOTE_SITE, '--options', options ],
+			[ command, '--path', sitePath, '--remote-site', REMOTE_SITE, '--options', options, ...flags ],
 			env
 		);
 
@@ -119,6 +120,83 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 		}
 	);
 
+	it(
+		'stops before it replaces an order and a comment made live since the last sync',
+		TEST,
+		async () => {
+			onServer(
+				'acme-wp post create --post_type=shop_order --post_title=LiveOrder --post_status=wc-processing'
+			);
+			onServer( 'acme-wp comment create --comment_post_ID=1 --comment_content=LiveComment' );
+			const orders = () =>
+				onServer( 'acme-wp post list --post_type=shop_order --field=post_title' );
+
+			const refused = await sync( 'push', 'all' );
+			expect( refused.code ).not.toBe( 0 );
+			expect( refused.stdout + refused.stderr ).toContain( '1 new or updated order' );
+			expect( refused.stdout + refused.stderr ).toContain( '1 new comment' );
+			expect( orders() ).toContain( 'LiveOrder' );
+
+			// Files alone leave the database as it is.
+			expect( await sync( 'push', 'themes' ) ).toMatchObject( { code: 0 } );
+			expect( orders() ).toContain( 'LiveOrder' );
+
+			expect( await sync( 'push', 'all', '--overwrite-live-changes' ) ).toMatchObject( {
+				code: 0,
+			} );
+			expect( orders() ).not.toContain( 'LiveOrder' );
+			expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
+		}
+	);
+
+	it(
+		'stops when the live site changes while the push runs, and leaves it as it was',
+		TEST,
+		async () => {
+			const plugin = 'wp-content/plugins/prod-only/prod-only.php';
+			const local = path.join( sitePath, plugin );
+			const original = fs.readFileSync( local, 'utf8' );
+			fs.writeFileSync( local, `${ original }// Edited during` );
+			// Waits for the push's upload, then publishes. No quotes, which the gateway server drops.
+			const visitor = promisify( execFile )( 'ssh', [
+				'acme',
+				'until ls $HOME/.studio-sync/push-*/pending ; do sleep 0.1 ; done ; acme-wp post create --post_title=DuringPush --post_status=publish',
+			] );
+			const stopped = await sync( 'push', 'all' );
+			await visitor;
+			expect( stopped.code ).not.toBe( 0 );
+			expect( stopped.stdout + stopped.stderr ).toContain( 'got 1 content change' );
+			expect( onServer( 'acme-posts' ) ).toContain( 'DuringPush' );
+			expect( onServer( `cat /var/www/html/${ plugin }` ) ).toBe( original );
+
+			fs.writeFileSync( local, original );
+			expect( await sync( 'push', 'all', '--overwrite-live-changes' ) ).toMatchObject( {
+				code: 0,
+			} );
+		}
+	);
+
+	it( 'changes nothing on the server when it can’t replace one of the plugins', TEST, async () => {
+		const plugin = 'wp-content/plugins/prod-only';
+		const live = `/var/www/html/${ plugin }`;
+		const local = path.join( sitePath, plugin, 'prod-only.php' );
+		const original = fs.readFileSync( local, 'utf8' );
+		fs.writeFileSync( local, `${ original }// Edited` );
+		await wp( 'post', 'create', '--post_title=Held back', '--post_status=publish' );
+		onServer( `chmod 555 ${ live }` );
+
+		const refused = await sync( 'push', 'all' );
+		onServer( `chmod 755 ${ live }` );
+		expect( refused.code ).not.toBe( 0 );
+		expect( refused.stdout + refused.stderr ).toContain( live );
+		expect( onServer( 'acme-posts' ) ).not.toContain( 'Held back' );
+		expect( onServer( `cat ${ live }/prod-only.php` ) ).toBe( original );
+
+		expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
+		expect( onServer( 'acme-posts' ) ).toContain( 'Held back' );
+		expect( onServer( `cat ${ live }/prod-only.php` ) ).toContain( 'Edited' );
+	} );
+
 	it( 'keeps the server’s Coming Soon setting, on or absent', TEST, async () => {
 		const onServerNow = () =>
 			onServer(
@@ -136,6 +214,50 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 		expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
 		expect( onServerNow() ).toBe( '' );
 		await wp( 'option', 'delete', 'wpcom_public_coming_soon' );
+	} );
+
+	it(
+		'keeps the server’s admin email, including a pending change or its absence',
+		TEST,
+		async () => {
+			const pendingEmail = () =>
+				onServer( 'acme-wp option list --search=new_admin_email --field=option_value' ).trim();
+			await wp( 'option', 'update', 'admin_email', 'admin@localhost.com' );
+			onServer( 'acme-wp option update admin_email boss@acme.test' );
+			onServer( 'acme-wp option update new_admin_email pending@acme.test' );
+			expect( await sync( 'push', 'sqls' ) ).toMatchObject( { code: 0 } );
+			expect( onServer( 'acme-wp option get admin_email' ).trim() ).toBe( 'boss@acme.test' );
+			expect( pendingEmail() ).toBe( 'pending@acme.test' );
+
+			// A pending change on the local site must not land on a server that has none.
+			await wp( 'option', 'update', 'new_admin_email', 'pending@localhost.com' );
+			onServer( 'acme-wp option delete new_admin_email' );
+			expect( await sync( 'push', 'sqls' ) ).toMatchObject( { code: 0 } );
+			expect( onServer( 'acme-wp option get admin_email' ).trim() ).toBe( 'boss@acme.test' );
+			expect( pendingEmail() ).toBe( '' );
+			await wp( 'option', 'delete', 'new_admin_email' );
+		}
+	);
+
+	it( 'keeps the server’s Jetpack active modules', TEST, async () => {
+		const modules = () =>
+			onServer( 'acme-wp option list --search=jetpack_active_modules --format=json' ).trim();
+		// Quotes in the command would be dropped by the gateway server.
+		const setModules = ( php: string ) => {
+			execFileSync( 'ssh', [ 'acme', 'cat > /tmp/studio-jetpack-modules.php' ], { input: php } );
+			onServer( 'acme-wp eval-file /tmp/studio-jetpack-modules.php' );
+		};
+		setModules( "<?php\nupdate_option( 'jetpack_active_modules', array( 'sso', 'stats' ) );\n" );
+		await wp( 'option', 'delete', 'jetpack_active_modules' );
+		expect( await sync( 'push', 'sqls' ) ).toMatchObject( { code: 0 } );
+		expect( modules() ).toContain( 'sso' );
+		expect( modules() ).toContain( 'stats' );
+
+		setModules( "<?php\ndelete_option( 'jetpack_active_modules' );\n" );
+		await wp( 'option', 'update', 'jetpack_active_modules', '["sso"]', '--format=json' );
+		expect( await sync( 'push', 'sqls' ) ).toMatchObject( { code: 0 } );
+		expect( modules() ).toBe( '[]' );
+		onServer( 'rm -f /tmp/studio-jetpack-modules.php' );
 	} );
 
 	it( 'keeps Jetpack active on a server that has it', TEST, async () => {
@@ -361,5 +483,45 @@ echo $wpdb->get_var( "SELECT CONCAT(created_at, ' ', local_time) FROM studio_eve
 		expect( code ).not.toBe( 0 );
 		expect( stdout + stderr ).toContain( '/var/www/missing' );
 		expect( stdout + stderr ).not.toContain( 'syntax error' );
+	} );
+
+	it( 'restores a server checkpoint and can undo the restore', TEST, async () => {
+		const local = path.join( env.sitesDir, 'checkpoint-source' );
+		const created = await runCli(
+			[ 'site', 'create', '--name', 'Checkpoint Source', '--path', local, '--no-start' ],
+			env
+		);
+		expect( created.code, created.stderr ).toBe( 0 );
+		const remote = [ '--path', local, '--remote-site', REMOTE_SITE ];
+		const checkpoint = ( ...args: string[] ) => runCli( [ 'checkpoint', ...args, ...remote ], env );
+		const title = 'ServerOnlyCheckpointPost';
+		onServer( `acme-wp post create --post_title=${ title } --post_status=publish` );
+		expect( onServer( 'acme-posts' ) ).toContain( title );
+		const pushed = await runCli( [ 'push', ...remote, '--options', 'sqls' ], env );
+		expect( pushed.code, pushed.stderr ).toBe( 0 );
+		expect( onServer( 'acme-posts' ) ).not.toContain( title );
+
+		const list = await checkpoint( 'list', '--format', 'json' );
+		expect( list.code ).toBe( 0 );
+		const [ backup ] = JSON.parse( list.stdout );
+		expect( backup.contents ).toContain( 'database' );
+		expect( ( await checkpoint( 'list' ) ).stdout ).toContain( `${ backup.id } ` );
+		const declined = await checkpoint( 'restore', backup.id );
+		expect( declined.code ).not.toBe( 0 );
+		expect( declined.stderr ).toContain( '--yes' );
+		expect( onServer( 'acme-posts' ) ).not.toContain( title );
+
+		const restored = await checkpoint( 'restore', backup.id, '--yes' );
+		expect( restored.code, restored.stderr ).toBe( 0 );
+		expect( onServer( 'acme-posts' ) ).toContain( title );
+		// Its content is older than the last push, which must not pass for unchanged.
+		const refused = await runCli( [ 'push', ...remote, '--options', 'sqls' ], env );
+		expect( refused.code ).not.toBe( 0 );
+		expect( refused.stdout + refused.stderr ).toContain( 'restored from a server checkpoint' );
+		expect( onServer( 'acme-posts' ) ).toContain( title );
+		const undo = /To undo, restore (push-\d+)/.exec( restored.stdout )?.[ 1 ];
+		expect( undo ).toBeDefined();
+		expect( await checkpoint( 'restore', undo!, '--yes' ) ).toMatchObject( { code: 0 } );
+		expect( onServer( 'acme-posts' ) ).not.toContain( title );
 	} );
 } );

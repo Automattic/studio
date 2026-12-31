@@ -13,8 +13,8 @@ const packageJson = createRequire( import.meta.url )( './package.json' ) as {
 };
 
 // Kept external and installed by `install:bundle`; everything else, including the
-// workspace packages and their dependencies, is bundled. See "Bundled Workspace
-// Packages" in AGENTS.md.
+// workspace packages and their dependencies, is bundled. See "Bundled workspace
+// packages" in docs/code-contributions.md.
 const packageJsonDependencies = Object.keys( packageJson.dependencies || {} );
 const minimumNodeVersionRange = packageJson.engines?.node;
 

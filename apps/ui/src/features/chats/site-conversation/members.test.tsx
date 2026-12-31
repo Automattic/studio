@@ -85,6 +85,7 @@ async function openOrganizationMembers( page: ( offset: number, limit: number ) 
 			listAccountSites: async ( provider ) =>
 				( provider === 'wpcom' ? [ { ...server, id: 41, syncSupport: 'syncable' } ] : [] ) as never,
 			runSitesAction: async ( _provider, action, input = {} ) => {
+				if ( action === 'getOrganization' ) return { name: 'Acme', sites: [] };
 				if ( action === 'organizationMembers' ) {
 					return runConversationAction(
 						{ token: 'fake', blogId: Number( input.site ) },
@@ -295,14 +296,20 @@ it.each( [
 	expect( dialog.getByRole( 'combobox', { name: 'When Helper answers' } ) ).toHaveTextContent(
 		label
 	);
-	expect( dialog.queryByRole( 'textbox' ) !== null ).toBe(
-		label === 'Answers when it fits a rule'
-	);
+	const hasRule = label === 'Answers when it fits a rule';
+	expect( dialog.queryByRole( 'textbox' ) !== null ).toBe( hasRule );
 	expect( dialog.getByRole( 'button', { name: 'More options', expanded: false } ) ).toBeVisible();
 	expect(
 		dialog.queryByRole( 'combobox', { name: 'First message in the chat' } )
 	).not.toBeInTheDocument();
 	expect( dialog.getByRole( 'button', { name: 'Save' } ) ).toBeDisabled();
+	if ( ! hasRule ) return;
+	// Trying another setup doesn't lose the saved rule.
+	for ( const name of [ 'Answers when mentioned', label ] ) {
+		await user.click( dialog.getByRole( 'combobox', { name: 'When Helper answers' } ) );
+		await user.click( await screen.findByRole( 'option', { name } ) );
+	}
+	expect( dialog.getByRole( 'textbox' ) ).toHaveValue( 'Events' );
 } );
 
 it( 'edits the audience with the keyboard and keeps other settings and people outside the chat', async () => {
@@ -378,7 +385,9 @@ it.each( [ true, false ] )(
 		await user.click( dialog.getByRole( 'button', { name: 'Save' } ) );
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 		const calls = connector.runSitesAction.mock.calls;
-		expect( calls.filter( ( [ , action ] ) => action === 'members' ).at( -1 )?.[ 2 ] ).toEqual( {
+		expect(
+			calls.filter( ( [ , action ] ) => action === 'members' ).map( ( [ , , input ] ) => input )
+		).toContainEqual( {
 			site: server.id,
 			conversation: 'c1',
 			...( isMain && { channel: '42' } ),
@@ -393,7 +402,12 @@ it.each( [ true, false ] )(
 	}
 );
 
-async function openManagedMembers( isMain: boolean, refused: string[] = [], canChat?: boolean ) {
+async function openManagedMembers(
+	isMain: boolean,
+	refused: string[] = [],
+	canChat?: boolean,
+	viewer?: string
+) {
 	const grants = vi.fn( async ( agent: string, _userId: string ) => {
 		if ( refused.includes( agent ) )
 			throw new Error( 'Your WordPress account can’t do this on the site.' );
@@ -423,7 +437,14 @@ async function openManagedMembers( isMain: boolean, refused: string[] = [], canC
 		{ type: 'person', id: '7', name: 'Sam' },
 		{ type: 'bot', id: 'critic', name: 'Critic', policy: {}, overrides: {} },
 	];
-	const conversation = { id: 'c1', messages: [], channelId: '42', isMain, agentId: 'helper' };
+	const conversation = {
+		id: 'c1',
+		messages: [],
+		channelId: '42',
+		isMain,
+		agentId: 'helper',
+		viewer,
+	};
 	const connector = createFakeConnector(
 		{ preferences: { multiplayer: true } },
 		{
@@ -573,18 +594,50 @@ it( 'removes someone added to a thread, but not its channel’s members or the b
 	expect( changes() ).toEqual( [ [ 'removeMember', undefined, 'user:6' ] ] );
 } );
 
-it( 'goes to the site’s page after someone removes themselves and can’t see the thread anymore', async () => {
-	const { user, dialog } = await openManagedMembers( false, [ 'read' ] );
-	await user.click( await dialog.findByRole( 'button', { name: 'Robin' } ) );
-	await user.click( dialog.getByRole( 'button', { name: 'Remove from thread' } ) );
-	const confirm = within( await screen.findByRole( 'alertdialog', { name: 'Remove Robin?' } ) );
-	await user.click( confirm.getByRole( 'button', { name: 'Remove' } ) );
-	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
-	await waitFor( () =>
-		expect(
-			screen.queryByRole( 'textbox', { name: 'Message this thread' } )
-		).not.toBeInTheDocument()
+it.each( [ true, false ] )(
+	'leaves a thread that can’t be read after a removal only when it was their own (%s)',
+	async ( own ) => {
+		const { user, dialog } = await openManagedMembers(
+			false,
+			[ 'read' ],
+			false,
+			own ? 'user:6' : 'user:5'
+		);
+		await user.click( await dialog.findByRole( 'button', { name: 'Robin' } ) );
+		await user.click( dialog.getByRole( 'button', { name: 'Remove from thread' } ) );
+		const confirm = within( await screen.findByRole( 'alertdialog', { name: 'Remove Robin?' } ) );
+		await user.click( confirm.getByRole( 'button', { name: 'Remove' } ) );
+		await waitFor( () => expect( screen.queryByRole( 'alertdialog' ) ).not.toBeInTheDocument() );
+		const composer = { name: 'Message this thread' };
+		if ( ! own ) {
+			expect( screen.getByRole( 'dialog', { name: 'Members' } ) ).toBeVisible();
+			expect( screen.getByRole( 'combobox', { ...composer, hidden: true } ) ).toBeInTheDocument();
+			return;
+		}
+		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+		await waitFor( () =>
+			expect( screen.queryByRole( 'combobox', composer ) ).not.toBeInTheDocument()
+		);
+	}
+);
+
+it( 'says who couldn’t be added after the dialog was closed', async () => {
+	const { user, dialog, grants } = await openManagedMembers( true, [ 'agent:critic' ], true );
+	let refuse = () => {};
+	grants.mockReturnValueOnce(
+		new Promise( ( _resolve, reject ) => ( refuse = () => reject( new Error( 'No.' ) ) ) )
 	);
+	await user.click( dialog.getByRole( 'button', { name: 'Add members' } ) );
+	await user.click( await dialog.findByRole( 'checkbox', { name: /Critic/ } ) );
+	await user.click( dialog.getByRole( 'checkbox', { name: 'Sam' } ) );
+	await user.click( dialog.getByRole( 'checkbox', { name: 'Let them talk to the bots here' } ) );
+	await user.click( dialog.getByRole( 'button', { name: 'Add' } ) );
+	await waitFor( () => expect( grants ).toHaveBeenCalled() );
+	await user.keyboard( '{Escape}' );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	refuse();
+	expect( await screen.findByText( 'Couldn’t add Critic' ) ).toBeVisible();
+	expect( await screen.findByText( /^Sam still can’t talk to: / ) ).toBeVisible();
 } );
 
 it( 'doesn’t offer to add anyone to a private chat', async () => {

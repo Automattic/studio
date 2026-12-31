@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -545,6 +545,176 @@ describe( 'pi runtime', () => {
 		);
 		// Studio's own instructions, and paths on the user's computer, stay out of the prompt.
 		expect( mocks.customMessages ).toEqual( [] );
+	} );
+
+	it( 'gives a bot only the tools each of its policies allows', async () => {
+		const runSiteTool = vi.fn( async () => ( { title: 'Opening night' } ) );
+		await runRuntime( {
+			prompt: 'hello',
+			model: 'fast',
+			session: newSession(),
+			bot: {
+				name: 'Ledger',
+				files: [],
+				toolPolicies: [
+					{ mode: 'allow', tools: [ 'Read', 'Bash', 'get_event', 'edit_event' ] },
+					{ mode: 'deny', tools: [ 'Bash' ] },
+				],
+				siteTools: [ 'get_event', 'edit_event', 'delete_event' ].map( ( name ) => ( {
+					name,
+					label: name,
+					description: '',
+					parameters: { type: 'object' },
+					readonly: name === 'get_event',
+				} ) ),
+				runSiteTool,
+			},
+		} );
+		const { customTools, tools } = mocks.createdSessions[ 0 ].options;
+		const allowed = [ 'Read', 'edit_event', 'get_event' ];
+		expect( customTools?.map( ( tool ) => tool.name ).sort() ).toEqual( allowed );
+		expect( [ ...( tools ?? [] ) ].sort() ).toEqual( allowed );
+		// Changes are asked about one at a time.
+		expect(
+			customTools
+				?.filter( ( { executionMode } ) => executionMode === 'sequential' )
+				.map( ( { name } ) => name )
+		).toEqual( [ 'edit_event' ] );
+
+		// The site runs its own tools.
+		const getEvent = customTools?.find( ( tool ) => tool.name === 'get_event' ) as unknown as {
+			execute: ( id: string, params: unknown ) => Promise< { content: unknown } >;
+		};
+		expect( await getEvent.execute( '1', { id: 5 } ) ).toMatchObject( {
+			content: [ { type: 'text', text: '{"title":"Opening night"}' } ],
+		} );
+		expect( runSiteTool ).toHaveBeenCalledWith( 'get_event', { id: 5 }, undefined );
+	} );
+
+	it( 'loads only the bot’s picked and private skills, without changing WordPress Studio’s catalog', async () => {
+		const skill = {
+			name: 'annotate',
+			description: 'Private annotations',
+			instructions: 'Review the private ledger.',
+		};
+		const own = { ...skill, name: 'private-ledger' };
+		const sitePath = await mkdtemp( path.join( os.tmpdir(), 'studio-bot-skills-' ) );
+		for ( const name of [ 'picked-site-skill', 'unpicked-site-skill' ] ) {
+			const folder = path.join( sitePath, '.agents', 'skills', name );
+			await mkdir( folder, { recursive: true } );
+			await writeFile(
+				path.join( folder, 'SKILL.md' ),
+				`---\ndescription: A site workflow.\n---\nFollow the site workflow.`
+			);
+		}
+		const saveSkill = vi.fn();
+		const session = newSession();
+		vi.mocked( host.sites.findByFolder ).mockResolvedValueOnce( { ...fakeSite, path: sitePath } );
+		await runRuntime( {
+			prompt: 'hello',
+			model: 'fast',
+			session,
+			activeSite: { ...fakeSite, path: sitePath, running: true, url: undefined },
+			bot: {
+				name: 'Ledger',
+				files: [],
+				saveSkill,
+				skills: {
+					shared: [ 'annotate', 'domains', 'missing', 'picked-site-skill' ],
+					own: [ skill, own ],
+				},
+				toolPolicies: [ { mode: 'allow', tools: [ 'save_skill' ] } ],
+			},
+		} );
+		await rm( sitePath, { recursive: true, force: true } );
+		expect( mocks.customMessages ).toContainEqual( {
+			message: {
+				customType: 'studio.turn_context',
+				content: expect.stringContaining( `(running at ${ fakeSite.url })` ),
+				display: false,
+			},
+			options: { deliverAs: 'nextTurn' },
+		} );
+		const tool = getCreatedTool( 'Skill' );
+		expect( tool.description ).toContain( 'picked-site-skill:' );
+		expect( tool.description ).toContain( 'domains:' );
+		expect( tool.description ).not.toMatch( /missing:|build-site:|unpicked-site-skill:/ );
+		await expect( tool.execute( 'own', { name: own.name } ) ).resolves.toMatchObject( {
+			content: [ { text: own.instructions } ],
+		} );
+		await expect( tool.execute( 'skill', { name: 'annotate' } ) ).resolves.toMatchObject( {
+			content: [ { text: skill.instructions } ],
+		} );
+		await getCreatedTool( 'save_skill' ).execute( 'save', skill );
+		expect( saveSkill ).toHaveBeenCalledWith( skill );
+
+		await runRuntime( {
+			prompt: 'hello',
+			model: 'fast',
+			session,
+			bot: {
+				name: 'Other',
+				files: [],
+				skills: { shared: [], own: [] },
+				saveSkill,
+				toolPolicies: [ { mode: 'allow', tools: [ 'Skill' ] } ],
+			},
+		} );
+		const other = mocks.createdSessions[ 1 ].options;
+		expect( other.tools ).not.toContain( 'Skill' );
+		expect( other.tools ).not.toContain( 'save_skill' );
+		expect( other.resourceLoader?.getSystemPrompt() ).not.toMatch( /skill|private ledger/i );
+
+		await runRuntime( {
+			prompt: 'hello',
+			model: 'fast',
+			session,
+			bot: {
+				name: 'Reviewer',
+				files: [],
+				skills: { shared: [ 'annotate', own.name ], own: [] },
+			},
+		} );
+		const reviewer = mocks.createdSessions[ 2 ].options.customTools?.find(
+			( item ) => item.name === 'Skill'
+		);
+		expect( reviewer?.description ).toContain( 'annotate:' );
+		expect( reviewer?.description ).not.toMatch( /private-ledger|Private annotations/ );
+		expect( mocks.createdSessions[ 2 ].options.tools ).toContain( 'wp_cli' );
+		expect( mocks.createdSessions[ 2 ].options.tools ).not.toContain( 'site_push' );
+
+		await runRuntime( { prompt: 'hello', model: 'fast', session: newSession() } );
+		const studio = mocks.createdSessions[ 3 ].options.customTools?.find(
+			( item ) => item.name === 'Skill'
+		);
+		expect( studio?.description ).toMatch( /build-site:/ );
+		expect( studio?.description ).not.toContain( skill.description );
+	} );
+
+	it( 'has WordPress Studio’s own tools only when they were picked for the bot itself', async () => {
+		const everything = undefined;
+		const picked = { mode: 'allow', tools: [ 'site_push', 'site_list' ] };
+		const readOnly = { mode: 'allow', categories: [ 'studio-read' ] };
+		const pushAndList: [ unknown[], string[] ][] = [
+			[ [ everything ], [] ],
+			[ [ readOnly ], [] ],
+			[ [ picked ], [ 'site_list', 'site_push' ] ],
+			// Called in by another bot, it has only what both may use.
+			[ [ everything, picked ], [] ],
+			[ [ picked, readOnly ], [ 'site_list' ] ],
+		];
+		for ( const [ toolPolicies, expected ] of pushAndList ) {
+			await runRuntime( {
+				prompt: 'hello',
+				model: 'fast',
+				session: newSession(),
+				bot: { name: 'Ledger', files: [], toolPolicies },
+			} );
+			const tools = mocks.createdSessions.at( -1 )?.options.tools ?? [];
+			expect( tools.filter( ( name ) => picked.tools.includes( name ) ).sort() ).toEqual(
+				expected
+			);
+		}
 	} );
 
 	it( 'offers generate_images only when the host has an image generator', async () => {

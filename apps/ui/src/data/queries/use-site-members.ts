@@ -2,7 +2,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useConnector } from '@/data/core';
 import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 import type { SiteDetails } from '@/data/core';
-import type { SiteBotPolicy, SiteMember, SiteMemberAction, SiteMembers } from '@studio/providers';
+import type {
+	SiteBotAccess,
+	SiteBotPolicy,
+	SiteMember,
+	SiteMemberAction,
+	SiteMembers,
+} from '@studio/providers';
 
 const membersKey = ( siteId: string | undefined, conversation: string, channel?: string ) => [
 	...SITE_CONVERSATIONS_QUERY_KEY,
@@ -70,6 +76,32 @@ export function useSiteOrganizationMembers( site: SiteDetails ) {
 	} );
 }
 
+export function useSiteBotAccess( site: SiteDetails, agent: string ) {
+	const run = useSiteMemberAction( site );
+	const client = useQueryClient();
+	const prefix = [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id ];
+	const queryKey = [ ...prefix, 'botAccess', agent ];
+	const access = useQuery( {
+		queryKey,
+		queryFn: async () => ( await run( 'listAgentUsers', { agent } ) ) as SiteBotAccess,
+		gcTime: 0,
+		refetchOnWindowFocus: false,
+		retry: false,
+		meta: { persist: false },
+	} );
+	const refresh = () =>
+		Promise.all( [
+			client.invalidateQueries( { queryKey } ),
+			client.invalidateQueries( { queryKey: [ ...prefix, 'members' ] } ),
+		] );
+	const grant = ( user_id: string ) => run( 'grantAgentAccess', { agent, user_id } );
+	const revoke = async ( user_id: string ) => {
+		await run( 'revokeAgentAccess', { agent, user_id } );
+		await refresh();
+	};
+	return { access, grant, revoke, refresh };
+}
+
 /**
  * The people and bots in a conversation a live site keeps, and when each bot answers. `channel` is
  * the one whose main conversation this is, and `parentChannel` the one this is a thread of.
@@ -78,7 +110,8 @@ export function useSiteMembers(
 	site: SiteDetails,
 	conversation: string,
 	channel?: string,
-	parentChannel?: string
+	parentChannel?: string,
+	viewer?: string | null
 ) {
 	const memberAction = useSiteMemberAction( site );
 	const queryClient = useQueryClient();
@@ -92,7 +125,17 @@ export function useSiteMembers(
 
 	const members = useQuery( {
 		queryKey,
-		queryFn: async () => ( await run( 'members' ) ) as SiteMembers,
+		queryFn: async () => {
+			const data = ( await run( 'members' ) ) as SiteMembers;
+			// The composer reads who can talk to each bot from its own copy.
+			if ( channel ) {
+				void queryClient.invalidateQueries( {
+					queryKey: membersKey( site.id, conversation ),
+					exact: true,
+				} );
+			}
+			return data;
+		},
 		// Someone else can change these, so read them again each time they're shown.
 		staleTime: 0,
 		gcTime: 0,
@@ -101,9 +144,11 @@ export function useSiteMembers(
 		meta: { persist: false },
 	} );
 	// Someone added to a thread who is in its channel too stays in the thread when removed from it.
-	const { data: inChannel } = useQuery( {
+	const { data: inChannel, isError: channelUnreadable } = useQuery( {
 		queryKey: membersKey( site.id, conversation, parentChannel ),
-		queryFn: async () => ( await run( 'members', { channel: parentChannel! } ) ) as SiteMembers,
+		// With the conversation too, a refusal would answer with the thread's members instead.
+		queryFn: async () =>
+			( await memberAction( 'members', { channel: parentChannel! } ) ) as SiteMembers,
 		enabled:
 			!! parentChannel &&
 			!! members.data?.canUpdate &&
@@ -117,7 +162,9 @@ export function useSiteMembers(
 	const channelMembers = inChannel && new Set( inChannel.members.map( memberKey ) );
 	const canRemove = ( member: SiteMember ) =>
 		member.inherited === false &&
-		( ! parentChannel || channelMembers?.has( memberKey( member ) ) === false );
+		( ! parentChannel ||
+			channelUnreadable ||
+			channelMembers?.has( memberKey( member ) ) === false );
 
 	// Changes who can read the conversation, so everything shown from it is read again.
 	const refresh = () =>
@@ -150,7 +197,7 @@ export function useSiteMembers(
 	const remove = async ( member: SiteMember ) => {
 		await run( 'removeMember', { member: memberKey( member ) } );
 		const visible =
-			member.type === 'bot' ||
+			( viewer ? memberKey( member ) !== viewer : member.type === 'bot' ) ||
 			( await run( 'members' ).then(
 				() => true,
 				() => false

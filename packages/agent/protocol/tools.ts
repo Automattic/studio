@@ -326,6 +326,7 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		site_start: __( 'Start site' ),
 		site_stop: __( 'Stop site' ),
 		site_delete: __( 'Delete site' ),
+		site_copy: __( 'Duplicate site' ),
 		site_push: __( 'Push site' ),
 		site_pull: __( 'Pull site' ),
 		site_import: __( 'Import site' ),
@@ -372,11 +373,13 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		Grep: __( 'Search' ),
 		Ls: __( 'List' ),
 		Skill: __( 'Load skill' ),
+		tool_search: __( 'Look for tools' ),
 		save_skill: __( 'Save skill' ),
 		save_memory: __( 'Save memory' ),
 		read_knowledge: __( 'Look up knowledge' ),
 		save_knowledge: __( 'Save knowledge' ),
 		list_automations: __( 'List automations' ),
+		list_automation_sources: __( 'List automation sources' ),
 		save_automation: __( 'Save automation' ),
 		change_automation: __( 'Change automation' ),
 		Task: __( 'Run task' ),
@@ -444,6 +447,7 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 		case 'site_start':
 		case 'site_stop':
 		case 'site_delete':
+		case 'site_copy':
 		case 'site_push':
 		case 'site_pull':
 		case 'site_import':

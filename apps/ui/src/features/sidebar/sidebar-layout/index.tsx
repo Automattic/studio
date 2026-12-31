@@ -38,6 +38,7 @@ import {
 	SidebarToggleContext,
 	type SidebarFlyoutState,
 } from '@/data/use-sidebar-collapsed';
+import { registerSidebar } from '@/data/sidebar-control';
 import { UserMenu } from '@/features/account';
 import { AppToasts } from '@/features/notifications';
 import { SidebarHeader } from '@/features/sidebar/sidebar-header';
@@ -172,7 +173,10 @@ export function SidebarLayout( {
 		activeSiteId: sessionSiteId ?? siteId,
 	} );
 	const workspaceLoaded = local.isSuccess && ! live.isPending;
-	const emptyWorkspace = workspaceLoaded && ! local.data.length && ! live.data?.length;
+	// In Multiplayer, the local sidebar also starts channels without a site.
+	const canAddChannel = organization.enabled && !! connector.changeOrganizationChannel;
+	const emptyWorkspace =
+		workspaceLoaded && ! local.data.length && ! live.data?.length && ! canAddChannel;
 
 	const [ flyout, setFlyout ] = useState< SidebarFlyout >( { state: 'closed' } );
 	const [ retainFlyout, setRetainFlyout ] = useState( false );
@@ -397,6 +401,12 @@ export function SidebarLayout( {
 
 	const sidebarToggle = showSidebar ? toggleSidebar : undefined;
 	const headerAction = showSidebar ? <WorkspaceNavigation /> : null;
+	useEffect(
+		() =>
+			sidebarToggle &&
+			registerSidebar( { open, toggle: hasOpenDialog ? undefined : sidebarToggle } ),
+		[ open, hasOpenDialog, sidebarToggle ]
+	);
 	useEffect(
 		() => sidebarToggle && connector.onToggleSidebar( sidebarToggle ),
 		[ connector, sidebarToggle ]

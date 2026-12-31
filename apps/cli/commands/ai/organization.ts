@@ -1,6 +1,8 @@
+import { readFile } from 'node:fs/promises';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { loadAiSession } from '@studio/agent/node/sessions/store';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
+import { isBotToolAccess } from '@studio/common/sites/bot-tools';
 import { readSiteBots } from '@studio/common/sites/site-agents';
 import { readSite } from '@studio/common/sites/site-path';
 import { STUDIO_BOT } from '@studio/common/sites/bots';
@@ -11,11 +13,14 @@ import {
 	isOrganizationListed,
 	readOrganizationBots,
 } from '@studio/common/sites/organization-bots';
+import { organizationChannelChangeSchema } from '@studio/common/sites/organization-channels';
+import { knowledgeRequestSchema } from '@studio/common/sites/knowledge';
 import { RemoteSiteError } from '@studio/providers/errors';
 import { __ } from '@wordpress/i18n';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import {
 	changeAutomations,
+	changeHomeChannel,
 	deleteHomeBot,
 	ensureOrganizationHome,
 	getHomeChatMembers,
@@ -24,9 +29,10 @@ import {
 	runOrganizationWpCli,
 	saveHomeBot,
 	stopOrganizationHome,
+	runHomeKnowledgeRequest,
 } from 'cli/lib/organization-home';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
-import { ExpectedLoggerError } from 'cli/lib/logger-error';
+import { ExpectedLoggerError, PlainLoggerError } from 'cli/lib/logger-error';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
 
@@ -120,6 +126,9 @@ export async function runBotCommand(
 		provider?: string;
 		model?: string;
 		sites?: string[];
+		tools?: string | string[];
+		sharedSkills?: unknown;
+		ownSkillChanges?: unknown;
 	}
 ): Promise< void > {
 	await ensureOrganizationHome( logger );
@@ -130,6 +139,41 @@ export async function runBotCommand(
 		move: () => moveHomeBot( bot.id ?? '', site ),
 	};
 	logger.reportResult( await run[ action ]() );
+}
+
+export const registerChannelCommand = ( yargs: StudioArgv ) =>
+	yargs.command( {
+		command: 'organization-channel',
+		describe: false,
+		builder: ( args ) =>
+			args
+				.option( 'input', { type: 'string', demandOption: true } )
+				.option( 'path', { hidden: true } ),
+		handler: async ( { input } ) => {
+			const change = organizationChannelChangeSchema.parse( JSON.parse( input ) );
+			try {
+				await runChannelCommand( change );
+			} catch ( error ) {
+				logger.reportError(
+					error instanceof LoggerError
+						? error
+						: new PlainLoggerError(
+								{
+									create: __( 'WordPress Studio couldn’t save the new channel. Try again.' ),
+									rename: __( 'WordPress Studio couldn’t save the new name. Try again.' ),
+									delete: __( 'WordPress Studio couldn’t finish deleting the channel. Try again.' ),
+								}[ change.action ],
+								error
+						  )
+				);
+			} finally {
+				await disconnectFromDaemon();
+			}
+		},
+	} );
+
+export async function runChannelCommand( change: Parameters< typeof changeHomeChannel >[ 0 ] ) {
+	logger.reportResult( await changeHomeChannel( change, logger ) );
 }
 
 export const registerMembersCommand = ( yargs: StudioArgv ) =>
@@ -154,14 +198,14 @@ export const registerMembersCommand = ( yargs: StudioArgv ) =>
 				if ( request.changes && ! session ) {
 					throw new Error( __( 'A chat is required to save changes.' ) );
 				}
+				const channelId = session ? session.summary.channelId : undefined;
+				const site = channelId ? undefined : request.site;
 				const siteBots =
-					request.site &&
-					( await readSite( request.site ) ) &&
-					( await isServerRunning( request.site ) )
-						? await readSiteBots( request.site )
+					site && ( await readSite( site ) ) && ( await isServerRunning( site ) )
+						? await readSiteBots( site )
 						: [];
 				logger.reportResult(
-					await getHomeChatMembers( { ...request, chat: home?.chat, siteBots } )
+					await getHomeChatMembers( { ...request, channelId, site, chat: home?.chat, siteBots } )
 				);
 			} catch ( error ) {
 				logger.reportError( new LoggerError( __( 'Failed to load or save chat members' ), error ) );
@@ -195,7 +239,48 @@ export const registerAutomationCommand = ( yargs: StudioArgv ) =>
 				logger.reportError(
 					error instanceof LoggerError
 						? error
-						: new LoggerError( __( 'Failed to change the automation' ), error )
+						: new PlainLoggerError( __( 'Failed to change the automation' ), error )
+				);
+			} finally {
+				await disconnectFromDaemon();
+			}
+		},
+	} );
+
+export const registerKnowledgeCommand = ( yargs: StudioArgv ) =>
+	yargs.command( {
+		command: 'organization-knowledge <action>',
+		describe: false,
+		builder: ( args ) =>
+			args
+				.positional( 'action', {
+					choices: knowledgeRequestSchema.options.map( ( schema ) => schema.shape.action.value ),
+					demandOption: true,
+				} )
+				.option( 'input-file', { type: 'string', demandOption: true, hidden: true } )
+				.option( 'path', { hidden: true } ),
+		handler: async ( { action, inputFile } ) => {
+			try {
+				const input = knowledgeRequestSchema.parse( {
+					...JSON.parse( await readFile( inputFile, 'utf8' ) ),
+					action,
+				} );
+				logger.reportResult( await runHomeKnowledgeRequest( input, logger ) );
+			} catch ( error ) {
+				logger.reportError(
+					error instanceof LoggerError
+						? error
+						: new PlainLoggerError(
+								{
+									list: __( 'Couldn’t load pages.' ),
+									read: __( 'Couldn’t open the page.' ),
+									add: __( 'Couldn’t add the page.' ),
+									save: __( 'Couldn’t save the page.' ),
+									move: __( 'Couldn’t move the page.' ),
+									delete: __( 'Couldn’t delete the page.' ),
+								}[ action ],
+								error
+						  )
 				);
 			} finally {
 				await disconnectFromDaemon();
@@ -214,6 +299,7 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 					choices: [ 'save', 'delete', 'move' ] as const,
 					demandOption: true,
 				} )
+				.option( 'input-file', { type: 'string', hidden: true } )
 				.option( 'id', { type: 'string' } )
 				.option( 'name', { type: 'string' } )
 				.option( 'job', { type: 'string' } )
@@ -224,6 +310,8 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 				.option( 'model', { type: 'string' } )
 				// Site ids, separated by commas.
 				.option( 'sites', { type: 'string' } )
+				// all, read or chat, or the tools' names, separated by commas.
+				.option( 'tools', { type: 'string' } )
 				// The live site a bot moves to.
 				.option( 'site', { type: 'string' } )
 				.option( 'path', { hidden: true } ),
@@ -238,9 +326,18 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 			provider,
 			model,
 			sites,
+			tools,
 			site,
+			inputFile,
 		} ) => {
 			try {
+				if ( action === 'save' && inputFile ) {
+					await runBotCommand(
+						action,
+						botChangeSchema.parse( JSON.parse( await readFile( inputFile, 'utf8' ) ) )
+					);
+					return;
+				}
 				await runBotCommand( action, {
 					id,
 					name,
@@ -251,6 +348,10 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 					provider,
 					model,
 					sites: sites?.split( ',' ),
+					tools:
+						tools === undefined || isBotToolAccess( tools )
+							? tools
+							: tools.split( ',' ).filter( Boolean ),
 					site,
 				} );
 			} catch ( error ) {
@@ -259,11 +360,11 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 						? error
 						: error instanceof RemoteSiteError
 						? new ExpectedLoggerError( error.message )
-						: new LoggerError(
+						: new PlainLoggerError(
 								{
 									save: __( 'Failed to save the bot' ),
 									delete: __( 'Failed to delete the bot' ),
-									move: __( 'Failed to move the bot' ),
+									move: __( 'It still answers here. Try again.' ),
 								}[ action ],
 								error
 						  )

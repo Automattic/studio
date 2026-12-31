@@ -87,15 +87,16 @@ The other tools fall back to PHP, run through that WP-CLI (`fallbacks.ts`): with
 
 `apps/cli/commands/push.ts` exports the same archive as for WordPress.com. It holds only what `--options` and `--include-only` pick, since the server applies everything in it. It leaves out users, `.deployignore` paths, the SQLite drop-in and `wp-config.php`. The provider then reports the usual push phases:
 
-1. **Uploading**: the archive streams to `~/.studio-sync/push-<time>/`, with progress. The folder falls back to `$TMPDIR` when the site's folder contains the home folder, so the web server never serves it. The last three runs stay. Cancelling is possible only here, as for every push.
-2. **Backing up**: unpacks the archive and exports, gzipped into the run folder when the server has `gzip`, the live tables the push replaces.
+1. **Uploading**: the archive streams to `~/.studio-sync/push-<time>/`, with progress. The folder falls back to `$TMPDIR` when the site's folder contains the home folder, so the web server never serves it. The last three checkpoints per site stay; see [Server checkpoints over SSH](sync.md#server-checkpoints-over-ssh). Cancelling is possible only here, as for every push.
+2. **Backing up**: unpacks the archive, then checks that the push can finish (`preflight.ts`): that the SSH user can write everything it will replace, and that the disk has room for what it adds. If not, it stops with the paths or the sizes, before anything on the live site changes. It leaves out must-use plugins the host links in, and files the user can't write that are already the same on the server. The free space is the disk's: a quota of the user's own shows only when it runs out. Then exports, gzipped into the run folder when the server has `gzip`, the live tables the push replaces.
 3. **Applying**:
    - Imports each table under the staging prefix `studio_new_`, after dropping any a failed push left. The SQLite export starts each statement on its own line and escapes newlines in values, so `sed` can rename tables by the start of the line.
    - Replaces the local URL with the server's home on the staging tables only, in plain, URL-encoded and JSON-escaped forms, with `wp search-replace --all-tables`. GUIDs are included: posts pulled from the server already carry its URL, so only posts created locally change.
-   - Keeps the server's own `home`, `siteurl`, `blog_public` and Jetpack connection options (`jetpack_options`, `jetpack_private_options`), as WordPress.com pushes do, and renames the roles option to the server's table prefix.
+   - Keeps the server's own `home`, `siteurl`, `blog_public`, `admin_email`, `new_admin_email` and Jetpack connection and modules (`jetpack_options`, `jetpack_private_options`, `jetpack_active_modules`), as WordPress.com pushes do, and renames the roles option to the server's table prefix.
    - Credits posts whose author isn't a user of the server to its first administrator, as WordPress.com credits them to the account that pushed, since users aren't pushed. Publish and `studio push` say so before a push that sends the database.
-   - Replaces each pushed plugin and theme folder whole: it moves next to the live one, then two renames swap them, and the old one goes into the run folder. Uploads and other content merge, and nothing on the server is deleted. `wp-config.php` and the caching drop-ins (`advanced-cache.php`, `object-cache.php`) are never touched, as on WordPress.com.
-   - Swaps in every staging table with one `RENAME TABLE` and drops the tables they replaced. A failure before the swap leaves the live database as it was.
+   - Merges uploads and other content first, and deletes nothing on the server.
+   - Replaces each pushed plugin and theme folder whole: they all move next to the live ones, then two renames swap each, and the old one goes into the run folder. `wp-config.php` and the caching drop-ins (`advanced-cache.php`, `object-cache.php`) are never touched, as on WordPress.com.
+   - Swaps in every staging table with one `RENAME TABLE` and drops the tables they replaced. A failure before the swap leaves the live database as it was, puts the live plugins and themes back, and removes the run folder. What was merged stays. A script the server kills can't put anything back.
 4. **Finishing**: `wp cache flush`, then removes the unpacked copy.
 
 ### WordPress.com sites
@@ -168,6 +169,8 @@ On the first chat turn, WordPress Studio asks Agents API to create an agent-scop
 
 The A2A client uses the chat session ID as its context ID and retries with a fresh password at most once per turn, only on HTTP 401. It surfaces HTTP 403 without creating another password. Chat requires a system keychain, WordPress application passwords enabled, and an HTTPS endpoint on the Agent Card's origin (HTTP is allowed on loopback).
 
+For SSH sites on `localhost`, `127.0.0.1`, or `[::1]`, WordPress Studio reads the Agent Card, sends messages and streams replies, and loads chats through SSH. The site can stay closed to the network. Nothing listens on the person's computer, and the site's address and how it opens in a browser stay the same. Sites with public addresses are reached directly.
+
 A running local site offers its agents the same way, through the same code (`packages/providers/site-agent.ts`). See [Local site agents](./providers.md#local-site-agents).
 
 ## Security
@@ -183,5 +186,5 @@ A running local site offers its agents the same way, through the same code (`pac
 
 - Send only changed files on repeat transfers: compare a remote `find` listing with the local tree, and still send a tar, so it works on Windows.
 - Browse remote files for a selective pull.
-- Restore a pre-push backup from Studio.
+- List and restore server checkpoints from the app. The CLI already supports both.
 - Push and pull for multisite networks.

@@ -317,7 +317,7 @@ export function removeAnnotations( siteId: string, ids: string[] ) {
 	} ) );
 }
 
-type AnnotationSendRequest = { siteId: string; noteIds?: string[] };
+type AnnotationSendRequest = { siteId: string; noteIds?: string[]; conversationId?: string };
 
 // A request to send notes from the preview, held until a chat for that site
 // takes it. Without `noteIds` it sends the chat draft with every note; with
@@ -334,13 +334,20 @@ export function requestAnnotationSend( request: AnnotationSendRequest ) {
 	sendListeners.forEach( ( listener ) => listener() );
 }
 
+export function cancelConversationAnnotationSend( siteId: string, conversationId: string ) {
+	if ( pendingSend?.siteId !== siteId || pendingSend.conversationId !== conversationId ) return;
+	pendingSend = null;
+	setSending( siteId, false );
+}
+
 // `onRequest` returns the send, if it starts one, so the preview can show it in flight.
 export function subscribeAnnotationSend(
 	siteId: string,
-	onRequest: ( request: AnnotationSendRequest ) => Promise< unknown > | void
+	onRequest: ( request: AnnotationSendRequest ) => Promise< unknown > | void,
+	conversationId?: string
 ) {
 	const listener = () => {
-		if ( pendingSend?.siteId === siteId ) {
+		if ( pendingSend?.siteId === siteId && pendingSend.conversationId === conversationId ) {
 			const request = pendingSend;
 			pendingSend = null;
 			void Promise.resolve( onRequest( request ) )

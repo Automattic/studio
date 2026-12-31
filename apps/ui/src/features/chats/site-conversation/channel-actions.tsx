@@ -1,7 +1,8 @@
-import { Menu, SidebarIconButton, ToolbarButton } from '@studio/ds';
+import { Menu, SidebarIconButton, Spinner, ToolbarButton } from '@studio/ds';
 import { EllipsisVerticalIcon, TrashIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState } from 'react';
+import { useSessionsBusy } from '@/data/agent-runs/use-agent-run';
 import { errorMessage, toast } from '@/data/app-messages';
 import { useCheckChannelAccess, useRemoveChannel } from '@/data/queries/use-site-conversations';
 import { ConfirmDialog } from '@/features/dialogs';
@@ -11,7 +12,103 @@ import { useLazyActionsMenu } from './use-lazy-actions-menu';
 import type { SiteDetails } from '@/data/core';
 import type { SiteChannel } from '@studio/providers';
 
-export function ChannelActions( {
+export function ChannelActions(
+	props:
+		| Parameters< typeof LiveChannelActions >[ 0 ]
+		| {
+				local: {
+					name: string;
+					rename: ( name: string ) => Promise< void >;
+					remove: () => Promise< void >;
+					newThread: () => Promise< void >;
+					sessionIds: string[];
+				};
+		  }
+) {
+	return 'local' in props ? (
+		<LocalChannelActions { ...props.local } />
+	) : (
+		<LiveChannelActions { ...props } />
+	);
+}
+
+function LocalChannelActions( {
+	name,
+	rename,
+	remove,
+	newThread,
+	sessionIds,
+}: {
+	name: string;
+	rename: ( name: string ) => Promise< void >;
+	remove: () => Promise< void >;
+	newThread: () => Promise< void >;
+	sessionIds: string[];
+} ) {
+	const busy = useSessionsBusy( sessionIds );
+	const trigger = useRef< HTMLButtonElement >( null );
+	const [ action, setAction ] = useState< 'rename' | 'delete' >();
+	return (
+		<>
+			<Menu.Root modal={ false }>
+				<Menu.Trigger
+					ref={ trigger }
+					render={
+						<SidebarIconButton
+							icon={ <EllipsisVerticalIcon /> }
+							label={ sprintf( __( 'Channel actions for %s' ), name ) }
+						/>
+					}
+				/>
+				<Menu.Popup align="end">
+					<Menu.Item
+						onClick={ () =>
+							void newThread().catch( ( error ) =>
+								toast.error( __( 'Couldn’t open the thread' ), {
+									description: errorMessage( error ),
+								} )
+							)
+						}
+					>
+						{ __( 'New thread' ) }
+					</Menu.Item>
+					<Menu.Item onClick={ () => setAction( 'rename' ) }>{ __( 'Rename channel' ) }</Menu.Item>
+					<Menu.Item destructive disabled={ busy } onClick={ () => setAction( 'delete' ) }>
+						<TrashIcon />
+						{ __( 'Delete channel' ) }
+					</Menu.Item>
+				</Menu.Popup>
+			</Menu.Root>
+			{ action === 'rename' && (
+				<ChannelDialog
+					local={ { name, save: rename } }
+					returnFocus={ trigger }
+					onClose={ () => setAction( undefined ) }
+				/>
+			) }
+			{ action === 'delete' && (
+				<ConfirmDialog
+					open
+					title={ sprintf( __( 'Delete %s?' ), name ) }
+					description={ __(
+						'The channel’s main chat and threads will move to the archive, where you can still read them. Its automations will be deleted.'
+					) }
+					confirmLabel={ __( 'Delete' ) }
+					returnFocus={ trigger }
+					onClose={ () => setAction( undefined ) }
+					onBackgroundError={ ( error ) =>
+						toast.error( __( 'Couldn’t delete the channel' ), {
+							description: errorMessage( error ),
+						} )
+					}
+					onConfirm={ remove }
+				/>
+			) }
+		</>
+	);
+}
+
+function LiveChannelActions( {
 	site,
 	channel,
 	sidebar = false,
@@ -29,9 +126,10 @@ export function ChannelActions( {
 	const [ leaving, setLeaving ] = useState< string >();
 	const {
 		access,
+		checking,
 		menu,
 		trigger: triggerProps,
-	} = useLazyActionsMenu( () => check( site, channel ) );
+	} = useLazyActionsMenu( () => check( site, channel ), channel.access );
 	const viewer = access?.viewer;
 	const label = sidebar
 		? sprintf(
@@ -65,9 +163,9 @@ export function ChannelActions( {
 							{ __( 'Leave channel' ) }
 						</Menu.Item>
 					) }
-					{ access?.canUpdate && access.canDelete && (
+					{ access?.canDelete && (
 						<>
-							<Menu.Separator />
+							{ ( access.canUpdate || viewer ) && <Menu.Separator /> }
 							<Menu.Item
 								destructive
 								disabled={ remove.pending }
@@ -78,9 +176,16 @@ export function ChannelActions( {
 							</Menu.Item>
 						</>
 					) }
-					{ ! access?.canUpdate && ! viewer && (
+					{ ! access?.canUpdate && ! access?.canDelete && ! viewer && (
 						<Menu.Item disabled>
-							{ access ? __( 'No channel actions available' ) : __( 'Couldn’t check access' ) }
+							{ checking && <Spinner /> }
+							<span role="status">
+								{ checking
+									? __( 'Checking access…' )
+									: access
+									? __( 'No channel actions available' )
+									: __( 'Couldn’t check access' ) }
+							</span>
 						</Menu.Item>
 					) }
 				</Menu.Popup>

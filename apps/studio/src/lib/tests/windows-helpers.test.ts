@@ -4,11 +4,16 @@
 import { app, dialog, BrowserWindow } from 'electron';
 import { vi } from 'vitest';
 import sudo from '@vscode/sudo-prompt';
+import { recordTracksEvent } from 'src/lib/tracks';
 import { getMainWindow } from 'src/main-window';
 import { readDesktopState, updateDesktopState } from 'src/storage/desktop-state';
-import { promptWindowsSpeedUpSites } from '../windows-helpers';
+import { getDefenderPromptAnswer, promptWindowsSpeedUpSites } from '../windows-helpers';
 
 vi.mock( 'src/main-window' );
+vi.mock( import( 'src/lib/tracks' ), async ( importActual ) => ( {
+	...( await importActual() ),
+	recordTracksEvent: vi.fn().mockResolvedValue( undefined ),
+} ) );
 vi.mock( 'src/storage/desktop-state' );
 vi.mock( import( 'electron' ), async ( importActual ) => {
 	const actual = await importActual();
@@ -134,8 +139,9 @@ describe( 'promptWindowsSpeedUpSites', () => {
 	it( 'does not ask again on the next launch when the exclusion fails', async () => {
 		mockReadDesktopState.mockResolvedValue( {} );
 		mockDialogShowMessageBox.mockResolvedValue( { response: 0, checkboxChecked: false } );
-		mockSudoExec.mockImplementationOnce( ( _command, _options, callback ) =>
-			callback?.( new Error( 'User did not grant permission.' ) )
+		mockSudoExec.mockImplementationOnce(
+			( _command, _options, callback ) =>
+				callback?.( new Error( 'User did not grant permission.' ) )
 		);
 
 		await promptWindowsSpeedUpSites( { skipIfAlreadyPrompted: true } );
@@ -163,4 +169,42 @@ describe( 'promptWindowsSpeedUpSites', () => {
 		expect( mockDialogShowMessageBox ).toHaveBeenCalledTimes( prompts ? 1 : 0 );
 		expect( mockSudoExec ).not.toHaveBeenCalled();
 	} );
+
+	it.each( [
+		[ 'declined', 1, null, true, 'launch' ],
+		[ 'excluded', 0, null, false, 'help_menu' ],
+		[ 'permission_denied', 0, 'User did not grant permission.', true, 'launch' ],
+		[ 'failed', 0, 'Command failed', true, 'launch' ],
+	] )( 'records %s', async ( outcome, response, error, skipIfAlreadyPrompted, entryPoint ) => {
+		vi.mocked( recordTracksEvent ).mockClear();
+		mockDialogShowMessageBox.mockResolvedValue( { response, checkboxChecked: false } );
+		mockSudoExec.mockImplementationOnce(
+			( _command, _options, callback ) => callback?.( error ? new Error( error ) : undefined )
+		);
+
+		await promptWindowsSpeedUpSites( { skipIfAlreadyPrompted } );
+
+		expect( recordTracksEvent ).toHaveBeenCalledExactlyOnceWith(
+			'studio_defender_prompt_answered',
+			{ outcome, entry_point: entryPoint }
+		);
+		mockSudoExec.mockReset();
+	} );
+} );
+
+it.each( [
+	[ 'none', undefined ],
+	[ 'no', { response: 'no' } ],
+	[ 'yes', { response: 'yes', includesPhp: true } ],
+	[ 'yes_app_only', { response: 'yes' } ],
+] as const )( 'reports a saved answer as %s', async ( expected, saved ) => {
+	mockReadDesktopState.mockResolvedValue( {
+		promptWindowsSpeedUpResult: saved && {
+			appVersion: currentVersion,
+			dontAskAgain: false,
+			...saved,
+		},
+	} );
+
+	await expect( getDefenderPromptAnswer() ).resolves.toBe( expected );
 } );

@@ -95,6 +95,12 @@ export const siteConnectionSchema = z.looseObject( {
 	site: z.record( z.string(), z.unknown() ),
 	lastPushTimestamp: z.string().nullable().default( null ),
 	lastPullTimestamp: z.string().nullable().default( null ),
+	// The last pull or push that included the database, which the live-changes check compares
+	// with. Null when every sync since this was recorded left the database out; absent on
+	// connections saved before it was recorded.
+	lastDatabaseSyncTimestamp: z.string().nullable().optional(),
+	// Set when a server checkpoint put back an older live database, until the next database sync.
+	databaseRestored: z.boolean().optional(),
 	localVersionId: z.string().nullable().optional(),
 } );
 
@@ -198,12 +204,17 @@ const promptResultSchema = z.object( {
 	dontAskAgain: z.boolean(),
 } );
 
-// State only the Desktop app reads.
+// State only the Desktop app writes.
 const desktopSchema = z.looseObject( {
 	windowBounds: optional( windowBoundsSchema ),
 	siteMentionCursors: optional(
 		z.record( z.string(), z.object( { at: z.string(), ids: z.array( z.string() ) } ) )
 	),
+	siteReplyCursors: optional(
+		z.record( z.string(), z.object( { at: z.string(), ids: z.array( z.string() ) } ) )
+	),
+	// A direct chat message can arrive in both feeds, with different timestamps.
+	siteChatAlertIds: optional( z.record( z.string(), z.array( z.string() ) ) ),
 	devToolsOpen: optional( z.boolean() ),
 	wapuuScore: optional( z.number() ),
 	lastNightlyUpdateCheck: optional( z.number() ),

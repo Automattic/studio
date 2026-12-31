@@ -3,6 +3,7 @@ export { AnnotationMarker } from './marker';
 export { type AnnotationAnchor, AnnotationOverlay } from './overlay';
 export {
 	canPickAnnotation,
+	cancelConversationAnnotationSend,
 	closeAnnotationEditor,
 	setAnnotationsPreparing,
 	changeAnnotation,
@@ -32,6 +33,7 @@ export {
 	annotationSubmission,
 	buildAnnotationSubmission,
 	getAnnotationsAttachment,
+	truncateText,
 } from './submission';
 export { AnnotationReviewChip } from './review-chip';
 export { AnnotationInlineThumbnails } from './inline-thumbnail';

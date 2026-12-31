@@ -31,7 +31,7 @@ describe( 'buildSystemPrompt', () => {
 	it( 'sends live-site work to the skill the Active site context names', () => {
 		for ( const prompt of [
 			buildSystemPrompt(),
-			buildSystemPrompt( { bot: { name: 'Ledger', files: [] } } ),
+			buildSystemPrompt( { bot: { name: 'WordPress Studio', files: [], isStudio: true } } ),
 		] ) {
 			expect( prompt ).toContain(
 				'Before changing a live site, load the skill the Active site context names.'

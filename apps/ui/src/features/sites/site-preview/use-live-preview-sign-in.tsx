@@ -1,7 +1,7 @@
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 import { isElectron, PREVIEW_PARTITION } from './preview-surface/webview';
-import { useConnector } from '@/data/core';
+import { useConnector, type SiteDetails } from '@/data/core';
 
 const SIGNED_IN = 'signed-in';
 
@@ -13,14 +13,27 @@ const signInKey = ( siteId: string ) => [ 'live-preview-session', siteId ];
  * shows the site itself, so a hidden webview in the preview's session does the same. A site that
  * can't be signed in to shows as any visitor sees it.
  */
-export function useLivePreviewSignIn( siteId: string, enabled: boolean ) {
+export function useLivePreviewSignIn( site: SiteDetails, enabled: boolean ) {
+	const siteId = site.id;
 	const connector = useConnector();
+	const session = useQuery( {
+		queryKey: [ 'live-preview-partition', siteId ],
+		queryFn: () => connector.openLivePreview!( siteId ),
+		enabled: enabled && site.liveRemote?.provider === 'ssh' && !! connector.openLivePreview,
+		staleTime: Infinity,
+		gcTime: Infinity,
+		retry: false,
+		// The way to the site closes with the app.
+		meta: { persist: false },
+	} );
+	const opening = session.isLoading;
+	const partition = session.data ?? PREVIEW_PARTITION;
 	const queryClient = useQueryClient();
 	const queryKey = signInKey( siteId );
 	const signIn = useQuery( {
 		queryKey,
 		queryFn: () => connector.signInLivePreview( siteId ),
-		enabled,
+		enabled: enabled && ! opening,
 		staleTime: Infinity,
 		gcTime: Infinity,
 		retry: false,
@@ -35,10 +48,12 @@ export function useLivePreviewSignIn( siteId: string, enabled: boolean ) {
 	);
 	const src = signingIn ? signIn.data : undefined;
 	return {
+		opening,
+		partition,
 		signingIn,
 		signedIn: signIn.data === SIGNED_IN,
 		signInFrame: ! src ? null : isElectron() ? (
-			<SignInWebview src={ src } onDone={ done } />
+			<SignInWebview src={ src } partition={ partition } onDone={ done } />
 		) : (
 			<iframe hidden title="" src={ src } onLoad={ done } onError={ done } />
 		),
@@ -51,7 +66,15 @@ export function useLivePreviewCanSignIn( siteId: string ) {
 	return data !== null && ! isError;
 }
 
-function SignInWebview( { src, onDone }: { src: string; onDone: () => void } ) {
+function SignInWebview( {
+	src,
+	partition,
+	onDone,
+}: {
+	src: string;
+	partition: string;
+	onDone: () => void;
+} ) {
 	const ref = useRef< HTMLElement >( null );
 	useEffect( () => {
 		const webview = ref.current;
@@ -62,5 +85,5 @@ function SignInWebview( { src, onDone }: { src: string; onDone: () => void } ) {
 			webview?.removeEventListener( 'did-fail-load', onDone );
 		};
 	}, [ onDone ] );
-	return <webview ref={ ref } hidden src={ src } partition={ PREVIEW_PARTITION } />;
+	return <webview ref={ ref } hidden src={ src } partition={ partition } />;
 }

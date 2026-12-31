@@ -3,8 +3,14 @@ import { Type } from 'typebox';
 import { toBase64 } from '@studio/agent/core/bytes';
 import { pageJobs } from '@studio/agent/core/page-jobs';
 import { checkPageUrl, isStudioSiteUrl, sitePageUrl } from '@studio/agent/core/page-urls';
-import { platform } from '@studio/agent/core/platform';
-import { liveSignIn, openSite, openSiteOf, type SiteAccess } from '@studio/agent/core/site-access';
+import { join } from '@studio/agent/core/posix-path';
+import {
+	liveSignIn,
+	openSite,
+	runSiteWpCli,
+	type SiteAccess,
+} from '@studio/agent/core/site-access';
+import { SCAFFOLDED_BY_STUDIO } from './scaffold-theme';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import {
 	browserCheckWarning,
@@ -57,6 +63,26 @@ function getCaptureListLabel(
 	targets: Array< { viewportType: ScreenshotViewportType; colorScheme?: ScreenshotColorScheme } >
 ): string {
 	return targets.map( getCaptureLabel ).join( ', ' );
+}
+
+// Saves `capture` as the thumbnail of the site's theme and returns its path. A theme Studio didn't
+// make is left as it is, as is one with a screenshot.png, which WordPress shows before a JPEG.
+async function saveThemeScreenshot(
+	site: SiteAccess,
+	capture: Uint8Array
+): Promise< string | undefined > {
+	const slug = ( await runSiteWpCli( site, [ 'option', 'get', 'stylesheet' ] ) ).trim();
+	const theme = join( 'wp-content', 'themes', slug );
+	const styles = new TextDecoder().decode( await site.files.read( join( theme, 'style.css' ) ) );
+	if (
+		! styles.includes( SCAFFOLDED_BY_STUDIO ) ||
+		( await site.files.type( join( theme, 'screenshot.png' ) ) )
+	) {
+		return undefined;
+	}
+	const file = join( theme, 'screenshot.jpg' );
+	await site.files.write( file, capture );
+	return site.resolve( file );
 }
 
 const TEXT_ONLY_NOTE =
@@ -123,9 +149,9 @@ export function createTakeScreenshotTool( {
 				} )
 			),
 			themeScreenshot: Type.Optional(
-				Type.String( {
+				Type.Boolean( {
 					description:
-						"The absolute path of a theme's directory in a Studio site (`<site path>/wp-content/themes/<slug>`): also saves the desktop capture there as screenshot.jpg, the theme's thumbnail in Appearance → Themes.",
+						"Studio saves a desktop capture of the home page as the active theme's thumbnail in Appearance → Themes, when Studio made the theme. Set false to keep the thumbnail it has.",
 				} )
 			),
 		},
@@ -148,22 +174,7 @@ export function createTakeScreenshotTool( {
 					( site && /^\/*wp-admin(\/|$)/.test( args.path?.trim() ?? '' )
 						? site.signIn
 						: undefined );
-				const themeDirectory =
-					args.themeScreenshot &&
-					( context.liveSite
-						? args.themeScreenshot
-						: platform().path.resolve( args.themeScreenshot ) );
-				const themeSite =
-					themeDirectory &&
-					( await openSiteOf( context, [ themeDirectory ] ).catch( () => {
-						throw new Error(
-							`themeScreenshot must be the absolute path of a theme directory in a Studio site (${ context.host.sitesRoot }/<site>/wp-content/themes/<slug>).`
-						);
-					} ) );
 				const viewportTypes = resolveViewportTypes( args.viewport );
-				if ( themeDirectory && ! viewportTypes.includes( 'desktop' ) ) {
-					throw new Error( 'themeScreenshot needs a desktop capture.' );
-				}
 				const colorSchemes = resolveColorSchemes( args.colorScheme );
 				const captureTargets = viewportTypes.flatMap( ( viewportType ) =>
 					colorSchemes.map( ( colorScheme ) => ( { viewportType, colorScheme } ) )
@@ -259,14 +270,19 @@ export function createTakeScreenshotTool( {
 						? [ `Screenshot captured — ${ captureLines[ 0 ] }` ]
 						: [ 'Screenshots captured:', ...captureLines.map( ( line ) => `- ${ line }` ) ];
 				const desktop = captures.find( ( capture ) => capture.viewportType === 'desktop' );
-				if ( themeSite && desktop ) {
-					const themeScreenshot = themeSite.resolve(
-						platform().path.join( themeDirectory, 'screenshot.jpg' )
-					);
-					await themeSite.files.write( themeScreenshot, desktop.buffer );
-					textLines.push(
-						`Saved the desktop capture as the theme screenshot: ${ themeScreenshot }`
-					);
+				if (
+					site &&
+					desktop &&
+					args.themeScreenshot !== false &&
+					url === sitePageUrl( site.url ) &&
+					desktop.offset === 0 &&
+					desktop.status < 400 &&
+					! desktop.browserCheck
+				) {
+					const saved = await saveThemeScreenshot( site, desktop.buffer ).catch( () => undefined );
+					if ( saved ) {
+						textLines.push( `Saved the desktop capture as the theme screenshot: ${ saved }` );
+					}
 				}
 				if ( ! visionEnabled ) {
 					textLines.push( TEXT_ONLY_NOTE );

@@ -293,6 +293,9 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 					dispatchSession( payload.sessionId, { type: 'turn_completed' } );
 					return;
 				}
+				case 'prompt.suggested':
+					dispatchSession( payload.sessionId, { type: 'prompt_suggested', text: event.text } );
+					return;
 				case 'run.interrupting':
 					dispatchSession( payload.sessionId, { type: 'interrupt_requested' } );
 					return;
@@ -340,9 +343,27 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 								parentId: null,
 								timestamp: event.timestamp,
 								customType: 'studio.turn_closed',
-								data: { status: 'error', errorMessage: failure.message },
+								data: {
+									status: 'error',
+									errorMessage: failure.message,
+									refusedBy: failure.refusedBy,
+								},
 							} as SessionEntry,
 						] );
+						return;
+					}
+					if (
+						( inner.type === 'agent_end' && inner.willRetry ) ||
+						inner.type === 'auto_retry_start'
+					) {
+						updateCache( payload.sessionId, ( entries ) => {
+							const last = entries[ entries.length - 1 ];
+							return last &&
+								isStudioCustomEntryOfType( last, 'studio.turn_closed' ) &&
+								last.data?.status === 'error'
+								? entries.slice( 0, -1 )
+								: entries;
+						} );
 						return;
 					}
 					if ( inner.type === 'message_update' && inner.message.role === 'assistant' ) {

@@ -76,3 +76,25 @@ export function buildNetworkPathNative( arch: string, outputPath: string ) {
 		outputPath,
 	} );
 }
+
+// A program of its own: macOS offers its speech model to Swift only. It runs on macOS 26 and later.
+export function buildSystemSpeechNative( arch: string, outputPath: string ) {
+	if ( arch !== 'arm64' && arch !== 'x64' ) {
+		throw new Error( `Unsupported system speech architecture: ${ arch }` );
+	}
+	mkdirSync( path.dirname( outputPath ), { recursive: true } );
+	execFileSync(
+		'xcrun',
+		[
+			'swiftc',
+			'-parse-as-library',
+			'-O',
+			'-target',
+			`${ arch === 'x64' ? 'x86_64' : arch }-apple-macos26.0`,
+			path.join( studioRoot, 'native', 'system-speech.swift' ),
+			'-o',
+			outputPath,
+		],
+		{ stdio: 'inherit' }
+	);
+}

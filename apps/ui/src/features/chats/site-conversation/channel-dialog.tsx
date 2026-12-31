@@ -14,6 +14,7 @@ import {
 	DialogTitle,
 	Field,
 	FieldError,
+	FieldDescription,
 	FieldGroup,
 	FieldLabel,
 	Input,
@@ -45,21 +46,35 @@ export function ChannelDialog( {
 	returnFocus,
 	onClose,
 	onCreated,
+	local,
 }: {
-	site: SiteDetails;
-	channel?: SiteChannel;
 	returnFocus: RefObject< HTMLButtonElement | null >;
 	onClose: () => void;
-	onCreated?: ( site: SiteDetails, id: string ) => void;
-} ) {
+} & (
+	| {
+			site: SiteDetails;
+			channel?: SiteChannel;
+			onCreated?: ( site: SiteDetails, id: string ) => void;
+			local?: never;
+	  }
+	| {
+			local: { name?: string; setup?: boolean; save: ( name: string ) => Promise< void > };
+			site?: never;
+			channel?: never;
+			onCreated?: never;
+	  }
+) ) {
 	const { data: liveSites } = useLiveSites();
 	const [ original ] = useState< SiteChannelSettings >( () => ( {
-		name: channel?.name ?? '',
+		name: local?.name ?? channel?.name ?? '',
 		visibility: channel?.visibility ?? 'members',
 		botReplies: channel?.botReplies ?? null,
 		siteUrl: normalizeChannelSiteUrl( channel?.siteUrl ) ?? channel?.siteUrl ?? null,
 	} ) );
-	const [ values, setValues ] = useState( original );
+	const [ values, setValues ] = useState< SiteChannelSettings >( () => ( {
+		...original,
+		siteUrl: channel ? original.siteUrl : normalizeChannelSiteUrl( site?.url ) ?? null,
+	} ) );
 	const [ more, setMore ] = useState( false );
 	const [ invalidName, setInvalidName ] = useState( false );
 	const [ error, setError ] = useState< string >();
@@ -111,7 +126,8 @@ export function ChannelDialog( {
 	if ( channel?.siteUrl && original.siteUrl && ! linkedSites.has( original.siteUrl ) ) {
 		linkedSites.set( original.siteUrl, channel.siteUrl );
 	}
-	const failureTitle = channel
+	const editing = !! channel || local?.name !== undefined;
+	const failureTitle = editing
 		? __( 'Couldn’t save channel settings' )
 		: created
 		? __( 'Couldn’t open the channel' )
@@ -136,9 +152,11 @@ export function ChannelDialog( {
 		setError( undefined );
 		let saved = created;
 		try {
-			if ( ! saved && Object.keys( changes ).length )
+			if ( local ) await local.save( name );
+			else if ( ! saved && Object.keys( changes ).length ) {
 				saved = await save( site, changes, channel?.id );
-			if ( ! channel && saved ) {
+			}
+			if ( ! local && ! channel && saved ) {
 				setCreated( saved );
 				const main = await open( site, saved );
 				if ( ! closed.current ) onCreated?.( site, main );
@@ -163,14 +181,24 @@ export function ChannelDialog( {
 		<Dialog
 			open
 			onOpenChange={ ( next ) => {
-				if ( ! next ) onClose();
+				if ( ! next && ( ! local || ! busy.current ) ) onClose();
 			} }
 		>
 			<DialogContent layout="compact" initialFocus={ nameInput } finalFocus={ returnFocus }>
 				<DialogHeader>
-					<DialogTitle>{ channel ? __( 'Channel settings' ) : __( 'New channel' ) }</DialogTitle>
+					<DialogTitle>
+						{ local && editing
+							? __( 'Rename channel' )
+							: channel
+							? __( 'Channel settings' )
+							: __( 'New channel' ) }
+					</DialogTitle>
 					<DialogDescription>
-						{ channel
+						{ local
+							? editing
+								? __( 'Change the channel’s name.' )
+								: __( 'Create a channel for you and your bots.' )
+							: channel
 							? __( 'Change the channel’s name and settings.' )
 							: __( 'Create a channel for people and bots on your site.' ) }
 					</DialogDescription>
@@ -183,7 +211,7 @@ export function ChannelDialog( {
 								id={ `${ id }-name` }
 								ref={ nameInput }
 								value={ values.name }
-								onFocus={ channel ? ( event ) => event.currentTarget.select() : undefined }
+								onFocus={ editing ? ( event ) => event.currentTarget.select() : undefined }
 								maxLength={ 255 }
 								disabled={ disabled }
 								aria-required="true"
@@ -198,7 +226,7 @@ export function ChannelDialog( {
 								<FieldError id={ `${ id }-error` }>{ __( 'Enter a channel name' ) }</FieldError>
 							) }
 						</Field>
-						{ ! channel && (
+						{ ! local && ! channel && (
 							<Button
 								variant="ghost"
 								className={ styles.channelOptions }
@@ -215,54 +243,61 @@ export function ChannelDialog( {
 								{ __( 'More options' ) }
 							</Button>
 						) }
-						<CollapsiblePanel open={ more || !! channel } id={ `${ id }-options` }>
-							<FieldGroup>
-								{ ( ! channel || channel.siteUrl !== undefined ) && (
+						{ ! local && (
+							<CollapsiblePanel open={ more || !! channel } id={ `${ id }-options` }>
+								<FieldGroup>
+									{ ( ! channel || channel.siteUrl !== undefined ) && (
+										<ChannelSelect
+											id={ `${ id }-linked-site` }
+											label={ __( 'Linked site' ) }
+											items={ Array.from( linkedSites, ( [ value, label ] ) => ( {
+												value,
+												label,
+											} ) ) }
+											value={ values.siteUrl ?? 'none' }
+											disabled={ disabled }
+											onChange={ ( value ) =>
+												setValues( { ...values, siteUrl: value === 'none' ? null : value } )
+											}
+										/>
+									) }
 									<ChannelSelect
-										id={ `${ id }-linked-site` }
-										label={ __( 'Linked site' ) }
-										items={ Array.from( linkedSites, ( [ value, label ] ) => ( {
-											value,
-											label,
-										} ) ) }
-										value={ values.siteUrl ?? 'none' }
+										id={ `${ id }-access` }
+										label={ __( 'Who can see this channel' ) }
+										value={ values.visibility }
 										disabled={ disabled }
-										onChange={ ( value ) =>
-											setValues( { ...values, siteUrl: value === 'none' ? null : value } )
+										items={ [
+											{ value: 'members', label: __( 'Channel members' ) },
+											{ value: 'site', label: __( 'Anyone who can read the site' ) },
+										] }
+										onChange={ ( visibility: SiteChannelSettings[ 'visibility' ] ) =>
+											setValues( { ...values, visibility } )
 										}
 									/>
-								) }
-								<ChannelSelect
-									id={ `${ id }-access` }
-									label={ __( 'Who can see this channel' ) }
-									value={ values.visibility }
-									disabled={ disabled }
-									items={ [
-										{ value: 'members', label: __( 'Channel members' ) },
-										{ value: 'site', label: __( 'Anyone who can read the site' ) },
-									] }
-									onChange={ ( visibility: SiteChannelSettings[ 'visibility' ] ) =>
-										setValues( { ...values, visibility } )
-									}
-								/>
-								<ChannelSelect
-									id={ `${ id }-replies` }
-									label={ __( 'Where bots answer' ) }
-									value={ values.botReplies ?? 'default' }
-									disabled={ disabled }
-									items={ replyOptions }
-									onChange={ ( value ) =>
-										setValues( {
-											...values,
-											botReplies:
-												value === 'default'
-													? null
-													: ( value as SiteChannelSettings[ 'botReplies' ] ),
-										} )
-									}
-								/>
-							</FieldGroup>
-						</CollapsiblePanel>
+									<ChannelSelect
+										id={ `${ id }-replies` }
+										label={ __( 'Where bots answer' ) }
+										value={ values.botReplies ?? 'default' }
+										disabled={ disabled }
+										items={ replyOptions }
+										onChange={ ( value ) =>
+											setValues( {
+												...values,
+												botReplies:
+													value === 'default'
+														? null
+														: ( value as SiteChannelSettings[ 'botReplies' ] ),
+											} )
+										}
+									/>
+								</FieldGroup>
+							</CollapsiblePanel>
+						) }
+						{ local?.setup && pending && (
+							<FieldDescription role="status">
+								{ __( 'Getting your bots ready. This can take a minute.' ) }
+							</FieldDescription>
+						) }
 						{ error && (
 							<Alert variant="destructive">
 								<AlertTitle>{ failureTitle }</AlertTitle>
@@ -275,7 +310,7 @@ export function ChannelDialog( {
 							{ __( 'Cancel' ) }
 						</DialogClose>
 						<Button type="submit" variant="accent" loading={ pending }>
-							{ channel ? __( 'Save' ) : created ? __( 'Open channel' ) : __( 'Create channel' ) }
+							{ editing ? __( 'Save' ) : created ? __( 'Open channel' ) : __( 'Create channel' ) }
 						</Button>
 					</DialogFooter>
 				</form>

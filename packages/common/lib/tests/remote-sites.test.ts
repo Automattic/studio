@@ -9,6 +9,7 @@ import {
 	forgetRemoteSite,
 	getRemoteSites,
 	hasSignedOutConnections,
+	recordDatabaseRestore,
 	rememberRemoteSite,
 	removeRemoteSite,
 	saveRemoteSite,
@@ -86,6 +87,40 @@ it( 'records each sync and keeps the times of the others', async () => {
 		lastPullTimestamp: expect.any( String ),
 		lastPushTimestamp: expect.any( String ),
 	} );
+} );
+
+it( 'records when a sync made the databases match, and keeps it through file-only syncs', async () => {
+	const databaseSyncedAt = Date.parse( '2026-11-01T10:00:00.000Z' );
+	const lastDatabaseSyncTimestamp = '2026-11-01T10:00:00.000Z';
+	await rememberRemoteSite( 'wpcom', 'local-a', listedSite, { synced: 'pull', databaseSyncedAt } );
+	expect( await getRemoteSites( 'wpcom', 'local-a' ) ).toMatchObject( [
+		{ lastDatabaseSyncTimestamp },
+	] );
+
+	await rememberRemoteSite( 'wpcom', 'local-a', listedSite, { synced: 'push' } );
+	const [ pushedFiles ] = await getRemoteSites( 'wpcom', 'local-a' );
+	expect( pushedFiles.lastPushTimestamp ).not.toBeNull();
+	expect( pushedFiles.lastDatabaseSyncTimestamp ).toBe( lastDatabaseSyncTimestamp );
+} );
+
+it( 'starts recording database syncs on a connection saved before them from its last sync', async () => {
+	const lastPullTimestamp = '2026-11-01T10:00:00.000Z';
+	await updateConfig( ( config ) => {
+		config.sites[ 0 ].connections = [
+			{
+				provider: 'wpcom',
+				account: '7',
+				site: { id: 1, name: 'Live' },
+				lastPullTimestamp,
+				lastPushTimestamp: null,
+			},
+		];
+	} );
+
+	await rememberRemoteSite( 'wpcom', 'local-a', listedSite, { synced: 'push' } );
+
+	const [ site ] = await getRemoteSites( 'wpcom', 'local-a' );
+	expect( site.lastDatabaseSyncTimestamp ).toBe( lastPullTimestamp );
 } );
 
 it( 'lists only the signed-in account’s WordPress.com connections', async () => {
@@ -217,6 +252,19 @@ it( 'updates an existing destination without dropping other legacy connections',
 	await rememberRemoteSite( 'wpcom', 'local-a', { ...listedSite, id: 2 } );
 	await recordRemoteSitePublish( 'wpcom', 'local-a', listedSite, 'new-version' );
 	expect( await getRemoteSites( 'wpcom', 'local-a' ) ).toHaveLength( 2 );
+} );
+
+it( 'records when a published push included the database', async () => {
+	const copiedAt = '2026-11-01T10:00:00.000Z';
+	await recordRemoteSitePublish(
+		'wpcom',
+		'local-a',
+		listedSite,
+		'new-version',
+		Date.parse( copiedAt )
+	);
+	const [ site ] = await getRemoteSites( 'wpcom', 'local-a' );
+	expect( site.lastDatabaseSyncTimestamp ).toBe( copiedAt );
 } );
 
 it( 'keeps existing connections when a new destination is pushed from the CLI', async () => {
@@ -441,4 +489,20 @@ it( 'shows active cloud previews once and remembers removal per WordPress.com ac
 		preview: { expiresAt, expired: false },
 	} );
 	expect( fallback[ 2 ].preview ).toBeUndefined();
+} );
+
+it( 'remembers a restored live database until the next sync that includes it', async () => {
+	await rememberRemoteSite( 'wpcom', 'local-a', listedSite, {
+		synced: 'pull',
+		databaseSyncedAt: 1,
+	} );
+	await recordDatabaseRestore( 'wpcom', 'local-a', listedSite.id );
+	await rememberRemoteSite( 'wpcom', 'local-a', listedSite, { synced: 'push' } );
+	expect( ( await getRemoteSites( 'wpcom', 'local-a' ) )[ 0 ].databaseRestored ).toBe( true );
+
+	await rememberRemoteSite( 'wpcom', 'local-a', listedSite, {
+		synced: 'push',
+		databaseSyncedAt: 2,
+	} );
+	expect( ( await getRemoteSites( 'wpcom', 'local-a' ) )[ 0 ].databaseRestored ).toBeUndefined();
 } );

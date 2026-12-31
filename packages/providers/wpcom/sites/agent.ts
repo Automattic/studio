@@ -1,3 +1,4 @@
+import { GET_ABILITIES } from '../../get-abilities';
 import { z } from 'zod';
 import { createA2AConnection, getConversation, listConversations } from '../../a2a';
 import { readAgentIcon } from '../../a2a/icon';
@@ -40,7 +41,7 @@ function agentEndpoint( { token, blogId }: SiteAuth, agentId: string ) {
 
 export function createSiteAgentConnection(
 	auth: SiteAuth,
-	{ agentId, sessionId, model, client, mentions }: SiteAgentOptions
+	{ agentId, sessionId, model, client, mentions, files, answer }: SiteAgentOptions
 ): AiConnection {
 	return createA2AConnection( {
 		...agentEndpoint( auth, agentId ),
@@ -49,6 +50,8 @@ export function createSiteAgentConnection(
 		model,
 		client,
 		mentions,
+		files,
+		answer,
 	} );
 }
 
@@ -61,7 +64,7 @@ export async function listSiteConversations( auth: SiteAuth, agentId: string ) {
 export async function listConversationAgents( {
 	token,
 	blogId,
-}: SiteAuth ): Promise< SiteAgent[] > {
+}: SiteAuth ): Promise< SiteAgent[] | null > {
 	const answer = accessibleAgents.safeParse(
 		jetpackBridgeInnerBody(
 			await postJetpackBridge(
@@ -73,7 +76,7 @@ export async function listConversationAgents( {
 		)
 	);
 	// A site without this has only its main agent.
-	if ( ! answer.success ) return [];
+	if ( ! answer.success ) return null;
 	return Promise.all(
 		answer.data.data.agents.map( async ( { slug, label, avatar_url: avatar } ) => ( {
 			id: slug,
@@ -97,30 +100,18 @@ export function runConversationAction(
 	action: SiteConversationAction,
 	values: Record< string, string >
 ) {
-	return runSiteConversationAction(
-		action,
-		values,
-		async ( name, input ) => {
-			const path = `/wp-abilities/v1/abilities/${ name }/run/`;
-			// GET requires the readonly annotation, not just idempotent. In Agents API 0.73
-			// the channel and session reads are idempotent but are not annotated readonly.
-			const body = [ 'agents/list-members', 'agents/list-agent-users' ].includes( name )
-				? await getJetpackBridge( blogId, token, path, { input } )
-				: jetpackBridgeInnerBody( await postJetpackBridge( blogId, token, path, { input } ) );
-			const result = z.object( { data: z.unknown(), error: z.undefined().optional() } );
-			const error = z.object( { code: z.string() } ).safeParse( body );
-			return error.success
-				? { error: error.data.code }
-				: result.safeParse( body ).data?.data ?? body;
-		},
-		async ( name ) => {
-			const body = await getJetpackBridge(
-				blogId,
-				token,
-				`/wp-abilities/v1/abilities/${ name }`,
-				{}
-			);
-			return z.object( { name: z.literal( name ) } ).safeParse( body ).success;
-		}
-	);
+	return runSiteConversationAction( action, values, async ( name, input ) => {
+		const path = `/wp-abilities/v1/abilities/${ name }/run/`;
+		// PHP drops an empty object from a query string, and WordPress reads '' as one.
+		const query =
+			name === 'agents/get-organization'
+				? {}
+				: { input: name === 'intelligence/wiki-tree' ? '' : input };
+		const body = GET_ABILITIES.includes( name )
+			? await getJetpackBridge( blogId, token, path, query )
+			: jetpackBridgeInnerBody( await postJetpackBridge( blogId, token, path, { input } ) );
+		const result = z.object( { data: z.unknown(), error: z.undefined().optional() } );
+		const error = z.object( { code: z.string() } ).safeParse( body );
+		return error.success ? { error: error.data.code } : result.safeParse( body ).data?.data ?? body;
+	} );
 }

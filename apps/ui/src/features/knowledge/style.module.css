@@ -1,0 +1,158 @@
+.screen {
+	flex: 1;
+	min-height: 0;
+	container-type: inline-size;
+	padding: var( --space-6 ) var( --space-4 );
+	overflow: auto;
+}
+
+.layout {
+	display: grid;
+	grid-template-columns: minmax( 13rem, 1fr ) minmax( 0, 2fr );
+	gap: var( --space-6 );
+	max-inline-size: 68rem;
+	margin-inline: auto;
+}
+
+.layout[data-empty] {
+	grid-template-columns: minmax( 0, 1fr );
+	max-inline-size: 44rem;
+}
+
+.pagePane {
+	min-inline-size: 0;
+	border-inline-start: var( --border-width ) solid var( --border );
+	padding-inline-start: var( --space-6 );
+	overflow-wrap: anywhere;
+}
+
+.heading,
+.controls,
+.row,
+.editActions,
+.status {
+	display: flex;
+	align-items: center;
+	gap: var( --space-2 );
+}
+
+.heading {
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: var( --space-3 );
+	margin-block-end: var( --space-4 );
+}
+
+.siteHeading {
+	grid-column: 1 / -1;
+	margin-block-end: 0;
+	overflow-wrap: anywhere;
+}
+
+.heading h1,
+.heading h2 {
+	margin: 0;
+	font-size: var( --text-xl );
+	font-weight: var( --font-weight-semibold );
+}
+
+.description,
+.status {
+	color: var( --muted-foreground );
+	font-size: var( --text-sm );
+}
+
+.changed {
+	margin-block-end: var( --space-4 );
+}
+
+.tree {
+	list-style: none;
+	margin: var( --space-2 ) 0 0;
+	padding: 0;
+}
+
+.tree .tree {
+	margin: 0 0 0 var( --space-3 );
+	border-inline-start: var( --border-width ) solid var( --border );
+	padding-inline-start: var( --space-1 );
+}
+
+.row {
+	gap: 0;
+}
+
+/* As wide as the button that opens a page with pages inside, so titles line up. */
+.leaf {
+	flex: none;
+	inline-size: var( --control-size );
+}
+
+.actions {
+	opacity: 0;
+}
+
+.row:is( :hover, :focus-within, :has( [data-popup-open] ) ) .actions {
+	opacity: 1;
+}
+
+.pageButton {
+	flex: 1;
+	min-inline-size: 0;
+	justify-content: start;
+	white-space: normal;
+	text-align: start;
+	overflow-wrap: anywhere;
+}
+
+.pageButton[aria-current] {
+	--button-background: var( --muted );
+	font-weight: var( --font-weight-semibold );
+}
+
+.form {
+	display: grid;
+	gap: var( --space-4 );
+}
+
+p + .form {
+	margin-block-start: var( --space-4 );
+}
+
+.editActions {
+	justify-content: end;
+}
+
+.destinations {
+	max-block-size: 45vh;
+	overflow: auto;
+}
+
+.deleteActions {
+	flex-wrap: wrap;
+}
+
+.back {
+	display: none;
+}
+
+@container (width < 600px) {
+	.layout {
+		grid-template-columns: minmax( 0, 1fr );
+	}
+
+	.layout[data-page-open] .treePane,
+	.placeholder {
+		display: none;
+	}
+
+	.pagePane {
+		border: 0;
+		padding: 0;
+	}
+
+	.back {
+		display: inline-flex;
+		margin-block-end: var( --space-3 );
+	}
+}

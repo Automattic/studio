@@ -2,8 +2,10 @@
 import { once } from 'node:events';
 import { createServer, type IncomingHttpHeaders } from 'node:http';
 import { json } from 'node:stream/consumers';
+import { normalizeContext } from '@earendil-works/pi-ai';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { wpcomSites } from '../index';
+import type { SiteConversation } from '../../../types';
 
 const requests: { method?: string; path?: string; headers: IncomingHttpHeaders; body: unknown }[] =
 	[];
@@ -75,12 +77,15 @@ it( 'reads a WordPress.com site’s conversations', async () => {
 	const history = [
 		{ messageId: 'm1', role: 'user', parts: [ { kind: 'text', text: 'Hello' } ], metadata: null },
 	];
-	reply = { body: { result: { tasks: [ { ...task, history } ] } } };
+	const metadata = { ...task.metadata, activeAgents: [ 'franklin' ], nextAgents: [ 'ledger' ] };
+	reply = { body: { result: { tasks: [ { ...task, metadata, history } ] } } };
 	await expect(
 		wpcomSites.conversations!.get( config, 123, 'site-agent', 'u1-abc' )
 	).resolves.toEqual( {
 		id: 'u1-abc',
 		updatedAt: '2026-12-22T21:30:18+00:00',
+		activeAgents: [ 'franklin' ],
+		nextAgents: [ 'ledger' ],
 		messages: [ { id: 'm1', role: 'user', text: 'Hello', author: undefined, agent: undefined } ],
 	} );
 
@@ -95,18 +100,123 @@ it( 'reads a WordPress.com site’s conversations', async () => {
 	} );
 } );
 
+it( 'reads file-only turns and ignores unsafe file URLs in site chat history', async () => {
+	const url = 'https://example.test/wp-content/uploads/menu.csv';
+	reply = {
+		body: {
+			result: {
+				tasks: [
+					{
+						contextId: 'direct',
+						status: { state: 'completed' },
+						history: [
+							{
+								messageId: 'sent',
+								role: 'user',
+								parts: [
+									{ kind: 'file', file: { uri: url, name: 'menu.csv', mimeType: 'text/csv' } },
+								],
+							},
+							{
+								messageId: 'reply',
+								role: 'agent',
+								parts: [
+									{ url, filename: 'reply.csv', mediaType: 'text/csv' },
+									{ url: 'data:text/plain,hello' },
+								],
+							},
+						],
+					},
+				],
+			},
+		},
+	};
+	await expect(
+		wpcomSites.conversations!.get( config, 123, 'site-agent', 'direct' )
+	).resolves.toMatchObject( {
+		messages: [
+			{
+				id: 'sent',
+				role: 'user',
+				text: '',
+				files: [ { url, filename: 'menu.csv', mediaType: 'text/csv' } ],
+			},
+			{
+				id: 'reply',
+				role: 'assistant',
+				text: '',
+				files: [ { url, filename: 'reply.csv', mediaType: 'text/csv' } ],
+			},
+		],
+	} );
+} );
+
+it( 'lists a reply only for completed direct chats ending in bot text', async () => {
+	const task = {
+		contextId: 'direct',
+		status: { state: 'completed', timestamp: '2026-12-22T21:30:18+00:00' },
+		history: [
+			{ messageId: 'reply', role: 'agent', parts: [ { kind: 'text', text: 'Build ready.' } ] },
+		],
+	};
+	reply = {
+		body: {
+			result: {
+				tasks: [
+					task,
+					{ ...task, contextId: 'own', history: [ { ...task.history[ 0 ], role: 'user' } ] },
+					{ ...task, contextId: 'working', status: { ...task.status, state: 'working' } },
+					{ ...task, contextId: 'queued', metadata: { nextAgents: [ 'ledger' ] } },
+					{ ...task, contextId: 'channel', metadata: { channel: { id: '42' } } },
+					{
+						...task,
+						contextId: 'progress',
+						history: [
+							{ ...task.history[ 0 ], parts: [ { kind: 'progress', text: 'Building…' } ] },
+						],
+					},
+					{
+						...task,
+						contextId: 'tool',
+						history: [ { ...task.history[ 0 ], parts: [ { kind: 'data', data: {} } ] } ],
+					},
+				],
+			},
+		},
+	};
+	const list = await wpcomSites.conversations!.list( config, 123, 'ledger' );
+	expect( list.filter( ( row ) => row.finishedReply ).map( ( row ) => row.id ) ).toEqual( [
+		'direct',
+	] );
+	expect( list[ 0 ].finishedReply ).toMatchObject( {
+		messageId: 'reply',
+		createdAt: '2026-12-22T21:30:18.000Z',
+		preview: 'Build ready.',
+	} );
+	expect( requests[ 0 ].body ).toMatchObject( {
+		method: 'ListTasks',
+		params: { historyLength: 1 },
+	} );
+} );
+
 it( 'names the agents a site lets the user chat with', async () => {
 	const agents = [ { slug: 'ledger', label: 'Ledger', human_facing: false } ];
 	reply = { body: { code: 200, body: { data: { agents } } } };
 	await expect( wpcomSites.conversations!.agents!( config, 123 ) ).resolves.toEqual( [
 		{ id: 'ledger', name: 'Ledger' },
 	] );
-	reply = { body: { code: 404, body: { code: 'rest_no_route' } } };
+	reply = { body: { code: 200, body: { data: { agents: [] } } } };
 	await expect( wpcomSites.conversations!.agents!( config, 123 ) ).resolves.toEqual( [] );
+	reply = { body: { code: 404, body: { code: 'rest_no_route' } } };
+	await expect( wpcomSites.conversations!.agents!( config, 123 ) ).resolves.toBeNull();
 } );
 
 it( 'lists nothing for a site without the method, and fails when the site can’t be read', async () => {
 	reply = { status: 404, body: { error: { code: -32601, message: 'Method not found' } } };
+	await expect( wpcomSites.conversations!.list( config, 123, 'site-agent' ) ).resolves.toEqual(
+		[]
+	);
+	reply = { status: 403, body: {} };
 	await expect( wpcomSites.conversations!.list( config, 123, 'site-agent' ) ).resolves.toEqual(
 		[]
 	);
@@ -116,6 +226,17 @@ it( 'lists nothing for a site without the method, and fails when the site can’
 	);
 } );
 
+it( 'tells a conversation the person may not read from one that can’t load', async () => {
+	const read = () =>
+		wpcomSites.action!( config, 'readChannelConversation', { site: '123', conversation: 'main' } );
+	reply = {
+		body: { code: 403, body: { code: 'agents_conversation_session_owner_forbidden' } },
+	};
+	await expect( read() ).resolves.toBeNull();
+	reply = { body: { code: 500, body: {} } };
+	await expect( read() ).rejects.toThrow();
+} );
+
 it( 'lists followed threads and all pages of threads shared outside readable channels', async () => {
 	const channel = ( id: number, connector: string ) => ( {
 		id,
@@ -123,6 +244,7 @@ it( 'lists followed threads and all pages of threads shared outside readable cha
 		name: `Channel ${ id }`,
 		main_session_id: 'main',
 		main_activity_gmt: '2026-12-22 21:30:18',
+		viewer_access: { member: 'user:5', can_update: false, can_delete: true, can_leave: true },
 	} );
 	reply = ( body ) => {
 		const { path, body: json } = body as { path: string; body: string };
@@ -158,7 +280,24 @@ it( 'lists followed threads and all pages of threads shared outside readable cha
 			body: {
 				body: {
 					sessions: [
-						{ session_id: 'thread', title: 'Lunch', last_activity_at: '2026-12-22 21:30:18' },
+						{
+							session_id: 'thread',
+							title: 'Lunch',
+							last_activity_at: '2026-12-22 21:30:18',
+							is_following: true,
+							viewer_access: { member: 'user:5', can_leave: true },
+							last_message: {
+								role: 'assistant',
+								author: { agent_slug: 'helper' },
+								preview: 'Ready.',
+								created_gmt: '2026-12-22 21:30:18',
+								message_id: 'reply',
+							},
+							active_agents: [],
+							next_agents: [],
+						},
+						{ session_id: 'left', title: 'Left', is_following: false },
+						{ session_id: 'main', title: 'Main' },
 					],
 				},
 			},
@@ -169,9 +308,29 @@ it( 'lists followed threads and all pages of threads shared outside readable cha
 			{
 				id: '2',
 				name: 'Channel 2',
+				access: { canUpdate: false, canDelete: true, viewer: 'user:5' },
 				mainConversationId: 'main',
 				mainActivityAt: '2026-12-22T21:30:18Z',
-				threads: [ { id: 'thread', title: 'Lunch', updatedAt: '2026-12-22T21:30:18Z' } ],
+				threads: [
+					{
+						id: 'thread',
+						title: 'Lunch',
+						updatedAt: '2026-12-22T21:30:18Z',
+						access: { viewer: 'user:5' },
+						finishedReply: {
+							messageId: 'reply',
+							createdAt: '2026-12-22T21:30:18Z',
+							preview: 'Ready.',
+							agentId: 'helper',
+						},
+						lastMessage: {
+							role: 'assistant',
+							agent: 'helper',
+							preview: 'Ready.',
+							createdAt: '2026-12-22T21:30:18Z',
+						},
+					},
+				],
 			},
 		],
 		addedThreads: [ 'first', 'second' ].map( ( id ) => ( {
@@ -246,13 +405,20 @@ it.each( [
 		result: 'unsupported',
 		body: { channels: [ { id: 1, connector: '', name: 'Old' } ], next_cursor: null },
 	},
-	{ result: 'failed', body: { code: 'ability_invalid_permissions' } },
+	{ result: 'refused', body: { code: 'ability_invalid_permissions' } },
 	{ result: 'failed', body: {} },
 ] )( 'reports a $result channel list', async ( { result, body } ) => {
 	reply = { body: { body } };
 	const listing = wpcomSites.action!( config, 'listChannels', { site: '123' } );
-	if ( result === 'unsupported' ) await expect( listing ).resolves.toBeNull();
-	else await expect( listing ).rejects.toThrow();
+	if ( result === 'failed' ) await expect( listing ).rejects.toThrow();
+	else await expect( listing ).resolves.toBeNull();
+} );
+
+const sent = ( id: string, run_id: string ) => ( {
+	id,
+	role: 'system',
+	content: 'Sent a message to another conversation.',
+	metadata: { sent: { session_id: 'office', message_id: `to-${ id }`, run_id, agent: 'franklin' } },
 } );
 
 it.each( [
@@ -273,6 +439,8 @@ it.each( [
 			session_id: 'main',
 			is_main: true,
 			viewer: 'user:17',
+			active_agents: [ 'franklin' ],
+			next_agents: [ 'ledger' ],
 			owner_type: 'channel',
 			owner_key: '42',
 			title: '',
@@ -284,7 +452,11 @@ it.each( [
 					id: 'm1',
 					role: 'user',
 					content: 'Hello',
-					metadata: { author_id: '17', author_display_name: 'Ana' },
+					metadata: {
+						author_id: '17',
+						author_display_name: 'Ana',
+						origin: { agent: 'franklin', session_id: 'office', run_id: 'r1' },
+					},
 					thread: {
 						session_id: 'thread',
 						title: 'Lunch',
@@ -292,12 +464,22 @@ it.each( [
 						last_activity_at: '2026-12-22 21:30:18',
 					},
 				},
+				sent( 's1', 'r2' ),
+				sent( 's2', 'r3' ),
+				{
+					id: 'm2',
+					role: 'assistant',
+					content: 'I asked Ledger.',
+					metadata: { agent_slug: 'franklin', _agents_chat_run_id: 'r2' },
+				},
 			],
 		},
 		expected: {
 			id: 'main',
 			isMain: true,
 			viewer: 'user:17',
+			activeAgents: [ 'franklin' ],
+			nextAgents: [ 'ledger' ],
 			channelId: '42',
 			messages: [
 				{
@@ -306,13 +488,25 @@ it.each( [
 					text: 'Hello',
 					author: 'Ana',
 					authorId: '17',
+					sentFrom: { conversationId: 'office', runId: 'r1' },
 					thread: {
 						id: 'thread',
 						title: 'Lunch',
 						messageCount: 2,
 						updatedAt: '2026-12-22T21:30:18Z',
 					},
+					// That turn hasn't answered.
+					sentTo: [
+						{
+							id: 's2',
+							conversationId: 'office',
+							messageId: 'to-s2',
+							runId: 'r3',
+							agent: 'franklin',
+						},
+					],
 				},
+				{ id: 'm2', runId: 'r2', sentTo: [ { id: 's1', messageId: 'to-s1' } ] },
 			],
 		},
 	},
@@ -388,6 +582,111 @@ it.each( [
 	}
 );
 
+it( 'parses the same optional reply preview and participants on messages and in the thread list', async () => {
+	const thread = {
+		session_id: 'lunch',
+		title: 'Lunch',
+		origin_item_id: 'm1',
+		message_count: 2,
+		last_message: {
+			role: 'user',
+			author: { author_id: 17, author_display_name: 'Dana' },
+			preview: 'Yes',
+			created_gmt: '2026-12-22 21:30:18',
+		},
+		participants: [
+			{ author_id: 17, author_display_name: 'Dana' },
+			{ agent_slug: 'baker', author_display_name: 'Baker' },
+		],
+	};
+	const expected = {
+		id: 'lunch',
+		title: 'Lunch',
+		originMessageId: 'm1',
+		messageCount: 2,
+		lastMessage: {
+			role: 'user',
+			author: 'Dana',
+			authorId: '17',
+			preview: 'Yes',
+			createdAt: '2026-12-22T21:30:18Z',
+		},
+		participants: [
+			{ type: 'person', id: '17', name: 'Dana' },
+			{ type: 'bot', id: 'baker', name: 'Baker' },
+		],
+	};
+	reply = {
+		body: {
+			body: { sessions: [ thread, { ...thread, session_id: 'empty', last_message: null } ] },
+		},
+	};
+	await expect(
+		wpcomSites.action!( config, 'listChannelThreads', { site: '123', channel: '42' } )
+	).resolves.toMatchObject( {
+		threads: [
+			{ ...expected, joined: false },
+			{ id: 'empty', lastMessage: null },
+		],
+		nextOffset: null,
+	} );
+	reply = {
+		body: {
+			body: {
+				session: {
+					session_id: 'main',
+					title: '',
+					owner_type: 'channel',
+					owner_key: '42',
+					agent_slug: '',
+					message_count: 1,
+					next_cursor: null,
+					messages: [ { id: 'm1', role: 'user', content: 'Lunch?', thread } ],
+				},
+			},
+		},
+	};
+	await expect(
+		wpcomSites.action!( config, 'readChannelConversation', { site: '123', conversation: 'main' } )
+	).resolves.toMatchObject( {
+		messages: [ { id: 'm1', thread: expected } ],
+	} );
+} );
+
+it( 'reads a long channel’s latest messages, then the ones before them', async () => {
+	const all = Array.from( { length: 250 }, ( _, index ) => ( {
+		id: `m${ index }`,
+		role: 'user',
+		content: `Message ${ index }`,
+	} ) );
+	reply = ( body ) => {
+		const { cursor = 0, limit } = JSON.parse( ( body as { body: string } ).body ).input;
+		const end = cursor + limit;
+		const session = {
+			session_id: 'main',
+			owner_type: 'channel',
+			owner_key: '42',
+			title: '',
+			agent_slug: '',
+			message_count: all.length,
+			next_cursor: end < all.length ? end : null,
+			messages: all.slice( cursor, end ),
+		};
+		return { body: { body: { session } } };
+	};
+	const read = async ( before?: number ) => {
+		const { messages, earlier } = ( await wpcomSites.action!( config, 'readChannelConversation', {
+			site: '123',
+			conversation: 'main',
+			...( before && { before: String( before ) } ),
+		} ) ) as SiteConversation;
+		return [ messages[ 0 ].id, messages.at( -1 )!.id, earlier ];
+	};
+	expect( await read() ).toEqual( [ 'm150', 'm249', 150 ] );
+	expect( await read( 150 ) ).toEqual( [ 'm50', 'm149', 50 ] );
+	expect( await read( 50 ) ).toEqual( [ 'm0', 'm49', undefined ] );
+} );
+
 it.each( [
 	'ftp://example.test',
 	'https://user:pass@example.test',
@@ -398,6 +697,50 @@ it.each( [
 		wpcomSites.action!( config, 'updateChannel', { site: '123', channel: '42', site_url } )
 	).rejects.toThrow( 'Enter a valid site address.' );
 	expect( requests ).toHaveLength( 0 );
+} );
+
+it( 'keeps the thread origin when the latest replies no longer include it', async () => {
+	reply = ( body ) => {
+		const { cursor } = JSON.parse( ( body as { body: string } ).body ).input;
+		return {
+			body: {
+				body: {
+					session: {
+						session_id: 'lunch',
+						title: '',
+						owner_type: 'channel',
+						owner_key: '42',
+						agent_slug: '',
+						parent_session_id: 'main',
+						origin_item_id: 'm1',
+						message_count: 101,
+						next_cursor: cursor ? null : 100,
+						messages: cursor
+							? [ { id: 'm2', role: 'user', content: 'Yes' } ]
+							: [
+									{
+										id: 'm1',
+										role: 'user',
+										content: 'Lunch?',
+										metadata: { author_display_name: 'Sam' },
+									},
+							  ],
+					},
+				},
+			},
+		};
+	};
+	await expect(
+		wpcomSites.action!( config, 'readChannelConversation', { site: '123', conversation: 'lunch' } )
+	).resolves.toMatchObject( {
+		earlier: 1,
+		origin: {
+			conversationId: 'main',
+			replyCount: 100,
+			message: { id: 'm1', text: 'Lunch?', author: 'Sam' },
+		},
+		messages: [ { id: 'm2', text: 'Yes' } ],
+	} );
 } );
 
 it.each( [
@@ -516,22 +859,6 @@ it.each( [
 );
 
 it.each( [
-	[ { name: 'agents/delete-channel' }, true ],
-	[ { code: 'rest_ability_not_found' }, false ],
-] )( 'checks for the delete ability without running it (%j)', async ( body, available ) => {
-	reply = { body: { body } };
-	await expect( wpcomSites.action!( config, 'canDeleteChannel', { site: '123' } ) ).resolves.toBe(
-		available
-	);
-	expect( requests ).toHaveLength( 1 );
-	expect( requests[ 0 ].method ).toBe( 'GET' );
-	const url = new URL( requests[ 0 ].path!, 'https://example.test' );
-	expect( url.searchParams.get( 'path' ) ).toBe(
-		'/wp-abilities/v1/abilities/agents/delete-channel'
-	);
-} );
-
-it.each( [
 	[ 'agents_channel_has_children', 409, 'Delete the sub-channels first.' ],
 	[ 'agents_channel_bridged', 400, 'Delete this channel on the platform it belongs to.' ],
 	[ 'ability_invalid_permissions', 403, 'Your WordPress account can’t do this on the site.' ],
@@ -554,6 +881,41 @@ it( 'checks who can manage a channel without needing its main chat', async () =>
 	} );
 } );
 
+it( 'reads bot grants by GET and changes them by POST', async () => {
+	const run = ( action: string ) =>
+		wpcomSites.action!( config, action, { site: '123', agent: 'ledger', user_id: '5' } );
+	reply = { body: { code: 200, body: { data: { users: [] } } } };
+	await expect( run( 'listAgentUsers' ) ).resolves.toEqual( { people: [] } );
+	expect(
+		requests.map( ( { path } ) => {
+			const query = new URL( path!, 'https://example.test' ).searchParams;
+			expect( query.get( 'path' ) ).toContain( '/agents/list-agent-users/run/' );
+			return JSON.parse( query.get( 'query' )! ).input;
+		} )
+	).toEqual( [ { agent: 'ledger' }, { agent: '*' } ] );
+	reply = ( body ) => ( {
+		body: { code: 200, body: { data: body ? { granted: true } : { users: [] } } },
+	} );
+	await expect( run( 'grantAgentAccess' ) ).resolves.toEqual( { success: true } );
+	reply = { body: { code: 200, body: { data: { revoked: true } } } };
+	await expect( run( 'revokeAgentAccess' ) ).resolves.toEqual( { success: true } );
+	expect( requests.map( ( { method } ) => method ) ).toEqual( [
+		'GET',
+		'GET',
+		'GET',
+		'POST',
+		'POST',
+	] );
+	expect( requests[ 3 ].body ).toMatchObject( {
+		path: '/wp-abilities/v1/abilities/agents/grant-agent-access/run/',
+		body: JSON.stringify( { input: { agent: 'ledger', user_id: 5, role: 'operator' } } ),
+	} );
+	expect( requests[ 4 ].body ).toMatchObject( {
+		path: '/wp-abilities/v1/abilities/agents/revoke-agent-access/run/',
+		body: JSON.stringify( { input: { agent: 'ledger', user_id: 5 } } ),
+	} );
+} );
+
 it( 'reads who is in a conversation, and changes when a bot answers there', async () => {
 	const members = [ { member: 'user:5', name: 'Dana' } ];
 	reply = { body: { code: 200, body: { data: { members, can_update: true } } } };
@@ -571,4 +933,174 @@ it( 'reads who is in a conversation, and changes when a bot answers there', asyn
 	};
 	await expect( run( 'updateMember', change ) ).rejects.toThrow( 'can’t do this' );
 	expect( requests.map( ( { method } ) => method ) ).toEqual( [ 'GET', 'POST', 'POST' ] );
+} );
+
+const question = {
+	text: 'Which site?',
+	choices: [ { label: 'Staging', description: 'Test here' } ],
+	multiple: false,
+	allow_text: true,
+	max_files: 1,
+	state: 'open',
+};
+
+it( 'reads questions and answer references from chat history and ignores malformed questions', async () => {
+	reply = {
+		body: {
+			result: {
+				tasks: [
+					{
+						contextId: 'direct',
+						status: {},
+						history: [
+							{
+								messageId: 'q',
+								role: 'agent',
+								taskId: 'direct',
+								parts: [],
+								metadata: { input_required: question },
+							},
+							{
+								messageId: 'answer',
+								role: 'user',
+								parts: [ { text: 'Staging' } ],
+								metadata: { answer_to: 'q' },
+							},
+							{
+								messageId: 'bad',
+								role: 'agent',
+								parts: [ { text: 'Fallback' } ],
+								metadata: { input_required: { ...question, multiple: 'yes' } },
+							},
+						],
+					},
+				],
+			},
+		},
+	};
+	const result = await wpcomSites.conversations!.get( config, 123, 'ledger', 'direct' );
+	expect(
+		result.messages.map( ( { id, question, answerTo, text } ) => [ id, question, answerTo, text ] )
+	).toEqual( [
+		[ 'q', question, undefined, '' ],
+		[ 'answer', undefined, 'q', 'Staging' ],
+		[ 'bad', undefined, undefined, 'Fallback' ],
+	] );
+} );
+
+it( 'uses the run already in a channel thread transcript when answering', async () => {
+	const task = { id: 'asking-run', contextId: 'thread', status: { state: 'TASK_STATE_WORKING' } };
+	reply = ( body ) =>
+		( body as { method?: string } ).method === 'SendMessage'
+			? { status: 202, body: { result: { task } } }
+			: {
+					body: {
+						code: 200,
+						body: {
+							session: {
+								session_id: 'thread',
+								owner_type: 'channel',
+								owner_key: '42',
+								title: '',
+								agent_slug: '',
+								message_count: 1,
+								next_cursor: null,
+								viewer: 'user:17',
+								messages: [
+									{
+										id: 'q',
+										role: 'assistant',
+										metadata: {
+											input_required: question,
+											_agents_chat_run_id: task.id,
+											agent_slug: 'ledger',
+										},
+									},
+								],
+							},
+						},
+					},
+			  };
+	const result = ( await wpcomSites.action!( config, 'readChannelConversation', {
+		site: '123',
+		conversation: 'thread',
+	} ) ) as SiteConversation;
+	const [ message ] = result.messages;
+	expect( message ).toMatchObject( {
+		id: 'q',
+		agent: 'ledger',
+		question: { ...question, taskId: task.id },
+	} );
+	const file = {
+		url: 'https://example.test/menu.csv',
+		filename: 'menu.csv',
+		mediaType: 'text/csv',
+	};
+	const ai = await wpcomSites.agent!( config, 123, {
+		agentId: 'ledger',
+		sessionId: result.id,
+		files: [ file ],
+		answer: { messageId: message.id, taskId: message.question?.taskId },
+	} );
+	const output = await ai.stream!(
+		ai.model,
+		normalizeContext( {
+			messages: [ { role: 'user', content: 'Staging', timestamp: 0 } ],
+		} )
+	).result();
+	expect( output.stopReason ).toBe( 'stop' );
+	expect( requests.map( ( { body } ) => ( body as { method?: string } ).method ) ).toEqual( [
+		undefined,
+		'SendMessage',
+	] );
+	expect( requests[ 1 ].body ).toMatchObject( {
+		params: {
+			message: {
+				contextId: 'thread',
+				taskId: 'asking-run',
+				metadata: { answer_to: 'q' },
+				parts: [ { text: 'Staging' }, file ],
+			},
+		},
+	} );
+} );
+
+it( 'finds the matching waiting task and reports when the question closes before sending', async () => {
+	reply = ( body ) =>
+		( body as { method: string } ).method === 'ListTasks'
+			? {
+					body: {
+						result: {
+							tasks: [ 'other', 'q' ].map( ( messageId ) => ( {
+								id: `run-${ messageId }`,
+								contextId: 'direct',
+								status: {
+									state: 'TASK_STATE_INPUT_REQUIRED',
+									message: { messageId, taskId: `run-${ messageId }` },
+								},
+							} ) ),
+						},
+					},
+			  }
+			: { body: { error: { code: -32004, message: 'Unsupported operation' } } };
+	const ai = await wpcomSites.agent!( config, 123, {
+		agentId: 'ledger',
+		sessionId: 'direct',
+		answer: { messageId: 'q' },
+	} );
+	const output = await ai.stream!(
+		ai.model,
+		normalizeContext( {
+			messages: [ { role: 'user', content: 'Custom', timestamp: 0 } ],
+		} )
+	).result();
+	expect( output.errorMessage ).toBe( 'This question is no longer open.' );
+	expect( requests.map( ( { body } ) => body ) ).toMatchObject( [
+		{ method: 'ListTasks', params: { contextId: 'direct', status: 'TASK_STATE_INPUT_REQUIRED' } },
+		{
+			method: 'SendMessage',
+			params: { message: { taskId: 'run-q', metadata: { answer_to: 'q' } } },
+		},
+	] );
+	expect( requests[ 0 ].headers[ 'a2a-version' ] ).toBe( '1.0' );
 } );

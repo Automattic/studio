@@ -1,8 +1,9 @@
 import { GOOGLE_MODELS } from '@earendil-works/pi-ai/providers/google.models';
 import { fetchModelList, piCatalog, versionOf } from '../catalog';
-import { GEMINI_MODELS_URL } from './account';
 import { GEMINI_AI_MODELS } from './descriptor';
 import type { GeminiConfig } from './config';
+
+export const GEMINI_MODELS_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 /**
  * Gemini chat models, such as `gemini-3.8-flash`, `gemini-3.1-flash-lite-preview`,

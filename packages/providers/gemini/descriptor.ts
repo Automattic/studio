@@ -9,6 +9,8 @@ export const GEMINI_AI_MODELS = [
 	{ id: 'gemini-4-carbon', label: () => 'Gemini 4 Carbon' },
 ] as const satisfies readonly AiModel[];
 
+export const GEMINI_CHEAP_MODEL = 'gemini-2.5-flash-lite';
+
 export const geminiConnectInput = () =>
 	z.object( {
 		apiKey: z
@@ -58,7 +60,7 @@ export const geminiProvider: Provider< GeminiConfig > = {
 		models: GEMINI_AI_MODELS,
 		defaultModel: 'gemini-helium',
 		designModel: 'gemini-4-neon',
-		cheapModel: 'gemini-2.5-flash-lite',
+		cheapModel: GEMINI_CHEAP_MODEL,
 		catalog: { prefixes: [ 'gemini-' ] },
 		generatesImages: () => true,
 	},

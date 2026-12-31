@@ -705,7 +705,7 @@ function LiveBotDeleteDialog( {
 			error={ remove.error }
 			errorDescription={ remove.error ? errorMessage( remove.error ) : undefined }
 			description={ __(
-				"This deletes its instructions and everything it remembers, and pauses its automations. Its replies stay in the site's chats. You can't undo this."
+				'This deletes its instructions and everything it remembers, and pauses its automations. Its replies stay in the site’s chats. You can’t undo this.'
 			) }
 			finalFocus={ () =>
 				( ! deleting.current && returnFocus.current ) || fallbackFocus.current || true

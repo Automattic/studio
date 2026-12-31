@@ -88,6 +88,34 @@ describe( 'connecting Anthropic', () => {
 		);
 	} );
 
+	it( 'saves only the models the account may use', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn( async () => Response.json( { data: [ { id: 'claude-haiku-5-5' } ] } ) )
+		);
+
+		await expect(
+			anthropicAccount.connect( 'setup-token', { token: 'sk-ant-oat01-token' } )
+		).resolves.toMatchObject( { models: [ { id: 'claude-haiku-5-5' } ] } );
+	} );
+
+	it( 'saves no models when the account has every one Studio lists, dated or not', async () => {
+		const data = [
+			{ id: 'claude-sonnet-5-6' },
+			{ id: 'claude-opus-5-6' },
+			{ id: 'claude-fable-5-2' },
+			{ id: 'claude-haiku-5-5-20261001' },
+		];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn( async () => Response.json( { data } ) )
+		);
+
+		await expect(
+			anthropicAccount.connect( 'api-key', { apiKey: 'sk-ant-key' } )
+		).resolves.toEqual( { method: 'api-key', apiKey: 'sk-ant-key' } );
+	} );
+
 	it( 'stores a subscription token sent with Bearer auth, and refuses an API key in its place', async () => {
 		const fetchMock = vi.fn().mockResolvedValue( { ok: false, status: 403 } );
 		vi.stubGlobal( 'fetch', fetchMock );

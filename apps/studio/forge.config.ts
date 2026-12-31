@@ -246,10 +246,12 @@ const config: ForgeConfig = {
 				} );
 
 			// Packages that ship prebuilt binaries per platform, such as the keychain's, install the
-			// target's: Windows and Linux arm64 builds run on x64 machines.
+			// target's: Windows and Linux arm64 builds run on x64 machines. Install scripts run on the build
+			// machine, where koffi's can't load the target's binary and then needs CMake to compile one.
 			const targetEnv = {
 				npm_config_os: platform,
 				npm_config_cpu: arch,
+				npm_config_ignore_scripts: 'true',
 				...( platform === 'linux' && { npm_config_libc: 'glibc' } ),
 			};
 

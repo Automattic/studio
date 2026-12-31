@@ -192,7 +192,7 @@ export function PreviewTabs( {
 		const realm = getPreviewRealm( tab.path );
 		trackOpen( tab.path, 'external' );
 		const opening = liveUrl
-			? connector.openExternalUrl( resolvePreviewUrl( liveUrl, tab.path, true ) )
+			? connector.openExternalUrl( resolvePreviewUrl( liveUrl, tab.path, true ), siteId )
 			: connector.openSiteUrl( siteId, tab.path, {
 					autoLogin: realm !== 'frontend' && ! tab.path.startsWith( '/studio-auto-login' ),
 			  } );

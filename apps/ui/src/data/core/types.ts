@@ -888,8 +888,9 @@ export interface Connector {
 	// params (channel/ui_version); see `docs/design-docs/analytics-tracks.md`.
 	trackEvent( eventName: TracksEventName, props?: TracksProps, siteId?: string ): Promise< void >;
 
-	// External links
-	openExternalUrl( url: string ): Promise< void >;
+	// External links. `liveSite` is the live site the page is on: the Desktop app also opens one that
+	// only its server can.
+	openExternalUrl( url: string, liveSite?: string ): Promise< void >;
 
 	// Sends feedback about WordPress Studio to the WordPress Studio team and returns the ID the
 	// service assigned it. Needs the WordPress.com login. Absent where the host can't send it.

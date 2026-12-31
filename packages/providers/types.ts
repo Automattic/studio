@@ -293,6 +293,8 @@ export interface ProviderSitesInfo< Site extends RemoteSite = RemoteSite > {
 	pull: boolean;
 	// Whether a push or pull can include only part of the site.
 	selective: boolean;
+	// Whether the site can list and restore checkpoints from pushes over SSH.
+	serverCheckpoints?( site: Site ): boolean;
 	// What a push sends: the site's WordPress archive, or a static export of its pages.
 	content: 'archive' | 'static';
 	// How a new site is made: a checkout on the provider's site, which then
@@ -375,6 +377,9 @@ export interface Provider< Config = unknown, Site extends RemoteSite = RemoteSit
 		paidDefaultModel?: AiModelId;
 		// The model that designs a site, whatever model the chat is on; the chat's without one.
 		designModel?: AiModelId;
+		// The cheapest model, for a short call beside the chat such as suggesting the next message:
+		// one model, or the one that goes with the chat's. Without one, Studio makes no such call.
+		cheapModel?: AiModelId | ( ( chatModel: AiModelId ) => AiModelId | undefined );
 		// Whether the account generates images; without it, the provider doesn't.
 		generatesImages?( config: Config ): boolean;
 		// The provider runs more models than it lists: the account's owner picks which to offer
@@ -720,6 +725,8 @@ export interface MovingBot {
 		bundle: { files?: Record< string, string > } & Record< string, unknown >;
 		running: string[];
 		paused: string[];
+		// When those for a single run are, in seconds, by the same chats. The bundle leaves it out.
+		once: Record< string, number >;
 	} >;
 	// Pauses its automations here, before any runs on the site. Fails when they changed since the export.
 	holdAutomations(): Promise< void >;
@@ -905,6 +912,7 @@ export interface RemoteCheckpoint {
 	id: string;
 	createdAt: string;
 	contents: ( 'database' | 'plugins' | 'themes' | 'drop-in' )[];
+	savedBefore?: 'push' | 'restore';
 	// Older backups have no record of the site they belong to and cannot be restored.
 	unknownOrigin?: { path: string };
 }
@@ -948,7 +956,8 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 	// The conversations one of the site's agents keeps on the site, for the user to read.
 	conversations?: {
 		// The agents that can take part, under the ids the conversations use.
-		agents?( config: Config | undefined, id: Site[ 'id' ] ): Promise< SiteAgent[] >;
+		// Null means the site could not list agents; an empty list means none are available.
+		agents?( config: Config | undefined, id: Site[ 'id' ] ): Promise< SiteAgent[] | null >;
 		list(
 			config: Config | undefined,
 			id: Site[ 'id' ],
@@ -988,7 +997,8 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		config: Config | undefined,
 		name: string,
 		input: Record< string, string >,
-		site?: Site
+		site?: Site,
+		client?: AgentClient
 	): Promise< unknown >;
 	// A new site to push to, for a provider that can create one.
 	create?( config: Config | undefined, site: NewSite ): Promise< Site >;
@@ -1006,6 +1016,9 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		content: PushContent,
 		options: PushSyncOptions & {
 			preview?: PreviewOptions;
+			// When Studio found nothing changed on the live site (ISO 8601): the push stops with a
+			// `LiveChangedError` when something did since, before it replaces the live database.
+			unchangedAt?: string;
 			// The stored config, renewed if needed, for a push that outlasts its credential.
 			renewConfig?: () => Promise< Config | undefined >;
 		},
@@ -1276,16 +1289,40 @@ export interface SiteApproval {
 	changes: SiteApprovalChange[];
 	canApprove: boolean;
 	canDecline: boolean;
+	agent?: string;
+	tool?: string;
 }
 
 export type SiteApprovalAction =
 	| 'approvals'
 	| 'resolveApproval'
 	| 'approvalMode'
-	| 'setApprovalMode';
+	| 'setApprovalMode'
+	| 'approvalTools';
 
 /** Whether a person is asked about what a site's bot wants to change, or has it approved for them. */
 export type SiteApprovalMode = 'ask' | 'approve';
+
+export interface SiteApprovalModes {
+	mode: SiteApprovalMode;
+	source?: 'person' | 'agent' | 'default';
+	// Only for who manages the bot: what counts for everyone, and what differs from that.
+	everyone?: SiteApprovalMode;
+	exceptions?: SiteApprovalException[];
+}
+
+/** What counts for one person, one tool, or one person using one tool. */
+export interface SiteApprovalException {
+	person?: string;
+	tool?: string;
+	mode: SiteApprovalMode;
+}
+
+/** A tool that can make changes a person is asked about. */
+export interface SiteApprovalTool {
+	name: string;
+	label: string;
+}
 
 /** What a site does by itself, on a schedule or when another service asks. */
 export interface SiteAutomation {
@@ -1335,7 +1372,7 @@ export type SiteAutomationAction =
 	| 'changeAutomation'
 	| 'editAutomation';
 
-export type SiteBotAction = 'createBot' | 'readBot' | 'updateBot';
+export type SiteBotAction = 'createBot' | 'readBot' | 'updateBot' | 'deleteBot';
 
 type SiteBotSkill = { name: string; description: string; instructions: string };
 

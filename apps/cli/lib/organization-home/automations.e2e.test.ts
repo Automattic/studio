@@ -16,13 +16,15 @@ const phpVersion = resolveSupportedPhpVersion( DEFAULT_PHP_VERSION );
 const DATA_MACHINE = `<?php
 define( 'DISABLE_WP_CRON', true );
 class WP_Error { function __construct( public $message ) {} function get_error_message() { return $this->message; } }
-class Data { static $flows = array(); static $processed = array(); static $feed = array(); static $fail = ''; static $next = 1; }
+class Data { static $flows = array(); static $processed = array(); static $feed = array(); static $fail = ''; static $jobs = array(); static $next = 1; }
 function add_filter() {}
 function add_action() {}
 function is_wp_error( $value ) { return $value instanceof WP_Error; }
 function wp_json_encode( $value ) { return json_encode( $value ); }
 function wp_slash( $value ) { return $value; }
 function wp_timezone_string() { return 'Europe/Amsterdam'; }
+function wp_timezone() { return new DateTimeZone( wp_timezone_string() ); }
+function wp_date( $format, $time ) { return ( new DateTimeImmutable( '@' . $time ) )->setTimezone( wp_timezone() )->format( $format ); }
 function get_users() { return array( 1 ); }
 function wp_set_current_user() {}
 function get_option( $name, $default = false ) { return $default; }
@@ -62,7 +64,7 @@ function run( $name, $input ) {
 		case 'datamachine/get-handler-config-fields':
 			return array( 'fields' => array( 'feed_url' => array( 'label' => 'Feed', 'type' => 'text', 'required' => true ), 'search' => array( 'label' => 'Search', 'type' => 'text' ) ) );
 		case 'datamachine/get-jobs':
-			return array( 'jobs' => array() );
+			return array( 'jobs' => Data::$jobs[ $input['flow_id'] ] ?? array() );
 		case 'datamachine/export-agent':
 			$flows = array_values( array_filter( Data::$flows, static fn( $flow ) => $input['agent'] === end( $flow['flow_config'] )['handler_config']['agent'] ) );
 			usort( $flows, static fn( $a, $b ) => strcmp( $a['flow_name'], $b['flow_name'] ) );
@@ -173,6 +175,26 @@ describe( 'the automations of the organization’s home', { tags: [ 'e2e' ] }, (
 		expect( result ).toEqual( [
 			'datamachine/mark-items-processed: It failed.',
 			{ Before: true },
+		] );
+	} );
+
+	it( 'drops a single run once it’s done, and keeps one that failed to try again', () => {
+		const result = run( `
+			$once = static function ( $name, $status ) {
+				$id = add_flow( 'ledger', $name );
+				Data::$flows[ $id ]['scheduling_config'] = array( 'interval' => 'one_time', 'timestamp' => strtotime( '2027-01-04 08:00 UTC' ) ) + Data::$flows[ $id ]['scheduling_config'];
+				$flow = studio_get_automation( $id );
+				// Data Machine forgets the schedule when it ends.
+				Data::$flows[ $id ]['scheduling_config'] = array( 'interval' => 'manual' );
+				Data::$jobs[ $id ] = array( array( 'job_id' => 9, 'status' => $status ) );
+				return studio_finish_once( $flow );
+			};
+			$failed = array( $once( 'Done', 'completed' ), $once( 'Broken', 'failed - chat_run_failed' ) );
+			return array( $failed, array_column( studio_list_automations(), 'schedule', 'name' ), array_column( Data::$flows, 'enabled', 'flow_name' ) );` );
+		expect( result ).toEqual( [
+			[ false, true ],
+			{ Broken: '2027-01-04 09:00' },
+			{ Broken: false },
 		] );
 	} );
 } );

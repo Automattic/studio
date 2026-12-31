@@ -319,6 +319,8 @@ export function createInMemoryConnector(
 		setSiteCheckpointsEnabled: async ( siteId, enabled ) =>
 			updateSite( siteId, { checkpointsEnabled: enabled ? undefined : false } ),
 		getCheckpoints: async ( siteId ) => state.checkpoints[ siteId ] ?? [],
+		getServerCheckpoints: async () => [],
+		restoreServerCheckpoint: async () => {},
 		createCheckpoint: async ( siteId, name ) => {
 			const checkpoint = makeCheckpoint( {
 				id: `checkpoint-${ nextId++ }`,
@@ -401,7 +403,7 @@ export function createInMemoryConnector(
 		} ),
 		listSiteConversations: async () => [],
 		sendSiteConversationMessage: async () => undefined,
-		listConversationAgents: async () => [],
+		listConversationAgents: async () => null,
 		getSiteConversation: async () => {
 			throw new Error( 'Mock the conversation to open it in this test.' );
 		},
@@ -899,6 +901,7 @@ export function createInMemoryConnector(
 			siteActivation: true,
 			globalSkills: true,
 			checkpoints: true,
+			serverCheckpoints: true,
 			staticSiteImport: true,
 			...overrides.capabilities,
 		},

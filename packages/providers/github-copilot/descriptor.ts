@@ -46,6 +46,7 @@ export const githubCopilotProvider: Provider< GithubCopilotConfig > = {
 		models: GITHUB_COPILOT_AI_MODELS,
 		defaultModel: 'claude-sonnet-5-5',
 		designModel: 'claude-opus-5-5',
+		cheapModel: 'claude-haiku-5-5',
 		catalog: { prefixes: GITHUB_COPILOT_MODEL_PREFIXES },
 	},
 };

@@ -110,6 +110,7 @@ import type {
 	ProviderSites,
 	SiteAgent,
 	SiteLink,
+	RemoteCheckpoint,
 	SitesProviderId,
 } from '@studio/providers';
 
@@ -255,6 +256,8 @@ interface ConnectorCapabilities {
 	globalSkills: boolean;
 	// The host saves, lists and restores sites' checkpoints.
 	checkpoints?: boolean;
+	// The host lists and restores the checkpoints pushes leave on a live site's server.
+	serverCheckpoints?: boolean;
 	// The host creates a site from a static HTML folder or website URL (`createSite`'s
 	// `staticImportSource`).
 	staticSiteImport?: boolean;
@@ -347,6 +350,19 @@ export interface Connector {
 	// Checkpoints: save points of a site's files and database. Gated by `capabilities.checkpoints`.
 	// The site's checkpoints, newest first.
 	getCheckpoints( siteId: string ): Promise< Checkpoint[] >;
+	// What pushes left on a connected live site's server, newest first. Gated by
+	// `capabilities.serverCheckpoints`.
+	getServerCheckpoints(
+		siteId: string,
+		provider: SitesProviderId,
+		remoteSiteId: string | number
+	): Promise< RemoteCheckpoint[] >;
+	restoreServerCheckpoint(
+		siteId: string,
+		provider: SitesProviderId,
+		remoteSiteId: string | number,
+		checkpointId: string
+	): Promise< void >;
 	// Saves a manual checkpoint now, named `name` when given.
 	createCheckpoint( siteId: string, name?: string ): Promise< Checkpoint >;
 	// Saves the site's current state as a "Before restore" checkpoint, unless its latest checkpoint
@@ -498,8 +514,11 @@ export interface Connector {
 		conversationId: string,
 		message: SiteConversationMessage
 	): Promise< void >;
-	// The site's agents that can take part in its conversations.
-	listConversationAgents( provider: SitesProviderId, id: string | number ): Promise< SiteAgent[] >;
+	// The site's agents that can take part in its conversations, or null if it cannot list them.
+	listConversationAgents(
+		provider: SitesProviderId,
+		id: string | number
+	): Promise< SiteAgent[] | null >;
 	getSiteConversation(
 		provider: SitesProviderId,
 		id: string | number,
@@ -1130,6 +1149,8 @@ export interface UserPreferences {
 	hideFrontendAdminBar?: boolean;
 	// Save annotation notes for a combined send.
 	batchAnnotations?: boolean;
+	// Offer a next message in the composer once a reply ends.
+	promptSuggestions?: boolean;
 	// Multiplayer mode, an experimental feature. Read-only.
 	multiplayer?: boolean;
 	// Voice input in the composer, an experimental feature. Read-only.

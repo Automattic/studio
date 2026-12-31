@@ -37,6 +37,9 @@ interface LiveAgentEvents {
 	sendingAnswers: boolean;
 	questionRequestId?: string;
 	queuePauseReason: QueuePauseReason | null;
+	// The next message the last run suggested, for the composer to offer.
+	suggestedPrompt?: string;
+	dismissSuggestedPrompt: () => void;
 	editingQueuedPromptId?: string;
 	editQueuedPrompt: ( id: string ) => void;
 	finishEditingQueuedPrompt: ( id: string ) => void;
@@ -224,6 +227,10 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 		sendingAnswers: !! state.sendingAnswers,
 		questionRequestId: state.questionRequestId,
 		queuePauseReason: state.queuePauseReason,
+		suggestedPrompt: state.suggestedPrompt,
+		dismissSuggestedPrompt: () => {
+			if ( sessionId ) dispatchSession( sessionId, { type: 'prompt_suggestion_dismissed' } );
+		},
 		editingQueuedPromptId: state.editingQueuedPromptId,
 		editQueuedPrompt: ( id ) => {
 			if ( sessionId ) dispatchSession( sessionId, { type: 'queue_edit_start', id } );

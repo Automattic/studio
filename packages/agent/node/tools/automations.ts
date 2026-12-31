@@ -5,6 +5,7 @@ import {
 	LOCAL_OVERWRITE,
 	READ_ONLY,
 } from '@studio/agent/core/tools/define-tool';
+import { isSingleRun } from '@studio/common/sites/organization-bots';
 import { __, sprintf } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import type { Automations } from '@studio/agent/core/system-prompt';
@@ -81,7 +82,7 @@ export const createAutomationTools = (
 		),
 		defineTool(
 			'save_automation',
-			'Adds or changes an automation: something you do by yourself again and again on a schedule. The user sees it on a card and approves it first, so don’t ask before. Each run sends you `message` in this chat, where you reply. It runs only while WordPress Studio is open, and catches up once when that opens later.',
+			'Adds or changes an automation: something you do by yourself again and again on a schedule, or once at a later time, such as a reminder. The user sees it on a card and approves it first, so don’t ask before. Each run sends you `message` in this chat, where you reply. It runs only while WordPress Studio is open, and catches up once when that opens later. One for a single run is gone once it has run.',
 			{
 				automation: Type.Optional(
 					Type.String( { description: 'The id of the one to change. Leave out to add one.' } )
@@ -109,7 +110,7 @@ export const createAutomationTools = (
 				),
 				schedule: Type.String( {
 					description:
-						'A cron expression with five fields, in the user’s own time, such as `0 9 * * 1`. At most every 15 minutes.',
+						'A cron expression with five fields, in the user’s own time, such as `0 9 * * 1`. At most every 15 minutes. For a single run, its date and time instead, such as `2027-01-04 09:00`.',
 				} ),
 				when: Type.String( {
 					minLength: 1,
@@ -121,10 +122,21 @@ export const createAutomationTools = (
 				const { next, reads, details = [] } = await preview( change.schedule, change.source );
 				const [ first, second ] = next;
 				if ( ! first ) {
-					throw new Error( 'That schedule isn’t a cron expression with a time to come.' );
+					throw new Error(
+						`That schedule isn’t a cron expression or a date and time to come. It’s ${ new Date().toString() } now.`
+					);
 				}
 				if ( second && second - first < SHORTEST ) {
 					throw new Error( 'An automation runs at most every 15 minutes.' );
+				}
+				const once = isSingleRun( change.schedule );
+				if ( once ) {
+					// Words like “tomorrow” would be wrong a day later.
+					change.when = sprintf(
+						/* translators: %s: a date and time */
+						__( 'Once: %s' ),
+						formatTime( first )
+					);
 				}
 				const paused = ( await list() ).some( ( { id, paused } ) => id === automation && paused );
 				const approved = await isApproved(
@@ -140,6 +152,8 @@ export const createAutomationTools = (
 						change.when,
 						paused
 							? __( 'It stays paused until you resume it.' )
+							: once
+							? undefined
 							: sprintf(
 									/* translators: %s: a date and time */
 									__( 'Next run: %s' ),
@@ -157,7 +171,7 @@ export const createAutomationTools = (
 							: [] ),
 						change.message,
 						__( 'It replies in this chat, and only runs while WordPress Studio is open.' ),
-					]
+					].filter( ( detail ) => detail !== undefined )
 				);
 				if ( ! approved ) {
 					return declined();

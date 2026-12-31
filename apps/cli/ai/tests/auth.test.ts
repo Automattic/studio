@@ -10,6 +10,7 @@ import { ConnectError, type ProviderId } from '@studio/providers';
 import { vi } from 'vitest';
 import {
 	resolveAiConnection,
+	resolveCheapAiConnection,
 	resolveDesignModels,
 	resolveImageGenerator,
 	resolveInitialAiProvider,
@@ -261,6 +262,26 @@ describe( 'AI auth helpers', () => {
 		expect( String( vi.mocked( fetch ).mock.lastCall![ 0 ] ) ).toBe(
 			'https://api.openai.com/v1/images/generations'
 		);
+	} );
+
+	it( 'connects to the provider’s cheapest model for a call beside the chat, or to nothing', async () => {
+		const opus = { provider: 'anthropic', model: 'claude-opus-5-6' } as const;
+		const kimi = { provider: 'openrouter', model: 'openrouter/moonshotai/kimi-k3' } as const;
+
+		storeConfigs( {
+			anthropic: { method: 'api-key', apiKey: 'saved-key' },
+			openrouter: { apiKey: 'sk-or' },
+		} );
+		await expect( resolveCheapAiConnection( opus ) ).resolves.toMatchObject( {
+			apiKey: 'saved-key',
+			model: { id: 'claude-haiku-5-5' },
+		} );
+		// OpenRouter has no cheap model of Kimi's maker.
+		await expect( resolveCheapAiConnection( kimi ) ).resolves.toBeUndefined();
+
+		// Not connected: nothing, and no error to show.
+		storeConfigs( {} );
+		await expect( resolveCheapAiConnection( opus ) ).resolves.toBeUndefined();
 	} );
 
 	it( 'designs with the provider’s own model, and offers Strong only with AI credits to spend', async () => {

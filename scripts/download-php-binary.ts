@@ -13,12 +13,10 @@
  *   node --experimental-strip-types scripts/download-php-binary.ts 8.4 darwin arm64
  */
 
-import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { z } from 'zod';
-import { downloadFile } from '../packages/common/lib/download-file.ts';
 import { extractZip } from '../packages/common/lib/extract-zip.ts';
 import { isErrnoException } from '../packages/common/lib/is-errno-exception.ts';
 import {
@@ -32,6 +30,7 @@ import {
 	type SupportedPHPVersion,
 	RecommendedPHPVersion,
 } from '../packages/common/types/php-versions.ts';
+import { downloadPhpBinary } from './lib/php-binary-download.ts';
 
 const versionSchema = z.enum( SupportedPHPVersions );
 const platformSchema = z.enum( [ 'darwin', 'win32', 'linux' ] );
@@ -93,26 +92,7 @@ async function main(): Promise< void > {
 		const downloadPath = path.join( binDir, getArchiveFileName( downloadInfo.url ) );
 
 		try {
-			console.log(
-				`Downloading PHP ${ downloadInfo.patchVersion } package ${ downloadInfo.packageId } for ${ platformKey }…`
-			);
-			console.log( `  URL: ${ downloadInfo.url }` );
-			await downloadFile( downloadInfo.url, downloadPath, ( downloaded, total ) => {
-				const dl = ( downloaded / 1024 / 1024 ).toFixed( 1 );
-				const tot = total ? ` / ${ ( total / 1024 / 1024 ).toFixed( 1 ) } MB` : '';
-				process.stdout.write( `\r  ${ dl } MB${ tot }` );
-			} );
-			console.log( '\nDownload complete.' );
-
-			console.log( 'Verifying SHA-256…' );
-			const data = await fs.promises.readFile( downloadPath );
-			const actual = crypto.createHash( 'sha256' ).update( data ).digest( 'hex' );
-			if ( actual !== downloadInfo.sha ) {
-				throw new Error(
-					`SHA-256 mismatch:\n  expected ${ downloadInfo.sha }\n  got      ${ actual }`
-				);
-			}
-			console.log( '  Hash OK.' );
+			await downloadPhpBinary( downloadInfo, downloadPath, platformKey );
 
 			console.log( 'Extracting PHP package…' );
 			const tmpDir = os.tmpdir();

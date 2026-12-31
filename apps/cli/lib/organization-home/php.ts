@@ -672,7 +672,7 @@ function studio_is_on( $flow ) {
 
 // Changes with any of the bot's automations, so a move can tell that it has them all as they are now.
 function studio_get_automations_version( $id ) {
-	return md5( wp_json_encode( array_map( static fn( $flow ) => array( $flow['flow_name'], $flow['sends'], $flow['source'], $flow['scheduling_config']['cron_expression'], studio_is_on( $flow ) ), studio_get_bot_automations( $id ) ) ) );
+	return md5( wp_json_encode( array_map( static fn( $flow ) => array( $flow['flow_name'], $flow['sends'], $flow['source'], studio_get_schedule( $flow ), studio_is_on( $flow ) ), studio_get_bot_automations( $id ) ) ) );
 }
 
 // Everything the bot is and knows, without saved credentials. Its picture is a file only this home
@@ -684,6 +684,7 @@ function studio_export_bot( $id ) {
 	$automations = studio_get_bot_automations( $id );
 	$chats       = static fn( $flows ) => array_values( array_map( static fn( $flow ) => $flow['sends']['session_id'], $flows ) );
 	$moving      = $chats( $automations );
+	$singles     = array_filter( $automations, 'studio_is_once' );
 	// The export numbers what's in it from 1, so an automation is found by the chat it writes in.
 	$flows = array();
 	foreach ( $bundle['flows'] as $flow ) {
@@ -708,6 +709,8 @@ function studio_export_bot( $id ) {
 		'bundle'  => array( 'pipelines' => $pipelines, 'flows' => array_column( $flows, 'flow' ) ) + $bundle,
 		'running' => $chats( array_filter( $automations, 'studio_is_on' ) ),
 		'paused'  => $chats( array_filter( $automations, static fn( $flow ) => ! studio_is_on( $flow ) ) ),
+		// A bundle doesn't carry when a single run is.
+		'once'    => (object) array_combine( $chats( $singles ), array_map( static fn( $flow ) => (int) $flow['scheduling_config']['timestamp'], array_values( $singles ) ) ),
 		'version' => studio_get_automations_version( $id ),
 	);
 }
@@ -871,6 +874,23 @@ function studio_get_automation( $id ) {
 	return studio_get_automations()[ $id ] ?? throw new Exception( 'There is no automation ' . $id . '.' );
 }
 
+function studio_is_once( $flow ) {
+	return 'one_time' === ( $flow['scheduling_config']['interval'] ?? '' );
+}
+
+// The time of a single run on the person's clock, or nothing when the schedule isn't one.
+function studio_read_once( $schedule ) {
+	$date = DateTimeImmutable::createFromFormat( '!Y-m-d H:i', $schedule, wp_timezone() );
+	// PHP moves a day that doesn't exist to the next one.
+	return $date && $date->format( 'Y-m-d H:i' ) === $schedule ? $date->getTimestamp() : null;
+}
+
+// As it was asked for: a cron expression, or the time of a single run.
+function studio_get_schedule( $flow ) {
+	$config = $flow['scheduling_config'];
+	return studio_is_once( $flow ) ? wp_date( 'Y-m-d H:i', $config['timestamp'] ) : $config['cron_expression'];
+}
+
 function studio_list_automations() {
 	$time = static fn( $date ) => $date ? strtotime( $date . ' UTC' ) : null;
 	return array_values( array_map( static fn( $flow ) => array(
@@ -881,7 +901,7 @@ function studio_list_automations() {
 		'message'  => $flow['sends']['message'],
 		'source'   => $flow['source'] ? array( 'settings' => (object) $flow['source']['settings'] ) + $flow['source'] : null,
 		'reads'    => $flow['scheduling_config']['studio']['reads'] ?? null,
-		'schedule' => $flow['scheduling_config']['cron_expression'],
+		'schedule' => studio_get_schedule( $flow ),
 		'when'     => $flow['scheduling_config']['studio']['when'],
 		'paused'   => ! $flow['enabled'],
 		'next'     => $time( $flow['next_run'] ),
@@ -966,12 +986,13 @@ function studio_read_seen( $source, $reads, $flow ) {
 }
 
 function studio_save_automation( $input ) {
-	$schedule = array( 'interval' => 'cron', 'cron_expression' => $input['schedule'] );
+	$once     = studio_read_once( $input['schedule'] );
+	$schedule = $once ? array( 'interval' => 'one_time', 'timestamp' => $once ) : array( 'interval' => 'cron', 'cron_expression' => $input['schedule'] );
 	$source   = $input['source'] ?? null;
 	$reads    = $source ? studio_describe_source( $source )['reads'] : null;
 	$flow     = isset( $input['id'] ) ? studio_get_automation( $input['id'] ) : null;
 	if ( $flow && $source == $flow['source'] ) {
-		$old  = $flow['scheduling_config'];
+		$old  = array_diff_key( $flow['scheduling_config'], array( 'cron_expression' => 1, 'timestamp' => 1 ) );
 		studio_run( 'datamachine/update-flow-step', array( 'flow_step_id' => $flow['step'], 'flow_step_settings' => array( 'message' => $input['message'] ) + $flow['sends'] ) );
 		studio_run( 'datamachine/update-flow', array(
 			'flow_id'           => $flow['flow_id'],
@@ -1047,7 +1068,8 @@ function studio_change_automations( $input ) {
 		if ( $source ) {
 			studio_read_source( $source );
 		}
-		$next  = static fn( $after ) => DataMachine\\Engine\\Scheduling\\FlowRoutines::next_cron_run( $input['preview'], $after );
+		$once  = studio_read_once( $input['preview'] );
+		$next  = static fn( $after ) => $once ? ( $once > $after ? $once : null ) : DataMachine\\Engine\\Scheduling\\FlowRoutines::next_cron_run( $input['preview'], $after );
 		$first = $next( time() );
 		return array( 'next' => $first ? array_values( array_filter( array( $first, $next( $first ) ) ) ) : array() ) + $about;
 	}
@@ -1090,10 +1112,28 @@ function studio_run_automation( $flow ) {
 	if ( ! $flow['next_run'] || strtotime( $flow['next_run'] . ' UTC' ) > time() ) {
 		return false;
 	}
-	$id      = $flow['flow_id'];
-	$pending = AgentsAPI\\AI\\Routines\\WP_Agent_Routine_Registry::backend()->pending_by_routine();
-	ActionScheduler::runner()->process_action( $pending[ 'flow-' . $id ][0], 'WordPress Studio' );
+	$id = $flow['flow_id'];
+	if ( studio_is_once( $flow ) ) {
+		$pending = as_get_scheduled_actions( array( 'hook' => 'datamachine_run_flow_once', 'args' => array( 'flow_id' => (int) $id ), 'status' => 'pending' ), 'ids' );
+	} else {
+		$pending = AgentsAPI\\AI\\Routines\\WP_Agent_Routine_Registry::backend()->pending_by_routine()[ 'flow-' . $id ];
+	}
+	ActionScheduler::runner()->process_action( reset( $pending ), 'WordPress Studio' );
 	return ! str_starts_with( studio_continue_run( $id ), 'completed' );
+}
+
+// A single run is over once it has run, so it goes. One that failed stays, turned off: turning it on
+// tries it again. Data Machine has forgotten its schedule by then, so it's as it was before the run.
+// Resolves with whether it failed.
+function studio_finish_once( $flow ) {
+	$status = studio_is_once( $flow ) ? studio_get_runs( $flow['flow_id'] )[0]['status'] ?? '' : '';
+	if ( str_starts_with( $status, 'completed' ) ) {
+		studio_run( 'datamachine/delete-pipeline', array( 'pipeline_id' => $flow['pipeline_id'] ) );
+	} elseif ( preg_match( '/^(failed|cancelled)/', $status ) ) {
+		studio_turn_automation( $flow, false );
+		return true;
+	}
+	return false;
 }
 
 // Pauses an automation once it has failed three times in a row. Resolves with whether it did.
@@ -1113,6 +1153,8 @@ function studio_pause_failing( $flow ) {
 function studio_take_turn( $input ) {
 	$bots  = studio_get_bots();
 	$turns = array();
+	// Not there once it's deleted. Read before its turn ends, when Data Machine forgets a single run.
+	$automation = isset( $input['automation'] ) ? studio_get_automations()[ $input['automation'] ] ?? null : null;
 	// A site's bots live there, so the home knows them for this request alone. By now Data Machine has
 	// stored the agents registered as usual, which would make these the home's own.
 	foreach ( $input['siteBots'] ?? array() as $bot ) {
@@ -1148,9 +1190,8 @@ function studio_take_turn( $input ) {
 	}
 
 	$chat = $input['chat'] ?? '';
-	// Not there once it's deleted.
-	$automation = isset( $input['automation'] ) ? studio_get_automations()[ $input['automation'] ] ?? null : null;
 	$due        = false;
+	$ran        = $automation && ( $ended || ( $automation['next_run'] && strtotime( $automation['next_run'] . ' UTC' ) <= time() ) );
 	if ( $automation && $ended ) {
 		studio_continue_run( $automation['flow_id'] );
 	}
@@ -1170,14 +1211,19 @@ function studio_take_turn( $input ) {
 		if ( $automation ) {
 			$due = studio_run_automation( $automation );
 		} else {
-			studio_run( 'agents/chat', array( 'agent' => 'studio', 'session_id' => $chat, 'message' => $input['message'], 'mentions' => $mentions( $input['mentions'] ) ) );
+			studio_run( 'agents/chat', array(
+				'agent'      => 'studio',
+				'session_id' => $chat,
+				'message'    => $input['message'],
+				'mentions'   => $mentions( $input['mentions'] ),
+			) + array_intersect_key( $input, array( 'client_context' => true ) ) );
 		}
 	}
 	return array( 'chat' => $chat, 'turn' => $turns[0] ?? null, 'studioFallback' => $studio_fallback ?? true ) + ( isset( $input['automation'] ) ? array(
 		'due'         => $due,
 		// It failed before its message to the bot.
 		'unread'      => $due && ! $turns && $automation['source'] && empty( datamachine_get_engine_data( (int) studio_get_runs( $automation['flow_id'] )[0]['job_id'] )['message_run'] ),
-		'paused'      => $automation && ( $due || $ended ) && studio_pause_failing( $automation ),
+		'paused'      => $ran && ( studio_is_once( $automation ) ? studio_finish_once( $automation ) : ( $due || $ended ) && studio_pause_failing( $automation ) ),
 		'automations' => studio_list_automations(),
 	) : array() );
 }

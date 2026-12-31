@@ -87,7 +87,7 @@ The other tools fall back to PHP, run through that WP-CLI (`fallbacks.ts`): with
 
 `apps/cli/commands/push.ts` exports the same archive as for WordPress.com. It holds only what `--options` and `--include-only` pick, since the server applies everything in it. It leaves out users, `.deployignore` paths, the SQLite drop-in and `wp-config.php`. The provider then reports the usual push phases:
 
-1. **Uploading**: the archive streams to `~/.studio-sync/push-<time>/`, with progress. The folder falls back to `$TMPDIR` when the site's folder contains the home folder, so the web server never serves it. The last three checkpoints per site stay; see [Server checkpoints over SSH](sync.md#server-checkpoints-over-ssh). Cancelling is possible only here, as for every push.
+1. **Uploading**: the archive streams to `~/.studio-sync/push-<time>/`, with progress. The folder falls back to `$TMPDIR` when the site's folder contains the home folder, so the web server never serves it. The last three checkpoints per site stay. To list or restore them in the Desktop app or `studio ui`, choose **Server checkpoints…** in the Publish panel’s site actions menu. See [Server checkpoints over SSH](sync.md#server-checkpoints-over-ssh). Cancelling is possible only here, as for every push.
 2. **Backing up**: unpacks the archive, then checks that the push can finish (`preflight.ts`): that the SSH user can write everything it will replace, and that the disk has room for what it adds. If not, it stops with the paths or the sizes, before anything on the live site changes. It leaves out must-use plugins the host links in, and files the user can't write that are already the same on the server. The free space is the disk's: a quota of the user's own shows only when it runs out. Then exports, gzipped into the run folder when the server has `gzip`, the live tables the push replaces.
 3. **Applying**:
    - Imports each table under the staging prefix `studio_new_`, after dropping any a failed push left. The SQLite export starts each statement on its own line and escapes newlines in values, so `sed` can rename tables by the start of the line.
@@ -188,5 +188,4 @@ A running local site offers its agents the same way, through the same code (`pac
 
 - Send only changed files on repeat transfers: compare a remote `find` listing with the local tree, and still send a tar, so it works on Windows.
 - Browse remote files for a selective pull.
-- List and restore server checkpoints from the app. The CLI already supports both.
 - Push and pull for multisite networks.

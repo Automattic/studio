@@ -63,4 +63,6 @@ export type JsonEvent =
 			timestamp: string;
 			sessionId: string;
 			status: TurnCompletedStatus;
-	  };
+	  }
+	// The message the user most likely sends next, for the composer to offer once the turn is over.
+	| { type: 'prompt.suggested'; timestamp: string; text: string };

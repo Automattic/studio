@@ -73,5 +73,7 @@ export const localLlmProvider: Provider< LocalLlmConfig > = {
 		defaultModel: LOCAL_LLM_MODEL_PREFIX,
 		catalog: { prefixes: [ LOCAL_LLM_MODEL_PREFIX ] },
 		local: true,
+		// The user's own server runs every model for free, and has the chat's one loaded.
+		cheapModel: ( chatModel ) => chatModel,
 	},
 };

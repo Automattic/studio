@@ -11,6 +11,7 @@ import {
 	Button,
 	handleCommandKey,
 	InputGroup,
+	Kbd,
 	Popover,
 	IconButton,
 	StudioIcon,
@@ -151,6 +152,10 @@ interface ComposerProps {
 	ariaLabel?: string;
 	// The placeholder describes work in progress (e.g. the site starting).
 	placeholderBusy?: boolean;
+	// The next message the agent expects, offered in place of the placeholder: Tab takes it as the
+	// draft, Escape turns it down.
+	suggestion?: string;
+	onDismissSuggestion?: () => void;
 	onStartSite?: () => void;
 	onStopSite?: () => void;
 	onAnnotate?: () => void;
@@ -222,6 +227,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		placeholder: placeholderOverride,
 		ariaLabel,
 		placeholderBusy = false,
+		suggestion,
+		onDismissSuggestion,
 		onStartSite,
 		onStopSite,
 		onAnnotate,
@@ -833,6 +840,16 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		placeholderOverride ??
 		/* translators: %s: the product name. */
 		sprintf( __( 'Work with %s' ), 'WordPress Studio' );
+	const shownSuggestion =
+		suggestion &&
+		! busy &&
+		! thread &&
+		! draftEdit.editing &&
+		! placeholderBusy &&
+		! voice.getLevel &&
+		editorValue.length === 0
+			? suggestion
+			: undefined;
 	const sendLabel = steerFirst
 		? __( 'Steer message' )
 		: queueMessage
@@ -966,17 +983,27 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					) : null }
 					<div className={ styles.inputArea }>
 						{ editorValue.length === 0 && ! voice.getLevel ? (
-							<span className={ styles.placeholder } aria-hidden="true">
-								<span className={ placeholderBusy ? 'studio-shimmer' : undefined }>
-									{ placeholder }
+							shownSuggestion ? (
+								<span className={ styles.suggestion } aria-hidden="true">
+									<span className={ styles.suggestionText }>{ shownSuggestion }</span>
+									<Kbd>{ __( 'Tab' ) }</Kbd>
 								</span>
-							</span>
+							) : (
+								<span className={ styles.placeholder } aria-hidden="true">
+									<span className={ placeholderBusy ? 'studio-shimmer' : undefined }>
+										{ placeholder }
+									</span>
+								</span>
+							)
 						) : null }
 						<SkillEditor
 							ref={ textareaRef }
 							skills={ sheet.skills }
-							placeholder={ placeholder }
+							placeholder={ shownSuggestion ?? placeholder }
 							aria={ {
+								'aria-description': shownSuggestion
+									? __( 'Press Tab to use the suggested message.' )
+									: undefined,
 								'aria-keyshortcuts': canSteerDraft
 									? isAppleOS()
 										? 'Meta+Enter'
@@ -1048,6 +1075,18 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								if ( event.key === 'Escape' && draftEdit.editing ) {
 									event.preventDefault();
 									finishDraftEdit( false );
+									return;
+								}
+								const plainKey =
+									! event.shiftKey && ! event.altKey && ! event.ctrlKey && ! event.metaKey;
+								if (
+									shownSuggestion &&
+									plainKey &&
+									( event.key === 'Tab' || event.key === 'Escape' )
+								) {
+									event.preventDefault();
+									if ( event.key === 'Tab' ) setValue( shownSuggestion );
+									onDismissSuggestion?.();
 									return;
 								}
 								if ( event.key === 'Escape' && busy ) {

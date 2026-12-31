@@ -63,6 +63,7 @@ export const xaiProvider: Provider< XaiConfig > = {
 		models: XAI_AI_MODELS,
 		defaultModel: 'grok-4.7',
 		designModel: 'grok-4.7',
+		cheapModel: 'grok-4.3',
 		catalog: { prefixes: [ 'grok-' ] },
 		generatesImages: () => true,
 	},

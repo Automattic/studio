@@ -79,7 +79,7 @@ export const HOST_PROFILES = [
 const FAKE_PHP = `#!/bin/sh
 while [ "$1" = -d ]; do shift 2; done
 shift
-while [ "\${1#--}" != "$1" ]; do shift; done
+while [ "\${1#--}" != "$1" ]; do case "$1" in --url=*) export FAKE_URL="\${1#--url=}" ;; esac; shift; done
 for arg; do
 	case "$arg" in --allow-root | --skip-plugins | --skip-themes)
 		echo "Error: Parameter errors: unknown $arg parameter" >&2; exit 1 ;;

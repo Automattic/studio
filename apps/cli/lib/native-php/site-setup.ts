@@ -13,7 +13,11 @@ import { isSqliteIntegrationInstalled } from 'cli/lib/sqlite-integration';
 import { getWpCliPhpIniArgs } from 'cli/lib/wp-cli-php-ini';
 import { ensurePhpBinaryAvailable } from '../dependency-management/php-binary';
 import { runPhpCommand } from './php-process';
-import { getLoadedFilesListPaths, getSiteRuntimeDirectory } from './site-runtime';
+import {
+	getLoadedFilesListPaths,
+	getPackedFilesIndexPath,
+	getSiteRuntimeDirectory,
+} from './site-runtime';
 import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 import type { ServerConfig } from 'cli/lib/types/wordpress-server-ipc';
 
@@ -156,11 +160,33 @@ function getLoadedFilesSnippet( siteId: string ): string {
 `;
 }
 
+const PACKED_FILES_PATH = path.resolve(
+	import.meta.dirname,
+	// Bundled next to the CLI's php folder; two folders deeper in the source.
+	import.meta.dirname.endsWith( 'native-php' ) ? '../..' : '.',
+	'php',
+	'packed-files.php'
+);
+
+// The request that checks the site is up loads WordPress from the site's ZIP, if it has one. The
+// ZIP is outside the site, so it is opened before open_basedir is set.
+function getPackedFilesSnippet( siteId: string ): string {
+	return `if ( isset( $_SERVER['HTTP_X_STUDIO_START_CHECK'] ) && is_file( '${ escapePhpSingleQuotedString(
+		getPackedFilesIndexPath( siteId )
+	) }' ) ) {
+	require_once '${ escapePhpSingleQuotedString( PACKED_FILES_PATH ) }';
+	Studio_Packed_Files::start( '${ escapePhpSingleQuotedString(
+		getPackedFilesIndexPath( siteId )
+	) }' );
+}
+`;
+}
+
 function getSiteUrlPrependContent(
 	siteUrl: string,
 	originalAutoPrependFile?: string,
 	openBasedir: string[] = [],
-	loadedFilesSnippet = ''
+	windowsSnippet = ''
 ): string {
 	const escapedSiteUrl = escapePhpSingleQuotedString( siteUrl );
 	const chained = originalAutoPrependFile
@@ -171,7 +197,7 @@ function getSiteUrlPrependContent(
 	// the local URL even when the DB still holds a remote one. Running pre-boot
 	// means derived URLs (WP_CONTENT_URL, etc.) resolve locally too.
 	return `<?php
-${ loadedFilesSnippet }${ getOpenBasedirSnippet( openBasedir ) }if ( ! defined( 'WP_HOME' ) ) {
+${ windowsSnippet }${ getOpenBasedirSnippet( openBasedir ) }if ( ! defined( 'WP_HOME' ) ) {
 	define( 'WP_HOME', '${ escapedSiteUrl }' );
 }
 if ( ! defined( 'WP_SITEURL' ) ) {
@@ -203,7 +229,9 @@ export function writeSiteUrlPrependFile(
 			siteUrl,
 			originalAutoPrependFile,
 			openBasedir,
-			process.platform === 'win32' ? getLoadedFilesSnippet( siteId ) : ''
+			process.platform === 'win32'
+				? getLoadedFilesSnippet( siteId ) + getPackedFilesSnippet( siteId )
+				: ''
 		)
 	);
 	return prependPath;

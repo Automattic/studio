@@ -14,6 +14,7 @@ export {
 export {
 	findAiModel,
 	getAiModels,
+	getCheapAiModel,
 	getDefaultAiModel,
 	getDesignAiModel,
 	servesAiModel,
@@ -28,7 +29,7 @@ export {
 	needsHost,
 	type FormField,
 } from './connection';
-export { ConnectError, NotConnectedError, RemoteSiteError } from './errors';
+export { ConnectError, LiveChangedError, NotConnectedError, RemoteSiteError } from './errors';
 export { normalizeChannelSiteUrl } from './channel-site-url';
 export {
 	SITE_CHAT_MAX_FILES,

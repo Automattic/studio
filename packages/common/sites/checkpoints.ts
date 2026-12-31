@@ -1,9 +1,15 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
-import { runCliCommand, type ExecuteCliCommand } from '@studio/common/lib/cli-process';
+import {
+	CliCommandError,
+	runCliCommand,
+	type ExecuteCliCommand,
+} from '@studio/common/lib/cli-process';
 import { getCheckpointsDirectory } from '@studio/common/lib/well-known-paths';
 import { readSite, readSitePath } from './site-path';
+import { remoteSiteArg } from './sync';
+import type { RemoteCheckpoint, SitesProviderId } from '@studio/providers';
 
 /**
  * Checkpoints: save points of a local site's whole folder, database included, which the CLI keeps
@@ -140,4 +146,80 @@ export async function getCheckpointStorage( siteId: string ): Promise< number > 
 		names.map( async ( name ) => ( await fs.stat( path.join( folder, name ) ) ).size )
 	);
 	return sizes.reduce( ( total, size ) => total + size, 0 );
+}
+
+const serverCheckpointSchema = z.object( {
+	id: z.string(),
+	createdAt: z.iso.datetime(),
+	contents: z.array( z.enum( [ 'database', 'plugins', 'themes', 'drop-in' ] ) ),
+	savedBefore: z.enum( [ 'push', 'restore' ] ).optional(),
+	unknownOrigin: z.object( { path: z.string() } ).optional(),
+} );
+
+// Only an error's message reaches the app, so the CLI's code for it goes there too: the app words the
+// causes it knows itself.
+async function withErrorCode< T >( run: Promise< T > ): Promise< T > {
+	try {
+		return await run;
+	} catch ( error ) {
+		if ( error instanceof CliCommandError && error.lastErrorCode ) {
+			throw Object.assign(
+				new Error( `[${ error.lastErrorCode }] ${ error.lastErrorMessage ?? '' }` ),
+				{ expected: error.expected }
+			);
+		}
+		throw error;
+	}
+}
+
+/** What pushes of the site left on the connected live site's server, newest first. */
+export async function getServerCheckpoints(
+	execute: ExecuteCliCommand,
+	siteId: string,
+	provider: SitesProviderId,
+	remoteSiteId: string | number
+): Promise< RemoteCheckpoint[] > {
+	return withErrorCode(
+		runCliCommand(
+			execute,
+			[
+				'checkpoint',
+				'list',
+				'--path',
+				await getSiteFolder( siteId ),
+				'--remote-site',
+				remoteSiteArg( { provider, id: remoteSiteId } ),
+				'--format',
+				'json',
+			],
+			z.array( serverCheckpointSchema )
+		)
+	);
+}
+
+/** Restores the live site to the checkpoint, after saving what that replaces as another one. */
+export async function restoreServerCheckpoint(
+	execute: ExecuteCliCommand,
+	siteId: string,
+	provider: SitesProviderId,
+	remoteSiteId: string | number,
+	checkpointId: string
+): Promise< void > {
+	await withErrorCode(
+		runCliCommand(
+			execute,
+			[
+				'checkpoint',
+				'restore',
+				checkpointId,
+				'--path',
+				await getSiteFolder( siteId ),
+				'--remote-site',
+				remoteSiteArg( { provider, id: remoteSiteId } ),
+				'--yes',
+			],
+			z.object( { undoId: z.string() } ),
+			options
+		)
+	);
 }

@@ -98,6 +98,15 @@ export function getDefaultAiModel(
 	return ! offered?.length || offered.some( ( { id } ) => id === model ) ? model : offered[ 0 ].id;
 }
 
+/** The provider's cheapest model for a short call beside a chat on `chatModel`, if it names one. */
+export function getCheapAiModel(
+	provider: ProviderId,
+	chatModel: AiModelId
+): AiModelId | undefined {
+	const cheap = getProvider( provider ).ai?.cheapModel;
+	return typeof cheap === 'function' ? cheap( chatModel ) : cheap;
+}
+
 /** The provider's design model, unless the account narrows its models without it. */
 export function getDesignAiModel(
 	provider: ProviderId,

@@ -10,6 +10,7 @@ import {
 	getRemoteSites,
 	getSavedRemoteSites,
 	getSidebarSiteIds,
+	refreshSavedSshBotsAfterDelete,
 	rememberRemoteSite,
 } from '@studio/common/lib/remote-sites';
 import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
@@ -227,7 +228,8 @@ export async function resolveRemoteSite(
 export async function runSitesAction(
 	provider: SitesProvider,
 	action: string,
-	input: Record< string, string >
+	input: Record< string, string >,
+	client: AgentClient
 ): Promise< unknown > {
 	const run = sites( provider ).action;
 	if ( ! run ) {
@@ -236,14 +238,22 @@ export async function runSitesAction(
 	const { site: id, ...values } = input;
 	// An account's sites aren't saved, so its provider reads the id itself.
 	if ( id === undefined || getProvider( provider.id ).account ) {
-		return run( await config( provider ), action, input );
+		return run( await config( provider ), action, input, undefined, client );
 	}
 	const saved = await getSavedRemoteSites( provider.id as SitesProviderId );
 	const site = saved.find( ( candidate ) => String( candidate.id ) === id );
 	if ( ! site ) {
 		throw new Error( `Studio has no ${ getProvider( provider.id ).label } site ${ id }.` );
 	}
-	return run( await config( provider ), action, values, site );
+	const credentials = await config( provider );
+	const result = await run( credentials, action, values, site, client );
+	if ( provider.id === 'ssh' && action === 'deleteBot' ) {
+		const agents = await sites( provider )
+			.conversations?.agents?.( credentials, site.id )
+			.catch( () => null );
+		await refreshSavedSshBotsAfterDelete( id, values.agent.trim(), agents ?? undefined );
+	}
+	return result;
 }
 
 export async function openSiteFile(
@@ -345,8 +355,10 @@ export async function addBotToSite(
 export async function listConversationAgents(
 	provider: SitesProvider,
 	id: Site[ 'id' ]
-): Promise< SiteAgent[] > {
-	return ( await sites( provider ).conversations?.agents?.( await config( provider ), id ) ) ?? [];
+): Promise< SiteAgent[] | null > {
+	return (
+		( await sites( provider ).conversations?.agents?.( await config( provider ), id ) ) ?? null
+	);
 }
 
 export async function getSiteConversation(

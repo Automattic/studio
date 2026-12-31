@@ -225,6 +225,8 @@ import {
 	deleteAllCheckpoints,
 	deleteCheckpoint,
 	getCheckpoints,
+	getServerCheckpoints,
+	restoreServerCheckpoint,
 	getCheckpointStorage,
 	restoreCheckpoint,
 } from '@studio/common/sites/checkpoints';
@@ -2466,7 +2468,12 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			const provider = readSitesProvider( req, res );
 			if ( provider ) {
 				res.json(
-					await runSitesAction( getProviderServices( provider ), req.params.action, req.body )
+					await runSitesAction(
+						getProviderServices( provider ),
+						req.params.action,
+						req.body,
+						APP_CLIENT
+					)
 				);
 			}
 		} )
@@ -2615,6 +2622,38 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 						'wpcom'
 				)
 			);
+		} )
+	);
+
+	api.get(
+		'/sites/:id/remote-sites/:provider/:remoteSiteId/checkpoints',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( ! provider ) return;
+			res.json(
+				await getServerCheckpoints(
+					execute,
+					req.params.id,
+					provider,
+					remoteSiteIdParam( provider, req )
+				)
+			);
+		} )
+	);
+
+	api.post(
+		'/sites/:id/remote-sites/:provider/:remoteSiteId/checkpoints/:checkpointId/restore',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( ! provider ) return;
+			await restoreServerCheckpoint(
+				execute,
+				req.params.id,
+				provider,
+				remoteSiteIdParam( provider, req ),
+				req.params.checkpointId
+			);
+			res.sendStatus( 204 );
 		} )
 	);
 

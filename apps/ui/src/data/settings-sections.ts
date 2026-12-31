@@ -356,6 +356,15 @@ function getStudioSections(
 					),
 					aliases: [ __( 'Batch notes' ) ],
 				},
+				{
+					...setting(
+						'action',
+						__( 'Suggest your next message' ),
+						__( 'Press Tab in the composer to use the suggestion.' ),
+						'prompt-suggestions'
+					),
+					aliases: [ __( 'Prompt suggestions' ) ],
+				},
 				setting(
 					'action',
 					__( 'Reset interface' ),

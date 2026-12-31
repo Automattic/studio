@@ -39,7 +39,9 @@ export class PhpWorkerPool {
 		private readonly idleTimeoutMs: number,
 		private readonly spawn: ( index: number, port: number ) => ChildProcess,
 		private readonly logError: typeof console.error,
-		private readonly onCrash: ( index: number, code: number | null, signal: string | null ) => void
+		private readonly onCrash: ( index: number, code: number | null, signal: string | null ) => void,
+		// Runs before an extra worker takes requests. The site's start checks the primary itself.
+		private readonly warmUp?: ( port: number, signal: AbortSignal ) => Promise< unknown >
 	) {
 		this.workers = Array.from( { length: count }, () => ( { busy: false } ) );
 		this.surplusWorkers = this.workers.slice( 1 );
@@ -74,6 +76,9 @@ export class PhpWorkerPool {
 			} );
 			await once( child, 'spawn' );
 			await waitForListener( port, signal );
+			if ( index > 0 ) {
+				await this.warmUp?.( port, signal );
+			}
 			worker.started = true;
 			return port;
 		} catch ( error ) {

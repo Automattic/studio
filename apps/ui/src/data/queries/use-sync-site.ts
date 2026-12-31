@@ -4,6 +4,7 @@ import {
 	isSyncCancelledError,
 	PREVIEW_SYNC_ID,
 } from '@studio/common/lib/sync/cancel';
+import { LIVE_CHANGED_CODE } from '@studio/common/lib/sync/live-changes';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
@@ -351,7 +352,9 @@ export function useSettleSync() {
 					toast.error( __( 'Publishing didn’t finish' ), {
 						id: noticeId,
 						description: settled.message,
-						action: openStudioLogsAction( connector ),
+						// A refused push isn't a fault: the panel says what changed live.
+						action:
+							settled.code === LIVE_CHANGED_CODE ? undefined : openStudioLogsAction( connector ),
 					} );
 				} else if ( settled.localChangesApplied ) {
 					toast.error( __( 'Site couldn’t restart' ), {

@@ -47,6 +47,7 @@ import { useSessions } from '@/data/queries/use-sessions';
 import { useSites } from '@/data/queries/use-sites';
 import {
 	findSettingId,
+	getListedSection,
 	getSections,
 	isSiteSection,
 	resolveSettingsLink,
@@ -57,7 +58,7 @@ import { pendingComposerDraftSlot } from '@/features/composer';
 import {
 	ProvidersPanel,
 	AppearanceSettings,
-	BotsPanel,
+	BotsSettings,
 	ExternalAppsPanel,
 	GeneralSettings,
 	InstructionsSettings,
@@ -87,6 +88,7 @@ function StudioSection( {
 	onNavigate,
 	onClose,
 	hasSite,
+	bots,
 	spacefast,
 	onCreateSkillInChat,
 }: {
@@ -94,9 +96,23 @@ function StudioSection( {
 	onNavigate: ( section: SettingsSectionId ) => void;
 	onClose: () => void;
 	hasSite: boolean;
+	bots: boolean;
 	spacefast: SpacefastConnectControl;
 	onCreateSkillInChat?: ( draft: SkillDraft ) => void;
 } ) {
+	if (
+		bots &&
+		( id === 'bots' || id === 'automations' || id === 'skills' || id === 'instructions' )
+	) {
+		return (
+			<BotsSettings
+				tab={ id }
+				onTabChange={ onNavigate }
+				hasSite={ hasSite }
+				onCreateSkillInChat={ onCreateSkillInChat }
+			/>
+		);
+	}
 	switch ( id ) {
 		case 'appearance':
 			return <AppearanceSettings />;
@@ -112,8 +128,6 @@ function StudioSection( {
 					spacefast={ spacefast }
 				/>
 			);
-		case 'bots':
-			return <BotsPanel />;
 		case 'mcp':
 			return <ExternalAppsPanel />;
 		case 'usage':
@@ -262,7 +276,7 @@ export function SettingsDialog() {
 		method: string;
 		onConnected?: () => void;
 	} | null >( null );
-	const closeProviderSignIn = useCallback( () => setProviderSignIn( null ), [] );
+	const closeProviderSignIn = useCallback( () => setProviderSignIn( null ), [ setProviderSignIn ] );
 	const providerSection = section === 'providers' || section === 'hosting';
 	const providerSignInOpen = !! settings && providerSection && providerSignIn !== null;
 	if ( providerSignIn && ! providerSignInOpen ) setProviderSignIn( null );
@@ -548,7 +562,8 @@ export function SettingsDialog() {
 		} );
 	};
 	const sections = getSections( scope, sectionCapabilities );
-	const current = sections.find( ( entry ) => entry.id === section ) ?? sections[ 0 ];
+	const listedSection = getListedSection( section, sectionCapabilities );
+	const current = sections.find( ( entry ) => entry.id === listedSection ) ?? sections[ 0 ];
 
 	const providerSignInDialog = providerSignInOpen && providerSignIn && (
 		<ProviderSignIn { ...providerSignIn } onClose={ closeProviderSignIn } />
@@ -582,7 +597,7 @@ export function SettingsDialog() {
 				<DialogTitle render={ <VisuallyHidden /> }>{ __( 'Settings' ) }</DialogTitle>
 				<Tabs
 					layout="sidebar"
-					value={ searching ? null : section }
+					value={ searching ? null : listedSection }
 					onValueChange={ ( next: SettingsSectionId ) => go( next ) }
 				>
 					<TabsSidebar
@@ -676,19 +691,21 @@ export function SettingsDialog() {
 								variant="sidebar"
 								aria-label={ __( 'Settings sections' ) }
 							>
-								{ sections.map( ( entry ) => (
-									<TabsTrigger
-										key={ entry.id }
-										value={ entry.id }
-										aria-controls={ panelId }
-										onClick={ () => {
-											if ( narrow && entry.id === section ) setShowNavigation( false );
-										} }
-									>
-										<entry.icon />
-										<MarqueeLabel>{ entry.label }</MarqueeLabel>
-									</TabsTrigger>
-								) ) }
+								{ sections
+									.filter( ( { id } ) => getListedSection( id, sectionCapabilities ) === id )
+									.map( ( entry ) => (
+										<TabsTrigger
+											key={ entry.id }
+											value={ entry.id }
+											aria-controls={ panelId }
+											onClick={ () => {
+												if ( narrow && entry.id === section ) setShowNavigation( false );
+											} }
+										>
+											<entry.icon />
+											<MarqueeLabel>{ entry.label }</MarqueeLabel>
+										</TabsTrigger>
+									) ) }
 							</TabsList>
 						) : activeResult ? (
 							<CommandList
@@ -770,6 +787,7 @@ export function SettingsDialog() {
 											onClose={ close }
 											onNavigate={ go }
 											hasSite={ !! site }
+											bots={ !! sectionCapabilities.bots }
 											onCreateSkillInChat={ createSkillInChat }
 											spacefast={ {
 												isPending: spacefast.isPending,

@@ -9,6 +9,7 @@ export interface SshTarget {
 	// The WordPress root, absolute or relative to the login directory.
 	path: string;
 	// Files that sign in and check the server instead of the user's own keys and known hosts.
+	// The key is always an Ed25519 one Studio made.
 	identity?: { key: string; knownHosts: string };
 }
 
@@ -48,7 +49,10 @@ export function parseSshAddress( address: string ): SshTarget | undefined {
 }
 
 export function sitePath( value: string ): string {
-	return value.trim().replace( /(.)\/+$/, '$1' );
+	const path = value.trim();
+	let end = path.length;
+	while ( end > 1 && path[ end - 1 ] === '/' ) end--;
+	return path.slice( 0, end );
 }
 
 // Whether the value names a WordPress folder: not the server's root, on one line.

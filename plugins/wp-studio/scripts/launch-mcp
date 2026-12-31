@@ -30,5 +30,5 @@ if command -v studio >/dev/null 2>&1; then
 	exec studio mcp
 fi
 
-echo 'WordPress Studio needs Node.js 22 or later, or the Studio desktop app.' >&2
+echo 'WordPress Studio needs Node.js 22.15 or later, or the Studio desktop app.' >&2
 exit 1

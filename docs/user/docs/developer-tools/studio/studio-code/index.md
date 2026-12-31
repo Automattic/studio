@@ -263,6 +263,12 @@ To reply to a specific part of a conversation:
 - **Desktop:** hover over any message and click **Reply**, or select text in an assistant reply, right-click, and choose **Quote in composer**. Click the reply chip in the composer or above a sent message to jump back to the original message.
 - **Terminal:** run `/reply` (or `/reply <search text>`) to pick a message to reply to.
 
+### Reply in a thread in a local channel
+
+With Multiplayer mode on, hover over a finished message in a local channel or a site’s **#General**, then choose **Reply in thread**. The composer shows the message you’re replying to. Send your reply to start or continue that message’s thread without leaving the channel. To cancel, press **Esc** or click **Cancel reply**; your draft and attachments stay in the composer.
+
+Click the thread row beneath the message to open the thread. The original message appears at the top, with a link back to it in the channel when it’s still available.
+
 ### Branch a conversation
 
 To take a completed conversation in a new direction without losing the original thread:
@@ -352,7 +358,7 @@ studio code --help                         # Show every option
 
 ### Check your usage
 
-- **Desktop:** open **Settings → Usage**, or choose **Usage** from the account menu at the bottom of the sidebar. **Free allowance** and **Purchased credits** each show the credits remaining. For a quick look, hover over the model button in the composer.
+- **Desktop:** open **Settings → Usage**, or choose **Usage** from the account menu at the bottom of the sidebar. **Free allowance** and **Purchased credits** each show the credits remaining. A WordPress.com account whose email isn’t verified has no free allowance yet, and Usage asks you to verify the email. For a quick look, hover over the model button in the composer.
 - **Terminal:** the stats line at the end of each turn, and the `/credits` command.
 
 In WordPress Studio, a notice above the composer appears when 10% or less of your last available WordPress.com credit balance remains. You can keep chatting, dismiss the notice, or add credits.

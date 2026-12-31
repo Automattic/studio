@@ -5,6 +5,8 @@ import { useRef } from 'react';
 import type { SiteFilter } from '@/data/use-sidebar-view';
 import styles from './style.module.css';
 
+export const MIN_ITEMS_FOR_SEARCH = 5;
+
 function getSiteFilterLabel( filter: SiteFilter ) {
 	switch ( filter ) {
 		case 'local':

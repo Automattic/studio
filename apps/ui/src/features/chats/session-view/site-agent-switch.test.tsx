@@ -4,7 +4,7 @@ import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fa
 import { setComposerText } from '@/test/composer-input';
 import { renderApp } from '@/test/render';
 import { assistantTextEntry, promptEntry, turnClosedEntry } from '@/test/session-entries';
-import type { SessionEntry, SyncSite } from '@/data/core';
+import type { SessionEntry, SyncSite, UserPreferences } from '@/data/core';
 import type { SiteAgent } from '@studio/providers';
 
 const siteId = 'wpcom:123';
@@ -47,7 +47,7 @@ it( 'offers no switch in a chat with the site’s only agent', async () => {
 	expect( picker ).toBeDisabled();
 } );
 
-it( 'offers only the site’s agent on a live site the user can chat with but not change', async () => {
+it( 'chats with a live site’s bots by mention in multiplayer mode, on a site the user can’t change', async () => {
 	const connector = connectorWithAgents( [ { id: 'editor', name: 'Editor' } ], {
 		syncSupport: 'missing-permissions',
 	} );
@@ -59,10 +59,17 @@ it( 'offers only the site’s agent on a live site the user can chat with but no
 	view.unmount();
 
 	connector.state.preferences.multiplayer = true;
+	connector.listConversationAgents.mockResolvedValue( [
+		{ id: 'editor', name: 'Editor' },
+		{ id: 'ledger', name: 'Ledger' },
+	] );
 	renderApp( { connector, path } );
-	const picker = await screen.findByRole( 'button', { name: 'Agent' } );
-	expect( picker ).toHaveTextContent( 'Editor' );
-	expect( picker ).toBeDisabled();
+	setComposerText( await screen.findByRole( 'combobox', COMPOSER ), '@' );
+	expect( await screen.findByRole( 'option', { name: /Ledger/ } ) ).toBeVisible();
+	expect( screen.getByRole( 'option', { name: /Editor/ } ) ).toBeVisible();
+	// The site picks who answers, and on which model.
+	expect( screen.queryByRole( 'button', { name: 'Agent' } ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'button', { name: 'Model' } ) ).not.toBeInTheDocument();
 } );
 
 it( 'offers a running local site’s agents, starting with Studio, and records the one picked', async () => {
@@ -105,7 +112,7 @@ it.each( [
 	expect( screen.queryByText( 'WP-CLI failed' ) ).not.toBeInTheDocument();
 } );
 
-it( 'starts a local site’s chat without an agent picker in multiplayer mode', async () => {
+it( 'starts a local site’s chat without an agent or model picker in multiplayer mode', async () => {
 	const connector = localConnector( true, async () => [ { id: 'editor', name: 'Editor' } ], {
 		multiplayer: true,
 	} );
@@ -113,6 +120,11 @@ it( 'starts a local site’s chat without an agent picker in multiplayer mode', 
 	const input = await screen.findByRole( 'combobox', COMPOSER );
 	await waitFor( () => expect( connector.getOrganizationBots ).toHaveBeenCalled() );
 	expect( screen.queryByRole( 'button', { name: 'Agent' } ) ).not.toBeInTheDocument();
+	// Each bot's settings say what it runs on, WordPress Studio's own agent's too when it's alone.
+	expect( screen.queryByRole( 'button', { name: 'Model' } ) ).not.toBeInTheDocument();
+	setComposerText( input, '/' );
+	expect( await screen.findAllByRole( 'option' ) ).not.toHaveLength( 0 );
+	expect( screen.queryByRole( 'option', { name: /^\/?model/i } ) ).not.toBeInTheDocument();
 	setComposerText( input, 'Hello' );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
@@ -131,6 +143,16 @@ it( 'asks a local site for its agents again each time it starts', async () => {
 	await waitFor( () => expect( connector.getSiteAgents ).toHaveBeenCalledTimes( 2 ) );
 } );
 
+it( 'asks a running local site for its agents again when multiplayer mode is turned on', async () => {
+	const connector = localConnector( true, async () => [ { id: 'editor', name: 'Editor' } ], {
+		experimentalFeatures: { multiplayer: false },
+	} );
+	const { user } = renderApp( { connector, path: '/sites/one/new?settings=general' } );
+	await waitFor( () => expect( connector.getSiteAgents ).toHaveBeenCalledOnce() );
+	await user.click( await screen.findByRole( 'switch', { name: 'Multiplayer mode' } ) );
+	await waitFor( () => expect( connector.getSiteAgents ).toHaveBeenCalledTimes( 2 ) );
+} );
+
 it( 'asks to start a stopped local site before its agent can answer', async () => {
 	const connector = localConnector( false, async () => [ { id: 'editor', name: 'Editor' } ] );
 	const { id } = await connector.createSession( 'one' );
@@ -144,7 +166,7 @@ it( 'asks to start a stopped local site before its agent can answer', async () =
 function localConnector(
 	running: boolean,
 	getSiteAgents: () => Promise< SiteAgent[] >,
-	preferences?: { multiplayer: boolean }
+	preferences?: Partial< UserPreferences >
 ) {
 	const sites = [
 		makeSite( { id: 'one', path: '/sites/one', running } ),

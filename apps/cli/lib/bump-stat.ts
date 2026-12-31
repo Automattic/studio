@@ -40,7 +40,9 @@ export async function recordLaunchStats() {
 	}
 
 	// Pass the entire batch at spawn time: no IPC writes to flush and no inherited stdio.
-	const sender = fileURLToPath( new URL( './bump-stat-sender.mjs', import.meta.url ) );
+	const sender = fileURLToPath(
+		new URL( /* @vite-ignore */ './bump-stat-sender.mjs', import.meta.url )
+	);
 	const child = spawn( process.execPath, [ sender, JSON.stringify( pending ) ], {
 		detached: true,
 		stdio: 'ignore',

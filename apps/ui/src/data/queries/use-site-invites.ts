@@ -21,7 +21,14 @@ export interface NewSiteInvite {
 }
 
 /** The invites to a live site's channels and agents, which the site keeps. */
-export function useSiteInvites( site: SiteDetails ) {
+export function useSiteInvites(
+	site: SiteDetails,
+	callbacks: {
+		onCreated: ( created: CreatedSiteInvite ) => void;
+		onCreateError: ( error: Error ) => void;
+		onCancelError: ( error: Error ) => void;
+	}
+) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	const queryKey = siteInvitesQueryKey( site.id );
@@ -40,7 +47,7 @@ export function useSiteInvites( site: SiteDetails ) {
 		meta: { persist: false },
 	} );
 	const createChannel = async ( name: string, agents: string[] ) => {
-		const channel = ( await run( 'createChannel', {
+		const channel = ( await run( 'createInviteChannel', {
 			name,
 			agents: agents.join( ',' ),
 		} ) ) as SiteInviteChannel;
@@ -75,10 +82,15 @@ export function useSiteInvites( site: SiteDetails ) {
 				role: email && canEdit ? 'editor' : '',
 			} ) ) as CreatedSiteInvite;
 		},
-		onSuccess: () => void refresh(),
+		onSuccess: ( created ) => {
+			void refresh();
+			callbacks.onCreated( created );
+		},
+		onError: callbacks.onCreateError,
 	} );
 	const cancel = useMutation( {
 		mutationFn: ( invite: number ) => run( 'cancelInvite', { invite: String( invite ) } ),
+		onError: callbacks.onCancelError,
 		onSettled: refresh,
 	} );
 	return { invites, create, cancel };

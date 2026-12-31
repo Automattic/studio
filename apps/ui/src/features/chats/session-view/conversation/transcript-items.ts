@@ -51,6 +51,8 @@ type RenderItem =
 	| { kind: 'branch-origin'; key: string; sessionId: string; entryId: string }
 	| {
 			kind: 'user-text';
+			// The automation that sent it.
+			automation?: string;
 			timestamp: number | null;
 			entryId?: string;
 			reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
@@ -97,7 +99,7 @@ type RenderItem =
 	| { kind: 'gallery-update'; key: string; update: GalleryUpdate; undone: string[] }
 	| { kind: 'progress'; key: string; text: string }
 	| { kind: 'checkpoint-saving'; key: string; siteId: string; first: boolean }
-	| { kind: 'error-marker'; key: string; message: string };
+	| { kind: 'error-marker'; key: string; message: string; refusedBy?: string };
 
 // A turn’s collapsible activity and elapsed time.
 export interface TurnActivity {
@@ -160,15 +162,14 @@ export function getAnsweringBot( entries: SessionEntry[] ): Bot | undefined {
 		.at( -1 )?.data?.bot;
 }
 
-/** The first message of each of Studio's replies, in a chat where a bot replied too. */
-export function getStudioReplyKeys( items: TranscriptItem[] ): string[] {
+export function getStudioReplyKeys( items: TranscriptItem[], showStudioAvatar: boolean ): string[] {
 	const replies = items.flatMap( ( item ) => {
 		const reply = ( item.kind === 'activity' ? item.items : [ item ] ).find(
 			( { kind } ) => kind === 'assistant-text'
 		);
 		return reply?.kind === 'assistant-text' ? [ reply ] : [];
 	} );
-	return replies.some( ( { agent } ) => agent )
+	return showStudioAvatar || replies.some( ( { agent } ) => agent )
 		? replies.filter( ( { agent } ) => ! agent ).map( ( { key } ) => key )
 		: [];
 }
@@ -211,10 +212,9 @@ function collectAssistantMessageItems(
 						block.agent ??
 						( block !== textBlocks[ 0 ]
 							? undefined
-							: message.provider === 'a2a'
-							? message.agent || 'site-agent'
-							: bot?.id ),
-					agentName: message.provider === 'a2a' ? undefined : bot?.name,
+							: bot?.id ??
+							  ( message.provider === 'a2a' ? message.agent || 'site-agent' : undefined ) ),
+					agentName: bot?.name,
 					copyText: block === lastTextBlock ? fullMessageText : undefined,
 					streaming: streaming || undefined,
 				} );
@@ -411,6 +411,7 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 			}
 			items.push( {
 				kind: 'user-text',
+				automation: data.automation?.name,
 				timestamp,
 				entryId: data.inputId ?? entry.id,
 				reply: data.reply,
@@ -564,6 +565,7 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 					kind: 'error-marker',
 					key: `${ entryIndex }:error`,
 					message: ( data.errorMessage ?? '' ).replace( ANSI_STYLE_SEQUENCE, '' ),
+					...( data.refusedBy && { refusedBy: data.refusedBy } ),
 				} );
 			}
 			continue;

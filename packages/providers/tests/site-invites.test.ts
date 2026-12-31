@@ -6,7 +6,7 @@ it( 'sends what the user typed as data, never as PHP', async () => {
 	const name = "Team' ); system( 'id' ); //";
 	const runPhp = vi.fn( async ( _php: string ) => ( { channel: { id: 3, name } } ) );
 	await expect(
-		runSiteInviteAction( 'createChannel', { name, agents: 'helper' }, runPhp )
+		runSiteInviteAction( 'createInviteChannel', { name, agents: 'helper' }, runPhp )
 	).resolves.toEqual( { id: 3, name } );
 	const php = runPhp.mock.calls[ 0 ][ 0 ];
 	expect( php ).not.toContain( 'system(' );

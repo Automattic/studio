@@ -47,6 +47,7 @@ import {
 } from '@studio/providers';
 import { getProviderServices, setSshAgentHost } from '@studio/providers/services';
 import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
+import { openPreviewSession } from './preview-session';
 
 export const syncRunner = createSyncRunner( executeCliCommand );
 setSshAgentHost( sshAgentHost );
@@ -289,6 +290,11 @@ export function connectLiveSite( _event: IpcMainInvokeEvent, remoteSite: string 
 // Signs the preview in to a live site. The webview shows the site itself, so no app origin frames it.
 export function signInLivePreview( _event: IpcMainInvokeEvent, remoteSite: string ) {
 	return signInPreview( executeCliCommand, remoteSite );
+}
+
+// The browser session that reaches a live site only its server can open, or null when any can.
+export function openLivePreview( _event: IpcMainInvokeEvent, remoteSite: string ) {
+	return openPreviewSession( remoteSite );
 }
 
 export function getSiteVisibility(

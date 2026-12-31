@@ -31,6 +31,7 @@ import {
 } from '@earendil-works/pi-tui';
 import {
 	formatErrorMessage,
+	isBodylessRateLimitError,
 	isOutOfCreditsError,
 	isUsageCapError,
 } from '@studio/agent/protocol/errors';
@@ -1253,6 +1254,11 @@ export class AiChatUI implements AiOutputAdapter {
 
 	set onInterrupt( fn: ( () => void ) | null ) {
 		this.interruptCallback = fn;
+		if ( fn && ! this._inAgentTurn ) {
+			// Another message, which can be stopped again.
+			this.wasInterrupted = false;
+			this.interruptionNoticeShown = false;
+		}
 		this.updateHints();
 	}
 
@@ -1590,6 +1596,14 @@ export class AiChatUI implements AiOutputAdapter {
 			this.showLoader( __( 'Connecting' ) );
 		} else if ( this.loaderVisible ) {
 			this.showLoader( randomThinkingMessage() );
+		}
+	}
+
+	setPreparingBots( preparing: boolean ): void {
+		if ( preparing ) {
+			this.showLoader( __( 'Getting your bots ready. This can take a minute.' ) );
+		} else {
+			this.setConnecting( false );
 		}
 	}
 
@@ -2253,7 +2267,9 @@ export class AiChatUI implements AiOutputAdapter {
 				return;
 			}
 			case 'auto_retry_start': {
-				const reason = formatErrorMessage( event.errorMessage ).split( '\n' )[ 0 ].trim();
+				const reason = isBodylessRateLimitError( event.errorMessage )
+					? __( 'Too many requests, retrying shortly' )
+					: formatErrorMessage( event.errorMessage ).split( '\n' )[ 0 ].trim();
 				if ( reason ) {
 					this.showInfo( reason );
 				}

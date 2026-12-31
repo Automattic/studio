@@ -544,7 +544,9 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 		{ timeout: 15_000 },
 		async () => {
 			// Only the fake server reaches this one: it answers in place of the port the site names.
-			const website = createServer( ( req, res ) =>
+			// Slower than the address stays open unused, which a page still loading must not count as.
+			const website = createServer( async ( req, res ) => {
+				await new Promise( ( resolve ) => setTimeout( resolve, 1500 ) );
 				res
 					.writeHead( 200, { 'Content-Type': 'text/plain' } )
 					.end(
@@ -555,8 +557,8 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 							req.headers[ 'x-forwarded-for' ],
 							req.headers[ 'x-studio-admin-secret' ],
 						].join()
-					)
-			);
+					);
+			} );
 			website.listen( 0, '127.0.0.1' );
 			await once( website, 'listening' );
 			vi.stubEnv( 'FAKE_SSH_PORT', String( ( website.address() as AddressInfo ).port ) );

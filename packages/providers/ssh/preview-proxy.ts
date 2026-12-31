@@ -236,13 +236,18 @@ export async function openSiteAddress( site: SshSite, idleMs = 10 * 60_000 ): Pr
 			openPorts.delete( port );
 		}
 	};
-	const idle = setTimeout( close, idleMs ).unref();
+	// A page that is still loading isn't idle, however long it takes.
+	let loading = 0;
+	const idle = setTimeout( () => ( loading ? idle.refresh() : close() ), idleMs ).unref();
 	const keep = () => {
 		if ( servers.length ) idle.refresh();
 	};
 	const handler: Handler = ( request, response ) => {
-		keep();
-		response.on( 'close', keep );
+		loading++;
+		response.on( 'close', () => {
+			loading--;
+			keep();
+		} );
 		// A web page can point a name of its own at this computer; WordPress may not check for that.
 		if ( request.headers.host !== tunnel.host || ! request.url?.startsWith( '/' ) ) {
 			response.writeHead( 403 ).end();

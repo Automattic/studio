@@ -152,6 +152,40 @@ it.each( [ true, false ] )(
 	}
 );
 
+it( 'opens a link to the site in a message through the site’s own connection', async () => {
+	const { connector, user } = setup();
+	connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+		if ( action === 'listChannels' )
+			return channelList( [
+				{ id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] },
+			] );
+		if ( action === 'readChannelConversation' )
+			return {
+				id: 'main',
+				channelId: '42',
+				isMain: true,
+				updatedAt: FIRST,
+				messages: [
+					{
+						id: 'a',
+						role: 'assistant',
+						text: '[Menu](https://example.test/menu/) and [docs](https://wordpress.org/)',
+						author: 'Baker Bot',
+					},
+				],
+			};
+		return null;
+	} );
+	await user.click( await row( /^Kitchen$/ ) );
+	fireEvent.click( await screen.findByRole( 'link', { name: 'Menu' } ), { metaKey: true } );
+	expect( connector.openExternalUrl ).toHaveBeenLastCalledWith(
+		'https://example.test/menu/',
+		'wpcom:123'
+	);
+	await user.click( screen.getByRole( 'link', { name: 'docs' } ) );
+	expect( connector.openExternalUrl ).toHaveBeenLastCalledWith( 'https://wordpress.org/' );
+} );
+
 it.each( [ 'main', 'thread', 'older', 'added' ] )(
 	'shows a new mention for %s and clears it when opened',
 	async ( target ) => {

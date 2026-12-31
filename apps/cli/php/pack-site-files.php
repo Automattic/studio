@@ -18,6 +18,10 @@ if ( true !== $zip->open( "$dir/$name", ZipArchive::CREATE ) ) {
 	exit( 1 );
 }
 foreach ( $input['files'] as $position => $file ) {
+	// It can hold passwords and keys, which shouldn't be copied out of the site.
+	if ( 0 === strcasecmp( basename( $file ), 'wp-config.php' ) ) {
+		continue;
+	}
 	clearstatcache();
 	$stat = @stat( $file );
 	// A file changed this very moment could change again without its modified time showing it.

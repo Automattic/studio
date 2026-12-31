@@ -44,6 +44,7 @@ it(
 		const index = path.join( site, 'index.php' );
 		const plugin = path.join( site, 'plugin.php' );
 		const outside = path.join( root, 'outside.php' );
+		const config = path.join( site, 'wp-config.php' );
 		fs.mkdirSync( site );
 		write(
 			index,
@@ -51,6 +52,7 @@ it(
 		);
 		write( plugin, "<?php echo 'old';" );
 		write( outside, '<?php' );
+		write( config, '<?php' );
 
 		const lists = getLoadedFilesListPaths( siteId );
 		const packedFiles = () =>
@@ -84,8 +86,8 @@ it(
 		const startCheck = () => page( { 'X-Studio-Start-Check': '1' } );
 
 		try {
-			// The site writes the list, so it could name any file.
-			fs.writeFileSync( lists.start, [ index, plugin, outside ].join( '\n' ) );
+			// The site writes the list, so it could name any file. wp-config.php can hold secrets.
+			fs.writeFileSync( lists.start, [ index, plugin, outside, config ].join( '\n' ) );
 			expect( await refresh() ).toBe( false );
 			expect( packedFiles() ).toEqual( [ index, plugin ].map( slashes ) );
 

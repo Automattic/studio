@@ -321,7 +321,7 @@ export async function moveBotToSite(
 	send: SendMessage
 ): Promise< void > {
 	await turnOnBots( auth );
-	const arrived = ( await listConversationAgents( auth ) ).some( ( { id } ) => id === bot.id );
+	const arrived = ( await listConversationAgents( auth ) )?.some( ( { id } ) => id === bot.id );
 	if ( arrived && ! bot.arriving ) {
 		throw new RemoteSiteError(
 			__( 'The site already has a bot with this name. Choose another site.' )

@@ -261,7 +261,7 @@ A channel can be linked to one WordPress site. It's chosen when the channel is c
 
 It gives nobody access to the site. The site still decides what each person and bot may do there.
 
-**A WordPress network connects once by default.** That suits one team running several sites: it has one set of channels, kept on its main site. When its sites belong to different people, such as a university's departments or an agency's clients, each site can be connected by itself instead, with its own channels, bots and members _(planned)_. Each site already stores its own, so nothing has to move. A bot can work on any site of the network from any channel _(in review)_, and what it asks to confirm names the site. A linked site only tells the bot which one is probably meant. Listing the network's sites in the sidebar comes later _(planned)_.
+**A WordPress network connects once by default.** That suits one team running several sites: it has one set of channels, kept on its main site. When its sites belong to different people, such as a university's departments or an agency's clients, each site can be connected by itself instead, with its own channels, bots and members. WordPress Studio asks which when it finds a network over SSH, and a site connected by itself has its own row in the sidebar. The sites of a network are kept apart until a network administrator says they belong together. Then a bot can work on any of them from any channel, and what it asks to confirm names the site. A linked site only tells the bot which one is probably meant.
 
 A channel's purpose comes from its site or topic, not from the bots in it. Bots come and go, one bot can be in many channels, and a channel doesn't need a bot at all.
 
@@ -536,7 +536,6 @@ Bots come first, and channels and teammates follow. Each step is useful without 
 - [ ] The team channel, and invites from the conversation, which also let the person read the organization's knowledge
 - [ ] Changing a bot's answering settings by asking it, in local chats
 - [ ] Channels linked to several sites and accounts
-- [ ] WordPress networks: automations on any of their sites, in one list, then the network's sites in the sidebar
 - [ ] Deleting a live site's bot in WordPress Studio, and choosing its model and picture
 - [ ] Turning on bots for a live site that has none, when adding or moving a bot there
 - [ ] A copy of a live site's code for each thread, with a review before it is applied: first for sites without a repository, then with connected repositories

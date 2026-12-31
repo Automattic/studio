@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { readHeldChange, runSiteApprovalAction } from '../site-approvals';
+import type { SiteApproval } from '../types';
 
 const request = ( id: string, values: object = {} ) => ( {
 	action_id: id,
@@ -25,6 +26,8 @@ it( 'lists the conversation’s requests with what each would change', async () 
 				allowed_decisions: [],
 			} ),
 			request( 'edit', {
+				agent: 'ledger',
+				metadata: { tool: 'edit_post' },
 				preview: { items: [ { originalContent: 'Old', replacementContent: 'New' } ] },
 				allowed_decisions: [ 'rejected' ],
 			} ),
@@ -38,6 +41,8 @@ it( 'lists the conversation’s requests with what each would change', async () 
 				changes: [ { before: 'Old', after: 'New' } ],
 				canApprove: false,
 				canDecline: true,
+				agent: 'ledger',
+				tool: 'edit_post',
 			},
 			{
 				id: 'email',
@@ -142,15 +147,66 @@ it( 'lists only the tools a person can be asked about', async () => {
 	).resolves.toEqual( [ { name: 'refund', label: 'Refund order' } ] );
 } );
 
-it( 'says why a decision didn’t count', async () => {
-	const resolve = ( output: unknown ) =>
+it.each( [ 'this kind', 'everything' ] )(
+	'approves first, then saves a choice for %s',
+	async ( kind ) => {
+		const runAbility = vi
+			.fn()
+			.mockResolvedValueOnce( {
+				actions: [
+					request( 'edit', {
+						agent: 'agent:42',
+						metadata: { tool: 'edit_post' },
+					} ),
+				],
+			} )
+			.mockResolvedValueOnce( { agent: { agent_slug: 'ledger' } } )
+			.mockResolvedValueOnce( { action_id: 'edit' } )
+			.mockResolvedValueOnce( { mode: 'approve' } );
+		const listed = await runSiteApprovalAction( 'approvals', { conversation: 'c1' }, runAbility );
+		expect( listed ).toMatchObject( [ { id: 'edit', agent: 'ledger', tool: 'edit_post' } ] );
+		const [ approval ] = listed as SiteApproval[];
+		const tool = kind === 'this kind' && { tool: approval.tool! };
+		await expect(
+			runSiteApprovalAction(
+				'resolveApproval',
+				{
+					approval: approval.id,
+					decision: 'accepted',
+					agent: approval.agent!,
+					...tool,
+				},
+				runAbility
+			)
+		).resolves.toEqual( { success: true } );
+		expect( runAbility.mock.calls.slice( 1 ) ).toEqual( [
+			[ 'datamachine/get-agent', { agent_id: 42 } ],
+			[ 'agents/resolve-pending-action', { action_id: 'edit', decision: 'accepted' } ],
+			[
+				'agents/set-approval-mode',
+				{ agent: 'ledger', mode: 'approve', ...( kind === 'this kind' && { tool: 'edit_post' } ) },
+			],
+		] );
+	}
+);
+
+it( 'says why a decision didn’t count and saves no choice', async () => {
+	const runAbility = vi
+		.fn()
+		.mockResolvedValue( { error: 'agents_pending_action_already_resolved' } );
+	await expect(
 		runSiteApprovalAction(
 			'resolveApproval',
-			{ approval: 'edit', decision: 'accepted' },
-			async () => output
-		);
-	await expect( resolve( { action_id: 'edit' } ) ).resolves.toEqual( { success: true } );
-	await expect( resolve( { error: 'agents_pending_action_already_resolved' } ) ).rejects.toThrow(
-		'Someone already decided this.'
-	);
+			{
+				approval: 'edit',
+				decision: 'accepted',
+				agent: 'ledger',
+				tool: 'edit_post',
+			},
+			runAbility
+		)
+	).rejects.toThrow( 'Someone already decided this.' );
+	expect( runAbility.mock.calls ).toEqual( [
+		[ 'agents/resolve-pending-action', { action_id: 'edit', decision: 'accepted' } ],
+	] );
 } );

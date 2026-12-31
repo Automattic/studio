@@ -1,6 +1,6 @@
 ---
 name: woocommerce-shop
-description: Set up WooCommerce on a site that sells — install it, set the store basics, create the product categories and real products with images, then use its blocks, the mini-cart and its default templates. Load it right after creating a shop site, before the theme design and polish.
+description: Set up WooCommerce on a site that sells — install it, set the store basics, create the product categories and real products with images, then use its blocks, the mini-cart and its default templates. Load it before installing WooCommerce: right after creating a shop site, before the theme design and polish, or when a site that exists starts to sell.
 ---
 
 # WooCommerce Shop Setup

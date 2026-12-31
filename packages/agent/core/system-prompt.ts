@@ -388,7 +388,7 @@ ${ list || '(none)' }${
 
 ## Tools to load first
 
-These tools are not loaded yet. When you need one, including when a skill names it, call \`tool_search\` with its name as the query and \`limit: 1\`, then call the tool in your next step.
+These tools load on demand. When you need one that is not among your tools yet, including when a skill names it, call \`tool_search\` with its name as the query and \`limit: 1\`, then call the tool in your next step. A tool you loaded stays for the rest of the chat.
 
 ${ deferred }`
 			: ''

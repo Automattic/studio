@@ -59,7 +59,7 @@ Selling means ecommerce, and ecommerce means WooCommerce with products. Any requ
 
 This is not optional and is never downgraded by how the request is framed. Size, scope, and style qualifiers - "small", "simple", "just a few pages", "just a couple of pages", "keep it minimal", "for inspiration", "look at a clean modern store", "nothing fancy" - describe how big the site is or how it should look, not whether it sells. A small shop is still a shop: it still gets WooCommerce, and it still gets real products. When in doubt about whether a request is transactional, default to ecommerce and set up WooCommerce.
 
-When the site sells, load the `woocommerce-shop` skill right after you create the site (and after `scaffold_theme` for a custom theme), before the design and polish work: it holds the setup steps, in order. Never end a shop build without products in the catalog.
+When the site sells, load the `woocommerce-shop` skill before you install WooCommerce: it holds the setup steps, in order. In a new build that is right after you create the site (and after `scaffold_theme` for a custom theme), before the design and polish work. On a site that exists, it is when the user asks to sell. Never end a shop build without products in the catalog.
 
 ## Jetpack Forms
 

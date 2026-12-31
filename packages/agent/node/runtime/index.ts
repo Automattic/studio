@@ -506,12 +506,16 @@ async function createStudioAgentSession(
 		live
 	);
 	const searchesTools = tools.some( isDeferred );
+	// The prompt lists a rare tool as one to load even after the chat loaded it, so the prompt
+	// stays the same for the whole chat.
+	const loadsOnDemand = ( tool: AgentToolAny ) =>
+		isDeferred( tool ) || ( defersRareTools( config.bot ) && RARE_STUDIO_TOOLS.has( tool.name ) );
 	const systemPrompt = buildSystemPrompt( {
 		userInstructions,
 		tools: [
 			...tools
 				.filter( ( tool ) => ! isDeferred( tool ) || RARE_STUDIO_TOOLS.has( tool.name ) )
-				.map( toolPromptContribution ),
+				.map( ( tool ) => toolPromptContribution( tool, loadsOnDemand( tool ) ) ),
 			...( searchesTools ? [ TOOL_SEARCH ] : [] ),
 		],
 		client: config.client,
@@ -756,25 +760,44 @@ const RARE_STUDIO_TOOLS = new Set( [
 const isDeferred = ( tool: object ) =>
 	( tool as Pick< ToolDefinition, 'exposure' > ).exposure === 'deferred';
 
-function findUsedTools( session: SessionManager ): Set< string > {
-	return new Set(
-		session
-			.getBranch()
-			.flatMap( ( entry ) =>
-				entry.type === 'message' && entry.message.role === 'assistant'
-					? entry.message.content.flatMap( ( part ) =>
-							part.type === 'toolCall' ? part.name : []
-					  )
-					: []
-			)
-	);
+// Studio's own agent loads its rare tools on demand, whichever site is active, so its prompt
+// stays the same from site to site. A bot has the tools its policy picked.
+const defersRareTools = ( bot: SiteBot | undefined ) => ! bot || bot.isStudio === true;
+
+type ToolChanges = { toolsAdded?: { name: string }[]; toolsRemoved?: { name: string }[] };
+
+/**
+ * The tools the chat has: the ones the model called, and the ones `tool_search` gave it, which
+ * pi records in the transcript as tools added. A tool the model loaded and has not called yet,
+ * because it asked the user first, is still there on the next turn.
+ */
+function findLoadedTools( session: SessionManager ): Set< string > {
+	const loaded = new Set< string >();
+	for ( const entry of session.getBranch() ) {
+		if ( entry.type !== 'message' ) {
+			continue;
+		}
+		const { message } = entry;
+		if ( message.role === 'assistant' ) {
+			for ( const part of message.content ) {
+				if ( part.type === 'toolCall' ) {
+					loaded.add( part.name );
+				}
+			}
+		} else if ( ( message.role as string ) === 'system' ) {
+			const { toolsAdded = [], toolsRemoved = [] } = message as ToolChanges;
+			toolsRemoved.forEach( ( tool ) => loaded.delete( tool.name ) );
+			toolsAdded.forEach( ( tool ) => loaded.add( tool.name ) );
+		}
+	}
+	return loaded;
 }
 
-function toolPromptContribution( tool: AgentToolAny ): ToolPromptContribution {
+function toolPromptContribution( tool: AgentToolAny, deferred: boolean ): ToolPromptContribution {
 	return {
 		name: tool.name,
 		promptSnippet: ( tool as ToolPromptFields ).promptSnippet,
-		...( isDeferred( tool ) ? { deferred: true } : {} ),
+		...( deferred ? { deferred: true } : {} ),
 	};
 }
 
@@ -833,6 +856,8 @@ function toToolDefinition(
 		promptSnippet: ( tool as ToolPromptFields ).promptSnippet,
 		execute: ( toolCallId, params, signal, onUpdate ) =>
 			callOrder.run( tool.name, async () => {
+				// pi checks for Stop before it starts a call, and this one may have waited since.
+				signal?.throwIfAborted();
 				await assertToolCallAllowed( tool.name, params, host, ( file ) =>
 					resolveToolPath( root, file )
 				);
@@ -899,17 +924,16 @@ function buildAgentTools(
 		userSkills,
 		liveSite: live,
 	} ) as unknown as AgentToolAny[];
-	// It keeps the tools it found and used earlier in the chat.
-	const used = findUsedTools( config.session );
+	// It keeps the tools it found earlier in the chat.
+	const loaded = findLoadedTools( config.session );
 	const siteTools = ( config.bot ? createSiteBotTools( config.bot ) : [] ).map( ( tool ) =>
-		used.has( tool.name ) ? { ...tool, exposure: undefined } : tool
+		loaded.has( tool.name ) ? { ...tool, exposure: undefined } : tool
 	);
-	// Studio's own agent loads its rare tools on demand, whichever site is active, so its prompt
-	// stays the same from site to site. A bot has the tools its policy picked.
-	const defersRareTools = ! config.bot || config.bot.isStudio;
 	const studioTools: AgentToolAny[] = [
 		...conversationTools.map( ( tool ) =>
-			defersRareTools && RARE_STUDIO_TOOLS.has( tool.name ) && ! used.has( tool.name )
+			defersRareTools( config.bot ) &&
+			RARE_STUDIO_TOOLS.has( tool.name ) &&
+			! loaded.has( tool.name )
 				? { ...tool, exposure: 'deferred' as const }
 				: tool
 		),

@@ -1193,6 +1193,35 @@ describe( 'pi runtime', () => {
 		expect( seenByRead ).toBe( true );
 	} );
 
+	it( 'does not run a call that was waiting when the user stopped the turn', async () => {
+		await runRuntime( { prompt: 'hello', model: 'balanced', session: newSession() } );
+		const stop = new AbortController();
+		let ranAfterStop = false;
+		mocks.toolBodies.Bash = async () => {
+			await new Promise( ( resolve ) => setTimeout( resolve, 30 ) );
+			stop.abort();
+		};
+		mocks.toolBodies.Read = async () => {
+			ranAfterStop = true;
+		};
+
+		try {
+			const [ , waiting ] = await Promise.allSettled( [
+				getCreatedTool( 'Bash' ).execute( 'bash', { command: 'sleep 60' }, stop.signal ),
+				getCreatedTool( 'Read' ).execute(
+					'read',
+					{ path: '/tmp/studio/site/tmp/page.html' },
+					stop.signal
+				),
+			] );
+			expect( waiting.status ).toBe( 'rejected' );
+		} finally {
+			mocks.toolBodies = {};
+		}
+
+		expect( ranAfterStop ).toBe( false );
+	} );
+
 	it.each( [
 		'@/../../studio-ai-pi-runtime-config/config.json',
 		pathToFileURL( `${ mocks.configRoot }/config.json` ).href,
@@ -1410,15 +1439,24 @@ describe( 'pi runtime', () => {
 		expect( toLoad ).toContain( '- site_push' );
 		expect( toLoad ).toContain( '- preview_create' );
 
-		// A tool the chat already called stays loaded on its later turns.
+		// A tool the chat already called stays loaded on its later turns. So does one the model
+		// loaded and has not called yet, which pi records as a tool added.
 		session.appendMessage( {
 			role: 'assistant',
 			content: [ { type: 'toolCall', id: 'push', name: 'site_push', arguments: {} } ],
 		} as never );
+		session.appendMessage( {
+			role: 'system',
+			content: '',
+			toolsAdded: [ { name: 'site_pull' } ],
+		} as never );
 		await runRuntime( { prompt: 'again', model: 'fast', session } );
 		const later = mocks.createdSessions[ 1 ].options;
 		expect( later.tools ).toContain( 'site_push' );
-		expect( later.tools ).toContain( 'site_pull*' );
+		expect( later.tools ).toContain( 'site_pull' );
+		expect( later.tools ).toContain( 'preview_create*' );
+		// The prompt does not change with what the chat loaded, so the provider's cache of it holds.
+		expect( later.resourceLoader?.getSystemPrompt() ).toBe( prompt );
 	} );
 
 	it( 'creates each AgentSession with the requested model', async () => {

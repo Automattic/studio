@@ -56,7 +56,6 @@ import {
 	readSelectedAiProvider,
 } from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
-import { isExperimentalFeatureEnabled } from '@studio/common/lib/experimental-features';
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import {
@@ -432,10 +431,8 @@ export async function runCommand( options: {
 						reloadPreview: () =>
 							emitEvent( { type: 'preview.reload', timestamp: new Date().toISOString() } ),
 						terminals: connectAgentTerminals(),
-						...( isExperimentalFeatureEnabled( 'agentUiControl' ) && {
-							control: requestUiControl,
-							settings: uiSettings,
-						} ),
+						control: requestUiControl,
+						settings: uiSettings,
 				  }
 				: undefined,
 	};

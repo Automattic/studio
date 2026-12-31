@@ -87,6 +87,8 @@ export function getProviderSettingId( provider: ProviderId, method?: string ) {
 export function getAppSettingLabels() {
 	return {
 		codeEditor: __( 'Code editor' ),
+		microphone: __( 'Microphone' ),
+		speechModel: __( 'Speech model' ),
 		browser: __( 'Browser' ),
 		terminal: __( 'Terminal' ),
 		resetAppearance: __( 'Reset appearance' ),
@@ -177,7 +179,8 @@ export function getAgentAppDescription( id: AgentAppId ): string {
 
 function getStudioSections(
 	signedIn: boolean,
-	experimentalFeatures: readonly ExperimentalFeatureId[] = EXPERIMENTAL_FEATURE_IDS
+	experimentalFeatures: readonly ExperimentalFeatureId[] = EXPERIMENTAL_FEATURE_IDS,
+	voiceInput = false
 ): Section[] {
 	const labels = getAppSettingLabels();
 	const previewSettings = [
@@ -375,8 +378,23 @@ function getStudioSections(
 						EXPERIMENTAL_FEATURES[ id ].description(),
 						experimentalSettingId( id )
 					),
-					aliases: [ __( 'Experimental' ) ],
+					aliases: [
+						__( 'Experimental' ),
+						...( id === 'voiceInput' ? [ __( 'Dictation' ) ] : [] ),
+					],
 				} ) ),
+				...( voiceInput
+					? [
+							{
+								...setting( 'navigate', labels.microphone, '', 'microphone' ),
+								aliases: [ __( 'Voice input' ), __( 'Dictation' ) ],
+							},
+							{
+								...setting( 'navigate', labels.speechModel, '', 'speech-model' ),
+								aliases: [ __( 'Voice input' ), __( 'Dictation' ), 'Whisper', 'Parakeet' ],
+							},
+					  ]
+					: [] ),
 				setting(
 					'action',
 					__( 'Documentation' ),
@@ -843,6 +861,8 @@ const LOCAL_MACHINE_IDS = new Set( [
 	'grok-provider',
 	...SETTINGS_AI_PROVIDER_IDS.map( ( id ) => `${ id }-provider` ),
 	...EXPERIMENTAL_FEATURE_IDS.map( experimentalSettingId ),
+	'microphone',
+	'speech-model',
 ] );
 
 const CHECKPOINT_IDS = new Set( [
@@ -887,7 +907,8 @@ export function getSections(
 		scope === 'studio'
 			? getStudioSections(
 					signedIn,
-					EXPERIMENTAL_FEATURE_IDS.filter( ( id ) => id in experimentalFeatures )
+					EXPERIMENTAL_FEATURE_IDS.filter( ( id ) => id in experimentalFeatures ),
+					experimentalFeatures.voiceInput
 			  )
 			: getSiteSections();
 	if (

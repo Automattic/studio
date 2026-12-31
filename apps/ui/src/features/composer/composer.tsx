@@ -44,6 +44,7 @@ import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
 import { useUserSkillCommands } from '@/data/queries/use-site-agent-files';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
+import { useVoiceInput } from '@/data/use-voice-input';
 import { usePanelCommand } from '@/data/use-panel-command';
 import {
 	getStagedAnnotations,
@@ -78,6 +79,7 @@ import { useLowCreditNotice } from './use-low-credit-notice';
 import { useModelAccess } from '@/features/composer/use-model-access';
 import { useModelSwitch } from '@/features/composer/use-model-switch';
 import { VoiceInputButton } from '@/features/composer/voice-input-button';
+import { VoiceWaveform } from '@/features/composer/voice-waveform';
 import { isImeComposing, matchesShortcutModifiers } from '@/lib/keyboard';
 import styles from './style.module.css';
 import {
@@ -437,6 +439,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		setValue( before + inserted + after );
 		editor?.focus();
 	};
+	const voice = useVoiceInput( insertDictation );
 
 	useLayoutEffect( () => {
 		const cursor = insertedCursorRef.current;
@@ -962,7 +965,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 						/>
 					) : null }
 					<div className={ styles.inputArea }>
-						{ editorValue.length === 0 ? (
+						{ editorValue.length === 0 && ! voice.getLevel ? (
 							<span className={ styles.placeholder } aria-hidden="true">
 								<span className={ placeholderBusy ? 'studio-shimmer' : undefined }>
 									{ placeholder }
@@ -1058,6 +1061,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								}
 							} }
 						/>
+						{ voice.getLevel ? (
+							<VoiceWaveform
+								getLevel={ voice.getLevel }
+								className={ editorValue ? styles.waveform : styles.emptyWaveform }
+							/>
+						) : null }
 					</div>
 					<div className={ styles.leftActions }>
 						{ siteFiles ? (
@@ -1139,7 +1148,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 									onThinkingChange={ onThinkingChange }
 								/>
 							) ) }
-						<VoiceInputButton onText={ insertDictation } />
+						<VoiceInputButton voice={ voice } />
 						{ draftEdit.editing ? (
 							<>
 								<Button variant="ghost" onClick={ () => finishDraftEdit( false ) }>

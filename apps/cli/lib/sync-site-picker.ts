@@ -181,6 +181,17 @@ export async function pickSyncSite(
 	const nonSyncable = sites.filter( ( s ) => s.syncSupport !== 'syncable' );
 
 	if ( syncable.length === 0 ) {
+		const actionable = nonSyncable.filter(
+			( site ) => site.syncSupport === 'needs-transfer' || site.syncSupport === 'needs-upgrade'
+		);
+		if ( actionable.length === 1 ) {
+			throw getSyncSupportError( actionable[ 0 ] );
+		}
+		if ( actionable.length > 1 ) {
+			throw new LoggerError(
+				actionable.map( ( site ) => getSyncSupportError( site ).message ).join( '\n' )
+			);
+		}
 		console.log( __( 'No syncable sites found.' ) );
 		return undefined;
 	}

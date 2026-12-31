@@ -14,6 +14,7 @@ import {
 	SUPPORTED_COLOR_SCHEMES,
 } from '@studio/common/lib/user-settings/preferences';
 import { SUPPORTED_TERMINALS } from '@studio/common/lib/user-settings/terminal';
+import { SPEECH_MODEL_IDS } from '@studio/common/lib/voice-input-format';
 import { SITES_PROVIDER_IDS } from '@studio/providers';
 import type {
 	UserPreferences,
@@ -68,6 +69,7 @@ const SETTINGS = {
 	previewToolbar: { type: 'list', options: PREVIEW_TOOLBAR_ACTIONS },
 	batchAnnotations: BOOLEAN,
 	followUpBehavior: { type: 'enum', options: [ 'queue', 'steer' ] },
+	speechModel: { type: 'enum', options: SPEECH_MODEL_IDS },
 	showRecentChats: BOOLEAN,
 	autoCollapseSites: BOOLEAN,
 	confirmChatArchive: BOOLEAN,
@@ -94,6 +96,7 @@ const NOT_AGENT_SETTINGS = {
 	sidebarGroupOrder: 'the user arranges their sidebar',
 	sidebarSiteNameChange: 'the user arranges their sidebar',
 	sidebarChatOrder: 'the user arranges their sidebar',
+	microphone: 'the agent does not see which microphones are connected',
 	surface: 'it is not a setting',
 } as const satisfies Record< Exclude< keyof UserPreferencesPatch, SettingKey >, string >;
 

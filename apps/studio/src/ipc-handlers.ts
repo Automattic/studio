@@ -113,7 +113,7 @@ import {
 	prepareVoiceInput as downloadVoiceInputModel,
 	transcribeVoiceInput as transcribeVoiceInputSamples,
 } from '@studio/common/lib/voice-input';
-import type { VoiceInputStatus } from '@studio/common/lib/voice-input-format';
+import type { SpeechModelId, VoiceInputStatus } from '@studio/common/lib/voice-input-format';
 import { getStudioUserAgent } from '@studio/common/lib/user-agent';
 import { supportedEditorConfig, SupportedEditor } from '@studio/common/lib/user-settings/editor';
 import {
@@ -1494,12 +1494,18 @@ export async function saveUploadedFile(
 	return path;
 }
 
-export function getVoiceInputStatus(): Promise< VoiceInputStatus > {
-	return readVoiceInputStatus();
+export function getVoiceInputStatus(
+	_event: IpcMainInvokeEvent,
+	model?: SpeechModelId
+): Promise< VoiceInputStatus > {
+	return readVoiceInputStatus( model );
 }
 
-export function prepareVoiceInput(): Promise< void > {
-	return downloadVoiceInputModel();
+export function prepareVoiceInput(
+	_event: IpcMainInvokeEvent,
+	model?: SpeechModelId
+): Promise< void > {
+	return downloadVoiceInputModel( model );
 }
 
 export function transcribeVoiceInput(

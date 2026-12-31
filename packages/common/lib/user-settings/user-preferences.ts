@@ -17,7 +17,8 @@ import {
 import { isSupportedLocale } from '@studio/common/lib/locale';
 import { updateConfigAndMuPluginSettings } from '@studio/common/lib/mu-plugin-settings';
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
-import { isVoiceInputEnabled } from '@studio/common/lib/voice-input';
+import { getSpeechModel, isVoiceInputEnabled } from '@studio/common/lib/voice-input';
+import { SPEECH_MODEL_IDS, type SpeechModelId } from '@studio/common/lib/voice-input-format';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
 import {
@@ -107,6 +108,11 @@ export interface UserPreferences extends ColorTint {
 	multiplayer: boolean;
 	// Voice input, an experimental feature that also needs a speech engine for this computer. Read-only.
 	voiceInput: boolean;
+	// The microphone voice input records, by name: its id differs in each browser. `null` is the
+	// system's default.
+	microphone: string | null;
+	// The speech model voice input uses.
+	speechModel: SpeechModelId;
 	// The experimental features offered in Settings, and whether each is on.
 	experimentalFeatures: Partial< Record< ExperimentalFeatureId, boolean > >;
 	// Studio Code acts without asking for confirmation, unless an action could do
@@ -182,6 +188,8 @@ export const userPreferencesPatchSchema = z.object( {
 	experimentalFeatureChange: z
 		.object( { id: z.enum( EXPERIMENTAL_FEATURE_IDS ), enabled: z.boolean() } )
 		.optional(),
+	microphone: z.string().min( 1 ).nullish(),
+	speechModel: z.enum( SPEECH_MODEL_IDS ).nullish(),
 	agentAutoMode: z.boolean().nullish(),
 	checkpointsEnabled: z.boolean().nullish(),
 	accentColor: z
@@ -223,6 +231,8 @@ const STORED_KEYS = [
 	[ 'hideFrontendAdminBar', 'hideFrontendAdminBar' ],
 	[ 'followUpBehavior', 'followUpBehavior' ],
 	[ 'batchAnnotations', 'batchAnnotations' ],
+	[ 'microphone', 'microphone' ],
+	[ 'speechModel', 'speechModel' ],
 	[ 'agentAutoMode', 'agentAutoMode' ],
 	[ 'checkpointsEnabled', 'checkpointsEnabled' ],
 	[ 'accentColor', 'accentColor' ],
@@ -336,6 +346,8 @@ export async function readUserPreferences( {
 		batchAnnotations: z.boolean().catch( batchAnnotations ).parse( config.batchAnnotations ),
 		multiplayer: isMultiplayerEnabled(),
 		voiceInput: isVoiceInputEnabled(),
+		microphone: nonEmptyString.safeParse( config.microphone ).data ?? null,
+		speechModel: getSpeechModel(),
 		experimentalFeatures: await readExperimentalFeatures(),
 		followUpBehavior: config.followUpBehavior === 'steer' ? 'steer' : 'queue',
 		agentAutoMode: config.agentAutoMode === true,

@@ -9,7 +9,6 @@ import { __ } from '@wordpress/i18n';
 export const EXPERIMENTAL_FEATURE_IDS = [
 	'multiplayer',
 	'reprintPull',
-	'agentUiControl',
 	'terminal',
 	'voiceInput',
 ] as const;
@@ -46,13 +45,6 @@ export const EXPERIMENTAL_FEATURES: Record< ExperimentalFeatureId, ExperimentalF
 		owner: 'chubes4',
 		envVar: 'STUDIO_ENABLE_PULL_REPRINT',
 	},
-	agentUiControl: {
-		name: () => __( 'Agent controls the app' ),
-		description: () =>
-			__( 'Let the agent open tabs, move between screens, tidy chats and change settings.' ),
-		owner: 'senadir',
-		envVar: 'STUDIO_AGENT_UI_CONTROL',
-	},
 	terminal: {
 		name: () => __( 'Terminal' ),
 		description: () =>
@@ -63,8 +55,7 @@ export const EXPERIMENTAL_FEATURES: Record< ExperimentalFeatureId, ExperimentalF
 	},
 	voiceInput: {
 		name: () => __( 'Voice input' ),
-		description: () =>
-			__( 'Speak your message in the composer. A speech model on this computer writes it.' ),
+		description: () => __( 'Speak your message in the composer instead of typing it.' ),
 		owner: 'senadir',
 		envVar: 'STUDIO_VOICE_INPUT',
 		// The ones transcribe.cpp publishes a native library for.

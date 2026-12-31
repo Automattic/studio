@@ -63,7 +63,7 @@ import type {
 	SidebarSiteNameChange,
 } from '@studio/common/lib/user-settings/sidebar-sections';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
-import type { VoiceInputStatus } from '@studio/common/lib/voice-input-format';
+import type { SpeechModelId, VoiceInputStatus } from '@studio/common/lib/voice-input-format';
 import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
 import type { WpEnvironmentType } from '@studio/common/lib/wp-environment-type';
 import type { Checkpoint } from '@studio/common/sites/checkpoints';
@@ -418,9 +418,10 @@ export interface Connector {
 
 	// Voice input in the composer, on hosts that can run a speech model. The preference
 	// `voiceInput` says whether to offer it.
-	getVoiceInputStatus?(): Promise< VoiceInputStatus >;
+	// Both take the model chosen in Settings unless told which.
+	getVoiceInputStatus?( model?: SpeechModelId ): Promise< VoiceInputStatus >;
 	// Downloads the speech model unless the host has it already.
-	prepareVoiceInput?(): Promise< void >;
+	prepareVoiceInput?( model?: SpeechModelId ): Promise< void >;
 	// The text spoken in mono samples at `VOICE_INPUT_SAMPLE_RATE`. `language` is a hint.
 	transcribeVoiceInput?( samples: Float32Array, language?: string ): Promise< string >;
 
@@ -1130,6 +1131,10 @@ export interface UserPreferences {
 	multiplayer?: boolean;
 	// Voice input in the composer, an experimental feature. Read-only.
 	voiceInput?: boolean;
+	// The microphone voice input records, by name. `null` is the system's default.
+	microphone?: string | null;
+	// The speech model voice input uses.
+	speechModel?: SpeechModelId;
 	// The experimental features the host offers in Settings, and whether each is on.
 	experimentalFeatures?: Partial< Record< ExperimentalFeatureId, boolean > >;
 	// Studio Code acts without asking, unless an action could do grave harm

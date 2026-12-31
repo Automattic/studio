@@ -58,6 +58,6 @@ export const validateBlocksTool = defineTool(
 	{
 		annotations: LOCAL_OVERWRITE,
 		promptSnippet:
-			'Explicitly check block markup you wrote outside the WordPress Studio file tools, before import or after writing a live theme file. Pass filePath to apply text-preserving fixes with a CSS-review diff, or pass inline content to get replacement markup. For edits, pass previousContent so existing blocks are left alone. Rewrite any reported core/html policy violations or blocks that cannot be fixed without losing text.',
+			'Explicitly check block markup you wrote outside the WordPress Studio file tools: after writing a live theme file, or before an import that `wp_cli post create/update` does not do, since those two check the content they save. Pass filePath to apply text-preserving fixes with a CSS-review diff, or pass inline content to get replacement markup. For edits, pass previousContent so existing blocks are left alone. Rewrite any reported core/html policy violations or blocks that cannot be fixed without losing text.',
 	}
 );

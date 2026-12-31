@@ -402,7 +402,7 @@ const buildExternalIntro = (
 ## Your tools and Studio's
 
 - Edit site files with your own file tools (read, write, edit, search). Wherever these instructions say Write or Edit, use them; site_info and site_create report the site's directory.
-- Your file tools do not trigger WordPress Studio's block checks. For block markup you write or edit with them, use \`validate_blocks\` with \`filePath\` before importing a draft (including via \`wp_cli eval\`) or after writing a live theme file. For edits, pass the original markup as \`previousContent\` so existing blocks are left alone.
+- Your file tools do not trigger WordPress Studio's block checks. \`wp_cli post create <file>\` and \`wp_cli post update <id> <file>\` run them on the content they save and report the fixes, so a draft saved that way needs no check before it. For block markup that reaches the site another way, use \`validate_blocks\` with \`filePath\`: after writing a live theme file, or before importing a draft with \`wp_cli eval\`. For edits, pass the original markup as \`previousContent\` so existing blocks are left alone.
 - Whenever these instructions name a skill, load it with \`studio_instructions\` (\`skill\` set to its name) and follow it: skills are the Studio runbooks.${
 	hostSkills.length
 		? ` Your app offers these as skills of its own, so load them there instead: ${ hostSkills

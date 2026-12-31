@@ -86,6 +86,12 @@ describe( 'buildSystemPrompt', () => {
 		expect( prompt ).not.toContain( '## Working cadence' );
 	} );
 
+	it( 'tells external agents that saving a draft with wp_cli checks its blocks', () => {
+		const prompt = buildSystemPrompt( { external: true } );
+		expect( prompt ).toContain( 'a draft saved that way needs no check before it' );
+		expect( buildSystemPrompt( {} ) ).not.toContain( 'a draft saved that way' );
+	} );
+
 	// WordPress.com's AI proxy refuses Studio prompts whose opening it doesn't list.
 	it( 'opens a bot’s prompt as WordPress Studio, then says who the bot is', () => {
 		const prompt = buildSystemPrompt( { bot: { name: 'Ledger', files: [] } } );

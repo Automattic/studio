@@ -409,7 +409,7 @@ What a turn may do is the narrower of the bot's permissions and the speaker's:
 
 When someone asks for a change they can't make, the bot says so, and nothing waits for anyone. Someone in the conversation who can make it asks the bot themselves. Preparing a change for another person to approve may come later _(planned)_, if teams turn out to need it.
 
-The bot can't approve its own request, and a request can be given a time after which it expires.
+On a live site, what asks is decided by the tool, not by the bot: page edits, automations and reminders, and anything another plugin offers to agents that it hasn't marked as only reading. The bot can't approve its own request, and a request can be given a time after which it expires.
 
 The site's admins can decide too. Everyone in the conversation sees the request, and only someone who can decide gets the buttons. Agents API stores the requests, carries out approved ones, and adds each decision to the conversation as a message from the person who made it. The bot sees it on its next turn and on later ones, along with the other recent messages the site added.
 
@@ -417,7 +417,7 @@ WordPress Studio shows requests in the chat, on live and local sites. Doing so w
 
 **A person can let a bot go ahead.** On a live site, someone can have their own approval given automatically for what they ask one bot to do, in that bot's menu in **Settings → Bots**. They're still asked about what other people, other bots or automations want, and about anything the site says always needs a person.
 
-**Whoever manages a bot can set this for others** _(planned)_**,** for everyone or one person, and for everything the bot does or one of its tools. For example, Rich doesn't have to confirm, but publishing always asks. The most specific setting counts, and a tool counts as more specific than a person. Someone who chose to be asked is always asked. None of this lets anyone make a change they couldn't make themselves.
+**Whoever manages a bot can set this for others,** for everyone or one person, and for every change or one kind of change. For example, Rich doesn't have to confirm, but refunding an order always asks. It's under **Confirming changes** in the bot's menu. The most specific setting counts, and a kind of change counts as more specific than a person. Someone who chose to be asked is always asked. None of this lets anyone make a change they couldn't make themselves.
 
 **Confirming isn't a lock.** A bot that already has full access to a site, such as one with a shell, can still change it without asking. What limits a bot is its own access and the access of the person it answers.
 
@@ -536,7 +536,7 @@ Bots come first, and channels and teammates follow. Each step is useful without 
 - [ ] The team channel, and invites from the conversation, which also let the person read the organization's knowledge
 - [ ] Changing a bot's answering settings by asking it, in local chats
 - [ ] Channels linked to several sites and accounts
-- [ ] Deleting a live site's bot in WordPress Studio, and choosing its model and picture
+- [ ] Choosing the model and picture of a live site's bot in WordPress Studio
 - [ ] Turning on bots for a live site that has none, when adding or moving a bot there
 - [ ] A copy of a live site's code for each thread, with a review before it is applied: first for sites without a repository, then with connected repositories
 - [ ] Conversations with several bots and people on WordPress.com sites. The site decides who answers and WordPress.com runs each bot; this is on for a test site only

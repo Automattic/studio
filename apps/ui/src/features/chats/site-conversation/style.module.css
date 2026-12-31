@@ -220,6 +220,13 @@
 	text-decoration: none;
 }
 
+.approveActions {
+	display: grid;
+	grid-template-columns: minmax( 0, 1fr ) auto;
+	align-items: center;
+	gap: var( --space-control-gap );
+}
+
 .earlier {
 	align-self: center;
 }

@@ -60,11 +60,8 @@ function joinParts( parts: string[] ): string {
 
 // Posts, pages and media count as content; templates, template parts, menus, synced patterns and
 // global styles as design.
-function getLiveChangesMessage(
-	siteName: string,
-	{ posts, comments, siteDesign, orders = 0 }: LiveChanges
-): string {
-	const changed = joinParts(
+function describeChanges( { posts, comments, siteDesign, orders = 0 }: LiveChanges ): string {
+	return joinParts(
 		[
 			orders
 				? sprintf( _n( '%d new or updated order', '%d new or updated orders', orders ), orders )
@@ -76,17 +73,34 @@ function getLiveChangesMessage(
 			comments ? sprintf( _n( '%d new comment', '%d new comments', comments ), comments ) : '',
 		].filter( Boolean )
 	);
+}
+
+function getLiveChangesMessage( siteName: string, changes: LiveChanges ): string {
 	return sprintf(
 		/* translators: 1: site name, 2: what changed, such as "2 content changes and 5 new comments" */
 		__(
 			'Since your last sync, %1$s has %2$s. Publishing the database replaces the live one, so those changes would be lost.'
 		),
 		siteName,
-		changed
+		describeChanges( changes )
 	);
 }
 
-type SyncedConnection = Parameters< typeof getLastSyncTime >[ 0 ];
+// For a push that stopped because the live site changed after the check before it.
+export function getChangedDuringPushMessage( siteName: string, changes: LiveChanges ): string {
+	return sprintf(
+		/* translators: 1: site name, 2: what changed, such as "2 content changes and 5 new comments" */
+		__(
+			'While the push ran, %1$s got %2$s. The push stopped before it replaced the live database, which would have lost those changes.'
+		),
+		siteName,
+		describeChanges( changes )
+	);
+}
+
+type SyncedConnection =
+	| ( NonNullable< Parameters< typeof getLastSyncTime >[ 0 ] > & { databaseRestored?: boolean } )
+	| undefined;
 
 /** What the live-changes check found before a push that replaces the live database. */
 export type LiveChangesCheck =
@@ -111,6 +125,18 @@ export async function checkLiveChanges( {
 	siteName: string;
 	fetchChanges: ( since: string ) => Promise< LiveChanges >;
 } ): Promise< LiveChangesCheck > {
+	if ( connection?.databaseRestored ) {
+		return {
+			kind: 'changed',
+			message: sprintf(
+				/* translators: %s: site name */
+				__(
+					'The database of %s was restored from a server checkpoint since your last sync. Publishing the database replaces it, so what the restore brought back would be lost.'
+				),
+				siteName
+			),
+		};
+	}
 	const since = getLastSyncTime( connection );
 	if ( ! since ) {
 		return { kind: 'skipped' };

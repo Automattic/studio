@@ -145,6 +145,43 @@ it( 'changes nothing when the site refuses site-wide access', async () => {
 	expect( ability.mock.calls ).toEqual( [ [ 'agents/list-agent-users', { agent: '*' } ] ] );
 } );
 
+it.each( [
+	{
+		outcome: 'deleted',
+		lookup: { agent: { agent_id: 42, agent_name: 'Ledger' } },
+		result: { success: true },
+	},
+	{ outcome: 'already gone', lookup: { error: 'agent_not_found' } },
+	{
+		outcome: 'no permission',
+		lookup: { agent: { agent_id: 42, agent_name: 'Ledger' } },
+		result: { error: 'ability_invalid_permissions' },
+	},
+] )( 'deletes a live bot: $outcome', async ( { outcome, lookup, result } ) => {
+	const ability = vi
+		.fn< RunAbility >()
+		.mockResolvedValueOnce( { users: [] } )
+		.mockResolvedValueOnce( lookup )
+		.mockResolvedValueOnce( result );
+	expect( isSiteConversationAction( 'deleteBot' ) ).toBe( true );
+	const deletion = runSiteConversationAction( 'deleteBot', { agent: 'ledger' }, ability );
+	if ( outcome === 'no permission' ) {
+		await expect( deletion ).rejects.toMatchObject( {
+			code: 'site_bot_delete',
+			message: 'Your WordPress account can’t do this on the site.',
+		} );
+	} else {
+		await expect( deletion ).resolves.toEqual(
+			result ?? { success: true, message: 'This bot is no longer on the site.' }
+		);
+	}
+	expect( ability.mock.calls ).toEqual( [
+		[ 'agents/list-agent-users', { agent: '*' } ],
+		[ 'datamachine/get-agent', { agent: 'ledger' } ],
+		...( result ? [ [ 'datamachine/delete-agent', { agent_id: 42, delete_files: true } ] ] : [] ),
+	] );
+} );
+
 it( 'cleans up only the bot it created and reports the first failure', async () => {
 	const ability = vi
 		.fn< RunAbility >()

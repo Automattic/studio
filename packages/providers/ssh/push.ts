@@ -1,6 +1,8 @@
 import { __ } from '@wordpress/i18n';
-import { RemoteSiteError } from '../errors';
+import { LiveChangedError, RemoteSiteError } from '../errors';
+import { backupManifest, pruneBackups } from './checkpoint-folders';
 import { FALLBACKS } from './fallbacks';
+import { changesFrom, onServerClock, STOP_IF_CHANGED } from './live-changes';
 import { assertCanApply, CHECK_PUSHED_CONTENT } from './preflight';
 import {
 	inSite,
@@ -11,6 +13,7 @@ import {
 	withSsh,
 	type SshConnection,
 } from './shell';
+import { BACKUP_DATABASE, DROP_STAGING, STAGING, SWAP_TABLES } from './staged-database';
 import type { SshTarget } from './address';
 import type { PushContent, PushStatus } from '../types';
 import type { Readable } from 'node:stream';
@@ -18,7 +21,7 @@ import type { Readable } from 'node:stream';
 /*
  * A push runs in a folder of its own on the server, outside the site: the archive is uploaded and
  * unpacked there, the tables it replaces are backed up there, and so are the plugins and themes it
- * replaces. The last three pushes' folders stay, as backups.
+ * replaces. The last three backups of the site stay.
  *
  * The database is imported into staging tables, which get the server's URL while the live site keeps
  * serving, then swapped in with one RENAME TABLE. Each plugin and theme in the archive replaces the
@@ -28,8 +31,6 @@ import type { Readable } from 'node:stream';
  * it still fails before the tables are swapped, it puts the live plugins and themes back.
  */
 
-const STAGING = 'studio_new_';
-
 // The header of the SQLite plugin's own db.php drop-in, which Studio copies into its sites.
 const SQLITE_DROPIN_MARKER = 'This file is auto-generated and copied from the sqlite plugin.';
 
@@ -37,10 +38,11 @@ function uploadScript( { path }: SshTarget, run: string ): string {
 	return `set -e
 umask 077
 ${ syncFolder( path, run ) }
-mkdir -p "$dir"
-ls -1dt "$base"/.studio-sync/push-* | tail -n +4 | while IFS= read -r old; do rm -rf "$old"; done
+mkdir -p "$base/.studio-sync"
+mkdir "$dir"
 # Without this, uploads that fill the disk would each leave a part of the site on it.
 trap 'rm -rf "$dir"' EXIT
+: > "$dir/pending"
 cat > "$dir/site.tar.gz"
 trap - EXIT
 printf '%s\\n' "$dir"`;
@@ -52,6 +54,7 @@ function prelude( site: SshConnection, wpCli: string, dir: string ): string {
 umask 022
 ${ inSite( site, wpCli ) }
 ${ FALLBACKS }
+${ BACKUP_DATABASE }
 dir=${ shellQuote( dir ) }
 # The shortest prefix of a table named …options: the core table's, not a plugin's.
 source_prefix() { ls "$dir/site/sql" | sed -n 's/options\\.sql$//p' | awk '{ print length, $0 }' | sort -n | head -n 1 | cut -d ' ' -f 2-; }`;
@@ -81,9 +84,7 @@ for file in "$dir"/site/sql/*.sql; do
 	table=$prefix\${name#"$from"}
 	case "$existing" in *",$table,"*) tables=$tables,$table ;; esac
 done
-[ -n "$tables" ] || exit 0
-studio_export "$dir/backup.sql" "\${tables#,}"
-if studio_has gzip; then gzip "$dir/backup.sql"; fi`;
+studio_backup_database "$dir" "\${tables#,}"`;
 }
 
 // Each way a local URL of the pushed site is written, mapped to the server's URL in the same way. The
@@ -189,37 +190,6 @@ foreach ( $pairs ? array( 'themes', 'plugins', 'mu-plugins' ) : array() as $fold
 	}
 }`;
 
-// Drops staging tables a push that failed left behind.
-const DROP_STAGING = `global $wpdb;
-foreach ( $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( '${ STAGING }' ) . '%' ) ) as $table ) {
-	$wpdb->query( "DROP TABLE \`$table\`" );
-}`;
-
-// Swaps the staging tables in, in one RENAME TABLE, and drops the tables they replaced.
-const SWAP_TABLES = `global $wpdb;
-$staging = '${ STAGING }';
-$replaced = 'studio_old_';
-$renames = array();
-$old = array();
-foreach ( $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $staging ) . '%' ) ) as $table ) {
-	$name = substr( $table, strlen( $staging ) );
-	$live = $wpdb->prefix . $name;
-	if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $live ) ) ) ) {
-		$renames[] = "\`$live\` TO \`$replaced$name\`";
-		$old[] = "\`$replaced$name\`";
-	}
-	$renames[] = "\`$table\` TO \`$live\`";
-}
-if ( $old ) {
-	$wpdb->query( 'DROP TABLE IF EXISTS ' . implode( ', ', $old ) );
-}
-if ( $renames && false === $wpdb->query( 'RENAME TABLE ' . implode( ', ', $renames ) ) ) {
-	WP_CLI::error( $wpdb->last_error );
-}
-if ( $old ) {
-	$wpdb->query( 'DROP TABLE ' . implode( ', ', $old ) );
-}`;
-
 // Leaves the live site as it was when the script fails before the tables are swapped, but for what it
 // merged: puts back the plugins and themes `$dir/site/staged` lists, then removes the push's folder.
 function putBack(): string {
@@ -250,13 +220,26 @@ function putBack(): string {
 trap put_back EXIT`;
 }
 
-function applyScript( site: SshConnection, wpCli: string, dir: string ): string {
+function applyScript(
+	site: SshConnection,
+	wpCli: string,
+	dir: string,
+	// On the server's clock: when nothing had changed on the live site.
+	unchangedAt?: number
+): string {
 	return `${ prelude( site, wpCli, dir ) }
+# From here on the live site changes, so the backup must be there to restore even if the connection
+# drops.
+${ backupManifest() }
 content=${ shellQuote( site.contentDir ) }
 tick=$(printf '\\140')
 export STUDIO_META="$dir/site/meta.json"
 ${ putBack() }
+export STUDIO_SINCE=${ unchangedAt ?? '' }
 if [ -d "$dir/site/sql" ]; then
+	# The upload can take long: what changed meanwhile stops the push before it changes any file, and
+	# again right before the tables are swapped.
+	studio_wp eval ${ shellQuote( STOP_IF_CHANGED ) }
 	export STUDIO_SOURCE_PREFIX="$(source_prefix)"
 	studio_wp eval ${ shellQuote( DROP_STAGING ) }
 	# Older SQLite exports omit the time zone. Newer ones save it in @OLD_TIME_ZONE.
@@ -311,7 +294,7 @@ if [ -d "$dir/site/wp-content" ]; then
 	done < "$dir/site/staged"
 fi
 if [ -d "$dir/site/sql" ]; then
-	studio_wp eval ${ shellQuote( SWAP_TABLES ) }
+	studio_wp eval ${ shellQuote( STOP_IF_CHANGED + SWAP_TABLES ) }
 fi
 trap - EXIT
 # A SQLite drop-in on a site that runs on MySQL loaded nothing, but leads WP-CLI's \`db\` commands to
@@ -327,6 +310,7 @@ fi`;
 function finishScript( site: SshConnection, wpCli: string, dir: string ): string {
 	return `${ prelude( site, wpCli, dir ) }
 rm -rf "$dir/site" "$dir/moving"
+${ pruneBackups() }
 studio_wp cache flush`;
 }
 
@@ -337,6 +321,7 @@ studio_wp cache flush`;
 export async function pushOverSsh(
 	site: SshConnection,
 	content: PushContent,
+	{ unchangedAt }: { unchangedAt?: string },
 	onStatus: ( status: PushStatus ) => void,
 	signal?: AbortSignal
 ): Promise< void > {
@@ -360,7 +345,9 @@ export async function pushOverSsh(
 		} );
 		const dir = output.trim().split( '\n' ).pop()!;
 		onStatus( { phase: 'creatingRemoteBackup' } );
+		let since: number | undefined;
 		try {
+			since = unchangedAt ? await onServerClock( ssh, unchangedAt ) : undefined;
 			assertCanApply( await ssh.run( unpackScript( site, wpCli, dir ) ) );
 			await ssh.run( backupScript( site, wpCli, dir ) );
 		} catch ( error ) {
@@ -369,7 +356,12 @@ export async function pushOverSsh(
 			throw error;
 		}
 		onStatus( { phase: 'applyingChanges' } );
-		await ssh.run( applyScript( site, wpCli, dir ) );
+		try {
+			await ssh.run( applyScript( site, wpCli, dir, since ) );
+		} catch ( error ) {
+			const changes = changesFrom( error );
+			throw changes ? new LiveChangedError( changes ) : error;
+		}
 		onStatus( { phase: 'finishing' } );
 		await ssh.run( finishScript( site, wpCli, dir ) );
 	} );

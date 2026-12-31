@@ -53,12 +53,13 @@ async function readSiteAgents( site: SshSite, connection: ( site: SshSite ) => S
 		`${ SITE_AGENTS_PHP }\necho json_encode( $agents );`,
 		site.wpUser?.trim() ?? ''
 	);
-	return siteAgentsSchema.safeParse( output ).data ?? [];
+	return siteAgentsSchema.safeParse( output ).data;
 }
 
 export async function listSiteAgents( id: string, connection: ( site: SshSite ) => SshConnection ) {
 	const site = await host?.findSite( id );
-	return site ? describeSiteAgents( await readSiteAgents( site, connection ) ) : [];
+	const agents = site && ( await readSiteAgents( site, connection ) );
+	return agents ? describeSiteAgents( agents ) : null;
 }
 
 async function openSite(
@@ -73,7 +74,7 @@ async function openSite(
 	const card =
 		savedCard ??
 		( site &&
-			( await readSiteAgents( site, connection ) ).find( ( agent ) => agent.id === agentId )
+			( await readSiteAgents( site, connection ) )?.find( ( agent ) => agent.id === agentId )
 				?.card );
 	if ( ! site || ! card ) {
 		throw new RemoteSiteError(

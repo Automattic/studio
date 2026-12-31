@@ -1235,3 +1235,100 @@ describe( 'terminal message queue', () => {
 		await expect( next ).resolves.toBe( 'Revised instruction' );
 	} );
 } );
+
+describe( 'terminal prompt suggestion', () => {
+	const SUGGESTION = 'Yes, restyle the footer too';
+
+	function openPrompt() {
+		const ui = new AiChatUI();
+		const state = ui as unknown as {
+			editorVisible: boolean;
+			editor: {
+				getText: () => string;
+				handleInput: ( input: string ) => void;
+				render: ( width: number ) => string[];
+			};
+			tui: {
+				requestRender: () => void;
+				inputListeners: Set< ( data: string ) => { consume?: boolean } | undefined >;
+			};
+		};
+		state.editorVisible = true;
+		state.tui.requestRender = vi.fn();
+		return {
+			ui,
+			text: () => state.editor.getText(),
+			prompt: () => stripAnsi( state.editor.render( 120 ).join( '\n' ) ),
+			// A key goes to the chat first, then to the prompt, as in the terminal.
+			press( key: string ) {
+				for ( const listener of state.tui.inputListeners ) {
+					if ( listener( key )?.consume ) {
+						return;
+					}
+				}
+				state.editor.handleInput( key );
+			},
+		};
+	}
+
+	it( 'offers the suggestion in the empty prompt, and Tab takes it', async () => {
+		const { ui, prompt, press, text } = openPrompt();
+
+		ui.offerPromptSuggestion( Promise.resolve( SUGGESTION ) );
+		await Promise.resolve();
+
+		expect( prompt() ).toContain( SUGGESTION );
+		expect( prompt() ).toContain( 'tab accept' );
+		expect( text() ).toBe( '' );
+
+		press( '\t' );
+
+		expect( text() ).toBe( SUGGESTION );
+		expect( prompt() ).not.toContain( 'tab accept' );
+	} );
+
+	it( 'hides the suggestion while the user types, and Escape drops it', async () => {
+		const { ui, prompt, press, text } = openPrompt();
+		ui.offerPromptSuggestion( Promise.resolve( SUGGESTION ) );
+		await Promise.resolve();
+
+		press( 'a' );
+		expect( prompt() ).not.toContain( SUGGESTION );
+		press( '\x7f' );
+		expect( prompt() ).toContain( SUGGESTION );
+
+		press( '\x1b' );
+		expect( prompt() ).not.toContain( SUGGESTION );
+		expect( text() ).toBe( '' );
+		// Tab now does what it did before: it takes nothing.
+		press( '\t' );
+		expect( text() ).not.toContain( SUGGESTION );
+	} );
+
+	it( 'drops a suggestion that arrives after the user sent a message', async () => {
+		const { ui, prompt, press } = openPrompt();
+		let arrive!: ( text: string | undefined ) => void;
+		ui.offerPromptSuggestion( new Promise( ( resolve ) => ( arrive = resolve ) ) );
+
+		for ( const key of 'Add a blog' ) {
+			press( key );
+		}
+		press( '\r' );
+		arrive( SUGGESTION );
+		await Promise.resolve();
+		for ( let i = 0; i < 'Add a blog'.length; i++ ) {
+			press( '\x7f' );
+		}
+
+		expect( prompt() ).not.toContain( SUGGESTION );
+	} );
+
+	it( 'shows nothing when no suggestion comes', async () => {
+		const { ui, prompt } = openPrompt();
+
+		ui.offerPromptSuggestion( Promise.resolve( undefined ) );
+		await Promise.resolve();
+
+		expect( prompt() ).not.toContain( 'tab accept' );
+	} );
+} );

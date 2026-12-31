@@ -1,5 +1,13 @@
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
-import { Button, Questionnaire, QuestionnaireDescription, QuestionnaireTitle } from '@studio/ds';
+import {
+	Button,
+	IconButton,
+	Menu,
+	Questionnaire,
+	QuestionnaireDescription,
+	QuestionnaireTitle,
+} from '@studio/ds';
+import { ChevronDownIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { toast } from '@/data/app-messages';
 import { useResolveSiteApproval } from '@/data/queries/use-site-approvals';
@@ -14,6 +22,9 @@ export function ApprovalCard( { site, approval }: { site: SiteDetails; approval:
 		onError: ( error ) =>
 			toast.error( __( 'Couldn’t save the decision' ), { description: getErrorMessage( error ) } ),
 	} );
+	const { agent, tool } = approval;
+	const approveAndSave = ( tool?: string ) =>
+		mutate( { approval: approval.id, decision: 'accepted', agent, ...( tool && { tool } ) } );
 	const button = ( decision: 'accepted' | 'rejected', label: string ) => (
 		<Button
 			variant={ decision === 'accepted' ? 'neutral' : 'muted' }
@@ -50,7 +61,37 @@ export function ApprovalCard( { site, approval }: { site: SiteDetails; approval:
 					{ approval.canApprove || approval.canDecline ? (
 						<div className={ confirmationStyles.footer }>
 							{ approval.canDecline ? button( 'rejected', __( 'Decline' ) ) : null }
-							{ approval.canApprove ? button( 'accepted', __( 'Approve' ) ) : null }
+							{ approval.canApprove && (
+								<div className={ styles.approveActions }>
+									{ button( 'accepted', __( 'Approve' ) ) }
+									{ agent && (
+										<Menu.Root>
+											<Menu.Trigger
+												disabled={ isPending }
+												render={
+													<IconButton
+														icon={ <ChevronDownIcon /> }
+														label={ __( 'More ways to approve' ) }
+													/>
+												}
+											/>
+											<Menu.Popup align="end">
+												{ tool && (
+													<Menu.Item
+														disabled={ isPending }
+														onClick={ () => approveAndSave( tool ) }
+													>
+														{ __( 'Always approve this kind of change' ) }
+													</Menu.Item>
+												) }
+												<Menu.Item disabled={ isPending } onClick={ () => approveAndSave() }>
+													{ __( 'Approve everything for me' ) }
+												</Menu.Item>
+											</Menu.Popup>
+										</Menu.Root>
+									) }
+								</div>
+							) }
 						</div>
 					) : (
 						<QuestionnaireDescription className={ confirmationStyles.description }>

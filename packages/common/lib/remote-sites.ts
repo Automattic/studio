@@ -25,6 +25,7 @@ interface SyncTimes {
 	lastPushTimestamp: string | null;
 	lastPullTimestamp: string | null;
 	lastDatabaseSyncTimestamp?: string | null;
+	databaseRestored?: boolean;
 	localVersionId?: string | null;
 }
 
@@ -81,6 +82,7 @@ export async function getRemoteSites< Id extends SitesProviderId >(
 						lastPushTimestamp,
 						lastPullTimestamp,
 						lastDatabaseSyncTimestamp,
+						databaseRestored,
 						localVersionId,
 					} ) =>
 						( {
@@ -90,6 +92,7 @@ export async function getRemoteSites< Id extends SitesProviderId >(
 							lastPushTimestamp,
 							lastPullTimestamp,
 							...( lastDatabaseSyncTimestamp === undefined ? {} : { lastDatabaseSyncTimestamp } ),
+							...( databaseRestored ? { databaseRestored } : {} ),
 						} ) as RemoteSiteConnection< Id >
 				)
 		);
@@ -140,6 +143,7 @@ export function setRemoteSiteDetails< Id extends SitesProviderId >(
 		lastPushTimestamp,
 		lastPullTimestamp,
 		lastDatabaseSyncTimestamp: _lastDatabaseSync,
+		databaseRestored: _databaseRestored,
 		...remote
 	} = remoteSiteDetails( site );
 	if ( provider === 'wpcom' ) remote.syncSupport = 'already-connected';
@@ -184,6 +188,24 @@ export async function rememberRemoteSite< Id extends SitesProviderId >(
 		setRemoteSiteDetails( connection, provider, site );
 		if ( synced )
 			recordSync( connection, provider, synced, localVersionId ?? null, databaseSyncedAt );
+	} );
+}
+
+// Records that a server checkpoint is putting back an older live database, which the live-changes
+// check can't tell from the content's own dates.
+export async function recordDatabaseRestore< Id extends SitesProviderId >(
+	provider: Id,
+	localSiteId: string,
+	siteId: ProviderSites[ Id ][ 'id' ]
+): Promise< void > {
+	await updateConnections( provider, localSiteId, ( local, account ) => {
+		const connection = local.connections?.find(
+			( candidate ) =>
+				matchesAccount( candidate, provider, account ) && candidate.site.id === siteId
+		);
+		if ( connection ) {
+			connection.databaseRestored = true;
+		}
 	} );
 }
 
@@ -233,6 +255,7 @@ export async function saveRemoteSite< Id extends SitesProviderId >(
 		lastPushTimestamp: _push,
 		lastPullTimestamp: _pull,
 		lastDatabaseSyncTimestamp: _databaseSync,
+		databaseRestored: _databaseRestored,
 		...details
 	} = remoteSiteDetails( site );
 	await updateConfig( ( config ) => {
@@ -252,6 +275,24 @@ export async function saveRemoteSite< Id extends SitesProviderId >(
 		} else {
 			config.remoteSites.push( { provider, account, site: details } );
 		}
+	} );
+}
+
+// SSH's account list uses the agent snapshot saved when the site was connected.
+export async function refreshSavedSshBotsAfterDelete(
+	siteId: string,
+	agent: string,
+	agents: ProviderSites[ 'ssh' ][ 'agents' ]
+): Promise< void > {
+	await updateConfig( ( config ) => {
+		const saved = config.remoteSites.find(
+			( entry ) => entry.provider === 'ssh' && String( entry.site.id ) === siteId
+		);
+		if ( ! saved ) return;
+		const site = saved.site as Pick< ProviderSites[ 'ssh' ], 'agents' | 'agentCards' >;
+		const current = agents ?? site.agents;
+		if ( current ) site.agents = current.filter( ( { id } ) => id !== agent );
+		if ( site.agentCards ) delete site.agentCards[ agent ];
 	} );
 }
 

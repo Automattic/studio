@@ -8,6 +8,8 @@ export interface SshTarget {
 	port?: number;
 	// The WordPress root, absolute or relative to the login directory.
 	path: string;
+	// One site of the network at that path, connected by itself: `networkSite`'s form.
+	site?: string;
 	// Files that sign in and check the server instead of the user's own keys and known hosts.
 	// The key is always an Ed25519 one Studio made.
 	identity?: { key: string; knownHosts: string };
@@ -16,12 +18,28 @@ export interface SshTarget {
 // No whitespace, shell metacharacters or leading `-`, which `ssh` would read as an option.
 const DESTINATION = /^(?:[\w.-]+@)?[A-Za-z0-9][\w.-]*$/;
 
+// Ends the address of a network's site that is connected by itself.
+const SITE_SUFFIX = /\?site=([^?]+)$/;
+
 /**
- * Reads `user@host:/path` (scp's form) or `ssh://user@host:port/path`. Returns undefined when the
- * address names no host or no path.
+ * A site of a network as `news.example.com` or `example.com/news`, from that or its URL. Undefined
+ * when it isn't one.
+ */
+export function networkSite( value: string ): string | undefined {
+	const address = value.trim();
+	const url = URL.parse( /^https?:\/\//i.test( address ) ? address : `https://${ address }` );
+	if ( ! url || url.username || url.search || url.hash || /[\s\\]/.test( address ) )
+		return undefined;
+	return `${ url.host }${ url.pathname }`.replace( /\/$/, '' );
+}
+
+/**
+ * Reads `user@host:/path` (scp's form) or `ssh://user@host:port/path`, with `?site=…` after either
+ * for one site of a network. Returns undefined when the address names no host or no path.
  */
 export function parseSshAddress( address: string ): SshTarget | undefined {
-	const value = address.trim();
+	const site = networkSite( SITE_SUFFIX.exec( address.trim() )?.[ 1 ] ?? '' );
+	const value = site ? address.trim().replace( SITE_SUFFIX, '' ) : address.trim();
 	let target: SshTarget;
 	if ( value.startsWith( 'ssh://' ) ) {
 		let url: URL;
@@ -45,6 +63,7 @@ export function parseSshAddress( address: string ): SshTarget | undefined {
 		target = { destination: value.slice( 0, separator ), path: value.slice( separator + 1 ) };
 	}
 	target.path = sitePath( target.path );
+	if ( site ) target.site = site;
 	return DESTINATION.test( target.destination ) && isSitePath( target.path ) ? target : undefined;
 }
 
@@ -71,8 +90,9 @@ export function parseSshHost( value: string ): Omit< SshTarget, 'path' > | undef
 }
 
 // The address in one form, which identifies the site: scp's, or a URL when it needs a port.
-export function formatSshAddress( { destination, port, path }: SshTarget ): string {
-	return port ? `ssh://${ destination }:${ port }${ path }` : `${ destination }:${ path }`;
+export function formatSshAddress( { destination, port, path, site }: SshTarget ): string {
+	const address = port ? `ssh://${ destination }:${ port }${ path }` : `${ destination }:${ path }`;
+	return site ? `${ address }?site=${ site }` : address;
 }
 
 // A command such as `/opt/plesk/php/8.3/bin/php`: words of path characters, which the server's shell

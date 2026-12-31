@@ -225,7 +225,9 @@ export async function runSiteAutomationAction(
 		}
 		return { success: true };
 	}
-	const output = await runAbility( 'datamachine/list-automations', { network: true } );
+	const output = await runAbility( 'datamachine/list-automations', {
+		network: input.alone !== 'yes',
+	} );
 	const code = siteAbilityError( output );
 	// The site doesn't show its automations to this person.
 	if ( code && REFUSED.includes( code ) ) return [];

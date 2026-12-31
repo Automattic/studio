@@ -401,7 +401,7 @@ export function createInMemoryConnector(
 		} ),
 		listSiteConversations: async () => [],
 		sendSiteConversationMessage: async () => undefined,
-		listConversationAgents: async () => [],
+		listConversationAgents: async () => null,
 		getSiteConversation: async () => {
 			throw new Error( 'Mock the conversation to open it in this test.' );
 		},

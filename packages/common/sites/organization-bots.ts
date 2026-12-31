@@ -96,7 +96,8 @@ const automationsSchema = z.array(
 			} )
 			.nullish(),
 		reads: z.string().nullish(),
-		// When it runs: a cron expression on the person's clock, and the same in words.
+		// When it runs: a cron expression on the person's clock, or the time of a single run like
+		// `2027-01-04 09:00`, and the same in words.
 		schedule: z.string(),
 		when: z.string(),
 		paused: z.boolean(),
@@ -105,6 +106,9 @@ const automationsSchema = z.array(
 		last: z.number().nullable(),
 	} )
 );
+
+/** Whether a schedule is the time of a single run. */
+export const isSingleRun = ( schedule: string ): boolean => /^\d{4}-\d\d-\d\d /.test( schedule );
 
 /** A job a bot does by itself on a schedule. */
 export type Automation = z.infer< typeof automationsSchema >[ number ];

@@ -12,9 +12,10 @@
  *   docker run -d -p 127.0.0.1:2222:2222 -v /tmp/studio-ssh-e2e.pub:/key.pub:ro -e KIND=gateway studio-ssh-e2e-server
  *   STUDIO_SSH_E2E_KEY=/tmp/studio-ssh-e2e npm test -- --project cli --tagsFilter='e2e' ssh.e2e
  */
-import { execFileSync } from 'child_process';
+import { execFile, execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
+import { promisify } from 'util';
 import { createFauxCore, fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai';
 import { createBrowserAgent, type BrowserAgentTurnConfig } from '@studio/agent/browser';
 import { EXPORT_SQL, IMPORT_SQL } from '@studio/providers/mysql-backup';
@@ -145,6 +146,33 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 			} );
 			expect( orders() ).not.toContain( 'LiveOrder' );
 			expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
+		}
+	);
+
+	it(
+		'stops when the live site changes while the push runs, and leaves it as it was',
+		TEST,
+		async () => {
+			const plugin = 'wp-content/plugins/prod-only/prod-only.php';
+			const local = path.join( sitePath, plugin );
+			const original = fs.readFileSync( local, 'utf8' );
+			fs.writeFileSync( local, `${ original }// Edited during` );
+			// Waits for the push's upload, then publishes. No quotes, which the gateway server drops.
+			const visitor = promisify( execFile )( 'ssh', [
+				'acme',
+				'until ls $HOME/.studio-sync/push-*/pending ; do sleep 0.1 ; done ; acme-wp post create --post_title=DuringPush --post_status=publish',
+			] );
+			const stopped = await sync( 'push', 'all' );
+			await visitor;
+			expect( stopped.code ).not.toBe( 0 );
+			expect( stopped.stdout + stopped.stderr ).toContain( 'got 1 content change' );
+			expect( onServer( 'acme-posts' ) ).toContain( 'DuringPush' );
+			expect( onServer( `cat /var/www/html/${ plugin }` ) ).toBe( original );
+
+			fs.writeFileSync( local, original );
+			expect( await sync( 'push', 'all', '--overwrite-live-changes' ) ).toMatchObject( {
+				code: 0,
+			} );
 		}
 	);
 
@@ -455,5 +483,45 @@ echo $wpdb->get_var( "SELECT CONCAT(created_at, ' ', local_time) FROM studio_eve
 		expect( code ).not.toBe( 0 );
 		expect( stdout + stderr ).toContain( '/var/www/missing' );
 		expect( stdout + stderr ).not.toContain( 'syntax error' );
+	} );
+
+	it( 'restores a server checkpoint and can undo the restore', TEST, async () => {
+		const local = path.join( env.sitesDir, 'checkpoint-source' );
+		const created = await runCli(
+			[ 'site', 'create', '--name', 'Checkpoint Source', '--path', local, '--no-start' ],
+			env
+		);
+		expect( created.code, created.stderr ).toBe( 0 );
+		const remote = [ '--path', local, '--remote-site', REMOTE_SITE ];
+		const checkpoint = ( ...args: string[] ) => runCli( [ 'checkpoint', ...args, ...remote ], env );
+		const title = 'ServerOnlyCheckpointPost';
+		onServer( `acme-wp post create --post_title=${ title } --post_status=publish` );
+		expect( onServer( 'acme-posts' ) ).toContain( title );
+		const pushed = await runCli( [ 'push', ...remote, '--options', 'sqls' ], env );
+		expect( pushed.code, pushed.stderr ).toBe( 0 );
+		expect( onServer( 'acme-posts' ) ).not.toContain( title );
+
+		const list = await checkpoint( 'list', '--format', 'json' );
+		expect( list.code ).toBe( 0 );
+		const [ backup ] = JSON.parse( list.stdout );
+		expect( backup.contents ).toContain( 'database' );
+		expect( ( await checkpoint( 'list' ) ).stdout ).toContain( `${ backup.id } ` );
+		const declined = await checkpoint( 'restore', backup.id );
+		expect( declined.code ).not.toBe( 0 );
+		expect( declined.stderr ).toContain( '--yes' );
+		expect( onServer( 'acme-posts' ) ).not.toContain( title );
+
+		const restored = await checkpoint( 'restore', backup.id, '--yes' );
+		expect( restored.code, restored.stderr ).toBe( 0 );
+		expect( onServer( 'acme-posts' ) ).toContain( title );
+		// Its content is older than the last push, which must not pass for unchanged.
+		const refused = await runCli( [ 'push', ...remote, '--options', 'sqls' ], env );
+		expect( refused.code ).not.toBe( 0 );
+		expect( refused.stdout + refused.stderr ).toContain( 'restored from a server checkpoint' );
+		expect( onServer( 'acme-posts' ) ).toContain( title );
+		const undo = /To undo, restore (push-\d+)/.exec( restored.stdout )?.[ 1 ];
+		expect( undo ).toBeDefined();
+		expect( await checkpoint( 'restore', undo!, '--yes' ) ).toMatchObject( { code: 0 } );
+		expect( onServer( 'acme-posts' ) ).not.toContain( title );
 	} );
 } );

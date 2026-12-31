@@ -9,7 +9,7 @@ export function Badge( {
 	...props
 }: ComponentProps< 'span' > & {
 	variant?: 'accent' | 'on-accent' | 'muted';
-	size?: 'default' | 'xs' | 'icon';
+	size?: 'default' | 'count' | 'xs' | 'icon';
 } ) {
 	return (
 		<span

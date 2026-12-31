@@ -1,6 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { ConnectError } from '../errors';
 import { ANTHROPIC_MODELS_URL, anthropicHeaders } from './api';
+import { anthropicCatalog } from './catalog';
 import { anthropicConnectInput, anthropicSetupTokenInput } from './descriptor';
 import type { AnthropicConfig } from './config';
 import type { AccountServices } from '../types';
@@ -81,6 +82,6 @@ export const anthropicAccount: AccountServices< AnthropicConfig > = {
 		if ( validation.status === 'invalid' ) {
 			throw new ConnectError( validation.message );
 		}
-		return config;
+		return anthropicCatalog.withAccountModels( config );
 	},
 };

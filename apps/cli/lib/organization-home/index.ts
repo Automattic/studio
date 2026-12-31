@@ -519,6 +519,7 @@ const exportSchema = z.object( {
 	} ),
 	running: z.array( z.string() ),
 	paused: z.array( z.string() ),
+	once: z.record( z.string(), z.number() ),
 	version: z.string(),
 } );
 
@@ -713,7 +714,7 @@ const nextTurnSchema = z.object( {
 	// Whether Studio's agent answers when no bot does.
 	studioFallback: z.boolean(),
 	// For an automation: whether it was due, whether what it reads couldn't be reached, and whether it's
-	// paused now because it keeps failing.
+	// paused now because it keeps failing, or because its only run did.
 	due: z.boolean().optional(),
 	unread: z.boolean().optional(),
 	paused: z.boolean().optional(),

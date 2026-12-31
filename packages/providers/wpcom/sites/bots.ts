@@ -243,7 +243,7 @@ async function prepareAutomations(
 	auth: SiteAuth,
 	id: string,
 	agent_id: number,
-	{ running, paused }: Pick< ExportedBot, 'running' | 'paused' >,
+	{ running, paused, once }: Pick< ExportedBot, 'running' | 'paused' | 'once' >,
 	channel: string
 ) {
 	const moved = await listMovedAutomations( auth, agent_id );
@@ -278,6 +278,17 @@ async function prepareAutomations(
 			},
 			z.object( { success: z.literal( true ) } )
 		);
+		if ( once[ chat ] ) {
+			await runAbility(
+				auth,
+				'datamachine/update-flow',
+				{
+					flow_id: flow.flow_id,
+					scheduling_config: { enabled: false, interval: 'one_time', timestamp: once[ chat ] },
+				},
+				z.object( { success: z.literal( true ) } )
+			);
+		}
 		if ( readable && running.includes( chat ) ) {
 			ready.push( flow.flow_id );
 		}

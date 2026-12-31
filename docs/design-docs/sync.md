@@ -102,6 +102,8 @@ Pressable sites and WordPress.com plans without SSH go through the WordPress.com
 - The Publish panel's notice says what changed, and its update button becomes **Publish anyway** while the selection still includes the database. Confirming it pushes again with `overwriteLiveChanges`.
 - The Studio Code agent's `site_push` tool fails with the same message and takes `overwriteLiveChanges` once the user chooses to publish anyway.
 
+When the check finds nothing, the push checks again for what changed since, as an upload can take long: over SSH, before it changes any file and right before it swaps the tables in, and otherwise before the import starts. A change stops it with the same `live_changed` code, and leaves the live database, plugins and themes as they were.
+
 Restoring a server checkpoint that holds the database brings back content older than the last sync, which these times would miss. So the connection remembers the restore (`databaseRestored`), and the next push of the database stops the same way, until a pull or push that includes the database. Another computer connected to the site doesn't know about the restore.
 
 Pulling instead keeps the live changes, but it replaces the local database too, so the local changes would have to be made again.
@@ -112,7 +114,8 @@ This is interim protection, not merging. It does not see:
 
 - orders on sites without SSH access from Studio, such as Pressable ones,
 - settings, users or plugin tables, such as form entries,
-- changes made after the check, while the push runs,
+- changes made in the last moment before the new database goes live, or, on sites without SSH access from Studio, while Jetpack Backup imports it,
+- changes made while a push runs that was told to replace live changes, or to a site never synced with the database,
 - items deleted permanently on the live site (emptied trash, a reset template, a deleted comment),
 - changes on a connection that was never synced with the database, or was disconnected and connected again, since there is nothing to compare with,
 - changes on those sites hidden by a clock that differs from WordPress.com's, since the sync time comes from the local clock.

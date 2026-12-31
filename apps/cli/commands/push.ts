@@ -13,7 +13,11 @@ import {
 	classifySyncSelection,
 } from '@studio/common/lib/sync/build-sync-event-props';
 import { SYNC_IGNORE_DEFAULTS } from '@studio/common/lib/sync/constants';
-import { checkLiveChanges, LIVE_CHANGED_CODE } from '@studio/common/lib/sync/live-changes';
+import {
+	checkLiveChanges,
+	getChangedDuringPushMessage,
+	LIVE_CHANGED_CODE,
+} from '@studio/common/lib/sync/live-changes';
 import { getPushUsersWarning, pushesDatabase } from '@studio/common/lib/sync/push-warnings';
 import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environment';
 import { categorizePath } from '@studio/common/lib/sync/tree-utils';
@@ -22,6 +26,7 @@ import { SyncOption } from '@studio/common/types/sync';
 import {
 	getProvider,
 	getProviderSites,
+	LiveChangedError,
 	parseRemoteSite,
 	type ProviderConfigs,
 	type ProviderSites,
@@ -311,19 +316,23 @@ async function runPush(
 	}
 
 	const replacesDatabase = sites.content !== 'static' && pushesDatabase( optionsToSync );
-	if (
-		replacesDatabase &&
-		! overwriteLiveChanges &&
-		! ( await confirmLiveChanges(
+	// Set when nothing had changed, so the push stops for what changes while it runs. One told to
+	// replace live changes goes on: a busy shop would never let it finish.
+	let unchangedAt: string | undefined;
+	if ( replacesDatabase && ! overwriteLiveChanges ) {
+		const checkedAt = new Date().toISOString();
+		const answer = await confirmLiveChanges(
 			provider,
 			config,
 			site.id,
 			remoteSite,
 			logger,
 			confirmOverwriteLiveChanges
-		) )
-	) {
-		return;
+		);
+		if ( ! answer ) {
+			return;
+		}
+		unchangedAt = answer === 'unchanged' ? checkedAt : undefined;
 	}
 
 	if ( sites.content !== 'static' ) {
@@ -419,6 +428,7 @@ async function runPush(
 						optionsToSync,
 						specificSelectionPaths,
 						launchAfterPush,
+						unchangedAt,
 						renewConfig: () => readFreshProviderConfig( services ),
 					},
 					( { phase, progress } ) => {
@@ -451,6 +461,13 @@ async function runPush(
 				( remoteSite as SyncSite ).launchAfterPush = false;
 			}
 		} catch ( error ) {
+			if ( error instanceof LiveChangedError ) {
+				throw new LoggerError(
+					getChangedDuringPushMessage( remoteSite.name, error.changes ),
+					undefined,
+					LIVE_CHANGED_CODE
+				);
+			}
 			throw toLoggerError( error, __( 'Push failed' ) );
 		} finally {
 			process.removeListener( 'SIGINT', onSigint );
@@ -494,7 +511,8 @@ async function runPush(
  * would be lost. When something did, asks with `confirm` when given one, and otherwise refuses
  * with `LIVE_CHANGED_CODE` so the caller can ask and push again with `overwriteLiveChanges`.
  * Resolves false when the user declines. A failed check counts as a change; a site never synced
- * has nothing to compare with, so the push goes on.
+ * has nothing to compare with, so the push goes on. Resolves 'unchanged' when the live site was checked
+ * and had no changes.
  */
 async function confirmLiveChanges(
 	provider: SitesProviderId,
@@ -503,7 +521,7 @@ async function confirmLiveChanges(
 	remoteSite: RemoteSite,
 	logger: Logger< LoggerAction >,
 	confirmOverwrite: PushFlags[ 'confirmOverwriteLiveChanges' ]
-): Promise< boolean > {
+): Promise< boolean | 'unchanged' > {
 	const service = getProviderServices( provider ).sites!;
 	if ( ! service.liveChanges ) {
 		return true;
@@ -526,7 +544,7 @@ async function confirmLiveChanges(
 	}
 	if ( check.kind === 'unchanged' ) {
 		logger.reportSuccess( __( 'No changes on the live site since your last sync' ) );
-		return true;
+		return 'unchanged';
 	}
 	logger.spinner.stop();
 	if ( confirmOverwrite ) {

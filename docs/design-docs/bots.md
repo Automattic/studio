@@ -539,6 +539,8 @@ Bots come first, and channels and teammates follow. Each step is useful without 
 - [ ] Choosing the model and picture of a live site's bot in WordPress Studio
 - [ ] Turning on bots for a live site that has none, when adding or moving a bot there
 - [ ] A copy of a live site's code for each thread, with a review before it is applied: first for sites without a repository, then with connected repositories
+- [ ] Asking before a bot runs a command that changes a live site, by the same rule as other changes: commands that only read run, the rest ask unless the person has it approved for them
+- [ ] Answering a bot's request from Slack, Telegram, email and web chat
 - [ ] Conversations with several bots and people on WordPress.com sites. The site decides who answers and WordPress.com runs each bot; this is on for a test site only
 - [ ] Automations that post in a site's own channels
 - [ ] Data Machine's tool for creating any automation in chats on a person's computer too, in place of WordPress Studio's own automation tools

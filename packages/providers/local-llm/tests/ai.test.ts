@@ -160,6 +160,43 @@ describe( 'local-llm ai', () => {
 		}
 	);
 
+	it.each( [
+		[ 'vllm', true ],
+		[ 'unknown', true ],
+		[ 'ollama', undefined ],
+		[ 'llama-server', undefined ],
+		[ 'lm-studio', undefined ],
+	] as const )( 'says whether %s leaves image support unsaid', async ( server, imagesUnknown ) => {
+		serve( server );
+
+		const models = await localLlmAi.listModels!( config( 'http://localhost:1234/v1' ) );
+
+		expect( models.map( ( model ) => model.imagesUnknown ) ).toEqual(
+			models.map( () => imagesUnknown )
+		);
+	} );
+
+	it.each( [
+		[ 'vllm', 'Qwen/Qwen3-8B', true, [ 'text', 'image' ] ],
+		[ 'vllm', 'Qwen/Qwen3-8B', false, [ 'text' ] ],
+		// The server's word wins over what is stored.
+		[ 'ollama', 'qwen3:0.6b', true, [ 'text' ] ],
+		[ 'ollama', 'gemma3:4b', false, [ 'text', 'image' ] ],
+	] as const )(
+		'runs %s’s %s marked as seeing images (%s) with %j',
+		async ( server, name, images, input ) => {
+			serve( server );
+
+			const { model } = await localLlmAi.model(
+				{ ...config( 'http://localhost:1234/v1' ), models: [ { name, images } ] },
+				`local-llm/${ name }`,
+				{}
+			);
+
+			expect( model.input ).toEqual( input );
+		}
+	);
+
 	it( 'offers the picked models that call tools first, and at least one', async () => {
 		const picked = [
 			{ id: 'local-llm/gemma3:4b', label: 'gemma3:4b', supportsImages: true },

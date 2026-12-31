@@ -6,7 +6,10 @@ import {
 import { ModelProviderIcon, useChangePinnedModels } from '@/features/model-presentation';
 import {
 	Button,
+	Checkbox,
+	Field,
 	FieldError,
+	FieldLabel,
 	IconButton,
 	Menu,
 	Switch,
@@ -32,12 +35,13 @@ import {
 	getProvider,
 	getProviderAccountLabel,
 	AI_PROVIDER_IDS,
+	withOwnerImages,
 	type CatalogModel,
 	type ProviderId,
 } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { canUsePaidAiModels } from '@studio/common/lib/studio-assistant-quota';
-import { useState, type ReactNode } from 'react';
+import { Fragment, useId, useState, type ReactNode } from 'react';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import {
@@ -372,6 +376,33 @@ export function ResetModelsMenuItem( {
 	);
 }
 
+// For a model whose server can't say whether it takes images.
+function ModelImagesField( {
+	label,
+	checked,
+	disabled,
+	onChange,
+}: {
+	label: string;
+	checked: boolean;
+	disabled: boolean;
+	onChange: ( checked: boolean ) => void;
+} ) {
+	const id = useId();
+	return (
+		<Field orientation="horizontal" className={ styles.modelImages }>
+			<Checkbox
+				id={ id }
+				aria-description={ label }
+				checked={ checked }
+				disabled={ disabled }
+				onCheckedChange={ onChange }
+			/>
+			<FieldLabel htmlFor={ id }>{ __( 'Can see images' ) }</FieldLabel>
+		</Field>
+	);
+}
+
 export function ProviderModels( {
 	provider,
 	account,
@@ -383,7 +414,9 @@ export function ProviderModels( {
 	const [ expanded, setExpanded ] = useState( false );
 	const select = useSelectProviderModels( provider );
 	const [ pending, setPending ] = useState< CatalogModel[] >();
-	const models = catalog.data ?? [];
+	const models = ( catalog.data ?? [] ).map( ( model ) =>
+		withOwnerImages( model, account.models )
+	);
 	const byId = new Map( models.map( ( model ) => [ model.id, model ] ) );
 	const selected =
 		pending ??
@@ -435,51 +468,66 @@ export function ProviderModels( {
 				{ visible.map( ( model ) => {
 					const index = selected.findIndex( ( item ) => item.id === model.id );
 					return (
-						<ModelRow
-							key={ model.id }
-							id={ model.id }
-							label={ model.label }
-							needsCredits={
-								! canUsePaidTiers &&
-								!! getProvider( provider ).ai?.models.find( ( { id } ) => id === model.id )
-									?.requiresPaidAiCredits
-							}
-							description={
-								provider !== 'wpcom'
-									? [
-											model.label,
-											model.details,
-											model.supportsImages ? '' : __( 'Can’t see screenshots' ),
-									  ]
-											.filter( Boolean )
-											.join( ' · ' )
-									: undefined
-							}
-						>
-							<Switch
-								aria-label={ model.label }
-								checked={ index >= 0 }
-								disabled={
-									select.isPending || ! catalog.data || ( index >= 0 && selected.length === 1 )
-								}
-								onCheckedChange={ ( checked ) =>
-									save(
-										checked
-											? [ ...selected, model ]
-											: selected.filter( ( item ) => item.id !== model.id )
-									)
-								}
-							/>
-							<ModelPinButton
-								provider={ provider }
-								model={ model.id }
+						<Fragment key={ model.id }>
+							<ModelRow
+								id={ model.id }
 								label={ model.label }
-								disabled={ select.isPending || ! catalog.data }
-								enable={
-									index < 0 ? () => select.mutateAsync( [ ...selected, model ] ) : undefined
+								needsCredits={
+									! canUsePaidTiers &&
+									!! getProvider( provider ).ai?.models.find( ( { id } ) => id === model.id )
+										?.requiresPaidAiCredits
 								}
-							/>
-						</ModelRow>
+								description={
+									provider !== 'wpcom'
+										? [
+												model.label,
+												model.details,
+												model.supportsImages ? '' : __( 'Can’t see screenshots' ),
+										  ]
+												.filter( Boolean )
+												.join( ' · ' )
+										: undefined
+								}
+							>
+								<Switch
+									aria-label={ model.label }
+									checked={ index >= 0 }
+									disabled={
+										select.isPending || ! catalog.data || ( index >= 0 && selected.length === 1 )
+									}
+									onCheckedChange={ ( checked ) =>
+										save(
+											checked
+												? [ ...selected, model ]
+												: selected.filter( ( item ) => item.id !== model.id )
+										)
+									}
+								/>
+								<ModelPinButton
+									provider={ provider }
+									model={ model.id }
+									label={ model.label }
+									disabled={ select.isPending || ! catalog.data }
+									enable={
+										index < 0 ? () => select.mutateAsync( [ ...selected, model ] ) : undefined
+									}
+								/>
+							</ModelRow>
+							{ index >= 0 && model.imagesUnknown && (
+								<ModelImagesField
+									label={ model.label }
+									checked={ selected[ index ].supportsImages }
+									disabled={ select.isPending || ! catalog.data }
+									onChange={ ( supportsImages ) =>
+										save(
+											selected.map( ( item ) =>
+												item.id === model.id ? { ...item, supportsImages } : item
+											)
+										)
+									}
+								/>
+							) }
+						</Fragment>
 					);
 				} ) }
 				{ ( expanded || available.some( ( model ) => ! model.recommended ) ) && (

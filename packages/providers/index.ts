@@ -18,6 +18,7 @@ export {
 	getDesignAiModel,
 	servesAiModel,
 	THINKING_LEVELS,
+	withOwnerImages,
 	type AiModelId,
 	type ThinkingLevel,
 } from './models';

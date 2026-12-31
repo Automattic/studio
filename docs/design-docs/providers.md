@@ -109,7 +109,7 @@ Google Gemini's catalog is the chat models Google lists for the key (Pro, Flash,
 
 Meta's catalog is the Muse models Meta lists for the key, with their prices. xAI's is the Grok models xAI lists for the API key or the Grok plan, with prices only for a key.
 
-The Local LLM connector's catalog is the chat models the user's server lists, less those it says only make embeddings. Connecting offers them all, those the server says call tools first, and the settings narrow them like OpenRouter's. Its model ids are `local-llm/` and the server's name for the model (`local-llm/qwen3:0.6b`). Chats on these models need no internet, and analytics never name them.
+The Local LLM connector's catalog is the chat models the user's server lists, less those it says only make embeddings. Connecting offers them all, those the server says call tools first, and the settings narrow them like OpenRouter's. Its model ids are `local-llm/` and the server's name for the model (`local-llm/qwen3:0.6b`). Chats on these models need no internet, and analytics never name them. A server such as vLLM doesn't say whether a model reads images: the catalog marks it `imagesUnknown`, the settings let the user say it does, and the account's stored `images` flag then decides. When the server does say, its answer wins.
 
 ### Connection
 

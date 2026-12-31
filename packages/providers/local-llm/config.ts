@@ -5,6 +5,7 @@ import { secret } from '../secret';
 const pickedModelSchema = z.object( {
 	// The server's name for it.
 	name: z.string().min( 1 ),
+	// What the server says, or the user when the server doesn't.
 	images: z.boolean(),
 } );
 

@@ -10,6 +10,8 @@ export const OPENAI_AI_MODELS = [
 	{ id: 'gpt-6.3-astra', label: () => 'GPT-6.3 Astra' },
 ] as const satisfies readonly AiModel[];
 
+export const OPENAI_CHEAP_MODEL = 'gpt-6-luna';
+
 export const openaiConnectInput = () =>
 	z.object( {
 		apiKey: z
@@ -78,7 +80,7 @@ export const openaiProvider: Provider< OpenaiConfig > = {
 		models: OPENAI_AI_MODELS,
 		defaultModel: 'gpt-6.1-terra',
 		designModel: 'gpt-6.3-astra',
-		cheapModel: 'gpt-6-luna',
+		cheapModel: OPENAI_CHEAP_MODEL,
 		catalog: { prefixes: [ 'gpt-' ] },
 		// A ChatGPT plan doesn't cover image generation.
 		generatesImages: ( config ) => config.method === 'api-key',

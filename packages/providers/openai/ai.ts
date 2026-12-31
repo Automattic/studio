@@ -1,4 +1,4 @@
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { NotConnectedError } from '../errors';
 import { isUnauthorizedError, refusedCredentials } from '../refused-credentials';
 import { openaiCatalog } from './catalog';
@@ -37,6 +37,15 @@ export const openaiAi: NonNullable< ProviderServices< OpenaiConfig >[ 'ai' ] > =
 				)?.[ 1 ];
 				if ( planError ) {
 					return planError;
+				}
+				if ( /model is not supported when using Codex with a ChatGPT account/i.test( message ) ) {
+					return sprintf(
+						/* translators: %s: a model's name, such as GPT-6.1 Terra */
+						__(
+							'Your ChatGPT plan doesn’t include %s. Pick another model, or add one in Manage models.'
+						),
+						model.name
+					);
 				}
 				if (
 					isUnauthorizedError( message ) ||

@@ -1,5 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import { ConnectError, NotConnectedError } from '../errors';
+import { xaiCatalog } from './catalog';
 import { xaiConnectInput } from './descriptor';
 import type { XaiConfig } from './config';
 import type { AccountServices } from '../types';
@@ -136,14 +137,14 @@ async function checkApiKey( apiKey: string ): Promise< void > {
 
 const connect: XaiAccount[ 'connect' ] = async ( method, input ) => {
 	if ( method === 'grok' ) {
-		return waitForApproval( input );
+		return xaiCatalog.withAccountModels( await waitForApproval( input ) );
 	}
 	const parsed = xaiConnectInput().safeParse( input );
 	if ( ! parsed.success ) {
 		throw new ConnectError( parsed.error.issues[ 0 ].message );
 	}
 	await checkApiKey( parsed.data.apiKey );
-	return { method: 'api-key', apiKey: parsed.data.apiKey };
+	return xaiCatalog.withAccountModels( { method: 'api-key', apiKey: parsed.data.apiKey } );
 };
 
 // Renews a Grok sign-in's access token shortly before it expires. A refresh
@@ -163,7 +164,7 @@ const refresh: NonNullable< XaiAccount[ 'refresh' ] > = async ( config ) => {
 	if ( ! renewed ) {
 		throw new Error( `Grok sign-in could not be renewed (${ status }).` );
 	}
-	return renewed;
+	return { ...renewed, ...( config.models ? { models: config.models } : {} ) };
 };
 
 export const xaiAccount: XaiAccount = { start, connect, refresh };

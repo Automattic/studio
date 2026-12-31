@@ -87,6 +87,27 @@ describe( 'xai account', () => {
 		);
 	} );
 
+	it( 'saves only the models the account may use', async () => {
+		fetchMock
+			.mockResolvedValueOnce(
+				json( 200, { access_token: 'access-2', refresh_token: 'refresh-2' } )
+			)
+			.mockResolvedValueOnce( json( 200, { data: [ { id: 'grok-4.3' } ] } ) );
+		await expect( xaiAccount.connect( 'grok', handoff ) ).resolves.toMatchObject( {
+			models: [ { id: 'grok-4.3' } ],
+		} );
+	} );
+
+	it( 'keeps the saved models when it renews a token', async () => {
+		const models = [ { id: 'grok-4.3' as const, label: 'Grok 4.3' } ];
+		fetchMock.mockResolvedValueOnce( json( 200, { access_token: 'access-2' } ) );
+
+		await expect( xaiAccount.refresh!( { ...grok( 60_000 ), models } ) ).resolves.toMatchObject( {
+			accessToken: 'access-2',
+			models,
+		} );
+	} );
+
 	it( 'renews a Grok token only when it is about to expire', async () => {
 		await expect( xaiAccount.refresh!( grok( 60 * 60_000 ) ) ).resolves.toBeUndefined();
 		await expect(

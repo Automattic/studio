@@ -9,7 +9,6 @@ import { __ } from '@wordpress/i18n';
 export const EXPERIMENTAL_FEATURE_IDS = [
 	'multiplayer',
 	'reprintPull',
-	'agentUiControl',
 	'terminal',
 	'voiceInput',
 ] as const;
@@ -45,13 +44,6 @@ export const EXPERIMENTAL_FEATURES: Record< ExperimentalFeatureId, ExperimentalF
 			__( 'Pull WordPress.com sites with Reprint instead of from a Jetpack Backup.' ),
 		owner: 'chubes4',
 		envVar: 'STUDIO_ENABLE_PULL_REPRINT',
-	},
-	agentUiControl: {
-		name: () => __( 'Agent controls the app' ),
-		description: () =>
-			__( 'Let the agent open tabs, move between screens, tidy chats and change settings.' ),
-		owner: 'senadir',
-		envVar: 'STUDIO_AGENT_UI_CONTROL',
 	},
 	terminal: {
 		name: () => __( 'Terminal' ),

@@ -359,10 +359,15 @@ async function pushThroughJetpack(
 }
 
 export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
-	async action( config, name, input ) {
+	async action( config, name, input, _site, client ) {
 		if ( isSiteConversationAction( name ) ) {
 			const blogId = z.coerce.number().int().positive().parse( input.site );
-			return runConversationAction( { token: requireToken( config ), blogId }, name, input );
+			return runConversationAction(
+				{ token: requireToken( config ), blogId },
+				name,
+				input,
+				client
+			);
 		}
 		if ( name !== 'plan-purchase' ) throw new Error( 'Unknown WordPress.com site action' );
 		const siteId = z.coerce.number().int().positive().parse( input.siteId );

@@ -2452,7 +2452,12 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			const provider = readSitesProvider( req, res );
 			if ( provider ) {
 				res.json(
-					await runSitesAction( getProviderServices( provider ), req.params.action, req.body )
+					await runSitesAction(
+						getProviderServices( provider ),
+						req.params.action,
+						req.body,
+						APP_CLIENT
+					)
 				);
 			}
 		} )

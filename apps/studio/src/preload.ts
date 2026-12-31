@@ -172,8 +172,8 @@ const api: IpcApi = {
 	saveUploadedFile: ( name, data ) => ipcRendererInvoke( 'saveUploadedFile', name, data ),
 	downloadChatImage: ( url ) => ipcRendererInvoke( 'downloadChatImage', url ),
 	readLocalMediaFile: ( path ) => ipcRendererInvoke( 'readLocalMediaFile', path ),
-	getVoiceInputStatus: () => ipcRendererInvoke( 'getVoiceInputStatus' ),
-	prepareVoiceInput: () => ipcRendererInvoke( 'prepareVoiceInput' ),
+	getVoiceInputStatus: ( model ) => ipcRendererInvoke( 'getVoiceInputStatus', model ),
+	prepareVoiceInput: ( model ) => ipcRendererInvoke( 'prepareVoiceInput', model ),
 	transcribeVoiceInput: ( samples, language ) =>
 		ipcRendererInvoke( 'transcribeVoiceInput', samples, language ),
 	setWebviewAnnotationEnabled: ( id, enabled, allowImageAttachment ) =>

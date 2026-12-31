@@ -65,6 +65,7 @@ import {
 	SharingPanel,
 	SkillsPanel,
 	UsagePanel,
+	VoicePanel,
 } from '@/features/settings/settings-view';
 import { SiteSettingsForm } from '@/features/settings/site-settings-view';
 import { readLastVisited } from '@/features/sidebar';
@@ -144,6 +145,8 @@ function StudioSection( {
 					onManageSite={ hasSite ? () => onNavigate( 'site-instructions' ) : undefined }
 				/>
 			);
+		case 'voice':
+			return <VoicePanel />;
 		case 'keyboard':
 			return <KeyboardPanel />;
 		default:
@@ -240,6 +243,10 @@ export function SettingsDialog() {
 		linkedSection ??
 		( shown === 'ai' || ( shown === 'mcp' && ! localMachine ) || ( shown === 'usage' && ! signedIn )
 			? 'providers'
+			: shown === 'voice' &&
+			  ( ! localMachine ||
+					( preferences && preferences.experimentalFeatures?.voiceInput === undefined ) )
+			? 'general'
 			: shown );
 	const scope: SettingsScope =
 		isSiteSection( requested ) && ( site || sitePending ) ? 'site' : 'studio';

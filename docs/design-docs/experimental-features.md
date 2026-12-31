@@ -6,7 +6,7 @@ How WordPress Studio keeps unfinished work on trunk without anyone running into 
 
 ## The list
 
-Every feature that isn't on for everyone yet is an entry in `packages/common/lib/experimental-features-list.ts`, with a name, a description, an owner and an environment variable. Each is off by default and has a toggle in Settings ▸ General ▸ Experimental.
+Every feature that isn't on for everyone yet is an entry in `packages/common/lib/experimental-features-list.ts`, with a name, a description, an owner and an environment variable. Each is off by default and has a toggle in Settings ▸ General ▸ Experimental. Voice input has settings of its own, so its toggle is with them in Settings ▸ Voice.
 
 The toggle is saved as `preferences.experimentalFeatures` in `~/.studio/config.json`, so the app and the CLI agree. Without a saved choice, the variable turns the feature on, unless it is empty, `0` or `false`. Set it for the CLI or for the Studio app, whose CLI processes inherit it.
 

@@ -67,6 +67,7 @@ import { parseWebUrl } from 'src/lib/shell-open-external-wrapper';
 import { getSites, stopAllServers } from 'src/lib/sites';
 import { prepareSpareWordPress } from 'src/lib/spare-wordpress';
 import { refreshSpotlightIndex, setupSpotlight } from 'src/lib/spotlight';
+import { setupSystemSpeech } from 'src/lib/system-speech';
 import { recordTracksEvent, TRACKS_EVENTS } from 'src/lib/tracks';
 import { getDefenderPromptAnswer } from 'src/lib/windows-helpers';
 import { setupLogging } from 'src/logging';
@@ -357,6 +358,7 @@ async function appBoot() {
 
 	// The WP-CLI the SSH sites provider runs on the servers it reaches, when it connects a site here.
 	process.env.STUDIO_WP_CLI_PHAR = getWpCliPharPath();
+	setupSystemSpeech();
 	// The SSH connections the chats keep between turns close when the app quits.
 	ownKeptSshConnections();
 

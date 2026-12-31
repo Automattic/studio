@@ -10,13 +10,18 @@ describe( 'getSections', () => {
 		expect( ids ).not.toContain( 'experimental-multiplayer' );
 	} );
 
-	it( 'lists the microphone only while voice input is on', () => {
-		const ids = ( voiceInput: boolean ) =>
-			getSections( 'studio', { experimentalFeatures: { voiceInput } } )
-				.flatMap( ( section ) => section.settings )
-				.map( ( entry ) => entry.id );
-		expect( ids( true ) ).toContain( 'microphone' );
-		expect( ids( false ) ).not.toContain( 'microphone' );
+	it( 'has a Voice section where the host offers voice input, with its settings while it is on', () => {
+		const voice = ( experimentalFeatures: { voiceInput?: boolean } ) =>
+			getSections( 'studio', { experimentalFeatures } )
+				.find( ( section ) => section.id === 'voice' )
+				?.settings.map( ( entry ) => entry.id );
+		expect( voice( {} ) ).toBeUndefined();
+		expect( voice( { voiceInput: false } ) ).toEqual( [ 'experimental-voiceInput' ] );
+		expect( voice( { voiceInput: true } ) ).toEqual( [
+			'experimental-voiceInput',
+			'microphone',
+			'speech-model',
+		] );
 	} );
 
 	it( 'leaves out the MCP section away from the computer the sites run on', () => {

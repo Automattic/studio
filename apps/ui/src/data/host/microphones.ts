@@ -28,6 +28,18 @@ export async function listMicrophones(): Promise< Microphones > {
 	};
 }
 
+// Chromium adds how a microphone is connected to the name the system gives it: a USB id, or a word.
+const CONNECTION = /\s\((?:[0-9a-f]{4}:[0-9a-f]{4}|Built-in|Bluetooth|Virtual)\)$/i;
+
+/** A microphone's name to show, in full where a second one would read the same. */
+export function getMicrophoneTitle( name: string, names: string[] = [] ): string {
+	const title = name.replace( CONNECTION, '' );
+	const shared = names.some(
+		( other ) => other !== name && other.replace( CONNECTION, '' ) === title
+	);
+	return shared ? name : title;
+}
+
 const release = ( stream: MediaStream ) => stream.getTracks().forEach( ( track ) => track.stop() );
 
 const open = ( deviceId?: string ) =>
@@ -62,8 +74,8 @@ export async function allowMicrophone(): Promise< void > {
 	release( await open() );
 }
 
-/** The name of the microphone a stream records, without the browser's "Default - ". */
+/** The name to show for the microphone a stream records. */
 export async function getMicrophoneName( label: string ): Promise< string > {
 	const { names } = await listMicrophones();
-	return names.find( ( name ) => label.endsWith( name ) ) ?? label;
+	return getMicrophoneTitle( names.find( ( name ) => label.endsWith( name ) ) ?? label, names );
 }

@@ -76,7 +76,7 @@ import {
 	prepareVoiceInput,
 	transcribeVoiceInput,
 } from '@studio/common/lib/voice-input';
-import { VOICE_INPUT_MAX_SAMPLES } from '@studio/common/lib/voice-input-format';
+import { SPEECH_MODEL_IDS, VOICE_INPUT_MAX_SAMPLES } from '@studio/common/lib/voice-input-format';
 import {
 	onboardingAnalyticsSchema,
 	authAnalyticsSchema,
@@ -1701,17 +1701,20 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	);
 
 	// --- Voice input: speech from the browser's microphone, written by a model on this computer ---
+	const speechModelParam = ( req: Request ) =>
+		z.enum( SPEECH_MODEL_IDS ).optional().parse( req.query.model );
+
 	api.get(
 		'/voice-input',
-		asyncHandler( async ( _req: Request, res: Response ) => {
-			res.json( await getVoiceInputStatus() );
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( await getVoiceInputStatus( speechModelParam( req ) ) );
 		} )
 	);
 
 	api.post(
 		'/voice-input/model',
-		asyncHandler( async ( _req: Request, res: Response ) => {
-			await prepareVoiceInput();
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await prepareVoiceInput( speechModelParam( req ) );
 			res.status( 204 ).end();
 		} )
 	);

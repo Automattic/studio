@@ -602,3 +602,4 @@ export { ExternalAppsPanel } from './mcp-panel';
 export { SharingPanel } from './sharing-panel';
 export { SkillsPanel } from './skills-panel';
 export { UsagePanel } from './usage-panel';
+export { VoicePanel } from './voice-panel';

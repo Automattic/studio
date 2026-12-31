@@ -205,6 +205,22 @@ it( 'downloads nothing and records nothing when the download is refused', async 
 	await screen.findByRole( 'dialog', { name: 'Download the speech model?' } );
 } );
 
+it( 'says so when the built-in model does not know the language, and records nothing', async () => {
+	const connector = withVoiceInput( {
+		getVoiceInputStatus: async () => ( { model: 'unavailable' } ),
+	} );
+	await setup( connector );
+	const dictate = await screen.findByRole( 'button', { name: 'Dictate' } );
+	fireEvent.click( dictate );
+	await waitFor( () =>
+		expect( getVisibleToasts().map( ( toast ) => toast.title ) ).toContain(
+			'The built-in speech model can’t write your language'
+		)
+	);
+	expect( getUserMedia ).not.toHaveBeenCalled();
+	expect( dictate ).toBeEnabled();
+} );
+
 it( 'says so when the microphone is refused', async () => {
 	getUserMedia.mockRejectedValue( new DOMException( 'Permission denied', 'NotAllowedError' ) );
 	const connector = withVoiceInput();
@@ -259,7 +275,7 @@ it( 'sends no silent recording to the speech model', async () => {
 
 	await waitFor( () =>
 		expect( getVisibleToasts().map( ( toast ) => toast.title ) ).toContain(
-			`No sound from ${ BUILT_IN }`
+			'No sound from MacBook Pro Microphone'
 		)
 	);
 	expect( connector.transcribeVoiceInput ).not.toHaveBeenCalled();

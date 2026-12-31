@@ -208,6 +208,14 @@ describe( 'the OpenRouter catalog', () => {
 		);
 	} );
 
+	it( 'saves only the recommended models a new key may use', async () => {
+		await expect(
+			openrouterAccount.connect( 'api-key', { apiKey: 'sk-or-v1-key' } )
+		).resolves.toMatchObject( {
+			models: [ { slug: 'anthropic/claude-sonnet-5.6', contextWindow: 1_000_000 } ],
+		} );
+	} );
+
 	it( 'keeps what running the picked models needs', async () => {
 		const [ , free ] = await openrouterAi.listModels!( config );
 

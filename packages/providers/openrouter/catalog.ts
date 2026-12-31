@@ -92,6 +92,18 @@ export const listOpenrouterModels: NonNullable< OpenrouterAi[ 'listModels' ] > =
 		.sort( ( a, b ) => rank( a.id ) - rank( b.id ) || a.label.localeCompare( b.label ) );
 };
 
+/**
+ * Narrows a new account's config to models its key may use when it lacks one Studio recommends: its
+ * privacy settings and allowed providers rule some out.
+ */
+export async function withAccountModels( config: OpenrouterConfig ): Promise< OpenrouterConfig > {
+	const models = ( await listOpenrouterModels( config ).catch( () => undefined ) ) ?? [];
+	const recommended = models.filter( ( model ) => model.recommended );
+	return ! models.length || recommended.length === RECOMMENDED.length
+		? config
+		: selectOpenrouterModels( config, recommended.length ? recommended : models.slice( 0, 1 ) );
+}
+
 export const selectOpenrouterModels: NonNullable< OpenrouterAi[ 'selectModels' ] > = (
 	config,
 	picked

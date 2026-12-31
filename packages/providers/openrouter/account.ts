@@ -1,6 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { ConnectError } from '../errors';
 import { OPENROUTER_API_URL } from './api';
+import { withAccountModels } from './catalog';
 import { openrouterConnectInput } from './descriptor';
 import type { OpenrouterConfig } from './config';
 import type { AccountServices } from '../types';
@@ -80,14 +81,14 @@ const connect: OpenrouterAccount[ 'connect' ] = async ( method, input ) => {
 		}
 		const apiKey = await exchangeCode( input.code, input.verifier );
 		await checkApiKey( apiKey );
-		return { method: 'sign-in', apiKey };
+		return withAccountModels( { method: 'sign-in', apiKey } );
 	}
 	const parsed = openrouterConnectInput().safeParse( input );
 	if ( ! parsed.success ) {
 		throw new ConnectError( parsed.error.issues[ 0 ].message );
 	}
 	await checkApiKey( parsed.data.apiKey );
-	return { method: 'api-key', apiKey: parsed.data.apiKey };
+	return withAccountModels( { method: 'api-key', apiKey: parsed.data.apiKey } );
 };
 
 export const openrouterAccount: OpenrouterAccount = { start, connect };

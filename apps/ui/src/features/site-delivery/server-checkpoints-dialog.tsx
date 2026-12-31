@@ -184,7 +184,7 @@ export function ServerCheckpointsDialog( {
 					</DialogTitle>
 					<DialogDescription>
 						{ __(
-							'Before each publish, WordPress Studio saves what it replaces on the server. It keeps the last three.'
+							'WordPress Studio keeps the last three server checkpoints. If there’s space, it also keeps one per day for the past week.'
 						) }
 					</DialogDescription>
 				</DialogHeader>

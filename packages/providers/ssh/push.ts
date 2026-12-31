@@ -21,7 +21,7 @@ import type { Readable } from 'node:stream';
 /*
  * A push runs in a folder of its own on the server, outside the site: the archive is uploaded and
  * unpacked there, the tables it replaces are backed up there, and so are the plugins and themes it
- * replaces. The last three backups of the site stay.
+ * replaces. The last three backups stay, plus daily backups for a week if there's space.
  *
  * The database is imported into staging tables, which get the server's URL while the live site keeps
  * serving, then swapped in with one RENAME TABLE. Each plugin and theme in the archive replaces the
@@ -310,8 +310,8 @@ fi`;
 function finishScript( site: SshConnection, wpCli: string, dir: string ): string {
 	return `${ prelude( site, wpCli, dir ) }
 rm -rf "$dir/site" "$dir/moving"
-${ pruneBackups() }
-studio_wp cache flush`;
+studio_wp cache flush
+${ pruneBackups() }`;
 }
 
 /**

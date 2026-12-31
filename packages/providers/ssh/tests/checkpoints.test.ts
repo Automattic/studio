@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import {
+	chmodSync,
 	existsSync,
 	mkdirSync,
 	readFileSync,
@@ -56,8 +57,15 @@ describe.skipIf( process.platform === 'win32' )( 'SSH checkpoints', () => {
 		const id = `push-${ time }`;
 		write( path.join( folder( id ), 'old/plugins/demo/old.php' ), 'old' );
 		if ( owner ) write( path.join( folder( id ), 'manifest' ), `${ owner }\n${ time }\n` );
-		utimesSync( folder( id ), time, time );
 		return id;
+	};
+	const day = 86_400_000;
+	const today = Math.floor( Date.now() / day ) * day;
+	const at = ( daysAgo: number, ms = 0 ) => today - daysAgo * day + ms;
+	const fakeCommand = ( name: string, script: string ) => {
+		const file = path.join( server.dir, name );
+		write( file, `#!/bin/sh\n${ script }` );
+		chmodSync( file, 0o755 );
 	};
 
 	it( 'lists this site and legacy backups, but refuses other sites and unknown origins', async () => {
@@ -102,16 +110,120 @@ describe.skipIf( process.platform === 'win32' )( 'SSH checkpoints', () => {
 		expect( ( await checkpoints.list( undefined, site() ) ).map( ( item ) => item.id ) ).toEqual( [
 			undo,
 			own[ 1 ],
+			own[ 0 ],
 			id,
 		] );
 		expect( existsSync( folder( other ) ) ).toBe( true );
 		// The others were saved before manifests said why.
 		expect(
 			( await checkpoints.list( undefined, site() ) ).map( ( item ) => item.savedBefore )
-		).toEqual( [ 'restore', undefined, undefined ] );
+		).toEqual( [ 'restore', undefined, undefined, undefined ] );
 		await checkpoints.restore( undefined, site(), undo );
 		expect( readdirSync( demo ) ).toEqual( [ 'current.php' ] );
 		expect( existsSync( path.join( content(), 'themes/removed' ) ) ).toBe( false );
+	} );
+
+	it.each( [
+		{ space: 'available', keptDays: [ 1, 2, 7 ], blocks: '2000000' },
+		{ space: 'low', keptDays: [], blocks: '1' },
+		{ space: 'unknown', keptDays: [], blocks: '' },
+		{ space: 'reclaimed', keptDays: [ 1, 2 ], blocks: '1' },
+	] )(
+		'keeps the right daily checkpoints with $space space',
+		async ( { space, keptDays, blocks } ) => {
+			vi.spyOn( Date, 'now' ).mockReturnValue( at( 0, 4 ) );
+			const applying = backup( at( 0, 3 ), root() );
+			mkdirSync( path.join( folder( applying ), 'site' ) );
+			const recent = [ backup( at( 0, 2 ), root() ), backup( at( 0, 1 ), root() ) ];
+			backup( at( 0 ), root() );
+			const daily = [ 1, 2, 7 ].map( ( daysAgo ) => backup( at( daysAgo, 1 ), root() ) );
+			const duplicates = [ backup( at( 2 ), root() ), backup( at( 7 ), root() ) ];
+			const expired = backup( at( 8, day - 1 ), root() );
+			const other = [ 1, 2, 7, 8 ].map( ( daysAgo ) =>
+				backup( at( daysAgo, 2 ), '/another/site' )
+			);
+			// A newer mtime must not make an older ID look like the latest backup of its day.
+			utimesSync( folder( duplicates[ 0 ] ), new Date(), new Date() );
+			write( path.join( folder( daily[ 1 ] ), 'manifest' ), `${ root() }\n1\n` );
+			fakeCommand(
+				'df',
+				`
+[ "$1" = -Pk ] && [ "$2" = ${ shellQuote( path.dirname( folder( expired ) ) ) } ] || exit 1
+${
+	blocks
+		? `
+blocks=${ blocks }
+${ space === 'reclaimed' ? `[ -d ${ shellQuote( folder( daily[ 2 ] ) ) } ] || blocks=2000000` : '' }
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\\n/dev/test 3000000 1 %s 1%% /\\n' "$blocks"`
+		: 'exit 1'
+}`
+			);
+			const undo = ( await checkpoints.restore( undefined, siteWithContent(), recent[ 0 ] ) )!;
+			const kept = [
+				undo,
+				applying,
+				...recent,
+				...other,
+				...keptDays.map( ( daysAgo ) => daily[ [ 1, 2, 7 ].indexOf( daysAgo ) ] ),
+			];
+			expect(
+				readdirSync( path.dirname( folder( undo ) ) )
+					.filter( ( name ) => name.startsWith( 'push-' ) )
+					.sort()
+			).toEqual( kept.sort() );
+		}
+	);
+
+	function siteWithContent() {
+		mkdirSync( content(), { recursive: true } );
+		return site();
+	}
+
+	it.each( [
+		{ count: 2, recentDays: [ 2, 3 ] },
+		{ count: 3, recentDays: [ 2, 3 ] },
+		{ count: 3, recentDays: [ 2, 3, 4, 7 ] },
+	] )(
+		'prunes unknown origins with $count checkpoints and recent folders from days $recentDays',
+		async ( { count, recentDays } ) => {
+			vi.spyOn( Date, 'now' ).mockReturnValue( at( 0, 3 ) );
+			const source = backup( at( 1 ), root() );
+			if ( count === 3 ) backup( at( 2 ), root() );
+			const recent = recentDays.map( ( daysAgo ) => backup( at( daysAgo, 3 ) ) );
+			const old = [ 8, 9 ].map( ( daysAgo ) => backup( at( daysAgo, 3 ) ) );
+			const pending = backup( at( 6 ), root() );
+			const abandoned = backup( at( 5 ), root() );
+			for ( const id of [ pending, abandoned ] ) write( path.join( folder( id ), 'pending' ), '' );
+			utimesSync( path.join( folder( abandoned ), 'pending' ), at( 2 ) / 1000, at( 2 ) / 1000 );
+			// Neither another site's checkpoint nor a pending push counts toward the minimum.
+			const other = backup( at( 9 ), '/another/site' );
+			await checkpoints.restore( undefined, siteWithContent(), source );
+			expect( recent.every( ( id ) => existsSync( folder( id ) ) ) ).toBe( true );
+			expect( old.map( ( id ) => existsSync( folder( id ) ) ) ).toEqual( [ count === 2, false ] );
+			expect( existsSync( folder( pending ) ) ).toBe( true );
+			expect( existsSync( folder( abandoned ) ) ).toBe( false );
+			expect( existsSync( folder( other ) ) ).toBe( true );
+		}
+	);
+
+	it( 'completes the restore even if pruning cannot remove a checkpoint', async () => {
+		const source = backup( at( 1 ), root() );
+		backup( at( 2 ), root() );
+		const expired = backup( at( 8 ), root() );
+		fakeCommand(
+			'rm',
+			`
+for arg do
+	if [ "$arg" = ${ shellQuote( folder( expired ) ) } ]; then
+		touch "$HOME/prune-failed"
+		exit 1
+	fi
+done
+exec /bin/rm "$@"`
+		);
+		await checkpoints.restore( undefined, siteWithContent(), source );
+		expect( existsSync( path.join( server.dir, 'prune-failed' ) ) ).toBe( true );
+		expect( existsSync( path.join( content(), 'plugins/demo/old.php' ) ) ).toBe( true );
 	} );
 
 	describe.skipIf( ! php )( 'database restore', () => {

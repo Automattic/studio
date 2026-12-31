@@ -11,29 +11,77 @@ mv "$dir/manifest.tmp" "$dir/manifest"
 rm -f "$dir/pending"`;
 }
 
-// Keep three for this site, reserving places for the new backup and the restore's source. Legacy
-// folders still have their own shared limit; other sites and work in progress don't count.
 export function pruneBackups( source = '' ): string {
-	return `kept=1
-[ -z ${ shellQuote( source ) } ] || kept=2
-legacy=0
-ls -1dt "$base"/.studio-sync/push-* | while IFS= read -r old; do
-	[ -d "$old" ] && [ ! -L "$old" ] || continue
-	case "\${old##*/}" in push- | push-*[!0-9]*) continue ;; esac
-	if [ -e "$old/pending" ]; then
-		# A push that never got to change the site, such as one whose connection dropped.
-		[ -z "$(find "$old/pending" -mtime +0)" ] || rm -rf "$old"
-		continue
+	return `# Pruning is best effort, after the live site has changed.
+(
+	sync="$base/.studio-sync"
+	now=${ Date.now() }
+	day_ms=86400000
+	today=$((now / day_ms))
+	kept=0
+	last_day=-1
+	legacy=
+	daily=
+	# Folder modification times can change; the IDs record when the backups were made.
+	times=$(for old in "$sync"/push-*; do
+		[ -d "$old" ] && [ ! -L "$old" ] || continue
+		time=\${old##*/push-}
+		case "$time" in '' | *[!0-9]* | ??????????????*) continue ;; esac
+		printf '%s\\n' "$time"
+	done | LC_ALL=C sort -nr) || exit 1
+	for time in $times; do
+		id=push-$time
+		old=$sync/$id
+		[ -d "$old" ] && [ ! -L "$old" ] || continue
+		# Strip leading zeros before shell arithmetic, which would read them as octal.
+		ms=\${time#"\${time%%[!0]*}"}
+		ms=\${ms:-0}
+		if [ -e "$old/pending" ]; then
+			# A push that never got to change the site, such as one whose connection dropped.
+			[ -z "$(find "$old/pending" -mtime +0)" ] || rm -rf "$old"
+		elif { [ -d "$old/site" ] || [ -d "$old/work" ]; } &&
+			[ "$ms" -ge "$((now - day_ms))" ]; then
+			# A push or restore can still be applying after it wrote its manifest.
+			continue
+		elif [ ! -e "$old/manifest" ]; then
+			legacy="$legacy $time"
+		elif [ -f "$old/manifest" ] && IFS= read -r owner < "$old/manifest" && [ "$owner" = "$root" ]; then
+			kept=$((kept + 1))
+			day=$((ms / day_ms))
+			if [ "$kept" -le 3 ] || [ "$old" = "$dir" ] || [ "$id" = ${ shellQuote( source ) } ]; then
+				:
+			elif [ "$day" != "$last_day" ] && [ "$day" -lt "$today" ] && [ "$day" -ge "$((today - 7))" ]; then
+				daily="$time $daily"
+			else
+				rm -rf "$old"
+			fi
+			last_day=$day
+		fi
+	done
+	count=0
+	for time in $legacy; do
+		count=$((count + 1))
+		ms=\${time#"\${time%%[!0]*}"}
+		if [ "$kept" -ge 3 ]; then
+			# A recent backup without a manifest could still be needed by another site.
+			[ "\${ms:-0}" -ge "$((now - 7 * day_ms))" ] || rm -rf "$sync/push-$time"
+		elif [ "$count" -gt 3 ]; then
+			rm -rf "$sync/push-$time"
+		fi
+	done
+	studio_backup_space() {
+		blocks=$(LC_ALL=C df -Pk "$sync") || return
+		printf '%s\\n' "$blocks" | awk 'NR == 2 && $4 ~ /^[0-9]+$/ { print ($4 * 1024 >= 1000000000 ? "enough" : "low") }'
+	}
+	if [ -n "$daily" ]; then
+		space=$(studio_backup_space)
+		for time in $daily; do
+			[ "$space" != enough ] || break
+			rm -rf "$sync/push-$time"
+			[ "$space" != low ] || space=$(studio_backup_space)
+		done
 	fi
-	[ "$old" != "$dir" ] && [ "\${old##*/}" != ${ shellQuote( source ) } ] || continue
-	if [ ! -e "$old/manifest" ]; then
-		legacy=$((legacy + 1))
-		[ "$legacy" -le 3 ] || rm -rf "$old"
-	elif IFS= read -r owner < "$old/manifest" && [ "$owner" = "$root" ]; then
-		kept=$((kept + 1))
-		[ "$kept" -le 3 ] || rm -rf "$old"
-	fi
-done`;
+) >/dev/null 2>&1 || :`;
 }
 
 export const DESCRIBE_BACKUP = `studio_describe_backup() {

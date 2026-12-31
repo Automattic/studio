@@ -357,7 +357,7 @@ After the dispatch it's an ordinary conversation. People can read it, reply and 
 - **Never silent.** When a run can't happen, for example because the site is out of AI credits, the conversation says so and how to fix it.
 - **Inside the app, for now.** Automations and bots don't yet notify people who are away from WordPress Studio. Email and the mobile app come later _(planned)_.
 
-**Creating one:** ask a bot in chat. It shows the schedule, the channel and the job, and a person confirms before it's switched on. It runs as the person who confirms it, so on a live site that has to be someone who can manage automations there and is in the conversation. A bot only ever proposes a new automation or a change to one. On a live site that can be any automation, not only a message to itself: read from a source, have AI work on it, and send the result somewhere, such as a new post. The request says what is read, where results go and whether anyone reviews them first.
+**Creating one:** ask a bot in chat. It shows the schedule, the channel and the job, and a person confirms before it's switched on. It runs as the person who confirms it, so on a live site that has to be someone who can manage automations there and is in the conversation. A bot only ever proposes a new automation or a change to one. On a live site that can be any automation, not only a message to itself: read from a source, have AI work on it, and send the result somewhere, such as a new post. The request says what is read, where results go and whether anyone reviews them first. It can also run just once at a later time, such as a reminder, on a live site or this computer. Bots on a person's computer keep a few simple automation tools of their own, on top of Data Machine.
 
 Data Machine runs the triggers and steps, and Agents API dispatches the message. A reply can go to a chat on the site or out through a bridge such as Discord, and into a site's own channels _(planned)_.
 
@@ -409,11 +409,11 @@ What a turn may do is the narrower of the bot's permissions and the speaker's:
 
 When someone asks for a change they can't make, the bot says so, and nothing waits for anyone. Someone in the conversation who can make it asks the bot themselves. Preparing a change for another person to approve may come later _(planned)_, if teams turn out to need it.
 
-On a live site, what asks is decided by the tool, not by the bot: page edits, automations and reminders, and anything another plugin offers to agents that it hasn't marked as only reading. The bot can't approve its own request, and a request can be given a time after which it expires.
+What asks is decided by the tool, not by the bot. On a live site that is page edits, automations and reminders, and anything another plugin offers to agents that it hasn't marked as only reading. A bot on a person's computer asks before a change through a local site's plugin too. The bot can't approve its own request, and a request can be given a time after which it expires.
 
 The site's admins can decide too. Everyone in the conversation sees the request, and only someone who can decide gets the buttons. Agents API stores the requests, carries out approved ones, and adds each decision to the conversation as a message from the person who made it. The bot sees it on its next turn and on later ones, along with the other recent messages the site added.
 
-WordPress Studio shows requests in the chat, on live and local sites. Doing so when a bot made in WordPress Studio uses a site's tools is _(planned)_.
+WordPress Studio shows requests in the chat, on live and local sites.
 
 **A person can let a bot go ahead.** On a live site, someone can have their own approval given automatically for what they ask one bot to do, in that bot's menu in **Settings → Bots**. They're still asked about what other people, other bots or automations want, and about anything the site says always needs a person.
 
@@ -523,7 +523,6 @@ Bots come first, and channels and teammates follow. Each step is useful without 
 
 - [ ] Each bot's owner and runtime in the Bots screen, and installing a bot from it
 - [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): whether a site's pages still render after a change ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
-- [ ] Approvals when a bot made in WordPress Studio uses a local site's tools
 - [ ] The same "are you sure?" check for every bot, using the decision model WordPress.com hosts
 - [ ] Editing a live site's pages in the **Knowledge** screen, then a page's history, limiting who can read a page, and adding PDFs
 - [ ] Automations on live sites: starting them from events, and counting each run toward the site's usage
@@ -543,7 +542,6 @@ Bots come first, and channels and teammates follow. Each step is useful without 
 - [ ] Answering a bot's request from Slack, Telegram, email and web chat
 - [ ] Conversations with several bots and people on WordPress.com sites. The site decides who answers and WordPress.com runs each bot; this is on for a test site only
 - [ ] Automations that post in a site's own channels
-- [ ] Data Machine's tool for creating any automation in chats on a person's computer too, in place of WordPress Studio's own automation tools
 - [ ] Talking to a bot, and reading the organization's knowledge, from AI apps such as ChatGPT and Claude
 - [ ] The mobile app ([#6731](https://github.com/Automattic/studio/pull/6731), draft), with notifications
 - [ ] Email notifications from bots and automations

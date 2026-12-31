@@ -117,8 +117,28 @@ function setStyles( style: ComputedStyle ): ComputedStyle {
 	);
 }
 
+/** The styles of `style` whose value is not the one in `base`. */
+function changedStyles( style: ComputedStyle, base: ComputedStyle ): ComputedStyle {
+	return Object.fromEntries(
+		Object.entries( style ).filter( ( [ property, value ] ) => base[ property ] !== value )
+	);
+}
+
+// Classes WordPress generates per block instance or repeats from another class on the same
+// element. They add nothing to `is-layout-constrained`, `alignfull` and the block's own class.
+const GENERATED_CLASS = /^(wp-container-|wp-elements-|wp-block-.+-is-layout-)/;
+
+/** An ancestor as `tag.class.class`, without generated classes. `body` carries only page classes. */
+function trimAncestor( ancestor: string ): string {
+	const [ tag, ...classes ] = ancestor.split( '.' );
+	if ( tag === 'body' ) {
+		return tag;
+	}
+	return [ tag, ...classes.filter( ( name ) => ! GENERATED_CLASS.test( name ) ) ].join( '.' );
+}
+
 const MAX_MATCHES_PER_SELECTOR = 5;
-const HTML_PREVIEW_LENGTH = 400;
+const HTML_PREVIEW_LENGTH = 240;
 const ANCESTOR_DEPTH = 6;
 
 export interface DesignInspectionOptions {
@@ -133,7 +153,8 @@ export interface DesignInspectionOptions {
 
 /**
  * Reads the rendered elements `selectors` match on a page: their box, a curated set of computed
- * styles and their ancestors, and with `includeHover` their styles while hovered.
+ * styles and their ancestors. A selector's later matches give only the styles that differ from its
+ * first match, and `includeHover` gives the styles that change while the first match is hovered.
  */
 export async function inspectPage(
 	url: string,
@@ -178,7 +199,7 @@ export async function inspectPage(
 						computed[ prop ] = style.getPropertyValue( prop ).trim();
 					}
 					const rect = el.getBoundingClientRect();
-					const html = el.outerHTML;
+					const html = el.innerHTML.replace( /\s+/g, ' ' ).trim();
 					return {
 						tag: el.tagName.toLowerCase(),
 						id: el.id || undefined,
@@ -190,7 +211,7 @@ export async function inspectPage(
 							height: Math.round( rect.height ),
 						},
 						computedStyle: computed,
-						outerHTMLPreview:
+						innerHTMLPreview:
 							html.length > htmlPreviewLength ? html.slice( 0, htmlPreviewLength ) + '…' : html,
 					};
 				};
@@ -244,7 +265,7 @@ export async function inspectPage(
 		);
 
 		let hover:
-			| Array< { selector: string; computedStyle?: ComputedStyle; error?: string } >
+			| Array< { selector: string; changedStyle?: ComputedStyle; error?: string } >
 			| undefined;
 		if ( includeHover ) {
 			hover = [];
@@ -266,9 +287,13 @@ export async function inspectPage(
 						},
 						{ sel: selector, properties: COMPUTED_PROPERTIES as readonly string[] as string[] }
 					);
+					const resting = report.find( ( entry ) => entry.selector === selector )?.matches?.[ 0 ]
+						?.computedStyle;
 					hover.push( {
 						selector,
-						computedStyle: computedStyle && setStyles( computedStyle ),
+						changedStyle:
+							computedStyle &&
+							( resting ? changedStyles( computedStyle, resting ) : setStyles( computedStyle ) ),
 					} );
 					await page.mouse.move( 0, 0 );
 				} catch ( error ) {
@@ -288,9 +313,17 @@ export async function inspectPage(
 				entry.matches
 					? {
 							...entry,
-							matches: entry.matches.map( ( match ) => ( {
+							matches: entry.matches.map( ( { computedStyle, ancestors, ...match }, index ) => ( {
 								...match,
-								computedStyle: setStyles( match.computedStyle ),
+								...( index === 0
+									? { computedStyle: setStyles( computedStyle ) }
+									: {
+											differsFromFirst: changedStyles(
+												computedStyle,
+												entry.matches[ 0 ].computedStyle
+											),
+									  } ),
+								...( ancestors ? { ancestors: ancestors.map( trimAncestor ) } : {} ),
 							} ) ),
 					  }
 					: entry

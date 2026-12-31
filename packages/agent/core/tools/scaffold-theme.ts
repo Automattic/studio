@@ -634,20 +634,35 @@ export const scaffoldThemeTool = defineTool(
 				);
 			}
 
+			// A build changes the root files and the parts, and nearly never a template, so the
+			// templates are named and not shown.
 			let fontFilesLeftOut = false;
-			const shownFiles = themeFiles.map( ( [ relPath, content ] ) => {
-				if ( relPath !== 'theme.json' ) {
-					return `\n<file path="${ relPath }">\n${ content }</file>`;
-				}
-				const shown = shownThemeJson( content );
-				fontFilesLeftOut = shown.shortened;
-				return `\n<file path="${ relPath }">\n${ shown.content }</file>`;
-			} );
+			const templates = themeFiles
+				.map( ( [ relPath ] ) => relPath )
+				.filter( ( relPath ) => relPath.startsWith( 'templates/' ) );
+			const shownFiles = themeFiles
+				.filter( ( [ relPath ] ) => ! templates.includes( relPath ) )
+				.map( ( [ relPath, content ] ) => {
+					if ( relPath !== 'theme.json' ) {
+						return `\n<file path="${ relPath }">\n${ content }</file>`;
+					}
+					const shown = shownThemeJson( content );
+					fontFilesLeftOut = shown.shortened;
+					return `\n<file path="${ relPath }">\n${ shown.content }</file>`;
+				} );
+			if ( templates.length ) {
+				summaryLines.push(
+					'',
+					`Templates it wrote, each the header part, the content and the footer part: ${ templates.join(
+						', '
+					) }. They need no change for most sites; Read one before you change it.`
+				);
+			}
 			summaryLines.push(
 				'',
 				fontFilesLeftOut
-					? 'The files it wrote: Edit or overwrite them without reading them first, except theme.json, shown without its long fontFace lists. Change it with Edit, since overwriting it would lose the fonts.'
-					: 'The files it wrote, in full: Edit or overwrite them without reading them first.',
+					? 'The other files it wrote: Edit or overwrite them without reading them first, except theme.json, shown without its long fontFace lists. Change it with Edit, since overwriting it would lose the fonts.'
+					: 'The other files it wrote, in full: Edit or overwrite them without reading them first.',
 				...shownFiles
 			);
 

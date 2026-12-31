@@ -13,7 +13,7 @@ The core method is **diagnose from evidence, not from memory**. Do not guess why
 
 Polish **every page of the site**, not just the home page. This includes all user-created pages (Home, About, Contact, and similar) and any plugin-provided pages. A page the user never sees polished feels unfinished, and plugin pages ship with generic default styling that rarely matches the theme.
 
-For a WooCommerce shop, polish each of these pages: Shop, single-product, Cart, Checkout, and My Account, checking the space around `main` on each.
+For a WooCommerce shop, polish the Shop page and a single-product page as you polish your own pages, checking the space around `main` on each. Cart, Checkout, and My Account are WooCommerce's own screens: give all three one light pass together. Capture each once at desktop size, all in one turn; fix only what is broken (the space around `main`, theme CSS that breaks their layout, unreadable text); then capture again only the screens a fix changed, once. Do not restyle them and do not run the three phases on them.
 
 Polish fixes **defects**, where the rendered page departs from what was intended (`DESIGN.md`, the layout map, the `block-content` rules): broken layout, overflow, unreadable text, misaligned or doubled spacing, broken images or hover states. Fix each with the smallest change that removes it. Polish does not add motion, scripts, or sections, and does not redesign a section: those belong to the build.
 

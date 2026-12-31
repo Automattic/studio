@@ -20,5 +20,6 @@ export const RESERVED_SKILL_NAMES = [
 	'taxonomist',
 	'visual-design',
 	'visual-polish',
+	'woocommerce-shop',
 	'work-of-art',
 ];

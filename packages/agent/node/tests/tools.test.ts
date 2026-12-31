@@ -379,7 +379,7 @@ describe( 'Studio AI MCP tools', () => {
 		const report = [
 			{
 				selector: '.wp-block-button__link',
-				matchCount: 1,
+				matchCount: 2,
 				matches: [
 					{
 						tag: 'a',
@@ -393,7 +393,24 @@ describe( 'Studio AI MCP tools', () => {
 							'border-style': 'none',
 							'border-color': 'rgb(17, 17, 17)',
 						},
-						ancestors: [ 'div.wp-block-button' ],
+						ancestors: [
+							'div.wp-block-button',
+							'div.wp-block-group.is-layout-constrained.wp-container-core-group-is-layout-f36ac205.wp-block-group-is-layout-constrained',
+							'body.home.page-id-11.wp-embed-responsive',
+						],
+					},
+					{
+						tag: 'a',
+						classes: [ 'wp-block-button__link', 'wp-element-button' ],
+						boundingBox: { x: 140, y: 0, width: 120, height: 44 },
+						computedStyle: {
+							position: 'static',
+							'margin-top': '0px',
+							'padding-top': '12px',
+							'background-color': 'rgba(0, 0, 0, 0)',
+							'border-style': 'none',
+							'border-color': 'rgb(17, 17, 17)',
+						},
 					},
 				],
 			},
@@ -421,10 +438,19 @@ describe( 'Studio AI MCP tools', () => {
 		const parsed = JSON.parse( getTextContent( result )! );
 		expect( parsed.viewport ).toBe( 'desktop' );
 		expect( parsed.viewportWidth ).toBe( 1040 );
-		expect( parsed.selectors[ 0 ].matchCount ).toBe( 1 );
+		expect( parsed.selectors[ 0 ].matchCount ).toBe( 2 );
 		expect( parsed.selectors[ 0 ].matches[ 0 ].computedStyle ).toEqual( {
 			'padding-top': '12px',
 			'background-color': 'rgb(0, 0, 0)',
+		} );
+		expect( parsed.selectors[ 0 ].matches[ 0 ].ancestors ).toEqual( [
+			'div.wp-block-button',
+			'div.wp-block-group.is-layout-constrained',
+			'body',
+		] );
+		expect( parsed.selectors[ 0 ].matches[ 1 ].computedStyle ).toBeUndefined();
+		expect( parsed.selectors[ 0 ].matches[ 1 ].differsFromFirst ).toEqual( {
+			'background-color': 'rgba(0, 0, 0, 0)',
 		} );
 		expect( parsed.hover ).toBeUndefined();
 		expect( page.hover ).not.toHaveBeenCalled();
@@ -462,8 +488,21 @@ describe( 'Studio AI MCP tools', () => {
 		} );
 	} );
 
-	it( 'inspect_design captures hover styles when includeHover is set', async () => {
-		const report = [ { selector: '.wp-block-button__link', matchCount: 1, matches: [] } ];
+	it( 'inspect_design reports the styles that change on hover when includeHover is set', async () => {
+		const report = [
+			{
+				selector: '.wp-block-button__link',
+				matchCount: 1,
+				matches: [
+					{
+						tag: 'a',
+						classes: [ 'wp-block-button__link' ],
+						boundingBox: { x: 0, y: 0, width: 120, height: 44 },
+						computedStyle: { 'background-color': 'rgb(0, 0, 0)', 'padding-top': '12px' },
+					},
+				],
+			},
+		];
 		const page = {
 			emulateMedia: vi.fn(),
 			goto: vi.fn(),
@@ -475,7 +514,7 @@ describe( 'Studio AI MCP tools', () => {
 				.fn()
 				.mockResolvedValueOnce( undefined )
 				.mockResolvedValueOnce( report )
-				.mockResolvedValueOnce( { 'background-color': 'rgb(255, 0, 0)' } ),
+				.mockResolvedValueOnce( { 'background-color': 'rgb(255, 0, 0)', 'padding-top': '12px' } ),
 			hover: vi.fn().mockResolvedValue( undefined ),
 			mouse: { move: vi.fn().mockResolvedValue( undefined ) },
 			close: vi.fn(),
@@ -494,7 +533,7 @@ describe( 'Studio AI MCP tools', () => {
 		expect( parsed.viewport ).toBe( 'mobile' );
 		expect( parsed.viewportWidth ).toBe( 390 );
 		expect( page.hover ).toHaveBeenCalledWith( '.wp-block-button__link', expect.anything() );
-		expect( parsed.hover[ 0 ].computedStyle[ 'background-color' ] ).toBe( 'rgb(255, 0, 0)' );
+		expect( parsed.hover[ 0 ].changedStyle ).toEqual( { 'background-color': 'rgb(255, 0, 0)' } );
 	} );
 
 	it( 'emits a site preview artifact when site_create succeeds with chat artifacts enabled', async () => {
@@ -1574,9 +1613,17 @@ describe( 'Studio AI MCP tools', () => {
 				"Block theme 'Acme Studio' scaffolded at wp-content/themes/acme-studio/."
 			);
 			expect( getTextContent( result ) ).toContain( 'wp theme activate acme-studio' );
+			// The templates are named, not shown: a build rarely changes them.
+			expect( getTextContent( result ) ).toContain( 'templates/page-no-title.html' );
+			expect( getTextContent( result ) ).not.toContain( '<file path="templates/' );
 			expect( getTextContent( result ) ).toContain(
-				`<file path="templates/page-no-title.html">\n${ pageNoTitle }</file>`
+				`<file path="parts/header.html">\n${ await readFile(
+					path.join( themeDir, 'parts', 'header.html' ),
+					'utf8'
+				) }</file>`
 			);
+			expect( getTextContent( result ) ).toContain( '<file path="style.css">' );
+			expect( getTextContent( result ) ).toContain( '<file path="functions.php">' );
 		} );
 
 		const writeNunitoDesign = () =>

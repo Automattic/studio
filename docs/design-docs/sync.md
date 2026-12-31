@@ -81,9 +81,11 @@ When the user initiates the **Push**, Studio creates a backup archive containing
 
 When WordPress Studio pushes over SSH, to an SSH or WordPress.com site, it keeps the live tables and plugin and theme folders it replaced, along with any leftover SQLite drop-in it moved aside. `studio checkpoint list --remote-site <site>` lists the server checkpoints newest first, for a site named as `studio push` takes it. `studio checkpoint restore <id> --remote-site <site>` restores a whole checkpoint. It asks for confirmation in a terminal and requires `--yes` without one.
 
+In the Desktop app and `studio ui`, open the connected live site’s actions menu in Publish and choose **Server checkpoints…**. The dialog lists what each checkpoint saved and lets you restore the whole checkpoint after confirming. The list refreshes after a restore so you can see the checkpoint that undoes it. The menu isn’t available in Studio Cloud or for Pressable sites. If the WordPress.com plan lacks SSH, the dialog explains why it can’t load the list.
+
 A restore saves the current state of what it will replace before changing the live site and reports the new checkpoint's ID so you can undo the restore. It stages and swaps the saved tables without rewriting URLs or authors, leaves host-linked items alone, and flushes the server cache, and the edge cache on WordPress.com. Pressable sites and WordPress.com plans without SSH have none: Jetpack Backup keeps a restore point of theirs before each push. A checkpoint does not undo changes to uploads or other merged content, or remove plugins, themes, or tables that the push added.
 
-Each new backup records the server-side site path and save time. WordPress Studio keeps three per site, including the source and undo checkpoint when restoring. Older backups without a manifest have a separate shared limit of three and are listed with their server path as having unknown origin. They cannot be restored because WordPress Studio cannot verify which site they belong to.
+Each new backup records the server-side site path, the save time, and whether a push or a restore made it. WordPress Studio keeps three per site, including the source and undo checkpoint when restoring. Older backups without a manifest have a separate shared limit of three and are listed with their server path as having unknown origin. They cannot be restored because WordPress Studio cannot verify which site they belong to.
 
 ### Live changes guard
 

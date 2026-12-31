@@ -230,7 +230,7 @@ function applyScript(
 	return `${ prelude( site, wpCli, dir ) }
 # From here on the live site changes, so the backup must be there to restore even if the connection
 # drops.
-${ backupManifest() }
+${ backupManifest( 'push' ) }
 content=${ shellQuote( site.contentDir ) }
 tick=$(printf '\\140')
 export STUDIO_META="$dir/site/meta.json"

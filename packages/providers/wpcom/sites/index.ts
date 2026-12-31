@@ -246,7 +246,8 @@ async function openCheckpointSsh( token: string, site: Parameters< typeof openPu
 					'%s has no server checkpoints: pushes to it go through Jetpack Backup. Restore one of its backups there instead.'
 				),
 				site.name
-			)
+			),
+			'no_server_checkpoints'
 		);
 	}
 	return ssh;

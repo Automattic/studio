@@ -242,6 +242,8 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		updateSitesSortOrder: async () => {},
 		setSiteFrontendAdminBar: async () => {},
 		getCheckpoints: async () => [],
+		getServerCheckpoints: async () => [],
+		restoreServerCheckpoint: local( 'restoreServerCheckpoint' ),
 		createCheckpoint: local( 'createCheckpoint' ),
 		restoreCheckpoint: local( 'restoreCheckpoint' ),
 		deleteCheckpoint: local( 'deleteCheckpoint' ),

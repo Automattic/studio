@@ -309,6 +309,8 @@ export {
 	deleteAllCheckpoints,
 	deleteCheckpoint,
 	getCheckpoints,
+	getServerCheckpoints,
+	restoreServerCheckpoint,
 	getCheckpointStorage,
 	restoreCheckpoint,
 	setSiteCheckpointsEnabled,

@@ -83,8 +83,12 @@ function requireAccount( account: Account | null, id?: number ): Account {
 	return account;
 }
 
+export async function wpcomToken( accountId: number ) {
+	return requireAccount( await loadWpcomAccount(), accountId ).token;
+}
+
 export async function wpcomAuthorization( accountId: number ) {
-	return bearer( requireAccount( await loadWpcomAccount(), accountId ).token );
+	return bearer( await wpcomToken( accountId ) );
 }
 
 export async function fetchWpcomSites( account: Account, signal?: AbortSignal ) {

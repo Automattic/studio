@@ -115,8 +115,6 @@ export function AgentIcon( { name, uri }: { name: string; uri?: string } ) {
 	);
 }
 
-export const sourceLabel = ( platform?: string | null ) =>
-	platform ? platform[ 0 ].toUpperCase() + platform.slice( 1 ) : 'App';
 export const host = ( origin: string ) => new URL( origin ).host;
 export const errorText = ( error: unknown ) =>
 	error instanceof Error ? error.message : 'Something went wrong.';

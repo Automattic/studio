@@ -19,6 +19,8 @@ const PROTOCOL_VERSION = '1.0';
 
 const agentCard = z.object( {
 	name: z.string(),
+	description: z.string().optional().catch( undefined ),
+	iconUrl: z.string().optional().catch( undefined ),
 	capabilities: z.object( { streaming: z.boolean().optional() } ),
 	defaultInputModes: z.array( z.string() ),
 	// Cards from before A2A 1.0 have none.

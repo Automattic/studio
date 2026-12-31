@@ -21,6 +21,7 @@ import { getCurrentUserId } from '@studio/common/lib/auth-token';
 import { ConfigTooNewError, getConfigPath, readConfig } from '@studio/common/lib/config/store';
 import { refreshAgentPlugins } from '@studio/common/lib/connect-agent-app';
 import { prepareErrorEvent, setErrorReporter } from '@studio/common/lib/error-reporting';
+import { getOrCreateFirstLaunchAt } from '@studio/common/lib/first-launch';
 import { getOrCreateSentryUserId, readSentryUserId } from '@studio/common/lib/install';
 import { startAutomations } from 'src/modules/ai-agent/run-manager';
 import { getSentryReleaseInfo } from '@studio/common/lib/sentry-release';
@@ -717,6 +718,8 @@ async function appBoot() {
 			app.exit( 1 );
 			return;
 		}
+
+		void getOrCreateFirstLaunchAt().catch( Sentry.captureException );
 
 		await startCliEventsSubscriber();
 		void refreshSpotlightIndex();

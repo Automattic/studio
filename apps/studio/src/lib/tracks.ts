@@ -1,6 +1,7 @@
 import { app } from 'electron';
 import { isTestEnvironment } from '@studio/common/lib/analytics-environment';
 import { isAutomatticianFromToken } from '@studio/common/lib/auth-token';
+import { getActivationTracksProps } from '@studio/common/lib/first-launch';
 import { identifyTracksEvent, isAnalyticsOptedOut } from '@studio/common/lib/install';
 import {
 	__recordTracksEvent,
@@ -50,6 +51,7 @@ export async function recordTracksEvent(
 	const identified = await identifyTracksEvent( {
 		...( await commonProps() ),
 		...props,
+		...( await getActivationTracksProps( event ) ),
 		is_test: isTestEnvironment(),
 	} );
 	__recordTracksEvent( event, identified.identity, identified.props );

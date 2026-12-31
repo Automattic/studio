@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { isTestEnvironment } from '@studio/common/lib/analytics-environment';
 import { isAutomatticianFromToken } from '@studio/common/lib/auth-token';
 import { getBrowserTracksProps, type BrowserTracksProps } from '@studio/common/lib/browser-tracks';
+import { getActivationTracksProps } from '@studio/common/lib/first-launch';
 import { identifyTracksEvent, isAnalyticsOptedOut } from '@studio/common/lib/install';
 import {
 	__recordTracksEvent,
@@ -118,6 +119,7 @@ export async function recordTracksEvent(
 		...scopedProps.getStore(),
 		...props,
 		...getTracksOrigin(),
+		...( await getActivationTracksProps( event ) ),
 		is_test: isTestRun(),
 	} );
 	__recordTracksEvent( event, identified.identity, identified.props );

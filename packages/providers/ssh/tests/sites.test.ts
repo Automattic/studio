@@ -523,6 +523,7 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 				{ url: '/wp-login.php', headers: { host: new URL( url ).host }, body: 'log=me' },
 			] );
 			expect( seen[ 0 ].headers ).not.toHaveProperty( 'proxy-authorization' );
+			expect( seen[ 0 ].headers.forwarded ).toBe( 'for=unknown' );
 			expect( readFileSync( path.join( server.dir, 'args' ), 'utf8' ) ).toContain( '-W' );
 
 			vi.stubEnv( 'FAKE_SSH_FAIL', 'Permission denied (publickey).' );
@@ -552,6 +553,7 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 							req.url,
 							req.headers.forwarded,
 							req.headers[ 'x-forwarded-for' ],
+							req.headers[ 'x-studio-admin-secret' ],
 						].join()
 					)
 			);
@@ -579,9 +581,9 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 				await openSiteAddress( remote, 1000 );
 				// Studio on the server signs in requests from its own computer, so this one says it isn't.
 				const page = await fetch( `${ url }/hello/?a=1`, {
-					headers: { 'X-Forwarded-For': '127.0.0.1' },
+					headers: { 'X-Forwarded-For': '127.0.0.1', 'X-Studio-Admin-Secret': 'here' },
 				} );
-				expect( await page.text() ).toBe( `localhost:${ port },/hello/?a=1,for=unknown,` );
+				expect( await page.text() ).toBe( `localhost:${ port },/hello/?a=1,for=unknown,,` );
 				const rebound = request( {
 					host: '127.0.0.1',
 					port,

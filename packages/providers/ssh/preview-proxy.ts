@@ -28,6 +28,11 @@ const HOP_HEADERS = [
 	'upgrade',
 ];
 
+// Through SSH, a request looks like one from the server itself, which Studio there signs in as an
+// administrator without a password. `Forwarded` tells it that the request comes from elsewhere, so
+// the request can't say otherwise. The secret is this computer's, for its own sites.
+const OWN_HEADERS = [ 'host', 'forwarded', 'x-forwarded-for', 'x-studio-admin-secret' ];
+
 function withoutHeaders( raw: string[], names: string[] ): string[] {
 	return raw.filter(
 		( _value, index ) => ! names.includes( raw[ index - ( index % 2 ) ].toLowerCase() )
@@ -54,8 +59,7 @@ function siteForward( site: SshSite ) {
 	const forward = async (
 		request: http.IncomingMessage,
 		response: http.ServerResponse,
-		path: string,
-		headers = withoutHeaders( request.rawHeaders, HOP_HEADERS )
+		path: string
 	) => {
 		const fail = ( error: unknown ) => {
 			if ( response.headersSent ) {
@@ -73,7 +77,15 @@ function siteForward( site: SshSite ) {
 				{
 					path,
 					method: request.method,
-					headers: [ ...headers, 'Connection', 'close' ],
+					headers: [
+						...withoutHeaders( request.rawHeaders, [ ...HOP_HEADERS, ...OWN_HEADERS ] ),
+						'Host',
+						host,
+						'Forwarded',
+						'for=unknown',
+						'Connection',
+						'close',
+					],
 					createConnection: () => tunnel.stream,
 				},
 				( answer ) => {
@@ -236,20 +248,7 @@ export async function openSiteAddress( site: SshSite, idleMs = 10 * 60_000 ): Pr
 			response.writeHead( 403 ).end();
 			return;
 		}
-		// Through SSH, a request looks like one from the server itself, which Studio there signs in as
-		// an administrator without a password. This tells it that the request comes from elsewhere.
-		void tunnel.forward( request, response, request.url, [
-			...withoutHeaders( request.rawHeaders, [
-				...HOP_HEADERS,
-				'host',
-				'forwarded',
-				'x-forwarded-for',
-			] ),
-			'Host',
-			tunnel.host,
-			'Forwarded',
-			'for=unknown',
-		] );
+		void tunnel.forward( request, response, request.url );
 	};
 	const ready = listenOnPort( handler, port, servers );
 	openPorts.set( port, { site: site.id, ready, keep, close } );

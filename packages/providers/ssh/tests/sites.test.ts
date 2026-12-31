@@ -12,10 +12,10 @@ import {
 import { type AddressInfo } from 'node:net';
 import path from 'node:path';
 import { text } from 'node:stream/consumers';
-import { setTimeout } from 'node:timers/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { normalizeContext, type AssistantMessage } from '@earendil-works/pi-ai';
 import { describe, expect, it, vi } from 'vitest';
-import { setSshAgentHost, startPreviewProxy } from '../../services';
+import { openSiteAddress, setSshAgentHost, startPreviewProxy } from '../../services';
 import { sshSites } from '../sites';
 import { useFakeServer } from './fake-ssh';
 import type { SshSite } from '../descriptor';
@@ -516,13 +516,14 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 				'x-content-type-options': 'nosniff',
 			} );
 			expect( seen[ 0 ].headers ).not.toHaveProperty( 'authorization' );
+			expect( seen[ 0 ].headers.forwarded ).toBe( 'for=unknown' );
 			expect( readFileSync( path.join( server.dir, 'args' ), 'utf8' ) ).toContain( '-W' );
 
 			// The site closes the connection, and ssh ends, well before a slow reader has it all.
 			let size = 0;
 			for await ( const chunk of ( await read( `${ url }/uploads/video.mp4` ) ).body! ) {
 				size += chunk.length;
-				await setTimeout( 25 );
+				await sleep( 25 );
 			}
 			expect( size ).toBe( 1_000_000 );
 
@@ -590,6 +591,7 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 				{ url: '/wp-login.php', headers: { host: new URL( url ).host }, body: 'log=me' },
 			] );
 			expect( seen[ 0 ].headers ).not.toHaveProperty( 'proxy-authorization' );
+			expect( seen[ 0 ].headers.forwarded ).toBe( 'for=unknown' );
 			expect( readFileSync( path.join( server.dir, 'args' ), 'utf8' ) ).toContain( '-W' );
 
 			vi.stubEnv( 'FAKE_SSH_FAIL', 'Permission denied (publickey).' );
@@ -604,6 +606,78 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 			website.close();
 		}
 	} );
+
+	it(
+		'opens a site on localhost to any browser here, at its own address, while the port is free',
+		{ timeout: 15_000 },
+		async () => {
+			// Only the fake server reaches this one: it answers in place of the port the site names.
+			// Slower than the address stays open unused, which a page still loading must not count as.
+			const website = createServer( async ( req, res ) => {
+				await new Promise( ( resolve ) => setTimeout( resolve, 1500 ) );
+				res
+					.writeHead( 200, { 'Content-Type': 'text/plain' } )
+					.end(
+						[
+							req.headers.host,
+							req.url,
+							req.headers.forwarded,
+							req.headers[ 'x-forwarded-for' ],
+							req.headers[ 'x-studio-admin-secret' ],
+						].join()
+					);
+			} );
+			website.listen( 0, '127.0.0.1' );
+			await once( website, 'listening' );
+			vi.stubEnv( 'FAKE_SSH_PORT', String( ( website.address() as AddressInfo ).port ) );
+			// On every address, which macOS lets another server take a part of.
+			const holder = createServer().listen( 0, '::' );
+			await once( holder, 'listening' );
+			const { port } = holder.address() as AddressInfo;
+			const url = `http://localhost:${ port }`;
+			const folder = site();
+			const remote = {
+				id: `deploy@acme.test:${ folder }`,
+				name: 'Acme',
+				url,
+				contentDir: `${ folder }/wp-content`,
+			};
+			try {
+				await expect( openSiteAddress( remote ) ).rejects.toThrow( `port ${ port }` );
+				holder.close();
+				await once( holder, 'close' );
+
+				await openSiteAddress( remote, 1000 );
+				await openSiteAddress( remote, 1000 );
+				// Studio on the server signs in requests from its own computer, so this one says it isn't.
+				const page = await fetch( `${ url }/hello/?a=1`, {
+					headers: { 'X-Forwarded-For': '127.0.0.1', 'X-Studio-Admin-Secret': 'here' },
+				} );
+				expect( await page.text() ).toBe( `localhost:${ port },/hello/?a=1,for=unknown,,` );
+				const rebound = request( {
+					host: '127.0.0.1',
+					port,
+					headers: { Host: 'evil.test' },
+				} ).end();
+				const [ refused ] = ( await once( rebound, 'response' ) ) as [ IncomingMessage ];
+				expect( refused.statusCode ).toBe( 403 );
+				refused.resume();
+
+				// Idle, it frees the port for a local site.
+				await vi.waitFor(
+					async () => {
+						const local = createServer().listen( port, '127.0.0.1' );
+						await once( local, 'listening' );
+						local.close();
+					},
+					{ timeout: 4000 }
+				);
+			} finally {
+				holder.close();
+				website.close();
+			}
+		}
+	);
 
 	it( 'reads the conversations the agent keeps on the site', async () => {
 		const requests: { headers: IncomingHttpHeaders; body: string }[] = [];

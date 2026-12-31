@@ -113,6 +113,23 @@ it( 'opens an attached image of such a site in the browser panel', async () => {
 	await waitFor( () => expect( screen.getAllByRole( 'tab' ) ).toHaveLength( tabs + 1 ) );
 } );
 
+it( 'opens a page and an attached PDF of such a site in the browser when asked to', async () => {
+	const page = `${ LOCAL }/about/`;
+	const pdf = `${ LOCAL }/wp-content/uploads/menu.pdf`;
+	const { connector } = open( {
+		text: `[Look](${ page })`,
+		files: [ { url: pdf, filename: 'menu.pdf', mediaType: 'application/pdf' } ],
+	} );
+	fireEvent.click( await screen.findByRole( 'link', { name: 'Look' } ), { metaKey: true } );
+	fireEvent.click( screen.getByRole( 'link', { name: 'menu.pdf' } ), { metaKey: true } );
+	// With the site, whose connection makes its address answer on this computer.
+	const site = 'ssh:deploy@acme.test:/srv/www';
+	expect( connector.openExternalUrl.mock.calls ).toEqual( [
+		[ page, site ],
+		[ pdf, site ],
+	] );
+} );
+
 it( 'saves a file the panel can’t show, without a tab', async () => {
 	const { read, saved } = watchDownloads( () => new Response( 'soup' ) );
 	const list = `${ LOCAL }/wp-content/uploads/2026/list.csv`;

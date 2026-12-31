@@ -178,10 +178,12 @@ async function openFile( id: string, url: string ) {
 		return openSiteFile( url, origin );
 	}
 	const target = connection( site );
-	return openSiteFile( url, origin, async ( ...request ) => {
+	return openSiteFile( url, origin, async ( address, init ) => {
 		if ( protocol !== 'http:' ) throw new Error( 'SSH forwards only plain HTTP.' );
 		await keepSsh( target );
-		return agentForward( target, origin )( ...request );
+		// So Studio on the server doesn't sign the request in as one from its own computer.
+		const headers = { Forwarded: 'for=unknown' };
+		return agentForward( target, origin )( address, { ...init, headers } );
 	} );
 }
 

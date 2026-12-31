@@ -68,16 +68,19 @@ describe( 'checkLiveChanges', () => {
 			{ posts: 1, comments: 0, siteDesign: 0 },
 			'Since your last sync, Live has 1 content change.',
 		],
-		[ { posts: 0, comments: 3, siteDesign: 0 }, 'Live has 3 new comments.' ],
-		[ { posts: 0, comments: 0, siteDesign: 1 }, 'Live has 1 design change.' ],
-		[ { posts: 2, comments: 1, siteDesign: 0 }, 'Live has 2 content changes and 1 new comment.' ],
+		[ { posts: 0, comments: 3, siteDesign: 0 }, 'Since your last sync, Live has 3 new comments.' ],
+		[ { posts: 0, comments: 0, siteDesign: 1 }, 'Since your last sync, Live has 1 design change.' ],
+		[
+			{ posts: 2, comments: 1, siteDesign: 0 },
+			'Since your last sync, Live has 2 content changes and 1 new comment.',
+		],
 		[
 			{ posts: 2, comments: 1, siteDesign: 3 },
-			'Live has 2 content changes, 3 design changes and 1 new comment.',
+			'Since your last sync, Live has 2 content changes, 3 design changes and 1 new comment.',
 		],
 		[
 			{ posts: 2, comments: 1, siteDesign: 3, orders: 1 },
-			'Live has 1 new or updated order, 2 content changes, 3 design changes and 1 new comment.',
+			'Since your last sync, Live has 1 new or updated order, 2 content changes, 3 design changes and 1 new comment.',
 		],
 	] )( 'names what changed in %o', async ( changes, expected ) => {
 		const check = await checkLiveChanges( {
@@ -86,7 +89,11 @@ describe( 'checkLiveChanges', () => {
 			fetchChanges: async () => changes,
 		} );
 
-		expect( check ).toEqual( { kind: 'changed', message: expect.stringContaining( expected ) } );
+		expect( check ).toEqual( {
+			kind: 'changed',
+			summary: expected,
+			message: `${ expected } Publishing replaces the live database, so anything new there would be lost. Pulling keeps it, but replaces your local database.`,
+		} );
 	} );
 
 	it( 'says so when the check fails, so the push can stop', async () => {
@@ -100,7 +107,9 @@ describe( 'checkLiveChanges', () => {
 
 		expect( check ).toEqual( {
 			kind: 'failed',
-			message: expect.stringMatching( /Could not check Live.*\(Forbidden\)/ ),
+			summary: 'Couldn’t check Live for changes.',
+			message:
+				'Couldn’t check Live for changes. (Forbidden) Publishing replaces the live database, so anything new there would be lost. Pulling keeps it, but replaces your local database.',
 		} );
 	} );
 } );

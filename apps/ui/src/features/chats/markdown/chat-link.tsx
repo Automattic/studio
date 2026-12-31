@@ -1,8 +1,9 @@
 import { useConnector } from '@/data/core';
+import { isLiveSiteId, useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { useIsSiteBusy, useSites } from '@/data/queries/use-sites';
 import { useSiteAddress } from '@/data/queries/use-site-file';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
-import { useServerLink } from '@/features/chats/site-files';
+import { isModifiedClick, useServerLink } from '@/features/chats/site-files';
 import { getSiteUrl, useSiteToolActions } from '@/features/sites';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
@@ -16,8 +17,10 @@ export function sitePathForUrl( site: SiteDetails, href: string ): string | null
 	} catch {
 		return null;
 	}
-	const origins = new Set( [ getSiteUrl( site ), `http://localhost:${ site.port }` ] );
-	const matches = [ ...origins ].some( ( siteUrl ) => {
+	const origins = isLiveSiteId( site.id )
+		? [ site.url ?? '' ]
+		: [ getSiteUrl( site ), `http://localhost:${ site.port }` ];
+	const matches = origins.some( ( siteUrl ) => {
 		try {
 			return new URL( siteUrl ).origin === url.origin;
 		} catch {
@@ -35,10 +38,6 @@ function uploadedFilename( path: string ) {
 	} catch {
 		return name;
 	}
-}
-
-function isModifiedClick( event: MouseEvent ) {
-	return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 }
 
 function Anchor( {
@@ -67,13 +66,17 @@ function SiteLink( {
 	const connector = useConnector();
 	const preview = useOptionalSessionPreviewUI();
 	const busy = useIsSiteBusy( site );
-	const { openPath } = useSiteToolActions( site );
+	const live = isLiveSiteId( site.id );
+	const { openPath } = useSiteToolActions( site, { liveUrl: live ? site.url : undefined } );
 	const handleClick = ( event: MouseEvent< HTMLAnchorElement > ) => {
 		event.preventDefault();
 		if ( preview?.open && ! busy && ! isModifiedClick( event ) ) {
 			openPath( path );
 		} else {
-			void connector.openExternalUrl( href );
+			// Only the site's own connection may lead to it: its address can be one on its server.
+			void ( live
+				? connector.openExternalUrl( href, site.id )
+				: connector.openExternalUrl( href ) );
 		}
 	};
 	return (
@@ -100,22 +103,41 @@ function ServerLink( {
 	);
 }
 
+type ChatLinkProps = { href?: string; children: ReactNode };
+
 // Links to the previewed site open in the preview while it is open; other
 // links, other sites' included, open in the system browser, as they do from
 // inside the preview.
-export function ChatLink( { href, children }: { href?: string; children: ReactNode } ) {
+export function ChatLink( props: ChatLinkProps ) {
+	const siteId = useOptionalSessionPreviewUI()?.siteId;
+	return isLiveSiteId( siteId ?? undefined ) ? (
+		<LiveSiteChatLink { ...props } siteId={ siteId } />
+	) : (
+		<LocalSiteChatLink { ...props } siteId={ siteId } />
+	);
+}
+
+// Apart, so links in a local site's chat don't wait for the account's sites.
+function LiveSiteChatLink( { siteId, ...props }: ChatLinkProps & { siteId?: string | null } ) {
+	const site = useWorkspaceSites()?.find( ( { id } ) => id === siteId );
+	const { serverSite } = useSiteAddress( props.href );
+	return props.href && serverSite ? (
+		<ServerLink site={ serverSite } href={ props.href }>
+			{ props.children }
+		</ServerLink>
+	) : (
+		<ResolvedLink { ...props } site={ site } />
+	);
+}
+
+function LocalSiteChatLink( { siteId, ...props }: ChatLinkProps & { siteId?: string | null } ) {
+	return (
+		<ResolvedLink { ...props } site={ useSites().data?.find( ( { id } ) => id === siteId ) } />
+	);
+}
+
+function ResolvedLink( { href, site, children }: ChatLinkProps & { site?: SiteDetails } ) {
 	const connector = useConnector();
-	const preview = useOptionalSessionPreviewUI();
-	const { data: sites } = useSites();
-	const site = sites?.find( ( site ) => site.id === preview?.siteId );
-	const { serverSite } = useSiteAddress( href );
-	if ( href && serverSite ) {
-		return (
-			<ServerLink site={ serverSite } href={ href }>
-				{ children }
-			</ServerLink>
-		);
-	}
 	const path = href && site ? sitePathForUrl( site, href ) : null;
 	if ( href && site && path !== null ) {
 		return (

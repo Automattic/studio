@@ -1,6 +1,7 @@
 import { useState, type ComponentProps, type MouseEvent, type ReactNode } from 'react';
 import { useConnector, type SiteDetails } from '@/data/core';
 import { useSaveSiteFile, useSiteAddress } from '@/data/queries/use-site-file';
+import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
 import { useSiteToolActions } from '@/features/sites';
 
 /**
@@ -24,31 +25,34 @@ export function SiteImage( {
 // What the browser panel shows. It downloads anything else, and leaves an empty tab.
 const SHOWN_IN_PANEL = /\.(avif|gif|jpe?g|mp3|mp4|pdf|png|svg|txt|webm|webp)$/i;
 
+export function isModifiedClick( event: MouseEvent ) {
+	return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+}
+
 /**
- * What a link to a site only its server can open does, which the system browser can't: its pages
- * and most files open in the browser panel, and other files are saved. Studio in a web browser has
- * no way to show the site, so it saves every file.
+ * What a link to a site only its server can open does. As links to other sites, its pages and most
+ * files open in the browser panel while that is open, and else in the system browser; files the
+ * panel can't show are saved. Studio in a web browser can't reach the site, so it saves every file.
  */
 export function useServerLink( site: SiteDetails, url: string, filename: string | undefined ) {
 	const connector = useConnector();
-	const { openPath } = useSiteToolActions( site, { liveUrl: site.url?.replace( /\/+$/, '' ) } );
+	const preview = useOptionalSessionPreviewUI();
+	const { openPath } = useSiteToolActions( site, { liveUrl: site.url } );
 	const { file } = useSiteAddress( url );
 	const save = useSaveSiteFile();
 	const { pathname, search, hash } = new URL( url );
-	const open = () => {
-		if ( connector.openLivePreview && ( ! filename || SHOWN_IN_PANEL.test( pathname ) ) ) {
-			openPath( `${ pathname }${ search }${ hash }` );
-		} else if ( file && filename ) {
-			if ( ! save.isPending ) save.mutate( { file, filename } );
-		} else {
-			void connector.openExternalUrl( url );
-		}
-	};
+	const shown = connector.openLivePreview && ( ! filename || SHOWN_IN_PANEL.test( pathname ) );
 	return {
 		'aria-busy': save.isPending || undefined,
 		onClick: ( event: MouseEvent ) => {
 			event.preventDefault();
-			open();
+			if ( ! shown && file && filename ) {
+				if ( ! save.isPending ) save.mutate( { file, filename } );
+			} else if ( shown && preview?.open && ! isModifiedClick( event ) ) {
+				openPath( `${ pathname }${ search }${ hash }` );
+			} else {
+				void connector.openExternalUrl( url, site.id );
+			}
 		},
 		// A middle click would open the address on this computer.
 		onAuxClick: ( event: MouseEvent ) => event.preventDefault(),

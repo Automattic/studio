@@ -217,6 +217,7 @@ import {
 } from 'src/lib/php-error-recovery';
 import { getOwnedWebviewContents } from 'src/lib/preview-browser';
 import { getAiInstructionsPath } from 'src/lib/server-files-paths';
+import { openLiveSiteAddress } from 'src/modules/sync/lib/preview-session';
 import { parseWebUrl, shellOpenExternalWrapper } from 'src/lib/shell-open-external-wrapper';
 import { getSite, getSites } from 'src/lib/sites';
 import {
@@ -1314,11 +1315,24 @@ export async function openSiteURL(
 }
 
 // Only web URLs: other schemes would launch whatever app handles them.
-export function openURL( event: IpcMainInvokeEvent, url: string ) {
+export async function openURL( event: IpcMainInvokeEvent, url: string, liveSite?: string ) {
 	const webUrl = parseWebUrl( url );
-	if ( webUrl ) {
-		void shellOpenExternalWrapper( webUrl );
+	if ( ! webUrl ) {
+		return;
 	}
+	if ( liveSite ) {
+		try {
+			await openLiveSiteAddress( liveSite );
+		} catch ( error ) {
+			await showMessageBox( event, {
+				type: 'error',
+				message: __( 'Failed to open link' ),
+				detail: error instanceof Error ? error.message : undefined,
+			} );
+			return;
+		}
+	}
+	await shellOpenExternalWrapper( webUrl );
 }
 
 export function copyText( event: IpcMainInvokeEvent, text: string ) {

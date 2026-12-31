@@ -1,12 +1,16 @@
 // The tool calls of one message start together. A model still writes them in an order it means:
-// a script that makes a page file, then the call that publishes that file. So a call waits for
-// the file-writing calls written before it. Two shell commands keep running side by side.
-const FILE_WRITERS = new Set( [ 'Bash', 'Write', 'Edit' ] );
+// a script that makes a page file, the call that publishes that file, then a capture of the page.
+// So a call waits for the calls written before it that change the site. Two shell commands keep
+// running side by side, and so do two WP-CLI commands.
+const SIDE_BY_SIDE = new Set( [ 'Bash', 'wp_cli' ] );
 
 type RunningCall = { order: number; toolName: string; done: Promise< void > };
 
 export type CallOrder = {
-	run< T >( toolName: string, execute: () => Promise< T > ): Promise< T >;
+	run< T >(
+		call: { toolName: string; changesSite: boolean },
+		execute: () => Promise< T >
+	): Promise< T >;
 };
 
 export function createCallOrder(): CallOrder {
@@ -14,17 +18,18 @@ export function createCallOrder(): CallOrder {
 	let started = 0;
 
 	return {
-		run( toolName, execute ) {
+		run( { toolName, changesSite }, execute ) {
 			const order = started++;
 			const earlier = [ ...running ]
 				.filter(
-					( call ) => call.order < order && ! ( toolName === 'Bash' && call.toolName === 'Bash' )
+					( call ) =>
+						call.order < order && ! ( call.toolName === toolName && SIDE_BY_SIDE.has( toolName ) )
 				)
 				.map( ( call ) => call.done );
 			const result = earlier.length
 				? Promise.all( earlier ).then( execute )
 				: Promise.resolve().then( execute );
-			if ( FILE_WRITERS.has( toolName ) ) {
+			if ( changesSite ) {
 				const call: RunningCall = {
 					order,
 					toolName,

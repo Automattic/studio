@@ -836,6 +836,11 @@ function onlyReads( tool: AgentToolAny, params: unknown ): boolean {
 	return !! annotations?.readOnlyHint || !! readsOnly?.( params as never );
 }
 
+// Bash can change any file, and only a WP-CLI command that reads leaves the site as it was.
+const FILE_WRITERS = new Set( [ 'Bash', 'Write', 'Edit' ] );
+const changesSite = ( tool: AgentToolAny, params: unknown ) =>
+	FILE_WRITERS.has( tool.name ) || ( tool.name === 'wp_cli' && ! onlyReads( tool, params ) );
+
 function toToolDefinition(
 	host: StudioAgentHost,
 	root: string,
@@ -855,27 +860,30 @@ function toToolDefinition(
 		exposure: ( tool as Pick< ToolDefinition, 'exposure' > ).exposure,
 		promptSnippet: ( tool as ToolPromptFields ).promptSnippet,
 		execute: ( toolCallId, params, signal, onUpdate ) =>
-			callOrder.run( tool.name, async () => {
-				// pi checks for Stop before it starts a call, and this one may have waited since.
-				signal?.throwIfAborted();
-				await assertToolCallAllowed( tool.name, params, host, ( file ) =>
-					resolveToolPath( root, file )
-				);
-				const result = await runWithPendingWork(
-					{
-						settles: ( tool as { settlesPendingWork?: boolean } ).settlesPendingWork,
-						pendingWork,
-						resultNotes,
-					},
-					() => tool.execute( toolCallId, params, signal, onUpdate )
-				);
-				if ( tool.name === 'refresh_browser' ) {
-					preview.stale = false;
-				} else if ( ! onlyReads( tool, params ) ) {
-					preview.stale = true;
+			callOrder.run(
+				{ toolName: tool.name, changesSite: changesSite( tool, params ) },
+				async () => {
+					// pi checks for Stop before it starts a call, and this one may have waited since.
+					signal?.throwIfAborted();
+					await assertToolCallAllowed( tool.name, params, host, ( file ) =>
+						resolveToolPath( root, file )
+					);
+					const result = await runWithPendingWork(
+						{
+							settles: ( tool as { settlesPendingWork?: boolean } ).settlesPendingWork,
+							pendingWork,
+							resultNotes,
+						},
+						() => tool.execute( toolCallId, params, signal, onUpdate )
+					);
+					if ( tool.name === 'refresh_browser' ) {
+						preview.stale = false;
+					} else if ( ! onlyReads( tool, params ) ) {
+						preview.stale = true;
+					}
+					return result;
 				}
-				return result;
-			} ),
+			),
 	};
 }
 

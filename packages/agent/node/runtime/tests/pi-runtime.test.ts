@@ -1194,6 +1194,53 @@ describe( 'pi runtime', () => {
 		expect( seenByRead ).toBe( true );
 	} );
 
+	it( 'runs a call after the WP-CLI change written before it, but not after a WP-CLI read', async () => {
+		const log: string[] = [];
+		const live = {
+			path: '/var/www',
+			url: 'https://example.com',
+			drafts: '/home/deploy/.studio-sync/drafts',
+			wpCli: vi.fn( async ( args: string[] ) => {
+				await new Promise( ( resolve ) => setTimeout( resolve, 30 ) );
+				log.push( args.join( ' ' ) );
+				return { exitCode: 0, stdout: '', stderr: '' };
+			} ),
+			files: {} as LiveSiteAccess[ 'files' ],
+			close: vi.fn( async () => undefined ),
+		};
+		host.openLiveSite = vi.fn( async () => live );
+		mocks.toolBodies.Read = async () => void log.push( 'read' );
+		const wpCli = ( command: string ) =>
+			getCreatedTool( 'wp_cli' ).execute( command, { nameOrPath: 'Blog', command } );
+		const read = () =>
+			getCreatedTool( 'Read' ).execute( 'read', {
+				path: '/var/www/wp-content/themes/acme/style.css',
+			} );
+		try {
+			await runRuntime( {
+				prompt: 'hello',
+				model: 'fast',
+				session: newSession(),
+				activeSite: {
+					id: 'ssh:deploy@example.com:/var/www',
+					name: 'Blog',
+					path: '',
+					running: false,
+					remoteSite: 'ssh:deploy@example.com:/var/www',
+					url: 'https://example.com',
+				},
+			} );
+			// The model sends each pair in one message, and its calls start together.
+			await Promise.all( [ wpCli( 'option update blogname Hi' ), read() ] );
+			await Promise.all( [ wpCli( 'option get blogname' ), read() ] );
+		} finally {
+			mocks.toolBodies = {};
+			delete host.openLiveSite;
+		}
+
+		expect( log ).toEqual( [ 'option update blogname Hi', 'read', 'read', 'option get blogname' ] );
+	} );
+
 	it( 'does not run a call that was waiting when the user stopped the turn', async () => {
 		await runRuntime( { prompt: 'hello', model: 'balanced', session: newSession() } );
 		const stop = new AbortController();

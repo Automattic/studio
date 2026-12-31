@@ -73,6 +73,7 @@ import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { getPassedOnPolicy } from '@studio/common/sites/bot-tools';
 import { isBotOnSite, listBotModels, STUDIO_BOT } from '@studio/common/sites/bots';
 import {
+	isSingleRun,
 	readOrganizationBots,
 	type Automation,
 	type OrganizationBot,
@@ -110,7 +111,7 @@ import {
 	createAbilityTools,
 	listPolicyAbilities,
 } from 'cli/ai/site-ability-tools';
-import { settleHeldChange } from 'cli/ai/site-tool-approval';
+import { runOnceApproved, settleHeldChange } from 'cli/ai/site-tool-approval';
 import { saveTurnCheckpoint } from 'cli/ai/turn-checkpoint';
 import {
 	resolveAiConnection,
@@ -164,7 +165,6 @@ import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry
 import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
 import type { LoadedAiSession, TurnStatus } from '@studio/agent/protocol/sessions/types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
-import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { TracksProps } from '@studio/common/lib/record-tracks-event';
 
 const logger = new Logger< string >();
@@ -1276,10 +1276,15 @@ export async function runCommand( options: {
 	const sayAutomationPaused = () =>
 		closeWithError(
 			sprintf(
-				/* translators: %s: the automation's name */
-				__(
-					'“%s” is paused because it failed three times in a row. Ask its bot to resume it once the problem is solved.'
-				),
+				automation && isSingleRun( automation.schedule )
+					? /* translators: %s: the automation's name */
+					  __(
+							'“%s” didn’t finish, so it’s paused. Resume it in Settings → Automations to try again.'
+					  )
+					: /* translators: %s: the automation's name */
+					  __(
+							'“%s” is paused because it failed three times in a row. Ask its bot to resume it once the problem is solved.'
+					  ),
 				automation?.name ?? ''
 			)
 		);
@@ -1385,39 +1390,55 @@ export async function runCommand( options: {
 				bot.saveSkill = ( skill ) => saveHomeBotSkill( runs.id, skill );
 			}
 			const agentId = runs?.agentId;
-			const addSiteTools = (
-				heldBy: ConfigSite,
-				tools: SiteBotTool[],
-				run: NonNullable< typeof bot.runSiteTool >
-			) => {
+			// What others wrote started this one, so the user’s choice isn’t theirs to use.
+			const approvesForUser = async () =>
+				! automation?.source && ( await readAgentAutoMode( sessionId ) );
+			const asking = {
+				askUser: askUserAndPersistAnswers,
+				unattended: ui instanceof JsonAdapter && ui.unattended,
+			};
+			if ( agentId && siteData ) {
+				const tools = runs.tools ?? [];
 				bot.siteTools = tools;
 				bot.runSiteTool = async ( name, parameters, signal ) => {
 					// Ended midway, the site could keep a change waiting that Studio has no ID to decline by.
 					const canEnd = tools.some( ( tool ) => tool.name === name && tool.readonly );
-					const result = await run( name, parameters, canEnd ? signal : undefined );
-					// What others wrote started this one, so the user’s choice isn’t theirs to use.
-					const approves = ! automation?.source && ( await readAgentAutoMode( sessionId ) );
+					const result = await runSiteBotTool(
+						siteData,
+						agentId,
+						name,
+						parameters,
+						canEnd ? signal : undefined
+					);
 					return settleHeldChange( result, {
-						approveForUser: approves
-							? ( approval ) => approveSiteBotChange( heldBy, approval )
-							: undefined,
-						askUser: askUserAndPersistAnswers,
-						resolve: ( approval, decision ) => resolveSiteBotApproval( heldBy, approval, decision ),
+						...asking,
 						signal,
-						unattended: ui instanceof JsonAdapter && ui.unattended,
+						approveForUser: ( await approvesForUser() )
+							? ( approval ) => approveSiteBotChange( siteData, approval )
+							: undefined,
+						resolve: ( approval, decision ) =>
+							resolveSiteBotApproval( siteData, approval, decision ),
 					} );
 				};
-			};
-			if ( agentId && siteData ) {
-				addSiteTools( siteData, runs.tools ?? [], ( name, parameters, signal ) =>
-					runSiteBotTool( siteData, agentId, name, parameters, signal )
-				);
 			}
 			if ( abilities && siteData ) {
 				const { tools, resolve } = createAbilityTools( await abilities, namedAbilities );
-				addSiteTools( siteData, tools, ( name, parameters, signal ) =>
-					runLocalSiteAbility( siteData, resolve( name, parameters ), signal )
-				);
+				bot.siteTools = tools;
+				// This bot isn’t the site’s own, so the site makes its changes without holding them.
+				bot.runSiteTool = async ( name, parameters, signal ) => {
+					const call = resolve( name, parameters );
+					const tool = tools.find( ( candidate ) => candidate.name === name );
+					// Ended midway, nobody would know how far a change got.
+					const run = () =>
+						runLocalSiteAbility( siteData, call, tool?.readonly ? signal : undefined );
+					return tool?.readonly || ( await approvesForUser() )
+						? run()
+						: runOnceApproved(
+								{ summary: tool?.label ?? call.ability, site: siteData.name, input: call.input },
+								run,
+								{ ...asking, signal }
+						  );
+				};
 			}
 		}
 		if ( bot && runs?.id === STUDIO_BOT.id ) {

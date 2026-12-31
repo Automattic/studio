@@ -29,3 +29,8 @@ export function getLoadedFilesListPaths( siteId: string ) {
 		dashboard: path.join( directory, 'loaded-files-dashboard.txt' ),
 	};
 }
+
+/** The index of the ZIP a site on Windows starts from; see `php/packed-files.php`. */
+export function getPackedFilesIndexPath( siteId: string ): string {
+	return path.join( getSiteRuntimeDirectory( siteId ), 'packed-files.json' );
+}

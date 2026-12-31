@@ -1,4 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { __ } from '@wordpress/i18n';
+import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 import type { SiteConversation, SiteDetails } from '@/data/core';
@@ -42,7 +44,7 @@ export function useSiteApprovals(
 	return data;
 }
 
-/** Approves or declines a request. The conversation then says who decided. */
+/** Approves or declines a request, then optionally saves a personal approval choice. */
 export function useResolveSiteApproval(
 	site: SiteDetails,
 	{ onError }: { onError: ( error: Error ) => void }
@@ -51,11 +53,25 @@ export function useResolveSiteApproval(
 	const queryClient = useQueryClient();
 	const remote = site.liveRemote!;
 	return useMutation( {
-		mutationFn: ( input: { approval: string; decision: 'accepted' | 'rejected' } ) =>
-			connector.runSitesAction( remote.provider, 'resolveApproval', {
+		mutationFn: async ( input: {
+			approval: string;
+			decision: 'accepted' | 'rejected';
+			agent?: string;
+			tool?: string;
+		} ) =>
+			( await connector.runSitesAction( remote.provider, 'resolveApproval', {
 				site: String( remote.site.id ),
 				...input,
-			} ),
+			} ) ) as { success: true; choiceError?: string },
+		onSuccess: ( { choiceError }, { agent } ) => {
+			if ( choiceError ) {
+				toast.error( __( 'Couldn’t save your choice' ), { description: choiceError } );
+			} else if ( agent ) {
+				return queryClient.invalidateQueries( {
+					queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id, 'approvalMode', agent ],
+				} );
+			}
+		},
 		onError,
 		onSettled: () =>
 			Promise.all(

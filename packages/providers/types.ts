@@ -725,6 +725,8 @@ export interface MovingBot {
 		bundle: { files?: Record< string, string > } & Record< string, unknown >;
 		running: string[];
 		paused: string[];
+		// When those for a single run are, in seconds, by the same chats. The bundle leaves it out.
+		once: Record< string, number >;
 	} >;
 	// Pauses its automations here, before any runs on the site. Fails when they changed since the export.
 	holdAutomations(): Promise< void >;
@@ -1284,6 +1286,8 @@ export interface SiteApproval {
 	changes: SiteApprovalChange[];
 	canApprove: boolean;
 	canDecline: boolean;
+	agent?: string;
+	tool?: string;
 }
 
 export type SiteApprovalAction =

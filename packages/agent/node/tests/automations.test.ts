@@ -107,6 +107,30 @@ describe( 'save_automation', () => {
 		expect( save ).toHaveBeenCalledTimes( saves );
 	} );
 
+	it( 'says when a single run is, whatever the bot calls it', async () => {
+		const save = vi.fn();
+		const ask = vi.fn( async ( [ { question } ]: { question: string }[] ) => ( {
+			[ question ]: 'Approve',
+		} ) );
+		const [ , , tool ] = createAutomationTools(
+			{
+				list: async () => [],
+				sources: vi.fn(),
+				preview: async () => ( { next: [ automation.next ] } ),
+				save,
+				pause: vi.fn(),
+				delete: vi.fn(),
+			},
+			ask
+		);
+		const once = { ...change, schedule: '2026-12-28 15:00', when: 'Tomorrow' };
+		await bindTool( tool, createFakeHost() ).rawHandler( once as never );
+		const { when } = save.mock.calls[ 0 ][ 1 ];
+		expect( when ).toMatch( /^Once: .*December 28/ );
+		expect( JSON.stringify( ask.mock.calls ) ).toContain( when );
+		expect( JSON.stringify( ask.mock.calls ) ).not.toMatch( /Next run|Tomorrow/ );
+	} );
+
 	it( 'says that a changed one stays paused', async () => {
 		const ask = vi.fn( async ( [ { question } ]: { question: string }[] ) => ( {
 			[ question ]: 'Approve',

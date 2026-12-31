@@ -2,7 +2,24 @@ import { sequential } from '../sequential';
 
 describe( 'sequential', () => {
 	describe( 'concurrency', () => {
-		it( 'should run one call at a time', async () => {
+		it( 'should limit concurrent executions', async () => {
+			let running = 0;
+			let maxRunning = 0;
+			const fn = sequential(
+				async () => {
+					running++;
+					maxRunning = Math.max( maxRunning, running );
+					await new Promise( ( r ) => setTimeout( r, 50 ) );
+					running--;
+				},
+				{ concurrent: 2 }
+			);
+
+			await Promise.all( [ fn(), fn(), fn(), fn() ] );
+			expect( maxRunning ).toBe( 2 );
+		} );
+
+		it( 'should default to 1 concurrent execution', async () => {
 			let running = 0;
 			let maxRunning = 0;
 			const fn = sequential( async () => {
@@ -26,7 +43,7 @@ describe( 'sequential', () => {
 					await new Promise( ( r ) => setTimeout( r, 50 ) );
 					return `result-${ key }`;
 				},
-				{ deduplicateKey: ( key ) => key }
+				{ concurrent: 3, deduplicateKey: ( key ) => key }
 			);
 
 			const [ r1, r2, r3 ] = await Promise.all( [ fn( 'a' ), fn( 'a' ), fn( 'a' ) ] );
@@ -103,7 +120,7 @@ describe( 'sequential', () => {
 					callCount++;
 					await new Promise( ( r ) => setTimeout( r, 10 ) );
 				},
-				{ deduplicateKey: () => undefined }
+				{ concurrent: 3, deduplicateKey: () => undefined }
 			);
 
 			await Promise.all( [ fn(), fn(), fn() ] );

@@ -11,7 +11,9 @@ import {
 	startMicrophoneRecording,
 	type MicrophoneRecording,
 } from '@/data/host/microphone-recording';
+import { getMicrophoneName } from '@/data/host/microphones';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
+import { useOpenSettings } from '@/data/use-open-settings';
 import type { Connector } from '@/data/core';
 
 export type VoiceInputPhase = 'idle' | 'starting' | 'recording' | 'transcribing';
@@ -92,10 +94,12 @@ async function prepareModel( connector: VoiceInputConnector ): Promise< void > {
 /**
  * Dictation into a text field: records the microphone, and gives `onText` what the host's speech
  * model heard. `available` is false where the host has no speech model or the feature is off.
- * `download.open` is true while it waits for a yes to download the speech model.
+ * `download.open` is true while it waits for a yes to download the speech model. `getLevel` is
+ * there while it records, and says how loud the sound is.
  */
 export function useVoiceInput( onText: ( text: string ) => void ) {
 	const connector = useConnector();
+	const openSettings = useOpenSettings();
 	const preferences = useUserPreferences().data;
 	const available =
 		!! preferences?.voiceInput && hasVoiceInput( connector ) && canRecordMicrophone();
@@ -109,10 +113,19 @@ export function useVoiceInput( onText: ( text: string ) => void ) {
 		  }
 		| undefined
 	>( undefined );
+	const [ getLevel, setGetLevel ] = useState< MicrophoneRecording[ 'getLevel' ] >();
 	const mounted = useRef( true );
-	const latest = useRef( { onText, locale: preferences?.locale } );
+	const latest = useRef( {
+		onText,
+		locale: preferences?.locale,
+		microphone: preferences?.microphone,
+	} );
 	useEffect( () => {
-		latest.current = { onText, locale: preferences?.locale };
+		latest.current = {
+			onText,
+			locale: preferences?.locale,
+			microphone: preferences?.microphone,
+		};
 	} );
 
 	const stop = useCallback( async () => {
@@ -122,6 +135,7 @@ export function useVoiceInput( onText: ( text: string ) => void ) {
 		}
 		active.current = undefined;
 		clearTimeout( current.limit );
+		setGetLevel( undefined );
 		setPhase( 'transcribing' );
 		try {
 			const samples = await current.recording.stop();
@@ -129,7 +143,20 @@ export function useVoiceInput( onText: ( text: string ) => void ) {
 				return;
 			}
 			if ( ! samples.some( ( sample ) => Math.abs( sample ) > SILENCE_LEVEL ) ) {
-				toast.info( __( 'No sound from the microphone' ), { id: TOAST_ID } );
+				const name = await getMicrophoneName( current.recording.label );
+				toast.info(
+					name
+						? /* translators: %s: a microphone's name. */
+						  sprintf( __( 'No sound from %s' ), name )
+						: __( 'No sound from the microphone' ),
+					{
+						id: TOAST_ID,
+						action: {
+							label: __( 'Choose microphone' ),
+							onClick: () => openSettings( 'general', undefined, 'microphone' ),
+						},
+					}
+				);
 				return;
 			}
 			try {
@@ -155,7 +182,7 @@ export function useVoiceInput( onText: ( text: string ) => void ) {
 				setPhase( 'idle' );
 			}
 		}
-	}, [ connector ] );
+	}, [ connector, openSettings ] );
 
 	const record = useCallback( async () => {
 		if ( ! hasVoiceInput( connector ) ) {
@@ -164,7 +191,10 @@ export function useVoiceInput( onText: ( text: string ) => void ) {
 		setPhase( 'starting' );
 		let recording: MicrophoneRecording;
 		try {
-			recording = await startMicrophoneRecording( VOICE_INPUT_SAMPLE_RATE );
+			recording = await startMicrophoneRecording(
+				VOICE_INPUT_SAMPLE_RATE,
+				latest.current.microphone
+			);
 		} catch ( error ) {
 			if ( mounted.current ) {
 				setPhase( 'idle' );
@@ -180,6 +210,7 @@ export function useVoiceInput( onText: ( text: string ) => void ) {
 		// Read when the recording stops; until then a failure has no handler.
 		model.catch( () => undefined );
 		active.current = { recording, model, limit: setTimeout( () => void stop(), MAX_RECORDING_MS ) };
+		setGetLevel( () => recording.getLevel );
 		setPhase( 'recording' );
 	}, [ connector, stop ] );
 
@@ -230,5 +261,5 @@ export function useVoiceInput( onText: ( text: string ) => void ) {
 		}
 	}, [ phase, start, stop ] );
 
-	return { available, phase, toggle, download, confirmDownload, cancelDownload };
+	return { available, phase, getLevel, toggle, download, confirmDownload, cancelDownload };
 }

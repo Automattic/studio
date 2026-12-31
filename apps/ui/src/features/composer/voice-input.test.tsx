@@ -38,6 +38,31 @@ class FakeOfflineAudioContext {
 	}
 }
 
+class FakeAudioContext {
+	createAnalyser() {
+		return {
+			fftSize: 0,
+			getFloatTimeDomainData: ( samples: Float32Array ) => samples.fill( recordedLevel ),
+		};
+	}
+	createMediaStreamSource() {
+		return { connect: () => {} };
+	}
+	async resume() {}
+	async close() {}
+}
+
+const BUILT_IN = 'MacBook Pro Microphone (Built-in)';
+const DISPLAY = 'Studio Display Microphone (05ac:1114)';
+
+const input = ( deviceId: string, label: string ) => ( { kind: 'audioinput', deviceId, label } );
+const connected = [
+	input( 'default', `Default - ${ BUILT_IN }` ),
+	input( 'built-in-id', BUILT_IN ),
+	input( 'display-id', DISPLAY ),
+];
+
+const enumerateDevices = vi.fn();
 const stopTrack = vi.fn();
 const getUserMedia = vi.fn();
 
@@ -45,12 +70,17 @@ beforeEach( () => {
 	recordedLevel = 0.25;
 	clearComposerDrafts();
 	stopTrack.mockReset();
-	getUserMedia.mockReset().mockResolvedValue( { getTracks: () => [ { stop: stopTrack } ] } );
+	enumerateDevices.mockReset().mockResolvedValue( connected );
+	const track = { stop: stopTrack, label: `Default - ${ BUILT_IN }` };
+	getUserMedia
+		.mockReset()
+		.mockResolvedValue( { getTracks: () => [ track ], getAudioTracks: () => [ track ] } );
 	vi.stubGlobal( 'MediaRecorder', FakeMediaRecorder );
 	vi.stubGlobal( 'OfflineAudioContext', FakeOfflineAudioContext );
+	vi.stubGlobal( 'AudioContext', FakeAudioContext );
 	Object.defineProperty( navigator, 'mediaDevices', {
 		configurable: true,
-		value: { getUserMedia },
+		value: { getUserMedia, enumerateDevices },
 	} );
 } );
 
@@ -229,9 +259,40 @@ it( 'sends no silent recording to the speech model', async () => {
 
 	await waitFor( () =>
 		expect( getVisibleToasts().map( ( toast ) => toast.title ) ).toContain(
-			'No sound from the microphone'
+			`No sound from ${ BUILT_IN }`
 		)
 	);
 	expect( connector.transcribeVoiceInput ).not.toHaveBeenCalled();
 	expect( composerText( input ) ).toBe( '' );
+} );
+
+it( 'records the microphone chosen in Settings', async () => {
+	await setup( createFakeConnector( { preferences: { voiceInput: true, microphone: DISPLAY } } ) );
+	const dictate = await screen.findByRole( 'button', { name: 'Dictate' } );
+	fireEvent.click( dictate );
+	await waitFor( () => expect( dictate ).toHaveAttribute( 'aria-pressed', 'true' ) );
+	expect( getUserMedia.mock.calls ).toEqual( [
+		[ { audio: { channelCount: 1, deviceId: { exact: 'display-id' } } } ],
+	] );
+} );
+
+it( 'finds the chosen microphone when the browser names them only after the first use', async () => {
+	enumerateDevices.mockResolvedValueOnce( [ input( '', '' ) ] );
+	await setup( createFakeConnector( { preferences: { voiceInput: true, microphone: DISPLAY } } ) );
+	const dictate = await screen.findByRole( 'button', { name: 'Dictate' } );
+	fireEvent.click( dictate );
+	await waitFor( () => expect( dictate ).toHaveAttribute( 'aria-pressed', 'true' ) );
+	expect( stopTrack ).toHaveBeenCalledTimes( 1 );
+	expect( getUserMedia ).toHaveBeenLastCalledWith( {
+		audio: { channelCount: 1, deviceId: { exact: 'display-id' } },
+	} );
+} );
+
+it( 'records the default microphone while the chosen one is unplugged', async () => {
+	enumerateDevices.mockResolvedValue( connected.slice( 0, 2 ) );
+	await setup( createFakeConnector( { preferences: { voiceInput: true, microphone: DISPLAY } } ) );
+	const dictate = await screen.findByRole( 'button', { name: 'Dictate' } );
+	fireEvent.click( dictate );
+	await waitFor( () => expect( dictate ).toHaveAttribute( 'aria-pressed', 'true' ) );
+	expect( getUserMedia.mock.calls ).toEqual( [ [ { audio: { channelCount: 1 } } ] ] );
 } );

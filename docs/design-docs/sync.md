@@ -85,7 +85,9 @@ In the Desktop app and `studio ui`, open the connected live site’s actions men
 
 A restore saves the current state of what it will replace before changing the live site and reports the new checkpoint's ID so you can undo the restore. It stages and swaps the saved tables without rewriting URLs or authors, leaves host-linked items alone, and flushes the server cache, and the edge cache on WordPress.com. Pressable sites and WordPress.com plans without SSH have none: Jetpack Backup keeps a restore point of theirs before each push. A checkpoint does not undo changes to uploads or other merged content, or remove plugins, themes, or tables that the push added.
 
-Each new backup records the server-side site path, the save time, and whether a push or a restore made it. WordPress Studio keeps three per site, including the source and undo checkpoint when restoring. Older backups without a manifest have a separate shared limit of three and are listed with their server path as having unknown origin. They cannot be restored because WordPress Studio cannot verify which site they belong to.
+Each new backup records the server-side site path, the save time, and whether a push or a restore made it. WordPress Studio keeps the latest three per site, plus the newest checkpoint from each of the previous seven UTC days. After a push or restore, it removes the extra daily checkpoints oldest first until the disk holding `.studio-sync` has at least 1 GB free and they take up at most 1 GB together, since the free space doesn’t show a quota on the account. If free space can’t be checked, it keeps no extra daily checkpoints. A restore always keeps its source and undo checkpoint.
+
+Backups without a manifest are listed with their server path as having unknown origin. They cannot be restored because WordPress Studio cannot verify which site they belong to. Until this site has three checkpoints with manifests, these older backups have a separate shared limit of three. After that, only those more than seven days old are removed, since newer ones may belong to another site sharing the login.
 
 ### Live changes guard
 

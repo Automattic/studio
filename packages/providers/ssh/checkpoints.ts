@@ -127,7 +127,6 @@ if [ -n "\${restore_tables:-}\${remove_tables:-}" ]; then
 	if [ -n "$restore_tables" ]; then studio_import < "$dir/work/staged.sql"; fi
 fi
 ${ backupManifest( 'restore' ) }
-${ pruneBackups( sourceId ) }
 if [ -n "\${restore_tables:-}\${remove_tables:-}" ]; then
 	STUDIO_REMOVE_TABLES="\${remove_tables#,}" studio_wp eval ${ shellQuote( SWAP_TABLES ) }
 fi
@@ -154,7 +153,10 @@ for item in "$dir"/old/plugins/* "$dir"/old/themes/* "$dir"/old/db.php \
 		rm -rf "$live"
 	fi
 done
-studio_wp cache flush`;
+studio_wp cache flush
+trap - EXIT
+rm -rf "$dir/work" || exit 0
+${ pruneBackups( sourceId ) }`;
 }
 
 export async function restoreSshCheckpoint(

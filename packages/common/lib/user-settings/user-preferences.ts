@@ -107,6 +107,9 @@ export interface UserPreferences extends ColorTint {
 	multiplayer: boolean;
 	// Voice input, an experimental feature that also needs a speech engine for this computer. Read-only.
 	voiceInput: boolean;
+	// The microphone voice input records, by name: its id differs in each browser. `null` is the
+	// system's default.
+	microphone: string | null;
 	// The experimental features offered in Settings, and whether each is on.
 	experimentalFeatures: Partial< Record< ExperimentalFeatureId, boolean > >;
 	// Studio Code acts without asking for confirmation, unless an action could do
@@ -182,6 +185,7 @@ export const userPreferencesPatchSchema = z.object( {
 	experimentalFeatureChange: z
 		.object( { id: z.enum( EXPERIMENTAL_FEATURE_IDS ), enabled: z.boolean() } )
 		.optional(),
+	microphone: z.string().min( 1 ).nullish(),
 	agentAutoMode: z.boolean().nullish(),
 	checkpointsEnabled: z.boolean().nullish(),
 	accentColor: z
@@ -223,6 +227,7 @@ const STORED_KEYS = [
 	[ 'hideFrontendAdminBar', 'hideFrontendAdminBar' ],
 	[ 'followUpBehavior', 'followUpBehavior' ],
 	[ 'batchAnnotations', 'batchAnnotations' ],
+	[ 'microphone', 'microphone' ],
 	[ 'agentAutoMode', 'agentAutoMode' ],
 	[ 'checkpointsEnabled', 'checkpointsEnabled' ],
 	[ 'accentColor', 'accentColor' ],
@@ -336,6 +341,7 @@ export async function readUserPreferences( {
 		batchAnnotations: z.boolean().catch( batchAnnotations ).parse( config.batchAnnotations ),
 		multiplayer: isMultiplayerEnabled(),
 		voiceInput: isVoiceInputEnabled(),
+		microphone: nonEmptyString.safeParse( config.microphone ).data ?? null,
 		experimentalFeatures: await readExperimentalFeatures(),
 		followUpBehavior: config.followUpBehavior === 'steer' ? 'steer' : 'queue',
 		agentAutoMode: config.agentAutoMode === true,

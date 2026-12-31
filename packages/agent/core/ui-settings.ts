@@ -94,6 +94,7 @@ const NOT_AGENT_SETTINGS = {
 	sidebarGroupOrder: 'the user arranges their sidebar',
 	sidebarSiteNameChange: 'the user arranges their sidebar',
 	sidebarChatOrder: 'the user arranges their sidebar',
+	microphone: 'the agent does not see which microphones are connected',
 	surface: 'it is not a setting',
 } as const satisfies Record< Exclude< keyof UserPreferencesPatch, SettingKey >, string >;
 

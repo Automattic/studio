@@ -1130,6 +1130,8 @@ export interface UserPreferences {
 	multiplayer?: boolean;
 	// Voice input in the composer, an experimental feature. Read-only.
 	voiceInput?: boolean;
+	// The microphone voice input records, by name. `null` is the system's default.
+	microphone?: string | null;
 	// The experimental features the host offers in Settings, and whether each is on.
 	experimentalFeatures?: Partial< Record< ExperimentalFeatureId, boolean > >;
 	// Studio Code acts without asking, unless an action could do grave harm

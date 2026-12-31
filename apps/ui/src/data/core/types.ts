@@ -110,6 +110,7 @@ import type {
 	ProviderSites,
 	SiteAgent,
 	SiteLink,
+	RemoteCheckpoint,
 	SitesProviderId,
 } from '@studio/providers';
 
@@ -255,6 +256,8 @@ interface ConnectorCapabilities {
 	globalSkills: boolean;
 	// The host saves, lists and restores sites' checkpoints.
 	checkpoints?: boolean;
+	// The host lists and restores the checkpoints pushes leave on a live site's server.
+	serverCheckpoints?: boolean;
 	// The host creates a site from a static HTML folder or website URL (`createSite`'s
 	// `staticImportSource`).
 	staticSiteImport?: boolean;
@@ -347,6 +350,19 @@ export interface Connector {
 	// Checkpoints: save points of a site's files and database. Gated by `capabilities.checkpoints`.
 	// The site's checkpoints, newest first.
 	getCheckpoints( siteId: string ): Promise< Checkpoint[] >;
+	// What pushes left on a connected live site's server, newest first. Gated by
+	// `capabilities.serverCheckpoints`.
+	getServerCheckpoints(
+		siteId: string,
+		provider: SitesProviderId,
+		remoteSiteId: string | number
+	): Promise< RemoteCheckpoint[] >;
+	restoreServerCheckpoint(
+		siteId: string,
+		provider: SitesProviderId,
+		remoteSiteId: string | number,
+		checkpointId: string
+	): Promise< void >;
 	// Saves a manual checkpoint now, named `name` when given.
 	createCheckpoint( siteId: string, name?: string ): Promise< Checkpoint >;
 	// Saves the site's current state as a "Before restore" checkpoint, unless its latest checkpoint

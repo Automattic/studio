@@ -505,6 +505,7 @@ echo $wpdb->get_var( "SELECT CONCAT(created_at, ' ', local_time) FROM studio_eve
 		expect( list.code ).toBe( 0 );
 		const [ backup ] = JSON.parse( list.stdout );
 		expect( backup.contents ).toContain( 'database' );
+		expect( backup.savedBefore ).toBe( 'push' );
 		expect( ( await checkpoint( 'list' ) ).stdout ).toContain( `${ backup.id } ` );
 		const declined = await checkpoint( 'restore', backup.id );
 		expect( declined.code ).not.toBe( 0 );

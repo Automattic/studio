@@ -45,6 +45,8 @@ const api: IpcApi = {
 	setSiteFrontendAdminBar: ( siteId, hidden ) =>
 		ipcRendererInvoke( 'setSiteFrontendAdminBar', siteId, hidden ),
 	getCheckpoints: ( siteId ) => ipcRendererInvoke( 'getCheckpoints', siteId ),
+	getServerCheckpoints: ( ...args ) => ipcRendererInvoke( 'getServerCheckpoints', ...args ),
+	restoreServerCheckpoint: ( ...args ) => ipcRendererInvoke( 'restoreServerCheckpoint', ...args ),
 	setSiteCheckpointsEnabled: ( siteId, enabled ) =>
 		ipcRendererInvoke( 'setSiteCheckpointsEnabled', siteId, enabled ),
 	createCheckpoint: ( siteId, name ) => ipcRendererInvoke( 'createCheckpoint', siteId, name ),

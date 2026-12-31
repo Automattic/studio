@@ -18,7 +18,7 @@ import type { SitesProviderId } from '@studio/providers';
 export type RemoteSiteRef = { provider: SitesProviderId; id: string | number };
 
 // WordPress.com sites go by their id; others by the provider's name and the site's id.
-function remoteSiteArg( { provider, id }: RemoteSiteRef ): string {
+export function remoteSiteArg( { provider, id }: RemoteSiteRef ): string {
 	return provider === 'wpcom' ? String( id ) : `${ provider }:${ id }`;
 }
 

@@ -12,6 +12,7 @@ import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { confirm } from 'cli/lib/prompts';
 import { markSiteRestarting, withSiteOperation } from 'cli/lib/site-operations';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
+import { toLoggerError } from 'cli/lib/sync-api';
 import {
 	isServerRunning,
 	startWordPressServer,
@@ -166,11 +167,7 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 				}
 				await runCommand( argv.path, argv.id );
 			} catch ( error ) {
-				logger.reportError(
-					error instanceof LoggerError
-						? error
-						: new LoggerError( __( 'Failed to restore the checkpoint' ), error )
-				);
+				logger.reportError( toLoggerError( error, __( 'Failed to restore the checkpoint' ) ) );
 			}
 		},
 	} );

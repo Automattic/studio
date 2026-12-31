@@ -3,8 +3,9 @@ import CliTable3 from 'cli-table3';
 import { format } from 'date-fns/format';
 import { listCheckpoints } from 'cli/lib/checkpoints';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
+import { toLoggerError } from 'cli/lib/sync-api';
 import { getColumnWidths } from 'cli/lib/utils';
-import { Logger, LoggerError } from 'cli/logger';
+import { Logger } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
 import { describeContents, remoteCheckpoints } from './remote';
 import type { Checkpoint } from '@studio/common/sites/checkpoints';
@@ -50,15 +51,19 @@ export async function runCommand(
 				style: { head: [], border: [] },
 			} );
 			for ( const backup of backups ) {
-				const details = backup.unknownOrigin
-					? sprintf(
+				const details = [
+					backup.savedBefore &&
+						( backup.savedBefore === 'restore' ? __( 'Before restore' ) : __( 'Before push' ) ),
+					backup.unknownOrigin &&
+						sprintf(
 							/* translators: %s: path to the server checkpoint folder */
 							__( 'Unknown origin: %s' ),
 							backup.unknownOrigin.path
-					  ) +
-					  '\n' +
-					  describeContents( backup )
-					: describeContents( backup );
+						),
+					describeContents( backup ),
+				]
+					.filter( Boolean )
+					.join( '\n' );
 				table.push( [
 					backup.id,
 					format( new Date( backup.createdAt ), 'yyyy-MM-dd HH:mm' ),
@@ -117,11 +122,7 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 			try {
 				await runCommand( argv.path, argv.format, argv.remoteSite );
 			} catch ( error ) {
-				logger.reportError(
-					error instanceof LoggerError
-						? error
-						: new LoggerError( __( 'Failed to list checkpoints' ), error )
-				);
+				logger.reportError( toLoggerError( error, __( 'Failed to list checkpoints' ) ) );
 			}
 		},
 	} );

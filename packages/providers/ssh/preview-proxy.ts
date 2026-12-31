@@ -20,11 +20,17 @@ export interface PreviewProxy {
 }
 
 // These describe one connection, so a proxy doesn't pass them on.
-const HOP_HEADERS = [ 'connection', 'keep-alive', 'proxy-authorization', 'proxy-connection' ];
+const HOP_HEADERS = [
+	'connection',
+	'keep-alive',
+	'proxy-authorization',
+	'proxy-connection',
+	'upgrade',
+];
 
-function withoutHopHeaders( raw: string[] ): string[] {
+function withoutHeaders( raw: string[], names: string[] ): string[] {
 	return raw.filter(
-		( _value, index ) => ! HOP_HEADERS.includes( raw[ index - ( index % 2 ) ].toLowerCase() )
+		( _value, index ) => ! names.includes( raw[ index - ( index % 2 ) ].toLowerCase() )
 	);
 }
 
@@ -48,7 +54,8 @@ function siteForward( site: SshSite ) {
 	const forward = async (
 		request: http.IncomingMessage,
 		response: http.ServerResponse,
-		path: string
+		path: string,
+		headers = withoutHeaders( request.rawHeaders, HOP_HEADERS )
 	) => {
 		const fail = ( error: unknown ) => {
 			if ( response.headersSent ) {
@@ -66,11 +73,14 @@ function siteForward( site: SshSite ) {
 				{
 					path,
 					method: request.method,
-					headers: [ ...withoutHopHeaders( request.rawHeaders ), 'Connection', 'close' ],
+					headers: [ ...headers, 'Connection', 'close' ],
 					createConnection: () => tunnel.stream,
 				},
 				( answer ) => {
-					response.writeHead( answer.statusCode!, withoutHopHeaders( answer.rawHeaders ) );
+					response.writeHead(
+						answer.statusCode!,
+						withoutHeaders( answer.rawHeaders, HOP_HEADERS )
+					);
 					pipeline( answer, response, () => undefined );
 				}
 			);
@@ -135,7 +145,56 @@ export async function startPreviewProxy( site: SshSite ): Promise< PreviewProxy 
 }
 
 // The sites open at their own address on this computer, by port.
-const openPorts = new Map< number, { site: string; keep: () => void; close: () => void } >();
+interface OpenPort {
+	site: string;
+	ready: Promise< void >;
+	keep: () => void;
+	close: () => void;
+}
+const openPorts = new Map< number, OpenPort >();
+
+// Whether the system has the address: a computer may have no IPv6.
+const isMissing = ( { code }: NodeJS.ErrnoException ) =>
+	code === 'EADDRNOTAVAIL' || code === 'EAFNOSUPPORT';
+
+async function listenOnPort( handler: Handler, port: number, servers: http.Server[] ) {
+	try {
+		// macOS lets a server take one address of a port that another app has on all of them, and with
+		// it that app's requests. So first see that nothing has the port on every address.
+		for ( const address of [ '0.0.0.0', '::' ] ) {
+			const probe = await listen(
+				( _request, response ) => response.destroy(),
+				port,
+				address
+			).catch( ( error ) => {
+				if ( ! isMissing( error ) ) throw error;
+			} );
+			if ( probe ) {
+				probe.close();
+				await once( probe, 'close' );
+			}
+		}
+		servers.push( await listen( handler, port, '127.0.0.1' ) );
+		// `localhost` can mean either address.
+		await listen( handler, port, '::1' ).then(
+			( server ) => servers.push( server ),
+			( error ) => {
+				if ( ! isMissing( error ) ) throw error;
+			}
+		);
+	} catch {
+		throw new RemoteSiteError(
+			sprintf(
+				// translators: %d: a port number, such as 8881
+				__(
+					'The site opens on port %d, which isn’t available on this computer. If a local site or another app is using it, stop that and try again.'
+				),
+				port
+			),
+			'ssh_forward'
+		);
+	}
+}
 
 /**
  * Makes a site whose address only its server can open answer at the same address on this computer,
@@ -149,12 +208,14 @@ export async function openSiteAddress( site: SshSite, idleMs = 10 * 60_000 ): Pr
 		return;
 	}
 	const { port } = tunnel;
-	const current = openPorts.get( port );
-	if ( current?.site === site.id ) {
-		current.keep();
-		return;
+	for ( let current; ( current = openPorts.get( port ) );  ) {
+		if ( current.site === site.id ) {
+			current.keep();
+			return current.ready;
+		}
+		await current.ready.catch( () => undefined );
+		current.close();
 	}
-	current?.close();
 	const servers: http.Server[] = [];
 	const close = () => {
 		clearTimeout( idle );
@@ -164,40 +225,38 @@ export async function openSiteAddress( site: SshSite, idleMs = 10 * 60_000 ): Pr
 		}
 	};
 	const idle = setTimeout( close, idleMs ).unref();
+	const keep = () => {
+		if ( servers.length ) idle.refresh();
+	};
 	const handler: Handler = ( request, response ) => {
-		idle.refresh();
-		response.on( 'close', () => servers.length && idle.refresh() );
+		keep();
+		response.on( 'close', keep );
 		// A web page can point a name of its own at this computer; WordPress may not check for that.
-		if ( request.headers.host !== tunnel.host ) {
+		if ( request.headers.host !== tunnel.host || ! request.url?.startsWith( '/' ) ) {
 			response.writeHead( 403 ).end();
 			return;
 		}
-		void tunnel.forward( request, response, request.url ?? '/' );
+		// Through SSH, a request looks like one from the server itself, which Studio there signs in as
+		// an administrator without a password. This tells it that the request comes from elsewhere.
+		void tunnel.forward( request, response, request.url, [
+			...withoutHeaders( request.rawHeaders, [
+				...HOP_HEADERS,
+				'host',
+				'forwarded',
+				'x-forwarded-for',
+			] ),
+			'Host',
+			tunnel.host,
+			'Forwarded',
+			'for=unknown',
+		] );
 	};
-	openPorts.set( port, { site: site.id, keep: () => idle.refresh(), close } );
+	const ready = listenOnPort( handler, port, servers );
+	openPorts.set( port, { site: site.id, ready, keep, close } );
 	try {
-		// `localhost` can mean either address.
-		for ( const address of [ '127.0.0.1', '::1' ] ) {
-			servers.push( await listen( handler, port, address ) );
-		}
+		await ready;
 	} catch ( error ) {
-		const { code } = error as NodeJS.ErrnoException;
-		if ( servers.length && ( code === 'EADDRNOTAVAIL' || code === 'EAFNOSUPPORT' ) ) {
-			// This computer has no IPv6.
-			return;
-		}
 		close();
-		throw code === 'EADDRINUSE'
-			? new RemoteSiteError(
-					sprintf(
-						// translators: %d: a port number, such as 8881
-						__(
-							'The site opens on port %d, which something else on this computer is using. If it’s a local site, stop it and try again.'
-						),
-						port
-					),
-					'ssh_forward'
-			  )
-			: error;
+		throw error;
 	}
 }

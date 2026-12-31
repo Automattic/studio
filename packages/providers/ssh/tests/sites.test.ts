@@ -546,12 +546,20 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 			const website = createServer( ( req, res ) =>
 				res
 					.writeHead( 200, { 'Content-Type': 'text/plain' } )
-					.end( `${ req.headers.host }${ req.url }` )
+					.end(
+						[
+							req.headers.host,
+							req.url,
+							req.headers.forwarded,
+							req.headers[ 'x-forwarded-for' ],
+						].join()
+					)
 			);
 			website.listen( 0, '127.0.0.1' );
 			await once( website, 'listening' );
 			vi.stubEnv( 'FAKE_SSH_PORT', String( ( website.address() as AddressInfo ).port ) );
-			const holder = createServer().listen( 0, '127.0.0.1' );
+			// On every address, which macOS lets another server take a part of.
+			const holder = createServer().listen( 0, '::' );
 			await once( holder, 'listening' );
 			const { port } = holder.address() as AddressInfo;
 			const url = `http://localhost:${ port }`;
@@ -569,8 +577,11 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 
 				await openSiteAddress( remote, 1000 );
 				await openSiteAddress( remote, 1000 );
-				const page = await fetch( `${ url }/hello/?a=1` );
-				expect( await page.text() ).toBe( `localhost:${ port }/hello/?a=1` );
+				// Studio on the server signs in requests from its own computer, so this one says it isn't.
+				const page = await fetch( `${ url }/hello/?a=1`, {
+					headers: { 'X-Forwarded-For': '127.0.0.1' },
+				} );
+				expect( await page.text() ).toBe( `localhost:${ port },/hello/?a=1,for=unknown,` );
 				const rebound = request( {
 					host: '127.0.0.1',
 					port,

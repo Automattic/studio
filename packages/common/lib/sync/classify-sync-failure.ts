@@ -68,7 +68,7 @@ function fromStatus( status: number ): TracksSyncFailureReason | undefined {
 // Only untranslated substrings belong here — `__()` display text is locale-dependent and embeds
 // site names and filesystem paths, so it would both break in other locales and risk leaking PII.
 const UNTRANSLATED_BUCKETS: Array< [ string[], TracksSyncFailureReason ] > = [
-	[ [ 'enospc', 'no space left' ], 'disk_full' ],
+	[ [ 'enospc', 'no space left', 'disk quota exceeded' ], 'disk_full' ],
 	[ [ 'econnreset', 'enotfound', 'econnrefused', 'network error' ], 'network' ],
 	[ [ 'etimedout', 'timed out' ], 'timeout' ],
 ];

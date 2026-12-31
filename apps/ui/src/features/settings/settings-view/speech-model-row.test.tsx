@@ -38,7 +38,7 @@ async function choose( option: RegExp, statuses: Statuses ) {
 	);
 	const prepare = vi.fn( async () => {} );
 	connector.prepareVoiceInput = prepare;
-	renderApp( { connector, path: '/?settings=voice' } );
+	renderApp( { connector, path: '/?settings=general' } );
 	expect( await picker() ).toHaveTextContent( 'Small' );
 	await user.click( await picker() );
 	await user.click( await screen.findByRole( 'option', { name: option } ) );

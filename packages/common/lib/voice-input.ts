@@ -24,8 +24,8 @@ import type { TranscribeModel } from 'transcribe-cpp';
 
 /**
  * Voice input: speech from the microphone, written into the composer by a speech model that runs on
- * this computer: transcribe.cpp runs the ones we download, `system-speech.ts` the one in macOS. The
- * audio never leaves the computer. An experimental feature (`experimental-features-list.ts`).
+ * this computer: transcribe.cpp runs the ones we download, `system-speech.ts` the one in macOS. An
+ * experimental feature (`experimental-features-list.ts`).
  */
 
 const MODEL_FILES: Record<

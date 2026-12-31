@@ -382,7 +382,6 @@ export function useAgentUiControl(): void {
 						globalSkills,
 						checkpoints,
 						bots: multiplayer(),
-						experimentalFeatures: preferences()?.experimentalFeatures,
 					} ).map( ( { id } ) => id )
 				);
 				if ( ! isSettingsSection( section ) || ! sections.includes( section ) ) {

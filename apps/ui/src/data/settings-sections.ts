@@ -35,7 +35,6 @@ import {
 	needsHost,
 } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
-import { MicIcon } from 'lucide-react';
 import { getSiteConfirmationSettingLabel } from '@/data/site-confirmations';
 import type { AgentAppId } from '@studio/common/lib/agent-apps';
 import type { ComponentType } from 'react';
@@ -52,7 +51,6 @@ const STUDIO_SECTIONS = [
 	'skills',
 	'instructions',
 	'mcp',
-	'voice',
 	'keyboard',
 ] as const;
 const SITE_SECTIONS = [
@@ -185,15 +183,6 @@ function getStudioSections(
 	voiceInput = false
 ): Section[] {
 	const labels = getAppSettingLabels();
-	const experimentalSetting = ( id: ExperimentalFeatureId ) => ( {
-		...setting(
-			'navigate',
-			EXPERIMENTAL_FEATURES[ id ].name(),
-			EXPERIMENTAL_FEATURES[ id ].description(),
-			experimentalSettingId( id )
-		),
-		aliases: [ __( 'Experimental' ) ],
-	} );
 	const previewSettings = [
 		{
 			...setting(
@@ -382,7 +371,30 @@ function getStudioSections(
 					),
 					aliases: [ __( 'WordPress Studio CLI for terminal' ) ],
 				},
-				...experimentalFeatures.filter( ( id ) => id !== 'voiceInput' ).map( experimentalSetting ),
+				...experimentalFeatures.map( ( id ) => ( {
+					...setting(
+						'navigate',
+						EXPERIMENTAL_FEATURES[ id ].name(),
+						EXPERIMENTAL_FEATURES[ id ].description(),
+						experimentalSettingId( id )
+					),
+					aliases: [
+						__( 'Experimental' ),
+						...( id === 'voiceInput' ? [ __( 'Dictation' ) ] : [] ),
+					],
+				} ) ),
+				...( voiceInput
+					? [
+							{
+								...setting( 'navigate', labels.microphone, '', 'microphone' ),
+								aliases: [ __( 'Voice input' ), __( 'Dictation' ) ],
+							},
+							{
+								...setting( 'navigate', labels.speechModel, '', 'speech-model' ),
+								aliases: [ __( 'Voice input' ), __( 'Dictation' ), 'Whisper', 'Parakeet' ],
+							},
+					  ]
+					: [] ),
 				setting(
 					'action',
 					__( 'Documentation' ),
@@ -670,28 +682,6 @@ function getStudioSections(
 				),
 			],
 		},
-		...( experimentalFeatures.includes( 'voiceInput' )
-			? [
-					{
-						id: 'voice' as const,
-						label: __( 'Voice' ),
-						aliases: [ __( 'Dictation' ), __( 'Speech' ) ],
-						icon: MicIcon,
-						settings: [
-							experimentalSetting( 'voiceInput' ),
-							...( voiceInput
-								? [
-										setting( 'navigate', labels.microphone, '', 'microphone' ),
-										{
-											...setting( 'navigate', labels.speechModel, '', 'speech-model' ),
-											aliases: [ 'Whisper', 'Parakeet' ],
-										},
-								  ]
-								: [] ),
-						],
-					},
-			  ]
-			: [] ),
 		{
 			id: 'keyboard',
 			label: __( 'Keyboard' ),
@@ -871,7 +861,6 @@ const LOCAL_MACHINE_IDS = new Set( [
 	'grok-provider',
 	...SETTINGS_AI_PROVIDER_IDS.map( ( id ) => `${ id }-provider` ),
 	...EXPERIMENTAL_FEATURE_IDS.map( experimentalSettingId ),
-	'voice',
 	'microphone',
 	'speech-model',
 ] );

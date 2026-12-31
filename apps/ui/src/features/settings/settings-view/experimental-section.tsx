@@ -33,7 +33,7 @@ export function ExperimentalFeatureRow( { id }: { id: ExperimentalFeatureId } ) 
 
 /**
  * A toggle for each experimental feature the host has, or nothing when there are none. Voice input
- * has its own section.
+ * is in the Dictation group, with its settings.
  */
 export function ExperimentalSection() {
 	const { data: saved } = useUserPreferences();

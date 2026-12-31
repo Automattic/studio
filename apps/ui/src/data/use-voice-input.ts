@@ -100,7 +100,7 @@ export function useVoiceInput( onText: ( text: string ) => void ) {
 						id: TOAST_ID,
 						action: {
 							label: __( 'Choose microphone' ),
-							onClick: () => openSettings( 'voice', undefined, 'microphone' ),
+							onClick: () => openSettings( 'general', undefined, 'microphone' ),
 						},
 					}
 				);
@@ -182,7 +182,7 @@ export function useVoiceInput( onText: ( text: string ) => void ) {
 				id: TOAST_ID,
 				action: {
 					label: __( 'Choose speech model' ),
-					onClick: () => openSettings( 'voice', undefined, 'speech-model' ),
+					onClick: () => openSettings( 'general', undefined, 'speech-model' ),
 				},
 			} );
 			return;

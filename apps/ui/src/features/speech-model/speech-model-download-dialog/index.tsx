@@ -44,14 +44,10 @@ export function SpeechModelDownloadDialog( {
 					<DialogTitle>{ __( 'Download the speech model?' ) }</DialogTitle>
 					<DialogDescription className={ styles.description }>
 						{ totalBytes === undefined
-							? __(
-									'macOS downloads its speech model for your language one time. It runs on this computer, so your audio stays here.'
-							  )
+							? __( 'macOS downloads its speech model for your language one time.' )
 							: sprintf(
 									/* translators: %d is the size of the download in megabytes. */
-									__(
-										'Voice input needs a speech model, a one-time download of %d MB. It runs on this computer, so your audio stays here.'
-									),
+									__( 'Voice input needs a speech model, a one-time download of %d MB.' ),
 									Math.round( totalBytes / 1_000_000 )
 							  ) }
 					</DialogDescription>

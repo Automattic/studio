@@ -41,7 +41,7 @@ async function openSettings( preferences: Partial< UserPreferences > = {} ) {
 	const connector = createFakeConnector( {
 		preferences: { voiceInput: true, experimentalFeatures: { voiceInput: true }, ...preferences },
 	} );
-	renderApp( { connector, path: '/?settings=voice' } );
+	renderApp( { connector, path: '/?settings=general' } );
 	await screen.findByRole( 'switch', { name: 'Voice input' } );
 	return connector;
 }

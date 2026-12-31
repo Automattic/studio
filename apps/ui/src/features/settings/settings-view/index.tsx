@@ -37,6 +37,7 @@ import { SettingsHelpLink } from '../settings-help-link';
 import { AccountDataSection } from './account-data-section';
 import { AccountSection } from './account-section';
 import { ColorTintSettings } from './color-tint-settings';
+import { DictationSection } from './dictation-section';
 import { ExperimentalSection } from './experimental-section';
 import { UNSET, toPreferencesFormData, toPreferencesPatch } from './preferences';
 import {
@@ -386,6 +387,7 @@ function PreferencesPanel( {
 					</SettingsRow>
 				) }
 			</SettingsGroup>
+			{ connector.capabilities.localMachine && <DictationSection /> }
 			<SidebarSettings />
 			<SettingsGroup title={ __( 'Interface' ) }>
 				<SettingsRow
@@ -602,4 +604,3 @@ export { ExternalAppsPanel } from './mcp-panel';
 export { SharingPanel } from './sharing-panel';
 export { SkillsPanel } from './skills-panel';
 export { UsagePanel } from './usage-panel';
-export { VoicePanel } from './voice-panel';

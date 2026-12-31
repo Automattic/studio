@@ -26,6 +26,7 @@ const mocks = vi.hoisted( () => ( {
 	onCustomMessage: null as ( () => void ) | null,
 	onPrompt: null as ( () => Promise< void > ) | null,
 	readToolRoots: [] as string[],
+	toolBodies: {} as Record< string, ( () => Promise< void > ) | undefined >,
 	studioRoot: '/tmp/studio-ai-pi-runtime',
 	configRoot: '/tmp/studio-ai-pi-runtime-config',
 } ) );
@@ -37,7 +38,10 @@ vi.mock( '@earendil-works/pi-coding-agent', async ( importOriginal ) => {
 		label: name,
 		description: name,
 		parameters: {},
-		execute: async () => ( { content: [ { type: 'text', text: '' } ], details: undefined } ),
+		execute: async () => {
+			await mocks.toolBodies[ name ]?.();
+			return { content: [ { type: 'text', text: '' } ], details: undefined };
+		},
 	} );
 	return {
 		...actual,
@@ -1162,6 +1166,31 @@ describe( 'pi runtime', () => {
 				command: 'x'.repeat( STUDIO_BASH_COMMAND_MAX_BYTES + 1 ),
 			} )
 		).rejects.toThrow( /single-call safety limit/ );
+	} );
+
+	it( 'runs a call after the file-writing calls written before it in the same message', async () => {
+		await runRuntime( { prompt: 'hello', model: 'balanced', session: newSession() } );
+		let written = false;
+		let seenByRead: boolean | undefined;
+		mocks.toolBodies.Bash = async () => {
+			await new Promise( ( resolve ) => setTimeout( resolve, 30 ) );
+			written = true;
+		};
+		mocks.toolBodies.Read = async () => {
+			seenByRead = written;
+		};
+
+		try {
+			// The model sends both calls in one message, and they start together.
+			await Promise.all( [
+				getCreatedTool( 'Bash' ).execute( 'bash', { command: 'python3 make-page.py' } ),
+				getCreatedTool( 'Read' ).execute( 'read', { path: '/tmp/studio/site/tmp/page.html' } ),
+			] );
+		} finally {
+			mocks.toolBodies = {};
+		}
+
+		expect( seenByRead ).toBe( true );
 	} );
 
 	it.each( [

@@ -49,6 +49,7 @@ import {
 } from '@studio/agent/core/pending-work';
 import { createResultNotes } from '@studio/agent/node/result-notes';
 import { withBlockMarkupReview } from '@studio/agent/core/block-markup-review';
+import { createCallOrder, type CallOrder } from '@studio/agent/node/runtime/call-order';
 import { createLiveFileTools, serverPath } from '@studio/agent/node/runtime/live-file-tools';
 import { findActiveSiteDesign, readSiteFacts } from '@studio/agent/node/site-facts';
 import {
@@ -534,8 +535,9 @@ async function createStudioAgentSession(
 	const resultNotes =
 		site && ! site.remoteSite ? ( text: string ) => notes( site.path, text ) : undefined;
 	const root = filesRoot( config );
+	const callOrder = createCallOrder();
 	const toolDefinitions = tools.map( ( tool ) =>
-		toToolDefinition( config.host, root, tool, pendingWork, preview, resultNotes )
+		toToolDefinition( config.host, root, tool, pendingWork, preview, callOrder, resultNotes )
 	);
 	const modelRuntime = await createModelRuntime( config.ai );
 	const settingsManager = createSettingsManager(
@@ -817,6 +819,7 @@ function toToolDefinition(
 	tool: AgentToolAny,
 	pendingWork: PendingWork,
 	preview: PreviewState,
+	callOrder: CallOrder,
 	resultNotes?: ( text: string ) => Promise< string >
 ): ToolDefinition {
 	return {
@@ -828,25 +831,26 @@ function toToolDefinition(
 		executionMode: tool.executionMode,
 		exposure: ( tool as Pick< ToolDefinition, 'exposure' > ).exposure,
 		promptSnippet: ( tool as ToolPromptFields ).promptSnippet,
-		execute: async ( toolCallId, params, signal, onUpdate ) => {
-			await assertToolCallAllowed( tool.name, params, host, ( file ) =>
-				resolveToolPath( root, file )
-			);
-			const result = await runWithPendingWork(
-				{
-					settles: ( tool as { settlesPendingWork?: boolean } ).settlesPendingWork,
-					pendingWork,
-					resultNotes,
-				},
-				() => tool.execute( toolCallId, params, signal, onUpdate )
-			);
-			if ( tool.name === 'refresh_browser' ) {
-				preview.stale = false;
-			} else if ( ! onlyReads( tool, params ) ) {
-				preview.stale = true;
-			}
-			return result;
-		},
+		execute: ( toolCallId, params, signal, onUpdate ) =>
+			callOrder.run( tool.name, async () => {
+				await assertToolCallAllowed( tool.name, params, host, ( file ) =>
+					resolveToolPath( root, file )
+				);
+				const result = await runWithPendingWork(
+					{
+						settles: ( tool as { settlesPendingWork?: boolean } ).settlesPendingWork,
+						pendingWork,
+						resultNotes,
+					},
+					() => tool.execute( toolCallId, params, signal, onUpdate )
+				);
+				if ( tool.name === 'refresh_browser' ) {
+					preview.stale = false;
+				} else if ( ! onlyReads( tool, params ) ) {
+					preview.stale = true;
+				}
+				return result;
+			} ),
 	};
 }
 

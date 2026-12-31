@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getAiModels } from '../../models';
+import { geminiAccount } from '../account';
 import { geminiAi } from '../ai';
 import { geminiProvider } from '../descriptor';
 import type { GeminiConfig } from '../config';
@@ -91,5 +92,13 @@ describe( 'gemini catalog', () => {
 		await expect( geminiAi.model( picked, 'gemini-5-hydrogen', {} ) ).rejects.toThrow(
 			'Google Gemini does not serve gemini-5-hydrogen'
 		);
+	} );
+
+	it( 'saves only the models a new key may use', async () => {
+		fetchMock.mockImplementation( async () => listed( 'gemini-4-carbon', 'gemini-3.8-flash' ) );
+
+		await expect(
+			geminiAccount.connect( 'api-key', { apiKey: 'AIza-test' } )
+		).resolves.toMatchObject( { models: [ { id: 'gemini-4-carbon' } ] } );
 	} );
 } );

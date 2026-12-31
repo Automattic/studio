@@ -1,10 +1,10 @@
 import { __ } from '@wordpress/i18n';
 import { ConnectError } from '../errors';
-import { geminiConnectInput } from './descriptor';
+import { GEMINI_MODELS_URL, geminiCatalog } from './catalog';
+import { GEMINI_CHEAP_MODEL, geminiConnectInput } from './descriptor';
 import type { GeminiConfig } from './config';
 import type { AccountServices } from '../types';
 
-export const GEMINI_MODELS_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 const VALIDATION_TIMEOUT_MS = 10_000;
 
 // Listing models costs no tokens. Google answers a bad key with a 400
@@ -24,6 +24,6 @@ export const geminiAccount: AccountServices< GeminiConfig > = {
 		if ( response && [ 400, 401, 403 ].includes( response.status ) ) {
 			throw new ConnectError( __( 'Google rejected this API key. Check the key and try again.' ) );
 		}
-		return { method: 'api-key', apiKey };
+		return geminiCatalog.withAccountModels( { method: 'api-key', apiKey }, GEMINI_CHEAP_MODEL );
 	},
 };

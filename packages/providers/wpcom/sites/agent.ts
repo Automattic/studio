@@ -1,3 +1,4 @@
+import { GET_ABILITIES } from '../../get-abilities';
 import { z } from 'zod';
 import { createA2AConnection, getConversation, listConversations } from '../../a2a';
 import { readAgentIcon } from '../../a2a/icon';
@@ -63,7 +64,7 @@ export async function listSiteConversations( auth: SiteAuth, agentId: string ) {
 export async function listConversationAgents( {
 	token,
 	blogId,
-}: SiteAuth ): Promise< SiteAgent[] > {
+}: SiteAuth ): Promise< SiteAgent[] | null > {
 	const answer = accessibleAgents.safeParse(
 		jetpackBridgeInnerBody(
 			await postJetpackBridge(
@@ -75,7 +76,7 @@ export async function listConversationAgents( {
 		)
 	);
 	// A site without this has only its main agent.
-	if ( ! answer.success ) return [];
+	if ( ! answer.success ) return null;
 	return Promise.all(
 		answer.data.data.agents.map( async ( { slug, label, avatar_url: avatar } ) => ( {
 			id: slug,
@@ -93,16 +94,6 @@ export async function getSiteConversation(
 	return getConversation( agentEndpoint( auth, agentId ), conversationId );
 }
 
-// WordPress refuses any other method for an ability annotated readonly, and refuses GET for the rest.
-// The channel and session reads aren't annotated in Agents API 0.82.
-const GET_ABILITIES = [
-	'agents/get-organization',
-	'agents/list-members',
-	'agents/list-agent-users',
-	'agents/list-mentions',
-	'datamachine/get-agent',
-];
-
 // Who is in one of the site's conversations and when each bot answers, or what a bot asks to do there.
 export function runConversationAction(
 	{ token, blogId }: SiteAuth,
@@ -111,13 +102,13 @@ export function runConversationAction(
 ) {
 	return runSiteConversationAction( action, values, async ( name, input ) => {
 		const path = `/wp-abilities/v1/abilities/${ name }/run/`;
+		// PHP drops an empty object from a query string, and WordPress reads '' as one.
+		const query =
+			name === 'agents/get-organization'
+				? {}
+				: { input: name === 'intelligence/wiki-tree' ? '' : input };
 		const body = GET_ABILITIES.includes( name )
-			? await getJetpackBridge(
-					blogId,
-					token,
-					path,
-					name === 'agents/get-organization' ? {} : { input }
-			  )
+			? await getJetpackBridge( blogId, token, path, query )
 			: jetpackBridgeInnerBody( await postJetpackBridge( blogId, token, path, { input } ) );
 		const result = z.object( { data: z.unknown(), error: z.undefined().optional() } );
 		const error = z.object( { code: z.string() } ).safeParse( body );

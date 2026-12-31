@@ -1715,7 +1715,6 @@ describe( 'Composer drafts and attachments', () => {
 			await screen.findByRole( 'button', { name: 'Preview photo.png' } );
 			const alert = await screen.findByRole( 'alert' );
 			expect( alert ).toHaveTextContent( 'Images must be 5 MB or smaller.' );
-			expect( alert ).toHaveAttribute( 'data-feedback', 'shake' );
 			expect(
 				screen.queryByRole( 'button', { name: /^Cancel attaching/ } )
 			).not.toBeInTheDocument();

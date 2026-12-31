@@ -87,6 +87,8 @@ export function getProviderSettingId( provider: ProviderId, method?: string ) {
 export function getAppSettingLabels() {
 	return {
 		codeEditor: __( 'Code editor' ),
+		microphone: __( 'Microphone' ),
+		speechModel: __( 'Speech model' ),
 		browser: __( 'Browser' ),
 		terminal: __( 'Terminal' ),
 		resetAppearance: __( 'Reset appearance' ),
@@ -103,8 +105,14 @@ export const SETTINGS_AI_PROVIDER_IDS = [
 	...AI_PROVIDER_IDS.filter( ( id ) => ! AI_PROVIDER_DISPLAY_ORDER.includes( id ) ),
 ];
 
+const SETTINGS_SECTION_IDS: readonly SettingsSectionId[] = [
+	...STUDIO_SECTIONS,
+	...SITE_SECTIONS,
+	'ai',
+];
+
 export function isSettingsSection( value: unknown ): value is SettingsSectionId {
-	return ( [ ...STUDIO_SECTIONS, ...SITE_SECTIONS, 'ai' ] as unknown[] ).includes( value );
+	return ( SETTINGS_SECTION_IDS as readonly unknown[] ).includes( value );
 }
 
 export function isSiteSection( value: SettingsSectionId ) {
@@ -171,7 +179,8 @@ export function getAgentAppDescription( id: AgentAppId ): string {
 
 function getStudioSections(
 	signedIn: boolean,
-	experimentalFeatures: readonly ExperimentalFeatureId[] = EXPERIMENTAL_FEATURE_IDS
+	experimentalFeatures: readonly ExperimentalFeatureId[] = EXPERIMENTAL_FEATURE_IDS,
+	voiceInput = false
 ): Section[] {
 	const labels = getAppSettingLabels();
 	const previewSettings = [
@@ -347,6 +356,15 @@ function getStudioSections(
 					),
 					aliases: [ __( 'Batch notes' ) ],
 				},
+				{
+					...setting(
+						'action',
+						__( 'Suggest your next message' ),
+						__( 'Press Tab in the composer to use the suggestion.' ),
+						'prompt-suggestions'
+					),
+					aliases: [ __( 'Prompt suggestions' ) ],
+				},
 				setting(
 					'action',
 					__( 'Reset interface' ),
@@ -369,8 +387,23 @@ function getStudioSections(
 						EXPERIMENTAL_FEATURES[ id ].description(),
 						experimentalSettingId( id )
 					),
-					aliases: [ __( 'Experimental' ) ],
+					aliases: [
+						__( 'Experimental' ),
+						...( id === 'voiceInput' ? [ __( 'Dictation' ) ] : [] ),
+					],
 				} ) ),
+				...( voiceInput
+					? [
+							{
+								...setting( 'navigate', labels.microphone, '', 'microphone' ),
+								aliases: [ __( 'Voice input' ), __( 'Dictation' ) ],
+							},
+							{
+								...setting( 'navigate', labels.speechModel, '', 'speech-model' ),
+								aliases: [ __( 'Voice input' ), __( 'Dictation' ), 'Whisper', 'Parakeet' ],
+							},
+					  ]
+					: [] ),
 				setting(
 					'action',
 					__( 'Documentation' ),
@@ -837,6 +870,8 @@ const LOCAL_MACHINE_IDS = new Set( [
 	'grok-provider',
 	...SETTINGS_AI_PROVIDER_IDS.map( ( id ) => `${ id }-provider` ),
 	...EXPERIMENTAL_FEATURE_IDS.map( experimentalSettingId ),
+	'microphone',
+	'speech-model',
 ] );
 
 const CHECKPOINT_IDS = new Set( [
@@ -881,7 +916,8 @@ export function getSections(
 		scope === 'studio'
 			? getStudioSections(
 					signedIn,
-					EXPERIMENTAL_FEATURE_IDS.filter( ( id ) => id in experimentalFeatures )
+					EXPERIMENTAL_FEATURE_IDS.filter( ( id ) => id in experimentalFeatures ),
+					experimentalFeatures.voiceInput
 			  )
 			: getSiteSections();
 	if (

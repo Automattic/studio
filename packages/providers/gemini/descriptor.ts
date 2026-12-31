@@ -58,6 +58,7 @@ export const geminiProvider: Provider< GeminiConfig > = {
 		models: GEMINI_AI_MODELS,
 		defaultModel: 'gemini-helium',
 		designModel: 'gemini-4-neon',
+		cheapModel: 'gemini-2.5-flash-lite',
 		catalog: { prefixes: [ 'gemini-' ] },
 		generatesImages: () => true,
 	},

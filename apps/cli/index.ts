@@ -306,7 +306,7 @@ export async function main() {
 		command: '_publish-status <remoteSiteId>',
 		describe: false,
 		builder: async ( yargs ) => {
-			const { SITES_PROVIDER_IDS } = await import( '@studio/providers' );
+			const { SITES_PROVIDER_IDS } = await import( '@studio/providers/registry' );
 			return yargs
 				.positional( 'remoteSiteId', { type: 'string', demandOption: true } )
 				.option( 'preview', { type: 'boolean' } )

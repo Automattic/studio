@@ -7,6 +7,14 @@ import {
 	Badge,
 	Empty,
 	Button,
+	Field,
+	FieldDescription,
+	FieldLabel,
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
 	Spinner,
 } from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
@@ -18,8 +26,16 @@ import {
 } from '@studio/ds/icons';
 import { getProviderSites, type ProviderSites, type SitesProviderId } from '@studio/providers';
 import { __, _x, sprintf } from '@wordpress/i18n';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { toast } from '@/data/app-messages';
+import {
+	useCallback,
+	useEffect,
+	useId,
+	useMemo,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from 'react';
+import { errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useAccountSites } from '@/data/queries/use-remote-sites';
@@ -199,6 +215,68 @@ function SiteChoices( {
 	);
 }
 
+// Not an address, unlike the other choices.
+const WHOLE_NETWORK = '*';
+
+type NetworkSites = NonNullable< ProviderSites[ 'ssh' ][ 'networkSites' ] >;
+
+// A network connects once, with all of its sites. When they belong to different people, one can be
+// connected by itself.
+function NetworkSitePicker( {
+	sites,
+	value,
+	onPick,
+}: {
+	sites: NetworkSites;
+	// The site's address, or nothing for the whole network.
+	value?: string;
+	onPick: ( site: string ) => Promise< void >;
+} ) {
+	const id = useId();
+	const [ picked, setPicked ] = useState< string >();
+	const [ error, setError ] = useState< string >();
+	return (
+		<Field>
+			<FieldLabel htmlFor={ id }>{ __( 'What to connect' ) }</FieldLabel>
+			<Select
+				value={ picked ?? ( value || WHOLE_NETWORK ) }
+				disabled={ picked !== undefined }
+				onValueChange={ async ( next ) => {
+					if ( next === null || next === ( value || WHOLE_NETWORK ) ) return;
+					setPicked( next );
+					setError( undefined );
+					await onPick( next === WHOLE_NETWORK ? '' : next ).catch( ( failure ) =>
+						setError( errorMessage( failure ) )
+					);
+					setPicked( undefined );
+				} }
+			>
+				<SelectTrigger id={ id } fullWidth>
+					<SelectValue>
+						{ ( current: string ) =>
+							sites.find( ( { address } ) => address === current )?.name ??
+							__( 'The whole network' )
+						}
+					</SelectValue>
+				</SelectTrigger>
+				<SelectContent>
+					<SelectItem value={ WHOLE_NETWORK }>{ __( 'The whole network' ) }</SelectItem>
+					{ sites.map( ( { name, address } ) => (
+						<SelectItem key={ address } value={ address } description={ address }>
+							{ name }
+						</SelectItem>
+					) ) }
+				</SelectContent>
+			</Select>
+			<FieldDescription error={ error }>
+				{ value
+					? __( 'Only this site, with its own channels.' )
+					: __( 'All of its sites share one set of channels.' ) }
+			</FieldDescription>
+		</Field>
+	);
+}
+
 function SshConnectPanel( {
 	resolved,
 	onResolved,
@@ -206,8 +284,12 @@ function SshConnectPanel( {
 	sshFromLink,
 	...actions
 }: PanelProps ) {
-	const { capabilities } = useConnector();
+	const connector = useConnector();
+	const { capabilities } = connector;
 	const lookup = useLocalCopies( 'ssh', !! resolved );
+	// Looking in another folder starts without the site picked from this one's network.
+	const { site: pickedSite, ...folder } = sshDraft ?? {};
+	const networkSites = resolved && 'networkSites' in resolved ? resolved.networkSites : undefined;
 	const form = useRef< HTMLDivElement | null >( null );
 	const focusForm = useCallback(
 		( container: HTMLDivElement | null ) => {
@@ -238,6 +320,17 @@ function SshConnectPanel( {
 						<h2 tabIndex={ -1 }>{ getRemoteSiteName( resolved ) }</h2>
 						<span className={ styles.detail }>{ resolved.url }</span>
 					</div>
+					{ networkSites && (
+						<NetworkSitePicker
+							sites={ networkSites }
+							value={ pickedSite }
+							onPick={ async ( site ) => {
+								const input = { ...sshDraft, site };
+								const found = await connector.resolveRemoteSite( 'ssh', input );
+								if ( form.current ) onResolved?.( found, input );
+							} }
+						/>
+					) }
 					<SiteChoices
 						{ ...actions }
 						provider="ssh"
@@ -252,7 +345,7 @@ function SshConnectPanel( {
 					description={ __( 'Find the WordPress site on your server, then choose where to work.' ) }
 					findOnly
 					key={ JSON.stringify( sshDraft ) }
-					initialValues={ sshDraft }
+					initialValues={ sshDraft && folder }
 					onSite={ ( site, input ) => {
 						if ( form.current ) onResolved?.( site, input );
 					} }

@@ -25,6 +25,12 @@ export const builder = async ( yargs: StudioArgv ) => {
 				'Only push these paths from the selection made with --options, relative to wp-content, such as themes/my-theme'
 			),
 		} )
+		.option( 'overwrite-live-changes', {
+			type: 'boolean',
+			description: __(
+				'Push the database even if the live site changed since your last pull or push, replacing those changes'
+			),
+		} )
 		.option( 'dry-run', {
 			alias: 'preview',
 			type: 'boolean',

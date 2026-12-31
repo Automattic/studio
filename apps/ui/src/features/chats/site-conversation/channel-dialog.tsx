@@ -71,7 +71,10 @@ export function ChannelDialog( {
 		botReplies: channel?.botReplies ?? null,
 		siteUrl: normalizeChannelSiteUrl( channel?.siteUrl ) ?? channel?.siteUrl ?? null,
 	} ) );
-	const [ values, setValues ] = useState( original );
+	const [ values, setValues ] = useState< SiteChannelSettings >( () => ( {
+		...original,
+		siteUrl: channel ? original.siteUrl : normalizeChannelSiteUrl( site?.url ) ?? null,
+	} ) );
 	const [ more, setMore ] = useState( false );
 	const [ invalidName, setInvalidName ] = useState( false );
 	const [ error, setError ] = useState< string >();

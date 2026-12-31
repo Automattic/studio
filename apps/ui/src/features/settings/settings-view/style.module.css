@@ -453,6 +453,27 @@
 	max-width: 640px;
 }
 
+.automationList {
+	display: flex;
+	flex-direction: column;
+	max-height: 60vh;
+	overflow-y: auto;
+}
+
+.automationList > * + * {
+	border-block-start: 1px solid var( --border );
+}
+
+.automationList > [data-settings-row] {
+	padding-block: var( --space-3 );
+}
+
+.automationList > button {
+	align-self: center;
+	flex-shrink: 0;
+	margin-block: var( --space-3 );
+}
+
 .automationSchedule {
 	display: flex;
 	flex-wrap: wrap;
@@ -619,17 +640,6 @@
 	--settings-icon-offset: 0px;
 }
 
-.leftBehind {
-	color: var( --muted-foreground );
-	font-size: var( --text-xxs );
-	line-height: var( --text-xxs--line-height );
-	list-style: disc;
-	margin: 4px 0 0;
-	max-height: 160px;
-	overflow-y: auto;
-	padding-inline-start: 20px;
-}
-
 .botAccessList {
 	display: grid;
 	gap: 8px;
@@ -659,6 +669,17 @@
 	color: var( --muted-foreground );
 	font-size: var( --text-xs );
 	text-align: end;
+}
+
+.botException {
+	display: grid;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.botExceptionMode {
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
 }
 
 .botAvatar > * {

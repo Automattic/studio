@@ -672,6 +672,8 @@ The columns stack naturally on smaller screens.`
 		entries: transcript( ( t ) => {
 			t.prompt( 'Publish it to WordPress.com.' );
 			t.closed( 'error', 'The AI provider is overloaded (529). Try again in a moment.' );
+			t.prompt( 'Keep building the site.' );
+			t.closed( 'error', '429 status code (no body)' );
 			t.prompt( 'Add a footer with the address.' );
 			t.assistant( 'Let me look at the footer part.', {
 				name: 'Read',

@@ -895,16 +895,37 @@ export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
 				);
 				ctx.ui.setBusy( true );
 
-				await runPushCommand(
+				const pushed = await runPushCommand(
 					site.path,
 					[ 'all' ],
 					String( remoteSite.id ),
 					new Logger( {
 						onProgress: ( message, update ) => ctx.ui.setLoaderMessage( message, update ),
-					} )
+					} ),
+					{
+						confirmOverwriteLiveChanges: async ( message ) => {
+							ctx.ui.setBusy( false );
+							const overwriteLabel = __( 'Publish anyway' );
+							const overwrite = await ctx.ui.askUser( [
+								{
+									question: message,
+									options: [
+										{ label: overwriteLabel, description: remoteSite.url },
+										{ label: __( 'Cancel' ), description: '' },
+									],
+								},
+							] );
+							ctx.ui.setBusy( true );
+							return Object.values( overwrite )[ 0 ] === overwriteLabel;
+						},
+					}
 				);
 
 				ctx.ui.setBusy( false );
+				if ( ! pushed ) {
+					ctx.ui.showInfo( __( 'Publish canceled.' ) );
+					return 'continue';
+				}
 				ctx.ui.showSuccess(
 					sprintf( __( 'Published to %s' ), remoteSite.url ) + '\n\n   ' + remoteSite.url
 				);

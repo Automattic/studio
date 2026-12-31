@@ -101,6 +101,18 @@ describe( 'drawDesignEntries', () => {
 		).toThrow( 'Only 3 directions are left' );
 	} );
 
+	it( 'rules out a misspelt direction, and ignores one the catalog lacks', () => {
+		const names = loadDesignCatalog( 'directions' ).map( ( entry ) => entry.name );
+		const excluded = names
+			.filter( ( name ) => name !== 'Boarding pass' )
+			.slice( 6 )
+			.concat( 'Boardpass', 'Neon Cyberpunk', 'Broadsheet' );
+		const drawn = Array.from( { length: 50 }, ( _, seed ) =>
+			drawDesignEntries( { kind: 'directions', count: 1, excluded }, seededRandom( seed ) )
+		).flat();
+		expect( drawn.map( ( entry ) => entry.name ) ).not.toContain( 'Boarding pass' );
+	} );
+
 	it( 'returns named directions as they are', () => {
 		const [ named ] = loadDesignCatalog( 'directions' );
 		expect( drawDesignEntries( { kind: 'directions', count: 1, chosen: [ named.name ] } ) ).toEqual(

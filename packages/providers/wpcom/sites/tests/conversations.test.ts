@@ -205,8 +205,10 @@ it( 'names the agents a site lets the user chat with', async () => {
 	await expect( wpcomSites.conversations!.agents!( config, 123 ) ).resolves.toEqual( [
 		{ id: 'ledger', name: 'Ledger' },
 	] );
-	reply = { body: { code: 404, body: { code: 'rest_no_route' } } };
+	reply = { body: { code: 200, body: { data: { agents: [] } } } };
 	await expect( wpcomSites.conversations!.agents!( config, 123 ) ).resolves.toEqual( [] );
+	reply = { body: { code: 404, body: { code: 'rest_no_route' } } };
+	await expect( wpcomSites.conversations!.agents!( config, 123 ) ).resolves.toBeNull();
 } );
 
 it( 'lists nothing for a site without the method, and fails when the site can’t be read', async () => {

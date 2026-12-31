@@ -3,7 +3,10 @@ import { expect, it } from 'vitest';
 import { createFakeConnector } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 
-const openSettings = async ( experimentalFeatures: { multiplayer?: boolean } ) => {
+const openSettings = async ( experimentalFeatures: {
+	multiplayer?: boolean;
+	voiceInput?: boolean;
+} ) => {
 	const connector = createFakeConnector( { preferences: { experimentalFeatures } } );
 	renderApp( { connector, path: '/?settings=general' } );
 	await screen.findByRole( 'group', { name: 'Interface' } );
@@ -23,7 +26,7 @@ it( 'turns on an experimental feature', async () => {
 	);
 } );
 
-it( 'has no Experimental group when the host has no experimental features', async () => {
-	await openSettings( {} );
+it( 'has no Experimental group when the host has no experimental features to list there', async () => {
+	await openSettings( { voiceInput: false } );
 	expect( screen.queryByRole( 'group', { name: 'Experimental' } ) ).not.toBeInTheDocument();
 } );

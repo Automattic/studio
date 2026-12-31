@@ -2,12 +2,19 @@
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { createServer, type IncomingHttpHeaders, type RequestListener } from 'node:http';
+import {
+	createServer,
+	request,
+	type IncomingHttpHeaders,
+	type IncomingMessage,
+	type RequestListener,
+} from 'node:http';
+import { type AddressInfo } from 'node:net';
 import path from 'node:path';
 import { text } from 'node:stream/consumers';
 import { normalizeContext, type AssistantMessage } from '@earendil-works/pi-ai';
 import { describe, expect, it, vi } from 'vitest';
-import { setSshAgentHost } from '../../services';
+import { setSshAgentHost, startPreviewProxy } from '../../services';
 import { sshSites } from '../sites';
 import { useFakeServer } from './fake-ssh';
 import type { SshSite } from '../descriptor';
@@ -36,15 +43,18 @@ case "$*" in
 		count=0; [ ! -f credentials-count ] || read -r count < credentials-count
 		count=$((count + 1)); echo "$count" > credentials-count
 		printf '{"user_login":"%s","password":"token-%s"}\\n' "$login" "$count" ;;
+	*agents/create-channel*)
+		printf '{"channel":{"id":3,"name":"Team","connector":"","threads":null}}\\n' ;;
 	*"get_bloginfo( 'name' )"*)
 		case "$2" in *"function_exists( 'wp_get_agents' )"*"method_exists( \\$agent, 'is_human_facing' ) && \\$agent->is_human_facing()"*) ;; *) exit 1 ;; esac
 		agents='[]'
 		home="\${FAKE_AGENT_ORIGIN:-https://acme.test}"
+		[ "$FAKE_MULTISITE" = true ] && [ -n "$FAKE_URL" ] && home="https://$FAKE_URL"
 		if [ -n "$FAKE_AGENTS" ]; then
 			# wp_get_agents() includes editor and internal; only editor is human-facing.
 			agents=$(printf '[{"id":"editor","name":"Editor","card":"%s/?rest_route=/agents-api/v1/agent/editor/agent-card.json","icon":"https://acme.test/editor.png"}]' "$home")
 		fi
-		printf '{"home":"%s","name":"Acme","contentDir":"%s/wp-content","multisite":%s,"agents":%s}\\n' "$home" "$PWD" "\${FAKE_MULTISITE:-false}" "$agents" ;;
+		printf '{"home":"%s","name":"Acme","contentDir":"%s/wp-content","multisite":%s,"network":%s,"agents":%s}\\n' "$home" "$PWD" "\${FAKE_MULTISITE:-false}" "\${FAKE_NETWORK:-[]}" "$agents" ;;
 	*) exit 1 ;;
 esac
 `;
@@ -77,13 +87,29 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 
 	it( 'connects a multisite network with its human-facing agents', async () => {
 		vi.stubEnv( 'FAKE_MULTISITE', 'true' );
+		vi.stubEnv( 'FAKE_NETWORK', '[{"name":"News","url":"https://news.acme.test/"}]' );
 		vi.stubEnv( 'FAKE_AGENTS', '1' );
 		await expect(
 			sshSites.resolve!( undefined, { input: { host: 'deploy@acme.test', path: site() } } )
 		).resolves.toMatchObject( {
 			multisite: true,
+			networkSites: [ { name: 'News', address: 'news.acme.test' } ],
 			agents: [ { id: 'editor', name: 'Editor' } ],
 		} );
+	} );
+
+	it( 'connects one site of a network by itself', async () => {
+		const input = { host: 'deploy@acme.test', path: site(), site: 'https://News.acme.test/' };
+		await expect( sshSites.resolve!( undefined, { input } ) ).rejects.toMatchObject( {
+			code: 'ssh_probe',
+		} );
+		vi.stubEnv( 'FAKE_MULTISITE', 'true' );
+		const remote = await sshSites.resolve!( undefined, { input } );
+		expect( remote ).toMatchObject( {
+			id: `deploy@acme.test:${ input.path }?site=news.acme.test`,
+			url: 'https://news.acme.test',
+		} );
+		await expect( sshSites.resolve!( undefined, { id: remote.id } ) ).resolves.toEqual( remote );
 	} );
 
 	it.each( [ false, true ] )( 'probes a site by ID (Agents API: %s)', async ( available ) => {
@@ -191,6 +217,67 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 			await closed;
 		}
 	}
+
+	it( 'creates a channel from the site’s menu, which picks no bots', async () => {
+		const folder = site();
+		await expect(
+			sshSites.action!(
+				undefined,
+				'createChannel',
+				{ name: 'Team', visibility: 'members' },
+				{
+					id: `deploy@acme.test:${ folder }`,
+					name: 'Acme',
+					url: 'https://acme.test',
+					contentDir: `${ folder }/wp-content`,
+				}
+			)
+		).resolves.toMatchObject( { id: '3', name: 'Team' } );
+	} );
+
+	it( 'approves a bot’s change, and reads who is asked, signed in as the user', async () => {
+		const calls: { path?: string; auth?: string; body: unknown }[] = [];
+		await withAgent(
+			'editor',
+			async ( { remote } ) => {
+				const input = { approval: 'act_1', decision: 'accepted' };
+				await sshSites.action!( undefined, 'resolveApproval', input, remote );
+				const chosen = await sshSites.action!(
+					undefined,
+					'approvalMode',
+					{ agent: 'editor' },
+					remote
+				);
+				expect( chosen ).toEqual( { mode: 'approve' } );
+				expect( calls ).toEqual( [
+					{
+						path: '/wp-json/wp-abilities/v1/abilities/agents/resolve-pending-action/run',
+						auth: expect.stringMatching( /^Basic / ),
+						body: { input: { action_id: 'act_1', decision: 'accepted' } },
+					},
+					// WordPress takes only GET for what doesn't change anything.
+					{
+						path: '/wp-json/wp-abilities/v1/abilities/agents/get-approval-mode/run?input%5Bagent%5D=editor',
+						auth: expect.stringMatching( /^Basic / ),
+						body: undefined,
+					},
+				] );
+			},
+			async ( req, res ) => {
+				let body = '';
+				for await ( const chunk of req ) body += chunk;
+				calls.push( {
+					path: req.url,
+					auth: req.headers.authorization,
+					body: body ? JSON.parse( body ) : undefined,
+				} );
+				res.setHeader( 'Content-Type', 'application/json' );
+				res.end(
+					JSON.stringify( req.method === 'GET' ? { mode: 'approve' } : { action_id: 'act_1' } )
+				);
+			}
+		);
+	} );
 
 	it( 'uploads a file over the authenticated SSH forward before sending a URL-only turn', async () => {
 		const calls: { path?: string; auth?: string; body: unknown }[] = [];
@@ -387,6 +474,68 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 				);
 			}
 		);
+	} );
+
+	it( 'shows a site on localhost to a browser that signs in to the proxy', async () => {
+		const seen: { url?: string; headers: IncomingHttpHeaders; body: string }[] = [];
+		const website = createServer( async ( req, res ) => {
+			seen.push( { url: req.url, headers: req.headers, body: await text( req ) } );
+			res
+				.writeHead( 302, { Location: '/wp-admin/', 'Set-Cookie': [ 'a=1', 'b=2' ] } )
+				.end( 'moved' );
+		} );
+		website.listen( 0, '127.0.0.1' );
+		await once( website, 'listening' );
+		const url = `http://127.0.0.1:${ ( website.address() as AddressInfo ).port }`;
+		const folder = site();
+		const remote = { name: 'Acme', contentDir: `${ folder }/wp-content` };
+		const id = `deploy@acme.test:${ folder }`;
+		const proxy = await startPreviewProxy( { ...remote, id, url } );
+		const visit = async ( password: string ) => {
+			const visitRequest = request( {
+				host: '127.0.0.1',
+				port: proxy!.port,
+				method: 'POST',
+				path: `${ url }/wp-login.php`,
+				headers: {
+					Host: new URL( url ).host,
+					'Proxy-Authorization': `Basic ${ Buffer.from( `studio:${ password }` ).toString(
+						'base64'
+					) }`,
+				},
+			} ).end( 'log=me' );
+			const [ response ] = ( await once( visitRequest, 'response' ) ) as [ IncomingMessage ];
+			return {
+				status: response.statusCode,
+				headers: response.headers,
+				body: await text( response ),
+			};
+		};
+		try {
+			await expect( visit( 'guess' ) ).resolves.toMatchObject( { status: 407 } );
+			expect( seen ).toEqual( [] );
+			await expect( visit( proxy!.password ) ).resolves.toMatchObject( {
+				status: 302,
+				headers: { location: '/wp-admin/', 'set-cookie': [ 'a=1', 'b=2' ] },
+				body: 'moved',
+			} );
+			expect( seen ).toMatchObject( [
+				{ url: '/wp-login.php', headers: { host: new URL( url ).host }, body: 'log=me' },
+			] );
+			expect( seen[ 0 ].headers ).not.toHaveProperty( 'proxy-authorization' );
+			expect( readFileSync( path.join( server.dir, 'args' ), 'utf8' ) ).toContain( '-W' );
+
+			vi.stubEnv( 'FAKE_SSH_FAIL', 'Permission denied (publickey).' );
+			await expect( visit( proxy!.password ) ).resolves.toMatchObject( {
+				status: 502,
+				body: expect.stringContaining( 'didn’t accept your SSH key' ),
+			} );
+			await expect(
+				startPreviewProxy( { ...remote, id, url: 'https://acme.test' } )
+			).resolves.toBeUndefined();
+		} finally {
+			website.close();
+		}
 	} );
 
 	it( 'reads the conversations the agent keeps on the site', async () => {

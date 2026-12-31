@@ -109,6 +109,7 @@ export const anthropicProvider: Provider< AnthropicConfig > = {
 		models: ANTHROPIC_AI_MODELS,
 		defaultModel: 'claude-sonnet-5-6',
 		designModel: 'claude-opus-5-6',
+		cheapModel: 'claude-haiku-5-5',
 		catalog: { prefixes: [ 'claude-' ] },
 	},
 };

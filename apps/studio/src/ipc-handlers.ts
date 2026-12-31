@@ -108,6 +108,12 @@ import {
 } from '@studio/common/lib/sync/local-file-tree';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import { createUploadPath } from '@studio/common/lib/uploads';
+import {
+	getVoiceInputStatus as readVoiceInputStatus,
+	prepareVoiceInput as downloadVoiceInputModel,
+	transcribeVoiceInput as transcribeVoiceInputSamples,
+} from '@studio/common/lib/voice-input';
+import type { SpeechModelId, VoiceInputStatus } from '@studio/common/lib/voice-input-format';
 import { getStudioUserAgent } from '@studio/common/lib/user-agent';
 import { supportedEditorConfig, SupportedEditor } from '@studio/common/lib/user-settings/editor';
 import {
@@ -231,6 +237,7 @@ import {
 import { popupMenu, setupMenu } from 'src/menu';
 import {
 	answerAgentRun,
+	answerAgentUiRequest,
 	steerAgentRun,
 	interruptAgentRun,
 	listActiveAgentRuns,
@@ -249,6 +256,7 @@ import { captureSiteThumbnail } from './lib/capture-site-thumbnail';
 import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
+import type { UiControlResult } from '@studio/agent/protocol/ui-control';
 import type {
 	AiSessionMetadata,
 	ChatQueue,
@@ -270,6 +278,7 @@ export {
 	getSitePublishStatus,
 	cancelSyncOperation,
 	connectLiveSite,
+	openLivePreview,
 	signInLivePreview,
 	getSiteCreationVisibility,
 	getSiteConversation,
@@ -341,6 +350,15 @@ export {
 
 export { notifySiteMentions } from 'src/lib/site-mention-notifications';
 export { importSite, exportSite } from 'src/modules/import-export/lib/ipc-handlers';
+
+export {
+	openTerminal,
+	getTerminalSnapshot,
+	writeTerminal,
+	resizeTerminal,
+	closeTerminal,
+	getTerminalLook,
+} from 'src/modules/terminal/terminals';
 
 export async function recordAnalyticsEvent(
 	_event: IpcMainInvokeEvent,
@@ -601,6 +619,15 @@ export async function answerAiAgentQuestion(
 	questionRequestId?: string
 ): Promise< void > {
 	answerAgentRun( runId, answers, questionRequestId );
+}
+
+export async function answerAiAgentUiRequest(
+	_event: IpcMainInvokeEvent,
+	runId: string,
+	requestId: string,
+	result: UiControlResult
+): Promise< void > {
+	answerAgentUiRequest( runId, requestId, result );
 }
 
 export async function getGlobalSkills( _event: IpcMainInvokeEvent ): Promise< GlobalSkill[] > {
@@ -1465,6 +1492,28 @@ export async function saveUploadedFile(
 	const { path } = createUploadPath( name );
 	await fsPromises.writeFile( path, Buffer.from( data ) );
 	return path;
+}
+
+export function getVoiceInputStatus(
+	_event: IpcMainInvokeEvent,
+	model?: SpeechModelId
+): Promise< VoiceInputStatus > {
+	return readVoiceInputStatus( model );
+}
+
+export function prepareVoiceInput(
+	_event: IpcMainInvokeEvent,
+	model?: SpeechModelId
+): Promise< void > {
+	return downloadVoiceInputModel( model );
+}
+
+export function transcribeVoiceInput(
+	_event: IpcMainInvokeEvent,
+	samples: ArrayBuffer,
+	language?: string
+): Promise< string > {
+	return transcribeVoiceInputSamples( new Float32Array( samples ), { language } );
 }
 
 export async function readLocalMediaFile(

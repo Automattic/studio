@@ -10,6 +10,7 @@ import { SITES_QUERY_KEY } from '@/data/queries/use-sites';
 import { isSettingsSection } from '@/data/settings-sections';
 import { OpenSettingsContext, useOpenSettings } from '@/data/use-open-settings';
 import { SessionUIProvider } from '@/data/use-session-ui';
+import { AgentUiControl } from '@/features/agent-control';
 import { ArchiveConfirmationProvider, ChatPreview } from '@/features/chats';
 import { useAppMenuNavigation } from '@/features/commands';
 import { useAiCreditsPurchaseResult } from '@/features/credits';
@@ -146,6 +147,7 @@ function RootLayout() {
 		<OpenSettingsContext.Provider value={ openSettings }>
 			<SessionUIProvider>
 				<AppMenuNavigation />
+				<AgentUiControl />
 				<AiCreditsPurchaseResult />
 				<DeeplinkListenersReady />
 				<DeletedSiteRedirect />

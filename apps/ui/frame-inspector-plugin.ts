@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { FRAME_INSPECTOR_SCRIPT } from '../../packages/agent/protocol/inspector/page-script';
+import { FRAME_INSPECTOR_SCRIPT } from '../../packages/agent/protocol/inspector/page-script.ts';
 import type { Plugin } from 'vite';
 
 const HTML_TO_IMAGE = readFileSync(

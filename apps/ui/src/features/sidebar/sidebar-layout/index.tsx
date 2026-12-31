@@ -38,6 +38,7 @@ import {
 	SidebarToggleContext,
 	type SidebarFlyoutState,
 } from '@/data/use-sidebar-collapsed';
+import { registerSidebar } from '@/data/sidebar-control';
 import { UserMenu } from '@/features/account';
 import { AppToasts } from '@/features/notifications';
 import { SidebarHeader } from '@/features/sidebar/sidebar-header';
@@ -400,6 +401,12 @@ export function SidebarLayout( {
 
 	const sidebarToggle = showSidebar ? toggleSidebar : undefined;
 	const headerAction = showSidebar ? <WorkspaceNavigation /> : null;
+	useEffect(
+		() =>
+			sidebarToggle &&
+			registerSidebar( { open, toggle: hasOpenDialog ? undefined : sidebarToggle } ),
+		[ open, hasOpenDialog, sidebarToggle ]
+	);
 	useEffect(
 		() => sidebarToggle && connector.onToggleSidebar( sidebarToggle ),
 		[ connector, sidebarToggle ]

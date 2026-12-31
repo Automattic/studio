@@ -1,14 +1,17 @@
 import { spawn } from 'child_process';
-import { resolve } from 'path';
+import { createRequire } from 'module';
+import { dirname, resolve } from 'path';
 
 const root = resolve( import.meta.dirname, '..' );
 const uiDevPort = 5200;
 
-function spawnCommand( command, args, options = {} ) {
-	return spawn( command, args, {
+function spawnPackageBin( name, args, options ) {
+	const manifestPath = createRequire( resolve( options.cwd, 'package.json' ) ).resolve(
+		`${ name }/package.json`
+	);
+	const { bin } = createRequire( manifestPath )( manifestPath );
+	return spawn( process.execPath, [ resolve( dirname( manifestPath ), bin[ name ] ), ...args ], {
 		stdio: 'inherit',
-		cwd: root,
-		shell: true,
 		...options,
 	} );
 }
@@ -21,7 +24,7 @@ function stopProcess( childProcess ) {
 
 async function main() {
 	console.log( `=> Starting @studio/ui dev server on port ${ uiDevPort }...` );
-	const uiServer = spawnCommand( 'npx', [ 'vite', '--port', String( uiDevPort ), '--strictPort' ], {
+	const uiServer = spawnPackageBin( 'vite', [ '--port', String( uiDevPort ), '--strictPort' ], {
 		cwd: resolve( root, 'apps/ui' ),
 	} );
 	let electronVite;
@@ -39,9 +42,17 @@ async function main() {
 	await new Promise( ( resolvePromise ) => setTimeout( resolvePromise, 3000 ) );
 
 	console.log( '=> Starting Electron...' );
-	electronVite = spawnCommand(
-		'npx',
-		[ 'electron-vite', 'dev', '--config', './electron.vite.config.ts', '--outDir=dist', '--watch' ],
+	electronVite = spawnPackageBin(
+		'electron-vite',
+		[
+			'dev',
+			'--config',
+			'./electron.vite.config.ts',
+			'--outDir=dist',
+			'--watch',
+			// The renderer is apps/ui, served by its own dev server above.
+			'--ignoreConfigWarning',
+		],
 		{
 			cwd: resolve( root, 'apps/studio' ),
 			env: {

@@ -1,6 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
 import { findPackageJSON } from 'node:module';
-import os from 'node:os';
 import path from 'node:path';
 import {
 	PHPMYADMIN_DOWNLOAD_URL,
@@ -10,6 +8,17 @@ import {
 import fs from 'fs-extra';
 import { z } from 'zod';
 import { extractZip } from '../../packages/common/lib/extract-zip.ts';
+import {
+	atomicWrite,
+	cacheEntries,
+	cachePathFor,
+	downloadCacheDir,
+	forceDownload,
+	pruneCache,
+	readCachedDownload,
+	sha256,
+	statIfPresent,
+} from './download-cache.ts';
 import { fetch, sharedDispatcher, throwForHttpStatus, withRetry } from './with-retry.ts';
 import { hashFile, listFiles, zipFiles } from './zip-files.ts';
 
@@ -22,8 +31,6 @@ const SQLITE_COMMAND_FALLBACK_URL = `https://github.com/Automattic/wp-cli-sqlite
 const WORDPRESS_VERSION = /^\d+(?:\.\d+)+$/;
 const VERSION_FILE = 'latest/wordpress/wp-includes/version.php';
 const LOOKUP_TIMEOUT_MS = 3000;
-const MAX_CACHE_AGE_MS = 30 * 24 * 60 * 60 * 1000;
-const CACHE_FILENAME = /^[a-f0-9]{64}$/;
 const ZIP_MAGIC = Buffer.from( [ 0x50, 0x4b, 0x03, 0x04 ] );
 const LOCAL_PHP_FILES = {
 	'config.inc.php': 'config.inc.php',
@@ -123,26 +130,6 @@ type Options = {
 
 type Source = { url: string; wordpressVersion?: string; fallback?: boolean };
 
-function sha256( value: string ): string {
-	return createHash( 'sha256' ).update( value ).digest( 'hex' );
-}
-
-function defaultCacheDir(): string {
-	const home = os.homedir();
-	let base: string;
-	switch ( process.platform ) {
-		case 'darwin':
-			base = path.join( home, 'Library', 'Caches' );
-			break;
-		case 'win32':
-			base = process.env.LOCALAPPDATA || path.join( home, 'AppData', 'Local' );
-			break;
-		default:
-			base = process.env.XDG_CACHE_HOME || path.join( home, '.cache' );
-	}
-	return path.join( base, 'wp-studio', 'downloads' );
-}
-
 function installedPackageJson( name: string ): string {
 	const filename = findPackageJSON( name, import.meta.url );
 	if ( ! filename ) {
@@ -217,73 +204,6 @@ async function lookupSqliteCommand( fetcher: typeof fetch, hasOutput: boolean ):
 	return { url: asset.browser_download_url };
 }
 
-async function atomicWrite( filename: string, data: Buffer | string ) {
-	const tmp = `${ filename }.${ randomUUID() }.tmp`;
-	await fs.ensureDir( path.dirname( filename ) );
-	try {
-		await fs.writeFile( tmp, data );
-		await fs.rename( tmp, filename );
-	} finally {
-		await fs.rm( tmp, { force: true } );
-	}
-}
-
-async function statIfPresent( filename: string ) {
-	try {
-		return await fs.stat( filename );
-	} catch ( error ) {
-		if ( ! [ 'ENOENT', 'ENOTDIR' ].includes( ( error as NodeJS.ErrnoException ).code ?? '' ) ) {
-			throw error;
-		}
-		return undefined;
-	}
-}
-
-async function cacheEntries( dir: string ) {
-	try {
-		return await fs.readdir( dir, { withFileTypes: true } );
-	} catch ( error ) {
-		if ( ( error as NodeJS.ErrnoException ).code !== 'ENOENT' ) {
-			throw error;
-		}
-		return [];
-	}
-}
-
-async function pruneCache( cacheDir: string, wordpressVersion?: string ) {
-	const cutoff = Date.now() - MAX_CACHE_AGE_MS;
-	const entries = await cacheEntries( cacheDir );
-	for ( const entry of entries ) {
-		const filename = path.join( cacheDir, entry.name );
-		const version = /^wordpress-(\d+(?:\.\d+)+)\.zip$/.exec( entry.name )?.[ 1 ];
-		if ( version && entry.isDirectory() ) {
-			if (
-				wordpressVersion &&
-				version.localeCompare( wordpressVersion, 'en', { numeric: true } ) < 0
-			) {
-				await fs.rm( filename, { recursive: true, force: true } );
-			} else {
-				await pruneCache( filename );
-			}
-		} else if ( entry.isFile() && CACHE_FILENAME.test( entry.name ) ) {
-			const stat = await statIfPresent( filename );
-			if ( stat && stat.mtimeMs < cutoff ) {
-				await fs.rm( filename, { force: true } );
-			}
-		}
-	}
-}
-
-// The filename is always a URL hash. Group WordPress archives by version so old releases can be
-// pruned without any separate cache index.
-function cachePathFor( source: Source, cacheDir: string ) {
-	return path.join(
-		cacheDir,
-		source.wordpressVersion ? `wordpress-${ source.wordpressVersion }.zip` : '',
-		sha256( source.url )
-	);
-}
-
 async function getDownload(
 	name: string,
 	source: Source,
@@ -292,16 +212,10 @@ async function getDownload(
 ) {
 	const cachePath = cacheDir && cachePathFor( source, cacheDir );
 	if ( cachePath ) {
-		try {
-			const buffer = await fs.readFile( cachePath );
-			const now = new Date();
-			await fs.utimes( cachePath, now, now );
+		const buffer = await readCachedDownload( cachePath );
+		if ( buffer ) {
 			console.log( `[${ name }] Using cached download` );
 			return { buffer };
-		} catch ( error ) {
-			if ( ( error as NodeJS.ErrnoException ).code !== 'ENOENT' ) {
-				throw error;
-			}
 		}
 	}
 
@@ -443,7 +357,7 @@ function keepExisting( name: string, error: unknown ) {
 
 export async function downloadServerFiles( {
 	fetch: fetcher = fetch,
-	cacheDir = process.env.STUDIO_DOWNLOAD_CACHE_DIR || defaultCacheDir(),
+	cacheDir = downloadCacheDir(),
 	outputDir = path.join( ROOT, 'wp-files' ),
 	phpPatchDir = path.join( ROOT, 'apps/cli/php' ),
 	processingFiles = [
@@ -454,7 +368,7 @@ export async function downloadServerFiles( {
 	],
 	packageJsonPath = installedPackageJson,
 }: Options = {} ) {
-	const force = process.env.STUDIO_FORCE_DOWNLOAD === '1';
+	const force = forceDownload();
 	const scriptHash = sha256( processingFiles.map( hashFile ).join( '' ) );
 	const versions = new Map< string, string >();
 	const manifestPath = path.join( outputDir, 'manifest.json' );

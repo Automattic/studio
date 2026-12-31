@@ -129,6 +129,7 @@ const api: IpcApi = {
 		ipcRendererInvoke( 'getSiteConversation', provider, id, agentId, conversationId ),
 	getSiteVisibility: ( provider, id ) => ipcRendererInvoke( 'getSiteVisibility', provider, id ),
 	connectLiveSite: ( remoteSite ) => ipcRendererInvoke( 'connectLiveSite', remoteSite ),
+	openLivePreview: ( remoteSite ) => ipcRendererInvoke( 'openLivePreview', remoteSite ),
 	signInLivePreview: ( remoteSite ) => ipcRendererInvoke( 'signInLivePreview', remoteSite ),
 	setSiteVisibility: ( provider, id, value ) =>
 		ipcRendererInvoke( 'setSiteVisibility', provider, id, value ),
@@ -171,6 +172,10 @@ const api: IpcApi = {
 	saveUploadedFile: ( name, data ) => ipcRendererInvoke( 'saveUploadedFile', name, data ),
 	downloadChatImage: ( url ) => ipcRendererInvoke( 'downloadChatImage', url ),
 	readLocalMediaFile: ( path ) => ipcRendererInvoke( 'readLocalMediaFile', path ),
+	getVoiceInputStatus: ( model ) => ipcRendererInvoke( 'getVoiceInputStatus', model ),
+	prepareVoiceInput: ( model ) => ipcRendererInvoke( 'prepareVoiceInput', model ),
+	transcribeVoiceInput: ( samples, language ) =>
+		ipcRendererInvoke( 'transcribeVoiceInput', samples, language ),
 	setWebviewAnnotationEnabled: ( id, enabled, allowImageAttachment ) =>
 		ipcRendererInvoke( 'setWebviewAnnotationEnabled', id, enabled, allowImageAttachment ),
 	openWebviewDevTools: ( webContentsId ) =>
@@ -288,7 +293,14 @@ const api: IpcApi = {
 	steerAiAgentRun: ( ...args ) => ipcRendererInvoke( 'steerAiAgentRun', ...args ),
 	interruptAiAgentRun: ( runId ) => ipcRendererInvoke( 'interruptAiAgentRun', runId ),
 	answerAiAgentQuestion: ( ...args ) => ipcRendererInvoke( 'answerAiAgentQuestion', ...args ),
+	answerAiAgentUiRequest: ( ...args ) => ipcRendererInvoke( 'answerAiAgentUiRequest', ...args ),
 	sendFeedback: ( feedback ) => ipcRendererInvoke( 'sendFeedback', feedback ),
+	openTerminal: ( siteId, size ) => ipcRendererInvoke( 'openTerminal', siteId, size ),
+	getTerminalSnapshot: ( id ) => ipcRendererInvoke( 'getTerminalSnapshot', id ),
+	writeTerminal: ( id, data ) => ipcRendererSend( 'writeTerminal', id, data ),
+	resizeTerminal: ( id, cols, rows ) => ipcRendererSend( 'resizeTerminal', id, cols, rows ),
+	closeTerminal: ( id ) => ipcRendererInvoke( 'closeTerminal', id ),
+	getTerminalLook: () => ipcRendererInvoke( 'getTerminalLook' ),
 };
 
 contextBridge.exposeInMainWorld( 'ipcApi', api );

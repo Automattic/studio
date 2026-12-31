@@ -128,6 +128,7 @@ describe.skipIf( process.platform === 'win32' )( 'SSH checkpoints', () => {
 		{ space: 'low', keptDays: [], blocks: '1' },
 		{ space: 'unknown', keptDays: [], blocks: '' },
 		{ space: 'reclaimed', keptDays: [ 1, 2 ], blocks: '1' },
+		{ space: 'available but over the limit', keptDays: [ 1 ], blocks: '2000000' },
 	] )(
 		'keeps the right daily checkpoints with $space space',
 		async ( { space, keptDays, blocks } ) => {
@@ -158,6 +159,8 @@ printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\\n/dev/test 30
 		: 'exit 1'
 }`
 			);
+			// Each takes up more than half of what daily checkpoints may.
+			if ( space.includes( 'limit' ) ) fakeCommand( 'du', 'echo "600000 $2"' );
 			const undo = ( await checkpoints.restore( undefined, siteWithContent(), recent[ 0 ] ) )!;
 			const kept = [
 				undo,

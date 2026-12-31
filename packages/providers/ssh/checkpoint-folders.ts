@@ -11,6 +11,12 @@ mv "$dir/manifest.tmp" "$dir/manifest"
 rm -f "$dir/pending"`;
 }
 
+/**
+ * Keeps this site's last three backups, and the newest of each of the past seven days while there is
+ * room: 1 GB free on the disk, and at most 1 GB of those daily ones, since the free space doesn't show
+ * a quota on the account. A restore's `source` and the backup just made always stay. Other sites'
+ * backups and work in progress don't count.
+ */
 export function pruneBackups( source = '' ): string {
 	return `# Pruning is best effort, after the live site has changed.
 (
@@ -26,7 +32,8 @@ export function pruneBackups( source = '' ): string {
 	times=$(for old in "$sync"/push-*; do
 		[ -d "$old" ] && [ ! -L "$old" ] || continue
 		time=\${old##*/push-}
-		case "$time" in '' | *[!0-9]* | ??????????????*) continue ;; esac
+		# Bash 3 needs both parentheses of a pattern inside a command substitution.
+		case "$time" in ('' | *[!0-9]* | ??????????????*) continue ;; esac
 		printf '%s\\n' "$time"
 	done | LC_ALL=C sort -nr) || exit 1
 	for time in $times; do
@@ -69,18 +76,16 @@ export function pruneBackups( source = '' ): string {
 			rm -rf "$sync/push-$time"
 		fi
 	done
-	studio_backup_space() {
-		blocks=$(LC_ALL=C df -Pk "$sync") || return
-		printf '%s\\n' "$blocks" | awk 'NR == 2 && $4 ~ /^[0-9]+$/ { print ($4 * 1024 >= 1000000000 ? "enough" : "low") }'
+	studio_has_room() {
+		LC_ALL=C df -Pk "$sync" | awk 'NR == 2 && $4 ~ /^[0-9]+$/ && $4 >= 1048576 { room = 1 } END { exit ! room }' &&
+			for time in $daily; do du -sk "$sync/push-$time"; done |
+			awk '{ used += $1 } END { exit used > 1048576 }'
 	}
-	if [ -n "$daily" ]; then
-		space=$(studio_backup_space)
-		for time in $daily; do
-			[ "$space" != enough ] || break
-			rm -rf "$sync/push-$time"
-			[ "$space" != low ] || space=$(studio_backup_space)
-		done
-	fi
+	# Oldest first.
+	while [ -n "$daily" ] && ! studio_has_room; do
+		rm -rf "$sync/push-\${daily%% *}"
+		daily=\${daily#* }
+	done
 ) >/dev/null 2>&1 || :`;
 }
 

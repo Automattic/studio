@@ -793,7 +793,7 @@ tests:
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
 
-  # The agent controls the app around the chat (the agentUiControl feature): each request
+  # The agent controls the app around the chat: each request
   # ends in the one change the user asked for.
   - description: 'app control: the email log opens in a tab'
     vars: &appControl

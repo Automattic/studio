@@ -50,7 +50,6 @@ it( 'keeps every feature off until it is turned on in Settings', async () => {
 	expect( await read() ).toEqual( {
 		multiplayer: false,
 		reprintPull: false,
-		agentUiControl: false,
 		terminal: false,
 		voiceInput: false,
 	} );
@@ -60,7 +59,6 @@ it( 'keeps every feature off until it is turned on in Settings', async () => {
 	expect( await read() ).toEqual( {
 		multiplayer: false,
 		reprintPull: true,
-		agentUiControl: false,
 		terminal: false,
 		voiceInput: false,
 	} );
@@ -78,7 +76,6 @@ it( 'turns a feature on with its variable, unless it was turned off in Settings'
 		expect( await read() ).toEqual( {
 			multiplayer,
 			reprintPull: false,
-			agentUiControl: false,
 			terminal: false,
 			voiceInput: false,
 		} );
@@ -87,7 +84,6 @@ it( 'turns a feature on with its variable, unless it was turned off in Settings'
 	expect( await read() ).toEqual( {
 		multiplayer: false,
 		reprintPull: false,
-		agentUiControl: false,
 		terminal: false,
 		voiceInput: false,
 	} );
@@ -111,21 +107,18 @@ it( 'offers an internal feature only to Automatticians, or to turn it off', asyn
 	await vi.waitFor( () => expect( teams ).toHaveBeenCalledTimes( 2 ) );
 	expect( await read() ).toEqual( {
 		reprintPull: false,
-		agentUiControl: false,
 		voiceInput: false,
 	} );
 
 	vi.mocked( readAuthToken ).mockResolvedValue( null );
 	expect( await read() ).toEqual( {
 		reprintPull: false,
-		agentUiControl: false,
 		voiceInput: false,
 	} );
 	await choose( 'multiplayer', true );
 	expect( await read() ).toEqual( {
 		multiplayer: true,
 		reprintPull: false,
-		agentUiControl: false,
 		voiceInput: false,
 	} );
 } );
@@ -138,7 +131,6 @@ it( 'leaves out a feature that can’t run on this computer, even when it was tu
 	expect( await read() ).toEqual( {
 		multiplayer: false,
 		reprintPull: false,
-		agentUiControl: false,
 		terminal: false,
 	} );
 	expect( ( await readUserPreferences( { sitesRoot } ) ).voiceInput ).toBe( false );

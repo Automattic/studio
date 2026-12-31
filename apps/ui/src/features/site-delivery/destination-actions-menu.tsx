@@ -3,12 +3,12 @@ import {
 	DownloadIcon,
 	EllipsisVerticalIcon,
 	ExternalLinkIcon,
+	FlagIcon,
 	TrashIcon,
 	UnlinkIcon,
 } from '@studio/ds/icons';
 import { getProviderSites } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
-import { History } from 'lucide-react';
 import { useConnector, type Snapshot } from '@/data/core';
 import { trackPreviewLink } from '@/data/preview-link-tracks';
 import { CopyLinkMenuItem } from '@/features/clipboard';
@@ -137,7 +137,7 @@ export function DestinationActionsMenu( {
 					{ connector.capabilities.serverCheckpoints &&
 						getProviderSites( selected.provider ).serverCheckpoints?.( remote ) && (
 							<PublishMenuItem
-								icon={ <History /> }
+								icon={ <FlagIcon /> }
 								label={ __( 'Server checkpoints…' ) }
 								onClick={ onServerCheckpoints }
 							/>

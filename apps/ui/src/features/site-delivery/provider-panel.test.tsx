@@ -580,6 +580,7 @@ const serverCheckpoint = {
 	id: 'push-1760000000000',
 	createdAt: '2025-10-09T08:53:20.000Z',
 	contents: [ 'database', 'plugins', 'themes' ] as const,
+	savedBefore: 'push' as const,
 };
 
 async function openServerCheckpoints( user: ReturnType< typeof setup >[ 'user' ] ) {
@@ -594,7 +595,10 @@ it( 'loads server checkpoints on demand and shows the undo checkpoint after a co
 	const { connector, user } = setup( { getServerCheckpoints: async () => [ checkpoint ] } );
 	expect( connector.getServerCheckpoints ).not.toHaveBeenCalled();
 	const dialog = await openServerCheckpoints( user );
-	expect( await within( dialog ).findByText( /Database, Plugins,? and Themes/ ) ).toBeVisible();
+	expect( await within( dialog ).findByText( 'Before publish' ) ).toBeVisible();
+	expect( within( dialog ).getByRole( 'button', { name: 'Restore' } ) ).toHaveAccessibleDescription(
+		/^Before publish .*2025.* · Database, plugins,? and themes$/
+	);
 	expect( connector.getServerCheckpoints ).toHaveBeenCalledExactlyOnceWith(
 		site.id,
 		'wpcom',
@@ -606,7 +610,12 @@ it( 'loads server checkpoints on demand and shows the undo checkpoint after a co
 	} );
 	expect( connector.restoreServerCheckpoint ).not.toHaveBeenCalled();
 	connector.getServerCheckpoints.mockResolvedValue( [
-		{ id: 'push-1760000001000', createdAt: '2025-10-09T08:53:21.000Z', contents: [ 'database' ] },
+		{
+			id: 'push-1760000001000',
+			createdAt: '2025-10-09T08:53:21.000Z',
+			contents: [ 'database' ],
+			savedBefore: 'restore',
+		},
 		checkpoint,
 	] );
 	await user.click( within( confirmation ).getByRole( 'button', { name: 'Restore checkpoint' } ) );
@@ -616,25 +625,54 @@ it( 'loads server checkpoints on demand and shows the undo checkpoint after a co
 		live.id,
 		checkpoint.id
 	);
-	await waitFor( () =>
-		expect( within( dialog ).getAllByRole( 'button', { name: 'Restore' } ) ).toHaveLength( 2 )
-	);
+	expect( await within( dialog ).findByText( 'Before restore' ) ).toBeVisible();
+	expect( within( dialog ).getAllByRole( 'button', { name: 'Restore' } )[ 1 ] ).toHaveFocus();
 } );
 
-it( 'shows the server’s error and lets the user retry loading checkpoints', async () => {
+it( 'says why checkpoints couldn’t load, without the raw error, and retries', async () => {
 	const { connector, user } = setup( {
 		getServerCheckpoints: async () => {
-			throw new Error( 'This plan doesn’t support SSH.' );
+			throw new Error( '[ssh_connect] Could not connect: port 22: Connection refused' );
 		},
 	} );
 	const dialog = await openServerCheckpoints( user );
-	expect( await within( dialog ).findByRole( 'alert' ) ).toHaveTextContent(
-		'This plan doesn’t support SSH.'
-	);
+	const alert = await within( dialog ).findByRole( 'alert' );
+	expect( alert ).toHaveTextContent( 'WordPress Studio couldn’t reach the server.' );
+	expect( alert ).not.toHaveTextContent( 'port 22' );
 	connector.getServerCheckpoints.mockResolvedValue( [] );
 	await user.click( within( dialog ).getByRole( 'button', { name: 'Try again' } ) );
 	expect( await within( dialog ).findByText( 'No server checkpoints yet.' ) ).toBeVisible();
 } );
+
+it.each( [ { open: true }, { open: false } ] )(
+	'reports a failed restore where the person can see it (dialog open: $open)',
+	async ( { open } ) => {
+		let fail = ( _error: Error ) => {};
+		const { user } = setup( {
+			getServerCheckpoints: async () => [
+				{ ...serverCheckpoint, contents: [ ...serverCheckpoint.contents ] },
+			],
+			restoreServerCheckpoint: () => new Promise( ( _resolve, reject ) => ( fail = reject ) ),
+		} );
+		const dialog = await openServerCheckpoints( user );
+		await user.click( await within( dialog ).findByRole( 'button', { name: 'Restore' } ) );
+		await user.click( await screen.findByRole( 'button', { name: 'Restore checkpoint' } ) );
+		if ( ! open ) await user.click( within( dialog ).getByRole( 'button', { name: 'Close' } ) );
+		await act( async () => fail( new Error( 'mv: cannot move akismet' ) ) );
+
+		const notices = getVisibleToasts().filter( ( { intent } ) => intent === 'error' );
+		if ( open ) {
+			expect( await within( dialog ).findByRole( 'alert' ) ).toHaveTextContent(
+				/^Couldn’t restore the checkpoint$/
+			);
+			expect( notices ).toEqual( [] );
+		} else {
+			expect( notices ).toMatchObject( [
+				{ title: 'Couldn’t restore the checkpoint', description: undefined },
+			] );
+		}
+	}
+);
 
 it( 'shows an older checkpoint without offering to restore it', async () => {
 	const { user } = setup( {

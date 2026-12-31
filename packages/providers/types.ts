@@ -910,6 +910,7 @@ export interface RemoteCheckpoint {
 	id: string;
 	createdAt: string;
 	contents: ( 'database' | 'plugins' | 'themes' | 'drop-in' )[];
+	savedBefore?: 'push' | 'restore';
 	// Older backups have no record of the site they belong to and cannot be restored.
 	unknownOrigin?: { path: string };
 }

@@ -1,6 +1,6 @@
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
-import { errorMessage, toast } from '@/data/app-messages';
+import { clearToast, errorMessage, knownErrorDescription, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { SITES_QUERY_KEY } from '@/data/queries/use-sites';
 import type { SiteDetails } from '@/data/core';
@@ -157,11 +157,33 @@ export function useServerCheckpoints(
 	} );
 }
 
+/** Why server checkpoints couldn't be read or restored, or undefined when the cause isn't known. */
+export function serverCheckpointErrorDescription( error: unknown ): string | undefined {
+	switch ( /^\[(\w+)\]/.exec( errorMessage( error ) )?.[ 1 ] ) {
+		case 'no_server_checkpoints':
+			return __( 'This site’s plan doesn’t include SSH. Use its Jetpack backups instead.' );
+		case 'ssh_connect':
+			return __( 'WordPress Studio couldn’t reach the server.' );
+		case 'ssh_auth':
+			return __( 'The server didn’t accept your SSH key.' );
+		case 'ssh_host_key':
+			return __( 'The server’s SSH host key isn’t trusted. Connect the site again.' );
+		case 'auth_required':
+			return __( 'Log in to WordPress.com to see them.' );
+	}
+	return knownErrorDescription( error );
+}
+
+/**
+ * Restores a server checkpoint. A notice follows it, which outlasts the dialog that started it. While
+ * `isDialogOpen`, that dialog shows a failure instead.
+ */
 export function useRestoreServerCheckpoint(
 	siteId: string,
 	provider: SitesProviderId,
 	remoteSiteId: string | number,
-	name: string
+	name: string,
+	isDialogOpen: () => boolean
 ) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
@@ -180,9 +202,13 @@ export function useRestoreServerCheckpoint(
 			toast.success( sprintf( __( '%s restored' ), name ), { id: noticeId } );
 		},
 		onError: ( error, _checkpointId, noticeId ) => {
-			toast.error( __( 'Couldn’t restore the server checkpoint' ), {
+			if ( isDialogOpen() ) {
+				if ( noticeId ) clearToast( noticeId );
+				return;
+			}
+			toast.error( __( 'Couldn’t restore the checkpoint' ), {
 				id: noticeId,
-				description: errorMessage( error ) || undefined,
+				description: serverCheckpointErrorDescription( error ),
 			} );
 		},
 		// A restore that failed can have saved a checkpoint too.

@@ -1,0 +1,13 @@
+/* The two lines of a row, as tall as the text that replaces them. */
+.skeletonTitle,
+.skeletonDetails {
+	height: var( --text-xs--line-height );
+}
+
+.skeletonTitle {
+	width: 40%;
+}
+
+.skeletonDetails {
+	width: 75%;
+}

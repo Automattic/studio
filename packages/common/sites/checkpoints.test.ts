@@ -116,3 +116,16 @@ it.each( [
 		] );
 	}
 );
+
+it( 'passes on the CLI’s code for why server checkpoints can’t be read', async () => {
+	const cliBinary = path.join( configDir, 'cli.mjs' );
+	writeFileSync(
+		cliBinary,
+		`process.send( { action: 'list', status: 'fail', message: 'No route', code: 'ssh_connect' } );
+process.exitCode = 1;`
+	);
+	const { executeCliCommand } = createCliRunner( { cliBinary } );
+	await expect( getServerCheckpoints( executeCliCommand, 'a', 'ssh', 'x' ) ).rejects.toThrow(
+		'[ssh_connect] No route'
+	);
+} );

@@ -2,10 +2,11 @@ import { shellQuote } from './shell';
 
 export const CHECKPOINT_ID = /^push-[0-9]{1,13}$/;
 
-// The manifest's first line is the canonical site path, its second the time in milliseconds.
-export function backupManifest(): string {
+// The manifest's lines: the canonical site path, the time in milliseconds, and what it was saved
+// before.
+export function backupManifest( savedBefore: 'push' | 'restore' ): string {
 	return `id=\${dir##*/}
-printf '%s\\n%s\\n' "$root" "\${id#push-}" > "$dir/manifest.tmp"
+printf '%s\\n%s\\n%s\\n' "$root" "\${id#push-}" ${ savedBefore } > "$dir/manifest.tmp"
 mv "$dir/manifest.tmp" "$dir/manifest"
 rm -f "$dir/pending"`;
 }
@@ -48,5 +49,5 @@ export const DESCRIBE_BACKUP = `studio_describe_backup() {
 		done
 	done
 	if [ -f "$1/old/db.php" ] || [ -f "$1/missing/db.php" ]; then items="$items drop-in"; fi
-	printf '%s\\000%s\\000%s\\000%s\\000' "\${1##*/}" "$2" "$items" "$3"
+	printf '%s\\000%s\\000%s\\000%s\\000%s\\000' "\${1##*/}" "$2" "$items" "$3" "$4"
 }`;

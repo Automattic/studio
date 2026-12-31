@@ -105,6 +105,10 @@ describe.skipIf( process.platform === 'win32' )( 'SSH checkpoints', () => {
 			id,
 		] );
 		expect( existsSync( folder( other ) ) ).toBe( true );
+		// The others were saved before manifests said why.
+		expect(
+			( await checkpoints.list( undefined, site() ) ).map( ( item ) => item.savedBefore )
+		).toEqual( [ 'restore', undefined, undefined ] );
 		await checkpoints.restore( undefined, site(), undo );
 		expect( readdirSync( demo ) ).toEqual( [ 'current.php' ] );
 		expect( existsSync( path.join( content(), 'themes/removed' ) ) ).toBe( false );

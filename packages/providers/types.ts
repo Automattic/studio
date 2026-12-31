@@ -293,6 +293,8 @@ export interface ProviderSitesInfo< Site extends RemoteSite = RemoteSite > {
 	pull: boolean;
 	// Whether a push or pull can include only part of the site.
 	selective: boolean;
+	// Whether the site can list and restore checkpoints from pushes over SSH.
+	serverCheckpoints?( site: Site ): boolean;
 	// What a push sends: the site's WordPress archive, or a static export of its pages.
 	content: 'archive' | 'static';
 	// How a new site is made: a checkout on the provider's site, which then
@@ -910,6 +912,7 @@ export interface RemoteCheckpoint {
 	id: string;
 	createdAt: string;
 	contents: ( 'database' | 'plugins' | 'themes' | 'drop-in' )[];
+	savedBefore?: 'push' | 'restore';
 	// Older backups have no record of the site they belong to and cannot be restored.
 	unknownOrigin?: { path: string };
 }

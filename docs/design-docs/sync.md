@@ -77,6 +77,14 @@ See the Pull section for more details on the available options.
 
 When the user initiates the **Push**, Studio creates a backup archive containing only the files and database the user has selected. Studio then applies it to the site over SSH, as it does for any SSH site (`ssh-sites.md`, WordPress.com sites), with a key WordPress.com gives the site for that push. The process is non-destructive: existing files and data not included in the backup are left unchanged. Pressable sites have no such key, and WordPress.com refuses one to a plan without SSH (the eCommerce and Personal trials), so for those Studio uploads the archive to the WPcom API, which restores the selected components through Jetpack Backup.
 
+### Server checkpoints over SSH
+
+When WordPress Studio pushes over SSH, to an SSH or WordPress.com site, it keeps the live tables and plugin and theme folders it replaced, along with any leftover SQLite drop-in it moved aside. `studio checkpoint list --remote-site <site>` lists the server checkpoints newest first, for a site named as `studio push` takes it. `studio checkpoint restore <id> --remote-site <site>` restores a whole checkpoint. It asks for confirmation in a terminal and requires `--yes` without one.
+
+A restore saves the current state of what it will replace before changing the live site and reports the new checkpoint's ID so you can undo the restore. It stages and swaps the saved tables without rewriting URLs or authors, leaves host-linked items alone, and flushes the server cache, and the edge cache on WordPress.com. Pressable sites and WordPress.com plans without SSH have none: Jetpack Backup keeps a restore point of theirs before each push. A checkpoint does not undo changes to uploads or other merged content, or remove plugins, themes, or tables that the push added.
+
+Each new backup records the server-side site path and save time. WordPress Studio keeps three per site, including the source and undo checkpoint when restoring. Older backups without a manifest have a separate shared limit of three and are listed with their server path as having unknown origin. They cannot be restored because WordPress Studio cannot verify which site they belong to.
+
 ### Live changes guard
 
 Pushing the database replaces the live one, so whatever changed on the live site since the local copy was taken would be lost. Before a push that includes the database (`all` or `sqls`) to a WordPress.com, Pressable or SSH site, Studio asks the live site what changed since the connection's last pull or push that included the database (`lastDatabaseSyncTimestamp`; a file-only sync doesn't move it. For a pull it is the time the copy started, so a change made during a long pull counts; for a push, the time the pushed database went live):
@@ -93,6 +101,8 @@ Pressable sites and WordPress.com plans without SSH go through the WordPress.com
 - In a terminal, `studio push` says what changed and asks whether to overwrite it. Without a terminal it fails with the code `live_changed`; `--overwrite-live-changes` pushes anyway.
 - The Publish panel's notice says what changed, and its update button becomes **Publish anyway** while the selection still includes the database. Confirming it pushes again with `overwriteLiveChanges`.
 - The Studio Code agent's `site_push` tool fails with the same message and takes `overwriteLiveChanges` once the user chooses to publish anyway.
+
+Restoring a server checkpoint that holds the database brings back content older than the last sync, which these times would miss. So the connection remembers the restore (`databaseRestored`), and the next push of the database stops the same way, until a pull or push that includes the database. Another computer connected to the site doesn't know about the restore.
 
 Pulling instead keeps the live changes, but it replaces the local database too, so the local changes would have to be made again.
 

@@ -23,6 +23,7 @@ import {
 } from '@studio/agent/node/sessions/manage';
 import { CLI_CLIENT } from '@studio/agent/core/clients';
 import { judgeMessage } from '@studio/agent/core/judge-message';
+import { suggestPrompt } from '@studio/agent/core/suggest-prompt';
 import { STUDIO_AGENT_FILE } from '@studio/agent/core/studio-agent-instructions';
 import { formatThreadContext, getThreadOrigin } from '@studio/agent/protocol/sessions/thread';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
@@ -66,6 +67,7 @@ import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import {
 	readAgentAutoMode,
 	readPinnedModelEffort,
+	readPromptSuggestions,
 } from '@studio/common/lib/user-settings/user-preferences';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { getPassedOnPolicy } from '@studio/common/sites/bot-tools';
@@ -112,6 +114,7 @@ import { settleHeldChange } from 'cli/ai/site-tool-approval';
 import { saveTurnCheckpoint } from 'cli/ai/turn-checkpoint';
 import {
 	resolveAiConnection,
+	resolveCheapAiConnection,
 	resolveCompleter,
 	resolveDesignModels,
 	resolveSiteAgent,
@@ -303,8 +306,8 @@ function sumEdits( before?: number, after?: number ) {
 	return before === undefined || after === undefined ? undefined : before + after;
 }
 
-// The chat's latest messages as text, each with who wrote it.
-function readMessages( entries: SessionEntry[] ): { name: string; text: string }[] {
+// The chat's messages as text, each with who wrote it.
+function readAllMessages( entries: SessionEntry[] ): { name: string; text: string }[] {
 	const messages: { name: string; text: string }[] = [];
 	let replier = STUDIO_BOT.name;
 	for ( const entry of entries ) {
@@ -317,7 +320,12 @@ function readMessages( entries: SessionEntry[] ): { name: string; text: string }
 			if ( text ) messages.push( { name: replier, text } );
 		}
 	}
-	return messages
+	return messages;
+}
+
+// The chat's latest messages, each from its start.
+function readMessages( entries: SessionEntry[] ): { name: string; text: string }[] {
+	return readAllMessages( entries )
 		.slice( -30 )
 		.map( ( { name, text } ) => ( { name, text: text.slice( 0, 2000 ) } ) );
 }
@@ -842,6 +850,9 @@ export async function runCommand( options: {
 		sessionId: string;
 		turnId: string;
 		edits?: number;
+		// The chat's model when WordPress Studio's own agent answered alone: its provider's cheapest
+		// model then suggests the user's next message.
+		suggestFor?: { provider: AiProviderId; model: AiModelId };
 	};
 
 	// Answers a message. In a chat with the organization's bots, its home says who replies, one
@@ -1140,6 +1151,7 @@ export async function runCommand( options: {
 				status = taken.status;
 				result = {
 					...taken,
+					suggestFor: undefined,
 					turnId: result?.turnId ?? taken.turnId,
 					edits: result ? sumEdits( result.edits, taken.edits ) : taken.edits,
 				};
@@ -1768,7 +1780,29 @@ export async function runCommand( options: {
 			sessionId,
 			turnId: tracksProps.turn_id,
 			edits,
+			suggestFor:
+				siteBotOptions || siteAgentOptions || ( runs && runs.id !== STUDIO_BOT.id )
+					? undefined
+					: { provider, model },
 		};
+	}
+
+	// The user's likely next message after a turn, from the provider's cheapest model. Nothing when
+	// suggestions are off or the call can't be made, and never an error.
+	async function suggestNextPrompt( result: AgentTurnResult ): Promise< string | undefined > {
+		try {
+			if ( result.status !== 'success' || ! result.suggestFor ) {
+				return undefined;
+			}
+			const cheapAi =
+				( await readPromptSuggestions() ) &&
+				( await resolveCheapAiConnection( result.suggestFor, { sessionId: result.sessionId } ) );
+			return cheapAi
+				? await suggestPrompt( cheapAi, readAllMessages( ( await ensureSession() ).getEntries() ) )
+				: undefined;
+		} catch {
+			return undefined;
+		}
 	}
 
 	// JSON mode: single turn, then exit
@@ -1790,6 +1824,10 @@ export async function runCommand( options: {
 				turnId: result.turnId,
 				edits: result.edits,
 			} );
+			// The app has the turn's end. Its composer offers the suggestion, so the run stays for it.
+			const text =
+				( ui as JsonAdapter ).showsQuestionsInChat && ( await suggestNextPrompt( result ) );
+			if ( text ) ( ui as JsonAdapter ).emitPromptSuggested( text );
 		} catch ( error ) {
 			process.exitCode = 1;
 			handleAgentTurnError( error );
@@ -1804,21 +1842,30 @@ export async function runCommand( options: {
 		return;
 	}
 
+	// A turn of the terminal chat. Its prompt comes back at once, and offers the suggested next
+	// message when that arrives.
+	const runTerminalTurn = async ( ...turn: Parameters< typeof runAgentTurn > ) => {
+		try {
+			const result = await runAgentTurn( ...turn );
+			if ( ui instanceof AiChatUI ) {
+				ui.offerPromptSuggestion( suggestNextPrompt( result ) );
+			}
+		} catch ( error ) {
+			handleAgentTurnError( error );
+		}
+	};
+
 	// Run initial message before entering the input loop
 	if ( options.initialMessage ) {
 		const displayMessage = options.initialDisplayMessage ?? options.initialMessage;
 		ui.addUserMessage( displayMessage );
-		try {
-			await runAgentTurn(
-				options.initialMessage,
-				displayMessage,
-				options.initialImages,
-				options.initialFiles,
-				options.initialVisualAnnotations
-			);
-		} catch ( error ) {
-			handleAgentTurnError( error );
-		}
+		await runTerminalTurn(
+			options.initialMessage,
+			displayMessage,
+			options.initialImages,
+			options.initialFiles,
+			options.initialVisualAnnotations
+		);
 	}
 
 	if ( ! ( ui instanceof AiChatUI ) ) {
@@ -1988,29 +2035,21 @@ export async function runCommand( options: {
 				} else {
 					// Skill command — no handler, route to agent
 					ui.addUserMessage( prompt );
-					try {
-						await runAgentTurn(
-							buildSkillInvocationPrompt( cmd.name ),
-							prompt,
-							[],
-							[],
-							undefined,
-							undefined,
-							ui.consumeReply()
-						);
-					} catch ( error ) {
-						handleAgentTurnError( error );
-					}
+					await runTerminalTurn(
+						buildSkillInvocationPrompt( cmd.name ),
+						prompt,
+						[],
+						[],
+						undefined,
+						undefined,
+						ui.consumeReply()
+					);
 				}
 				continue;
 			}
 
 			ui.addUserMessage( prompt );
-			try {
-				await runAgentTurn( prompt, prompt, [], [], undefined, undefined, ui.consumeReply() );
-			} catch ( error ) {
-				handleAgentTurnError( error );
-			}
+			await runTerminalTurn( prompt, prompt, [], [], undefined, undefined, ui.consumeReply() );
 		}
 	} finally {
 		ui.stop();

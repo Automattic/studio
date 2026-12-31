@@ -104,6 +104,8 @@ export interface UserPreferences extends ColorTint {
 	hideFrontendAdminBar: boolean;
 	followUpBehavior: 'queue' | 'steer';
 	batchAnnotations: boolean;
+	// Offer a next message in the composer once a reply ends.
+	promptSuggestions: boolean;
 	// Multiplayer mode, an experimental feature. Read-only.
 	multiplayer: boolean;
 	// Voice input, an experimental feature that also needs a speech engine for this computer. Read-only.
@@ -185,6 +187,7 @@ export const userPreferencesPatchSchema = z.object( {
 	hideFrontendAdminBar: z.boolean().nullish(),
 	followUpBehavior: z.enum( [ 'queue', 'steer' ] ).nullish(),
 	batchAnnotations: z.boolean().nullish(),
+	promptSuggestions: z.boolean().nullish(),
 	experimentalFeatureChange: z
 		.object( { id: z.enum( EXPERIMENTAL_FEATURE_IDS ), enabled: z.boolean() } )
 		.optional(),
@@ -231,6 +234,7 @@ const STORED_KEYS = [
 	[ 'hideFrontendAdminBar', 'hideFrontendAdminBar' ],
 	[ 'followUpBehavior', 'followUpBehavior' ],
 	[ 'batchAnnotations', 'batchAnnotations' ],
+	[ 'promptSuggestions', 'promptSuggestions' ],
 	[ 'microphone', 'microphone' ],
 	[ 'speechModel', 'speechModel' ],
 	[ 'agentAutoMode', 'agentAutoMode' ],
@@ -280,6 +284,7 @@ export async function readUserPreferences( {
 		autoStartSiteOnChat,
 		openChatOnSiteStart,
 		batchAnnotations,
+		promptSuggestions,
 		showRecentChats,
 		autoCollapseSites,
 	} = INTERFACE_PREFERENCE_DEFAULTS;
@@ -344,6 +349,7 @@ export async function readUserPreferences( {
 			.catch( openChatOnSiteStart )
 			.parse( config.openChatOnSiteStart ),
 		batchAnnotations: z.boolean().catch( batchAnnotations ).parse( config.batchAnnotations ),
+		promptSuggestions: z.boolean().catch( promptSuggestions ).parse( config.promptSuggestions ),
 		multiplayer: isMultiplayerEnabled(),
 		voiceInput: isVoiceInputEnabled(),
 		microphone: nonEmptyString.safeParse( config.microphone ).data ?? null,
@@ -392,6 +398,11 @@ export async function writeQuitSitesBehavior( behavior: QuitSitesBehavior ): Pro
 	await updateConfig( ( { preferences } ) => {
 		preferences.quitSitesBehavior = behavior;
 	} );
+}
+
+/** Whether a run suggests the user's next message once its reply ends. */
+export async function readPromptSuggestions(): Promise< boolean > {
+	return ( await readConfig() ).preferences.promptSuggestions !== false;
 }
 
 export async function readAgentAutoMode( sessionId?: string ): Promise< boolean > {

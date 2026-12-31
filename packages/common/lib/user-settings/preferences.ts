@@ -78,6 +78,7 @@ export const INTERFACE_PREFERENCE_DEFAULTS = {
 	hideFrontendAdminBar: DEFAULT_HIDE_FRONTEND_ADMIN_BAR,
 	previewToolbar: Array.from( DEFAULT_PREVIEW_TOOLBAR ),
 	batchAnnotations: true,
+	promptSuggestions: true,
 	showRecentChats: true,
 	autoCollapseSites: true,
 	sidebarPinnedSort: 'type',

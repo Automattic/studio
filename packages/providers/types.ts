@@ -375,6 +375,9 @@ export interface Provider< Config = unknown, Site extends RemoteSite = RemoteSit
 		paidDefaultModel?: AiModelId;
 		// The model that designs a site, whatever model the chat is on; the chat's without one.
 		designModel?: AiModelId;
+		// The cheapest model, for a short call beside the chat such as suggesting the next message:
+		// one model, or the one that goes with the chat's. Without one, Studio makes no such call.
+		cheapModel?: AiModelId | ( ( chatModel: AiModelId ) => AiModelId | undefined );
 		// Whether the account generates images; without it, the provider doesn't.
 		generatesImages?( config: Config ): boolean;
 		// The provider runs more models than it lists: the account's owner picks which to offer

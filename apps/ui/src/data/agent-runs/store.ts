@@ -54,6 +54,8 @@ export interface AgentRunState {
 	queueSubmissionId?: string;
 	sendingPrompt?: QueuedPrompt;
 	queuePauseReason: QueuePauseReason | null;
+	// The next message the last run suggested, until one is sent or the user turns it down.
+	suggestedPrompt?: string;
 }
 
 export const initialAgentRunState: AgentRunState = {
@@ -80,6 +82,8 @@ export type AgentRunAction =
 	| { type: 'send_pending'; startedAt: number; pendingFirstMessage?: boolean }
 	| { type: 'send_start'; runId: string; startedAt: number }
 	| { type: 'turn_completed' }
+	| { type: 'prompt_suggested'; text: string }
+	| { type: 'prompt_suggestion_dismissed' }
 	| { type: 'run_ended' }
 	| { type: 'interrupt_requested' }
 	| { type: 'questions_added'; questions: PendingQuestion[]; questionRequestId?: string }
@@ -155,6 +159,7 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 				startedAt: action.startedAt,
 				pendingFirstMessage: action.pendingFirstMessage,
 				isInterrupting: false,
+				suggestedPrompt: undefined,
 			};
 		case 'send_start':
 			return {
@@ -163,7 +168,12 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 				runId: action.runId,
 				startedAt: resolveRunStartedAt( state, action.runId, action.startedAt ),
 				isInterrupting: false,
+				suggestedPrompt: undefined,
 			};
+		case 'prompt_suggested':
+			return { ...state, suggestedPrompt: action.text };
+		case 'prompt_suggestion_dismissed':
+			return { ...state, suggestedPrompt: undefined };
 		case 'turn_completed':
 			return {
 				...state,
@@ -182,6 +192,7 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 				editingQueuedPromptId: state.editingQueuedPromptId,
 				queueSubmissionId: state.queueSubmissionId,
 				sendingPrompt: state.sendingPrompt,
+				suggestedPrompt: state.suggestedPrompt,
 			};
 		case 'interrupt_requested':
 			return {

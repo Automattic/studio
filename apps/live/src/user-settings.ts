@@ -109,12 +109,13 @@ export async function readAgentSettings() {
 	const [ instructions, skills, preferences ] = await Promise.all( [
 		readAgentInstructions(),
 		readSkills(),
-		readSetting< { agentAutoMode?: boolean } >( PREFERENCES ),
+		readSetting< { agentAutoMode?: boolean; promptSuggestions?: boolean } >( PREFERENCES ),
 	] );
 	return {
 		instructions: instructions.enabled ? instructions.content : undefined,
 		skills: skills.filter( ( skill ) => skill.enabled ),
 		autoMode: preferences?.agentAutoMode,
+		promptSuggestions: preferences?.promptSuggestions !== false,
 	};
 }
 

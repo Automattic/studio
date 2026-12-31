@@ -505,6 +505,7 @@ it( 'saves a mixed sidebar order and retains rows hidden during a drag', async (
 it.each( [
 	[ 'openChatOnSiteStart', true, false ],
 	[ 'batchAnnotations', true, false ],
+	[ 'promptSuggestions', true, false ],
 	[ 'checkpointsEnabled', true, false ],
 	[ 'defaultHostingProvider', null, 'spacefast' ],
 	[ 'followUpBehavior', 'queue', 'steer' ],

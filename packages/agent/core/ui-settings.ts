@@ -68,6 +68,7 @@ const SETTINGS = {
 	checkpointsEnabled: BOOLEAN,
 	previewToolbar: { type: 'list', options: PREVIEW_TOOLBAR_ACTIONS },
 	batchAnnotations: BOOLEAN,
+	promptSuggestions: BOOLEAN,
 	followUpBehavior: { type: 'enum', options: [ 'queue', 'steer' ] },
 	speechModel: { type: 'enum', options: SPEECH_MODEL_IDS },
 	showRecentChats: BOOLEAN,

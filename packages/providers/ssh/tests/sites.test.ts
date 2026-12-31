@@ -544,7 +544,9 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 		async () => {
 			// Only the fake server reaches this one: it answers in place of the port the site names.
 			const website = createServer( ( req, res ) =>
-				res.end( `${ req.headers.host }${ req.url }` )
+				res
+					.writeHead( 200, { 'Content-Type': 'text/plain' } )
+					.end( `${ req.headers.host }${ req.url }` )
 			);
 			website.listen( 0, '127.0.0.1' );
 			await once( website, 'listening' );

@@ -15,14 +15,14 @@ function importedBackupPaths( backup: BackupContents ): Set< string > {
 }
 
 /**
- * `.sql` files the selected importer will neither load as the database nor copy as site files.
- * Jetpack-style archives only import dumps from `sql/`, so a dump at the archive root is skipped.
+ * Database dumps in a Jetpack-style archive that won't be imported: only those in `sql/` are, so a
+ * dump at the archive root is skipped. Files in `wp-content/` belong to the site, not its database.
  */
 export function findUnimportedSqlFiles( fileList: string[], backup: BackupContents ): string[] {
 	const imported = importedBackupPaths( backup );
 	return fileList.filter( ( file ) => {
 		const normalized = normalizeBackupPath( file );
-		if ( normalized.endsWith( '/' ) ) {
+		if ( normalized.endsWith( '/' ) || normalized.startsWith( 'wp-content/' ) ) {
 			return false;
 		}
 		if ( ! normalized.toLowerCase().endsWith( '.sql' ) ) {

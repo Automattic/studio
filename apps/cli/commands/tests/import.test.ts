@@ -320,6 +320,11 @@ describe( 'CLI: studio import', () => {
 		expect( reportWarningSpy ).toHaveBeenCalledWith(
 			'Files imported. Database skipped: move db.sql into sql/'
 		);
+		expect( reportSyncActivity ).toHaveBeenLastCalledWith( testSite.id, {
+			kind: 'success',
+			direction: 'import',
+			warning: 'Files imported. Database skipped: move db.sql into sql/',
+		} );
 	} );
 
 	it( 'completes the import with a warning when the site fails to start afterwards', async () => {

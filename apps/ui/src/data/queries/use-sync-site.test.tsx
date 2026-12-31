@@ -423,6 +423,26 @@ it( 'keeps a successful transfer with a warning until dismissed, including after
 	expect( getVisibleToasts().find( ( item ) => item.id === warning.id )?.leaving ).not.toBe( true );
 } );
 
+it( 'keeps an import that skipped the database visible as a warning', () => {
+	const { publish } = setup( <SyncActivityEvents /> );
+	const warning = 'Files imported. Database skipped: move db.sql into sql/';
+	act( () =>
+		publish( { siteId: 'imported-site', activity: { kind: 'pending', direction: 'import' } } )
+	);
+	act( () =>
+		publish( {
+			siteId: 'imported-site',
+			activity: { kind: 'success', direction: 'import', warning },
+		} )
+	);
+	expect( latestNotice() ).toMatchObject( {
+		intent: 'warning',
+		title: 'Import finished',
+		description: warning,
+		durationMs: 0,
+	} );
+} );
+
 it( 'shows a preview that worked with a warning as a warning', () => {
 	const queryClient = createTestQueryClient();
 	queryClient.setQueryData( SITES_QUERY_KEY, [

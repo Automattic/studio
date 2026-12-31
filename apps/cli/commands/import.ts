@@ -303,6 +303,7 @@ async function importBackup(
 	let importError: unknown;
 	let restartSiteError: unknown;
 	let importerType: ImporterType | undefined;
+	let importWarning: string | undefined;
 	let siteChanged = false;
 	let recoveryCheckpointSaved = false;
 
@@ -357,6 +358,9 @@ async function importBackup(
 			importerType = type;
 			siteChanged = true;
 		} );
+		importer.on( ImporterEvents.IMPORT_WARNING, ( warningMessage ) => {
+			importWarning = warningMessage;
+		} );
 		if ( process.send ) {
 			forwardImportEvents( importer, sendIpcEvent );
 		} else {
@@ -404,7 +408,7 @@ async function importBackup(
 		await reportSyncActivity(
 			site.id,
 			importError === undefined
-				? { kind: 'success', direction: 'import' }
+				? { kind: 'success', direction: 'import', warning: importWarning }
 				: {
 						kind: 'error',
 						direction: 'import',

@@ -1,3 +1,4 @@
+import path from 'path';
 import { ImportEvents, ImporterEvents } from '@studio/common/lib/import-export-events';
 import { describe, it, expect, vi } from 'vitest';
 import { LoggerError } from 'cli/logger';
@@ -5,8 +6,11 @@ import { ImportExportEventEmitter } from '../../events';
 import { BackupHandlerFactory } from '../handlers/backup-handler-factory';
 import { DEFAULT_IMPORTER_OPTIONS, getImporter } from '../import-manager';
 import { JetpackValidator } from '../validators/jetpack-validator';
+import { LocalValidator } from '../validators/local-validator';
+import { WpressValidator } from '../validators/wpress-validator';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { BackupContents } from '../types';
+import type { Validator } from '../validators/validator';
 import type { ImporterResult } from '../importers/importer';
 
 vi.mock( '../handlers/backup-handler-factory', () => ( {
@@ -129,11 +133,11 @@ describe( 'BackupImporter', () => {
 		}
 	}
 
-	function importerForFiles( files: string[] ) {
+	function importerForFiles( files: string[], validator: Validator = new JetpackValidator() ) {
 		const handler = new SuccessfulBackupHandler( files );
 		vi.mocked( BackupHandlerFactory.create ).mockReturnValue( handler as never );
 		return getImporter( { path: '/tmp/backup.zip', type: 'application/zip' }, [
-			{ validator: new JetpackValidator(), importer: RecordingJetpackImporter },
+			{ validator, importer: RecordingJetpackImporter },
 		] );
 	}
 
@@ -158,6 +162,27 @@ describe( 'BackupImporter', () => {
 		const result = await importer.import( site );
 
 		expect( result.sqlFiles ).toHaveLength( 1 );
+		expect( warning ).not.toHaveBeenCalled();
+	} );
+
+	it.each( [
+		{
+			format: 'Local',
+			validator: new LocalValidator(),
+			files: [ 'app/sql/local.sql', 'app/public/old.sql', 'app/public/wp-content/themes/a.php' ],
+		},
+		{
+			format: 'All-in-One WP Migration',
+			validator: new WpressValidator(),
+			files: [ 'database.sql', 'package.json', path.join( 'plugins', 'a.php' ), 'old.sql' ],
+		},
+	] )( 'does not send people to sql/ for a $format backup', async ( { validator, files } ) => {
+		const importer = importerForFiles( files, validator );
+		const warning = vi.fn();
+		importer.on( ImporterEvents.IMPORT_WARNING, warning );
+
+		await importer.import( site );
+
 		expect( warning ).not.toHaveBeenCalled();
 	} );
 } );

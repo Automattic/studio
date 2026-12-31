@@ -67,11 +67,11 @@ function selectImporter(
 	allFiles: string[],
 	extractionDirectory: string,
 	options: ImporterOption[]
-): { importer: Importer; backupContents: BackupContents } | null {
+): { importer: Importer; validator: Validator; backupContents: BackupContents } | null {
 	for ( const { validator, importer } of options ) {
 		if ( validator.canHandle( allFiles ) ) {
 			const backupContents = validator.parseBackupContents( allFiles, extractionDirectory );
-			return { importer: new importer( backupContents ), backupContents };
+			return { importer: new importer( backupContents ), validator, backupContents };
 		}
 	}
 	return null;
@@ -112,10 +112,14 @@ class BackupImporter extends ImportExportEventEmitter implements Importer {
 					'no_importer_found'
 				);
 			}
-			const { importer, backupContents } = selected;
+			const { importer, validator, backupContents } = selected;
 			this.emit( ValidatorEvents.IMPORT_VALIDATION_COMPLETE );
 
-			const skippedSqlFiles = findUnimportedSqlFiles( fileList, backupContents );
+			// Only this format keeps its dumps in `sql/`; the others can't be read without their database.
+			const skippedSqlFiles =
+				validator instanceof JetpackValidator
+					? findUnimportedSqlFiles( fileList, backupContents )
+					: [];
 
 			for ( const eventName of Object.values( BackupExtractEvents ) ) {
 				backupHandler.on( eventName, ( data ) => this.emit( eventName, data ) );

@@ -29,6 +29,13 @@ describe( 'findUnimportedSqlFiles', () => {
 		expect( findUnimportedSqlFiles( fileList, backup ) ).toEqual( [] );
 	} );
 
+	it( 'does not report wp-content files the importer leaves out', () => {
+		const fileList = [ 'sql/db.sql', 'wp-content/database/old.sql' ];
+		const backup = new JetpackValidator().parseBackupContents( fileList, extractionDirectory );
+
+		expect( findUnimportedSqlFiles( fileList, backup ) ).toEqual( [] );
+	} );
+
 	it( 'reports a misplaced dump even when sql/ also contains a dump', () => {
 		const fileList = [ 'sql/db.sql', 'extra.sql', 'wp-content/uploads/photo.jpg' ];
 		const backup = new JetpackValidator().parseBackupContents( fileList, extractionDirectory );

@@ -61,59 +61,6 @@ export async function getCheckpoints(
 
 const options = { logPrefix: 'checkpoint' };
 
-const serverCheckpointSchema = z.object( {
-	id: z.string(),
-	createdAt: z.iso.datetime(),
-	contents: z.array( z.enum( [ 'database', 'plugins', 'themes', 'drop-in' ] ) ),
-	unknownOrigin: z.object( { path: z.string() } ).optional(),
-} );
-
-export async function getServerCheckpoints(
-	execute: ExecuteCliCommand,
-	siteId: string,
-	provider: SitesProviderId,
-	remoteSiteId: string | number
-): Promise< RemoteCheckpoint[] > {
-	return runCliCommand(
-		execute,
-		[
-			'checkpoint',
-			'list',
-			'--path',
-			await getSiteFolder( siteId ),
-			'--remote-site',
-			remoteSiteArg( { provider, id: remoteSiteId } ),
-			'--format',
-			'json',
-		],
-		z.array( serverCheckpointSchema )
-	);
-}
-
-export async function restoreServerCheckpoint(
-	execute: ExecuteCliCommand,
-	siteId: string,
-	provider: SitesProviderId,
-	remoteSiteId: string | number,
-	checkpointId: string
-): Promise< void > {
-	await runCliCommand(
-		execute,
-		[
-			'checkpoint',
-			'restore',
-			checkpointId,
-			'--path',
-			await getSiteFolder( siteId ),
-			'--remote-site',
-			remoteSiteArg( { provider, id: remoteSiteId } ),
-			'--yes',
-		],
-		z.object( { undoId: z.string() } ),
-		options
-	);
-}
-
 /** Saves a manual checkpoint of the site now, named `name` when given. */
 export async function createCheckpoint(
 	executeCliCommand: ExecuteCliCommand,
@@ -195,4 +142,59 @@ export async function getCheckpointStorage( siteId: string ): Promise< number > 
 		names.map( async ( name ) => ( await fs.stat( path.join( folder, name ) ) ).size )
 	);
 	return sizes.reduce( ( total, size ) => total + size, 0 );
+}
+
+const serverCheckpointSchema = z.object( {
+	id: z.string(),
+	createdAt: z.iso.datetime(),
+	contents: z.array( z.enum( [ 'database', 'plugins', 'themes', 'drop-in' ] ) ),
+	unknownOrigin: z.object( { path: z.string() } ).optional(),
+} );
+
+/** What pushes of the site left on the connected live site's server, newest first. */
+export async function getServerCheckpoints(
+	execute: ExecuteCliCommand,
+	siteId: string,
+	provider: SitesProviderId,
+	remoteSiteId: string | number
+): Promise< RemoteCheckpoint[] > {
+	return runCliCommand(
+		execute,
+		[
+			'checkpoint',
+			'list',
+			'--path',
+			await getSiteFolder( siteId ),
+			'--remote-site',
+			remoteSiteArg( { provider, id: remoteSiteId } ),
+			'--format',
+			'json',
+		],
+		z.array( serverCheckpointSchema )
+	);
+}
+
+/** Restores the live site to the checkpoint, after saving what that replaces as another one. */
+export async function restoreServerCheckpoint(
+	execute: ExecuteCliCommand,
+	siteId: string,
+	provider: SitesProviderId,
+	remoteSiteId: string | number,
+	checkpointId: string
+): Promise< void > {
+	await runCliCommand(
+		execute,
+		[
+			'checkpoint',
+			'restore',
+			checkpointId,
+			'--path',
+			await getSiteFolder( siteId ),
+			'--remote-site',
+			remoteSiteArg( { provider, id: remoteSiteId } ),
+			'--yes',
+		],
+		z.object( { undoId: z.string() } ),
+		options
+	);
 }

@@ -38,6 +38,13 @@ function describeContents( contents: RemoteCheckpoint[ 'contents' ], locale: str
 		: __( 'Nothing to restore' );
 }
 
+function formatSavedAt( { createdAt }: RemoteCheckpoint, locale: string | undefined ) {
+	return new Date( createdAt ).toLocaleString( locale, {
+		dateStyle: 'medium',
+		timeStyle: 'short',
+	} );
+}
+
 export function ServerCheckpointsDialog( {
 	siteId,
 	provider,
@@ -71,13 +78,11 @@ export function ServerCheckpointsDialog( {
 							name
 						) }
 					</DialogTitle>
-					{ checkpoints.isSuccess && ! checkpoints.data.length && (
-						<DialogDescription>
-							{ __(
-								'Publishing saves a checkpoint on the server. WordPress Studio keeps the last three.'
-							) }
-						</DialogDescription>
-					) }
+					<DialogDescription>
+						{ __(
+							'Before each publish, WordPress Studio saves what it replaces on the server. It keeps the last three.'
+						) }
+					</DialogDescription>
 				</DialogHeader>
 				{ checkpoints.isPending || ( checkpoints.isError && checkpoints.isFetching ) ? (
 					<div role="status" aria-label={ __( 'Loading server checkpoints' ) }>
@@ -91,43 +96,40 @@ export function ServerCheckpointsDialog( {
 							<Button onClick={ () => void checkpoints.refetch() }>{ __( 'Try again' ) }</Button>
 						</AlertActions>
 					</Alert>
+				) : ! checkpoints.data.length ? (
+					<p>{ __( 'No server checkpoints yet.' ) }</p>
 				) : (
-					!! checkpoints.data.length && (
-						<FieldGroup variant="settings">
-							{ checkpoints.data.map( ( checkpoint ) => (
-								<Field
-									key={ checkpoint.id }
-									orientation={ checkpoint.unknownOrigin ? 'vertical' : 'horizontal' }
-								>
-									<FieldContent>
-										<FieldTitle>
-											<time dateTime={ checkpoint.createdAt }>
-												{ new Date( checkpoint.createdAt ).toLocaleString( locale, {
-													dateStyle: 'medium',
-													timeStyle: 'short',
-												} ) }
-											</time>
-										</FieldTitle>
+					<FieldGroup variant="settings">
+						{ checkpoints.data.map( ( checkpoint ) => (
+							<Field
+								key={ checkpoint.id }
+								orientation={ checkpoint.unknownOrigin ? 'vertical' : 'horizontal' }
+							>
+								<FieldContent>
+									<FieldTitle>
+										<time dateTime={ checkpoint.createdAt }>
+											{ formatSavedAt( checkpoint, locale ) }
+										</time>
+									</FieldTitle>
+									<FieldDescription>
+										{ describeContents( checkpoint.contents, locale ) }
+									</FieldDescription>
+									{ checkpoint.unknownOrigin && (
 										<FieldDescription>
-											{ describeContents( checkpoint.contents, locale ) }
+											{ __(
+												'WordPress Studio can’t verify which site this checkpoint belongs to.'
+											) }
 										</FieldDescription>
-										{ checkpoint.unknownOrigin && (
-											<FieldDescription>
-												{ __(
-													'WordPress Studio can’t verify which site this checkpoint belongs to.'
-												) }
-											</FieldDescription>
-										) }
-									</FieldContent>
-									{ ! checkpoint.unknownOrigin && !! checkpoint.contents.length && (
-										<Button disabled={ cannotRestore } onClick={ () => setSelected( checkpoint ) }>
-											{ __( 'Restore' ) }
-										</Button>
 									) }
-								</Field>
-							) ) }
-						</FieldGroup>
-					)
+								</FieldContent>
+								{ ! checkpoint.unknownOrigin && !! checkpoint.contents.length && (
+									<Button disabled={ cannotRestore } onClick={ () => setSelected( checkpoint ) }>
+										{ __( 'Restore' ) }
+									</Button>
+								) }
+							</Field>
+						) ) }
+					</FieldGroup>
 				) }
 				{ selected && (
 					<ConfirmDialog
@@ -139,10 +141,11 @@ export function ServerCheckpointsDialog( {
 							name
 						) }
 						description={ sprintf(
-							/* translators: %s: the parts of the site in the checkpoint, such as database, plugins and themes */
+							/* translators: 1: when the checkpoint was saved, 2: the parts of the site in it, such as database, plugins and themes */
 							__(
-								'This replaces the saved parts of the live site: %s. WordPress Studio saves their current state as a server checkpoint first. Uploads and anything publishing added stay.'
+								'This puts back what the live site had on %1$s: %2$s. WordPress Studio saves their current state as a server checkpoint first. Uploads and anything publishing added stay.'
 							),
+							formatSavedAt( selected, locale ),
 							describeContents( selected.contents, locale )
 						) }
 						confirmLabel={ __( 'Restore checkpoint' ) }

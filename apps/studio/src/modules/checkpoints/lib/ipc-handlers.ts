@@ -12,7 +12,6 @@ import {
 } from '@studio/common/sites/checkpoints';
 import { setSiteCheckpointsEnabled as writeSiteCheckpointsEnabled } from '@studio/common/sites/metadata';
 import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
-
 import type { SitesProviderId } from '@studio/providers';
 
 export async function getServerCheckpoints(

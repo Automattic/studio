@@ -256,6 +256,7 @@ interface ConnectorCapabilities {
 	globalSkills: boolean;
 	// The host saves, lists and restores sites' checkpoints.
 	checkpoints?: boolean;
+	// The host lists and restores the checkpoints pushes leave on a live site's server.
 	serverCheckpoints?: boolean;
 	// The host creates a site from a static HTML folder or website URL (`createSite`'s
 	// `staticImportSource`).
@@ -349,6 +350,8 @@ export interface Connector {
 	// Checkpoints: save points of a site's files and database. Gated by `capabilities.checkpoints`.
 	// The site's checkpoints, newest first.
 	getCheckpoints( siteId: string ): Promise< Checkpoint[] >;
+	// What pushes left on a connected live site's server, newest first. Gated by
+	// `capabilities.serverCheckpoints`.
 	getServerCheckpoints(
 		siteId: string,
 		provider: SitesProviderId,

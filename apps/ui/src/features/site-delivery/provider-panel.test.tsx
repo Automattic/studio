@@ -633,7 +633,7 @@ it( 'shows the server’s error and lets the user retry loading checkpoints', as
 	);
 	connector.getServerCheckpoints.mockResolvedValue( [] );
 	await user.click( within( dialog ).getByRole( 'button', { name: 'Try again' } ) );
-	expect( await within( dialog ).findByText( /keeps the last three/ ) ).toBeVisible();
+	expect( await within( dialog ).findByText( 'No server checkpoints yet.' ) ).toBeVisible();
 } );
 
 it( 'shows an older checkpoint without offering to restore it', async () => {

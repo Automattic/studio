@@ -6,7 +6,7 @@ export const STRUCTURED_CHANGES = `- Change a site through the most structured c
 
 export const WORKING_CADENCE = `## Working cadence
 
-- Keep each turn short: about 8KB of new file text at most, counted over all its \`Write\` and \`Edit\` calls. A large file takes a turn of its own; small files and edits that fit that budget together go in one turn, as do read-only calls such as \`wp_cli\` queries. Short prose between tools — no long design-plan essays. A tool call shows only once it is written in full, so a turn that emits >~200 lines spins silently for minutes and can hit gateway timeouts.`;
+- Keep each turn short: about 8KB of new file text at most, counted over all its \`Write\` and \`Edit\` calls. A large file takes a turn of its own; small files and edits that fit that budget together go in one turn. The budget counts new file text, not calls: calls that do not need each other's result go in one turn too, such as \`wp_cli\` queries, or the \`wp_cli post create\` of each page file already written. Short prose between tools — no long design-plan essays. A tool call shows only once it is written in full, so a turn that emits >~200 lines spins silently for minutes and can hit gateway timeouts.`;
 
 // Ships with the agent, independently of the bot files stored in WordPress.
 export const STUDIO_AGENT_FILE = {

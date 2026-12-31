@@ -27,6 +27,7 @@ import { directViewer, useSiteMemberAction } from '@/data/queries/use-site-membe
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { createStoredMap } from '@/lib/stored-map';
 import { AUTH_USER_QUERY_KEY } from './use-auth-user';
+import { accountSitesQueryKey } from './use-remote-sites';
 import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 import type {
 	AiSessionSummary,
@@ -36,6 +37,8 @@ import type {
 	SiteDetails,
 } from '@/data/core';
 import type {
+	SiteBotChanges,
+	SiteBotDetails,
 	SiteChannel,
 	SiteChannelAccess,
 	SiteChannelAction,
@@ -831,11 +834,106 @@ export function useSiteBotChats(
 	);
 }
 
+const conversationAgentsKey = ( siteId: string | undefined ) => [
+	...SITE_CONVERSATIONS_QUERY_KEY,
+	siteId,
+	'agents',
+];
+
+function refreshSiteBots( client: QueryClient, { id, liveRemote }: SiteDetails ) {
+	void client.invalidateQueries( { queryKey: conversationAgentsKey( id ) } );
+	void client.invalidateQueries( { queryKey: accountSitesQueryKey( liveRemote!.provider ) } );
+	for ( const scope of [ 'members', 'organizationMembers', 'automations' ] ) {
+		void client.invalidateQueries( { queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, id, scope ] } );
+	}
+}
+
+type NewSiteBot = { site: SiteDetails; name: string; job: string };
+
+/** Creates a bot in a live site's own WordPress. */
+export function useCreateSiteBot( {
+	onSuccess,
+	onError,
+}: {
+	onSuccess?: ( bot: NewSiteBot ) => void;
+	onError?: ( error: Error ) => void;
+} = {} ) {
+	const connector = useConnector();
+	const client = useQueryClient();
+	return useMutation( {
+		mutationFn: async ( { site, name, job }: NewSiteBot ) => {
+			const remote = site.liveRemote!;
+			await connector.runSitesAction( remote.provider, 'createBot', {
+				site: String( remote.site.id ),
+				name,
+				job,
+			} );
+		},
+		onError,
+		onSuccess: ( _, bot ) => {
+			refreshSiteBots( client, bot.site );
+			onSuccess?.( bot );
+		},
+	} );
+}
+
+export function useEditSiteBot(
+	{ id, liveRemote }: SiteDetails,
+	agent: string,
+	onError: ( error: Error ) => void
+) {
+	const connector = useConnector();
+	const client = useQueryClient();
+	const run = ( action: 'readBot' | 'updateBot', input: Record< string, string > = {} ) =>
+		connector.runSitesAction( liveRemote!.provider, action, {
+			site: String( liveRemote!.site.id ),
+			agent,
+			...input,
+		} );
+	const details = useQuery( {
+		queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, id, 'bot', agent ],
+		queryFn: async () => ( await run( 'readBot' ) ) as SiteBotDetails,
+		gcTime: 0,
+		refetchOnWindowFocus: false,
+		refetchOnReconnect: false,
+		retry: false,
+		meta: { persist: false },
+	} );
+	const save = useMutation( {
+		mutationFn: ( changes: SiteBotChanges ) =>
+			run( 'updateBot', { changes: JSON.stringify( changes ) } ),
+		onError,
+		onSuccess: () => {
+			void client.invalidateQueries( { queryKey: conversationAgentsKey( id ) } );
+		},
+	} );
+	return { details, save };
+}
+
+export function useDeleteSiteBot(
+	site: SiteDetails,
+	agent: string,
+	onError: ( error: Error ) => void
+) {
+	const connector = useConnector();
+	const client = useQueryClient();
+	const remote = site.liveRemote!;
+	return useMutation( {
+		mutationFn: async () =>
+			( await connector.runSitesAction( remote.provider, 'deleteBot', {
+				site: String( remote.site.id ),
+				agent,
+			} ) ) as { success: true; message?: string },
+		onError,
+		onSuccess: () => refreshSiteBots( client, site ),
+	} );
+}
+
 function useConversationAgentsOptions( site: SiteDetails | undefined ) {
 	const connector = useConnector();
 	const agents = useAgents( site );
 	return queryOptions( {
-		queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site?.id, 'agents' ],
+		queryKey: conversationAgentsKey( site?.id ),
 		queryFn: () => connector.listConversationAgents( agents!.provider, agents!.id ),
 		enabled: !! agents,
 		staleTime: LIST_REFRESH_AFTER_ERROR_MS,
@@ -848,7 +946,7 @@ function useConversationAgentsOptions( site: SiteDetails | undefined ) {
 // ones Studio already knows.
 export function useConversationAgents( site: SiteDetails | undefined ) {
 	const { data } = useQuery( useConversationAgentsOptions( site ) );
-	return site?.agents?.length && data?.length ? data : site?.agents;
+	return site?.agents?.length ? data ?? site.agents : site?.agents;
 }
 
 // Asks the site which of these agents are gone, as one can be deleted while a chat is open.
@@ -857,10 +955,8 @@ export function useFindMissingAgents( site: SiteDetails | undefined ) {
 	const options = useConversationAgentsOptions( site );
 	return async ( ids: string[] ) => {
 		if ( ! ids.length || ! options.enabled ) return [];
-		const agents = await client.fetchQuery( { ...options, staleTime: 0 } ).catch( () => [] );
-		return agents.length
-			? ids.filter( ( id ) => ! agents.some( ( agent ) => agent.id === id ) )
-			: [];
+		const agents = await client.fetchQuery( { ...options, staleTime: 0 } ).catch( () => null );
+		return agents ? ids.filter( ( id ) => ! agents.some( ( agent ) => agent.id === id ) ) : [];
 	};
 }
 

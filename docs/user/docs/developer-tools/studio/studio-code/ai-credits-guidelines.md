@@ -10,7 +10,7 @@ AI Credits are how you pay for AI usage in WordPress Studio Code — things like
 
 ## [Your allowance](#1-your-allowance)
 
-We will give you a limited, one-time free allowance of AI Credits that you can use to try WordPress Studio Code. You can use it with Fast right away. Fast reads text only, so image attachments in chat need Balanced or Strong. Your first purchase unlocks Balanced and Strong, and you can then use any remaining free allowance with those tiers. See [Choosing an AI model tier in WordPress Studio Code](https://wordpress.studio/docs/studio-code/choosing-an-ai-model-tier-in-studio-code/) for details. We may change the size of this allowance or discontinue it, particularly as WordPress Studio moves out of beta.
+We will give you a limited, one-time free allowance of AI Credits that you can use to try WordPress Studio Code. WordPress.com grants this allowance after you verify the email address on your WordPress.com account. Until then, **Settings → Usage** asks you to verify the email. After you verify, Usage shows how many free credits remain. You can use the allowance with Fast right away. Fast reads text only, so image attachments in chat need Balanced or Strong. Your first purchase unlocks Balanced and Strong, and you can then use any remaining free allowance with those tiers. See [Choosing an AI model tier in WordPress Studio Code](https://wordpress.studio/docs/studio-code/choosing-an-ai-model-tier-in-studio-code/) for details. We may change the size of this allowance or discontinue it, particularly as WordPress Studio moves out of beta.
 
 Your free allowance is consumed at the same variable rate as purchased credits (see below).
 

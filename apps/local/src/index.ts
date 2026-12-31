@@ -72,6 +72,12 @@ import {
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { createUploadPath } from '@studio/common/lib/uploads';
 import {
+	getVoiceInputStatus,
+	prepareVoiceInput,
+	transcribeVoiceInput,
+} from '@studio/common/lib/voice-input';
+import { SPEECH_MODEL_IDS, VOICE_INPUT_MAX_SAMPLES } from '@studio/common/lib/voice-input-format';
+import {
 	onboardingAnalyticsSchema,
 	authAnalyticsSchema,
 	authSourceSchema,
@@ -1691,6 +1697,44 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			}
 			uploads.set( dest, { path: dest, directory: dir } );
 			res.json( { path: dest } );
+		} )
+	);
+
+	// --- Voice input: speech from the browser's microphone, written by a model on this computer ---
+	const speechModelParam = ( req: Request ) =>
+		z.enum( SPEECH_MODEL_IDS ).optional().parse( req.query.model );
+
+	api.get(
+		'/voice-input',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( await getVoiceInputStatus( speechModelParam( req ) ) );
+		} )
+	);
+
+	api.post(
+		'/voice-input/model',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await prepareVoiceInput( speechModelParam( req ) );
+			res.status( 204 ).end();
+		} )
+	);
+
+	// The body is the recording: mono 32-bit float samples at `VOICE_INPUT_SAMPLE_RATE`.
+	api.post(
+		'/voice-input/transcriptions',
+		express.raw( { type: 'application/octet-stream', limit: VOICE_INPUT_MAX_SAMPLES * 4 } ),
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const body: unknown = req.body;
+			if ( ! Buffer.isBuffer( body ) || body.byteLength % 4 !== 0 ) {
+				res.status( 400 ).json( { error: 'Expected 32-bit float samples.' } );
+				return;
+			}
+			// A copy, because a Buffer can start anywhere in its pool and floats need alignment.
+			const samples = new Float32Array(
+				body.buffer.slice( body.byteOffset, body.byteOffset + body.byteLength )
+			);
+			const language = typeof req.query.language === 'string' ? req.query.language : undefined;
+			res.json( { text: await transcribeVoiceInput( samples, { language } ) } );
 		} )
 	);
 

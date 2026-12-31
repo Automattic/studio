@@ -16,6 +16,7 @@ import type {
 } from '@studio/common/lib/user-settings/user-preferences';
 import type { SiteFileAccess } from '@studio/common/lib/site-file-access';
 import type { WpEnvironmentType } from '@studio/common/lib/wp-environment-type';
+import type { AgentTerminals } from '@studio/common/lib/terminal/types';
 import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 import type { SiteStatus } from '@studio/common/types/site-status';
 import type { Snapshot } from '@studio/common/types/snapshot';
@@ -161,12 +162,15 @@ interface HostSync {
 	// The remote sites the local site is connected to, on every provider this
 	// host publishes to.
 	connectedSites( site: HostSite ): Promise< HostRemoteSite[] >;
+	// `overwriteLiveChanges` pushes the database even though the live site changed since the
+	// last sync; without it, such a push fails and says what changed.
 	push(
 		site: HostSite,
 		options: string,
 		remoteSite: string | undefined,
 		onProgress: ProgressCallback,
-		signal?: AbortSignal
+		signal?: AbortSignal,
+		flags?: { overwriteLiveChanges?: boolean }
 	): Promise<
 		| ( Pick< SyncSite, 'name' | 'url' > &
 				Partial< Pick< SyncSite, 'isStaging' | 'environmentType' > > )
@@ -240,6 +244,8 @@ export interface StudioAgentUi {
 	showArtifact( artifact: StudioChatArtifactData ): Promise< void > | void;
 	// Reloads the site preview the app shows.
 	reloadPreview(): void;
+	// The terminals the app shows next to a site's preview, when it has them.
+	terminals?: AgentTerminals;
 	// Does something in the app as the user would, such as opening a tab or archiving a chat,
 	// and returns what the app answers: the ui_* tools.
 	control?( action: UiControlAction, signal?: AbortSignal ): Promise< UiControlResult >;

@@ -59,6 +59,7 @@ export * from './link-icon';
 export * from './login-icon';
 export * from './map-pin-icon';
 export * from './message-square-text-icon';
+export * from './mic-level-icon';
 export * from './palette-icon';
 export * from './panel-right-icon';
 export * from './paper-plane-icon';

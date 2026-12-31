@@ -88,16 +88,17 @@ describe( 'CLI: studio pull', () => {
 	} );
 
 	it.each( [
-		{ options: [ 'all' ] as const, version: 'local-version' },
-		{ options: [ 'sqls' ] as const, version: null },
-		{ options: [ 'themes' ] as const, version: null },
+		{ options: [ 'all' ] as const, version: 'local-version', database: true },
+		{ options: [ 'sqls' ] as const, version: null, database: true },
+		{ options: [ 'themes' ] as const, version: null, database: false },
 	] )(
 		'records a comparison baseline only for a full pull ($options)',
-		async ( { options, version } ) => {
+		async ( { options, version, database } ) => {
 			await runCommand( site.path, [ ...options ], String( remoteSite.id ) );
 			expect( rememberRemoteSite ).toHaveBeenCalledWith( 'wpcom', site.id, remoteSite, {
 				synced: 'pull',
 				localVersionId: version,
+				databaseSyncedAt: database ? expect.any( Number ) : undefined,
 			} );
 		}
 	);
@@ -252,9 +253,10 @@ describe( 'CLI: studio pull', () => {
 	);
 
 	it( 'saves a "Before pull" checkpoint under the operation before stopping the site', async () => {
-		vi.mocked( saveCheckpointBefore ).mockImplementation(
-			async () => void steps.push( 'checkpoint' )
-		);
+		vi.mocked( saveCheckpointBefore ).mockImplementation( async () => {
+			steps.push( 'checkpoint' );
+			return true;
+		} );
 
 		await runCommand( site.path, [ 'all' ], String( remoteSite.id ) );
 

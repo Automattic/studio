@@ -19,6 +19,7 @@ import {
 import { NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
 import { useResponsivePreview, updateResponsivePreview } from '@/data/responsive-preview';
 import { useIsSiteRestarting } from '@/data/site-restarts';
+import { getTerminalId } from '@/data/terminal-state';
 import {
 	AnnotationOverlay,
 	AnnotationTools,
@@ -35,6 +36,7 @@ import {
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { DesignSystemView } from '@/features/sites/design-system-view';
 import { EmailView } from '@/features/sites/email-view';
+import { TerminalView } from '@/features/sites/terminal-view';
 import { getSiteUrl } from '@/features/sites/get-site-url';
 import { PreviewParticles } from '@/features/sites/preview-particles';
 import { SiteToolLauncher, useSiteToolActions } from '@/features/sites/site-tools';
@@ -188,7 +190,10 @@ function SitePreviewContent( {
 	);
 	const annotations = useSiteAnnotations( site.id );
 	// Surfaces Studio draws itself, with no page to load.
-	const rendered = activeSurfaceKey === 'design' || activeSurfaceKey === 'email';
+	const rendered =
+		activeSurfaceKey === 'design' ||
+		activeSurfaceKey === 'email' ||
+		activeSurfaceKey === 'terminal';
 	const { loadingStage, reveal } = useLoadingStage( {
 		siteId: site.id,
 		live,
@@ -199,8 +204,11 @@ function SitePreviewContent( {
 	} );
 	// A live site's front end shows at once, as its visitors see it, and again signed in; WP Admin
 	// has nothing to show before that.
-	const { signingIn, signedIn, signInFrame } = useLivePreviewSignIn( site.id, live );
-	const awaitingSignIn = signingIn && activeRealm === 'admin';
+	const { opening, partition, signingIn, signedIn, signInFrame } = useLivePreviewSignIn(
+		site,
+		live
+	);
+	const awaitingSignIn = opening || ( signingIn && activeRealm === 'admin' );
 	const [ restartReveal, setRestartReveal ] = useState( false );
 	useEffect( () => {
 		if ( isRestarting ) setRestartReveal( true );
@@ -223,7 +231,8 @@ function SitePreviewContent( {
 		!! activeSurface &&
 		loadedFrames[ activeSurfaceKey ] !== getFrameKey( siteUrl, activeSurface );
 	const navigating = canPreview && ! rendered && ( browserState.loading || activeFrameLoading );
-	const canAnnotateSurface = ! blank && activeSurfaceKey !== 'database';
+	const canAnnotateSurface =
+		! blank && activeSurfaceKey !== 'database' && activeSurfaceKey !== 'terminal';
 	const canAnnotate =
 		canAnnotateSurface && ( activeSurfaceKey === 'email' || !! activeSurface?.inspectorReady );
 	// A frame's inspector comes from the bridge its site prints, which a page may lack.
@@ -236,6 +245,7 @@ function SitePreviewContent( {
 		viewportRef,
 		safePath,
 		!! onThumbnail &&
+			activeSurfaceKey !== 'terminal' &&
 			canPreview &&
 			! blank &&
 			! inactive &&
@@ -512,6 +522,8 @@ function SitePreviewContent( {
 			? __( 'Open a project page to annotate.' )
 			: activeSurfaceKey === 'database'
 			? __( 'Not available for Database' )
+			: activeSurfaceKey === 'terminal'
+			? __( 'Not available for Terminal' )
 			: missingFrameInspector && ! navigating
 			? __( 'This page can’t be annotated' )
 			: undefined,
@@ -565,7 +577,10 @@ function SitePreviewContent( {
 			data-browser-bar={ showBrowserBar || undefined }
 			aria-label={ __( 'Panel' ) }
 		>
-			{ showBrowserBar && ( narrow || activeSurfaceKey !== 'email' ) ? header : null }
+			{ showBrowserBar &&
+			( narrow || ( activeSurfaceKey !== 'email' && activeSurfaceKey !== 'terminal' ) )
+				? header
+				: null }
 			{ showBrowserBar && responsiveEnabled ? (
 				<ResponsiveToolbar
 					siteId={ site.id }
@@ -635,6 +650,21 @@ function SitePreviewContent( {
 									</SurfaceLayer>
 								);
 							}
+							if ( key === 'terminal' ) {
+								const terminalId = getTerminalId( surface.path );
+								return (
+									<SurfaceLayer key={ key } active={ active }>
+										{ terminalId && (
+											<TerminalView
+												key={ terminalId }
+												terminalId={ terminalId }
+												active={ active && ! collapsed && ! inactive }
+												onTitleChange={ onTitleChange }
+											/>
+										) }
+									</SurfaceLayer>
+								);
+							}
 							const frameKey = getFrameKey( siteUrl, surface );
 							const requestedUrl = resolvePreviewUrl(
 								siteUrl,
@@ -698,6 +728,7 @@ function SitePreviewContent( {
 											key={ `${ site.id }-${ key }#${ signedIn }` }
 											url={ frameSrc }
 											followRedirects={ live }
+											partition={ partition }
 											colorScheme={ previewBrowser.colorScheme }
 											allowImageAttachment={ !! onAttachPreviewImage }
 											reloadNonce={ surface.reloadNonce }

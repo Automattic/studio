@@ -102,7 +102,7 @@ Before adding text for the agent:
 
 ### Controlling the app
 
-The `ui_*` tools change the Studio app that shows the chat (`host.ui.control`), and its settings (`host.ui.settings`). They are behind the `agentUiControl` experimental feature.
+The `ui_*` tools change the Studio app that shows the chat (`host.ui.control`), and its settings (`host.ui.settings`).
 
 A tool sends one `UiControlAction` (`protocol/ui-control.ts`) to the app, which runs it in `apps/ui/src/features/agent-control` and answers with what it did. The app changes its UI store with the actions its own controls dispatch, so the agent never opens a menu on the way. Settings don't go through the window: the tool saves them in the config file and the app reads them again.
 
@@ -111,6 +111,8 @@ Rules every action keeps:
 - It never takes the user out of the chat on screen, and it changes only what is beside the chat that asks.
 - When the app can't do it, it throws with the reason, so the agent never reports something that didn't happen.
 - A setting that guards the agent or records the user's consent is in `UI_GUARDED_SETTINGS`, and the user approves each change.
+
+Where the app has terminals for the chat's site (`host.ui.terminals`), `ui_tabs` also opens a terminal tab, and `ui_state` gives each terminal tab's `terminalId`, which the terminal tools take. Closing the tab ends its terminal.
 
 To add one: add the action to `UiControlAction`, handle it in `use-agent-ui-control.ts`, offer it from the tool of its subject in `core/tools/ui-control.ts`, and name it in `apps/ui/src/features/commands/agent-coverage.test.ts`.
 

@@ -11,6 +11,7 @@ import {
 	Button,
 	handleCommandKey,
 	InputGroup,
+	Kbd,
 	Popover,
 	IconButton,
 	StudioIcon,
@@ -44,6 +45,7 @@ import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
 import { useUserSkillCommands } from '@/data/queries/use-site-agent-files';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
+import { useVoiceInput } from '@/data/use-voice-input';
 import { usePanelCommand } from '@/data/use-panel-command';
 import {
 	getStagedAnnotations,
@@ -81,6 +83,8 @@ import { useInlineComposer } from '@/features/composer/use-inline-composer';
 import { useLowCreditNotice } from './use-low-credit-notice';
 import { useModelAccess } from '@/features/composer/use-model-access';
 import { useModelSwitch } from '@/features/composer/use-model-switch';
+import { VoiceInputButton } from '@/features/composer/voice-input-button';
+import { VoiceWaveform } from '@/features/composer/voice-waveform';
 import { isImeComposing, matchesShortcutModifiers } from '@/lib/keyboard';
 import styles from './style.module.css';
 import {
@@ -152,6 +156,10 @@ interface ComposerProps {
 	ariaLabel?: string;
 	// The placeholder describes work in progress (e.g. the site starting).
 	placeholderBusy?: boolean;
+	// The next message the agent expects, offered in place of the placeholder: Tab takes it as the
+	// draft, Escape turns it down.
+	suggestion?: string;
+	onDismissSuggestion?: () => void;
 	onStartSite?: () => void;
 	onStopSite?: () => void;
 	onAnnotate?: () => void;
@@ -223,6 +231,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		placeholder: placeholderOverride,
 		ariaLabel,
 		placeholderBusy = false,
+		suggestion,
+		onDismissSuggestion,
 		onStartSite,
 		onStopSite,
 		onAnnotate,
@@ -426,6 +436,22 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			textareaRef.current?.focus();
 		}
 	};
+
+	const insertDictation = ( text: string ) => {
+		const editor = textareaRef.current;
+		const start = Math.min( editor?.selectionStart ?? value.length, value.length );
+		const end = Math.min( editor?.selectionEnd ?? start, value.length );
+		const before = value.slice( 0, start );
+		const after = value.slice( end );
+		const inserted =
+			( before && ! /\s$/.test( before ) ? ' ' : '' ) +
+			text +
+			( after && ! /^\s/.test( after ) ? ' ' : '' );
+		insertedCursorRef.current = before.length + inserted.length;
+		setValue( before + inserted + after );
+		editor?.focus();
+	};
+	const voice = useVoiceInput( insertDictation );
 
 	useLayoutEffect( () => {
 		const cursor = insertedCursorRef.current;
@@ -835,6 +861,16 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		placeholderOverride ??
 		/* translators: %s: the product name. */
 		sprintf( __( 'Work with %s' ), 'WordPress Studio' );
+	const shownSuggestion =
+		suggestion &&
+		! busy &&
+		! thread &&
+		! draftEdit.editing &&
+		! placeholderBusy &&
+		! voice.getLevel &&
+		editorValue.length === 0
+			? suggestion
+			: undefined;
 	const sendLabel = steerFirst
 		? __( 'Steer message' )
 		: queueMessage
@@ -967,18 +1003,28 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 						/>
 					) : null }
 					<div className={ styles.inputArea }>
-						{ editorValue.length === 0 ? (
-							<span className={ styles.placeholder } aria-hidden="true">
-								<span className={ placeholderBusy ? 'studio-shimmer' : undefined }>
-									{ placeholder }
+						{ editorValue.length === 0 && ! voice.getLevel ? (
+							shownSuggestion ? (
+								<span className={ styles.suggestion } aria-hidden="true">
+									<span className={ styles.suggestionText }>{ shownSuggestion }</span>
+									<Kbd>{ __( 'Tab' ) }</Kbd>
 								</span>
-							</span>
+							) : (
+								<span className={ styles.placeholder } aria-hidden="true">
+									<span className={ placeholderBusy ? 'studio-shimmer' : undefined }>
+										{ placeholder }
+									</span>
+								</span>
+							)
 						) : null }
 						<SkillEditor
 							ref={ textareaRef }
 							skills={ sheet.skills }
-							placeholder={ placeholder }
+							placeholder={ shownSuggestion ?? placeholder }
 							aria={ {
+								'aria-description': shownSuggestion
+									? __( 'Press Tab to use the suggested message.' )
+									: undefined,
 								'aria-keyshortcuts': canSteerDraft
 									? isAppleOS()
 										? 'Meta+Enter'
@@ -1052,6 +1098,18 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 									finishDraftEdit( false );
 									return;
 								}
+								const plainKey =
+									! event.shiftKey && ! event.altKey && ! event.ctrlKey && ! event.metaKey;
+								if (
+									shownSuggestion &&
+									plainKey &&
+									( event.key === 'Tab' || event.key === 'Escape' )
+								) {
+									event.preventDefault();
+									if ( event.key === 'Tab' ) setValue( shownSuggestion );
+									onDismissSuggestion?.();
+									return;
+								}
 								if ( event.key === 'Escape' && busy ) {
 									event.preventDefault();
 									void onInterrupt();
@@ -1063,6 +1121,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								}
 							} }
 						/>
+						{ voice.getLevel ? (
+							<VoiceWaveform
+								getLevel={ voice.getLevel }
+								className={ editorValue ? styles.waveform : styles.emptyWaveform }
+							/>
+						) : null }
 					</div>
 					<div className={ styles.leftActions }>
 						{ siteFiles ? (
@@ -1144,6 +1208,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 									onThinkingChange={ onThinkingChange }
 								/>
 							) ) }
+						<VoiceInputButton voice={ voice } />
 						{ draftEdit.editing ? (
 							<>
 								<Button variant="ghost" onClick={ () => finishDraftEdit( false ) }>

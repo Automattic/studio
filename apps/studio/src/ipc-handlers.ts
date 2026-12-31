@@ -108,6 +108,12 @@ import {
 } from '@studio/common/lib/sync/local-file-tree';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import { createUploadPath } from '@studio/common/lib/uploads';
+import {
+	getVoiceInputStatus as readVoiceInputStatus,
+	prepareVoiceInput as downloadVoiceInputModel,
+	transcribeVoiceInput as transcribeVoiceInputSamples,
+} from '@studio/common/lib/voice-input';
+import type { SpeechModelId, VoiceInputStatus } from '@studio/common/lib/voice-input-format';
 import { getStudioUserAgent } from '@studio/common/lib/user-agent';
 import { supportedEditorConfig, SupportedEditor } from '@studio/common/lib/user-settings/editor';
 import {
@@ -272,6 +278,7 @@ export {
 	getSitePublishStatus,
 	cancelSyncOperation,
 	connectLiveSite,
+	openLivePreview,
 	signInLivePreview,
 	getSiteCreationVisibility,
 	getSiteConversation,
@@ -343,6 +350,15 @@ export {
 
 export { notifySiteMentions } from 'src/lib/site-mention-notifications';
 export { importSite, exportSite } from 'src/modules/import-export/lib/ipc-handlers';
+
+export {
+	openTerminal,
+	getTerminalSnapshot,
+	writeTerminal,
+	resizeTerminal,
+	closeTerminal,
+	getTerminalLook,
+} from 'src/modules/terminal/terminals';
 
 export async function recordAnalyticsEvent(
 	_event: IpcMainInvokeEvent,
@@ -1476,6 +1492,28 @@ export async function saveUploadedFile(
 	const { path } = createUploadPath( name );
 	await fsPromises.writeFile( path, Buffer.from( data ) );
 	return path;
+}
+
+export function getVoiceInputStatus(
+	_event: IpcMainInvokeEvent,
+	model?: SpeechModelId
+): Promise< VoiceInputStatus > {
+	return readVoiceInputStatus( model );
+}
+
+export function prepareVoiceInput(
+	_event: IpcMainInvokeEvent,
+	model?: SpeechModelId
+): Promise< void > {
+	return downloadVoiceInputModel( model );
+}
+
+export function transcribeVoiceInput(
+	_event: IpcMainInvokeEvent,
+	samples: ArrayBuffer,
+	language?: string
+): Promise< string > {
+	return transcribeVoiceInputSamples( new Float32Array( samples ), { language } );
 }
 
 export async function readLocalMediaFile(

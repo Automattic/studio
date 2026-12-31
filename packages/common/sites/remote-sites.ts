@@ -246,6 +246,18 @@ export async function runSitesAction(
 	return run( await config( provider ), action, values, site );
 }
 
+export async function openSiteFile(
+	provider: SitesProvider,
+	id: Site[ 'id' ],
+	url: string
+): Promise< Response > {
+	const open = sites( provider ).openFile;
+	if ( ! open ) {
+		throw new Error( `${ getProvider( provider.id ).label } sites have no chat files.` );
+	}
+	return open( await config( provider ), id, url );
+}
+
 // What a selective pull needs: the latest backup, and the files in it.
 export async function getRemoteBackupId(
 	provider: SitesProvider,

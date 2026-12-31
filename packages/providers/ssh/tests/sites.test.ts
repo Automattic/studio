@@ -12,6 +12,7 @@ import {
 import { type AddressInfo } from 'node:net';
 import path from 'node:path';
 import { text } from 'node:stream/consumers';
+import { setTimeout } from 'node:timers/promises';
 import { normalizeContext, type AssistantMessage } from '@earendil-works/pi-ai';
 import { describe, expect, it, vi } from 'vitest';
 import { setSshAgentHost, startPreviewProxy } from '../../services';
@@ -465,10 +466,10 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 			seen.push( { url: req.url, headers: req.headers } );
 			if ( req.url === '/moved.png' ) {
 				res.writeHead( 302, { Location: 'http://127.0.0.1/secret' } ).end();
-			} else if ( req.url === '/huge.zip' ) {
-				res.writeHead( 200 ).end( Buffer.alloc( 33 * 1024 * 1024 ) );
 			} else if ( req.url === '/uploads/menu.png' ) {
 				res.writeHead( 200, { 'Content-Type': 'image/png; charset=binary' } ).end( 'png' );
+			} else if ( req.url === '/uploads/video.mp4' ) {
+				res.end( Buffer.alloc( 1_000_000 ) );
 			} else {
 				res.writeHead( 404 ).end( 'Not found' );
 			}
@@ -483,19 +484,33 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 			contentDir: `${ folder }/wp-content`,
 			url,
 		};
-		const read = ( file: string ) =>
-			sshSites.action!( undefined, 'readConversationFile', { url: file }, remote );
+		setSshAgentHost( {
+			findSite: async ( id ) => ( id === remote.id ? remote : undefined ),
+			getKeychain: async () => undefined as never,
+		} );
+		const read = ( file: string ) => sshSites.openFile!( undefined, remote.id, file );
 		try {
-			await expect( read( `${ url }/uploads/menu.png` ) ).resolves.toEqual( {
-				data: Buffer.from( 'png' ).toString( 'base64' ),
-				mediaType: 'image/png',
+			const file = await read( `${ url }/uploads/menu.png` );
+			expect( await file.text() ).toBe( 'png' );
+			expect( Object.fromEntries( file.headers ) ).toMatchObject( {
+				'content-type': 'image/png; charset=binary',
+				// So a page or script from the site never runs as the app's own.
+				'content-disposition': 'attachment',
+				'x-content-type-options': 'nosniff',
 			} );
 			expect( seen[ 0 ].headers ).not.toHaveProperty( 'authorization' );
 			expect( readFileSync( path.join( server.dir, 'args' ), 'utf8' ) ).toContain( '-W' );
 
+			// The site closes the connection, and ssh ends, well before a slow reader has it all.
+			let size = 0;
+			for await ( const chunk of ( await read( `${ url }/uploads/video.mp4` ) ).body! ) {
+				size += chunk.length;
+				await setTimeout( 25 );
+			}
+			expect( size ).toBe( 1_000_000 );
+
 			await expect( read( `${ url }/missing.png` ) ).rejects.toThrow( 'couldn’t be read' );
 			await expect( read( `${ url }/moved.png` ) ).rejects.toThrow( 'couldn’t be read' );
-			await expect( read( `${ url }/huge.zip` ) ).rejects.toThrow( 'too large' );
 			const requests = seen.length;
 			for ( const other of [ 'http://127.0.0.1:1/a.png', 'https://example.test/a.png', 'nope' ] ) {
 				await expect( read( other ) ).rejects.toThrow( 'couldn’t be read' );

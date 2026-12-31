@@ -1,11 +1,12 @@
 import { attachmentRows } from '../image-gallery/rows';
-import { useConnector } from '@/data/core';
+import { useConnector, type SiteDetails } from '@/data/core';
+import { useSiteAddress } from '@/data/queries/use-site-file';
 import { galleryId, imageEntry } from '@/data/image-reply';
 import toolStyles from '@/features/chats/tool-link/style.module.css';
 import { mentionPattern } from '@studio/agent/protocol/bot-mention';
 import { AgentAvatar } from '@/lib/agent-avatar';
 import { AuthorMenu } from '@/features/chats/author-menu';
-import { SiteImage, useOpenSiteFile } from '@/features/chats/site-files';
+import { SiteImage, useServerLink } from '@/features/chats/site-files';
 import { chatMentionPattern } from '@/lib/chat-mention';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { AttachmentChip, AttachmentChipTrigger } from '@studio/ds';
@@ -128,24 +129,42 @@ function ReferenceChip( {
 	);
 }
 
-function SiteFileChip( { url, filename, mediaType }: SiteConversationFile ) {
-	const connector = useConnector();
-	const open = useOpenSiteFile( url, filename );
+function FileChip( {
+	url,
+	filename,
+	mediaType,
+	...props
+}: SiteConversationFile & ComponentProps< typeof AttachmentChip > ) {
 	return (
 		<AttachmentChip
 			render={ <a href={ url } target="_blank" rel="noopener noreferrer" /> }
 			className={ styles.userAttachment }
 			title={ filename }
-			// The Desktop app drops plain `target="_blank"` navigations.
-			onClick={ ( event ) => {
-				event.preventDefault();
-				void connector.openExternalUrl( url );
-			} }
-			{ ...open }
+			{ ...props }
 		>
 			<AttachmentIcon kind="file" mimeType={ mediaType } />
 			<span className={ styles.userAttachmentName }>{ filename }</span>
 		</AttachmentChip>
+	);
+}
+
+function ServerFileChip( { site, file }: { site: SiteDetails; file: SiteConversationFile } ) {
+	return <FileChip { ...file } { ...useServerLink( site, file.url, file.filename ) } />;
+}
+
+function SiteFileChip( file: SiteConversationFile ) {
+	const connector = useConnector();
+	const { serverSite } = useSiteAddress( file.url );
+	if ( serverSite ) return <ServerFileChip site={ serverSite } file={ file } />;
+	return (
+		<FileChip
+			{ ...file }
+			// The Desktop app drops plain `target="_blank"` navigations.
+			onClick={ ( event ) => {
+				event.preventDefault();
+				void connector.openExternalUrl( file.url );
+			} }
+		/>
 	);
 }
 

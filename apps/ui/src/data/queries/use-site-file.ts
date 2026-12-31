@@ -1,13 +1,11 @@
 import { isLoopbackHost } from '@studio/providers';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
 import { errorMessage, toast } from '@/data/app-messages';
-import { useConnector, type Connector, type SiteDetails } from '@/data/core';
+import { useConnector } from '@/data/core';
+import { download } from '@/data/core/connectors/browser-tab';
 import { useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
-import type { SiteFileData } from '@studio/providers';
-
-type Remote = NonNullable< SiteDetails[ 'liveRemote' ] >;
 
 function parseUrl( value: string | undefined ) {
 	try {
@@ -18,68 +16,32 @@ function parseUrl( value: string | undefined ) {
 }
 
 /**
- * How to open an address from the chat's site: `remote` when it is on that live site, and
- * `serverOnly` when only the site's server can open it, as `localhost` there isn't this computer.
+ * How to open an address from the chat's site: `file` is where the app itself answers with it, when
+ * it is on that live site, and `serverSite` the site when only its server can open the address, as
+ * `localhost` there isn't this computer.
  */
 export function useSiteAddress( url: string | undefined ) {
+	const connector = useConnector();
 	const preview = useOptionalSessionPreviewUI();
 	const site = useWorkspaceSites()?.find( ( { id } ) => id === preview?.siteId );
-	const liveRemote = site?.liveRemote;
-	const home = parseUrl( liveRemote?.site.url );
-	const remote = home && home.origin === parseUrl( url )?.origin ? liveRemote : undefined;
+	const remote = site?.liveRemote;
+	const home = parseUrl( remote?.site.url );
+	if ( ! url || ! remote || ! home || home.origin !== parseUrl( url )?.origin ) return {};
 	return {
-		site,
-		remote,
-		serverOnly: remote?.provider === 'ssh' && isLoopbackHost( home!.hostname ),
+		file: connector.siteFileUrl?.( remote.provider, String( remote.site.id ), url ),
+		serverSite: remote.provider === 'ssh' && isLoopbackHost( home.hostname ) ? site : undefined,
 	};
 }
 
-async function readFile( connector: Connector, { provider, site }: Remote, url: string ) {
-	return ( await connector.runSitesAction( provider, 'readConversationFile', {
-		site: String( site.id ),
-		url,
-	} ) ) as SiteFileData;
-}
-
-/** An image on the chat's site as a data URL, read over the connection to the site. */
-export function useSiteImage( url: string, remote: Remote | undefined ) {
-	const connector = useConnector();
-	return useQuery( {
-		queryKey: [ 'site-image', remote?.provider, remote?.site.id, url ],
-		queryFn: async () => {
-			const { data, mediaType } = await readFile( connector, remote!, url );
-			if ( ! mediaType.startsWith( 'image/' ) ) throw new Error( 'Not an image' );
-			return `data:${ mediaType };base64,${ data }`;
-		},
-		enabled: !! remote,
-		staleTime: Infinity,
-		retry: false,
-		meta: { persist: false },
-	} );
-}
-
-/** Saves a file only the site's server can open: a dialog in the Desktop app, Downloads elsewhere. */
 export function useSaveSiteFile() {
-	const connector = useConnector();
 	return useMutation( {
-		mutationFn: async ( {
-			remote,
-			url,
-			filename,
-		}: {
-			remote: Remote;
-			url: string;
-			filename: string;
-		} ) => {
-			const { data } = await readFile( connector, remote, url );
-			const bytes = Uint8Array.from( atob( data ), ( char ) => char.charCodeAt( 0 ) );
+		mutationFn: async ( { file, filename }: { file: string; filename: string } ) => {
+			const response = await fetch( file );
+			if ( ! response.ok ) {
+				throw new Error( ( await response.json() ).error );
+			}
 			// Without its type, so a page from the site can't open as one of the app's own.
-			const blob = URL.createObjectURL( new Blob( [ bytes ] ) );
-			const anchor = document.createElement( 'a' );
-			anchor.href = blob;
-			anchor.download = filename;
-			anchor.click();
-			setTimeout( () => URL.revokeObjectURL( blob ), 60_000 );
+			download( await response.arrayBuffer(), filename );
 		},
 		onError: ( error ) =>
 			toast.error( __( 'Couldn’t open the file' ), { description: errorMessage( error ) } ),

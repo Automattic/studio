@@ -423,6 +423,7 @@ export function createInMemoryConnector(
 		runSitesAction: async ( _provider, action ) => {
 			throw new Error( `The ${ action } action is not faked` );
 		},
+		siteFileUrl: ( _provider, _site, url ) => url,
 		resolveRemoteSite: async () => {
 			throw new Error( 'resolveRemoteSite is not faked' );
 		},

@@ -2,11 +2,11 @@ import { useConnector } from '@/data/core';
 import { useIsSiteBusy, useSites } from '@/data/queries/use-sites';
 import { useSiteAddress } from '@/data/queries/use-site-file';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
-import { useOpenSiteFile } from '@/features/chats/site-files';
+import { useServerLink } from '@/features/chats/site-files';
 import { getSiteUrl, useSiteToolActions } from '@/features/sites';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
-import type { MouseEvent, ReactNode } from 'react';
+import type { ComponentProps, MouseEvent, ReactNode } from 'react';
 
 // The path and query of `href` when it points at `site`, else null.
 export function sitePathForUrl( site: SiteDetails, href: string ): string | null {
@@ -44,23 +44,10 @@ function isModifiedClick( event: MouseEvent ) {
 function Anchor( {
 	href,
 	children,
-	onClick,
-	onAuxClick,
-}: {
-	href?: string;
-	children: ReactNode;
-	onClick: ( event: MouseEvent< HTMLAnchorElement > ) => void;
-	onAuxClick?: ( event: MouseEvent< HTMLAnchorElement > ) => void;
-} ) {
+	...props
+}: Omit< ComponentProps< 'a' >, 'className' | 'target' | 'rel' > ) {
 	return (
-		<a
-			className={ styles.a }
-			href={ href }
-			onClick={ onClick }
-			onAuxClick={ onAuxClick }
-			target="_blank"
-			rel="noreferrer noopener"
-		>
+		<a className={ styles.a } href={ href } target="_blank" rel="noreferrer noopener" { ...props }>
 			{ children }
 		</a>
 	);
@@ -96,8 +83,6 @@ function SiteLink( {
 	);
 }
 
-// A link to a live site only its server can open, so the system browser can't. The preview reaches
-// its pages in the Desktop app, and its files are saved.
 function ServerLink( {
 	site,
 	href,
@@ -107,25 +92,9 @@ function ServerLink( {
 	href: string;
 	children: ReactNode;
 } ) {
-	const connector = useConnector();
-	const { openPath } = useSiteToolActions( site, { liveUrl: site.url?.replace( /\/+$/, '' ) } );
-	const { pathname, search, hash } = new URL( href );
-	const filename = uploadedFilename( pathname );
-	const file = useOpenSiteFile( filename && href, filename ?? '' );
-	const openPage = ( event: MouseEvent< HTMLAnchorElement > ) => {
-		event.preventDefault();
-		if ( connector.openLivePreview ) {
-			openPath( `${ pathname }${ search }${ hash }` );
-		} else {
-			void connector.openExternalUrl( href );
-		}
-	};
+	const link = useServerLink( site, href, uploadedFilename( new URL( href ).pathname ) );
 	return (
-		<Anchor
-			href={ href }
-			onClick={ file?.onClick ?? openPage }
-			onAuxClick={ ( event ) => event.preventDefault() }
-		>
+		<Anchor href={ href } { ...link }>
 			{ children }
 		</Anchor>
 	);
@@ -139,10 +108,10 @@ export function ChatLink( { href, children }: { href?: string; children: ReactNo
 	const preview = useOptionalSessionPreviewUI();
 	const { data: sites } = useSites();
 	const site = sites?.find( ( site ) => site.id === preview?.siteId );
-	const address = useSiteAddress( href );
-	if ( href && address.site && address.serverOnly ) {
+	const { serverSite } = useSiteAddress( href );
+	if ( href && serverSite ) {
 		return (
-			<ServerLink site={ address.site } href={ href }>
+			<ServerLink site={ serverSite } href={ href }>
 				{ children }
 			</ServerLink>
 		);

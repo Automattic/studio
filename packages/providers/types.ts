@@ -657,12 +657,6 @@ export interface SiteConversationFile {
 	mediaType: string;
 }
 
-// What `readConversationFile` resolves: the file's bytes in base64.
-export interface SiteFileData {
-	data: string;
-	mediaType: string;
-}
-
 interface SiteQuestion {
 	text: string;
 	choices: { label: string; description?: string }[];
@@ -949,6 +943,8 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		id: Site[ 'id' ],
 		options: SiteAgentOptions & { agentId: SiteAgent[ 'id' ] }
 	): AiConnection;
+	// Opens a file on the site that a chat links to, for the UI, which can't always load it itself.
+	openFile?( config: Config | undefined, id: Site[ 'id' ], url: string ): Promise< Response >;
 	// The conversations one of the site's agents keeps on the site, for the user to read.
 	conversations?: {
 		// The agents that can take part, under the ids the conversations use.

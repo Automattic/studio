@@ -163,6 +163,7 @@ function mockElectron() {
 				openExternal: vi.fn().mockResolvedValue( undefined ),
 			},
 			clipboard: { writeText: vi.fn() },
+			protocol: { registerSchemesAsPrivileged: vi.fn(), handle: vi.fn() },
 		};
 	} );
 

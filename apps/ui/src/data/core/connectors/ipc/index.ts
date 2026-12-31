@@ -1,5 +1,5 @@
 import { readTourProgress, tourProgressPatch } from '../tour-progress';
-import { DEBUG_LOG_RELATIVE_PATH } from '@studio/common/constants';
+import { DEBUG_LOG_RELATIVE_PATH, SITE_FILE_SCHEME } from '@studio/common/constants';
 import {
 	getErrorMessage,
 	stripCliErrorEnvelope,
@@ -986,6 +986,8 @@ export function createIpcConnector(): Connector {
 		},
 
 		connectLiveSite: ( remoteSite ) => ipcApi.connectLiveSite( remoteSite ),
+		siteFileUrl: ( provider, site, url ) =>
+			`${ SITE_FILE_SCHEME }://file/?${ new URLSearchParams( { provider, site, url } ) }`,
 		openLivePreview: ( siteId ) => ipcApi.openLivePreview( siteId ),
 		signInLivePreview: ( siteId ) => ipcApi.signInLivePreview( siteId ),
 		prefetchBlueprintPackages( blueprint ) {

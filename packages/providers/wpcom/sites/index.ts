@@ -2,7 +2,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { NotConnectedError, RemoteSiteError } from '../../errors';
 import { isSiteConversationAction } from '../../site-conversation-actions';
-import { READ_CONVERSATION_FILE, readSiteFile } from '../../site-file-read';
+import { openSiteFile } from '../../site-file-read';
 import {
 	listSshCheckpoints,
 	restoreSshCheckpoint,
@@ -348,11 +348,11 @@ async function pushThroughJetpack(
 }
 
 export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
+	async openFile( config, id, url ) {
+		const site = await findSite( requireToken( config ), String( id ) );
+		return openSiteFile( url, site.url );
+	},
 	async action( config, name, input ) {
-		if ( name === READ_CONVERSATION_FILE ) {
-			const site = await findSite( requireToken( config ), input.site );
-			return readSiteFile( input.url, site.url );
-		}
 		if ( isSiteConversationAction( name ) ) {
 			const blogId = z.coerce.number().int().positive().parse( input.site );
 			return runConversationAction( { token: requireToken( config ), blogId }, name, input );

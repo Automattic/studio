@@ -15,13 +15,11 @@ it( 'reads a chat’s file from the site only, without the account’s token', a
 			new Response( 'png', { headers: { 'Content-Type': 'image/png' } } )
 	);
 	vi.stubGlobal( 'fetch', send );
-	const read = ( url: string ) =>
-		wpcomSites.action!( { token: 'secret' } as never, 'readConversationFile', {
-			site: '123',
-			url,
-		} );
+	const read = ( url: string ) => wpcomSites.openFile!( { token: 'secret' } as never, 123, url );
 	const url = 'https://bakery.test/wp-content/uploads/menu.png';
-	await expect( read( url ) ).resolves.toEqual( { data: 'cG5n', mediaType: 'image/png' } );
+	const file = await read( url );
+	expect( await file.text() ).toBe( 'png' );
+	expect( file.headers.get( 'content-type' ) ).toBe( 'image/png' );
 	expect( send ).toHaveBeenCalledExactlyOnceWith(
 		url,
 		expect.objectContaining( { redirect: 'error' } )

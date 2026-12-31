@@ -7,7 +7,7 @@ import { runSiteAbility } from '../site-abilities';
 import { isSiteInviteAction, runSiteInviteAction } from '../site-invites';
 import { isSiteApprovalAction } from '../site-approvals';
 import { isLoopbackHost } from '../loopback';
-import { READ_CONVERSATION_FILE, readSiteFile } from '../site-file-read';
+import { openSiteFile } from '../site-file-read';
 import { runAgentRestAbility } from '../site-file-upload';
 import { isSiteConversationAction, runSiteConversationAction } from '../site-conversation-actions';
 import {
@@ -19,7 +19,7 @@ import {
 	sshHostInput,
 } from './address';
 import { agentForward } from './agent-forward';
-import { connectAgent, listSiteAgents, resolveAgentEndpoint, runPhp } from './agent';
+import { connectAgent, findSshSite, listSiteAgents, resolveAgentEndpoint, runPhp } from './agent';
 import { listSshCheckpoints, restoreSshCheckpoint, validateCheckpointId } from './checkpoints';
 import { sshProvider, type SshSite } from './descriptor';
 import { openLiveSite } from './live';
@@ -134,13 +134,14 @@ async function resolve( from: ResolveFrom ): Promise< SshSite > {
 }
 
 // A loopback address is the server's own, so its files come through SSH.
-async function readFile( site: SshSite, url: string ) {
+async function openFile( id: string, url: string ) {
+	const site = await findSshSite( id );
 	const { hostname, origin, protocol } = new URL( site.url );
 	if ( ! isLoopbackHost( hostname ) ) {
-		return readSiteFile( url, origin );
+		return openSiteFile( url, origin );
 	}
 	const target = connection( site );
-	return readSiteFile( url, origin, async ( ...request ) => {
+	return openSiteFile( url, origin, async ( ...request ) => {
 		if ( protocol !== 'http:' ) throw new Error( 'SSH forwards only plain HTTP.' );
 		await keepSsh( target );
 		return agentForward( target, origin )( ...request );
@@ -150,6 +151,7 @@ async function readFile( site: SshSite, url: string ) {
 export const sshSites: SitesServices< undefined, SshSite > = {
 	// The connections are the sites: the user connects each one.
 	list: async () => [],
+	openFile: ( _config, id, url ) => openFile( id, url ),
 	resolve: ( _config, from ) => resolve( from ),
 	agent: ( _config, id, options ) => connectAgent( id, options, connection ),
 	conversations: {
@@ -167,7 +169,6 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 			return addSshHost( parseForm( sshHostInput(), { port: '', key: '', ...input } ) );
 		}
 		if ( site ) {
-			if ( name === READ_CONVERSATION_FILE ) return readFile( site, input.url );
 			// The site takes a decision only from someone signed in, which WP-CLI isn't.
 			if ( name === 'uploadConversationFile' || isSiteApprovalAction( name ) ) {
 				const agentId = input.agentId || site.agents?.[ 0 ]?.id;

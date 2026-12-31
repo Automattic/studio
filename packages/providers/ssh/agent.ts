@@ -56,6 +56,14 @@ async function readSiteAgents( site: SshSite, connection: ( site: SshSite ) => S
 	return siteAgentsSchema.safeParse( output ).data ?? [];
 }
 
+export async function findSshSite( id: string ): Promise< SshSite > {
+	const site = await host?.findSite( id );
+	if ( ! site ) {
+		throw new RemoteSiteError( __( 'This site is no longer connected.' ), 'ssh_site' );
+	}
+	return site;
+}
+
 export async function listSiteAgents( id: string, connection: ( site: SshSite ) => SshConnection ) {
 	const site = await host?.findSite( id );
 	return site ? describeSiteAgents( await readSiteAgents( site, connection ) ) : [];

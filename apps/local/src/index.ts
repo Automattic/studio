@@ -244,6 +244,7 @@ import {
 	activateRemoteSite,
 	setSiteVisibility,
 	resolveRemoteSite,
+	openSiteFile,
 	runSitesAction,
 	createRemoteSite,
 	getRemoteBackupId,
@@ -2441,6 +2442,21 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				await connectPublishingSite( provider, req.params.id, req.body );
 				res.sendStatus( 204 );
 			}
+		} )
+	);
+
+	api.get(
+		'/remote-sites/:provider/file',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( ! provider ) return;
+			const file = await openSiteFile(
+				getProviderServices( provider ),
+				String( req.query.site ),
+				String( req.query.url )
+			);
+			res.setHeaders( file.headers );
+			await pipeline( file.body!, res );
 		} )
 	);
 

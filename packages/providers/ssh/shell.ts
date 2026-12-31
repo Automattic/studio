@@ -4,7 +4,7 @@ import { createReadStream, existsSync } from 'node:fs';
 import { lstat, mkdir, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { Duplex, Readable } from 'node:stream';
+import { Duplex, PassThrough, Readable } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { __, sprintf } from '@wordpress/i18n';
 import { RemoteSiteError } from '../errors';
@@ -702,7 +702,12 @@ export async function forwardSsh(
 			}
 		} );
 	} );
-	const stream = Duplex.from( { readable: child.stdout, writable: child.stdin } );
+	// ssh ends as soon as the site closes the connection. Paired directly, its input closing would
+	// drop what is still to be read of its output.
+	const input = new PassThrough();
+	input.pipe( child.stdin ).on( 'error', () => undefined );
+	child.stdout.once( 'end', () => input.end() );
+	const stream = Duplex.from( { readable: child.stdout, writable: input } );
 	stream.on( 'error', () => undefined );
 	stream.on( 'close', () => child.kill() );
 	return { stream, failure };

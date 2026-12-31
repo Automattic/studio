@@ -26,6 +26,7 @@ export function recordTransfer(
 export function recordDatabaseSync( connection: SiteConnection, syncedAt: number | undefined ) {
 	if ( syncedAt !== undefined ) {
 		connection.lastDatabaseSyncTimestamp = new Date( syncedAt ).toISOString();
+		delete connection.databaseRestored;
 	} else if ( connection.lastDatabaseSyncTimestamp === undefined ) {
 		// Saved before database syncs were recorded: the last sync of any kind is the best guess,
 		// and it stops being one once this sync moves it.

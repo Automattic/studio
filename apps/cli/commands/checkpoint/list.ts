@@ -1,4 +1,4 @@
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import CliTable3 from 'cli-table3';
 import { format } from 'date-fns/format';
 import { listCheckpoints } from 'cli/lib/checkpoints';
@@ -6,6 +6,7 @@ import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { getColumnWidths } from 'cli/lib/utils';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
+import { describeContents, remoteCheckpoints } from './remote';
 import type { Checkpoint } from '@studio/common/sites/checkpoints';
 
 const logger = new Logger< string >();
@@ -26,7 +27,48 @@ function describeOrigin( origin: Checkpoint[ 'origin' ] ): string {
 }
 
 /** Prints the site's checkpoints, newest first, as a table or as JSON. */
-export async function runCommand( siteFolder: string, outputFormat: 'table' | 'json' ) {
+export async function runCommand(
+	siteFolder: string,
+	outputFormat: 'table' | 'json',
+	remoteSite?: string
+) {
+	if ( remoteSite !== undefined ) {
+		const { checkpoints, resolve } = remoteCheckpoints( remoteSite );
+		const { config, remote } = await resolve( await getSiteByFolder( siteFolder ) );
+		const backups = await checkpoints.list( config, remote );
+		logger.reportResult( backups );
+		if ( outputFormat === 'json' ) {
+			console.log( JSON.stringify( backups ) );
+		} else if ( ! backups.length ) {
+			console.log( __( 'No server checkpoints' ) );
+		} else {
+			const table = new CliTable3( {
+				head: [ __( 'ID' ), __( 'Date' ), __( 'Contents' ) ],
+				wordWrap: true,
+				// Wide enough for a whole ID and date, which `checkpoint restore` needs copied exactly.
+				colWidths: [ 20, 18, getColumnWidths( [ 0.24, 0.26, 0.5 ] )[ 2 ] ],
+				style: { head: [], border: [] },
+			} );
+			for ( const backup of backups ) {
+				const details = backup.unknownOrigin
+					? sprintf(
+							/* translators: %s: path to the server checkpoint folder */
+							__( 'Unknown origin: %s' ),
+							backup.unknownOrigin.path
+					  ) +
+					  '\n' +
+					  describeContents( backup )
+					: describeContents( backup );
+				table.push( [
+					backup.id,
+					format( new Date( backup.createdAt ), 'yyyy-MM-dd HH:mm' ),
+					details,
+				] );
+			}
+			console.log( table.toString() );
+		}
+		return;
+	}
 	const site = await getSiteByFolder( siteFolder );
 	const checkpoints = await listCheckpoints( site.id );
 	logger.reportResult( checkpoints );
@@ -60,15 +102,20 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 		command: 'list',
 		describe: __( 'List the site’s checkpoints' ),
 		builder: ( yargs ) =>
-			yargs.option( 'format', {
-				type: 'string',
-				choices: [ 'table', 'json' ] as const,
-				default: 'table' as const,
-				description: __( 'Output format' ),
-			} ),
+			yargs
+				.option( 'remote-site', {
+					type: 'string',
+					description: __( 'List checkpoints on a connected remote site' ),
+				} )
+				.option( 'format', {
+					type: 'string',
+					choices: [ 'table', 'json' ] as const,
+					default: 'table' as const,
+					description: __( 'Output format' ),
+				} ),
 		handler: async ( argv ) => {
 			try {
-				await runCommand( argv.path, argv.format );
+				await runCommand( argv.path, argv.format, argv.remoteSite );
 			} catch ( error ) {
 				logger.reportError(
 					error instanceof LoggerError

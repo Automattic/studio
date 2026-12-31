@@ -136,6 +136,13 @@ studio checkpoint list --path ~/Studio/my-site
 studio checkpoint restore <id> --path ~/Studio/my-site
 ```
 
+For a connected SSH or WordPress.com site, add `--remote-site` to list and restore the backups left on the server by pushes. A non-interactive restore requires `--yes` and reports the checkpoint ID you can restore to undo it.
+
+```bash
+studio checkpoint list --remote-site ssh:example.test --format json --path ~/Studio/my-site
+studio checkpoint restore <id> --remote-site ssh:example.test --yes --path ~/Studio/my-site
+```
+
 ## Email
 
 A local site does not deliver email. WordPress Studio saves each message the site sends, such as a contact form notification or a password reset, so you can check it.

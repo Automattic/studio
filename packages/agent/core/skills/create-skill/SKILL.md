@@ -45,7 +45,7 @@ If `save_skill` saves only to your bot, call it without a scope. Use the existin
 
 Otherwise, call `save_skill` once, with `scope` set to `site` (and the active site) or `all_sites`. Do not write the file yourself.
 
-For the user's site or global skills, if the name is taken, do not replace the other skill: pick another name that still says the task and save again. If the user wanted to change the skill that exists, load it with the Skill tool, which says where it is, and edit its `SKILL.md`.
+To change one of the user's site or global skills, load it with the Skill tool, which says where it is, and edit its `SKILL.md`.
 
 ## 5. Tell the user
 

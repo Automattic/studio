@@ -1,10 +1,10 @@
 import { __ } from '@wordpress/i18n';
 import { ConnectError } from '../errors';
-import { metaConnectInput } from './descriptor';
+import { metaCatalog, MODELS_URL } from './catalog';
+import { META_CHEAP_MODEL, metaConnectInput } from './descriptor';
 import type { MetaConfig } from './config';
 import type { AccountServices } from '../types';
 
-export const MODELS_URL = 'https://api.meta.ai/v1/models';
 const REQUEST_TIMEOUT_MS = 15_000;
 
 // Listing models costs nothing. Only a key Meta rejects is refused; one it can't check (offline,
@@ -22,6 +22,6 @@ export const metaAccount: AccountServices< MetaConfig > = {
 		if ( response?.status === 401 ) {
 			throw new ConnectError( __( 'Meta rejected this API key. Check the key and try again.' ) );
 		}
-		return { apiKey: parsed.data.apiKey };
+		return metaCatalog.withAccountModels( { apiKey: parsed.data.apiKey }, META_CHEAP_MODEL );
 	},
 };

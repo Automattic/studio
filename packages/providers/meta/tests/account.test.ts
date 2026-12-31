@@ -39,6 +39,15 @@ describe( 'meta account', () => {
 		);
 	} );
 
+	it( 'saves only the models the key may use', async () => {
+		fetchMock.mockImplementation( async () =>
+			Response.json( { data: [ { id: 'muse-wonder-1.0' } ] } )
+		);
+		await expect(
+			metaAccount.connect( 'api-key', { apiKey: 'LLM_1_key' } )
+		).resolves.toMatchObject( { models: [ { id: 'muse-wonder-1.0' } ] } );
+	} );
+
 	it( 'connects models over Meta’s Responses API with the key', async () => {
 		const connection = await metaAi.model( { apiKey: 'LLM_1_key' }, 'muse-wonder-1.0', {} );
 		expect( connection ).toMatchObject( {

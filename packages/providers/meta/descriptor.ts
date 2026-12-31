@@ -9,6 +9,8 @@ export const META_AI_MODELS = [
 	{ id: 'muse-wonder-1.0', label: () => 'Muse Wonder' },
 ] as const satisfies readonly AiModel[];
 
+export const META_CHEAP_MODEL = 'muse-ember-1.1';
+
 export const metaConnectInput = () =>
 	z.object( {
 		apiKey: z
@@ -58,7 +60,7 @@ export const metaProvider: Provider< MetaConfig > = {
 		models: META_AI_MODELS,
 		defaultModel: 'muse-spark-1.3',
 		designModel: 'muse-wonder-1.0',
-		cheapModel: 'muse-ember-1.1',
+		cheapModel: META_CHEAP_MODEL,
 		catalog: { prefixes: [ 'muse-' ] },
 		generatesImages: () => true,
 	},

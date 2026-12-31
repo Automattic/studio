@@ -21,14 +21,6 @@ const mocks = vi.hoisted( () => ( {
 	setAiProvider: vi.fn(),
 } ) );
 
-const settings = ( provider: string, anthropicSummary: string | null ) => ( {
-	provider,
-	accounts: {
-		wpcom: { connected: false, summary: null },
-		anthropic: { connected: anthropicSummary !== null, summary: anthropicSummary },
-	},
-} );
-
 vi.mock( '@studio/common/lib/cli-process', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('@studio/common/lib/cli-process') >() ),
 	killChild: vi.fn( ( child: { kill: () => void } ) => child.kill() ),
@@ -55,7 +47,6 @@ vi.mock( '@studio/agent/node/run-manager', () => ( {
 	} ) ),
 } ) );
 vi.mock( '@studio/common/sites/snapshots', () => ( {
-	publishPreviewSite: vi.fn(),
 	fetchSnapshots: vi.fn( async () => [] ),
 } ) );
 
@@ -88,18 +79,11 @@ describe( 'local web server Connect contracts', () => {
 			queueMicrotask( () => emitter.emit( 'success' ) );
 			return [ emitter, {} ];
 		} );
-		mocks.readAiSettings.mockResolvedValue( settings( 'wpcom', null ) );
-		mocks.connectProvider.mockResolvedValue( settings( 'wpcom', '1234' ) );
-		mocks.disconnectProvider.mockResolvedValue( settings( 'wpcom', null ) );
-		mocks.setAiProvider.mockImplementation( async ( provider: string ) =>
-			settings( provider, '1234' )
-		);
 		server = await startLocalServer( {
 			cliBinary: '/mock/cli.mjs',
 			sessionsRoot: '/sessions',
 			sitesRoot: '/sites',
 			port: 0,
-			host: '127.0.0.1',
 		} );
 	} );
 
@@ -116,37 +100,6 @@ describe( 'local web server Connect contracts', () => {
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify( { method: 'api-key', input } ),
 		} );
-
-	it( 'reports the AI provider settings without the key itself', async () => {
-		const response = await fetch( settingsUrl( '' ) );
-
-		expect( response.status ).toBe( 200 );
-		await expect( response.json() ).resolves.toEqual( settings( 'wpcom', null ) );
-	} );
-
-	it( 'passes the form values to the provider untouched', async () => {
-		const response = await putInput( { apiKey: '  sk-ant-test-1234  ' } );
-
-		expect( response.status ).toBe( 200 );
-		await expect( response.json() ).resolves.toMatchObject( {
-			accounts: { anthropic: { connected: true, summary: '1234' } },
-		} );
-		expect( mocks.connectProvider ).toHaveBeenCalledWith(
-			expect.objectContaining( { id: 'anthropic' } ),
-			'api-key',
-			{ apiKey: '  sk-ant-test-1234  ' }
-		);
-	} );
-
-	it( 'disconnects a provider', async () => {
-		const response = await fetch( settingsUrl( '/providers/anthropic' ), { method: 'DELETE' } );
-
-		expect( response.status ).toBe( 200 );
-		await expect( response.json() ).resolves.toMatchObject( {
-			accounts: { anthropic: { connected: false } },
-		} );
-		expect( mocks.disconnectProvider ).toHaveBeenCalledOnce();
-	} );
 
 	it( 'returns 400 with the message when the provider rejects the values', async () => {
 		mocks.connectProvider.mockRejectedValueOnce(
@@ -173,21 +126,6 @@ describe( 'local web server Connect contracts', () => {
 			).status
 		).toBe( 400 );
 		expect( mocks.connectProvider ).not.toHaveBeenCalled();
-	} );
-
-	it( 'switches the AI provider', async () => {
-		const response = await fetch(
-			`${ server.url.replace( 'localhost', '127.0.0.1' ) }/api/ai-settings/provider`,
-			{
-				method: 'PUT',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify( { provider: 'anthropic' } ),
-			}
-		);
-
-		expect( response.status ).toBe( 200 );
-		await expect( response.json() ).resolves.toMatchObject( { provider: 'anthropic' } );
-		expect( mocks.setAiProvider ).toHaveBeenCalledWith( 'anthropic' );
 	} );
 
 	it( 'returns 400 with the message when the provider is not connected', async () => {

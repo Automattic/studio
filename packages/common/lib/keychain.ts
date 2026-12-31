@@ -31,6 +31,8 @@ function runSecurity( args: string[], input = '' ) {
 			child.stderr.on( 'data', ( data ) => ( stderr += data ) );
 			child.on( 'error', reject );
 			child.on( 'close', ( code ) => resolve( { code, stdout, stderr } ) );
+			// `security` may exit before it reads its input; its exit code says what happened.
+			child.stdin.on( 'error', () => undefined );
 			child.stdin.end( input );
 		}
 	);

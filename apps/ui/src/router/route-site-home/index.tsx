@@ -12,17 +12,16 @@ function useLeaveDeletedSite( siteId: string ) {
 	const siteExists = useSiteExists( siteId ) ?? true;
 	useEffect( () => {
 		if ( ! siteExists ) {
-			void navigate( { to: '/' } );
+			void navigate( { to: '/leave', search: true } );
 		}
 	}, [ siteExists, navigate ] );
 }
 
 export async function assertSiteExists( siteId: string, context: RouterContext ) {
 	if ( isLiveSiteId( siteId ) ) {
-		if ( ! ( await fetchLiveSite( context.queryClient, context.connector, siteId ) ) ) {
-			throw redirect( { to: '/' } );
-		}
-		return;
+		const site = await fetchLiveSite( context.queryClient, context.connector, siteId );
+		if ( ! site ) throw redirect( { to: '/' } );
+		return site;
 	}
 	const cachedSites = context.queryClient.getQueryData< SiteDetails[] >( SITES_QUERY_KEY );
 	const sites = cachedSites?.some( ( site ) => site.id === siteId )

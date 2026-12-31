@@ -25,16 +25,14 @@ export function isStudioChatArtifactData( value: unknown ): value is StudioChatA
 	);
 }
 
-export function isStudioChatArtifactWidgetDraft(
-	value: unknown
-): value is StudioChatArtifactWidgetDraft {
+function isStudioChatArtifactWidgetDraft( value: unknown ): value is StudioChatArtifactWidgetDraft {
 	const candidate = value as Partial< StudioChatArtifactWidgetDraft >;
 	return (
 		isRecord( value ) && typeof candidate.type === 'string' && isRecord( candidate.widgetProps )
 	);
 }
 
-export function isRecord( value: unknown ): value is Record< string, unknown > {
+function isRecord( value: unknown ): value is Record< string, unknown > {
 	return Boolean( value ) && typeof value === 'object' && ! Array.isArray( value );
 }
 
@@ -82,10 +80,6 @@ export function getSafeMediaUrl( widget: StudioChatArtifactWidgetDraft ): string
 	} catch {
 		return null;
 	}
-}
-
-export function isDesignSystemPreviewWidget( widget: StudioChatArtifactWidgetDraft ): boolean {
-	return widget.type === 'site-preview' && widget.widgetProps.path === DESIGN_SYSTEM_PREVIEW_PATH;
 }
 
 // A card that starts a chat on another site with a first message the agent wrote.

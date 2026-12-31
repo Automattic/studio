@@ -1,8 +1,9 @@
-import { notifyManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { notifyManager, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { MutationKey, QueryClient } from '@tanstack/react-query';
 import { fetchSites, SITES_QUERY_KEY } from './use-sites';
 import { USAGE_NOTICE_QUERY_KEY } from './use-usage-notice';
 import { useConnector } from '@/data/core';
+import { SITE_AGENTS_QUERY_KEY } from '@/data/queries/use-site-agents';
 import { ACCOUNT_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import type {
 	Connector,
@@ -22,7 +23,12 @@ export function pinnedModelEffort(
 		: undefined;
 }
 
-export const USER_PREFERENCES_QUERY_KEY = [ 'user-preferences' ] as const;
+import { USER_PREFERENCES_QUERY_KEY } from './user-preferences-query';
+export {
+	USER_PREFERENCES_QUERY_KEY,
+	useUserPreferences,
+	userPreferencesQuery,
+} from './user-preferences-query';
 const SIDEBAR_SITE_ORDER_REFRESH_KEY = [ 'sidebar-site-order-refresh' ] as const;
 const sidebarSiteOrderRefreshes = new WeakMap< QueryClient, Promise< void > >();
 
@@ -78,18 +84,6 @@ function refreshSidebarSiteOrder( queryClient: QueryClient, connector: Connector
 	return refresh;
 }
 
-// No staleTime override: preferences can change outside this renderer (the
-// Desktop app and `studio ui` share the same config), so the persisted cache paints instantly
-// and a mount/focus refetch reconciles it. Settings save on change, so a
-// background refetch can't wipe in-progress edits.
-export function useUserPreferences() {
-	const connector = useConnector();
-	return useQuery( {
-		queryKey: USER_PREFERENCES_QUERY_KEY,
-		queryFn: () => connector.getUserPreferences(),
-	} );
-}
-
 type PreferencesPatch = Partial< WritableUserPreferences > & { source?: PreferenceChangeSource };
 
 export function useSaveUserPreferences( mutationKey?: MutationKey ) {
@@ -113,9 +107,10 @@ export function useSaveUserPreferences( mutationKey?: MutationKey ) {
 				'studioCliInstalled' in partial ||
 				'hideFrontendAdminBar' in partial ||
 				'sidebarSectionChange' in partial ||
-				'sidebarLiveSectionChange' in partial ||
 				'pinnedModelChange' in partial ||
 				'pinnedEffortChange' in partial ||
+				'experimentalFeatureChange' in partial ||
+				'sidebarSiteNameChange' in partial ||
 				'sidebarPinToAdd' in partial
 			) {
 				return undefined;
@@ -145,8 +140,14 @@ export function useSaveUserPreferences( mutationKey?: MutationKey ) {
 			// before it landed; cancel it so its result can't overwrite the save.
 			await queryClient.cancelQueries( { queryKey: USER_PREFERENCES_QUERY_KEY } );
 			// The Jetpack Backup pull needs a plan, so the pull engine changes which sites are listed.
-			if ( 'reprintPull' in partial ) {
+			if ( partial.experimentalFeatureChange?.id === 'reprintPull' ) {
 				void queryClient.invalidateQueries( { queryKey: ACCOUNT_SITES_QUERY_KEY } );
+			}
+			// Studio only tells a chat's runs which bots a local site has when it reads them in multiplayer
+			// mode, and only then lists the sites the user reaches through channels or bots.
+			if ( partial.experimentalFeatureChange?.id === 'multiplayer' ) {
+				void queryClient.invalidateQueries( { queryKey: ACCOUNT_SITES_QUERY_KEY } );
+				void queryClient.invalidateQueries( { queryKey: SITE_AGENTS_QUERY_KEY } );
 			}
 			if ( 'analyticsEnabled' in partial ) {
 				void queryClient.invalidateQueries( { queryKey: USAGE_NOTICE_QUERY_KEY } );
@@ -162,9 +163,10 @@ export function useSaveUserPreferences( mutationKey?: MutationKey ) {
 			if (
 				'hideFrontendAdminBar' in partial ||
 				'sidebarSectionChange' in partial ||
-				'sidebarLiveSectionChange' in partial ||
 				'pinnedModelChange' in partial ||
 				'pinnedEffortChange' in partial ||
+				'experimentalFeatureChange' in partial ||
+				'sidebarSiteNameChange' in partial ||
 				'sidebarPinToAdd' in partial
 			) {
 				return queryClient.invalidateQueries( { queryKey: USER_PREFERENCES_QUERY_KEY } );

@@ -20,7 +20,7 @@ function Tip() {
 				<FeaturePopover.Trigger
 					render={
 						<Button variant="accent-ghost">
-							<AnnotateIcon />
+							<AnnotateIcon data-icon="inline-start" />
 							Annotate
 						</Button>
 					}
@@ -59,7 +59,7 @@ function Tour() {
 						id={ annotateId }
 						render={
 							<Button variant="accent-ghost">
-								<AnnotateIcon />
+								<AnnotateIcon data-icon="inline-start" />
 								Annotate
 							</Button>
 						}

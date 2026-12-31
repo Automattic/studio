@@ -3,9 +3,9 @@
  *
  * Real end-to-end tests for Studio's site-management operations: renaming a
  * site, changing its PHP version, updating the WordPress site title, keeping
- * the wp-admin session across a restart, changing the admin password, and
- * deleting a site (with and without removing its files). Unlike the unit
- * suites that mock the daemon and config layer, this spawns the built CLI and
+ * the wp-admin session across a restart, changing the admin password, copying
+ * a site, and deleting a site (with and without removing its files). Unlike the
+ * unit suites that mock the daemon and config layer, this spawns the built CLI and
  * asserts the real persisted state in cli.json and on disk.
  *
  * Requires the CLI to be built first (`npm run cli:build`); the suite skips
@@ -72,8 +72,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio site management'
 			if ( ! env ) {
 				return;
 			}
-			await runCli( [ 'site', 'stop', '--all' ], env );
-			cleanupCliEnv( env );
+			await cleanupCliEnv( env );
 			env = undefined;
 		}, 60_000 );
 
@@ -231,6 +230,28 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio site management'
 				expect( response.headers.get( 'set-cookie' ) ).toContain( 'wordpress_logged_in' );
 			}
 		);
+
+		it(
+			'copies a site into a new site at its own URL',
+			{ tags: [ 'e2e' ], timeout: 120_000 },
+			async () => {
+				if ( ! env ) {
+					throw new Error( 'CLI e2e env was not initialised' );
+				}
+
+				const result = await runCli( [ 'site', 'copy', '--path', sitePath ], env );
+				expect( result.code, result.stderr ).toBe( 0 );
+
+				const copy = readConfigFile( env ).sites.find( ( site ) => site.path !== sitePath )!;
+				const siteUrl = await runCli(
+					[ 'wp', 'option', 'get', 'siteurl', '--path', String( copy.path ) ],
+					env
+				);
+				expect( siteUrl.stdout.trim().split( '\n' ).at( -1 ) ).toBe(
+					`http://localhost:${ copy.port }`
+				);
+			}
+		);
 	} );
 
 	// Deleting is destructive, so each case gets its own freshly created site.
@@ -241,8 +262,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio site management'
 			if ( ! env ) {
 				return;
 			}
-			await runCli( [ 'site', 'stop', '--all' ], env );
-			cleanupCliEnv( env );
+			await cleanupCliEnv( env );
 			env = undefined;
 		}, 60_000 );
 

@@ -61,6 +61,8 @@ export const siteDetailsSchema = z.object( {
 	sortOrder: z.number().optional(),
 	autoStart: z.boolean().optional(),
 	hideFrontendAdminBar: z.boolean().optional(),
+	// False when the user switched automatic checkpoints off for this site.
+	checkpointsEnabled: z.boolean().optional(),
 } );
 
 export type SiteDetails = z.infer< typeof siteDetailsSchema >;
@@ -100,7 +102,7 @@ export enum SNAPSHOT_EVENTS {
 	DELETED_ALL = 'snapshot-deleted-all',
 }
 
-export const siteEventSchema = z.object( {
+const siteEventSchema = z.object( {
 	event: z.enum( SITE_EVENTS ),
 	siteId: z.string(),
 	site: siteDetailsSchema.optional(),
@@ -109,7 +111,7 @@ export const siteEventSchema = z.object( {
 
 export type SiteEvent = z.infer< typeof siteEventSchema >;
 
-export const snapshotEventSchema = z.union( [
+const snapshotEventSchema = z.union( [
 	z.object( {
 		event: z.literal( SNAPSHOT_EVENTS.DELETED_ALL ),
 	} ),
@@ -122,7 +124,7 @@ export const snapshotEventSchema = z.union( [
 
 export type SnapshotEvent = z.infer< typeof snapshotEventSchema >;
 
-export const authEventSchema = z.object( {
+const authEventSchema = z.object( {
 	event: z.enum( AUTH_EVENTS ),
 	token: authTokenSchema.optional(),
 } );

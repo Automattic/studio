@@ -59,3 +59,7 @@
 .haiku {
 	white-space: pre-line;
 }
+
+.list:has( > [role='group']:first-child > [role='option']:first-child ) {
+	margin-block-start: var( --space-2 );
+}

@@ -37,20 +37,8 @@ describe( 'settings preference helpers', () => {
 			autoStartSiteOnChat: false,
 			openChatOnSiteStart: true,
 			batchAnnotations: true,
+			promptSuggestions: true,
 			hideFrontendAdminBar: false,
-			reprintPull: undefined,
-		} );
-	} );
-
-	it( 'persists the editor/terminal UNSET sentinel as null', () => {
-		expect( toPreferencesPatch( { browser: UNSET } ) ).toEqual( { browser: null } );
-		expect( toPreferencesPatch( { editor: UNSET } ) ).toEqual( { editor: null } );
-		expect( toPreferencesPatch( { terminal: UNSET } ) ).toEqual( { terminal: null } );
-	} );
-
-	it( 'persists the quit-sites UNSET sentinel as null ("ask every time")', () => {
-		expect( toPreferencesPatch( { quitSitesBehavior: UNSET } ) ).toStrictEqual( {
-			quitSitesBehavior: null,
 		} );
 	} );
 

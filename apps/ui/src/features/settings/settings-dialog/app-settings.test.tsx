@@ -53,32 +53,32 @@ describe( 'Settings in the Studio workspace', () => {
 	it( 'searches both settings scopes and opens the matching field across scopes', async () => {
 		setup();
 		await openSettings();
-		const search = await screen.findByRole( 'textbox', { name: 'Search settings' } );
+		const search = await screen.findByRole( 'combobox', { name: 'Search settings' } );
 		fireEvent.change( search, { target: { value: 'MCP' } } );
-		const matches = screen.getByRole( 'tablist', { name: 'Matching settings' } );
+		const matches = screen.getByRole( 'listbox', { name: 'Matching settings' } );
 		expect( within( matches ).getAllByText( 'App' )[ 0 ] ).toBeVisible();
 		expect( within( matches ).queryByText( 'Site' ) ).not.toBeInTheDocument();
 		fireEvent.change( search, { target: { value: 'PHP version' } } );
-		fireEvent.click( screen.getByRole( 'tab', { name: /^PHP version/ } ) );
+		fireEvent.click( screen.getByRole( 'option', { name: /^PHP version/ } ) );
 		const php = await screen.findByRole( 'combobox', { name: 'PHP version' } );
 		await waitFor( () =>
 			expect( php.closest( '[data-settings-row]' ) ).toHaveAttribute( 'data-settings-match' )
 		);
-		fireEvent.change( screen.getByRole( 'textbox', { name: 'Search settings' } ), {
+		fireEvent.change( screen.getByRole( 'combobox', { name: 'Search settings' } ), {
 			target: { value: 'Language' },
 		} );
-		fireEvent.keyDown( screen.getByRole( 'textbox', { name: 'Search settings' } ), {
+		fireEvent.keyDown( screen.getByRole( 'combobox', { name: 'Search settings' } ), {
 			key: 'Enter',
 		} );
 		expect( await screen.findByRole( 'combobox', { name: 'Language' } ) ).toBeVisible();
-		fireEvent.change( screen.getByRole( 'textbox', { name: 'Search settings' } ), {
+		fireEvent.change( screen.getByRole( 'combobox', { name: 'Search settings' } ), {
 			target: { value: 'zzzzzz' },
 		} );
 		expect(
 			within( screen.getByRole( 'dialog', { name: 'Settings' } ) ).getByText( 'No settings found.' )
 		).toBeVisible();
 		expect(
-			screen.queryByRole( 'tablist', { name: 'Matching settings' } )
+			screen.queryByRole( 'listbox', { name: 'Matching settings' } )
 		).not.toBeInTheDocument();
 		expect(
 			screen.queryByRole( 'tablist', { name: 'Settings sections' } )

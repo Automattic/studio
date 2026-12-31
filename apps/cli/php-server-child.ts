@@ -8,8 +8,10 @@
 
 import fs from 'node:fs';
 import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { PassThrough } from 'node:stream';
 import { writeStudioMuPlugins } from '@studio/common/lib/mu-plugins';
 import { resolveSupportedPhpVersion } from '@studio/common/lib/php-binary-metadata';
 import {
@@ -31,6 +33,12 @@ import {
 	getPhpMyAdminPath,
 	installBundledPhpMyAdmin,
 } from './lib/dependency-management/phpmyadmin';
+import {
+	claimPackedFiles,
+	refreshPackedFiles,
+	releasePackedFiles,
+	scanWordPressFiles,
+} from './lib/native-php/antivirus-scan';
 import { whilePreinstallingWpOrgPackages } from './lib/native-php/blueprint-preinstall';
 import { runBlueprint } from './lib/native-php/blueprints';
 import { containsPath, dropCoveredPaths } from './lib/native-php/open-basedir';
@@ -45,6 +53,7 @@ import {
 	installWordPress,
 	writeSiteUrlPrependFile,
 } from './lib/native-php/site-setup';
+import { getPackedFilesIndexPath } from './lib/native-php/site-runtime';
 import { StaticFiles } from './lib/native-php/static-files';
 import { PhpWorkerPool } from './lib/native-php/worker-pool';
 import { getSiteDatabasePath } from './lib/sqlite-collations';
@@ -57,12 +66,19 @@ const ROUTER_HELPER_PATHS = [
 ];
 const FINISH_INSTALL_PATH = path.resolve( import.meta.dirname, 'php', 'finish-install.php' );
 
-const PHP_WORKER_IDLE_TIMEOUT_MS = 60_000;
+// A worker started after idle compiles WordPress again, which takes seconds on Windows, and
+// wp-admin and the editor send several requests at once after a pause. Long enough that
+// pauses while working keep the workers; a site left alone still drops to one.
+const PHP_WORKER_IDLE_TIMEOUT_MS = 10 * 60_000;
 
 let phpWorkerPool: PhpWorkerPool | null = null;
-let phpProxyServer: http.Server | null = null;
+// One server per loopback address, all on the site's port.
+let phpProxyServer: http.Server[] | null = null;
 let restartingPromise: Promise< void > | null = null;
 let startupAbortController: AbortController | null = null;
+let packAbortController: AbortController | null = null;
+// Whether PHP would still wait for antivirus software to scan the files the site's ZIP has.
+let needsPackedFiles = false;
 let startingPromise: Promise< void > | null = null;
 // The `start-server` message whose start is running, so its step times reach only that caller.
 let startingMessageId: string | null = null;
@@ -133,7 +149,11 @@ export async function waitForServerReady( url: string, signal?: AbortSignal ): P
 	while ( true ) {
 		signal?.throwIfAborted();
 		try {
-			const response = await fetch( url, { redirect: 'manual', signal } );
+			const response = await fetch( url, {
+				redirect: 'manual',
+				signal,
+				headers: { 'X-Studio-Start-Check': '1' },
+			} );
 			// Leaving the body unread can crash undici's parser when the server closes the
 			// connection to end the response, as the PHP dev server does.
 			await response.body?.cancel();
@@ -335,19 +355,23 @@ async function restartPhpServer(): Promise< void > {
 }
 
 async function closePhpProxyServer(): Promise< void > {
-	const proxyServer = phpProxyServer;
+	const proxyServers = phpProxyServer;
 	phpProxyServer = null;
 
-	if ( ! proxyServer ) {
+	if ( ! proxyServers ) {
 		return;
 	}
 
-	await new Promise< void >( ( resolve ) => {
-		proxyServer.close( () => resolve() );
-		// The PHP workers are about to be killed, so no open request can be answered. Drop the
-		// connections rather than waiting for clients to end them.
-		proxyServer.closeAllConnections();
-	} ).catch( () => {} );
+	await Promise.all(
+		proxyServers.map( ( proxyServer ) =>
+			new Promise< void >( ( resolve ) => {
+				proxyServer.close( () => resolve() );
+				// The PHP workers are about to be killed, so no open request can be answered. Drop the
+				// connections rather than waiting for clients to end them.
+				proxyServer.closeAllConnections();
+			} ).catch( () => {} )
+		)
+	);
 }
 
 async function stopCurrentPhpServer(): Promise< void > {
@@ -368,6 +392,9 @@ async function proxyRequestToPhpWorker(
 		return;
 	}
 
+	// A request can wait for a free worker after its client left, as WP-Cron's does. Read
+	// the body now, or a request that arrived in full never reaches PHP.
+	const body = req.pipe( new PassThrough() );
 	const { ready, release } = pool.acquire( shouldUsePrimaryWorker( req ) );
 	let port: number;
 	try {
@@ -386,7 +413,7 @@ async function proxyRequestToPhpWorker(
 		return;
 	}
 
-	if ( res.destroyed ) {
+	if ( res.destroyed && ! body.writableEnded ) {
 		release();
 		return;
 	}
@@ -439,31 +466,82 @@ async function proxyRequestToPhpWorker(
 			proxyReq.destroy();
 		}
 	} );
-	req.pipe( proxyReq );
+	body.pipe( proxyReq );
+}
+
+// `localhost` resolves to one address (`::1` on Windows), and VPN tools that block IPv6
+// block `::1` too. Listening on both lets clients of `localhost` fall back to IPv4.
+const PROXY_ADDRESSES = [ '127.0.0.1', '::1' ];
+
+function listenOn( server: http.Server, port: number, host: string ): Promise< void > {
+	return new Promise( ( resolve, reject ) => {
+		const onError = ( error: Error ) => reject( error );
+		server.once( 'error', onError );
+		server.listen( port, host, () => {
+			server.removeListener( 'error', onError );
+			resolve();
+		} );
+	} );
+}
+
+function closeProxyServers( servers: http.Server[] ): void {
+	for ( const server of servers ) {
+		server.close();
+		server.closeAllConnections();
+	}
 }
 
 async function startPhpProxyServer(
 	pool: PhpWorkerPool,
 	config: ServerConfig,
 	stopSignal?: AbortSignal
-): Promise< http.Server > {
+): Promise< http.Server[] > {
 	const staticFiles = new StaticFiles( config.sitePath );
-	const proxyServer = http.createServer( ( req, res ) => {
+	const handleRequest: http.RequestListener = ( req, res ) => {
 		void proxyRequestToPhpWorker( pool, config, req, res, staticFiles );
-	} );
+	};
 
-	await new Promise< void >( ( resolve, reject ) => {
-		proxyServer.once( 'error', reject );
+	const servers: http.Server[] = [];
+	const aborted = new Promise< never >( ( _resolve, reject ) => {
 		stopSignal?.addEventListener( 'abort', () => {
-			proxyServer.close();
+			closeProxyServers( servers );
 			reject( new DOMException( 'Aborted', 'AbortError' ) );
 		} );
-		proxyServer.listen( config.port, 'localhost', () => {
-			resolve();
-		} );
 	} );
+	aborted.catch( () => {} );
 
-	return proxyServer;
+	try {
+		let port = config.port;
+		let missingAddressError: unknown;
+		for ( const host of PROXY_ADDRESSES ) {
+			stopSignal?.throwIfAborted();
+			const server = http.createServer( handleRequest );
+			try {
+				await Promise.race( [ listenOn( server, port, host ), aborted ] );
+			} catch ( error ) {
+				server.close();
+				const code = ( error as NodeJS.ErrnoException ).code;
+				// An address the machine lacks (IPv6 turned off) can't hold the port.
+				if ( code === 'EADDRNOTAVAIL' || code === 'EAFNOSUPPORT' ) {
+					missingAddressError = error;
+					continue;
+				}
+				throw error;
+			}
+			servers.push( server );
+			// With port 0, the other address takes the port the first one got.
+			port = ( server.address() as AddressInfo ).port;
+		}
+		if ( servers.length === 0 ) {
+			throw missingAddressError;
+		}
+		stopSignal?.throwIfAborted();
+	} catch ( error ) {
+		closeProxyServers( servers );
+		throw error;
+	}
+
+	return servers;
 }
 
 export async function startServer(
@@ -481,13 +559,14 @@ export async function startServer(
 	const stopSignal = AbortSignal.any( [ signal, startupAbortController.signal ] );
 
 	const deferInstallCheck =
-		! config.blueprint &&
-		fs.existsSync( getSiteDatabasePath( config.sitePath ) );
+		! config.blueprint && fs.existsSync( getSiteDatabasePath( config.sitePath ) );
 	// Set when this start ran the installer, which created the admin user with the
 	// configured credentials, and no Blueprint ran after it that could change them.
 	let credentialsJustInstalled = false;
 
 	try {
+		needsPackedFiles = await claimPackedFiles( config.siteId );
+		void scanWordPressFiles( config.sitePath, phpVersion, stopSignal, config.siteId );
 		stopSignal.throwIfAborted();
 
 		const blueprint = ! deferInstallCheck ? config.blueprint : undefined;
@@ -589,6 +668,8 @@ export async function startServer(
 			stopSignal.throwIfAborted();
 		}
 		phpWorkerPool?.enableIdleTimeout();
+		await releasePackedFiles( config.siteId );
+		void packSiteFiles( config, phpVersion );
 	} catch ( error ) {
 		await stopCurrentPhpServer();
 		killPhpProcess();
@@ -605,6 +686,33 @@ export async function startServer(
 		throw error;
 	} finally {
 		startupAbortController = null;
+	}
+}
+
+async function packSiteFiles(
+	config: ServerConfig,
+	phpVersion: ReturnType< typeof resolveSupportedPhpVersion >
+): Promise< void > {
+	if ( process.platform !== 'win32' ) {
+		return;
+	}
+	packAbortController = new AbortController();
+	const { signal } = packAbortController;
+	try {
+		if ( await refreshPackedFiles( config.sitePath, phpVersion, config.siteId, signal ) ) {
+			logToConsole(
+				'A file this site loaded from its ZIP was blocked or replaced; restarting PHP server'
+			);
+			restartingPromise ??= restartPhpServer().finally( () => {
+				restartingPromise = null;
+			} );
+		}
+	} catch ( error ) {
+		if ( ! signal.aborted ) {
+			errorToConsole( `Failed to pack the site's files for its next start:`, error );
+		}
+	} finally {
+		needsPackedFiles = false;
 	}
 }
 
@@ -631,6 +739,7 @@ async function doStartServer(
 		const siteUrl = config.absoluteUrl || `http://localhost:${ config.port }`;
 		const siteHost = new URL( siteUrl ).hostname;
 		const autoPrependFile = writeSiteUrlPrependFile(
+			config.siteId,
 			siteUrl,
 			config.autoPrependFile,
 			openBasedirAllowlist
@@ -694,8 +803,18 @@ async function doStartServer(
 						index + 1
 					}/${ workerCount } exited unexpectedly (code: ${ code }, signal: ${ signalName })`
 				);
+				if ( needsPackedFiles ) {
+					// In case loading from the ZIP crashed it.
+					fs.rmSync( getPackedFilesIndexPath( config.siteId ), { force: true } );
+				}
 				killAllLivePhpProcesses();
 				process.exit( code ?? 1 );
+			},
+			async ( port, signal ) => {
+				if ( needsPackedFiles ) {
+					// The same check has this worker load WordPress from the ZIP too.
+					await waitForServerReady( `http://127.0.0.1:${ port }/`, signal );
+				}
 			}
 		);
 		phpWorkerPool = pool;
@@ -738,6 +857,7 @@ async function stopServer(): Promise< StopServerResult > {
 	}
 
 	runningConfig = null;
+	packAbortController?.abort();
 	await stopSymlinkWatcher();
 	await restartingPromise;
 	await stopSymlinkWatcher();
@@ -815,6 +935,7 @@ async function ipcMessageHandler( packet: unknown ) {
 				const blueprintPhpVersion = resolveSupportedPhpVersion( blueprintConfig.phpVersion ?? '' );
 				const blueprint = blueprintConfig.blueprint;
 				const setUpSignal = abortController.signal;
+				void scanWordPressFiles( blueprintConfig.sitePath, blueprintPhpVersion, setUpSignal );
 				await preinstallingBlueprintPackages( blueprintConfig, blueprint, setUpSignal, async () => {
 					await ensureWpConfig(
 						blueprintConfig.sitePath,
@@ -877,7 +998,7 @@ async function ipcMessageHandler( packet: unknown ) {
 
 function killPhpProcess(): void {
 	try {
-		phpProxyServer?.close();
+		phpProxyServer?.forEach( ( server ) => server.close() );
 	} catch {
 		// Best effort - nothing useful to do if this fails.
 	}

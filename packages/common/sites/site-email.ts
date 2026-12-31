@@ -27,7 +27,7 @@ export interface SiteEmailSummary {
 	date: string;
 }
 
-export interface SiteEmailAttachment {
+interface SiteEmailAttachment {
 	filename: string | null;
 	mimeType: string;
 	size: number;

@@ -3,9 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { killChild } from '@studio/common/lib/cli-process';
 import {
 	CANCEL_SYNC_MESSAGE,
+	canCancelPreview,
+	canCancelSyncActivity,
 	canCancelPull,
 	canCancelPush,
 	isSyncCancelledError,
+	PREVIEW_SYNC_ID,
 } from '@studio/common/lib/sync/cancel';
 import { createSyncRunner, pullSite, pushSite } from './sync';
 import type { ExecuteCliCommand } from '@studio/common/lib/cli-process';
@@ -124,6 +127,28 @@ describe( 'pushSite', () => {
 			{ output: 'capture' }
 		);
 	} );
+
+	it( 'passes the override for a live site that changed since the last sync', async () => {
+		const { emitter, execute } = fakeCli();
+		const pushing = pushSite( execute, '/sites/local', LIVE_SITE, {
+			optionsToSync: [ 'all' ],
+			overwriteLiveChanges: true,
+		} );
+
+		emitter.emit( 'success' );
+
+		await pushing;
+		expect( vi.mocked( execute ).mock.calls[ 0 ][ 0 ] ).toEqual( [
+			'push',
+			'--path',
+			'/sites/local',
+			'--remote-site',
+			'42',
+			'--options',
+			'all',
+			'--overwrite-live-changes',
+		] );
+	} );
 } );
 
 describe( 'cancellable phases', () => {
@@ -161,6 +186,26 @@ describe( 'cancellable phases', () => {
 		// A Reprint re-pull's download, and every Reprint step after a download.
 		expect( canCancelPull( 'updateSite' ) ).toBe( false );
 		expect( canCancelPull( 'startSite' ) ).toBe( false );
+	} );
+
+	it( 'allows stopping a preview until Studio starts saving it', () => {
+		expect( canCancelPreview( undefined ) ).toBe( true );
+		expect( canCancelPreview( 'validate' ) ).toBe( true );
+		expect( canCancelPreview( 'archive' ) ).toBe( true );
+		expect( canCancelPreview( 'upload' ) ).toBe( true );
+		expect( canCancelPreview( 'ready' ) ).toBe( true );
+		expect(
+			canCancelSyncActivity( { kind: 'pending', direction: 'preview', action: 'ready' } )
+		).toBe( false );
+		expect(
+			canCancelSyncActivity( {
+				kind: 'pending',
+				direction: 'preview',
+				action: 'creating',
+				hostname: 'old.wp.build',
+			} )
+		).toBe( false );
+		expect( canCancelPreview( 'appdata' ) ).toBe( false );
 	} );
 
 	it( 'recognises a cancelled sync through IPC and HTTP error wrapping', () => {
@@ -205,5 +250,32 @@ describe( 'createSyncRunner', () => {
 
 		await expect( pushing ).resolves.toEqual( { cancelled: false } );
 		await expect( pulling ).resolves.toEqual( { cancelled: true } );
+	} );
+
+	it( 'returns the preview link as soon as the CLI reports completion', async () => {
+		const { emitter, execute } = fakeCli();
+		const updating = createSyncRunner( execute ).preview(
+			'site-1',
+			'/sites/local',
+			'preview.example.com'
+		);
+		emitter.emit( 'data', { data: { action: 'result', value: { url: 'preview.example.com' } } } );
+		emitter.emit( 'data', { data: { action: 'done' } } );
+		await expect( updating ).resolves.toEqual( { cancelled: false, url: 'preview.example.com' } );
+	} );
+	it( 'cancels an in-progress preview update', async () => {
+		const { emitter, child, execute } = fakeCli();
+		Object.assign( child, { connected: true, send: vi.fn() } );
+		const runner = createSyncRunner( execute );
+		const updating = runner.preview( 'site-1', '/sites/local', 'preview.example.com' );
+
+		runner.cancel( 'site-1', PREVIEW_SYNC_ID );
+		emitter.emit( 'data', { data: { action: 'done' } } );
+		emitter.emit( 'failure', { error: new Error( 'exited' ) } );
+
+		await expect( updating ).resolves.toEqual( { cancelled: true } );
+		expect( ( child as unknown as { send: unknown } ).send ).toHaveBeenCalledWith(
+			CANCEL_SYNC_MESSAGE
+		);
 	} );
 } );

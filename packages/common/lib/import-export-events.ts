@@ -13,7 +13,6 @@ export const BackupExtractEvents = {
 export const ValidatorEvents = {
 	IMPORT_VALIDATION_START: 'import_validation_start',
 	IMPORT_VALIDATION_COMPLETE: 'import_validation_complete',
-	IMPORT_VALIDATION_ERROR: 'import_validation_error',
 } as const;
 
 export const ImporterEvents = {
@@ -45,7 +44,7 @@ const importerTypeSchema = z.union( [
 	z.literal( 'xml' ),
 ] );
 
-export const backupExtractProgressEventDataSchema = z.object( {
+const backupExtractProgressEventDataSchema = z.object( {
 	progress: z.number().optional(),
 	processedFiles: z.number().optional(),
 	totalFiles: z.number().optional(),
@@ -54,7 +53,7 @@ export const backupExtractProgressEventDataSchema = z.object( {
 	totalBytes: z.number().optional(),
 } );
 
-export const importDatabaseProgressEventDataSchema = z.object( {
+const importDatabaseProgressEventDataSchema = z.object( {
 	currentTable: z.string().optional(),
 	processedTables: z.number().optional(),
 	totalTables: z.number().optional(),
@@ -63,7 +62,7 @@ export const importDatabaseProgressEventDataSchema = z.object( {
 	totalFiles: z.number().optional(),
 } );
 
-export const importWpContentProgressEventDataSchema = z.object( {
+const importWpContentProgressEventDataSchema = z.object( {
 	type: z.enum( [ 'plugins', 'themes', 'uploads', 'other' ] ).optional(),
 	currentItem: z.string().optional(),
 	processedItems: z.number().optional(),
@@ -74,7 +73,7 @@ export const importWpContentProgressEventDataSchema = z.object( {
 
 const nullOrUndefined = z.union( [ z.undefined(), z.null() ] );
 
-export const importEventTupleSchema = z.union( [
+const importEventTupleSchema = z.union( [
 	z.tuple( [
 		z.literal( BackupExtractEvents.BACKUP_EXTRACT_START ),
 		backupExtractProgressEventDataSchema.or( nullOrUndefined ),
@@ -95,7 +94,6 @@ export const importEventTupleSchema = z.union( [
 	z.tuple( [ z.literal( BackupExtractEvents.BACKUP_EXTRACT_ERROR ), z.unknown() ] ),
 	z.tuple( [ z.literal( ValidatorEvents.IMPORT_VALIDATION_START ), nullOrUndefined ] ),
 	z.tuple( [ z.literal( ValidatorEvents.IMPORT_VALIDATION_COMPLETE ), nullOrUndefined ] ),
-	z.tuple( [ z.literal( ValidatorEvents.IMPORT_VALIDATION_ERROR ), z.unknown() ] ),
 	z.tuple( [ z.literal( ImporterEvents.IMPORT_START ), importerTypeSchema ] ),
 	z.tuple( [ z.literal( ImporterEvents.IMPORT_DATABASE_START ), nullOrUndefined ] ),
 	z.tuple( [
@@ -129,16 +127,12 @@ export const ExportEvents = {
 	BACKUP_CREATE_PROGRESS: 'backup_create_progress',
 	BACKUP_CREATE_COMPLETE: 'backup_create_complete',
 	WP_CONTENT_EXPORT_START: 'wp_content_export_start',
-	WP_CONTENT_EXPORT_PROGRESS: 'wp_content_export_progress',
 	WP_CONTENT_EXPORT_COMPLETE: 'wp_content_export_complete',
 	DATABASE_EXPORT_START: 'database_export_start',
-	DATABASE_EXPORT_PROGRESS: 'database_export_progress',
 	DATABASE_EXPORT_COMPLETE: 'database_export_complete',
-	CONFIG_EXPORT_START: 'config_export_start',
-	CONFIG_EXPORT_COMPLETE: 'config_export_complete',
 } as const;
 
-export const exportErrorPayloadSchema = z.object( {
+const exportErrorPayloadSchema = z.object( {
 	code: z.literal( 'export_failed' ),
 	message: z.string().optional(),
 } );
@@ -164,7 +158,7 @@ const backupCreateProgressEventDataSchema = z.object( {
 	} ),
 } );
 
-export const exportEventTupleSchema = z.union( [
+const exportEventTupleSchema = z.union( [
 	z.tuple( [ z.literal( ExportEvents.EXPORT_START ), nullOrUndefined ] ),
 	z.tuple( [ z.literal( ExportEvents.EXPORT_COMPLETE ), nullOrUndefined ] ),
 	z.tuple( [ z.literal( ExportEvents.EXPORT_ERROR ), exportErrorPayloadSchema ] ),
@@ -175,13 +169,9 @@ export const exportEventTupleSchema = z.union( [
 	] ),
 	z.tuple( [ z.literal( ExportEvents.BACKUP_CREATE_COMPLETE ), nullOrUndefined ] ),
 	z.tuple( [ z.literal( ExportEvents.WP_CONTENT_EXPORT_START ), nullOrUndefined ] ),
-	z.tuple( [ z.literal( ExportEvents.WP_CONTENT_EXPORT_PROGRESS ), nullOrUndefined ] ),
 	z.tuple( [ z.literal( ExportEvents.WP_CONTENT_EXPORT_COMPLETE ), nullOrUndefined ] ),
 	z.tuple( [ z.literal( ExportEvents.DATABASE_EXPORT_START ), nullOrUndefined ] ),
-	z.tuple( [ z.literal( ExportEvents.DATABASE_EXPORT_PROGRESS ), nullOrUndefined ] ),
 	z.tuple( [ z.literal( ExportEvents.DATABASE_EXPORT_COMPLETE ), nullOrUndefined ] ),
-	z.tuple( [ z.literal( ExportEvents.CONFIG_EXPORT_START ), nullOrUndefined ] ),
-	z.tuple( [ z.literal( ExportEvents.CONFIG_EXPORT_COMPLETE ), nullOrUndefined ] ),
 ] );
 
 export const exportIpcEventSchema = z.object( { event: exportEventTupleSchema } );

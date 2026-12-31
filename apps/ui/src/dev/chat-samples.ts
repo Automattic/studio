@@ -22,15 +22,15 @@ const START = Date.parse( '2026-10-24T09:00:00Z' );
 
 // Builds a transcript the way the agent writes it: entries a few seconds
 // apart, tool results following their calls.
-function transcript( build: ( t: ReturnType< typeof writer > ) => void ): SessionEntry[] {
-	const t = writer();
+function transcript( build: ( t: ReturnType< typeof createChatWriter > ) => void ): SessionEntry[] {
+	const t = createChatWriter();
 	build( t );
 	return t.entries;
 }
 
-function writer() {
+export function createChatWriter( start = START ) {
 	const entries: SessionEntry[] = [];
-	let clock = START;
+	let clock = start;
 	let callCount = 0;
 	const add = ( entry: Record< string, unknown >, seconds = 1 ) => {
 		clock += seconds * 1000;
@@ -46,6 +46,11 @@ function writer() {
 
 	return {
 		entries,
+		resumeAt: ( time: number ) => {
+			clock = time;
+		},
+		branch: ( sessionId: string, entryId: string ) =>
+			custom( 'studio.branch_origin', { sessionId, entryId } ),
 		prompt: ( text: string, extra: Record< string, unknown > = {} ) =>
 			custom( 'studio.user_prompt', { text, source: 'prompt', ...extra } ),
 		/** Strings are text blocks, objects tool calls; a call with a `result` gets it paired. */
@@ -94,7 +99,12 @@ function writer() {
 					widgetProps: {
 						mediaKind: 'image',
 						alt: 'Screenshot',
-						source: { type: 'local', path, name: path, mimeType: 'image/svg+xml' },
+						source: {
+							type: 'local',
+							path,
+							name: path,
+							mimeType: path.endsWith( '.png' ) ? 'image/png' : 'image/svg+xml',
+						},
 					},
 				} ) ),
 			} ),
@@ -541,6 +551,49 @@ The columns stack naturally on smaller screens.`
 		} ),
 	},
 	{
+		title: 'Questions that end the turn',
+		entries: transcript( ( t ) => {
+			t.prompt( 'Ask me what to build next.' );
+			t.assistant( 'Two quick questions before I start.', { name: 'AskUserQuestion' } );
+			t.question(
+				'Which page should I add next?',
+				[
+					{ label: 'Reservations', description: 'A booking form with opening hours.' },
+					{ label: 'Gallery', description: 'Photos of the dining room and dishes.' },
+				],
+				{ endsTurn: true }
+			);
+			t.question(
+				'How should the gallery be laid out?',
+				[
+					{ label: 'Masonry', description: 'Mixed heights in columns.' },
+					{ label: 'Grid', description: 'Even squares.' },
+				],
+				{ endsTurn: true }
+			);
+			t.closed();
+		} ),
+	},
+	{
+		title: 'A question that ended the turn, answered in the user’s own words',
+		entries: transcript( ( t ) => {
+			t.prompt( 'Ask me what to build next.' );
+			t.assistant( 'One quick question before I start.', { name: 'AskUserQuestion' } );
+			t.question(
+				'Which page should I add next?',
+				[
+					{ label: 'Reservations', description: 'A booking form with opening hours.' },
+					{ label: 'Gallery', description: 'Photos of the dining room and dishes.' },
+				],
+				{ endsTurn: true }
+			);
+			t.closed();
+			t.prompt( 'A page for our wine list, please.' );
+			t.assistant( 'A **Wine list** page. I will build it now.' );
+			t.closed();
+		} ),
+	},
+	{
 		title: 'Answered questions, one typed in the composer',
 		entries: transcript( ( t ) => {
 			t.prompt( 'Ask me what to build next.' );
@@ -619,6 +672,8 @@ The columns stack naturally on smaller screens.`
 		entries: transcript( ( t ) => {
 			t.prompt( 'Publish it to WordPress.com.' );
 			t.closed( 'error', 'The AI provider is overloaded (529). Try again in a moment.' );
+			t.prompt( 'Keep building the site.' );
+			t.closed( 'error', '429 status code (no body)' );
 			t.prompt( 'Add a footer with the address.' );
 			t.assistant( 'Let me look at the footer part.', {
 				name: 'Read',

@@ -15,6 +15,7 @@ import { parseStudioActionLink } from 'src/lib/deeplink/studio-action-link';
  * - wp-studio://checkout-return?studioReturnTo=<flow> - Return from a WordPress.com checkout
  * - wp-studio://app/v1/settings?id=<setting> - Open Settings on one setting
  * - wp-studio://app/v1/pull-site?remoteSiteId=<id> - Pull a WordPress.com or Pressable site
+ * - wp-studio://app/v1/connect-ssh-site?server=<user@host>&port=&path=&wpUser= - Fill in Add site's SSH form
  */
 export async function handleDeeplink( url: string ): Promise< void > {
 	const urlObject = new URL( url );

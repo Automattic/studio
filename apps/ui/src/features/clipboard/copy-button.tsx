@@ -11,6 +11,7 @@ export function CopyButton( {
 	text,
 	appLink,
 	label,
+	tooltipLabel = label,
 	className,
 	keepTooltipOpenOnCopy = true,
 	size,
@@ -20,6 +21,7 @@ export function CopyButton( {
 	onCopy,
 }: CopyTarget & {
 	label: string;
+	tooltipLabel?: string;
 	className?: string;
 	keepTooltipOpenOnCopy?: boolean;
 	size?: ComponentProps< typeof IconButton >[ 'size' ];
@@ -62,7 +64,7 @@ export function CopyButton( {
 						/>
 					}
 				/>
-				<TooltipContent>{ copied ? __( 'Copied' ) : label }</TooltipContent>
+				<TooltipContent>{ copied ? __( 'Copied' ) : tooltipLabel }</TooltipContent>
 			</Tooltip>
 			<VisuallyHidden role="status" aria-live="polite">
 				{ copied && <span key={ feedbackSequence }>{ __( 'Copied' ) }</span> }

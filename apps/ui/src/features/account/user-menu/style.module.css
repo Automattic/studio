@@ -1,5 +1,5 @@
 .root {
-	padding-block-end: var( --space-2_5 );
+	padding-block-end: var( --space-3 );
 }
 
 .row {
@@ -54,6 +54,7 @@
 }
 
 .itemDetail {
+	color: var( --item-detail-foreground, var( --muted-foreground ) );
 	font: inherit;
 }
 

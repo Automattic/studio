@@ -4,6 +4,8 @@ import { clsx } from 'clsx';
 
 import { createContext, forwardRef, useContext } from 'react';
 import { CheckIcon, ChevronDownIcon } from '../../icons';
+import { Button } from '../button';
+import { submenuPlacement } from '../surface/placement';
 import surface from '../surface/style.module.css';
 import styles from './style.module.css';
 import type { ComponentPropsWithoutRef, ElementRef, ReactNode } from 'react';
@@ -126,7 +128,7 @@ export function Popup( {
 
 /** A submenu's popup, opening outward with its first item level with the trigger. */
 export function SubmenuPopup( props: Omit< PopupProps, 'side' | 'align' > ) {
-	return <Popup side="inline-end" align="start" sideOffset={ 2 } alignOffset={ -6 } { ...props } />;
+	return <Popup { ...submenuPlacement } { ...props } />;
 }
 
 /** Popup for context menus, anchored at the pointer and opening to its right. */
@@ -182,6 +184,18 @@ export const Item = forwardRef< ElementRef< typeof BaseMenu.Item >, ItemProps >(
 		</BaseMenu.Item>
 	);
 } );
+
+/** A primary action at the bottom of a menu, included in arrow-key navigation. */
+export function ActionButton( props: Pick< ItemProps, 'onClick' | 'children' > ) {
+	return (
+		<BaseMenu.Item
+			nativeButton
+			render={ <Button variant="accent" /> }
+			className={ styles.actionButton }
+			{ ...props }
+		/>
+	);
+}
 
 type SubmenuTriggerProps = ComponentPropsWithoutRef< typeof BaseMenu.SubmenuTrigger >;
 

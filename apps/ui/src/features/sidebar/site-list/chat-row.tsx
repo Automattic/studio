@@ -25,7 +25,7 @@ import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
 import { useSessions } from '@/data/queries/use-sessions';
 import { chatPinKey } from '@/data/queries/use-sidebar-pins';
 import { useSites } from '@/data/queries/use-sites';
-import { useSessionPreviewActions } from '@/data/use-session-ui';
+import { useRevealSiteChat } from '@/data/use-open-site';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { ChatActionsMenuItems, useChatActions, getSessionTitle } from '@/features/chats';
 import { BulkMenu, useIsBulkTarget, useRowPressed, useSelectableRow } from './selection';
@@ -33,15 +33,19 @@ import styles from './style.module.css';
 import type { AiSessionSummary } from '@/data/core';
 import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
-export function RetryLoadingChats() {
-	const { refetch } = useSessions();
+export function RetryLoading( { label, onRetry }: { label: string; onRetry: () => void } ) {
 	return (
 		<SidebarMenuItem>
-			<SidebarMenuButton onClick={ () => void refetch() }>
-				<SidebarMenuLabel>{ __( 'Retry loading chats' ) }</SidebarMenuLabel>
+			<SidebarMenuButton onClick={ onRetry }>
+				<SidebarMenuLabel>{ label }</SidebarMenuLabel>
 			</SidebarMenuButton>
 		</SidebarMenuItem>
 	);
+}
+
+export function RetryLoadingChats() {
+	const { refetch } = useSessions();
+	return <RetryLoading label={ __( 'Retry loading chats' ) } onRetry={ () => void refetch() } />;
 }
 
 export function ChatRow( {
@@ -58,6 +62,7 @@ export function ChatRow( {
 	active: boolean;
 	// Under its site the row indents to the site's name and drops its icon.
 	nested?: boolean;
+	// Keeps the open chat's actions hidden until the row is hovered or focused.
 	navigation?: 'recent' | 'pinned' | 'site';
 	// Away from its site, the row names it in a tooltip.
 	siteName?: string;
@@ -67,10 +72,10 @@ export function ChatRow( {
 	itemProps?: ReorderableItemProps;
 } ) {
 	const navigate = useNavigate();
-	const preview = useSessionPreviewActions();
+	const revealChat = useRevealSiteChat();
 	const { data: sites } = useSites();
-	const owner = findAiSessionOwnerSite( sites, session );
-	const runLayoutTransition = useUserWorkspaceLayoutTransition( owner?.id );
+	const ownerId = session.ownerSiteId ?? findAiSessionOwnerSite( sites, session )?.id;
+	const runLayoutTransition = useUserWorkspaceLayoutTransition( ownerId );
 	const isCurrentChat = useParams( {
 		strict: false,
 		select: ( params ) => params.sessionId === session.id,
@@ -88,7 +93,7 @@ export function ChatRow( {
 
 	const openChat = ( source: typeof navigation ) => {
 		runLayoutTransition( () => {
-			if ( owner ) preview?.setChatHidden( false, owner.id );
+			if ( ownerId ) revealChat( ownerId );
 			return navigate( {
 				to: '/sessions/$sessionId',
 				params: { sessionId: session.id },
@@ -98,10 +103,10 @@ export function ChatRow( {
 	};
 	const menuItems = (
 		<ChatActionsMenuItems actions={ actions }>
-			{ owner && onShowInSite && (
+			{ ownerId && onShowInSite && (
 				<Menu.Item
 					onClick={ () => {
-						onShowInSite( owner.id );
+						onShowInSite( ownerId );
 						openChat( 'site' );
 					} }
 				>
@@ -120,6 +125,7 @@ export function ChatRow( {
 						<SidebarMenuItem { ...itemProps } { ...selectable } { ...actions.shortcuts }>
 							<SidebarMenuButton
 								active={ active && ! isPreview }
+								aria-keyshortcuts={ itemProps?.[ 'data-reorder-keys' ] }
 								inset={ nested }
 								className={ needsInput ? styles.chatNeedsInput : undefined }
 								aria-current={ active ? 'page' : undefined }
@@ -173,7 +179,6 @@ export function ChatRow( {
 								>
 									{ ! actions.archiveBlocked && (
 										<SidebarIconButton
-											size="compact"
 											icon={ <ArchiveIcon /> }
 											label={ __( 'Archive chat' ) }
 											onClick={ actions.archive }
@@ -183,7 +188,6 @@ export function ChatRow( {
 										<Menu.Trigger
 											render={
 												<SidebarIconButton
-													size="compact"
 													icon={
 														actions.archiveBlocked ? (
 															<Spinner aria-hidden="true" />

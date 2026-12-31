@@ -76,7 +76,7 @@ async function getAdminApiErrorMessage( response: Response ): Promise< string > 
 	}
 }
 
-export function toUrlSearchParams( body: SetAdminCredentialsRequestBody ): URLSearchParams {
+function toUrlSearchParams( body: SetAdminCredentialsRequestBody ): URLSearchParams {
 	const params = new URLSearchParams();
 
 	for ( const [ key, value ] of Object.entries( body ) ) {

@@ -1,3 +1,4 @@
+import { WHATS_NEW_VERSION } from '@studio/common/constants';
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -90,7 +91,10 @@ it( 'preserves an unknown saved step and unrelated preferences across older host
 
 it( 'enrolls a fresh profile and preserves progress across hosts', async () => {
 	await Promise.all( [ initializeTour(), initializeTour() ] );
-	expect( await readOnboardingHints() ).toMatchObject( { walkthroughStep: 'create' } );
+	expect( await readOnboardingHints() ).toMatchObject( {
+		walkthroughStep: 'create',
+		whatsNewSeenVersion: WHATS_NEW_VERSION,
+	} );
 	await writeOnboardingHints( { walkthroughStep: 'share' } );
 	await initializeTour();
 	expect( await readOnboardingHints() ).toMatchObject( { walkthroughStep: 'share' } );

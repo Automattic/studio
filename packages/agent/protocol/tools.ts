@@ -8,7 +8,7 @@ export function getInputString(
 	return typeof value === 'string' ? value.trim() : '';
 }
 
-export function splitCommandArgs( command: string ): string[] {
+function splitCommandArgs( command: string ): string[] {
 	return (
 		command
 			.match( /(?:[^\s"']+|"[^"]*"|'[^']*')+/g )
@@ -322,9 +322,11 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		site_create: __( 'Create site' ),
 		site_list: __( 'List sites' ),
 		site_info: __( 'Get site info' ),
+		site_set: __( 'Change site settings' ),
 		site_start: __( 'Start site' ),
 		site_stop: __( 'Stop site' ),
 		site_delete: __( 'Delete site' ),
+		site_copy: __( 'Duplicate site' ),
 		site_push: __( 'Push site' ),
 		site_pull: __( 'Pull site' ),
 		site_import: __( 'Import site' ),
@@ -338,7 +340,17 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		site_connected_remote_sites: __( 'List connected remote sites' ),
 		scaffold_theme: __( 'Scaffold theme' ),
 		pick_design: __( 'Pick design' ),
+		compose_sections: __( 'Compose sections' ),
 		present_design_options: __( 'Present design options' ),
+		paint_heroes: __( 'Design creative directions' ),
+		design_models: __( 'Check design models' ),
+		answer_design: __( 'Design site' ),
+		settle_brand: __( 'Set up brand' ),
+		paint_sections: __( 'Design sections' ),
+		prepare_page: __( 'Prepare home page' ),
+		cut_pictures: __( 'Cut pictures' ),
+		check_page: __( 'Check sections' ),
+		publish_page: __( 'Publish home page' ),
 		inspect_design: __( 'Inspect design' ),
 		validate_blocks: __( 'Validate blocks' ),
 		take_screenshot: __( 'Take screenshot' ),
@@ -361,6 +373,15 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		Grep: __( 'Search' ),
 		Ls: __( 'List' ),
 		Skill: __( 'Load skill' ),
+		tool_search: __( 'Look for tools' ),
+		save_skill: __( 'Save skill' ),
+		save_memory: __( 'Save memory' ),
+		read_knowledge: __( 'Look up knowledge' ),
+		save_knowledge: __( 'Save knowledge' ),
+		list_automations: __( 'List automations' ),
+		list_automation_sources: __( 'List automation sources' ),
+		save_automation: __( 'Save automation' ),
+		change_automation: __( 'Change automation' ),
 		Task: __( 'Run task' ),
 		TodoWrite: __( 'Update todo list' ),
 	};
@@ -368,10 +389,6 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 }
 
 const BASH_DETAIL_MAX_LENGTH = 60;
-
-export function getFreeFormOptionDescription(): string {
-	return __( 'Reply in your own words instead of picking an option.' );
-}
 
 // Answers the questions still open when the user stops the run. Killing the
 // call without one leaves it with no result, which the model reads as a broken
@@ -426,9 +443,11 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 		case 'site_create':
 			return typeof input.name === 'string' ? input.name : '';
 		case 'site_info':
+		case 'site_set':
 		case 'site_start':
 		case 'site_stop':
 		case 'site_delete':
+		case 'site_copy':
 		case 'site_push':
 		case 'site_pull':
 		case 'site_import':
@@ -467,6 +486,15 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 						: ''
 				)
 				.filter( Boolean )
+				.join( ' · ' );
+		case 'paint_sections':
+			return [
+				...( Array.isArray( input.repaint ) ? input.repaint : [] ),
+				...( Array.isArray( input.sections ) ? input.sections : [] ).map(
+					( section ) => ( section as { name?: unknown } | null )?.name
+				),
+			]
+				.filter( ( section ) => typeof section === 'string' )
 				.join( ' · ' );
 		case 'inspect_design':
 			return typeof input.url === 'string' ? input.url : '';

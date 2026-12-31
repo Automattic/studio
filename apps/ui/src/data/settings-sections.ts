@@ -1,6 +1,12 @@
 import { AGENT_APP_IDS, AGENT_APP_NAMES } from '@studio/common/lib/agent-apps';
 import {
+	EXPERIMENTAL_FEATURES,
+	EXPERIMENTAL_FEATURE_IDS,
+	type ExperimentalFeatureId,
+} from '@studio/common/lib/experimental-features-list';
+import {
 	CircleHelpIcon,
+	ClockIcon,
 	InstructionsIcon,
 	SettingsIcon,
 	AppearanceIcon,
@@ -17,6 +23,7 @@ import {
 	SkillsIcon,
 	TerminalIcon,
 	UsageGaugeIcon,
+	UsersIcon,
 } from '@studio/ds/icons';
 import {
 	AI_PROVIDER_IDS,
@@ -38,10 +45,12 @@ const STUDIO_SECTIONS = [
 	'providers',
 	'hosting',
 	'usage',
-	'mcp',
+	'bots',
+	'automations',
 	'sharing',
 	'skills',
 	'instructions',
+	'mcp',
 	'keyboard',
 ] as const;
 const SITE_SECTIONS = [
@@ -56,9 +65,35 @@ export type SettingsSectionId =
 	| ( typeof STUDIO_SECTIONS )[ number ]
 	| 'ai'
 	| ( typeof SITE_SECTIONS )[ number ];
+// What every bot shares shows inside Bots, where there are bots.
+const BOTS_SECTIONS: SettingsSectionId[] = [ 'bots', 'automations', 'skills', 'instructions' ];
+
+/** The section whose entry in the list leads to this one. */
+export const getListedSection = (
+	id: SettingsSectionId,
+	{ bots }: SectionCapabilities
+): SettingsSectionId => ( bots && BOTS_SECTIONS.includes( id ) ? 'bots' : id );
+
 export type SettingsScope = 'studio' | 'site';
 
 export const AVAILABLE_MODEL_PROVIDERS = 'available-model-providers';
+
+// The setting of a model provider's connection: the ones people sign in to with a plan have a row
+// of their own.
+export function getProviderSettingId( provider: ProviderId, method?: string ) {
+	return `${ method === 'chatgpt' || method === 'grok' ? method : provider }-provider`;
+}
+
+export function getAppSettingLabels() {
+	return {
+		codeEditor: __( 'Code editor' ),
+		microphone: __( 'Microphone' ),
+		speechModel: __( 'Speech model' ),
+		browser: __( 'Browser' ),
+		terminal: __( 'Terminal' ),
+		resetAppearance: __( 'Reset appearance' ),
+	};
+}
 
 const AI_PROVIDER_DISPLAY_ORDER: readonly ( typeof AI_PROVIDER_IDS )[ number ][] = [
 	'wpcom',
@@ -70,8 +105,14 @@ export const SETTINGS_AI_PROVIDER_IDS = [
 	...AI_PROVIDER_IDS.filter( ( id ) => ! AI_PROVIDER_DISPLAY_ORDER.includes( id ) ),
 ];
 
+const SETTINGS_SECTION_IDS: readonly SettingsSectionId[] = [
+	...STUDIO_SECTIONS,
+	...SITE_SECTIONS,
+	'ai',
+];
+
 export function isSettingsSection( value: unknown ): value is SettingsSectionId {
-	return ( [ ...STUDIO_SECTIONS, ...SITE_SECTIONS, 'ai' ] as unknown[] ).includes( value );
+	return ( SETTINGS_SECTION_IDS as readonly unknown[] ).includes( value );
 }
 
 export function isSiteSection( value: SettingsSectionId ) {
@@ -93,7 +134,7 @@ type Setting = {
 	aliases?: string[];
 	// Shown only where the app can reach the user's computer, as a sign-in coming back to it or SSH do.
 	loopbackOnly?: boolean;
-	requiresAiModels?: boolean;
+	requiresAiProviderChoice?: boolean;
 };
 
 type SectionIcon = ComponentType< { className?: string } >;
@@ -106,6 +147,8 @@ export type Section = {
 	settings: Setting[];
 	aliases?: string[];
 };
+
+export const experimentalSettingId = ( id: ExperimentalFeatureId ) => `experimental-${ id }`;
 
 const setting = (
 	palette: SettingPalette,
@@ -134,7 +177,30 @@ export function getAgentAppDescription( id: AgentAppId ): string {
 	}
 }
 
-function getStudioSections( signedIn: boolean ): Section[] {
+function getStudioSections(
+	signedIn: boolean,
+	experimentalFeatures: readonly ExperimentalFeatureId[] = EXPERIMENTAL_FEATURE_IDS,
+	voiceInput = false
+): Section[] {
+	const labels = getAppSettingLabels();
+	const previewSettings = [
+		{
+			...setting(
+				'section',
+				__( 'Preview links' ),
+				__( 'Share a temporary copy of your local site with anyone.' ),
+				'preview-sites'
+			),
+			aliases: [ __( 'Snapshots' ), __( 'Sharing previews on WordPress.com' ) ],
+		},
+		setting(
+			'navigate',
+			__( 'Preview sites' ),
+			__( 'Track your preview site usage.' ),
+			'preview-site-usage'
+		),
+		setting( 'section', __( 'Live previews' ) ),
+	];
 	const sections: Section[] = [
 		{
 			command: 'settings',
@@ -168,26 +234,35 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					),
 					aliases: [ __( 'Checkpoints' ), __( 'Restore' ), __( 'Rollback' ) ],
 				},
-				setting(
-					'navigate',
-					__( 'Default code editor' ),
-					__( 'The default code editor for your sites.' ),
-					'code-editor',
-					CodeIcon
-				),
-				setting(
-					'navigate',
-					__( 'Default browser' ),
-					__( 'WordPress Studio opens sites in this browser.' ),
-					'browser'
-				),
-				setting(
-					'navigate',
-					__( 'Default terminal app' ),
-					__( 'The default terminal for your sites.' ),
-					'terminal',
-					TerminalIcon
-				),
+				{
+					...setting(
+						'navigate',
+						labels.codeEditor,
+						__( 'The default code editor for your sites.' ),
+						'code-editor',
+						CodeIcon
+					),
+					aliases: [ __( 'Default code editor' ) ],
+				},
+				{
+					...setting(
+						'navigate',
+						labels.browser,
+						__( 'WordPress Studio opens sites in this browser.' ),
+						'browser'
+					),
+					aliases: [ __( 'Default browser' ) ],
+				},
+				{
+					...setting(
+						'navigate',
+						labels.terminal,
+						__( 'The default terminal for your sites.' ),
+						'terminal',
+						TerminalIcon
+					),
+					aliases: [ __( 'Default terminal app' ) ],
+				},
 				{
 					...setting(
 						'action',
@@ -226,6 +301,12 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					),
 					aliases: [ __( 'Start sites with chat' ) ],
 				},
+				setting(
+					'navigate',
+					__( 'While the agent is working' ),
+					__( 'Queue a new task or steer the current one.' ),
+					'follow-up-behavior'
+				),
 				{
 					...setting(
 						'navigate',
@@ -275,6 +356,15 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					),
 					aliases: [ __( 'Batch notes' ) ],
 				},
+				{
+					...setting(
+						'action',
+						__( 'Suggest your next message' ),
+						__( 'Press Tab in the composer to use the suggestion.' ),
+						'prompt-suggestions'
+					),
+					aliases: [ __( 'Prompt suggestions' ) ],
+				},
 				setting(
 					'action',
 					__( 'Reset interface' ),
@@ -290,6 +380,30 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					),
 					aliases: [ __( 'WordPress Studio CLI for terminal' ) ],
 				},
+				...experimentalFeatures.map( ( id ) => ( {
+					...setting(
+						'navigate',
+						EXPERIMENTAL_FEATURES[ id ].name(),
+						EXPERIMENTAL_FEATURES[ id ].description(),
+						experimentalSettingId( id )
+					),
+					aliases: [
+						__( 'Experimental' ),
+						...( id === 'voiceInput' ? [ __( 'Dictation' ) ] : [] ),
+					],
+				} ) ),
+				...( voiceInput
+					? [
+							{
+								...setting( 'navigate', labels.microphone, '', 'microphone' ),
+								aliases: [ __( 'Voice input' ), __( 'Dictation' ) ],
+							},
+							{
+								...setting( 'navigate', labels.speechModel, '', 'speech-model' ),
+								aliases: [ __( 'Voice input' ), __( 'Dictation' ), 'Whisper', 'Parakeet' ],
+							},
+					  ]
+					: [] ),
 				setting(
 					'action',
 					__( 'Documentation' ),
@@ -333,7 +447,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 				),
 				setting(
 					'action',
-					__( 'Reset appearance' ),
+					labels.resetAppearance,
 					__( 'Reset the theme, accent color, intensity, and contrast.' ),
 					'reset-appearance'
 				),
@@ -355,7 +469,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 			settings: [
 				{
 					...setting( 'navigate', __( 'Chat provider' ), '', 'default-provider' ),
-					requiresAiModels: true,
+					requiresAiProviderChoice: true,
 					aliases: [
 						__( 'Default chat provider' ),
 						__( 'Default AI provider' ),
@@ -365,7 +479,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 				},
 				{
 					...setting( 'navigate', __( 'Image generation provider' ), '', 'default-image-provider' ),
-					requiresAiModels: true,
+					requiresAiProviderChoice: true,
 					aliases: [
 						__( 'Default image generation provider' ),
 						__( 'Image generation' ),
@@ -421,44 +535,23 @@ function getStudioSections( signedIn: boolean ): Section[] {
 			],
 		},
 		{
-			id: 'mcp',
-			label: __( 'Agents' ),
-			icon: SparklesIcon,
+			id: 'bots',
+			label: __( 'Bots' ),
+			icon: UsersIcon,
 			settings: [
-				{
-					...setting(
-						'section',
-						__( 'Use WordPress Studio with your agents' ),
-						__(
-							'Use your preferred AI agent to create sites, make changes, and check your work. Install the WordPress Studio plugin to give it access to your local sites.'
-						),
-						'external-ai-apps'
-					),
-					aliases: [
-						'MCP',
-						__( 'Agent apps' ),
-						__( 'AI apps' ),
-						__( 'External AI apps' ),
-						__( 'Plugins' ),
-					],
-				},
-				...AGENT_APP_IDS.map( ( id ) => ( {
-					...setting(
-						'navigate',
-						AGENT_APP_NAMES[ id ],
-						getAgentAppDescription( id ),
-						`agent-app-${ id }`
-					),
-					appIcon: id,
-					aliases: id === 'codex' ? [ 'Codex' ] : undefined,
-				} ) ),
 				setting(
 					'navigate',
-					__( 'Manual MCP setup' ),
-					__( 'Install the WordPress Studio CLI and configure MCP for another app.' ),
-					'mcp-server'
+					__( 'Add bot' ),
+					__( 'Give a bot a name and a job, then mention it in a chat.' ),
+					'add-bot'
 				),
 			],
+		},
+		{
+			id: 'automations',
+			label: __( 'Automations' ),
+			icon: ClockIcon,
+			settings: [],
 		},
 		{
 			id: 'hosting',
@@ -518,26 +611,14 @@ function getStudioSections( signedIn: boolean ): Section[] {
 		{
 			id: 'sharing',
 			label: __( 'Previews' ),
-			aliases: [ __( 'Sharing' ) ],
-			icon: ShareIcon,
-			settings: [
-				{
-					...setting(
-						'section',
-						__( 'Preview links' ),
-						__( 'Share a temporary copy of your local site with anyone.' ),
-						'preview-sites'
-					),
-					aliases: [ __( 'Snapshots' ), __( 'Sharing previews on WordPress.com' ) ],
-				},
-				setting(
-					'navigate',
-					__( 'Preview sites' ),
-					__( 'Track your preview site usage.' ),
-					'preview-site-usage'
-				),
-				setting( 'section', __( 'Live previews' ) ),
+			aliases: [
+				__( 'Sharing' ),
+				...( signedIn
+					? []
+					: previewSettings.flatMap( ( { title, aliases } ) => [ title, ...( aliases ?? [] ) ] ) ),
 			],
+			icon: ShareIcon,
+			settings: signedIn ? previewSettings : [],
 		},
 		{
 			id: 'skills',
@@ -568,6 +649,46 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					),
 					aliases: [ __( 'Agent instructions' ) ],
 				},
+			],
+		},
+		{
+			id: 'mcp',
+			label: __( 'AI apps' ),
+			icon: SparklesIcon,
+			settings: [
+				{
+					...setting(
+						'section',
+						__( 'Use WordPress Studio from your AI apps' ),
+						__(
+							'Use your preferred AI app to create sites, make changes, and check your work. Install the WordPress Studio plugin to give it access to your local sites.'
+						),
+						'external-ai-apps'
+					),
+					aliases: [
+						'MCP',
+						__( 'Agent apps' ),
+						__( 'Agents' ),
+						__( 'External AI apps' ),
+						__( 'Plugins' ),
+					],
+				},
+				...AGENT_APP_IDS.map( ( id ) => ( {
+					...setting(
+						'navigate',
+						AGENT_APP_NAMES[ id ],
+						getAgentAppDescription( id ),
+						`agent-app-${ id }`
+					),
+					appIcon: id,
+					aliases: id === 'codex' ? [ 'Codex' ] : undefined,
+				} ) ),
+				setting(
+					'navigate',
+					__( 'Manual MCP setup' ),
+					__( 'Install the WordPress Studio CLI and configure MCP for another app.' ),
+					'mcp-server'
+				),
 			],
 		},
 		{
@@ -713,13 +834,20 @@ function getSiteSections(): Section[] {
 			label: __( 'Checkpoints' ),
 			aliases: [ __( 'Restore' ), __( 'Rollback' ), __( 'Undo changes' ) ],
 			icon: FlagIcon,
-			settings: [ setting( 'section', __( 'Saved checkpoints' ), '', 'site-checkpoint-list' ) ],
+			settings: [
+				setting(
+					'navigate',
+					__( 'Save checkpoints automatically' ),
+					__( 'Save this site before a chat message, a pull or an import.' ),
+					'site-checkpoints-enabled'
+				),
+				setting( 'section', __( 'Saved checkpoints' ), '', 'site-checkpoint-list' ),
+			],
 		},
 	];
 }
 
-// Sections and settings for the apps, folders and network of the computer the app runs on, which
-// a Studio running elsewhere (Studio Cloud) doesn't have.
+// Local sites, provider accounts and integrations available on the user’s computer.
 const LOCAL_MACHINE_IDS = new Set( [
 	'code-editor',
 	'browser',
@@ -733,44 +861,73 @@ const LOCAL_MACHINE_IDS = new Set( [
 	'site-port',
 	'https',
 	'xdebug',
+	'hosting',
+	'sharing',
+	'default-provider',
+	'default-image-provider',
+	AVAILABLE_MODEL_PROVIDERS,
+	'chatgpt-provider',
+	'grok-provider',
+	...SETTINGS_AI_PROVIDER_IDS.map( ( id ) => `${ id }-provider` ),
+	...EXPERIMENTAL_FEATURE_IDS.map( experimentalSettingId ),
+	'microphone',
+	'speech-model',
 ] );
 
-const CHECKPOINT_IDS = new Set( [ 'site-checkpoints', 'checkpoints-enabled' ] );
+const CHECKPOINT_IDS = new Set( [
+	'site-checkpoints',
+	'checkpoints-enabled',
+	'site-checkpoints-enabled',
+] );
 
 export interface SectionCapabilities {
 	signedIn?: boolean;
-	hasAiModels?: boolean;
+	hasAiProviderChoice?: boolean;
 	localMachine?: boolean;
 	loopbackSignIn?: boolean;
 	// The host keeps the user's skills for all sites.
 	globalSkills?: boolean;
 	// The host saves and restores sites' checkpoints.
 	checkpoints?: boolean;
-	sessionConfirmations?: boolean;
+	// Chats can have several bots, so there's a place to add them.
+	bots?: boolean;
 	chatArchivePreference?: boolean;
+	followUpPreference?: boolean;
+	// The experimental features the host offers; the others are left out.
+	experimentalFeatures?: Partial< Record< ExperimentalFeatureId, boolean > >;
 }
 
 export function getSections(
 	scope: SettingsScope,
 	{
 		signedIn = true,
-		hasAiModels = true,
+		hasAiProviderChoice = true,
 		localMachine = true,
 		loopbackSignIn = true,
 		globalSkills = true,
 		checkpoints = true,
-		sessionConfirmations = true,
+		bots = false,
 		chatArchivePreference = true,
+		followUpPreference = true,
+		experimentalFeatures = {},
 	}: SectionCapabilities = {}
 ): Section[] {
-	const sections = scope === 'studio' ? getStudioSections( signedIn ) : getSiteSections();
+	const sections =
+		scope === 'studio'
+			? getStudioSections(
+					signedIn,
+					EXPERIMENTAL_FEATURE_IDS.filter( ( id ) => id in experimentalFeatures ),
+					experimentalFeatures.voiceInput
+			  )
+			: getSiteSections();
 	if (
-		hasAiModels &&
+		hasAiProviderChoice &&
 		localMachine &&
 		loopbackSignIn &&
 		globalSkills &&
 		checkpoints &&
-		sessionConfirmations &&
+		bots &&
+		followUpPreference &&
 		chatArchivePreference
 	) {
 		return sections;
@@ -778,8 +935,9 @@ export function getSections(
 	const shown = ( id = '' ) =>
 		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) &&
 		( globalSkills || id !== 'skills' ) &&
+		( bots || ( id !== 'bots' && id !== 'automations' ) ) &&
 		( checkpoints || ! CHECKPOINT_IDS.has( id ) ) &&
-		( sessionConfirmations || id !== 'site-confirmations' ) &&
+		( followUpPreference || id !== 'follow-up-behavior' ) &&
 		( chatArchivePreference || id !== 'confirm-chat-archive' );
 	return sections
 		.filter( ( section ) => shown( section.id ) )
@@ -789,7 +947,7 @@ export function getSections(
 				( entry ) =>
 					shown( entry.id ) &&
 					( loopbackSignIn || ! entry.loopbackOnly ) &&
-					( hasAiModels || ! entry.requiresAiModels )
+					( hasAiProviderChoice || ! entry.requiresAiProviderChoice )
 			),
 		} ) );
 }

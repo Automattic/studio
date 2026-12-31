@@ -28,13 +28,18 @@
 	pointer-events: none;
 }
 
-.commandTray {
+.commandTray,
+.traySurface[data-has-queue] {
+	--surface: var( --popover );
+	--tray-inset: var( --composer-chat-action-inset );
+	--tray-radius: calc( var( --radius-menu-row ) + var( --tray-inset ) );
 	position: relative;
-	border-radius: var( --radius-popup ) var( --radius-popup ) 0 0;
+	border-radius: var( --tray-radius ) var( --tray-radius ) 0 0;
 	box-shadow: none;
 }
 
-.commandTray::after {
+.commandTray::after,
+.traySurface[data-has-queue]::after {
 	content: '';
 	position: absolute;
 	inset: 0;
@@ -44,9 +49,14 @@
 	pointer-events: none;
 }
 
+.commandName {
+	flex: none;
+	margin-inline-start: auto;
+	color: var( --muted-foreground );
+	font-size: var( --text-xxs );
+}
+
 .traySurface {
-	--tray-inset: var( --space-command-inset );
-	--tray-radius: calc( var( --radius-menu-row ) + var( --tray-inset ) );
 	--surface: var( --composer-tray-surface );
 	border-radius: var( --radius-composer ) var( --radius-composer ) 0 0;
 	background-color: var( --surface );
@@ -83,6 +93,14 @@
 	pointer-events: none;
 }
 
+.shell[data-submit-error] {
+	--ring: var( --destructive-fill );
+
+	border-color: var( --ring );
+	outline: var( --focus-width ) solid var( --ring );
+	outline-offset: calc( -1 * var( --focus-width ) );
+}
+
 .shell[data-inline] {
 	grid-template-columns: auto minmax( 0, 1fr ) auto;
 	reading-flow: grid-rows;
@@ -105,7 +123,12 @@
 	padding: var( --space-2 ) 0;
 }
 
-.shell[data-inline] .placeholder {
+.shell[data-inline] .waveform {
+	margin-inline: 0;
+	margin-block-end: var( --space-2 );
+}
+
+.shell[data-inline] :is( .placeholder, .emptyWaveform ) {
 	inset-block-start: var( --space-2 );
 	inset-inline: 0;
 }
@@ -137,6 +160,31 @@
 	font-size: var( --text-sm );
 	line-height: var( --text-sm--line-height );
 	pointer-events: none;
+}
+
+.suggestion {
+	composes: placeholder;
+	display: flex;
+	gap: var( --space-2 );
+	align-items: center;
+	overflow: visible;
+}
+
+.suggestionText {
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+	min-width: 0;
+}
+
+.waveform {
+	position: relative;
+	margin-inline: var( --composer-input-inset );
+}
+
+/* Takes the placeholder's line. */
+.emptyWaveform {
+	position: absolute;
+	inset-block-start: var( --composer-input-inset );
+	inset-inline: var( --composer-input-inset );
 }
 
 .leftActions,
@@ -176,6 +224,33 @@
 	flex: 1;
 	min-width: 0;
 }
+
+.threadReply {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var( --space-2 );
+	padding-inline: var( --space-2 );
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+
+.threadReplyText {
+	display: grid;
+	min-inline-size: 0;
+}
+
+.threadReplyTitle,
+.threadReplyPreview {
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+	min-inline-size: 0;
+}
+
+.threadReplyTitle {
+	font-size: var( --text-sm );
+	font-weight: var( --font-weight-medium );
+}
+
 .skillEditor {
 	font-size: var( --text-sm );
 	line-height: var( --text-sm--line-height );
@@ -235,9 +310,17 @@
 	min-width: min( 12.5rem, var( --available-width ) );
 }
 
+.modelMenu:has( [data-locked] ) {
+	min-width: min( 16rem, var( --available-width ) );
+}
+
 .searchableModelMenu {
 	inline-size: min( 12.5rem, var( --available-width ) );
 	min-inline-size: 0;
+}
+
+.searchableModelMenu[data-has-locked-models] {
+	inline-size: min( 19.5rem, var( --available-width ) );
 }
 
 .modelResults {
@@ -260,9 +343,13 @@
 	color: var( --muted-foreground );
 }
 
-.lockedIcon {
+.lockedReason {
+	display: flex;
+	align-items: center;
+	gap: inherit;
 	margin-inline-start: auto;
-	color: var( --destructive );
+	flex-shrink: 0;
+	white-space: nowrap;
 }
 
 .modelEmpty {
@@ -335,17 +422,10 @@
 	}
 }
 
-.agentIcon {
-	width: 16px;
-	height: 16px;
-	flex: none;
-	border-radius: 50%;
-	object-fit: cover;
-}
-
 /* The Studio logo, cropped like an avatar: beats StudioIcon's own size and shape. */
 span.agentIcon {
 	--preview-frame-shadow: 0 0 0 1px var( --border );
+	flex: none;
 	width: 16px;
 	height: 16px;
 	border-radius: 50%;

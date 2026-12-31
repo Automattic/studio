@@ -1,6 +1,8 @@
 # PHP runtimes
 
-WordPress Studio runs every site on native PHP binaries and supports PHP 8.2, 8.3, 8.4, and 8.5.
+WordPress Studio runs every site on native PHP binaries and supports PHP 8.3, 8.4, and 8.5.
+
+A site set to an older PHP version, such as PHP 8.2, runs on the closest supported version, PHP 8.3. PHP 8.2 stops getting security fixes at the end of 2026.
 
 A PHP runtime is the program that runs a site’s PHP code. WordPress Studio’s native PHP runs with few layers between it and your computer, so sites are fast and behave like they would on a typical PHP server. Each site has its own PHP version, extensions, number of PHP workers, and file access setting.
 
@@ -29,7 +31,7 @@ studio wp eval 'print_r( get_loaded_extensions() );'
 
 ## PHP workers
 
-Each site can run several PHP workers, and each worker serves one request at a time. By default, a site has up to 4 workers, so it can serve up to 4 requests at once. A site starts with one worker and starts the others when requests arrive at the same time. After 60 seconds without requests, the extra workers stop and one stays ready, so a running site you aren’t using holds little memory. Give a site more workers if it serves many requests in parallel, for example from REST API clients, AI agents, or background tasks.
+Each site can run several PHP workers, and each worker serves one request at a time. By default, a site has up to 4 workers, so it can serve up to 4 requests at once. A site starts with one worker and starts the others when requests arrive at the same time. After 10 minutes without requests, the extra workers stop and one stays ready, so a running site you aren’t using holds little memory, and short pauses while you edit don’t slow the next page down. When every worker is busy, a new request waits for the first worker that becomes free. Give a site more workers if it serves many requests in parallel, for example from REST API clients, AI agents, or background tasks.
 
 To change the number of workers, run this from the site’s directory with the [WordPress Studio CLI](https://wordpress.studio/docs/cli/):
 

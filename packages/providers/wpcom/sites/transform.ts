@@ -39,6 +39,7 @@ function transformSingleSiteResponse(
 				: ! site.plan.is_free && site.plan.expired !== true,
 		pushNeedsUpgrade: pushNeedsUpgrade( site ),
 		createdAt: site.options?.created_at,
+		...( site.site_agent_channels !== undefined ? { hasChannels: site.site_agent_channels } : {} ),
 		...( site.site_agent
 			? {
 					agents: [
@@ -46,6 +47,9 @@ function transformSingleSiteResponse(
 							id: 'site-agent',
 							name: site.site_agent_name || __( 'Site agent' ),
 							...( site.site_agent_icon ? { icon: site.site_agent_icon } : {} ),
+							...( site.site_agent_models?.length
+								? { models: site.site_agent_models, defaultModel: site.site_agent_default_model }
+								: {} ),
 						},
 					],
 			  }

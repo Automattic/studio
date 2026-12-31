@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getVisibleToasts } from '@/data/app-messages';
 import { createFakeConnector } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
-import { AnnotationOverlay } from './overlay';
+import { AnnotationOverlay, type AnnotationAnchor } from './overlay';
 import {
 	changeAnnotation,
 	getSiteAnnotations,
@@ -24,9 +24,17 @@ afterEach( () => {
 	setAnnotating( SITE, false );
 } );
 
-async function setup( anchor: { left: number; top: number } | null = { left: 20, top: 20 } ) {
+async function setup(
+	anchor: AnnotationAnchor | null = { left: 20, top: 20 },
+	tools?: HTMLDivElement
+) {
 	const { connector } = renderWithProviders(
-		<AnnotationOverlay siteId={ SITE } anchor={ anchor } onSend={ vi.fn() } />
+		<AnnotationOverlay
+			siteId={ SITE }
+			anchor={ anchor }
+			toolsRef={ { current: tools ?? null } }
+			onSend={ vi.fn() }
+		/>
 	);
 	await waitFor( () =>
 		expect( document.querySelector( '[data-annotation-overlay]' ) ).not.toBeNull()
@@ -50,32 +58,67 @@ const image = ( id: string ): ComposerImageAttachment => ( {
 } );
 
 describe( 'AnnotationOverlay', () => {
-	it.each( [
-		{ batchAnnotations: true, label: 'Add annotation to batch' },
-		{ batchAnnotations: false, label: 'Send annotation' },
-	] )( 'offers $label as the single action in the note', async ( { batchAnnotations, label } ) => {
-		const onSend = vi.fn();
-		const connector = createFakeConnector( { preferences: { batchAnnotations } } );
-		renderWithProviders(
-			<AnnotationOverlay siteId={ SITE } anchor={ { left: 20, top: 20 } } onSend={ onSend } />,
-			{ connector }
+	describe.each( [ 'click', 'Enter' ] )( '%s', ( action ) => {
+		it.each( [
+			{ batchAnnotations: true, ctrlKey: false, directSendOnly: false, send: false },
+			{ batchAnnotations: true, ctrlKey: true, directSendOnly: false, send: true },
+			{ batchAnnotations: false, ctrlKey: false, directSendOnly: false, send: true },
+			{ batchAnnotations: false, ctrlKey: true, directSendOnly: false, send: false },
+			{ batchAnnotations: true, ctrlKey: false, directSendOnly: true, send: true },
+			{ batchAnnotations: true, ctrlKey: true, directSendOnly: true, send: true },
+			{ batchAnnotations: false, ctrlKey: false, directSendOnly: true, send: true },
+			{ batchAnnotations: false, ctrlKey: true, directSendOnly: true, send: true },
+		] )(
+			'submits with batching $batchAnnotations, Ctrl $ctrlKey and direct only $directSendOnly',
+			async ( { batchAnnotations, ctrlKey, send, directSendOnly } ) => {
+				const onSend = vi.fn();
+				const connector = createFakeConnector( { preferences: { batchAnnotations } } );
+				renderWithProviders(
+					<AnnotationOverlay
+						directSendOnly={ directSendOnly }
+						siteId={ SITE }
+						anchor={ { left: 20, top: 20 } }
+						onSend={ onSend }
+					/>,
+					{ connector }
+				);
+				annotate();
+				pick();
+				const editor = within( await screen.findByRole( 'group', { name: 'Annotation' } ) );
+				const submit = await editor.findByRole( 'button', {
+					name:
+						! directSendOnly && batchAnnotations ? 'Add annotation to batch' : 'Send annotation',
+				} );
+				expect( editor.getAllByRole( 'button' ) ).toEqual( [ submit ] );
+				expect( submit ).toBeDisabled();
+				const noteId = getSiteAnnotations( SITE ).editingId;
+				const input = editor.getByRole( 'textbox' );
+				fireEvent.change( input, { target: { value: 'Change this heading' } } );
+				if ( action === 'click' ) {
+					if ( ctrlKey ) fireEvent.keyDown( input, { key: 'Control', ctrlKey } );
+					expect( submit ).toHaveAccessibleName(
+						send ? 'Send annotation' : 'Add annotation to batch'
+					);
+					fireEvent.click( submit, { ctrlKey } );
+				} else {
+					fireEvent.keyDown( input, { key: 'Enter', ctrlKey } );
+				}
+				expect( screen.queryByRole( 'group', { name: 'Annotation' } ) ).not.toBeInTheDocument();
+				if ( directSendOnly ) {
+					expect( ( await connector.getUserPreferences() ).batchAnnotations ).toBe(
+						batchAnnotations
+					);
+					expect( getSiteAnnotations( SITE ).notes[ 0 ].staged ).toBeFalsy();
+				}
+				if ( send ) {
+					expect( onSend ).toHaveBeenCalledExactlyOnceWith( [ noteId ] );
+				} else {
+					expect( getSiteAnnotations( SITE ).notes[ 0 ].batched ).toBe( true );
+					expect( getSiteAnnotations( SITE ).notes[ 0 ].staged ).toBe( true );
+					expect( onSend ).not.toHaveBeenCalled();
+				}
+			}
 		);
-		annotate();
-		pick();
-		const editor = within( await screen.findByRole( 'group', { name: 'Annotation' } ) );
-		const submit = await editor.findByRole( 'button', { name: label } );
-		expect( editor.getAllByRole( 'button' ) ).toEqual( [ submit ] );
-		expect( submit ).toBeDisabled();
-		const noteId = getSiteAnnotations( SITE ).editingId;
-		fireEvent.change( editor.getByRole( 'textbox' ), { target: { value: 'Change this heading' } } );
-		fireEvent.click( submit );
-		expect( screen.queryByRole( 'group', { name: 'Annotation' } ) ).not.toBeInTheDocument();
-		if ( batchAnnotations ) {
-			expect( getSiteAnnotations( SITE ).notes[ 0 ].staged ).toBe( true );
-			expect( onSend ).not.toHaveBeenCalled();
-		} else {
-			expect( onSend ).toHaveBeenCalledWith( [ noteId ] );
-		}
 	} );
 
 	it( 'focuses the end of the comment when reopening a note', async () => {
@@ -94,29 +137,20 @@ describe( 'AnnotationOverlay', () => {
 		] );
 	} );
 
-	it.each( [ false, true ] )(
-		'uses Enter to add and primary Enter to send while batching (%s)',
-		async ( send ) => {
-			const onSend = vi.fn();
-			const connector = createFakeConnector( { preferences: { batchAnnotations: true } } );
-			renderWithProviders(
-				<AnnotationOverlay siteId={ SITE } anchor={ { left: 40, top: 40 } } onSend={ onSend } />,
-				{ connector }
-			);
-			await waitFor( () => expect( connector.getUserPreferences ).toHaveBeenCalled() );
-			await act( async () => {} );
-			annotate();
-			pick();
-			const input = screen.getByRole( 'textbox', { name: 'Describe the change' } );
-			fireEvent.change( input, { target: { value: 'Change this heading' } } );
-			fireEvent.keyDown( input, { key: 'Enter', ctrlKey: send } );
-			if ( send ) expect( onSend ).toHaveBeenCalledOnce();
-			else {
-				expect( onSend ).not.toHaveBeenCalled();
-				expect( getSiteAnnotations( SITE ).notes[ 0 ].staged ).toBe( true );
-			}
-		}
-	);
+	it( 'restores the default action on release or window blur', async () => {
+		await setup();
+		annotate();
+		pick();
+		const input = screen.getByRole( 'textbox' );
+		const button = screen.getByRole( 'button', { name: 'Add annotation to batch' } );
+		fireEvent.keyDown( input, { key: 'Control', ctrlKey: true } );
+		expect( button ).toHaveAccessibleName( 'Send annotation' );
+		fireEvent.keyUp( input, { key: 'Control' } );
+		expect( button ).toHaveAccessibleName( 'Add annotation to batch' );
+		fireEvent.keyDown( input, { key: 'Control', ctrlKey: true } );
+		fireEvent.blur( window );
+		expect( button ).toHaveAccessibleName( 'Add annotation to batch' );
+	} );
 
 	it.each( [
 		{ name: 'top edge', anchor: { left: 24, top: 24 }, height: 120 },
@@ -158,6 +192,145 @@ describe( 'AnnotationOverlay', () => {
 			}
 		}
 	);
+
+	it.each( [
+		{ name: 'above a right-edge selection', width: 400, top: 140, height: 130, side: 'top' },
+		{ name: 'below a top-edge selection', width: 400, top: 5, height: 140, side: 'bottom' },
+		{ name: 'beside a full-height selection', width: 800, top: 0, height: 300, side: 'left' },
+		{
+			name: 'to the right of a full-height selection',
+			width: 800,
+			top: 0,
+			height: 300,
+			side: 'right',
+		},
+		{
+			name: 'above a tall selection with inline thumbnails',
+			width: 400,
+			top: 90,
+			height: 185,
+			editorHeight: 104,
+			side: 'top',
+		},
+		{
+			name: 'above the selection as a long note grows',
+			width: 400,
+			top: 100,
+			height: 180,
+			editorHeight: 140,
+			side: 'top',
+		},
+	] )(
+		'places the editor $name in a scrolled, scaled preview',
+		async ( { width, top, height, side, editorHeight = 104 } ) => {
+			const left = side === 'right' ? 0 : width - 230;
+			const dimensions = [
+				vi.spyOn( HTMLElement.prototype, 'clientWidth', 'get' ).mockReturnValue( width ),
+				vi.spyOn( HTMLElement.prototype, 'clientHeight', 'get' ).mockReturnValue( 300 ),
+				vi.spyOn( HTMLElement.prototype, 'offsetWidth', 'get' ).mockReturnValue( 340 ),
+				vi.spyOn( HTMLElement.prototype, 'offsetHeight', 'get' ).mockReturnValue( editorHeight ),
+			];
+			try {
+				await setup( {
+					left: left + 230,
+					top,
+					origin: { left: 0, top: -80, scaleX: 0.5, scaleY: 0.5 },
+				} );
+				annotate();
+				act( () => {
+					pickAnnotation(
+						SITE,
+						{
+							kind: 'region',
+							documentRect: {
+								left: left * 2,
+								top: ( top + 80 ) * 2,
+								width: 460,
+								height: height * 2,
+							},
+						},
+						{ images: [ image( 'capture' ) ] }
+					);
+				} );
+				const editor = screen.getByRole( 'group', { name: 'Annotation' } );
+				const x = parseFloat( editor.style.left );
+				const y = parseFloat( editor.style.top );
+				const visibleHeight = Math.min( editorHeight, parseFloat( editor.style.maxHeight ) );
+				expect( visibleHeight ).toBeGreaterThanOrEqual( 48 );
+				if ( visibleHeight < 104 ) expect( editor ).toHaveAttribute( 'data-compact' );
+				else expect( editor ).not.toHaveAttribute( 'data-compact' );
+				expect( within( editor ).getByRole( 'textbox' ) ).toHaveFocus();
+				expect( x ).toBeGreaterThanOrEqual( 0 );
+				expect( x + 340 ).toBeLessThanOrEqual( width );
+				expect( y ).toBeGreaterThanOrEqual( 0 );
+				expect( y + visibleHeight ).toBeLessThanOrEqual( 300 );
+				const marker = getSiteAnnotations( SITE ).notes[ 0 ].regionMarker!;
+				const markerX = marker.left * 0.5;
+				const markerY = marker.top * 0.5 - 80;
+				if ( side === 'top' || side === 'bottom' ) {
+					expect( markerY ).toBe( side === 'top' ? top : top + height );
+					expect( markerX ).toBe( left );
+					expect( side === 'top' ? markerY - y - visibleHeight : y - markerY ).toBe( 22 );
+				} else {
+					expect( markerX ).toBe( side === 'left' ? left : left + 230 );
+					expect( markerY ).toBe( top );
+					expect( side === 'left' ? markerX - x - 340 : x - markerX ).toBe( 22 );
+				}
+				expect( within( editor ).getByRole( 'img', { name: 'capture.png' } ) ).toBeVisible();
+			} finally {
+				dimensions.forEach( ( dimension ) => dimension.mockRestore() );
+			}
+		}
+	);
+
+	it( 'keeps the tools reachable and expands for an attachment error and discard actions', async () => {
+		const toolbar = document.createElement( 'div' );
+		const bounds = new DOMRect( 190, 517, 120, 48 );
+		vi.spyOn( toolbar, 'getBoundingClientRect' ).mockReturnValue( bounds );
+		let height = 104;
+		const dimensions = [
+			vi.spyOn( HTMLElement.prototype, 'clientWidth', 'get' ).mockReturnValue( 500 ),
+			vi.spyOn( HTMLElement.prototype, 'clientHeight', 'get' ).mockReturnValue( 581 ),
+			vi.spyOn( HTMLElement.prototype, 'offsetWidth', 'get' ).mockReturnValue( 340 ),
+			vi.spyOn( HTMLElement.prototype, 'offsetHeight', 'get' ).mockImplementation( () => height ),
+		];
+		try {
+			await setup( { left: 417, top: 38, origin: { left: 0, top: 0 } }, toolbar );
+			annotate();
+			act( () => {
+				pickAnnotation(
+					SITE,
+					{
+						kind: 'region',
+						documentRect: { left: 65, top: 38, width: 352, height: 400 },
+					},
+					{ images: [ image( 'capture' ) ] }
+				);
+			} );
+			const editor = screen.getByRole( 'group', { name: 'Annotation' } );
+			const input = within( editor ).getByRole( 'textbox' );
+			const bottom = () => parseFloat( editor.style.top ) + parseFloat( editor.style.maxHeight );
+			expect( editor ).toHaveAttribute( 'data-compact' );
+			expect( parseFloat( editor.style.top ) ).toBeGreaterThan( 438 );
+			expect( bottom() ).toBeLessThan( bounds.top );
+			fireEvent.change( input, { target: { value: 'Preserve this draft' } } );
+			height = 158;
+			fireEvent.paste( input, {
+				clipboardData: { files: [ new File( [ 'text' ], 'test.txt', { type: 'text/plain' } ) ] },
+			} );
+			expect( within( editor ).getByRole( 'alert' ) ).toHaveTextContent( 'Only PNG' );
+			expect( editor ).not.toHaveAttribute( 'data-compact' );
+			expect( parseFloat( editor.style.maxHeight ) ).toBeGreaterThanOrEqual( height );
+			expect( bottom() ).toBeLessThan( bounds.top );
+			fireEvent.keyDown( input, { key: 'Escape' } );
+			expect( within( editor ).getByRole( 'button', { name: 'Discard' } ) ).toBeVisible();
+			fireEvent.click( within( editor ).getByRole( 'button', { name: 'Cancel' } ) );
+			expect( input ).toHaveValue( 'Preserve this draft' );
+			expect( input ).toHaveFocus();
+		} finally {
+			dimensions.forEach( ( dimension ) => dimension.mockRestore() );
+		}
+	} );
 
 	it( 'leaves annotation mode with Escape while a notification is visible', async () => {
 		await setup();
@@ -201,6 +374,7 @@ describe( 'AnnotationOverlay', () => {
 			} );
 			await setup();
 			expect( screen.getByRole( 'img', { name: 'capture.png' } ) ).toBeVisible();
+			expect( screen.getByRole( 'img', { name: 'reference.png' } ) ).toBeVisible();
 			expect( screen.getAllByRole( 'button', { name: 'Remove attachment' } ) ).toHaveLength( 1 );
 			fireEvent.click( screen.getByRole( 'button', { name: 'Remove attachment' } ) );
 			expect( getSiteAnnotations( SITE ).notes[ 0 ].images ).toEqual( [ image( 'capture' ) ] );
@@ -281,6 +455,56 @@ describe( 'AnnotationOverlay', () => {
 			expect( screen.getByText( 'Drop to attach' ) ).toBeInTheDocument();
 			fireEvent.dragEnd( window );
 			expect( screen.queryByText( 'Drop to attach' ) ).not.toBeInTheDocument();
+		} );
+
+		it( 'reserves one slot for the original when pasting photo references', async () => {
+			const images = editNote();
+			renderWithProviders(
+				<AnnotationOverlay
+					siteId={ SITE }
+					anchor={ { left: 10, top: 10 } }
+					directSendOnly
+					reservedImage={ image( 'original' ) }
+					onSend={ vi.fn() }
+				/>
+			);
+			await screen.findByRole( 'textbox', { name: 'Describe the change' } );
+			paste(
+				[ 'one', 'two', 'three', 'four' ].map(
+					( name ) => new File( [ name ], name + '.png', { type: 'image/png' } )
+				)
+			);
+			await waitFor( () =>
+				expect( screen.getByRole( 'alert' ) ).toHaveTextContent( 'You can attach up to 4 images' )
+			);
+			expect( images().map( ( item ) => item.name ) ).toEqual( [
+				'one.png',
+				'two.png',
+				'three.png',
+			] );
+		} );
+
+		it( 'keeps the photo note editable and blocks both send shortcuts for a text-only model', async () => {
+			const onSend = vi.fn();
+			editNote();
+			renderWithProviders(
+				<AnnotationOverlay
+					siteId={ SITE }
+					anchor={ { left: 10, top: 10 } }
+					directSendOnly
+					sendDisabled
+					onSend={ onSend }
+				/>
+			);
+			const input = await screen.findByRole( 'textbox', { name: 'Describe the change' } );
+			fireEvent.change( input, { target: { value: 'Crop this' } } );
+			const send = screen.getByRole( 'button', { name: 'Send annotation' } );
+			expect( send ).toBeDisabled();
+			fireEvent.keyDown( input, { key: 'Enter' } );
+			fireEvent.keyDown( input, { key: 'Enter', ctrlKey: true } );
+			expect( onSend ).not.toHaveBeenCalled();
+			expect( input ).toHaveValue( 'Crop this' );
+			expect( input ).toBeEnabled();
 		} );
 
 		it( 'counts the other notes’ images against the message’s image limit', async () => {

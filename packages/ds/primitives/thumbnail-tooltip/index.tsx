@@ -3,6 +3,7 @@ import { clsx } from 'clsx';
 import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { PreviewFrame, PreviewImage } from '../preview-frame';
 import { FloatingSurface } from '../surface';
+import { submenuPlacement } from '../surface/placement';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../tooltip';
 import styles from './style.module.css';
 
@@ -51,7 +52,7 @@ export function ThumbnailTooltip( {
 				motion="popover"
 				side={ side }
 				align="start"
-				sideOffset={ side === 'bottom' ? 6 : 12 }
+				sideOffset={ 6 }
 				className={ clsx( styles.siteThumbnail, className ) }
 			>
 				{ children ??
@@ -102,12 +103,7 @@ export function ThumbnailPreviewCard< Payload >( {
 		>
 			{ ( { payload } ) => (
 				<PreviewCard.Portal>
-					<PreviewCard.Positioner
-						side="inline-end"
-						align="start"
-						sideOffset={ 12 }
-						className={ styles.positioner }
-					>
+					<PreviewCard.Positioner { ...submenuPlacement } className={ styles.positioner }>
 						<PreviewCard.Popup
 							render={ <FloatingSurface /> }
 							className={ clsx( styles.siteThumbnail, className ) }

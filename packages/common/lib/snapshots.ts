@@ -43,20 +43,28 @@ export async function buildPreview< Config, Site extends RemoteSite >(
 	content: PushContent,
 	target: { siteId: Site[ 'id' ] } | { name: string },
 	options: PreviewOptions,
-	onStatus: ( status: PushStatus ) => void
+	onStatus: ( status: PushStatus ) => void,
+	signal?: AbortSignal
 ): Promise< PreviewSite > {
 	if ( ! sites.previews ) {
 		throw new RemoteSiteError( __( 'This provider doesn’t make previews.' ) );
 	}
 	if ( 'name' in target ) {
-		return sites.previews.create( config, content, { ...options, name: target.name }, onStatus );
+		return sites.previews.create(
+			config,
+			content,
+			{ ...options, name: target.name },
+			onStatus,
+			signal
+		);
 	}
 	await sites.push(
 		config,
 		{ id: target.siteId, name: '' } as Pick< Site, 'id' | 'name' > & Partial< Site >,
 		content,
 		{ preview: options },
-		onStatus
+		onStatus,
+		signal
 	);
 	const preview = ( await sites.previews.list( config ) ).find(
 		( item ) => item.id === target.siteId

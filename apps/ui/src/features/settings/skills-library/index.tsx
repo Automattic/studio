@@ -142,10 +142,18 @@ export function SkillsFilter< TValue extends string >( {
 	onChange: ( value: TValue ) => void;
 } ) {
 	return (
-		<Tabs value={ value } onValueChange={ ( next: TValue ) => onChange( next ) }>
-			<TabsList variant="scope" aria-label={ label }>
+		<Tabs
+			className={ styles.filter }
+			value={ value }
+			onValueChange={ ( next: TValue ) => onChange( next ) }
+		>
+			<TabsList className={ styles.filterList } variant="scope" aria-label={ label }>
 				{ options.map( ( option ) => (
-					<TabsTrigger key={ option.value } value={ option.value }>
+					<TabsTrigger
+						className={ styles.filterOption }
+						key={ option.value }
+						value={ option.value }
+					>
 						{ option.label }
 						<span className={ styles.count }>{ option.count }</span>
 					</TabsTrigger>
@@ -182,6 +190,7 @@ export function LinkedSkillMark() {
 export function SkillRow( {
 	skill,
 	badge,
+	usedBy,
 	enabled,
 	onToggle,
 	actions,
@@ -189,8 +198,11 @@ export function SkillRow( {
 	skill: LibrarySkill;
 	// What sets the skill apart from the others in the list, such as the mark of a linked one.
 	badge?: ReactNode;
+	// Who has the skill, where that is picked elsewhere.
+	usedBy?: string;
 	enabled: boolean;
-	onToggle: ( enabled: boolean ) => void;
+	// No switch without it.
+	onToggle?: ( enabled: boolean ) => void;
 	actions?: ReactNode;
 } ) {
 	return (
@@ -204,18 +216,25 @@ export function SkillRow( {
 					{ badge }
 				</>
 			}
-			description={ <span className={ styles.description }>{ skill.description }</span> }
+			description={
+				<>
+					<span className={ styles.description }>{ skill.description }</span>
+					{ usedBy && <span className={ styles.usedBy }>{ usedBy }</span> }
+				</>
+			}
 			error={
 				skill.description ? undefined : __( 'Add a description so agents know when to use it.' )
 			}
 		>
 			{ actions }
-			<SettingsToggle
-				label={ skill.displayName }
-				checked={ enabled && !! skill.description }
-				disabled={ ! skill.description }
-				onChange={ onToggle }
-			/>
+			{ onToggle && (
+				<SettingsToggle
+					label={ skill.displayName }
+					checked={ enabled && !! skill.description }
+					disabled={ ! skill.description }
+					onChange={ onToggle }
+				/>
+			) }
 		</SettingsRow>
 	);
 }

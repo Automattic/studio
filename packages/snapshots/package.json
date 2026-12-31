@@ -1,0 +1,11 @@
+{
+	"name": "@studio/snapshots",
+	"private": true,
+	"version": "1.0.0",
+	"type": "module",
+	"description": "Incremental snapshots of a folder in one SQLite file: save, list, restore and delete them",
+	"exports": "./index.ts",
+	"scripts": {
+		"typecheck": "tsc -p tsconfig.json --noEmit"
+	}
+}

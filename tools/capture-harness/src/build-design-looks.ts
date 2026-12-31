@@ -29,7 +29,7 @@ const SCENE_DIR = path.resolve(
 );
 const LOOKS_DIR = path.join( SCENE_DIR, 'design-looks' );
 const PHOTOS_DIR = path.join( SCENE_DIR, 'source', '.cache' );
-const DESIGN_BOARD = path.join( REPO_ROOT, 'packages/agent/node/design-board.ts' );
+const DESIGN_BOARD = path.join( REPO_ROOT, 'packages/agent/core/design-board.ts' );
 
 interface DesignLook {
 	label: string;

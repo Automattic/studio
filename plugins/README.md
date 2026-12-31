@@ -5,19 +5,22 @@ Plugins that bring [WordPress Studio](https://wordpress.studio/) to agent apps.
 - [wp-studio](wp-studio): build, design, and manage WordPress sites from Codex in the ChatGPT app,
   from Claude Code, from Cursor, from Grok Build, and from Google Antigravity.
 
-With the Studio app, open **Settings** → **MCP** and select **Connect** next to your agent app. It
-installs the plugin for you.
+In WordPress Studio, open **Settings** → **Agents**. If your app shows **Installed**, skip the installation steps below.
+For ChatGPT or Cursor, click **View plugin** and finish installing in
+[ChatGPT’s plugin directory](https://chatgpt.com/plugins/plugins_6ad3ad9e33f48191b7ee5f08bf3b6e7e?open_in_app)
+or [Cursor’s marketplace](https://cursor.com/marketplace/wordpress/wp-studio).
+For other apps, click the button next to the app’s name.
 
 ## Install in Codex
 
+To install from the terminal, sign in to Codex with your ChatGPT account and run this command.
+
 ```bash
-codex plugin marketplace add Automattic/studio-plugins
-codex plugin add wp-studio@studio
+codex plugin add wp-studio@openai-curated-remote
 ```
 
 Restart the ChatGPT app afterwards. The app ships its own Codex at
-`/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex`. To update, run
-`codex plugin marketplace upgrade studio`, then `codex plugin add wp-studio@studio` again.
+`/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex`.
 
 ## Install in Claude Code
 
@@ -30,6 +33,10 @@ Claude Code runs the plugin with the Node.js on your `PATH`, version 22 or later
 afterwards, or run `/reload-plugins`. To update, run `claude plugin update wp-studio@studio`.
 
 ## Install in Cursor
+
+In a chat with Cursor's agent, type `/add-plugin wp-studio`, or add it from
+[Cursor's marketplace](https://cursor.com/marketplace/wordpress/wp-studio). To install it by hand
+instead:
 
 ```bash
 git clone --depth 1 https://github.com/Automattic/studio-plugins

@@ -1,3 +1,4 @@
+import { getMotionDuration } from '@studio/ds/theme';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 // Marks a transcript row that starts a turn: the user's prompts.
@@ -50,6 +51,17 @@ export function useAnchoredScroll( {
 	paused: boolean;
 } ) {
 	const [ isScrolledAway, setIsScrolledAway ] = useState( false );
+	const outgoing = useRef< { id: string; top: number } | null >( null );
+	const animation = useRef< Animation | null >( null );
+	const prepareSend = useCallback(
+		( id: string ) => {
+			const composer = scrollNode
+				?.closest( '[data-chat-frame]' )
+				?.querySelector( '[data-chat-composer] [contenteditable=true]' );
+			if ( composer ) outgoing.current = { id, top: composer.getBoundingClientRect().top };
+		},
+		[ scrollNode ]
+	);
 	const stateRef = useRef( {
 		sessionId: '',
 		anchors: 0,
@@ -80,11 +92,18 @@ export function useAnchoredScroll( {
 				lastTop: 0,
 			};
 		}
+		const deliberate =
+			!! outgoing.current &&
+			outgoing.current.id === last?.dataset.messageId &&
+			!! last.getClientRects().length;
+		// Let the viewport clamp to the bottom for short exchanges. As a reply
+		// grows, the anchor keeps its opening in view once it fills the chat.
 		const firstPrompt = state.anchors === 0 && count === 1;
-		state.holding = state.holding && count === state.anchors;
+		state.holding = deliberate || ( state.holding && count === state.anchors );
 		state.anchors = count;
 		if ( last && ( firstPrompt || state.holding ) ) {
 			const insetTop = parseFloat( getComputedStyle( scrollNode ).paddingTop ) || 0;
+			if ( animation.current?.playState === 'running' && ! deliberate ) return;
 			const anchorTop = getViewTop( scrollNode, last ) + scrollNode.scrollTop;
 			scrollTo( scrollNode, anchorTop - insetTop - ANCHOR_PEEK_PX );
 			state.heldTop = scrollNode.scrollTop;
@@ -148,10 +167,24 @@ export function useAnchoredScroll( {
 		for ( const type of [ 'wheel', 'touchmove', 'keydown', 'pointerdown' ] ) {
 			scrollNode.addEventListener(
 				type,
-				() => Object.assign( stateRef.current, { jumping: false, holding: false } ),
+				() => {
+					animation.current?.cancel();
+					outgoing.current = null;
+					Object.assign( stateRef.current, { jumping: false, holding: false } );
+				},
 				options
 			);
 		}
+		// Going to a linked message moves focus to it, and the view stays there.
+		scrollNode.addEventListener(
+			'focusin',
+			( { target } ) => {
+				if ( target instanceof HTMLElement && target.dataset.highlighted ) {
+					Object.assign( stateRef.current, { following: false, jumping: false, holding: false } );
+				}
+			},
+			options
+		);
 		// Late layout (images, highlighted code) and viewport resizes move the
 		// anchor without a transcript change.
 		const observer = new ResizeObserver( () => settle() );
@@ -182,5 +215,34 @@ export function useAnchoredScroll( {
 		} );
 	}, [ scrollNode ] );
 
-	return { isScrolledAway, scrollToLatest };
+	useLayoutEffect( () => {
+		const sent = outgoing.current;
+		if ( ! sent || ! scrollNode ) return;
+		const frame = scrollNode.closest( '[data-chat-frame]' );
+		const row = frame?.querySelector< HTMLElement >(
+			'[data-queue-id="' + sent.id + '"],[data-message-id="' + sent.id + '"]'
+		);
+		if ( ! row ) return;
+		outgoing.current = null;
+		if ( row.dataset.queueId ) {
+			row.scrollIntoView?.( { block: 'nearest' } );
+			return;
+		}
+		const duration = getMotionDuration( 'layout' );
+		if (
+			! duration ||
+			! row.animate ||
+			window.matchMedia?.( '(prefers-reduced-motion: reduce)' ).matches
+		)
+			return;
+		const offset = sent.top - row.getBoundingClientRect().top;
+		animation.current = row.animate(
+			[
+				{ transform: 'translateY(' + offset + 'px) scale(.98)', opacity: 0.25 },
+				{ transform: 'none', opacity: 1 },
+			],
+			{ duration, easing: 'cubic-bezier(.2,.75,.25,1)' }
+		);
+	}, [ scrollNode, content ] );
+	return { isScrolledAway, scrollToLatest, prepareSend };
 }

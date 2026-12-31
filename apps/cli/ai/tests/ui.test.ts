@@ -25,7 +25,10 @@ function renderedContainerText( container: Container ): string {
 	return stripAnsi( container.render( 120 ).join( '\n' ) );
 }
 
-vi.mock( '@studio/common/lib/config/store', () => ( { readConfig: vi.fn() } ) );
+vi.mock( '@studio/common/lib/config/store', () => ( {
+	readConfig: vi.fn(),
+	readConfigSync: () => ( { preferences: {} } ),
+} ) );
 
 vi.mock( 'cli/lib/cli-config/sites', async ( importOriginal ) => {
 	const actual = await importOriginal< typeof import('cli/lib/cli-config/sites') >();
@@ -224,24 +227,6 @@ describe( 'AiChatUI interrupt handling', () => {
 		expect( ui.requestInterrupt() ).toBe( true );
 		expect( interruptCallback ).toHaveBeenCalledTimes( 1 );
 		expect( ui.showInterruptedNotice ).toHaveBeenCalledTimes( 1 );
-	} );
-
-	it( 'does not advertise ESC as interrupt when no interrupt callback is active', () => {
-		const ui = Object.create( AiChatUI.prototype ) as {
-			updateHints: () => void;
-			[ key: string ]: unknown;
-		};
-		const editor = { hints: [] as string[] };
-
-		ui.editor = editor;
-		ui.interruptCallback = null;
-		ui._inAgentTurn = false;
-		ui.hasExpandableOutput = false;
-		ui.queuedPrompts = [];
-
-		ui.updateHints();
-
-		expect( editor.hints ).not.toContain( 'esc to interrupt' );
 	} );
 } );
 
@@ -865,6 +850,56 @@ describe( 'AiChatUI.handleEvent', () => {
 		);
 	} );
 
+	it( 'shows a plain-language retry message for a bodyless 429', () => {
+		const ui = Object.create( AiChatUI.prototype ) as {
+			handleEvent: ( e: unknown ) => unknown;
+			[ key: string ]: unknown;
+		};
+		ui.showLoader = vi.fn();
+		ui.showInfo = vi.fn();
+
+		ui.handleEvent( {
+			type: 'auto_retry_start',
+			attempt: 1,
+			maxAttempts: 3,
+			delayMs: 2000,
+			errorMessage: '429 status code (no body)',
+		} );
+
+		expect( ui.showInfo ).toHaveBeenCalledWith( 'Too many requests, retrying shortly' );
+		expect( ui.showLoader ).toHaveBeenCalledWith(
+			'Temporary provider error — retrying in 2s (attempt 1 of 3)…'
+		);
+	} );
+
+	it( 'shows recovery copy when a bodyless 429 ends the turn', () => {
+		const ui = Object.create( AiChatUI.prototype ) as {
+			handleEvent: ( e: unknown ) => unknown;
+			[ key: string ]: unknown;
+		};
+		ui.hideLoader = vi.fn();
+		ui.showError = vi.fn();
+		ui.usageCapReached = false;
+		ui.wasInterrupted = false;
+		ui.replayMode = true;
+
+		ui.handleEvent( {
+			type: 'agent_end',
+			willRetry: false,
+			messages: [
+				{
+					role: 'assistant',
+					stopReason: 'error',
+					errorMessage: '429 status code (no body)',
+					content: [],
+				},
+			],
+		} );
+
+		expect( ui.showError ).toHaveBeenCalledWith( 'Too many requests. Try again in a moment.' );
+		expect( ui.showError ).not.toHaveBeenCalledWith( 'Too many requests, retrying shortly' );
+	} );
+
 	it( 'strips legacy media widget payload lines from tool results', () => {
 		const { ui, messages } = makeRenderUi();
 		ui.handleEvent( {
@@ -1198,5 +1233,102 @@ describe( 'terminal message queue', () => {
 		ui.editingQueue = undefined;
 		await ui.manageQueue( '/queue resume' );
 		await expect( next ).resolves.toBe( 'Revised instruction' );
+	} );
+} );
+
+describe( 'terminal prompt suggestion', () => {
+	const SUGGESTION = 'Yes, restyle the footer too';
+
+	function openPrompt() {
+		const ui = new AiChatUI();
+		const state = ui as unknown as {
+			editorVisible: boolean;
+			editor: {
+				getText: () => string;
+				handleInput: ( input: string ) => void;
+				render: ( width: number ) => string[];
+			};
+			tui: {
+				requestRender: () => void;
+				inputListeners: Set< ( data: string ) => { consume?: boolean } | undefined >;
+			};
+		};
+		state.editorVisible = true;
+		state.tui.requestRender = vi.fn();
+		return {
+			ui,
+			text: () => state.editor.getText(),
+			prompt: () => stripAnsi( state.editor.render( 120 ).join( '\n' ) ),
+			// A key goes to the chat first, then to the prompt, as in the terminal.
+			press( key: string ) {
+				for ( const listener of state.tui.inputListeners ) {
+					if ( listener( key )?.consume ) {
+						return;
+					}
+				}
+				state.editor.handleInput( key );
+			},
+		};
+	}
+
+	it( 'offers the suggestion in the empty prompt, and Tab takes it', async () => {
+		const { ui, prompt, press, text } = openPrompt();
+
+		ui.offerPromptSuggestion( Promise.resolve( SUGGESTION ) );
+		await Promise.resolve();
+
+		expect( prompt() ).toContain( SUGGESTION );
+		expect( prompt() ).toContain( 'tab accept' );
+		expect( text() ).toBe( '' );
+
+		press( '\t' );
+
+		expect( text() ).toBe( SUGGESTION );
+		expect( prompt() ).not.toContain( 'tab accept' );
+	} );
+
+	it( 'hides the suggestion while the user types, and Escape drops it', async () => {
+		const { ui, prompt, press, text } = openPrompt();
+		ui.offerPromptSuggestion( Promise.resolve( SUGGESTION ) );
+		await Promise.resolve();
+
+		press( 'a' );
+		expect( prompt() ).not.toContain( SUGGESTION );
+		press( '\x7f' );
+		expect( prompt() ).toContain( SUGGESTION );
+
+		press( '\x1b' );
+		expect( prompt() ).not.toContain( SUGGESTION );
+		expect( text() ).toBe( '' );
+		// Tab now does what it did before: it takes nothing.
+		press( '\t' );
+		expect( text() ).not.toContain( SUGGESTION );
+	} );
+
+	it( 'drops a suggestion that arrives after the user sent a message', async () => {
+		const { ui, prompt, press } = openPrompt();
+		let arrive!: ( text: string | undefined ) => void;
+		ui.offerPromptSuggestion( new Promise( ( resolve ) => ( arrive = resolve ) ) );
+
+		for ( const key of 'Add a blog' ) {
+			press( key );
+		}
+		press( '\r' );
+		arrive( SUGGESTION );
+		await Promise.resolve();
+		for ( let i = 0; i < 'Add a blog'.length; i++ ) {
+			press( '\x7f' );
+		}
+
+		expect( prompt() ).not.toContain( SUGGESTION );
+	} );
+
+	it( 'shows nothing when no suggestion comes', async () => {
+		const { ui, prompt } = openPrompt();
+
+		ui.offerPromptSuggestion( Promise.resolve( undefined ) );
+		await Promise.resolve();
+
+		expect( prompt() ).not.toContain( 'tab accept' );
 	} );
 } );

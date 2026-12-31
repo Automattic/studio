@@ -9,7 +9,13 @@ import {
 	SidebarIconButton,
 	Menu,
 } from '@studio/ds';
-import { EllipsisVerticalIcon, PencilIcon, PlusIcon, TrashIcon } from '@studio/ds/icons';
+import {
+	EllipsisVerticalIcon,
+	PencilIcon,
+	PlusIcon,
+	SiteGlobeIcon,
+	TrashIcon,
+} from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState, type ComponentProps } from 'react';
 import type { SiteFilter } from '@/data/use-sidebar-view';
@@ -25,14 +31,16 @@ export function SiteGroupMenu( {
 	onRemove,
 	filter,
 	onFilter,
+	onOpenAll,
 }: {
-	name: string;
+	name?: string;
 	sorts?: ComponentProps< typeof SiteSortMenuItems >;
 	onRename?: () => void;
 	onCreate?: () => void;
 	onRemove?: () => void;
 	filter: SiteFilter;
 	onFilter?: ( filter: SiteFilter ) => void;
+	onOpenAll?: () => void;
 } ) {
 	const [ confirming, setConfirming ] = useState( false );
 	const cancelRef = useRef< HTMLButtonElement >( null );
@@ -44,11 +52,20 @@ export function SiteGroupMenu( {
 						<SidebarIconButton
 							className={ styles.groupHoverAction }
 							icon={ <EllipsisVerticalIcon /> }
-							label={ sprintf( __( 'Options for %s' ), name ) }
+							label={ name ? sprintf( __( 'Options for %s' ), name ) : __( 'Site list options' ) }
 						/>
 					}
 				/>
 				<Menu.Popup side="bottom" align="start">
+					{ onOpenAll && (
+						<>
+							<Menu.Item onClick={ onOpenAll }>
+								<SiteGlobeIcon />
+								{ __( 'Manage sites' ) }
+							</Menu.Item>
+							<Menu.Separator />
+						</>
+					) }
 					{ sorts && <SiteSortMenuItems { ...sorts } /> }
 					{ onFilter && <SiteFilterMenu filter={ filter } onChange={ onFilter } /> }
 					{ ( sorts || onFilter ) && ( onCreate || onRename ) && <Menu.Separator /> }
@@ -64,7 +81,7 @@ export function SiteGroupMenu( {
 							{ __( 'Rename' ) }
 						</Menu.Item>
 					) }
-					{ onRemove && (
+					{ name && onRemove && (
 						<>
 							<Menu.Separator />
 							<Menu.Item destructive onClick={ () => setConfirming( true ) }>
@@ -75,7 +92,7 @@ export function SiteGroupMenu( {
 					) }
 				</Menu.Popup>
 			</Menu.Root>
-			{ onRemove && (
+			{ name && onRemove && (
 				<AlertDialog open={ confirming } onOpenChange={ setConfirming }>
 					<DialogContent layout="compact" initialFocus={ cancelRef }>
 						<DialogHeader>

@@ -25,7 +25,7 @@ export function getSyncType(
  * The `blog_id` Tracks prop for a sync: the connected site's WordPress.com site ID. Only a site on
  * WordPress.com has one; a Pressable site, another provider's site, or an unknown one sends none.
  */
-export function getSyncBlogId(
+function getSyncBlogId(
 	site: object | undefined,
 	provider: SitesProviderId = 'wpcom'
 ): number | undefined {

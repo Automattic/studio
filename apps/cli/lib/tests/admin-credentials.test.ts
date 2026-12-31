@@ -4,7 +4,6 @@ import {
 	getSetAdminCredentialsRequestBody,
 	requestSetAdminCredentials,
 	shouldSetAdminCredentials,
-	toUrlSearchParams,
 } from 'cli/lib/admin-credentials';
 
 describe( 'admin credentials', () => {
@@ -36,18 +35,6 @@ describe( 'admin credentials', () => {
 			username: 'admine',
 			password: DEFAULT_ADMIN_PASSWORD,
 		} );
-	} );
-
-	it( 'serializes the admin API body as form data', () => {
-		const params = toUrlSearchParams( {
-			action: 'set_admin_password',
-			username: 'site-owner',
-			password: 'secret',
-		} );
-
-		expect( params.toString() ).toBe(
-			'action=set_admin_password&username=site-owner&password=secret'
-		);
 	} );
 
 	describe( 'requestSetAdminCredentials', () => {

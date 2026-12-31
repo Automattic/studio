@@ -19,7 +19,6 @@ export interface StudioFeedbackContext {
 	// `WordPressStudio/<version>` (see `getStudioUserAgent`): names the client to
 	// the server and opens the report.
 	userAgent: string;
-	platform?: string;
 }
 
 interface FeedbackResult {
@@ -44,7 +43,7 @@ function readFeedbackId( data: FeedbackResult | undefined, text: string ): numbe
 // report was dropped, so callers report the error rather than retrying.
 export async function sendStudioFeedback(
 	feedback: StudioFeedback,
-	{ accessToken, userAgent, platform = process.platform }: StudioFeedbackContext
+	{ accessToken, userAgent }: StudioFeedbackContext
 ): Promise< { feedbackId: number } > {
 	const message = feedback.message.trim();
 	if ( ! message ) {
@@ -66,7 +65,7 @@ export async function sendStudioFeedback(
 			arguments: {
 				action: 'submit',
 				type: feedback.type,
-				content: `[${ userAgent } on ${ platform }]\n\n${ message }`,
+				content: `[${ userAgent } on ${ process.platform }]\n\n${ message }`,
 			},
 		} );
 		const text =

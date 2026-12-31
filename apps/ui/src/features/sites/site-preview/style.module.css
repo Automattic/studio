@@ -65,6 +65,8 @@
 	gap: var( --space-3 );
 	align-items: center;
 	width: min( 100%, 420px );
+	max-height: 100%;
+	overflow-y: auto;
 }
 
 .tabWorkspace {

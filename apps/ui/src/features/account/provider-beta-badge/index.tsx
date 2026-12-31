@@ -13,7 +13,7 @@ export function ProviderBetaBadge( {
 		return null;
 	}
 	return (
-		<Badge size="xs" variant="muted" className={ className }>
+		<Badge size="xs" className={ className }>
 			{ __( 'Beta' ) }
 		</Badge>
 	);

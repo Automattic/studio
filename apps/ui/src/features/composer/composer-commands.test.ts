@@ -10,9 +10,10 @@ const names = ( commands: { name: string }[] ) => commands.map( ( command ) => c
 describe( 'getComposerCommands', () => {
 	const base = {
 		canChooseModel: false,
+		canConnectProvider: true,
 	};
 
-	it( 'always offers attachments and connecting a provider', () => {
+	it( 'offers attachments and connecting a provider without a model picker', () => {
 		expect( names( getComposerCommands( base ) ) ).toEqual( [ 'add-files', 'connect-provider' ] );
 	} );
 

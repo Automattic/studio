@@ -3,7 +3,6 @@ import {
 	ImporterEvents,
 	ImporterType,
 	importIpcEventSchema,
-	ValidatorEvents,
 } from '@studio/common/lib/import-export-events';
 import { TypedEventEmitter } from '@studio/common/lib/typed-event-emitter';
 import { z } from 'zod';
@@ -63,8 +62,7 @@ export function executeImportCliCommand(
 			const eventName = parsed.data.event[ 0 ];
 			const isTerminalImportErrorEvent =
 				eventName === ImporterEvents.IMPORT_ERROR ||
-				eventName === BackupExtractEvents.BACKUP_EXTRACT_ERROR ||
-				eventName === ValidatorEvents.IMPORT_VALIDATION_ERROR;
+				eventName === BackupExtractEvents.BACKUP_EXTRACT_ERROR;
 
 			if ( eventName === ImporterEvents.IMPORT_COMPLETE ) {
 				importerType = parsed.data.event[ 1 ];

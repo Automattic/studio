@@ -28,11 +28,11 @@ WordPress Studio creates its own certificate authority (CA), which is the certif
 3.  Click **Advanced**.
 4.  Under **Domain name**, enter a domain that ends in `.local`, such as `my-site.local`.
 5.  Turn on **HTTPS** next to the domain name.
-6.  Click **Add site**.
+6.  Click **Create site**.
 7.  When your computer asks, enter your password to let WordPress Studio change the hosts file.
 8.  [Trust the WordPress Studio CA](https://wordpress.studio/docs/ssl-in-studio/#trust-the-wordpress-studio-ca-on-your-computer) if your computer doesn’t trust it yet.
 
-![The Add site form in WordPress Studio with Advanced expanded, showing a .local Domain name and the HTTPS switch turned on.](../../../screenshots/images/create-site-https.webp)
+![The Set up your WordPress form in WordPress Studio with Advanced expanded, showing a .local Domain name and the HTTPS switch turned on.](../../../screenshots/images/create-site-https.webp)
 
 The site opens at `https://` and your domain, such as `https://my-site.local`.
 
@@ -41,7 +41,7 @@ The site opens at `https://` and your domain, such as `https://my-site.local`.
 To add HTTPS to a site you already have:
 
 1.  Choose **Settings** from the site menu. To open the site menu, click the **Site menu** button with the site’s name at the top left of the site’s header, or right-click the site in the sidebar.
-2.  Under **Local domain**, turn on **Use custom domain**.
+2.  Under **Local address**, turn on **Use custom domain**.
 3.  In **Domain**, keep the domain WordPress Studio suggests, or enter one that ends in `.local`.
 4.  Turn on **Enable HTTPS**.
 5.  Click **Save** at the top of the dialog.
@@ -56,24 +56,26 @@ studio config set --domain my-site.local --https
 
 ## Trust the WordPress Studio CA on your computer
 
-<span id="certificate-trust-by-platform"></span>Until your computer trusts the WordPress Studio CA, the **Enable HTTPS** setting shows this message with a button to fix it:
+<span id="certificate-trust-by-platform"></span>Until your computer trusts the WordPress Studio CA, the **Enable HTTPS** setting shows this message with a button to fix it. WordPress Studio also shows it in an **HTTPS certificate isn’t trusted** notification whenever a site with HTTPS is running:
 
 - macOS: “Browsers will warn about HTTPS sites until you add WordPress Studio's certificate to Keychain Access and trust it.” and **Show certificate**
 - Windows and Linux: “Browsers will warn about HTTPS sites until you trust WordPress Studio's certificate.” and **Trust certificate**
 
-You only need to trust the WordPress Studio CA once. It covers every HTTPS site you create in WordPress Studio.
+You only need to trust the WordPress Studio CA once on each computer. It covers every HTTPS site you create in WordPress Studio.
+
+The notification goes away once the certificate is trusted, which WordPress Studio checks again when you return to its window, or when no HTTPS site is running. If you dismiss it, it comes back the next time you start an HTTPS site while the certificate is still untrusted.
 
 ### Windows
 
 WordPress Studio adds the WordPress Studio CA to the Windows certificate store for you. Windows shows a User Account Control (UAC) prompt, because this needs administrator rights. Click **Yes** to allow it.
 
-If browsers still warn about your site, click **Trust certificate** under **Enable HTTPS** in the site’s settings.
+If browsers still warn about your site, click **Trust certificate** under **Enable HTTPS** in the site’s settings, or in the **HTTPS certificate isn’t trusted** notification.
 
 ### macOS
 
 On macOS, you trust the WordPress Studio CA yourself in Keychain Access:
 
-1.  Click **Show certificate** under **Enable HTTPS** in the site’s settings. Finder opens the folder with `studio-ca.crt`. You can also run `open ~/.studio/certificates/` in Terminal.
+1.  Click **Show certificate** under **Enable HTTPS** in the site’s settings, or in the **HTTPS certificate isn’t trusted** notification. Finder opens the folder with `studio-ca.crt`. You can also run `open ~/.studio/certificates/` in Terminal.
 2.  Double-click `studio-ca.crt`. Keychain Access opens and adds the certificate.
 3.  In Keychain Access, find **WordPress Studio CA**. Type `studio` in the search field to filter the list.
 
@@ -140,6 +142,10 @@ To trust the WordPress Studio CA in a Chromium-family browser:
 1.  [Trust the WordPress Studio CA](https://wordpress.studio/docs/ssl-in-studio/#trust-the-wordpress-studio-ca-on-your-computer) for your operating system.
 2.  Quit the browser completely and open it again.
 3.  If the warning stays, clear the browser’s cache.
+
+### Why did my HTTPS sites stop being secure after I moved to a new computer?
+
+Moving your data to another Mac keeps the WordPress Studio CA in the keychain but not its trust setting, so browsers show every HTTPS site as not secure. WordPress Studio shows the **HTTPS certificate isn’t trusted** notification when you start one of these sites. [Trust the WordPress Studio CA](https://wordpress.studio/docs/ssl-in-studio/#macos) again on the new computer.
 
 ### Why can’t I turn on HTTPS?
 

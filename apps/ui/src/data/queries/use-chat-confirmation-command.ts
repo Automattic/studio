@@ -1,7 +1,7 @@
 import { useIsMutating } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
 import { toast } from '@/data/app-messages';
-import { useConnector, type AiSessionSummary } from '@/data/core';
+import type { AiSessionSummary } from '@/data/core';
 import { useUpdateSessionMetadata } from '@/data/queries/use-sessions';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
@@ -16,7 +16,6 @@ export type ChatConfirmationCommand = Pick<
 };
 
 export function useChatConfirmationCommand( session?: AiSessionSummary, draftSiteId?: string ) {
-	const { capabilities } = useConnector();
 	const { data: preferences } = useUserPreferences();
 	const { draft, update } = useSiteChatDraft( draftSiteId );
 	const mutationKey = [ 'chat-confirmations', session?.id ];
@@ -28,7 +27,6 @@ export function useChatConfirmationCommand( session?: AiSessionSummary, draftSit
 	const saving = !! session && pending > 0;
 	const defaultSkip = preferences?.agentAutoMode;
 	if (
-		! capabilities.sessionConfirmations ||
 		defaultSkip === undefined ||
 		saving ||
 		session?.archived ||

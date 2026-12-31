@@ -4,10 +4,6 @@
 	gap: var( --space-6 );
 }
 
-.notice {
-	color: var( --muted-foreground );
-}
-
 .grid,
 .screenshots {
 	display: grid;

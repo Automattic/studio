@@ -13,7 +13,7 @@ export const builder = ( yargs: StudioArgv ) => {
 		.option( 'base-url', {
 			type: 'string',
 			description: __(
-				'URL the static site will be hosted at. Links are root-relative when omitted.'
+				'URL the static site will be hosted at, for its feeds, sitemap and social tags. Links in pages are root-relative.'
 			),
 			coerce: ( value: string ) => {
 				const url = URL.parse( value );

@@ -24,7 +24,6 @@ import { connectToDaemon, disconnectFromDaemon, emitCliEvent } from 'cli/lib/dae
 import { ImportExportEventEmitter } from 'cli/lib/import-export/events';
 import { DEFAULT_IMPORTER_OPTIONS, getImporter } from 'cli/lib/import-export/import/import-manager';
 import { getBackupFileType } from 'cli/lib/import-export/utils';
-import { assertStorageAvailable } from 'cli/lib/site-capacity';
 import { markSiteRestarting, withSiteOperation } from 'cli/lib/site-operations';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { reportSyncActivity } from 'cli/lib/sync-activity';
@@ -79,9 +78,6 @@ function forwardImportEvents(
 	} );
 	emitter.on( ValidatorEvents.IMPORT_VALIDATION_COMPLETE, () => {
 		send( [ ValidatorEvents.IMPORT_VALIDATION_COMPLETE, undefined ] );
-	} );
-	emitter.on( ValidatorEvents.IMPORT_VALIDATION_ERROR, ( error ) => {
-		send( [ ValidatorEvents.IMPORT_VALIDATION_ERROR, error ] );
 	} );
 	emitter.on( BackupExtractEvents.BACKUP_EXTRACT_START, () => {
 		send( [ BackupExtractEvents.BACKUP_EXTRACT_START, undefined ] );
@@ -157,13 +153,6 @@ export function handleImportEvents(
 
 	emitter.on( ValidatorEvents.IMPORT_VALIDATION_COMPLETE, () => {
 		logger.reportSuccess( __( 'Backup validated' ) );
-	} );
-
-	emitter.on( ValidatorEvents.IMPORT_VALIDATION_ERROR, ( error ) => {
-		throw new LoggerError(
-			__( 'Backup validation failed' ),
-			error instanceof Error ? error : undefined
-		);
 	} );
 
 	emitter.on( BackupExtractEvents.BACKUP_EXTRACT_START, () => {
@@ -307,6 +296,8 @@ async function importBackup(
 	let importError: unknown;
 	let restartSiteError: unknown;
 	let importerType: ImporterType | undefined;
+	let siteChanged = false;
+	let recoveryCheckpointSaved = false;
 
 	try {
 		logger.reportStart( LoggerAction.START_DAEMON, __( 'Starting process daemon…' ) );
@@ -325,10 +316,13 @@ async function importBackup(
 				'file_not_found'
 			);
 		}
-		// A backup unpacks to about twice its archive.
-		await assertStorageAvailable( () => fs.statSync( importFile ).size * 2, siteFolder );
 
-		await saveCheckpointBefore( site, 'import', logger, LoggerAction.SAVE_CHECKPOINT );
+		recoveryCheckpointSaved = await saveCheckpointBefore(
+			site,
+			'import',
+			logger,
+			LoggerAction.SAVE_CHECKPOINT
+		);
 
 		wasServerRunning = !! ( await isServerRunning( site.id ) );
 
@@ -354,6 +348,7 @@ async function importBackup(
 		);
 		importer.on( ImporterEvents.IMPORT_START, ( type ) => {
 			importerType = type;
+			siteChanged = true;
 		} );
 		if ( process.send ) {
 			forwardImportEvents( importer, sendIpcEvent );
@@ -373,7 +368,13 @@ async function importBackup(
 		importError = error;
 	} finally {
 		try {
-			if ( site && ( wasServerRunning || alwaysStartServer ) ) {
+			// A failure before the server was stopped, such as a checkpoint that couldn't be saved,
+			// leaves it running: starting it again would wait out the start timeout.
+			if (
+				site &&
+				( wasServerRunning || alwaysStartServer ) &&
+				! ( await isServerRunning( site.id ) )
+			) {
 				logger.reportStart(
 					LoggerAction.INSTALL_SQLITE,
 					__( 'Setting up SQLite integration, if needed…' )
@@ -435,6 +436,13 @@ async function importBackup(
 	}
 
 	if ( importError instanceof Error ) {
+		if ( siteChanged && recoveryCheckpointSaved ) {
+			logger.reportWarning(
+				__(
+					'The site may be incomplete. Restore the Before import checkpoint to recover its files and database.'
+				)
+			);
+		}
 		throw importError;
 	}
 

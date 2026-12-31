@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
 	getConfiguredPhpBinaryPackageId,
-	getConfiguredPhpBinaryPackageVersion,
-	getConfiguredPhpBinaryVersion,
 	getPhpBinaryDownloadInfo,
 	resolveSupportedPhpVersion,
 } from '../php-binary-metadata';
@@ -26,9 +24,9 @@ vi.mock( '../php-binary-cdn-metadata.mjs', () => ( {
 
 describe( 'Native PHP binary metadata', () => {
 	it.each( [
-		[ '8.1', '8.2' ],
-		[ '8.0', '8.2' ],
-		[ '7.4', '8.2' ],
+		[ '8.1', '8.3' ],
+		[ '8.0', '8.3' ],
+		[ '7.4', '8.3' ],
 		[ '8.6', '8.5' ],
 		[ '', '8.5' ],
 	] )( 'resolves PHP %s to supported PHP %s', ( version, expectedVersion ) => {
@@ -37,13 +35,11 @@ describe( 'Native PHP binary metadata', () => {
 
 	it( 'rejects malformed PHP versions', () => {
 		expect( () => resolveSupportedPhpVersion( 'nonsense' ) ).toThrow(
-			'PHP nonsense is not supported. Supported versions: 8.5, 8.4, 8.3, 8.2.'
+			'PHP nonsense is not supported. Supported versions: 8.5, 8.4, 8.3.'
 		);
 	} );
 
 	it( 'keeps the upstream PHP version separate from the package version', () => {
-		expect( getConfiguredPhpBinaryVersion( '8.4' ) ).toBe( '8.4.22' );
-		expect( getConfiguredPhpBinaryPackageVersion( '8.4' ) ).toBe( 'studio-1' );
 		expect( getConfiguredPhpBinaryPackageId( '8.4' ) ).toBe( '8.4.22-studio-1' );
 		expect( getPhpBinaryDownloadInfo( '8.4', 'win32', 'x64' ) ).toEqual(
 			expect.objectContaining( {

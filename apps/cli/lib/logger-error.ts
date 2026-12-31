@@ -5,7 +5,7 @@ export class LoggerError extends Error {
 	// Machine-readable failure code for analytics classification (see `classifyImportFailure` /
 	// `classifyExportFailure`). The message is `__()`-translated display text and unsafe to match on.
 	readonly code?: string;
-	private errorMessage: string;
+	protected errorMessage: string;
 
 	constructor( message: string, previousError?: unknown, code?: string ) {
 		super();
@@ -34,5 +34,20 @@ export class LoggerError extends Error {
 		}
 
 		return this.errorMessage;
+	}
+}
+
+// A failure whose message the apps show as it is. Its cause is only for the error report, except when
+// that's the user's connection.
+export class PlainLoggerError extends LoggerError {
+	get message(): string {
+		return this.expected ? super.message : this.errorMessage;
+	}
+}
+
+// A failure the user's own setup causes and the message explains, so it is never reported.
+export class ExpectedLoggerError extends LoggerError {
+	get expected(): boolean {
+		return true;
 	}
 }

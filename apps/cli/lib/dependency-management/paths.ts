@@ -21,6 +21,16 @@ export function getPhpBinaryPath( version: SupportedPHPVersion | string ): strin
 	return getExactPhpBinaryPath( packageId ?? version );
 }
 
+// Marks the build as in use, so another Studio version sharing php-bin keeps it.
+export function markPhpBinaryUsed( version: SupportedPHPVersion | string ): void {
+	try {
+		const now = new Date();
+		fs.utimesSync( path.dirname( getPhpBinaryPath( version ) ), now, now );
+	} catch {
+		// Not installed yet, or read-only: nothing to keep.
+	}
+}
+
 const WP_CLI_PHAR_FILENAME = 'wp-cli.phar';
 const SQLITE_COMMAND_DIRNAME = 'sqlite-command';
 

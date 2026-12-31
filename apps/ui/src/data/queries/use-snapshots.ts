@@ -4,6 +4,7 @@ import { __ } from '@wordpress/i18n';
 import { useEffect } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { accountSitesQueryKey } from '@/data/queries/use-remote-sites';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import {
 	SNAPSHOT_USAGE_QUERY_KEY,
@@ -73,6 +74,7 @@ export function useSyncSnapshotsWithEvents(): void {
 	const queryClient = useQueryClient();
 	useEffect( () => {
 		return connector.onSnapshotEvent( ( event ) => {
+			void queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( 'wpcom' ) } );
 			void queryClient.invalidateQueries( { queryKey: SNAPSHOT_USAGE_QUERY_KEY } );
 			if ( event.event === SNAPSHOT_EVENTS.DELETED_ALL ) {
 				queryClient.setQueryData< Snapshot[] >( SNAPSHOTS_QUERY_KEY, [] );

@@ -89,22 +89,19 @@ export function getAuthTracksProps( attempt?: AuthAttempt ): TracksProps {
 }
 
 // Callback state is opaque. Never attribute a return to the last tab somebody opened.
+// Attempts don't expire: a sign-in by email link can take far longer than any timeout we'd pick.
 export function createAuthAttemptStore() {
-	const pending = new Map< string, { attempt: AuthAttempt; startedAt: number } >();
-	const ttl = 15 * 60 * 1000;
+	const pending = new Map< string, AuthAttempt >();
 	return {
 		add( attempt: AuthAttempt ) {
-			for ( const [ id, context ] of pending ) {
-				if ( Date.now() - context.startedAt > ttl ) pending.delete( id );
-			}
 			if ( pending.size >= 100 ) pending.delete( pending.keys().next().value! );
-			pending.set( attempt.auth_attempt_id, { attempt, startedAt: Date.now() } );
+			pending.set( attempt.auth_attempt_id, attempt );
 		},
 		take( id?: string ): AuthAttempt | undefined {
 			if ( ! id ) return;
-			const context = pending.get( id );
+			const attempt = pending.get( id );
 			pending.delete( id );
-			return context && Date.now() - context.startedAt <= ttl ? context.attempt : undefined;
+			return attempt;
 		},
 		clear() {
 			pending.clear();

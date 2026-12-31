@@ -68,31 +68,24 @@ describe( 'getStudioCodeAiAccessState', () => {
 	} );
 } );
 
-describe( 'studioAssistantQuotaSchema per-pool balances', () => {
-	it( 'parses the remaining balance per pool when present', () => {
-		const quota = studioAssistantQuotaSchema.parse( {
-			...baseResponse,
-			allowance_remaining: 960000,
-			purchased_remaining: 150000,
+describe( 'studioAssistantQuotaSchema balances', () => {
+	it( 'reads each pool balance and the pool size, keeping zeros and leaving omitted fields undefined', () => {
+		expect(
+			studioAssistantQuotaSchema.parse( {
+				...baseResponse,
+				allowance_remaining: 0,
+				purchased_remaining: 150000,
+				purchased_at_top_up: 500000,
+			} )
+		).toMatchObject( {
+			allowanceRemaining: 0,
+			purchasedRemaining: 150000,
+			purchasedAtTopUp: 500000,
 		} );
-		expect( quota.allowanceRemaining ).toBe( 960000 );
-		expect( quota.purchasedRemaining ).toBe( 150000 );
-	} );
-
-	it( 'keeps zero balances distinct from absent fields', () => {
-		const quota = studioAssistantQuotaSchema.parse( {
-			...baseResponse,
-			allowance_remaining: 0,
-			purchased_remaining: 0,
-		} );
-		expect( quota.allowanceRemaining ).toBe( 0 );
-		expect( quota.purchasedRemaining ).toBe( 0 );
-	} );
-
-	it( 'leaves the balances undefined when the server omits them (feature off)', () => {
-		const quota = studioAssistantQuotaSchema.parse( baseResponse );
-		expect( quota.allowanceRemaining ).toBeUndefined();
-		expect( quota.purchasedRemaining ).toBeUndefined();
+		const omitted = studioAssistantQuotaSchema.parse( baseResponse );
+		expect( omitted.allowanceRemaining ).toBeUndefined();
+		expect( omitted.purchasedRemaining ).toBeUndefined();
+		expect( omitted.purchasedAtTopUp ).toBeUndefined();
 	} );
 
 	it( 'reads an unreachable-billing null balance as unknown, not zero', () => {
@@ -104,41 +97,6 @@ describe( 'studioAssistantQuotaSchema per-pool balances', () => {
 		expect( quota.purchasedRemaining ).toBeUndefined();
 		// The rest of the quota still parses — the access gates read from it.
 		expect( quota.allowanceRemaining ).toBe( 960000 );
-	} );
-} );
-
-describe( 'studioAssistantQuotaSchema purchased pool size', () => {
-	it( 'parses the pool size the purchased balance is measured against', () => {
-		const quota = studioAssistantQuotaSchema.parse( {
-			...baseResponse,
-			purchased_remaining: 150000,
-			purchased_at_top_up: 500000,
-		} );
-		expect( quota.purchasedAtTopUp ).toBe( 500000 );
-	} );
-
-	it( 'is undefined on servers that do not report it', () => {
-		expect( studioAssistantQuotaSchema.parse( baseResponse ).purchasedAtTopUp ).toBeUndefined();
-	} );
-
-	it( 'keeps a never-bought zero, so callers can tell it from a missing field', () => {
-		const quota = studioAssistantQuotaSchema.parse( {
-			...baseResponse,
-			purchased_remaining: 0,
-			purchased_at_top_up: 0,
-		} );
-		expect( quota.purchasedAtTopUp ).toBe( 0 );
-	} );
-
-	it( 'can be smaller than an earlier top-up: it is the last pool, not a lifetime total', () => {
-		const quota = studioAssistantQuotaSchema.parse( {
-			...baseResponse,
-			purchased_remaining: 20000,
-			purchased_at_top_up: 120000,
-		} );
-		// 20,000 left of the 120,000 the pool held at the last top-up.
-		expect( quota.purchasedRemaining ).toBe( 20000 );
-		expect( quota.purchasedAtTopUp ).toBe( 120000 );
 	} );
 } );
 

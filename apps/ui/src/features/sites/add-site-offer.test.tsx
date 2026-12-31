@@ -54,6 +54,28 @@ describe( 'site creation', () => {
 		expect( within( dialog ).getByRole( 'button', { name: 'Add site' } ) ).toBeVisible();
 		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );
+	it( 'opens a deep-linked SSH site on the SSH form, filled in', async () => {
+		const connector = createFakeConnector( { sites: [ mySite() ] } );
+		connector.runSitesAction.mockResolvedValue( [] );
+		renderApp( { connector } );
+		await screen.findByRole( 'button', { name: 'Site menu' } );
+		act( () =>
+			connector.emit( 'onAddSite', {
+				ssh: { host: 'deploy@example.com:2222', path: '/srv/www/example' },
+			} )
+		);
+		const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
+		expect( await within( dialog ).findByRole( 'alert' ) ).toHaveTextContent(
+			'A link filled in this form'
+		);
+		expect( within( dialog ).getByRole( 'combobox', { name: 'Host' } ) ).toHaveTextContent(
+			'deploy@example.com:2222'
+		);
+		expect( within( dialog ).getByRole( 'textbox', { name: 'WordPress folder' } ) ).toHaveValue(
+			'/srv/www/example'
+		);
+		expect( connector.resolveRemoteSite ).not.toHaveBeenCalled();
+	} );
 	it.each( [ { freshSites: [] }, { freshSites: [ mySite() ] } ] )(
 		'waits for fresh sites before offering creation with cached empty data ($freshSites.length fresh sites)',
 		async ( { freshSites } ) => {
@@ -222,6 +244,26 @@ describe( 'site creation', () => {
 		);
 		const dialog = await screen.findByRole( 'dialog' );
 		expect( await within( dialog ).findByText( 'deep-link.json' ) ).toBeVisible();
+		expect( within( dialog ).getByText( 'Blueprint from example.com' ) ).toBeVisible();
+		expect( within( dialog ).getByRole( 'alert' ) ).toHaveTextContent(
+			'A link chose this Blueprint'
+		);
+	} );
+
+	it( 'warns about an inline deep-linked Blueprint, which has no host', async () => {
+		const connector = createFakeConnector( { sites: [ mySite() ] } );
+		renderApp( { connector } );
+		await screen.findByRole( 'button', { name: 'Site menu' } );
+		act( () =>
+			connector.emit( 'onAddSiteWithBlueprint', {
+				blueprint: { meta: { title: 'Inline Blueprint', author: 'Studio' } },
+			} )
+		);
+		const dialog = await screen.findByRole( 'dialog' );
+		expect( await within( dialog ).findByText( 'Blueprint from a link' ) ).toBeVisible();
+		expect( within( dialog ).getByRole( 'alert' ) ).toHaveTextContent(
+			'A link chose this Blueprint'
+		);
 	} );
 
 	it( 'keeps the proposed location when the folder picker is cancelled', async () => {

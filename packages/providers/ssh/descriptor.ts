@@ -6,7 +6,8 @@ import type { Provider, RemoteSite } from '../types';
 // A WordPress site on a server Studio reaches with the user's `ssh`, and manages there with its own
 // WP-CLI.
 export interface SshSite extends RemoteSite {
-	// Its address, as `formatSshAddress` writes it: `user@host:/path`, or `ssh://user@host:port/path`.
+	// Its address, as `formatSshAddress` writes it: `user@host:/path`, or `ssh://user@host:port/path`,
+	// and which site of a network it is when that is connected by itself.
 	id: string;
 	// How to run PHP on the server, when it isn't `php`.
 	php?: string;
@@ -16,6 +17,8 @@ export interface SshSite extends RemoteSite {
 	contentDir: string;
 	// Whether the probe found a multisite network.
 	multisite?: true;
+	// The other sites of the network, which can each be connected by itself.
+	networkSites?: { name: string; address: string }[];
 	// The REST URLs of the site's public Agent Cards, keyed by agent slug.
 	agentCards?: Record< string, string >;
 }
@@ -30,6 +33,7 @@ export const sshProvider: Provider< undefined, SshSite > = {
 		summary: () => __( 'A WordPress site on your own server.' ),
 		pull: true,
 		selective: true,
+		serverCheckpoints: () => true,
 		content: 'archive',
 		connect: {
 			// The user's `ssh` reaches the server.
@@ -87,6 +91,7 @@ export const sshProvider: Provider< undefined, SshSite > = {
 					? [
 							{ title: __( 'Server' ), value: target.destination },
 							{ title: __( 'Folder' ), value: target.path },
+							...( target.site ? [ { title: __( 'Site' ), value: target.site } ] : [] ),
 					  ]
 					: [],
 				links: [],

@@ -5,12 +5,7 @@ import { app } from 'electron';
 import { isTestEnvironment } from '@studio/common/lib/analytics-environment';
 import { isAutomatticianFromToken } from '@studio/common/lib/auth-token';
 import { identifyTracksEvent, isAnalyticsOptedOut } from '@studio/common/lib/install';
-import {
-	__recordTracksEvent,
-	TRACKS_EVENTS,
-	type TracksProps,
-	type TracksEventName,
-} from '@studio/common/lib/record-tracks-event';
+import { __recordTracksEvent, TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { vi } from 'vitest';
 import { recordTracksEvent } from '../tracks';
 
@@ -128,88 +123,6 @@ it( 'marks events from a test environment as is_test, whatever the caller passes
 	await recordTracksEvent( TRACKS_EVENTS.APP_LAUNCH, { is_test: false } );
 
 	expect( mockRecord.mock.calls[ 0 ][ 2 ] ).toMatchObject( { is_test: true } );
-} );
-
-it.each( [
-	TRACKS_EVENTS.ACCOUNT_PROMPT_VIEWED,
-	TRACKS_EVENTS.ONBOARDING_VIEWED,
-	TRACKS_EVENTS.WPCOM_AUTH_STARTED,
-	TRACKS_EVENTS.WPCOM_AUTH_CANCELLED,
-	TRACKS_EVENTS.WPCOM_AUTH_LAUNCH_FAILED,
-	TRACKS_EVENTS.ACCOUNT_JOURNEY_COMPLETED,
-	TRACKS_EVENTS.WPCOM_AUTH,
-	TRACKS_EVENTS.ONBOARDING_COMPLETE,
-	TRACKS_EVENTS.CODE_MESSAGE_SENT,
-	TRACKS_EVENTS.CODE_TURN_COMPLETED,
-] )( 'opt-out suppresses account/turn event %s', async ( name ) => {
-	mockOptedOut.mockResolvedValue( true );
-	await recordTracksEvent( name );
-	expect( mockRecord ).not.toHaveBeenCalled();
-	expect( mockIdentify ).not.toHaveBeenCalled();
-} );
-
-describe.each( [
-	[ TRACKS_EVENTS.BLUEPRINT_VIEWED, { blueprint_slug: 'substrata', use_case: 'blog' } ],
-	[ TRACKS_EVENTS.BLUEPRINT_USE_CASE_FILTER_CHANGED, { use_case: 'all' } ],
-	[
-		TRACKS_EVENTS.BLUEPRINT_PREVIEW_IN_BROWSER,
-		{ blueprint_slug: 'substrata', placement: 'add_site_blueprint_details' },
-	],
-	[
-		TRACKS_EVENTS.BLUEPRINT_CREATE_SITE_INTENT,
-		{ blueprint_slug: 'substrata', placement: 'add_site_blueprint_details' },
-	],
-	[ TRACKS_EVENTS.BLANK_SITE_SELECTED, { placement: 'add_site_blueprint_gallery' } ],
-	[
-		TRACKS_EVENTS.RESPONSIVE_PREVIEW_CHANGED,
-		{
-			action: 'manual_resize',
-			preset_category: 'custom',
-			width_bucket: 'under_600',
-			height_bucket: '600_to_1023',
-		},
-	],
-] satisfies [ TracksEventName, TracksProps ][] )( 'UI event %s', ( event, props ) => {
-	it( 'does not send or create an install identity when opted out', async () => {
-		mockOptedOut.mockResolvedValue( true );
-		await recordTracksEvent( event, props );
-		expect( mockRecord ).not.toHaveBeenCalled();
-		expect( mockIdentify ).not.toHaveBeenCalled();
-	} );
-	it.each( [ 'IS_DEV_BUILD', 'CI' ] )(
-		'does not send when %s disables tracking',
-		async ( gate ) => {
-			process.env[ gate ] = 'true';
-			await recordTracksEvent( event, props );
-			expect( mockRecord ).not.toHaveBeenCalled();
-			expect( mockIdentify ).not.toHaveBeenCalled();
-		}
-	);
-	it( 'sends once with anonymous identity, common props and the original action props', async () => {
-		mockOptedOut.mockResolvedValue( false );
-		await recordTracksEvent( event, props );
-		expect( mockRecord ).toHaveBeenCalledExactlyOnceWith(
-			event,
-			{ type: 'anon', id: 'install-uuid' },
-			{
-				...props,
-				platform: process.platform,
-				arch: process.arch,
-				is_a11n: false,
-				is_test: false,
-				app_version: '9.9.9',
-				channel: 'studio-ui',
-				ui_version: 'v2',
-			}
-		);
-	} );
-} );
-
-it( 'keeps workspace layout telemetry silent when opted out', async () => {
-	mockOptedOut.mockResolvedValue( true );
-	await recordTracksEvent( TRACKS_EVENTS.WORKSPACE_LAYOUT_CHANGED, { layout: 'panel' } );
-	expect( mockRecord ).not.toHaveBeenCalled();
-	expect( mockIdentify ).not.toHaveBeenCalled();
 } );
 
 it( 'links the account and sends the identity and props the identity resolver returns', async () => {

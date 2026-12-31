@@ -27,8 +27,10 @@ import {
 } from '@/features/annotations';
 import { isDialogOpen, isTextEntry } from '@/lib/keyboard';
 import { captureDesignSelection } from '../design-system-view/capture';
+import { captureFrameSelection } from './preview-surface/frame-capture';
 import { getWebviewContentsId, type WebviewTag } from './preview-surface/webview';
-import type { usePreviewAnnotations } from './use-preview-annotations';
+import { toSurfaceAnchor, type usePreviewAnnotations } from './use-preview-annotations';
+import type { ComposerImageAttachment } from '@studio/agent/protocol/composer-attachments';
 import type { InspectorEvent } from '@studio/agent/protocol/inspector/page-script';
 
 export function useAnnotationTools( {
@@ -37,7 +39,9 @@ export function useAnnotationTools( {
 	viewportRef,
 	surfaceKey,
 	onPick,
+	reservedImage,
 }: {
+	reservedImage?: ComposerImageAttachment;
 	siteId: string;
 	enabled: boolean;
 	surfaceKey: string;
@@ -122,6 +126,7 @@ export function useAnnotationTools( {
 				return;
 			}
 			const otherImages = [
+				...( reservedImage ? [ reservedImage ] : [] ),
 				...current.notes
 					.filter(
 						( note ) =>
@@ -151,8 +156,10 @@ export function useAnnotationTools( {
 			try {
 				const image =
 					surface instanceof HTMLIFrameElement
-						? await captureDesignSelection( surface, selection )
-						: await connector.captureAnnotationRegion( {
+						? surface.dataset.annotationSurface === 'frame'
+							? await captureFrameSelection( surface, selection )
+							: await captureDesignSelection( surface, selection )
+						: await connector.captureAnnotationRegion!( {
 								guestId: getWebviewContentsId( surface as WebviewTag ),
 								selection,
 						  } );
@@ -198,10 +205,16 @@ export function useAnnotationTools( {
 					const scaleY = box.height / selection.target.viewport.height;
 					id = onPick(
 						selection.target,
-						{
-							left: box.left + ( selection.rect.left + selection.rect.width ) * scaleX,
-							top: box.top + selection.rect.top * scaleY,
-						},
+						toSurfaceAnchor(
+							{
+								left: selection.rect.left + selection.rect.width,
+								top: selection.rect.top,
+								origin: { left: -selection.scroll.left, top: -selection.scroll.top },
+							},
+							box,
+							scaleX,
+							scaleY
+						),
 						{
 							images: [ { ...image, kind: 'image' } ],
 							...( selection.drawing ? { drawing: selection.drawing } : {} ),
@@ -223,7 +236,7 @@ export function useAnnotationTools( {
 				setAnnotationsPreparing( siteId, false );
 			}
 		},
-		[ clear, connector, enabled, onPick, siteId, viewportRef, surfaceKey ]
+		[ clear, connector, enabled, onPick, siteId, viewportRef, surfaceKey, reservedImage ]
 	);
 	useEffect( () => {
 		if ( enabled && annotations.active && draft && ! capturePending && ! failed )
@@ -255,12 +268,18 @@ export function useAnnotationTools( {
 		const handleKeyDown = ( event: KeyboardEvent ) => {
 			const next = getAnnotationToolShortcut( event );
 			const target = event.composedPath()[ 0 ] ?? event.target;
+			const inPhoto =
+				surfaceKey === 'photo' && viewportRef.current?.closest( '[role="dialog"][data-open]' );
 			if (
 				! next ||
 				isTextEntry( target ) ||
-				isDialogOpen() ||
+				( ! inPhoto && isDialogOpen() ) ||
 				( target instanceof Element &&
-					target.closest( '[role="menu"], [role="listbox"], [role="dialog"]' ) )
+					target.closest(
+						inPhoto
+							? '[role="menu"], [role="listbox"]'
+							: '[role="menu"], [role="listbox"], [role="dialog"]'
+					) )
 			)
 				return;
 			event.preventDefault();
@@ -269,7 +288,7 @@ export function useAnnotationTools( {
 		};
 		document.addEventListener( 'keydown', handleKeyDown );
 		return () => document.removeEventListener( 'keydown', handleKeyDown );
-	}, [ annotations.active, enabled, selectTool ] );
+	}, [ annotations.active, enabled, selectTool, surfaceKey, viewportRef ] );
 	const handleEvent = useCallback(
 		( event: Extract< InspectorEvent, { type: 'selection' | 'annotation-tool' } > ) => {
 			if ( ! enabled ) return;

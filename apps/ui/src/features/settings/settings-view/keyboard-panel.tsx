@@ -78,7 +78,8 @@ function getShortcutSections( isApple: boolean ): ShortcutSection[] {
 				{ label: __( 'Pin or unpin chat' ), keys: [ altKey, modifierKey, 'P' ] },
 				{ label: __( 'Archive chat' ), keys: [ shiftKey, modifierKey, 'A' ] },
 				{ label: __( 'Rename the focused site or chat' ), keys: [ 'F2' ] },
-				{ label: __( 'Answer with an option' ), keys: [ '1–9' ] },
+				{ label: __( 'Use the other follow-up action' ), keys: [ modifierKey, 'Enter' ] },
+				{ label: __( 'Answer with an option' ), keys: [ 'A–Z' ] },
 			],
 		},
 		{

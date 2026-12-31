@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getVisibleToasts } from '@/data/app-messages';
 import {
 	createFakeConnector,
@@ -8,12 +8,13 @@ import {
 	makeSite,
 	TEST_USER,
 } from '@/test/fake-connector';
+import { assistantTextEntry, turnClosedEntry } from '@/test/session-entries';
 import { renderApp } from '@/test/render';
 import type { Checkpoint, SessionEntry } from '@/data/core';
 import type { FakeConnectorInitialState } from '@/test/fake-connector';
 
 const SITE = makeSite( { id: 'site-1', name: 'Bakery' } );
-const RESTORE = { name: 'Restore to before this' };
+const MENU = { name: 'Message actions' };
 
 const prompt = ( text: string, data: Record< string, unknown > = {} ) =>
 	( {
@@ -42,39 +43,72 @@ function setup(
 	return renderApp( { connector, path } );
 }
 
-describe( 'Restore to before this', () => {
+describe( 'Restore from a response', () => {
 	const entries = [
 		prompt( 'Add a menu page', savedFor( 'first' ) ),
+		assistantTextEntry( 'Menu added' ),
 		prompt( 'Make the header brown', savedFor( 'second' ) ),
+		assistantTextEntry( 'Which shade?' ),
 		// Answers a question, leaving the site unchanged, so the same checkpoint serves it.
 		prompt( 'Dark brown', savedFor( 'second' ) ),
+		assistantTextEntry( 'Updating the header' ),
 		steer( 'Also the footer' ),
+		assistantTextEntry( 'Header and footer updated' ),
 		prompt( 'Use a serif font', savedFor( 'deleted' ) ),
+		assistantTextEntry( 'Font changed' ),
 		prompt( 'Sent before checkpoints existed' ),
+		assistantTextEntry( 'Older response' ),
 	];
 	const checkpoints = {
 		[ SITE.id ]: [ makeCheckpoint( { id: 'second' } ), makeCheckpoint( { id: 'first' } ) ],
 	};
 
-	it( 'shows on every message whose checkpoint the site still has, and nowhere else', async () => {
+	it( 'only offers restore on the final response with an available checkpoint', async () => {
 		setup( {
 			sessions: [ { summary: makeSession( { id: 'chat', ownerSiteId: SITE.id } ), entries } ],
 			checkpoints,
 		} );
 
-		await waitFor( () => expect( screen.getAllByRole( 'button', RESTORE ) ).toHaveLength( 3 ) );
+		await waitFor( () => expect( screen.getAllByRole( 'button', MENU ) ).toHaveLength( 3 ) );
 		const message = ( text: string ) =>
 			screen.getByText( text ).closest< HTMLElement >( '[data-message-id]' )!;
-		for ( const text of [ 'Add a menu page', 'Make the header brown', 'Dark brown' ] ) {
-			expect( within( message( text ) ).getByRole( 'button', RESTORE ) ).toBeVisible();
+		for ( const text of [ 'Menu added', 'Which shade?', 'Header and footer updated' ] ) {
+			expect( within( message( text ) ).getByRole( 'button', MENU ) ).toBeVisible();
 		}
 		for ( const text of [
+			'Add a menu page',
+			'Make the header brown',
+			'Dark brown',
+			'Updating the header',
+			'Font changed',
+			'Older response',
 			'Also the footer',
 			'Use a serif font',
 			'Sent before checkpoints existed',
 		] ) {
-			expect( within( message( text ) ).queryByRole( 'button', RESTORE ) ).not.toBeInTheDocument();
+			expect( within( message( text ) ).queryByRole( 'button', MENU ) ).not.toBeInTheDocument();
 		}
+	} );
+
+	it( 'offers Restore checkpoint alongside Branch in new chat', async () => {
+		setup( {
+			sessions: [
+				{
+					summary: makeSession( { id: 'chat', ownerSiteId: SITE.id } ),
+					entries: [
+						prompt( 'Add a menu page', savedFor( 'first' ) ),
+						assistantTextEntry( 'Menu added' ),
+						turnClosedEntry( 'success' ),
+					],
+				},
+			],
+			checkpoints,
+		} );
+		fireEvent.click( await screen.findByRole( 'button', MENU ) );
+		const menu = within( await screen.findByRole( 'menu' ) );
+		expect( menu.getByRole( 'menuitem', { name: 'Branch in new chat' } ) ).toBeVisible();
+		expect( menu.queryByRole( 'separator' ) ).not.toBeInTheDocument();
+		expect( menu.getByRole( 'menuitem', { name: 'Restore checkpoint…' } ) ).toBeVisible();
 	} );
 
 	it( 'still shows in an archived chat', async () => {
@@ -88,7 +122,7 @@ describe( 'Restore to before this', () => {
 			checkpoints,
 		} );
 
-		await waitFor( () => expect( screen.getAllByRole( 'button', RESTORE ) ).toHaveLength( 3 ) );
+		await waitFor( () => expect( screen.getAllByRole( 'button', MENU ) ).toHaveLength( 3 ) );
 	} );
 
 	it( 'hides while the chat’s agent works, and comes back when it stops', async () => {
@@ -96,7 +130,7 @@ describe( 'Restore to before this', () => {
 			sessions: [ { summary: makeSession( { id: 'chat', ownerSiteId: SITE.id } ), entries } ],
 			checkpoints,
 		} );
-		await waitFor( () => expect( screen.getAllByRole( 'button', RESTORE ) ).toHaveLength( 3 ) );
+		await waitFor( () => expect( screen.getAllByRole( 'button', MENU ) ).toHaveLength( 3 ) );
 		const run = ( event: Record< string, unknown > ) =>
 			act( () =>
 				connector.emit( 'onAgentEvent', {
@@ -107,12 +141,10 @@ describe( 'Restore to before this', () => {
 			);
 
 		run( { type: 'run.started' } );
-		await waitFor( () =>
-			expect( screen.queryByRole( 'button', RESTORE ) ).not.toBeInTheDocument()
-		);
+		await waitFor( () => expect( screen.queryByRole( 'button', MENU ) ).not.toBeInTheDocument() );
 
 		run( { type: 'run.exited', status: 'success', code: 0 } );
-		await waitFor( () => expect( screen.getAllByRole( 'button', RESTORE ) ).toHaveLength( 3 ) );
+		await waitFor( () => expect( screen.getAllByRole( 'button', MENU ) ).toHaveLength( 3 ) );
 	} );
 
 	it( 'restores only once the user confirms, saying what it undoes and what it keeps', async () => {
@@ -120,21 +152,26 @@ describe( 'Restore to before this', () => {
 			sessions: [ { summary: makeSession( { id: 'chat', ownerSiteId: SITE.id } ), entries } ],
 			checkpoints,
 		} );
-		const [ first ] = await screen.findAllByRole( 'button', RESTORE );
+		const [ first ] = await screen.findAllByRole( 'button', MENU );
 
 		fireEvent.click( first );
+		expect(
+			within( await screen.findByRole( 'menu' ) ).queryByRole( 'separator' )
+		).not.toBeInTheDocument();
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Restore checkpoint…' } ) );
 		let dialog = await screen.findByRole( 'alertdialog', {
-			name: 'Restore Bakery to before this message?',
+			name: 'Restore Bakery to this checkpoint?',
 		} );
 		expect( dialog ).toHaveTextContent(
-			'Everything changed in the site since then is undone, including changes made outside the chat, such as in the Site Editor or wp-admin. The site’s current state is saved as a checkpoint first.'
+			'This undoes site changes made during and after this response, including edits outside the chat. WordPress Studio saves your current site as a checkpoint first.'
 		);
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Cancel' } ) );
 		expect( connector.restoreCheckpoint ).not.toHaveBeenCalled();
 
 		fireEvent.click( first );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Restore checkpoint…' } ) );
 		dialog = await screen.findByRole( 'alertdialog', {
-			name: 'Restore Bakery to before this message?',
+			name: 'Restore Bakery to this checkpoint?',
 		} );
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Restore' } ) );
 		await waitFor( () =>
@@ -156,7 +193,69 @@ describe( 'Restore to before this', () => {
 		} );
 
 		expect( await screen.findByText( 'No checkpoint was saved for this message.' ) ).toBeVisible();
-		expect( screen.queryByRole( 'button', RESTORE ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'button', MENU ) ).not.toBeInTheDocument();
+	} );
+
+	afterEach( () => vi.useRealTimers() );
+
+	const showSave = async ( first: boolean ) => {
+		vi.useFakeTimers( { shouldAdvanceTime: true } );
+		const { connector } = setup( {
+			sessions: [
+				{
+					summary: makeSession( { id: 'chat', ownerSiteId: SITE.id } ),
+					entries: [ prompt( 'Add a menu page' ) ],
+				},
+			],
+		} );
+		await screen.findByText( 'Add a menu page' );
+		const emit = ( saving: { siteId: string; first: boolean } | null ) =>
+			act( () =>
+				connector.emit( 'onAgentEvent', {
+					sessionId: 'chat',
+					runId: 'run',
+					event: { type: 'checkpoint.saving', timestamp: new Date().toISOString(), saving },
+				} )
+			);
+		act( () =>
+			connector.emit( 'onAgentEvent', {
+				sessionId: 'chat',
+				runId: 'run',
+				event: { type: 'run.started', timestamp: new Date().toISOString() },
+			} )
+		);
+		emit( { siteId: SITE.id, first } );
+		return { emit };
+	};
+
+	it( 'says why the turn waits once its checkpoint has saved for 10 seconds', async () => {
+		const { emit } = await showSave( false );
+		const slow =
+			'Saving a checkpoint of this site is taking a while. You can turn automatic checkpoints off for this site.';
+		await act( () => vi.advanceTimersByTimeAsync( 9_000 ) );
+		expect( screen.queryByText( slow ) ).not.toBeInTheDocument();
+
+		await act( () => vi.advanceTimersByTimeAsync( 1_000 ) );
+		expect( await screen.findByText( slow ) ).toBeVisible();
+		emit( null );
+		await waitFor( () => expect( screen.queryByText( slow ) ).not.toBeInTheDocument() );
+	} );
+
+	it( 'explains a slow first checkpoint and links to the site’s checkpoint setting', async () => {
+		await showSave( true );
+		await act( () => vi.advanceTimersByTimeAsync( 10_000 ) );
+
+		expect(
+			await screen.findByText(
+				'Saving the first checkpoint of this site. The first one takes a while; later ones only save what changed.'
+			)
+		).toBeVisible();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Checkpoint settings' } ) );
+		const panel = await screen.findByRole( 'tabpanel', { name: 'Checkpoints' } );
+		const toggle = await within( panel ).findByRole( 'switch', {
+			name: 'Save checkpoints automatically',
+		} );
+		await waitFor( () => expect( toggle ).toHaveFocus() );
 	} );
 } );
 
@@ -332,46 +431,36 @@ it( 'opens checkpoint history for the site whose sidebar menu was used', async (
 	expect( await within( settings ).findByText( 'Before changing themes' ) ).toBeVisible();
 } );
 
-it( 'shares the automatic checkpoint preference between site and app settings', async () => {
+it( 'turns automatic checkpoints off for one site, under the app setting', async () => {
 	const { connector } = setup( {}, { path: `/sites/${ SITE.id }?settings=site-checkpoints` } );
 	const label = 'Save checkpoints automatically';
 	const scope = await screen.findByRole( 'tablist', { name: 'Settings scope' } );
 	const sitePanel = await screen.findByRole( 'tabpanel', { name: 'Checkpoints' } );
 	const siteSwitch = await within( sitePanel ).findByRole( 'switch', { name: label } );
 	expect( siteSwitch ).toBeChecked();
-	expect( siteSwitch ).toHaveAccessibleDescription(
-		expect.stringContaining( 'Applies to all sites.' )
-	);
-	const setPreferences = connector.setUserPreferences.getMockImplementation()!;
-	let finishSaving!: () => void;
-	const saving = new Promise< void >( ( resolve ) => ( finishSaving = resolve ) );
-	connector.setUserPreferences.mockImplementationOnce( async ( ...args ) => {
-		await saving;
-		await setPreferences( ...args );
-	} );
+
 	fireEvent.click( siteSwitch );
 	await waitFor( () => expect( siteSwitch ).not.toBeChecked() );
+	expect( connector.setSiteCheckpointsEnabled ).toHaveBeenCalledWith( SITE.id, false );
+	expect( connector.setUserPreferences ).not.toHaveBeenCalled();
+	fireEvent.click( siteSwitch );
+	await waitFor( () => expect( siteSwitch ).toBeChecked() );
 
-	// Opening General may fetch preferences before the site panel's save finishes.
 	fireEvent.click( within( scope ).getByRole( 'tab', { name: 'App' } ) );
 	const general = await screen.findByRole( 'tabpanel', { name: 'General' } );
 	const appSwitch = await within( general ).findByRole( 'switch', { name: label } );
-	expect( appSwitch ).not.toBeChecked();
-	expect( appSwitch ).toHaveAttribute( 'aria-disabled', 'true' );
-	await act( async () => finishSaving() );
-	await waitFor( () => expect( appSwitch ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
-	await waitFor( () => expect( appSwitch ).not.toBeChecked() );
+	expect( appSwitch ).toBeChecked();
 	fireEvent.click( appSwitch );
+	await waitFor( () => expect( appSwitch ).not.toBeChecked() );
 
-	await waitFor( () =>
-		expect( connector.setUserPreferences ).toHaveBeenLastCalledWith(
-			{ checkpointsEnabled: true },
-			undefined
-		)
-	);
 	fireEvent.click( within( scope ).getByRole( 'tab', { name: 'Site' } ) );
 	const reopened = await screen.findByRole( 'tabpanel', { name: 'Checkpoints' } );
-	expect( await within( reopened ).findByRole( 'switch', { name: label } ) ).toBeChecked();
+	const disabledSwitch = await within( reopened ).findByRole( 'switch', { name: label } );
+	expect( disabledSwitch ).not.toBeChecked();
+	expect( disabledSwitch ).toHaveAttribute( 'aria-disabled', 'true' );
+	expect( disabledSwitch ).toHaveAccessibleDescription(
+		'Turned off for all sites in app settings.'
+	);
 } );
 
 it( 'opens the existing automatic checkpoints link before adding any sites', async () => {
@@ -402,7 +491,7 @@ it( 'shows no checkpoint controls where the host has no checkpoints', async () =
 	);
 
 	await screen.findByText( 'Add a menu page' );
-	expect( screen.queryByRole( 'button', RESTORE ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'button', MENU ) ).not.toBeInTheDocument();
 	fireEvent.click( await screen.findByRole( 'button', { name: 'Site menu' } ) );
 	await screen.findByRole( 'menuitem', { name: 'Settings' } );
 	expect( screen.queryByRole( 'menuitem', { name: 'Checkpoints' } ) ).not.toBeInTheDocument();

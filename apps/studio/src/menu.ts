@@ -6,6 +6,7 @@ import {
 	shell,
 	type WebContents,
 } from 'electron';
+import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { getConfigPath } from '@studio/common/lib/config/store';
 import { getLocalizedLink } from '@studio/common/lib/docs-links';
 import { __ } from '@wordpress/i18n';
@@ -58,7 +59,7 @@ export async function popupMenu( position?: { x: number; y: number } ) {
 	menu.popup( { window: window ?? undefined, ...position } );
 }
 
-export function buildViewMenuItems( {
+function buildViewMenuItems( {
 	isDevelopment,
 	isAlwaysOnTop,
 	devTools,
@@ -208,7 +209,7 @@ async function getAppMenu( mainWindow: BrowserWindow | null ) {
 					label: __( 'Settings…' ),
 					accelerator: 'CommandOrControl+,',
 					click: async () => {
-						void sendIpcEventToRenderer( 'user-settings', { tabName: 'general' } );
+						void sendIpcEventToRenderer( 'user-settings', {} );
 					},
 				},
 				{ type: 'separator' },
@@ -244,7 +245,7 @@ async function getAppMenu( mainWindow: BrowserWindow | null ) {
 			role: 'fileMenu',
 			submenu: [
 				{
-					label: __( 'New chat' ),
+					label: isMultiplayerEnabled() ? __( 'New thread' ) : __( 'New chat' ),
 					accelerator: 'CommandOrControl+Shift+N',
 					click: () => {
 						void sendIpcEventToRenderer( 'new-chat' );
@@ -362,6 +363,12 @@ async function getAppMenu( mainWindow: BrowserWindow | null ) {
 					click: async () => {
 						const locale = await getUserLocaleWithFallback();
 						void shellOpenExternalWrapper( getLocalizedLink( locale, 'docsStudio' ) );
+					},
+				},
+				{
+					label: __( 'What’s New' ),
+					click: () => {
+						void sendIpcEventToRenderer( 'show-whats-new' );
 					},
 				},
 				{

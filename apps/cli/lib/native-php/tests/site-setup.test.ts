@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getSiteRuntimeDirectory } from 'cli/lib/native-php/site-runtime';
 import { ensureWpConfig, writeSiteUrlPrependFile } from 'cli/lib/native-php/site-setup';
 
 const runPhpCommand = vi.hoisted( () => vi.fn() );
@@ -61,17 +62,12 @@ describe( 'ensureWpConfig', () => {
 		expect( constants ).not.toHaveProperty( 'DB_NAME' );
 	} );
 
-	it( 'writes SCRIPT_DEBUG when script debug is enabled', async () => {
-		const constants = await getWrittenConstants( { enableScriptDebug: true } );
-
-		expect( constants.SCRIPT_DEBUG ).toBe( true );
-	} );
-
 	// SCRIPT_DEBUG is independent of WP_DEBUG in WordPress. Enabling it must not
 	// turn on WP_DEBUG as a side effect.
 	it( 'does not enable WP_DEBUG when only SCRIPT_DEBUG is enabled', async () => {
 		const constants = await getWrittenConstants( { enableScriptDebug: true } );
 
+		expect( constants.SCRIPT_DEBUG ).toBe( true );
 		expect( constants.WP_DEBUG ).toBe( false );
 		expect( constants.WP_DEBUG_LOG ).toBe( false );
 		expect( constants.WP_DEBUG_DISPLAY ).toBe( false );
@@ -101,10 +97,12 @@ describe( 'writeSiteUrlPrependFile', () => {
 
 	// A pulled site's runtime.php is site-provided code, so it must run jailed.
 	it( 'sets open_basedir before chaining to the original prepend', () => {
-		const contents = readPrepend( 'http://localhost:8881', "/pulls/it's/runtime.php", [
-			'/sites/my-site',
-			"/pulls/it's",
-		] );
+		const contents = readPrepend(
+			'site-setup-test',
+			'http://localhost:8881',
+			"/pulls/it's/runtime.php",
+			[ '/sites/my-site', "/pulls/it's" ]
+		);
 
 		const jail = contents.indexOf( "ini_set( 'open_basedir', $open_basedir )" );
 		expect( jail ).toBeGreaterThan( -1 );
@@ -115,6 +113,21 @@ describe( 'writeSiteUrlPrependFile', () => {
 	} );
 
 	it( 'leaves open_basedir alone for All files sites', () => {
-		expect( readPrepend( 'http://localhost:8881' ) ).not.toContain( 'open_basedir' );
+		expect( readPrepend( 'site-setup-test', 'http://localhost:8881' ) ).not.toContain(
+			'open_basedir'
+		);
+	} );
+
+	// A new folder per start was never removed: one per start piled up in the temp directory.
+	it( 'rewrites one file per site on every start', () => {
+		const first = writeSiteUrlPrependFile( 'site-setup-test', 'http://localhost:8881' );
+		const second = writeSiteUrlPrependFile( 'site-setup-test', 'http://localhost:8882' );
+		try {
+			expect( second ).toBe( first );
+			expect( path.dirname( second ) ).toBe( getSiteRuntimeDirectory( 'site-setup-test' ) );
+			expect( fs.readFileSync( second, 'utf8' ) ).toContain( 'http://localhost:8882' );
+		} finally {
+			fs.rmSync( path.dirname( second ), { recursive: true, force: true } );
+		}
 	} );
 } );

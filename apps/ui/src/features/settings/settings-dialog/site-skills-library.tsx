@@ -38,7 +38,7 @@ export function SiteSkillsLibrary( {
 	onCreateInChat?: ( draft: SkillDraft ) => void;
 } ) {
 	const connector = useConnector();
-	const { globalSkills, skillEditing } = connector.capabilities;
+	const { globalSkills } = connector.capabilities;
 	const { data: files, isError, refetch } = useSiteAgentFiles( site.id, 'skills' );
 	const update = useUpdateSiteAgentFiles( site.id, 'skills' );
 	const destinations = useOpenInDestinations( site ).filter( ( destination ) =>
@@ -52,9 +52,8 @@ export function SiteSkillsLibrary( {
 	if ( ! files ) {
 		return <SettingsLoadState loadFailed={ isError } onRetry={ () => void refetch() } />;
 	}
-	// The list also holds the skills for all sites, for the chat's `/` menu. An older server
-	// lists the skills Studio ships that the site doesn't have, too.
-	const skills = files.filter( ( file ) => file.installed && ! file.globalSource );
+	// The list also holds the skills for all sites, for the chat's `/` menu.
+	const skills = files.filter( ( file ) => ! file.globalSource );
 	const shown = skills.filter( ( skill ) => matchesSkillSearch( skill, query ) );
 	const report = ( error: Error ) => {
 		toast.error( __( 'Couldn’t open the skill' ), { description: error.message } );
@@ -65,7 +64,7 @@ export function SiteSkillsLibrary( {
 			id={ skill.id }
 			name={ skill.displayName }
 			removeLabel={ __( 'Delete' ) }
-			onEdit={ canEdit && skillEditing ? () => setEditing( { id: skill.id } ) : undefined }
+			onEdit={ canEdit ? () => setEditing( { id: skill.id } ) : undefined }
 			onRemove={ () => {
 				update.reset();
 				setDeleting( skill );
@@ -149,7 +148,7 @@ export function SiteSkillsLibrary( {
 				) : null
 			}
 			error={ update.error && ! deleteOpen ? update.error.message : undefined }
-			onAdd={ skillEditing ? () => setEditing( {} ) : undefined }
+			onAdd={ () => setEditing( {} ) }
 		>
 			{ shown.length ? (
 				<SkillsList>

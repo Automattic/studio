@@ -10,8 +10,11 @@ import {
 	resolveSupportedPhpVersion,
 	type PhpBinaryDownloadInfo,
 } from '@studio/common/lib/php-binary-metadata';
+import { getPhpBinaryRoot } from '@studio/common/lib/well-known-paths';
+import { SupportedPHPVersions } from '@studio/common/types/php-versions';
 import { ensureNativePhpIniFiles } from 'cli/lib/native-php/config';
-import { getPhpBinaryPath } from './paths';
+import { getPhpBinaryPath, markPhpBinaryUsed } from './paths';
+import type { StartupTask } from '@studio/common/lib/startup-tasks';
 import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 
 const WAIT_POLL_INTERVAL_MS = 1_000;
@@ -30,7 +33,65 @@ export async function ensurePhpBinaryAvailable(
 	// Idempotent — keeps php.ini in sync for existing installs after a Studio
 	// upgrade changes its contents.
 	await ensureNativePhpIniFiles( nativePhpVersion );
+	markPhpBinaryUsed( nativePhpVersion );
 }
+
+const UNUSED_PHP_BUILD_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const REMOVING_SUFFIX = '.removing-';
+
+// Every PHP update installs a new build next to the old ones. Anything in php-bin that isn't
+// one of this version's builds and hasn't been used for 30 days goes: older builds, earlier
+// layouts and interrupted installs. An app and a CLI of different versions share php-bin, and
+// each keeps its own builds by using them.
+function getUnusedPhpBuilds(): string[] {
+	const root = getPhpBinaryRoot();
+	const current = new Set(
+		SupportedPHPVersions.map( ( version ) =>
+			path.basename( path.dirname( getPhpBinaryPath( version ) ) )
+		)
+	);
+	let entries: string[];
+	try {
+		entries = fs.readdirSync( root );
+	} catch {
+		return [];
+	}
+	const now = Date.now();
+	return entries
+		.filter( ( entry ) => ! current.has( entry ) )
+		.map( ( entry ) => path.join( root, entry ) )
+		.filter( ( entryPath ) => {
+			if ( entryPath.includes( REMOVING_SUFFIX ) ) {
+				return true;
+			}
+			try {
+				return now - fs.lstatSync( entryPath ).mtimeMs > UNUSED_PHP_BUILD_AGE_MS;
+			} catch {
+				return false;
+			}
+		} );
+}
+
+export const removeUnusedPhpBuilds: StartupTask = {
+	needsToRun: async () => getUnusedPhpBuilds().length > 0,
+	run: async () => {
+		for ( const build of getUnusedPhpBuilds() ) {
+			// Renamed first, so a half-removed build never looks installed. Windows keeps the
+			// files a running PHP holds, and the next start removes what is left.
+			const removing = build.includes( REMOVING_SUFFIX )
+				? build
+				: `${ build }${ REMOVING_SUFFIX }${ process.pid }`;
+			try {
+				if ( removing !== build ) {
+					fs.renameSync( build, removing );
+				}
+				await fs.promises.rm( removing, { recursive: true, force: true } );
+			} catch {
+				// In use, or another process got to it first.
+			}
+		}
+	},
+};
 
 async function waitForBinary( binaryPath: string ): Promise< void > {
 	const deadline = Date.now() + WAIT_TIMEOUT_MS;

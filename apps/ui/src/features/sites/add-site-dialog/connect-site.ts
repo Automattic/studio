@@ -1,19 +1,14 @@
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { classifySyncFailure } from '@studio/common/lib/sync/classify-sync-failure';
 import { getSyncSiteTracksProps } from '@studio/common/lib/sync/sync-type';
-import {
-	getProvider,
-	getProviderSites,
-	type ProviderSites,
-	type SitesProviderId,
-} from '@studio/providers';
+import { getProvider, type ProviderSites, type SitesProviderId } from '@studio/providers';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { getAccountJourney, scopeAccountJourney } from '@/data/account-analytics';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
-import { invalidateAddedSites } from '@/data/queries/use-live-sites';
+import { remoteSitesQueryKey } from '@/data/queries/use-remote-sites';
 import { useCreateSite, useDeleteSite, useStartSite } from '@/data/queries/use-sites';
 import { usePullSite } from '@/data/queries/use-sync-site';
 import { requestHeaderPanel } from '@/data/use-open-header-panel';
@@ -27,7 +22,7 @@ interface ConnectSiteLifecycle {
 	persistConnection: ( localSiteId: string ) => Promise< void >;
 	pullRemoteSite: ( localSiteId: string ) => Promise< void >;
 	startLocalSite: ( localSiteId: string ) => Promise< void >;
-	openLocalSite: ( localSiteId: string ) => Promise< void >;
+	openLocalSite: ( site: SiteDetails ) => Promise< void >;
 	deleteLocalSite: ( localSiteId: string ) => Promise< void >;
 	onStage?: ( stage: ConnectSiteStage ) => void;
 }
@@ -74,7 +69,7 @@ export async function runConnectSiteLifecycle( {
 			await startLocalSite( localSiteId ).catch( () => undefined );
 		} )();
 		onStage?.( 'open' );
-		await openLocalSite( localSiteId );
+		await openLocalSite( localSite );
 		return localSite;
 	} catch ( error ) {
 		if ( localSite && ! connectionPersisted ) {
@@ -85,25 +80,23 @@ export async function runConnectSiteLifecycle( {
 }
 
 /**
- * Creates the local site for a remote one and connects it, then opens it while
- * the pull runs in the background, in its Publish panel. A failure before the
- * connection is saved removes the local site and throws.
+ * Connects a new local site and starts pulling in the background. A failure
+ * before the connection is saved removes the local site and throws.
  */
 export function useConnectSite() {
 	const connector = useConnector();
+	const client = useQueryClient();
 	const navigate = useNavigate();
 	const createSite = useCreateSite();
 	const deleteSite = useDeleteSite();
 	const pullSite = usePullSite();
 	const startSite = useStartSite();
-	const queryClient = useQueryClient();
-	const { isDialogOpen, setProgress, placeNewSite } = useAddSite();
+	const { finishCreation, setProgress, placeNewSite } = useAddSite();
 
 	return async (
 		provider: SitesProviderId,
 		remote: ProviderSites[ SitesProviderId ],
-		params: CreateSiteParams,
-		{ live = false }: { live?: boolean } = {}
+		params: CreateSiteParams
 	) => {
 		const { label } = getProvider( provider );
 		const journey = getAccountJourney( connector, 'connect_site' );
@@ -136,10 +129,7 @@ export function useConnectSite() {
 							.catch( () => undefined );
 						throw error;
 					}
-					if ( live ) {
-						await connector.addRemoteSite( provider, remote );
-						void invalidateAddedSites( queryClient, provider );
-					}
+					void client.invalidateQueries( { queryKey: remoteSitesQueryKey( provider ) } );
 					scopeAccountJourney( connector, journey, `${ localSiteId }:${ remote.id }` );
 					// The local site is created by this same flow, so it always ends up
 					// with exactly this one connection.
@@ -163,17 +153,19 @@ export function useConnectSite() {
 				startLocalSite: async ( localSiteId ) => {
 					await startSite.mutateAsync( localSiteId );
 				},
-				openLocalSite: async ( localSiteId ) => {
-					if ( ! isDialogOpen() ) return;
-					requestHeaderPanel( {
-						panel: 'publish',
-						siteId: localSiteId,
-						view: 'publish',
-						provider,
-						remoteSiteId: remote.id,
-					} );
-					return navigate( { to: '/sites/$siteId', params: { siteId: localSiteId } } );
-				},
+				openLocalSite: ( site ) =>
+					finishCreation( site, {
+						openSite: () => {
+							requestHeaderPanel( {
+								panel: 'publish',
+								siteId: site.id,
+								view: 'publish',
+								provider,
+								remoteSiteId: remote.id,
+							} );
+							return navigate( { to: '/sites/$siteId', params: { siteId: site.id } } );
+						},
+					} ),
 				deleteLocalSite: async ( localSiteId ) => {
 					await deleteSite.mutateAsync( { id: localSiteId, deleteFiles: true } );
 				},
@@ -185,7 +177,10 @@ export function useConnectSite() {
 							__( 'Saving the %s connection…' ),
 							label
 						),
-						pull: __( 'Pulling the live site into WordPress Studio…' ),
+						pull:
+							'preview' in remote && remote.preview
+								? __( 'Pulling the preview into WordPress Studio…' )
+								: __( 'Pulling the live site into WordPress Studio…' ),
 						open: __( 'Opening the local site…' ),
 					};
 					setProgress( messages[ stage ] );
@@ -202,20 +197,9 @@ export function useConnectSite() {
 					label
 				),
 			} );
-			if ( error.localSiteId && isDialogOpen() ) {
-				await navigate( { to: '/sites/$siteId', params: { siteId: error.localSiteId } } );
+			if ( error.localSiteId ) {
+				await finishCreation( { id: error.localSiteId, name: params.name, path: params.path } );
 			}
 		}
 	};
-}
-
-// Whether the agent can work on the remote site directly, in live mode, on this host.
-export function useCanWorkOnSiteLive(
-	provider: SitesProviderId | undefined,
-	remote: ProviderSites[ SitesProviderId ] | undefined
-): boolean {
-	const { remoteChats } = useConnector().capabilities;
-	return (
-		!! provider && !! remote && remoteChats && !! getProviderSites( provider ).live?.( remote )
-	);
 }

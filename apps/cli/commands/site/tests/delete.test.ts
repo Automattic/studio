@@ -17,8 +17,8 @@ import { connectToDaemon, disconnectFromDaemon, emitCliEvent } from 'cli/lib/dae
 import { removeDomainFromHosts } from 'cli/lib/hosts-file';
 import { deleteSnapshotSite } from 'cli/lib/preview-sites';
 import { stopProxyIfNoSitesNeedIt } from 'cli/lib/site-utils';
+import { getSiteRuntimeDirectory } from 'cli/lib/native-php/site-runtime';
 import { getSnapshotsFromConfig, deleteSnapshotFromConfig } from 'cli/lib/snapshots';
-import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { ProcessDescription } from 'cli/lib/types/process-manager-ipc';
 import { isServerRunning, stopWordPressServer } from 'cli/lib/wordpress-server-manager';
 import { runCommand, runDeleteCommand } from '../delete';
@@ -59,10 +59,6 @@ vi.mock( 'cli/lib/snapshots' );
 vi.mock( 'cli/lib/wordpress-server-manager' );
 vi.mock( '@studio/common/lib/fs-utils' );
 vi.mock( 'trash' );
-vi.mock( 'cli/lib/tracks', async ( importActual ) => {
-	const actual = await importActual< typeof import('cli/lib/tracks') >();
-	return { ...actual, recordTracksEvent: vi.fn() };
-} );
 
 describe( 'CLI: studio site delete', () => {
 	const testSiteFolder = '/test/site/path';
@@ -304,6 +300,17 @@ describe( 'CLI: studio site delete', () => {
 			} );
 		} );
 
+		it( 'removes the PHP files its server ran', async () => {
+			const rmSync = vi.spyOn( fs, 'rmSync' );
+
+			await runCommand( testSiteFolder, false );
+
+			expect( rmSync ).toHaveBeenCalledWith( getSiteRuntimeDirectory( testSite.id ), {
+				recursive: true,
+				force: true,
+			} );
+		} );
+
 		it( 'should proceed when deleting chat sessions fails', async () => {
 			vi.mocked( deleteAiSessionsForSite ).mockRejectedValue( new Error( 'delete failed' ) );
 
@@ -376,24 +383,6 @@ describe( 'CLI: studio site delete', () => {
 
 			expect( result.sites[ 0 ]?.status ).toBe( 'deleted' );
 			expect( result.sites[ 0 ]?.warnings ).toBeUndefined();
-		} );
-
-		it( 'records a site-delete Tracks event with delete_files true when trashing files', async () => {
-			await runCommand( testSiteFolder, true );
-
-			expect( recordTracksEvent ).toHaveBeenCalledWith(
-				TRACKS_EVENTS.SITE_DELETE,
-				expect.objectContaining( { delete_files: true } )
-			);
-		} );
-
-		it( 'records a site-delete Tracks event with delete_files false when keeping files', async () => {
-			await runCommand( testSiteFolder, false );
-
-			expect( recordTracksEvent ).toHaveBeenCalledWith(
-				TRACKS_EVENTS.SITE_DELETE,
-				expect.objectContaining( { delete_files: false } )
-			);
 		} );
 	} );
 

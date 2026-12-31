@@ -266,16 +266,21 @@ export async function getEnabledGlobalSkills(): Promise< GlobalSkill[] > {
 /**
  * The user's skills an agent can load: the site's own, then the global ones that are
  * on. A skill in the site's folder, on or off, takes the place of a global one with
- * its name. Without a site, the global ones.
+ * its name. Without a site, the global ones. `picked` names the only global ones to include.
  */
-export async function readSkillsForAgent( sitePath?: string ): Promise< UserSkill[] > {
+export async function readSkillsForAgent(
+	sitePath?: string,
+	picked?: string[]
+): Promise< UserSkill[] > {
+	const readGlobal = async () =>
+		( await getEnabledGlobalSkills() ).filter( ( { id } ) => ! picked || picked.includes( id ) );
 	if ( ! sitePath ) {
-		return ( await getEnabledGlobalSkills() ).map( toUserSkill );
+		return ( await readGlobal() ).map( toUserSkill );
 	}
 	const [ own, inFolder, global ] = await Promise.all( [
 		readSiteSkills( sitePath ),
 		readSiteSkillNames( sitePath ),
-		getEnabledGlobalSkills(),
+		readGlobal(),
 	] );
 	return [
 		...own,
@@ -284,7 +289,7 @@ export async function readSkillsForAgent( sitePath?: string ): Promise< UserSkil
 }
 
 // The names of the skills in a site's folder, on or off.
-export async function readSiteSkillNames( sitePath: string ): Promise< string[] > {
+async function readSiteSkillNames( sitePath: string ): Promise< string[] > {
 	const folders = await Promise.all(
 		[ 'skills', 'disabled-skills' ].map( ( folder ) =>
 			readSkillsFolder( path.join( sitePath, '.agents', folder ) )

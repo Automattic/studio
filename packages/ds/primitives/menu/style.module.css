@@ -16,11 +16,22 @@
 		overflow-y: auto;
 	}
 
-	.destructive {
-		--destructive: inherit;
-		--item-hover-foreground: var( --destructive );
+	.actionButton {
+		width: 100%;
+	}
 
+	.actionButton[data-highlighted] {
+		background-color: var( --button-hover-background );
+	}
+
+	.destructive {
 		color: var( --destructive );
+	}
+
+	.destructive[data-highlighted]:not( [data-disabled] ) {
+		--surface: var( --destructive-button-fill );
+		--item-hover-foreground: var( --destructive-button-foreground );
+		--item-detail-foreground: var( --destructive-button-foreground );
 	}
 
 	.submenuChevron {
@@ -34,8 +45,6 @@
 	}
 
 	.checkIndicator {
-		--item-detail-foreground: var( --foreground );
-
 		display: flex;
 		flex-shrink: 0;
 		margin-inline-start: auto;
@@ -54,7 +63,7 @@
 		pointer-events: none;
 	}
 
-	.destructive > svg:not( [data-icon='inline-end'] ) {
+	.destructive > :is( svg, [data-icon='inline-start'] ):not( [data-icon='inline-end'] ) {
 		color: inherit;
 	}
 }

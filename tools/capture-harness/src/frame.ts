@@ -70,13 +70,6 @@ const AUTO_EDGE = {
 	dark: { shadow: 0.45, hairline: 'rgba(255,255,255,0.12)' },
 };
 
-/** One tile of the dot field at 1x, as an SVG, for pages that repeat it. */
-export function dotsTileSvg( scheme: DotScheme ) {
-	const { background, dot } = DOTS[ scheme ];
-	const half = DOTS.spacing / 2;
-	return `<svg xmlns="http://www.w3.org/2000/svg" width="${ DOTS.spacing }" height="${ DOTS.spacing }" viewBox="0 0 ${ DOTS.spacing } ${ DOTS.spacing }"><rect width="${ DOTS.spacing }" height="${ DOTS.spacing }" fill="${ background }"/><circle cx="${ half }" cy="${ half }" r="${ DOTS.radius }" fill="${ dot }"/></svg>\n`;
-}
-
 /** A dot grid laid out on a canvas: dots every `step` pixels, one at (`x`, `y`). */
 type Grid = { step: number; x: number; y: number };
 

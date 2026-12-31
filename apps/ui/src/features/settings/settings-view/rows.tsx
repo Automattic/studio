@@ -132,7 +132,7 @@ export function SettingsRow( {
 		</FieldTitle>
 	);
 	const fieldContent = (
-		<FieldContent>
+		<FieldContent className={ styles.rowContent }>
 			{ linkId || badge || titleAction ? (
 				<div className={ styles.rowTitle } data-wrap={ wrapBadge || undefined }>
 					{ fieldTitle }
@@ -162,7 +162,6 @@ export function SettingsRow( {
 			className={ styles.settingsRow }
 			aria-labelledby={ `${ rowId }-title` }
 			data-settings-row
-			data-single-line={ ( ! stacked && !! content && ! hasDescription && ! icon ) || undefined }
 			data-setting-id={ id }
 		>
 			{ icon ? (
@@ -234,6 +233,8 @@ export function SettingsToggle( {
 
 export function SettingsSelect< TValue extends string >( {
 	label,
+	id,
+	'aria-describedby': describedBy,
 	value,
 	options,
 	variant,
@@ -242,7 +243,8 @@ export function SettingsSelect< TValue extends string >( {
 	wrapLabel = false,
 	onChange,
 }: {
-	label: string;
+	id?: string;
+	'aria-describedby'?: string;
 	value: TValue | null;
 	options: Array< { value: TValue; label: string; icon?: ReactNode; description?: string } >;
 	variant?: ComponentProps< typeof SelectTrigger >[ 'variant' ];
@@ -250,7 +252,7 @@ export function SettingsSelect< TValue extends string >( {
 	disabled?: boolean;
 	wrapLabel?: boolean;
 	onChange: ( value: TValue ) => void;
-} ) {
+} & ( { label: string } | { label?: never; id: string } ) ) {
 	const control = useContext( SettingsRowContext );
 	const selected = options.find( ( option ) => option.value === value );
 	const hasDescriptions = options.some( ( option ) => option.description );
@@ -266,10 +268,12 @@ export function SettingsSelect< TValue extends string >( {
 			} }
 		>
 			<SelectTrigger
+				id={ id }
 				aria-label={ label }
 				variant={ variant }
 				className={ wrapLabel ? styles.wrapSelectLabel : undefined }
 				{ ...control }
+				aria-describedby={ describedBy ?? control[ 'aria-describedby' ] }
 			>
 				<SelectValue
 					placeholder={ placeholder }

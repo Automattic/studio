@@ -1,23 +1,62 @@
-.card {
-	margin-block: var( --space-1 );
+.bubble {
+	composes: filled from '../bubble.module.css';
 }
 
-.card[data-state='inactive'] {
-	color: var( --muted-foreground );
+[data-pending-decision] > .bubble {
+	max-inline-size: min( 100%, 420px );
+}
+
+.title {
+	margin-block-end: var( --space-2 );
+	padding: var( --space-1 ) 0 0;
+}
+
+.description {
+	padding-inline: 0;
 }
 
 .details {
 	display: grid;
-	gap: var( --space-0_5 );
+	gap: var( --space-1 );
 	margin: 0;
-	padding: 0;
 	padding-inline-start: var( --space-4 );
 	list-style: disc;
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+	line-height: var( --text-xs--line-height );
 	overflow-wrap: anywhere;
 }
 
-.answer {
+.footer {
+	display: grid;
+	grid-template-columns: repeat( 2, minmax( 0, 1fr ) );
+	gap: var( --space-2 );
+	margin-block-start: var( --space-1 );
+}
+
+.action {
+	display: grid;
+	grid-template-columns: minmax( 0, 1fr );
+	padding-inline: calc( var( --space-control-inset ) - var( --border-width ) );
+}
+
+.actionContent {
+	display: grid;
+	grid-template-columns: minmax( 0, 1fr ) auto minmax( max-content, 1fr );
 	align-items: center;
-	gap: var( --space-1 );
-	color: var( --muted-foreground );
+	gap: var( --space-control-gap );
+	text-align: center;
+}
+
+.actionContent > span {
+	grid-column: 2;
+	text-wrap: balance;
+	overflow-wrap: anywhere;
+}
+
+.result {
+	grid-column: 1 / -1;
+	font-size: var( --text-xs );
+	font-weight: var( --font-weight-medium );
+	overflow-wrap: anywhere;
 }

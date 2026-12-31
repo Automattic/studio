@@ -1,31 +1,30 @@
 {
-	"%1$s (did you mean %2$s?)": [
-		"%1$s (האם הכוונה הייתה אל %2$s?)"
+	" Selected site: %1$s (%2$s)": [
+		" האתר שנבחר: %1$s (%2$s)"
 	],
 	"%1$s +%2$d": [
 		"%1$s +%2$d"
 	],
-	"%1$s credits for %2$s": [
-		"%1$s קרדיטים תמורת %2$s"
+	"%1$s can’t be added this way: %2$s.": [
+		"לא ניתן להוסיף את %1$s בדרך הזו: %2$s."
 	],
-	"%1$s is now using port %2$d. Try again.": [
-		"%1$s משתמש כעת בפורט %2$d. יש לנסות שוב."
+	"%1$s is now the primary domain of %2$s.": [
+		"%1$s הוא עכשיו הדומיין הראשי של %2$s."
 	],
-	"%1$s is using port %2$d": [
-		"%1$s משתמש בפורט %2$d"
+	"%1$s is outside the site’s folder (%2$s) and the drafts folder (%3$s).": [
+		"%1$s נמצא מחוץ לתיקיית האתר (%2$s) ולתיקיית הטיוטות (%3$s)."
 	],
-	"%1$s is using port %2$d, which Studio needs for custom domains. Quit it and try again, or turn off the custom domain to use localhost": [
-		"%1$s משתמש בפורט %2$d, ש-Studio זקוק לו עבור דומיינים אישיים. יש לצאת ממנו ולנסות שוב, או לכבות את הדומיין האישי כדי להשתמש ב-localhost"
+	"%1$s isn’t available (%2$s).": [
+		"%1$s אינו זמין (%2$s)."
 	],
-	"%1$s is using port %2$d, which this site needs. Quit it and try again": [
-		"%1$s משתמש בפורט %2$d, שהאתר הזה זקוק לו. יש לצאת ממנו ולנסות שוב"
+	"%1$s the first year, then %2$s a year": [
+		"%1$s בשנה הראשונה, ולאחר מכן %2$s לשנה"
 	],
-	"%1$s of monthly limit left (resets on %2$s)": [
-		"נותרו %1$s מהמכסה החודשית (מתאפסת בתאריך %2$s)"
+	"%1$s uses the nameservers %2$s, so these records take effect only once it uses WordPress.com’s: `studio domain nameservers %1$s --wpcom`.": [
+		"%1$s משתמש בשרתי השמות %2$s, ולכן הרשומות האלה ייכנסו לתוקף רק כשהוא ישתמש בשרתי השמות של WordPress.com: `studio domain nameservers %1$s --wpcom`."
 	],
-	"%d queued message": [
-		"הודעה אחת בתור",
-		"%d הודעות בתור"
+	"%3$s has no %1$s record named %2$s.": [
+		"לדומיין %3$s אין רשומת %1$s בשם %2$s."
 	],
 	"%s (optional)": [
 		"%s (אופציונלי)"
@@ -33,37 +32,41 @@
 	"%s (optional):": [
 		"%s (אופציונלי):"
 	],
-	"%s credit": [
-		"קרדיט אחד",
-		"%s קרדיטים"
+	"%s a year": [
+		"%s לשנה"
 	],
-	"%s credit left": [
-		"נותר קרדיט אחד",
-		"נותרו %s קרדיטים"
+	"%s can’t be registered.": [
+		"לא ניתן לרשום את %s."
 	],
-	"%s credit remaining": [
-		"נותר קרדיט אחד",
-		"נותרו %s קרדיטים"
+	"%s can’t be transferred.": [
+		"לא ניתן להעביר את %s."
 	],
-	"%s free credit left": [
-		"נותר קרדיט אחד בחינם",
-		"נותרו %s קרדיטים בחינם"
+	"%s is already registered. How do you want to add it?": [
+		"%s כבר רשום. איך להוסיף אותו?"
 	],
-	"%s free left": [
-		"נותרו %s מהמכסה החינמית"
+	"%s is already registered. Transfer it to WordPress.com (--transfer), or connect it to the site and keep it at its registrar (--connect).": [
+		"%s כבר רשום. אפשר להעביר אותו ל-WordPress.com (--transfer), או לחבר אותו לאתר ולהשאיר אותו אצל הרשם שלו (--connect)."
+	],
+	"%s is part of WordPress itself or its config, which Studio doesn’t change on a live site: WordPress updates replace these files.": [
+		"%s הוא חלק מ-WordPress עצמו או מהתצורה שלו, ש-Studio אינו משנה באתר פעיל: עדכוני WordPress מחליפים את הקבצים האלה."
+	],
+	"%s is registered elsewhere and can’t be transferred to WordPress.com. Set its DNS at its registrar.": [
+		"%s רשום במקום אחר ולא ניתן להעביר אותו ל-WordPress.com. יש להגדיר את ה-DNS שלו אצל הרשם שלו."
+	],
+	"%s isn’t hosted by WordPress.com. Once you own the domain, point it at the site’s host with `studio domain dns` or `studio domain nameservers`.": [
+		"%s אינו מתארח ב-WordPress.com. לאחר שהדומיין יהיה בבעלותך, יש להפנות אותו אל המארח של האתר באמצעות `studio domain dns` או `studio domain nameservers`."
+	],
+	"%s isn’t hosted by WordPress.com: its host sets its primary domain. Point the domain at it with `studio domain dns` or `studio domain nameservers`.": [
+		"%s אינו מתארח ב-WordPress.com: המארח שלו קובע את הדומיין הראשי שלו. יש להפנות אליו את הדומיין באמצעות `studio domain dns` או `studio domain nameservers`."
 	],
 	"%s left": [
 		"נותרו %s"
 	],
-	"%s needs Jetpack Backup to receive a push. Add a Jetpack plan that includes Backup (VaultPress Backup, Jetpack Security or Jetpack Complete) to the site, then try again.": [
-		"כדי לקבל דחיפה, %s זקוק ל-Jetpack Backup. יש להוסיף לאתר תוכנית Jetpack שכוללת את Backup ‏(VaultPress Backup, ‏Jetpack Security או Jetpack Complete), ואז לנסות שוב."
+	"%s on disk": [
+		"%s בדיסק"
 	],
-	"%s of monthly limit left": [
-		"נותרו %s מהמכסה החודשית"
-	],
-	"%s purchased credit left": [
-		"נותר קרדיט אחד שנרכש",
-		"נותרו %s קרדיטים שנרכשו"
+	"%s restored": [
+		"האתר %s שוחזר"
 	],
 	"%s · Live site": [
 		"%s · אתר פעיל"
@@ -77,32 +80,38 @@
 	"(No subject)": [
 		"(ללא נושא)"
 	],
-	"/queue manage": [
-		"/queue לניהול"
+	"(set by WordPress.com)": [
+		"(הוגדר על ידי WordPress.com)"
 	],
-	"A blank WordPress site, ready to become whatever you have in mind. Already have a site? Connect it or import a backup.": [
-		"אתר WordPress ריק, מוכן להפוך לכל מה שעולה בדעתך. כבר יש לך אתר? אפשר לחבר אותו או לייבא גיבוי."
+	"A checkpoint saves the site’s files and database, so you can restore them later.": [
+		"נקודת שחזור שומרת את קובצי האתר ואת מסד הנתונים שלו, כדי שאפשר יהיה לשחזר אותם בהמשך."
 	],
 	"A code editor with a built-in AI agent.": [
 		"עורך קוד עם סוכן בינה מלאכותית מובנה."
 	],
-	"A section with this name already exists.": [
-		"כבר קיים מקטע בשם הזה."
+	"A domain needs at least two nameservers.": [
+		"לדומיין נדרשים לפחות שני שרתי שמות."
 	],
 	"A static copy of your pages.": [
 		"עותק סטטי של העמודים שלך."
 	],
+	"A supported WordPress.com plan is required.": [
+		"נדרשת תוכנית נתמכת של WordPress.com."
+	],
 	"AI apps": [
 		"אפליקציות בינה מלאכותית"
 	],
-	"AI is unavailable right now": [
-		"הבינה המלאכותית לא זמינה כרגע"
+	"AI credits": [
+		"קרדיטים לבינה מלאכותית"
+	],
+	"AI credits added": [
+		"נוספו קרדיטים לבינה מלאכותית"
+	],
+	"AI credits earned": [
+		"קרדיטים לבינה מלאכותית שנצברו"
 	],
 	"API key": [
 		"מפתח API"
-	],
-	"API key ending in %s": [
-		"מפתח API שמסתיים ב-%s"
 	],
 	"API key is required": [
 		"נדרש מפתח API"
@@ -113,17 +122,23 @@
 	"Across all sites": [
 		"בכל האתרים"
 	],
-	"Act without asking, unless it could expose secrets or harm your computer.": [
-		"לפעול בלי לשאול, אלא אם הפעולה עלולה לחשוף סודות או להזיק למחשב שלך."
-	],
 	"Activate all plugins": [
 		"הפעלת כל התוספים"
 	],
-	"Add AI credits to keep the conversation going.": [
-		"יש להוסיף קרדיטים לבינה מלאכותית כדי להמשיך בשיחה."
+	"Activate hosting features for %s?": [
+		"להפעיל את אפשרויות האחסון עבור %s?"
 	],
-	"Add AI credits, or turn on another model in Settings.": [
-		"יש להוסיף קרדיטים לבינה מלאכותית, או להפעיל מודל אחר בהגדרות."
+	"Activate on WordPress.com": [
+		"הפעלה ב-WordPress.com"
+	],
+	"Activating hosting features…": [
+		"מפעיל את אפשרויות האחסון…"
+	],
+	"Add a DNS record, such as one a host asks for": [
+		"הוספת רשומת DNS, למשל רשומה שספקית אחסון מבקשת"
+	],
+	"Add a WordPress": [
+		"הוספת אתר WordPress"
 	],
 	"Add a new site": [
 		"הוספת אתר חדש"
@@ -131,11 +146,8 @@
 	"Add a payment method": [
 		"הוספת שיטת תשלום"
 	],
-	"Add a skill here or place its folder in ~/.studio/skills.": [
-		"אפשר להוסיף מיומנות כאן או למקם את התיקייה שלה ב-‎~/.studio/skills."
-	],
-	"Add anything else you’d like to change, then send your message.": [
-		"אפשר להוסיף כל דבר נוסף שכדאי לשנות, ואז לשלוח את ההודעה."
+	"Add models…": [
+		"הוספת מודלים…"
 	],
 	"Add site to %s": [
 		"הוספת אתר אל %s"
@@ -149,11 +161,17 @@
 	"Add to queue": [
 		"הוספה לתור"
 	],
+	"Added %1$s to the cart of %2$s.": [
+		"%1$s נוסף לעגלת הקניות של %2$s."
+	],
+	"Added %s to your WordPress.com cart, as a domain on its own.": [
+		"%s נוסף לעגלת הקניות שלך ב-WordPress.com, כדומיין בפני עצמו."
+	],
+	"Adding %s to the cart…": [
+		"מוסיף את %s לעגלת הקניות…"
+	],
 	"Agents": [
 		"סוכנים"
-	],
-	"Agents use these skills in any site’s chat.": [
-		"הסוכנים משתמשים במיומנויות האלה בצ'אט של כל אתר."
 	],
 	"All available model providers are connected.": [
 		"כל ספקי המודלים הזמינים מחוברים."
@@ -161,23 +179,23 @@
 	"All sites": [
 		"כל האתרים"
 	],
+	"Allow multiple sites to stay expanded": [
+		"לאפשר לכמה אתרים להישאר מורחבים"
+	],
 	"Annotate changes": [
 		"הוספת ביאורים לשינויים"
 	],
 	"Annotation tools": [
 		"כלי ביאור"
 	],
-	"Annotations stay in the composer until you send them.": [
-		"הביאורים נשארים בקומפוזר עד לשליחתם."
+	"Annotations will be sent one at a time.": [
+		"הביאורים יישלחו אחד אחד."
+	],
+	"Annotations will be sent together.": [
+		"הביאורים יישלחו יחד."
 	],
 	"Another WordPress Studio site": [
 		"אתר אחר של WordPress Studio"
-	],
-	"Another WordPress Studio site already uses this folder. Choose a different local folder.": [
-		"אתר אחר של WordPress Studio כבר משתמש בתיקייה הזו. יש לבחור תיקייה מקומית אחרת."
-	],
-	"Another WordPress Studio site already uses this folder. Choose a different site name or local folder.": [
-		"אתר אחר של WordPress Studio כבר משתמש בתיקייה הזו. יש לבחור שם אתר אחר או תיקייה מקומית אחרת."
 	],
 	"Another app": [
 		"אפליקציה אחרת"
@@ -194,33 +212,66 @@
 	"Anyone with the link": [
 		"כל מי שיש לו את הקישור"
 	],
-	"Apply your guidance to new chats across all sites.": [
-		"החלת ההנחיות שלך על צ'אטים חדשים בכל האתרים."
+	"Approve for me": [
+		"לאשר בשבילי"
 	],
 	"Archived chat": [
 		"צ'אט בארכיון",
 		"צ'אטים בארכיון"
 	],
-	"Ask before deleting or replacing work you didn’t ask for.": [
-		"לשאול לפני מחיקה או החלפה של עבודה שלא ביקשת למחוק או להחליף."
-	],
 	"Ask for approval": [
 		"בקשת אישור"
 	],
-	"Ask is on: Studio Code asks before it deletes or replaces work you didn’t ask it to.": [
-		"המצב 'שאלה' פועל: Studio Code שואל לפני מחיקה או החלפה של עבודה שלא ביקשת ממנו למחוק או להחליף."
+	"Ask for available names, then purchase on WordPress.com.": [
+		"אפשר לבקש שמות זמינים, ואז לרכוש ב-WordPress.com."
 	],
-	"Asking for permission to use ports 80 and 443 for custom domains…": [
-		"מבקש הרשאה להשתמש בפורטים 80 ו-443 עבור דומיינים אישיים…"
+	"Ask is on for this chat. Studio Code asks before it deletes or replaces work you didn’t ask it to.": [
+		"המצב 'שאלה' פועל בצ'אט הזה. Studio Code מבקש אישור לפני מחיקה או החלפה של עבודה שלא ביקשת לשנות."
+	],
+	"Asks before deleting or replacing work you didn’t specify or making major changes to a live site.": [
+		"שואל לפני מחיקה או החלפה של עבודה שלא ציינת, או לפני ביצוע שינויים משמעותיים באתר פעיל."
+	],
+	"At least one option (--name, --port, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type) is required.": [
+		"נדרשת לפחות אפשרות אחת (--name, --port, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type)."
+	],
+	"Attaching files…": [
+		"מצרף קבצים…"
+	],
+	"Attaching file…": [
+		"מצרף קובץ…"
 	],
 	"Attachment": [
 		"קובץ מצורף"
 	],
+	"Attachment canceled": [
+		"הצירוף בוטל"
+	],
+	"Attachments ready": [
+		"הקבצים המצורפים מוכנים"
+	],
+	"Audit page SEO": [
+		"ביקורת SEO של עמוד"
+	],
+	"Authentication required. Run `studio auth login` in your own terminal to sign in to WordPress.com.": [
+		"נדרש אימות. יש להריץ את `studio auth login` במסוף שלך כדי להתחבר ל-WordPress.com."
+	],
+	"Authorization code for %s from its current registrar:": [
+		"קוד ההרשאה של %s מהרשם הנוכחי שלו:"
+	],
 	"Auto": [
 		"אוטומטי"
 	],
-	"Auto is on: Studio Code acts without asking, unless an action could expose secrets or harm your computer. Run /auto again to switch back to Ask.": [
-		"המצב 'אוטומטי' פועל: Studio Code פועל בלי לשאול, אלא אם פעולה עלולה לחשוף סודות או להזיק למחשב שלך. אפשר להריץ שוב את /auto כדי לחזור למצב 'שאלה'."
+	"Auto is on for this chat. Studio Code still asks before exposing secrets or risking serious harm. Run /auto again to switch back to Ask.": [
+		"המצב 'אוטומטי' פועל בצ'אט הזה. Studio Code עדיין מבקש אישור לפני חשיפת סודות או סיכון לנזק חמור. כדי לחזור למצב 'שאלה', יש להריץ שוב את /auto."
+	],
+	"Auto-detect": [
+		"זיהוי אוטומטי"
+	],
+	"Auto-renew": [
+		"חידוש אוטומטי"
+	],
+	"Automatic downloads are paused on this connection to save data.": [
+		"הורדות אוטומטיות מושהות בחיבור הזה כדי לחסוך בנתונים."
 	],
 	"Available model providers": [
 		"ספקי מודלים זמינים"
@@ -228,17 +279,29 @@
 	"Back to email list": [
 		"חזרה לרשימת האימיילים"
 	],
+	"Back to settings sections": [
+		"חזרה למקטעי ההגדרות"
+	],
 	"Back to skills": [
 		"חזרה למיומנויות"
 	],
 	"Balanced": [
 		"מאוזן"
 	],
-	"Batch changes": [
-		"קיבוץ השינויים"
+	"Before a chat message": [
+		"לפני הודעת צ'אט"
 	],
-	"Before your first prompt": [
-		"לפני הפרומפט הראשון שלך"
+	"Before import": [
+		"לפני ייבוא"
+	],
+	"Before pull": [
+		"לפני משיכה"
+	],
+	"Before restore": [
+		"לפני שחזור"
+	],
+	"Before switching themes": [
+		"לפני החלפת ערכת העיצוב"
 	],
 	"Beta": [
 		"בטא"
@@ -246,14 +309,17 @@
 	"Billing period": [
 		"תקופת חיוב"
 	],
-	"Blueprint contains invalid JSON": [
-		"המודל מכיל JSON לא תקין"
-	],
 	"Blueprint loaded": [
 		"המודל נטען"
 	],
 	"Blueprint took too long to load": [
 		"טעינת המודל נמשכה זמן רב מדי"
+	],
+	"Blueprints, backups, WordPress exports, and existing WordPress sites": [
+		"מודלים, גיבויים, קובצי ייצוא של WordPress ואתרי WordPress קיימים"
+	],
+	"Blueprints, backups, WordPress exports, existing WordPress sites, and static HTML sites": [
+		"מודלים, גיבויים, קובצי ייצוא של WordPress, אתרי WordPress קיימים ואתרי HTML סטטיים"
 	],
 	"Branch in new chat": [
 		"פיצול בצ'אט חדש"
@@ -261,26 +327,44 @@
 	"Browse Blueprints": [
 		"עיון במודלים"
 	],
-	"Browse designs": [
-		"עיון בעיצובים"
-	],
 	"Browser could not load.": [
 		"לא ניתן היה לטעון את הדפדפן."
 	],
-	"By choosing either option below, you agree to our <tos_link>Terms of Service</tos_link> and have read our <privacy_link>Privacy Policy</privacy_link>.": [
-		"בחירה באחת מהאפשרויות שלהלן מהווה את הסכמתך ל<tos_link>תנאי השימוש</tos_link> שלנו ומאשרת שקראת את <privacy_link>מדיניות הפרטיות</privacy_link> שלנו."
+	"Browsers block this port. Choose a different port.": [
+		"דפדפנים חוסמים את היציאה הזו. יש לבחור יציאה אחרת."
 	],
-	"Can’t import %s files as backups": [
-		"לא ניתן לייבא קובצי %s כגיבויים"
+	"Build WordPress sites locally with WordPress Studio.": [
+		"בונים אתרי WordPress באופן מקומי עם WordPress Studio."
+	],
+	"Build with AI, share previews, and publish.": [
+		"בנייה עם בינה מלאכותית, שיתוף תצוגות מקדימות ופרסום."
+	],
+	"By continuing with WordPress.com, you agree to our <tos_link>Terms of Service</tos_link> and have read our <privacy_link>Privacy Policy</privacy_link>.": [
+		"המשך באמצעות WordPress.com מהווה את הסכמתך ל<tos_link>תנאי השימוש</tos_link> שלנו ומאשר שקראת את <privacy_link>מדיניות הפרטיות</privacy_link> שלנו."
+	],
+	"Cancel attaching %s": [
+		"ביטול הצירוף של %s"
+	],
+	"Cancel attachment": [
+		"ביטול הצירוף"
+	],
+	"Capturing and importing the website… This can take a few minutes.": [
+		"לוכד ומייבא את האתר… הפעולה עשויה להימשך כמה דקות."
 	],
 	"Cc": [
 		"עותק"
 	],
-	"Change this for individual local sites in Browser options.": [
-		"ניתן לשנות זאת לאתרים מקומיים בודדים באפשרויות הדפדפן."
+	"Change port…": [
+		"שינוי יציאה…"
 	],
-	"Changes batched": [
-		"השינויים מקובצים"
+	"Change site settings": [
+		"שינוי הגדרות האתר"
+	],
+	"Changes go to the live site right away.": [
+		"השינויים עוברים לאתר הפעיל מייד."
+	],
+	"Changes go to this site right away.": [
+		"השינויים עוברים לאתר הזה מייד."
 	],
 	"Changes published": [
 		"השינויים פורסמו"
@@ -291,14 +375,8 @@
 	"Changes pushed, but the site could not be launched. Publish again to retry launching.": [
 		"השינויים נדחפו, אך לא ניתן היה להשיק את האתר. יש לפרסם שוב כדי לנסות להשיק מחדש."
 	],
-	"Changes sent one at a time": [
-		"השינויים נשלחים אחד-אחד"
-	],
-	"Chat encountered an error": [
-		"אירעה שגיאה בצ'אט"
-	],
-	"Chat provider": [
-		"ספק הצ'אט"
+	"Changes: %s": [
+		"שינויים: %s"
 	],
 	"ChatGPT": [
 		"ChatGPT"
@@ -306,23 +384,50 @@
 	"ChatGPT plan": [
 		"תוכנית ChatGPT"
 	],
-	"Check that the backup is complete and in a supported format, then try again.": [
-		"יש לוודא שהגיבוי שלם ובפורמט נתמך, ולנסות שוב."
+	"Check or change whether usage data is shared": [
+		"בדיקה או שינוי של שיתוף נתוני השימוש"
 	],
-	"Check that you have write permission for WordPress Studio in the Applications folder.": [
-		"יש לוודא שיש לך הרשאת כתיבה עבור WordPress Studio בתיקיית 'אפליקציות'."
+	"Checking %s…": [
+		"בודק את %s…"
 	],
-	"Check your internet connection.": [
-		"יש לבדוק את החיבור לאינטרנט."
+	"Checkpoint %s deleted": [
+		"נקודת השחזור %s נמחקה"
+	],
+	"Checkpoint %s restored": [
+		"האתר שוחזר לנקודת השחזור %s"
+	],
+	"Checkpoint %s saved": [
+		"נקודת השחזור %s נשמרה"
+	],
+	"Checkpoint not found.": [
+		"נקודת השחזור לא נמצאה."
+	],
+	"Checkpoint saved": [
+		"נקודת השחזור נשמרה"
+	],
+	"Checkpoints": [
+		"נקודות שחזור"
+	],
+	"Checkpoints aren’t supported for MySQL sites yet.": [
+		"נקודות שחזור עדיין אינן נתמכות באתרי MySQL."
+	],
+	"Checkpoints deleted": [
+		"נקודות השחזור נמחקו"
+	],
+	"Checkpoints you saved yourself are deleted too. You won’t be able to restore the site to any of them.": [
+		"גם נקודות שחזור ששמרת בעצמך יימחקו. לא תהיה אפשרות לשחזר את האתר לאף אחת מהן."
 	],
 	"Choose a Blueprint or backup": [
 		"בחירת מודל או גיבוי"
 	],
-	"Choose a Blueprint, WordPress backup, or XML export": [
-		"יש לבחור מודל, גיבוי של WordPress או ייצוא XML"
-	],
 	"Choose a WordPress site folder, a Blueprint JSON file or a ZIP bundle.": [
 		"יש לבחור תיקיית אתר WordPress, קובץ JSON של מודל או חבילת ZIP."
+	],
+	"Choose a WordPress.com site with `--remote-site <ID or address>`, or run this in a Studio site connected to one.": [
+		"יש לבחור אתר WordPress.com באמצעות `--remote-site <ID or address>`, או להריץ את הפקודה באתר Studio שמחובר לאתר כזה."
+	],
+	"Choose a folder containing an existing WordPress site or a static HTML site.": [
+		"יש לבחור תיקייה שמכילה אתר WordPress קיים או אתר HTML סטטי."
 	],
 	"Choose a provider": [
 		"בחירת ספק"
@@ -330,14 +435,17 @@
 	"Choose a site source": [
 		"בחירת מקור לאתר"
 	],
-	"Choose a supported backup file": [
-		"יש לבחור קובץ גיבוי נתמך"
-	],
 	"Choose a topic": [
 		"בחירת נושא"
 	],
+	"Choose an agent": [
+		"בחירת סוכן"
+	],
 	"Choose color": [
 		"בחירת צבע"
+	],
+	"Choose file or folder": [
+		"בחירת קובץ או תיקייה"
 	],
 	"Choose folder…": [
 		"בחירת תיקייה…"
@@ -345,14 +453,8 @@
 	"Choose specific files": [
 		"בחירת קבצים מסוימים"
 	],
-	"Choose the files agents use on this site. Turning a file off keeps your edits.": [
-		"יש לבחור את הקבצים שבהם הסוכנים משתמשים באתר הזה. כיבוי של קובץ שומר על העריכות שלך."
-	],
-	"Choose what powers AI features.": [
-		"בחירת מה שמפעיל את תכונות הבינה המלאכותית."
-	],
-	"Choose where to publish or share previews.": [
-		"בחירת המקום לפרסום או לשיתוף של תצוגות מקדימות."
+	"Choose when WordPress Studio asks for approval in chats.": [
+		"אפשר לבחור מתי WordPress Studio יבקש אישור בצ'אטים."
 	],
 	"Choose your plan.": [
 		"יש לבחור תוכנית."
@@ -363,11 +465,14 @@
 	"Claude subscription token": [
 		"אסימון מינוי של Claude"
 	],
-	"Click anywhere, select an area, or draw right on the page. Add a note about what you’d like to change.": [
-		"אפשר ללחוץ בכל מקום, לבחור אזור או לצייר ישירות על העמוד. אפשר להוסיף הערה על מה שכדאי לשנות."
+	"Clear site filter": [
+		"ניקוי מסנן האתרים"
 	],
 	"Close %s": [
 		"סגירת %s"
+	],
+	"Close Add a WordPress": [
+		"סגירת 'הוספת אתר WordPress'"
 	],
 	"Close and retry": [
 		"סגירה וניסיון חוזר"
@@ -378,6 +483,18 @@
 	"Command:": [
 		"פקודה:"
 	],
+	"Complete the purchase at WordPress.com checkout:": [
+		"יש להשלים את הרכישה בעמוד התשלום של WordPress.com:"
+	],
+	"Confirm before archiving chats": [
+		"בקשת אישור לפני העברת צ'אטים לארכיון"
+	],
+	"Confirming changes": [
+		"אישור שינויים"
+	],
+	"Confirming site changes": [
+		"אישור שינויים באתר"
+	],
 	"Connect Spacefast to publish sites.": [
 		"יש לחבר את Spacefast כדי לפרסם אתרים."
 	],
@@ -387,29 +504,20 @@
 	"Connect a provider to see your existing sites.": [
 		"יש לחבר ספק כדי לראות את האתרים הקיימים שלך."
 	],
-	"Connect a provider to use its models in chat.": [
-		"יש לחבר ספק כדי להשתמש במודלים שלו בצ'אט."
-	],
 	"Connect a site": [
 		"חיבור אתר"
 	],
-	"Connect another MCP app to your local sites.": [
-		"חיבור אפליקציית MCP נוספת לאתרים המקומיים שלך."
-	],
-	"Connect more providers": [
-		"חיבור ספקים נוספים"
+	"Connect it: keep it at its registrar and point it at the site": [
+		"לחבר אותו: להשאיר אותו אצל הרשם שלו ולהפנות אותו אל האתר"
 	],
 	"Connect providers": [
 		"חיבור ספקים"
 	],
-	"Connect to Local LLM": [
-		"חיבור ל-LLM מקומי"
+	"Connect to the internet to log in or create an account.": [
+		"יש להתחבר לאינטרנט כדי להתחבר לחשבון או ליצור חשבון."
 	],
-	"Connect to your own model server.": [
-		"חיבור לשרת המודלים שלך."
-	],
-	"Connect your account to use its AI models in chat.": [
-		"יש לחבר את החשבון שלך כדי להשתמש במודלי הבינה המלאכותית שלו בצ'אט."
+	"Connect to your WordPress site and make changes directly on the live site.": [
+		"אפשר להתחבר לאתר ה-WordPress שלך ולבצע שינויים ישירות באתר הפעיל."
 	],
 	"Connected %s.": [
 		"%s חובר."
@@ -420,14 +528,11 @@
 	"Connecting": [
 		"מתחבר"
 	],
-	"Connecting replaces the connected ChatGPT account.": [
-		"החיבור מחליף את חשבון ה-ChatGPT המחובר."
+	"Connecting %s needs a site hosted by WordPress.com.": [
+		"לחיבור של %s נדרש אתר שמתארח ב-WordPress.com."
 	],
-	"Connecting replaces the connected Grok Build account.": [
-		"החיבור מחליף את חשבון ה-Grok Build המחובר."
-	],
-	"Connecting to WordPress.com": [
-		"מתחבר ל-WordPress.com"
+	"Connecting points a domain at a site hosted by WordPress.com. For a site hosted elsewhere, set the domain’s DNS at its registrar.": [
+		"חיבור מפנה דומיין אל אתר שמתארח ב-WordPress.com. עבור אתר שמתארח במקום אחר, יש להגדיר את ה-DNS של הדומיין אצל הרשם שלו."
 	],
 	"Connecting to the %s site…": [
 		"מתחבר לאתר של %s…"
@@ -441,14 +546,29 @@
 	"Continue on Spacefast": [
 		"המשך ב-Spacefast"
 	],
+	"Continue on “%s” in a new chat": [
+		"להמשיך לעבוד על “%s” בצ'אט חדש"
+	],
 	"Continue to Grok Build": [
 		"המשך אל Grok Build"
 	],
 	"Continue with GitHub": [
 		"המשך עם GitHub"
 	],
+	"Controls when WordPress Studio asks for approval.": [
+		"קובע מתי WordPress Studio מבקש אישור."
+	],
+	"Copy from": [
+		"העתקה מ-"
+	],
 	"Copy links": [
 		"העתקת קישורים"
+	],
+	"Could not back up the site database.": [
+		"לא ניתן היה לגבות את מסד הנתונים של האתר."
+	],
+	"Could not check hosting eligibility.": [
+		"לא ניתן היה לבדוק את הזכאות לאחסון."
 	],
 	"Could not clear browsing data": [
 		"לא ניתן היה לנקות את נתוני הגלישה"
@@ -459,23 +579,56 @@
 	"Could not connect to the %s site": [
 		"לא ניתן היה להתחבר לאתר של %s"
 	],
-	"Could not continue the tour. Please try again.": [
-		"לא ניתן היה להמשיך את הסיור. יש לנסות שוב."
+	"Could not create an agent-scoped application password. Check that application passwords are enabled for the WordPress user.": [
+		"לא ניתן היה ליצור סיסמת אפליקציה ייעודית לסוכן. יש לבדוק שסיסמאות אפליקציה מופעלות עבור משתמש ה-WordPress."
+	],
+	"Could not determine the remote site's wp-content directory, so --only cannot be used for this site. WordPress or its database could not be loaded on the remote site. Check that the remote site works, then try again.": [
+		"לא ניתן היה לאתר את תיקיית wp-content של האתר המרוחק, ולכן אי אפשר להשתמש באפשרות --only באתר הזה. לא ניתן היה לטעון את WordPress או את מסד הנתונים שלו באתר המרוחק. יש לבדוק שהאתר המרוחק פועל ולנסות שוב."
+	],
+	"Could not determine the remote site's wp-content directory, so its files cannot be pulled. WordPress or its database could not be loaded on the remote site. Check that the remote site works, then try again.": [
+		"לא ניתן היה לאתר את תיקיית wp-content של האתר המרוחק, ולכן אי אפשר למשוך את הקבצים שלו. לא ניתן היה לטעון את WordPress או את מסד הנתונים שלו באתר המרוחק. יש לבדוק שהאתר המרוחק פועל ולנסות שוב."
+	],
+	"Could not finish activating hosting features. Check the site on WordPress.com.": [
+		"לא ניתן היה להשלים את הפעלת אפשרויות האחסון. יש לבדוק את האתר ב-WordPress.com."
+	],
+	"Could not move %s. Another program may have a file in it open: close any editor, terminal or file browser using the site folder, then run the pull again.": [
+		"לא ניתן היה להעביר את %s. ייתכן שקובץ בתוכה פתוח בתוכנה אחרת: יש לסגור כל עורך, מסוף או סייר קבצים שמשתמש בתיקיית האתר, ולהריץ שוב את המשיכה."
 	],
 	"Could not open %s": [
 		"לא ניתן היה לפתוח את %s"
 	],
-	"Could not open WordPress.com sign-in": [
-		"לא ניתן היה לפתוח את הכניסה ל-WordPress.com"
+	"Could not open WordPress.com": [
+		"לא ניתן היה לפתוח את WordPress.com"
+	],
+	"Could not parse information about installed plugins and themes to create meta.json file.": [
+		"לא ניתן היה לנתח את המידע על התוספים וערכות העיצוב המותקנים כדי ליצור קובץ meta.json."
+	],
+	"Could not parse the plugins and themes list. The WP CLI output: %s": [
+		"לא ניתן היה לנתח את רשימת התוספים וערכות העיצוב. פלט WP CLI: %s"
 	],
 	"Could not publish. Please try again.": [
 		"לא ניתן היה לפרסם. יש לנסות שוב."
 	],
+	"Could not read the site: %s": [
+		"לא ניתן היה לקרוא את האתר: %s"
+	],
 	"Could not read your settings": [
 		"לא ניתן היה לקרוא את ההגדרות שלך"
 	],
+	"Could not recover the previous site address.": [
+		"לא ניתן היה לשחזר את כתובת האתר הקודמת."
+	],
+	"Could not recover the previous site address. Database backup: %s": [
+		"לא ניתן היה לשחזר את כתובת האתר הקודמת. גיבוי מסד הנתונים: %s"
+	],
+	"Could not restore the site database.": [
+		"לא ניתן היה לשחזר את מסד הנתונים של האתר."
+	],
 	"Could not start the tour. Please try again.": [
 		"לא ניתן היה להתחיל את הסיור. יש לנסות שוב."
+	],
+	"Could not update links to %s.": [
+		"לא ניתן היה לעדכן את הקישורים אל %s."
 	],
 	"Couldn't load providers.": [
 		"לא ניתן היה לטעון את הספקים."
@@ -483,17 +636,11 @@
 	"Couldn’t add the Blueprint": [
 		"לא ניתן היה להוסיף את המודל"
 	],
-	"Couldn’t branch the chat": [
-		"לא ניתן היה לפצל את הצ'אט"
-	],
-	"Couldn’t capture the selected area": [
-		"לא ניתן היה לצלם את האזור שנבחר"
+	"Couldn’t check for local sites": [
+		"לא ניתן היה לבדוק אם יש אתרים מקומיים"
 	],
 	"Couldn’t connect %s": [
 		"לא ניתן היה לחבר את %s"
-	],
-	"Couldn’t connect to %s": [
-		"לא ניתן היה להתחבר אל %s"
 	],
 	"Couldn’t delete the skill": [
 		"לא ניתן היה למחוק את המיומנות"
@@ -501,20 +648,32 @@
 	"Couldn’t disconnect the site": [
 		"לא ניתן היה לנתק את האתר"
 	],
+	"Couldn’t load Blueprints": [
+		"לא ניתן היה לטעון את המודלים"
+	],
+	"Couldn’t load WordPress.com and Pressable sites": [
+		"לא ניתן היה לטעון את האתרים של WordPress.com ו-Pressable"
+	],
 	"Couldn’t load apps.": [
 		"לא ניתן היה לטעון את האפליקציות."
 	],
 	"Couldn’t load publishing accounts": [
 		"לא ניתן היה לטעון את חשבונות הפרסום"
 	],
+	"Couldn’t load saved SSH sites": [
+		"לא ניתן היה לטעון את אתרי ה-SSH השמורים"
+	],
 	"Couldn’t load the Blueprint": [
 		"לא ניתן היה לטעון את המודל"
 	],
+	"Couldn’t load your account.": [
+		"לא ניתן היה לטעון את החשבון שלך."
+	],
+	"Couldn’t open site": [
+		"לא ניתן היה לפתוח את האתר"
+	],
 	"Couldn’t open the folder": [
 		"לא ניתן היה לפתוח את התיקייה"
-	],
-	"Couldn’t open the instructions file": [
-		"לא ניתן היה לפתוח את קובץ ההוראות"
 	],
 	"Couldn’t open the new preview": [
 		"לא ניתן היה לפתוח את התצוגה המקדימה החדשה"
@@ -528,8 +687,11 @@
 	"Couldn’t open the source": [
 		"לא ניתן היה לפתוח את המקור"
 	],
-	"Couldn’t publish the preview": [
-		"לא ניתן היה לפרסם את התצוגה המקדימה"
+	"Couldn’t pull changes": [
+		"לא ניתן היה למשוך שינויים"
+	],
+	"Couldn’t pull changes into %s": [
+		"לא ניתן היה למשוך שינויים אל %s"
 	],
 	"Couldn’t reach your provider": [
 		"לא ניתן היה להגיע לספק שלך"
@@ -549,14 +711,20 @@
 	"Couldn’t reset interface": [
 		"לא ניתן היה לאפס את הממשק"
 	],
-	"Couldn’t resume the message queue": [
-		"לא ניתן היה לחדש את תור ההודעות"
+	"Couldn’t restore the checkpoint": [
+		"לא ניתן היה לשחזר מנקודת השחזור"
 	],
-	"Couldn’t save your settings": [
-		"לא ניתן היה לשמור את ההגדרות שלך"
+	"Couldn’t save a checkpoint of the site, so it was left unchanged": [
+		"לא ניתן היה לשמור נקודת שחזור של האתר, ולכן הוא נשאר ללא שינוי"
 	],
-	"Couldn’t send feedback": [
-		"לא ניתן היה לשלוח את המשוב"
+	"Couldn’t save the archive confirmation preference": [
+		"לא ניתן היה לשמור את ההעדפה לאישור העברה לארכיון"
+	],
+	"Couldn’t save. Try again.": [
+		"לא ניתן היה לשמור. יש לנסות שוב."
+	],
+	"Couldn’t send": [
+		"לא ניתן היה לשלוח"
 	],
 	"Couldn’t send the annotations": [
 		"לא ניתן היה לשלוח את הביאורים"
@@ -564,26 +732,17 @@
 	"Couldn’t send the answers": [
 		"לא ניתן היה לשלוח את התשובות"
 	],
-	"Couldn’t send the message": [
-		"לא ניתן היה לשלוח את ההודעה"
-	],
-	"Couldn’t send the queued message": [
-		"לא ניתן היה לשלוח את ההודעה שבתור"
-	],
 	"Couldn’t start a new chat": [
 		"לא ניתן היה להתחיל צ'אט חדש"
 	],
 	"Couldn’t start the chat": [
 		"לא ניתן היה להתחיל את הצ'אט"
 	],
-	"Couldn’t stop the response": [
-		"לא ניתן היה לעצור את התשובה"
-	],
 	"Couldn’t update WordPress Studio": [
 		"לא ניתן היה לעדכן את WordPress Studio"
 	],
-	"Couldn’t watch for your new site": [
-		"לא ניתן היה לעקוב אחר האתר החדש שלך"
+	"Couldn’t update site confirmations": [
+		"לא ניתן היה לעדכן את אישורי האתר"
 	],
 	"Create %s": [
 		"יצירת %s"
@@ -597,6 +756,12 @@
 	"Create a new WordPress": [
 		"יצירת אתר WordPress חדש"
 	],
+	"Create a site": [
+		"יצירת אתר"
+	],
+	"Create local site": [
+		"יצירת אתר מקומי"
+	],
 	"Create section": [
 		"יצירת מקטע"
 	],
@@ -606,17 +771,14 @@
 	"Create user": [
 		"יצירת משתמש"
 	],
-	"Credit balance unavailable.": [
-		"יתרת הקרדיטים לא זמינה."
+	"Creating local site": [
+		"יוצר אתר מקומי"
 	],
-	"Current skill": [
-		"המיומנות הנוכחית"
+	"Credits arrive after the refund period.": [
+		"הקרדיטים מתקבלים לאחר תום תקופת ההחזר הכספי."
 	],
-	"Currently using WordPress %s.": [
-		"כרגע בשימוש WordPress %s."
-	],
-	"Customize toolbar": [
-		"התאמה אישית של סרגל הכלים"
+	"Database and selected files": [
+		"מסד הנתונים והקבצים שנבחרו"
 	],
 	"Database only": [
 		"מסד נתונים בלבד"
@@ -624,20 +786,8 @@
 	"Default": [
 		"ברירת מחדל"
 	],
-	"Default apps": [
-		"אפליקציות ברירת מחדל"
-	],
-	"Default chat provider": [
-		"ספק הצ'אט שבברירת מחדל"
-	],
-	"Default image generation provider": [
-		"ספק יצירת התמונות שבברירת מחדל"
-	],
 	"Default image provider option, short for automatic: try the current chat provider first\u0004Auto": [
 		"אוטומטי"
-	],
-	"Default site folder": [
-		"תיקיית האתרים שבברירת מחדל"
 	],
 	"Defaults": [
 		"ברירות מחדל"
@@ -645,32 +795,59 @@
 	"Delete %s": [
 		"מחיקת %s"
 	],
-	"Delete a preview in Previews settings to create another.": [
-		"יש למחוק תצוגה מקדימה בהגדרות התצוגות המקדימות כדי ליצור תצוגה נוספת."
+	"Delete a checkpoint, or all of them": [
+		"מחיקת נקודת שחזור אחת, או של כולן"
+	],
+	"Delete a preview site": [
+		"מחיקת אתר תצוגה מקדימה"
+	],
+	"Delete a site and its chats": [
+		"מחיקת אתר והצ'אטים שלו"
 	],
 	"Delete a site to create a new one.": [
 		"יש למחוק אתר כדי ליצור אתר חדש."
 	],
-	"Delete annotation %1$d: %2$s": [
-		"מחיקת ביאור %1$d: ‏%2$s"
+	"Delete all checkpoints": [
+		"מחיקת כל נקודות השחזור"
+	],
+	"Delete all checkpoints of %s?": [
+		"למחוק את כל נקודות השחזור של %s?"
+	],
+	"Delete all of the site’s checkpoints, the ones you saved too": [
+		"מחיקת כל נקודות השחזור של האתר, כולל אלה ששמרת בעצמך"
+	],
+	"Delete all of the site’s checkpoints?": [
+		"למחוק את כל נקודות השחזור של האתר?"
+	],
+	"Delete checkpoint": [
+		"מחיקת נקודת השחזור"
+	],
+	"Delete checkpoint?": [
+		"למחוק את נקודת השחזור?"
 	],
 	"Delete plugin": [
 		"מחיקת תוסף"
 	],
-	"Delete queued message": [
-		"מחיקת ההודעה שבתור"
-	],
 	"Delete section": [
 		"מחיקת המקטע"
 	],
-	"Delete section?": [
-		"למחוק את המקטע?"
+	"Delete the site \"%s\" and its chats, and move its files to the trash?": [
+		"למחוק את האתר \"%s\" ואת הצ'אטים שלו, ולהעביר את הקבצים שלו לפח?"
 	],
 	"Delete theme": [
 		"מחיקת ערכת עיצוב"
 	],
+	"Delete this checkpoint?": [
+		"למחוק את נקודת השחזור הזו?"
+	],
 	"Delete user": [
 		"מחיקת משתמש"
+	],
+	"Deleting checkpoints…": [
+		"מוחק נקודות שחזור…"
+	],
+	"Deleting checkpoint…": [
+		"מוחק נקודת שחזור…"
 	],
 	"Delivery not confirmed": [
 		"המסירה לא אושרה"
@@ -690,9 +867,6 @@
 	"Device toolbar": [
 		"סרגל הכלים של המכשיר"
 	],
-	"Discard this annotation?": [
-		"לבטל את הביאור הזה?"
-	],
 	"Disconnect a provider": [
 		"ניתוק ספק"
 	],
@@ -702,38 +876,62 @@
 	"Disconnected %s.": [
 		"%s נותק."
 	],
-	"Dismiss credit notice": [
-		"סגירת ההודעה על הקרדיטים"
+	"Domains to check, such as example.com": [
+		"דומיינים לבדיקה, למשל example.com"
 	],
-	"Do more with WordPress": [
-		"לעשות יותר עם WordPress"
+	"Done, thanks!": [
+		"סיימתי, תודה!"
+	],
+	"Don’t ask again": [
+		"לא לשאול שוב"
 	],
 	"Download WordPress Studio": [
 		"הורדת WordPress Studio"
 	],
+	"Download WordPress Studio %s?": [
+		"להוריד את WordPress Studio %s?"
+	],
+	"Download the WordPress Studio update?": [
+		"להוריד את העדכון של WordPress Studio?"
+	],
+	"Download version %s": [
+		"הורדת גרסה %s"
+	],
 	"Downloading version %s": [
 		"מוריד את גרסה %s"
-	],
-	"Drag to reorder, or use the Up and Down arrow keys.": [
-		"אפשר לגרור כדי לשנות את הסדר, או להשתמש במקשי החצים למעלה ולמטה."
 	],
 	"Drop to add site": [
 		"יש לשחרר כדי להוסיף אתר"
 	],
-	"Earlier messages stay in this chat. You can come back to it anytime.": [
-		"ההודעות הקודמות נשארות בצ'אט הזה. אפשר לחזור אליו בכל עת."
+	"Drop your file or folder here": [
+		"יש לשחרר כאן את הקובץ או התיקייה"
 	],
-	"Edit annotation %1$d: %2$s": [
-		"עריכת ביאור %1$d: ‏%2$s"
-	],
-	"Edit connection…": [
-		"עריכת החיבור…"
+	"Earn %s AI credits when a friend joins via your link and makes a first WordPress.com purchase.": [
+		"אפשר לקבל %s קרדיטים לבינה מלאכותית כשחבר מצטרף דרך הקישור שלך ומבצע רכישה ראשונה ב-WordPress.com."
 	],
 	"Edit local connection": [
 		"עריכת החיבור המקומי"
 	],
 	"Edit message": [
 		"עריכת ההודעה"
+	],
+	"Edit on your computer. Publish when you’re ready.": [
+		"עורכים במחשב שלך. מפרסמים כשמוכנים."
+	],
+	"Edit your live site in chat": [
+		"עריכת האתר הפעיל שלך בצ'אט"
+	],
+	"Edits apply directly to %s.": [
+		"העריכות חלות ישירות על %s."
+	],
+	"Edits apply directly to the development site.": [
+		"העריכות חלות ישירות על אתר הפיתוח."
+	],
+	"Edits apply directly to the staging site.": [
+		"העריכות חלות ישירות על אתר הסטייג'ינג."
+	],
+	"Edits here go live immediately.": [
+		"עריכות כאן עולות לאוויר מייד."
 	],
 	"Effort": [
 		"מאמץ"
@@ -744,11 +942,17 @@
 	"Email log could not load.": [
 		"לא ניתן היה לטעון את יומן האימייל."
 	],
-	"Enable the CLI in your terminal": [
-		"הפעלת ה-CLI במסוף שלך"
-	],
 	"Enter a port number.": [
 		"יש להזין מספר יציאה."
+	],
+	"Enter a website URL that starts with http:// or https://.": [
+		"יש להזין כתובת URL של אתר שמתחילה ב-http:// או ב-https://."
+	],
+	"Enter a whole number from 1024 to 65535.": [
+		"יש להזין מספר שלם בין 1024 ל-65535."
+	],
+	"Enter an existing WordPress user in the site’s connection settings.": [
+		"יש להזין משתמש WordPress קיים בהגדרות החיבור של האתר."
 	],
 	"Enter the command that runs PHP, such as php or /opt/plesk/php/8.3/bin/php.": [
 		"יש להזין את הפקודה שמריצה את PHP, כגון php או ‎/opt/plesk/php/8.3/bin/php."
@@ -774,17 +978,68 @@
 	"Everything": [
 		"הכול"
 	],
+	"Everything changed in the site since then is undone, including changes made outside the chat, such as in the Site Editor or wp-admin. The site’s current state is saved as a checkpoint first.": [
+		"כל השינויים שבוצעו באתר מאז יבוטלו, כולל שינויים שבוצעו מחוץ לצ'אט, למשל בעורך האתר או ב-wp-admin. המצב הנוכחי של האתר יישמר קודם כנקודת שחזור."
+	],
+	"Everything changed in the site since this checkpoint will be undone. Its current state is saved as a checkpoint first. Restore it?": [
+		"כל השינויים שבוצעו באתר מאז נקודת השחזור הזו יבוטלו. המצב הנוכחי שלו יישמר קודם כנקודת שחזור. לשחזר?"
+	],
 	"Everything you need to build WordPress sites with Studio Code.": [
 		"כל מה שצריך כדי לבנות אתרי WordPress עם Studio Code."
 	],
 	"Existing WordPress site": [
 		"אתר WordPress קיים"
 	],
+	"Existing site": [
+		"אתר קיים"
+	],
+	"Export a site": [
+		"ייצוא אתר"
+	],
 	"Export site as static HTML files": [
 		"ייצוא האתר כקובצי HTML סטטיים"
 	],
+	"Export the full site, just the content, just the database, or a Blueprint of the full site, users included, that opens in WordPress Studio as a copy of it. Default exports full site.": [
+		"ייצוא האתר המלא, התוכן בלבד, מסד הנתונים בלבד, או מודל של האתר המלא, כולל המשתמשים, שנפתח ב-WordPress Studio כעותק שלו. כברירת מחדל מיוצא האתר המלא."
+	],
+	"Exporting Blueprint…": [
+		"מייצא מודל…"
+	],
 	"External AI apps": [
 		"אפליקציות בינה מלאכותית חיצוניות"
+	],
+	"Failed to add %s to the cart": [
+		"הוספת %s לעגלת הקניות נכשלה"
+	],
+	"Failed to add the domain": [
+		"הוספת הדומיין נכשלה"
+	],
+	"Failed to add the domain to the cart": [
+		"הוספת הדומיין לעגלת הקניות נכשלה"
+	],
+	"Failed to change the nameservers": [
+		"שינוי שרתי השמות נכשל"
+	],
+	"Failed to change the nameservers of %s": [
+		"שינוי שרתי השמות של %s נכשל"
+	],
+	"Failed to change the primary domain": [
+		"שינוי הדומיין הראשי נכשל"
+	],
+	"Failed to check %s": [
+		"הבדיקה של %s נכשלה"
+	],
+	"Failed to check the authorization code": [
+		"בדיקת קוד ההרשאה נכשלה"
+	],
+	"Failed to check the domain": [
+		"בדיקת הדומיין נכשלה"
+	],
+	"Failed to delete the checkpoint": [
+		"מחיקת נקודת השחזור נכשלה"
+	],
+	"Failed to delete the site’s checkpoints. Proceeding anyway…": [
+		"מחיקת נקודות השחזור של האתר נכשלה. ממשיך בכל זאת…"
 	],
 	"Failed to download the site": [
 		"הורדת האתר נכשלה"
@@ -792,11 +1047,62 @@
 	"Failed to find existing preview site in config": [
 		"לא נמצא אתר תצוגה מקדימה קיים בהגדרות"
 	],
+	"Failed to find the WordPress.com site": [
+		"איתור האתר ב-WordPress.com נכשל"
+	],
+	"Failed to get site plugins and themes: %s": [
+		"קבלת התוספים וערכות העיצוב של האתר נכשלה: %s"
+	],
+	"Failed to list checkpoints": [
+		"הצגת רשימת נקודות השחזור נכשלה"
+	],
+	"Failed to load DNS records": [
+		"טעינת רשומות ה-DNS נכשלה"
+	],
+	"Failed to load domains": [
+		"טעינת הדומיינים נכשלה"
+	],
+	"Failed to load the DNS records of %s": [
+		"טעינת רשומות ה-DNS של %s נכשלה"
+	],
+	"Failed to load the nameservers": [
+		"טעינת שרתי השמות נכשלה"
+	],
+	"Failed to load the nameservers of %s": [
+		"טעינת שרתי השמות של %s נכשלה"
+	],
+	"Failed to load the site’s domains": [
+		"טעינת הדומיינים של האתר נכשלה"
+	],
+	"Failed to load your domains": [
+		"טעינת הדומיינים שלך נכשלה"
+	],
+	"Failed to make %s the primary domain": [
+		"הגדרת %s כדומיין הראשי נכשלה"
+	],
 	"Failed to publish to Spacefast": [
 		"הפרסום ב-Spacefast נכשל"
 	],
+	"Failed to read the cart": [
+		"קריאת עגלת הקניות נכשלה"
+	],
+	"Failed to restore the checkpoint": [
+		"השחזור מנקודת השחזור נכשל"
+	],
 	"Failed to save connected site": [
 		"שמירת האתר המחובר נכשלה"
+	],
+	"Failed to save the checkpoint": [
+		"שמירת נקודת השחזור נכשלה"
+	],
+	"Failed to search for domains": [
+		"חיפוש הדומיינים נכשל"
+	],
+	"Failed to update DNS records": [
+		"עדכון רשומות ה-DNS נכשל"
+	],
+	"Failed to update the DNS records of %s": [
+		"עדכון רשומות ה-DNS של %s נכשל"
 	],
 	"Feedback sent": [
 		"המשוב נשלח"
@@ -810,23 +1116,44 @@
 	"File…": [
 		"קובץ…"
 	],
-	"Find on-page SEO issues.": [
-		"איתור בעיות SEO בעמוד."
+	"Filter sites": [
+		"סינון אתרים"
 	],
-	"Find what slows a page down.": [
-		"איתור מה שמאט את העמוד."
+	"Filter sites in %s": [
+		"סינון אתרים ב-%s"
 	],
-	"For this chat.": [
-		"עבור הצ'אט הזה."
+	"Find a domain for Midnight Trio": [
+		"למצוא דומיין עבור Midnight Trio"
+	],
+	"Find a domain in chat": [
+		"חיפוש דומיין בצ'אט"
+	],
+	"Find a site via SSH": [
+		"איתור אתר באמצעות SSH"
+	],
+	"Find site": [
+		"איתור האתר"
+	],
+	"Find the WordPress site on your server, then choose where to work.": [
+		"יש לאתר את אתר ה-WordPress בשרת שלך, ואז לבחור היכן לעבוד."
+	],
+	"Find your sites": [
+		"איתור האתרים שלך"
+	],
+	"Find, buy and manage domains on WordPress.com": [
+		"חיפוש, רכישה וניהול של דומיינים ב-WordPress.com"
+	],
+	"Finishing setup on WordPress.com…": [
+		"משלים את ההגדרה ב-WordPress.com…"
 	],
 	"Free allowance": [
 		"מכסה חינמית"
 	],
-	"Free up disk space to export this database": [
-		"יש לפנות מקום בדיסק כדי לייצא את מסד הנתונים הזה"
+	"Free for the first year with the site’s plan": [
+		"חינם בשנה הראשונה עם התוכנית של האתר"
 	],
-	"Free up disk space to export this site": [
-		"יש לפנות מקום בדיסק כדי לייצא את האתר הזה"
+	"Friends joined": [
+		"חברים שהצטרפו"
 	],
 	"Gemini API key": [
 		"מפתח API של Gemini"
@@ -837,11 +1164,14 @@
 	"Generating static site…": [
 		"יוצר אתר סטטי…"
 	],
-	"Get ready to chat": [
-		"מתכוננים לצ'אט"
+	"Get a domain on WordPress.com, for a WordPress.com site or on its own: adds it to the cart and opens checkout": [
+		"קבלת דומיין ב-WordPress.com, עבור אתר WordPress.com או בפני עצמו: מוסיף אותו לעגלת הקניות ופותח את עמוד התשלום"
 	],
-	"Give it a moment, then try again.": [
-		"יש להמתין רגע ולנסות שוב."
+	"Get free starter AI credits.": [
+		"אפשר לקבל קרדיטים לבינה מלאכותית בחינם להתחלה."
+	],
+	"Give the ID of a checkpoint, or --all": [
+		"יש לציין מזהה של נקודת שחזור, או --all"
 	],
 	"Google Gemini API key": [
 		"מפתח API של Google Gemini"
@@ -852,14 +1182,8 @@
 	"Grok Build": [
 		"Grok Build"
 	],
-	"Group related sites in your sidebar.": [
-		"קיבוץ אתרים קשורים בסרגל הצדי שלך."
-	],
-	"Group sites by client or project.": [
-		"קיבוץ אתרים לפי לקוח או פרויקט."
-	],
-	"Help improve WordPress Studio": [
-		"עזרה בשיפור WordPress Studio"
+	"HTTPS certificate isn’t trusted": [
+		"תעודת ה-HTTPS אינה מהימנה"
 	],
 	"Herdr": [
 		"Herdr"
@@ -873,8 +1197,8 @@
 	"Hide chat": [
 		"הסתרת הצ'אט"
 	],
-	"Hide chat when starting sites": [
-		"הסתרת הצ'אט בעת הפעלת אתרים"
+	"Hide chat when a site starts": [
+		"הסתרת הצ'אט כשאתר מופעל"
 	],
 	"Hide device toolbar": [
 		"הסתרת סרגל הכלים של המכשיר"
@@ -885,11 +1209,17 @@
 	"Host": [
 		"מארח"
 	],
+	"Hosting features are active. WordPress.com is still finishing setup, which can take a few more minutes.": [
+		"אפשרויות האחסון פעילות. WordPress.com עדיין משלים את ההגדרה, וזה עשוי להימשך עוד כמה דקות."
+	],
 	"Hostname of the preview site": [
 		"שם המארח של אתר התצוגה המקדימה"
 	],
-	"Hosts": [
-		"מארחים"
+	"How do I save a checkpoint?": [
+		"איך שומרים נקודת שחזור?"
+	],
+	"How many domains to suggest": [
+		"כמה דומיינים להציע"
 	],
 	"How much should the model think?": [
 		"כמה המודל צריך לחשוב?"
@@ -900,32 +1230,44 @@
 	"Hue": [
 		"גוון"
 	],
+	"ID": [
+		"מזהה"
+	],
+	"ID of the checkpoint, as `studio checkpoint list` shows it": [
+		"המזהה של נקודת השחזור, כפי שהוא מוצג ב-`studio checkpoint list`"
+	],
 	"Image annotation": [
 		"ביאור תמונה"
 	],
 	"Image generation": [
 		"יצירת תמונות"
 	],
-	"Image generation provider": [
-		"ספק יצירת התמונות"
+	"Import a blueprint, backup, or static site": [
+		"ייבוא מודל, גיבוי או אתר סטטי"
 	],
-	"Import a database into %s?": [
-		"לייבא מסד נתונים אל %s?"
+	"Import a site": [
+		"ייבוא אתר"
 	],
 	"Import cancelled": [
 		"הייבוא בוטל"
 	],
-	"Import content into %s?": [
-		"לייבא תוכן אל %s?"
-	],
 	"Import database": [
 		"ייבוא מסד נתונים"
+	],
+	"Import from a website URL": [
+		"ייבוא מכתובת URL של אתר"
 	],
 	"Import media": [
 		"ייבוא מדיה"
 	],
+	"Importing static site…": [
+		"מייבא אתר סטטי…"
+	],
 	"Insert a new line": [
 		"הוספת שורה חדשה"
+	],
+	"Inspect a page design": [
+		"בדיקת עיצוב של עמוד"
 	],
 	"Inspect design": [
 		"בדיקת העיצוב"
@@ -945,14 +1287,17 @@
 	"Interface theme": [
 		"ערכת העיצוב של הממשק"
 	],
-	"Keep creating": [
-		"להמשיך ליצור"
+	"Invalid export file extension. A Blueprint must be a .zip file.": [
+		"סיומת קובץ הייצוא אינה תקינה. מודל חייב להיות קובץ ‎.zip."
 	],
-	"Keep one site expanded at a time": [
-		"השארת אתר אחד בלבד מורחב בכל פעם"
+	"Invite a friend": [
+		"הזמנת חבר"
 	],
-	"Latest (automatic)": [
-		"האחרונה (אוטומטי)"
+	"JSON-encoded answers to what the agent asks in this run, by question": [
+		"תשובות בקידוד JSON לשאלות שהסוכן שואל בהרצה הזו, לפי שאלה"
+	],
+	"Last pull failed. Pull again to start this site": [
+		"המשיכה האחרונה נכשלה. יש למשוך שוב כדי להפעיל את האתר הזה"
 	],
 	"Learn more about SSH": [
 		"מידע נוסף על SSH"
@@ -965,6 +1310,21 @@
 	],
 	"List": [
 		"רשימה"
+	],
+	"List every domain of your WordPress.com account": [
+		"הצגת רשימה של כל הדומיינים בחשבון WordPress.com שלך"
+	],
+	"List the domains of a WordPress.com site, or of your whole account": [
+		"הצגת רשימת הדומיינים של אתר WordPress.com, או של כל החשבון שלך"
+	],
+	"List the site’s checkpoints": [
+		"הצגת רשימת נקודות השחזור של האתר"
+	],
+	"Live site status": [
+		"סטטוס האתר הפעיל"
+	],
+	"Live site. Use Alt+Shift+Left or Right Arrow to move this tab.": [
+		"אתר פעיל. אפשר להזיז את הלשונית הזו באמצעות Alt+Shift+חץ שמאלה או חץ ימינה."
 	],
 	"Load skill": [
 		"טעינת מיומנות"
@@ -981,14 +1341,44 @@
 	"Loading file…": [
 		"טוען קובץ…"
 	],
+	"Loading your invite link": [
+		"טוען את קישור ההזמנה שלך"
+	],
+	"Local address": [
+		"כתובת מקומית"
+	],
 	"Local changes": [
 		"שינויים מקומיים"
+	],
+	"Local port for this site": [
+		"היציאה המקומית של האתר הזה"
+	],
+	"Local site": [
+		"אתר מקומי"
+	],
+	"Log in to see your WordPress.com and Pressable sites.": [
+		"יש להתחבר כדי לראות את האתרים שלך ב-WordPress.com וב-Pressable."
+	],
+	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
+		"שם משתמש או אימייל לצ'אט עם סוכן האתר. אפשר להשאיר ריק כדי להשתמש במנהל היחיד של האתר."
+	],
+	"Login requires an interactive terminal. Run `studio auth login` in your own terminal.": [
+		"ההתחברות דורשת מסוף אינטראקטיבי. יש להריץ את `studio auth login` במסוף שלך."
+	],
+	"Look up domains": [
+		"חיפוש דומיינים"
 	],
 	"Make a change": [
 		"ביצוע שינוי"
 	],
+	"Make a domain the address a WordPress.com site shows under": [
+		"הגדרת דומיין ככתובת שבה מוצג אתר WordPress.com"
+	],
 	"Make a preview site your live site": [
 		"הפיכת אתר תצוגה מקדימה לאתר הפעיל שלך"
+	],
+	"Manage account": [
+		"ניהול החשבון"
 	],
 	"Manage content": [
 		"ניהול תוכן"
@@ -1023,9 +1413,6 @@
 	"Manage sites": [
 		"ניהול אתרים"
 	],
-	"Manage sites and run WP-CLI from your terminal.": [
-		"ניהול אתרים והרצת WP-CLI מהמסוף שלך."
-	],
 	"Manage terms": [
 		"ניהול מונחים"
 	],
@@ -1038,23 +1425,20 @@
 	"Manage users": [
 		"ניהול משתמשים"
 	],
-	"Manage your provider connections and choose which models to pin.": [
-		"ניהול החיבורים שלך לספקים ובחירת המודלים להצמדה."
-	],
 	"Manual MCP setup": [
 		"הגדרת MCP ידנית"
 	],
-	"Mark up a page in your browser.": [
-		"סימון הערות על עמוד בדפדפן שלך."
+	"Manual checkpoint": [
+		"נקודת שחזור ידנית"
 	],
-	"Message actions": [
-		"פעולות על ההודעה"
+	"Measure page performance": [
+		"מדידת ביצועי עמוד"
 	],
 	"Meta API key": [
 		"מפתח API של Meta"
 	],
-	"Migrate a site to WordPress.": [
-		"העברת אתר ל-WordPress."
+	"Microsoft Defender's real-time scanning may slow site creation. To speed it up, we recommend excluding files opened by WordPress Studio and its bundled PHP processes from real-time scanning.": [
+		"הסריקה בזמן אמת של Microsoft Defender עלולה להאט את יצירת האתרים. כדי לזרז אותה, מומלץ להחריג מהסריקה בזמן אמת קבצים שנפתחים על ידי WordPress Studio ועל ידי תהליכי ה-PHP המצורפים אליו."
 	],
 	"Model providers": [
 		"ספקי מודלים"
@@ -1062,11 +1446,23 @@
 	"More chat actions": [
 		"פעולות צ'אט נוספות"
 	],
-	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
-		"יש להעביר את WordPress Studio לתיקיית 'אפליקציות' כדי לאפשר עדכונים אוטומטיים."
+	"Move %s": [
+		"העברת %s"
 	],
-	"Needs credits": [
-		"נדרשים קרדיטים"
+	"Move a domain you own from its current registrar": [
+		"העברת דומיין שבבעלותך מהרשם הנוכחי שלו"
+	],
+	"Multiple sites can now stay expanded.": [
+		"מעכשיו כמה אתרים יכולים להישאר מורחבים."
+	],
+	"Name (optional)": [
+		"שם (אופציונלי)"
+	],
+	"Name of the checkpoint": [
+		"שם נקודת השחזור"
+	],
+	"Name the site with `--remote-site %s:<site>`, its ID or URL.": [
+		"יש לציין את האתר באמצעות `--remote-site %s:<site>`, לפי המזהה או כתובת ה-URL שלו."
 	],
 	"New WordPress Studio Site": [
 		"אתר WordPress Studio חדש"
@@ -1083,14 +1479,38 @@
 	"New section": [
 		"מקטע חדש"
 	],
+	"New site address: %s": [
+		"כתובת האתר החדשה: %s"
+	],
+	"New site…": [
+		"אתר חדש…"
+	],
 	"New skill": [
 		"מיומנות חדשה"
 	],
-	"No WordPress.com AI credits left": [
-		"לא נותרו קרדיטים לבינה מלאכותית ב-WordPress.com"
+	"New tour dates": [
+		"תאריכי הופעות חדשים"
 	],
-	"No files are available to choose.": [
-		"אין קבצים זמינים לבחירה."
+	"Newest created": [
+		"החדשים ביותר"
+	],
+	"No": [
+		"לא"
+	],
+	"No WordPress.com site found matching \"%s\"": [
+		"לא נמצא אתר WordPress.com שתואם ל-\"%s\""
+	],
+	"No checkpoint was saved for this message.": [
+		"לא נשמרה נקודת שחזור עבור ההודעה הזו."
+	],
+	"No checkpoint was saved for this prompt: %s": [
+		"לא נשמרה נקודת שחזור עבור הפרומפט הזה: %s"
+	],
+	"No checkpoints": [
+		"אין נקודות שחזור"
+	],
+	"No domains found.": [
+		"לא נמצאו דומיינים."
 	],
 	"No models found.": [
 		"לא נמצאו מודלים."
@@ -1101,8 +1521,8 @@
 	"No providers": [
 		"אין ספקים"
 	],
-	"No queued messages. Use /queue followed by a message.": [
-		"אין הודעות בתור. אפשר להקליד /queue ואחריו הודעה."
+	"No sites available to connect": [
+		"אין אתרים זמינים לחיבור"
 	],
 	"No skills for all sites yet": [
 		"עדיין אין מיומנויות לכל האתרים"
@@ -1116,32 +1536,53 @@
 	"No skills on this site yet": [
 		"עדיין אין מיומנויות באתר זה"
 	],
-	"Not answered": [
-		"לא נענתה"
+	"Not available": [
+		"לא זמין"
 	],
-	"Nothing to push at these --include-only paths: %s. Paths are relative to wp-content, such as themes/my-theme.": [
-		"אין מה לדחוף בנתיבי ‎--include-only האלה: %s. הנתיבים הם ביחס ל-wp-content, למשל themes/my-theme."
+	"Note": [
+		"הערה"
 	],
-	"Only push these paths from the selection made with --options, relative to wp-content, such as themes/my-theme": [
-		"דחיפה של הנתיבים האלה בלבד מתוך הבחירה שנעשתה באמצעות ‎--options, ביחס ל-wp-content, למשל themes/my-theme"
+	"Offer a new chat": [
+		"הצעת צ'אט חדש"
+	],
+	"One of the site’s domains, such as example.com": [
+		"אחד מהדומיינים של האתר, למשל example.com"
+	],
+	"Only a site with a SQLite database can be exported as a Blueprint.": [
+		"רק אתר עם מסד נתונים מסוג SQLite ניתן לייצא כמודל."
+	],
+	"Only ask for actions detected as potentially unsafe.": [
+		"לשאול רק לפני פעולות שזוהו כעלולות להיות לא בטוחות."
+	],
+	"Only one site will stay expanded at a time.": [
+		"רק אתר אחד יישאר מורחב בכל פעם."
+	],
+	"Only these endings, comma-separated, such as com,io": [
+		"רק הסיומות האלה, מופרדות בפסיקים, למשל com,io"
 	],
 	"Only you": [
 		"רק לך"
 	],
+	"Open Admin": [
+		"פתיחת ממשק הניהול"
+	],
 	"Open Folder…": [
 		"פתיחת תיקייה…"
+	],
+	"Open Publish": [
+		"פתיחת חלונית הפרסום"
 	],
 	"Open a site or Blueprint": [
 		"פתיחת אתר או מודל"
 	],
-	"Open chat": [
-		"פתיחת הצ'אט"
+	"Open checkout in the browser. Use --no-open to print its link only": [
+		"פתיחת עמוד התשלום בדפדפן. כדי להדפיס את הקישור בלבד, יש להשתמש באפשרות --no-open"
 	],
 	"Open email log": [
 		"פתיחת יומן האימייל"
 	],
-	"Open folder": [
-		"פתיחת התיקייה"
+	"Open in Browser": [
+		"פתיחה בדפדפן"
 	],
 	"Open keyboard shortcuts": [
 		"פתיחת קיצורי המקלדת"
@@ -1152,20 +1593,14 @@
 	"Open preview: %s": [
 		"פתיחת תצוגה מקדימה: %s"
 	],
-	"Open the Publish panel to try the pull again.": [
-		"יש לפתוח את החלונית 'פרסום' כדי לנסות שוב את המשיכה."
-	],
 	"Open the WordPress Studio app to add an existing WordPress folder.": [
 		"יש לפתוח את האפליקציה WordPress Studio כדי להוסיף תיקיית WordPress קיימת."
 	],
-	"Open the sidebar": [
-		"פתיחת הסרגל הצדי"
+	"Open the annotation browser": [
+		"פתיחת דפדפן הביאורים"
 	],
-	"Open the sidebar to find your sites and start your next idea.": [
-		"אפשר לפתוח את הסרגל הצדי כדי למצוא את האתרים שלך ולהתחיל את הרעיון הבא."
-	],
-	"OpenAI API": [
-		"OpenAI API"
+	"Open the verification email from WordPress.com and follow its link, then come back.": [
+		"יש לפתוח את אימייל האימות מ-WordPress.com, ללחוץ על הקישור שבו ולחזור לכאן."
 	],
 	"OpenAI API key": [
 		"מפתח API של OpenAI"
@@ -1173,11 +1608,20 @@
 	"OpenRouter API key": [
 		"מפתח API של OpenRouter"
 	],
+	"Opens at %s.": [
+		"נפתח בכתובת %s."
+	],
+	"Options": [
+		"אפשרויות"
+	],
 	"Options for %s": [
 		"אפשרויות עבור %s"
 	],
-	"Options for Sites": [
-		"אפשרויות עבור האתרים"
+	"Options for Pinned": [
+		"אפשרויות עבור המוצמדים"
+	],
+	"Origin": [
+		"מקור"
 	],
 	"Other agents": [
 		"סוכנים אחרים"
@@ -1206,6 +1650,9 @@
 	"Pause queue": [
 		"השהיית התור"
 	],
+	"Pending rewards": [
+		"תגמולים בהמתנה"
+	],
 	"Pick at least one model your server offers.": [
 		"יש לבחור לפחות מודל אחד שהשרת שלך מציע."
 	],
@@ -1227,11 +1674,23 @@
 	"Plan ended": [
 		"התוכנית הסתיימה"
 	],
+	"Point a domain you own at the site, keeping it at its registrar": [
+		"הפניית דומיין שבבעלותך אל האתר, תוך השארתו אצל הרשם שלו"
+	],
 	"Point out a change on the preview.": [
 		"הצבעה על שינוי בתצוגה המקדימה."
 	],
-	"Point, select, or draw": [
-		"להצביע, לבחור או לצייר"
+	"Points to site": [
+		"מפנה לאתר"
+	],
+	"Port %1$d is already assigned to “%2$s”.": [
+		"היציאה %1$d כבר מוקצית לאתר “%2$s”."
+	],
+	"Port %d is in use": [
+		"היציאה %d נמצאת בשימוש"
+	],
+	"Port %d is unavailable.": [
+		"היציאה %d אינה זמינה."
 	],
 	"Posts, pages, and settings": [
 		"פוסטים, עמודים והגדרות"
@@ -1248,14 +1707,17 @@
 	"Preview has changes": [
 		"יש שינויים בתצוגה המקדימה"
 	],
+	"Preview is missing your theme edits": [
+		"בתצוגה המקדימה חסרות העריכות שלך בערכת העיצוב"
+	],
 	"Preview limit reached": [
 		"הגעת למגבלת התצוגות המקדימות"
 	],
+	"Preview link": [
+		"קישור לתצוגה מקדימה"
+	],
 	"Preview links": [
 		"קישורים לתצוגה מקדימה"
-	],
-	"Preview links expire after about a week without an update.": [
-		"התוקף של קישורים לתצוגה מקדימה פג לאחר כשבוע ללא עדכון."
 	],
 	"Preview of %s": [
 		"תצוגה מקדימה של %s"
@@ -1269,11 +1731,20 @@
 	"Previews": [
 		"תצוגות מקדימות"
 	],
+	"Price": [
+		"מחיר"
+	],
+	"Price: %s.": [
+		"מחיר: %s."
+	],
+	"Primary": [
+		"ראשי"
+	],
 	"Private sites and preview links": [
 		"אתרים פרטיים וקישורים לתצוגה מקדימה"
 	],
-	"Publish a static copy of your WordPress site.": [
-		"פרסום עותק סטטי של אתר ה-WordPress שלך."
+	"Publish destinations": [
+		"יעדי פרסום"
 	],
 	"Publish options could not be loaded.": [
 		"לא ניתן היה לטעון את אפשרויות הפרסום."
@@ -1281,8 +1752,8 @@
 	"Publish somewhere else": [
 		"פרסום במקום אחר"
 	],
-	"Publish to %s again?": [
-		"לפרסם שוב ב-%s?"
+	"Publish to %s? This replaces the content of that site.": [
+		"לפרסם ב-%s? הפעולה תחליף את התוכן של האתר הזה."
 	],
 	"Publish to Spacefast": [
 		"פרסום ב-Spacefast"
@@ -1296,41 +1767,41 @@
 	"Publishing changes…": [
 		"מפרסם שינויים…"
 	],
+	"Publishing needs hosting features.": [
+		"לפרסום נדרשות אפשרויות אחסון."
+	],
 	"Publishing the database replaces changes made on the live site, including new comments or orders.": [
 		"פרסום מסד הנתונים מחליף שינויים שבוצעו באתר הפעיל, כולל תגובות או הזמנות חדשות."
 	],
-	"Pull %1$s into \"%2$s\"": [
-		"משיכה של %1$s אל \"%2$s\""
+	"Pull %2$s into \"%1$s\"? This replaces what is in the local site.": [
+		"למשוך את %2$s אל \"%1$s\"? הפעולה תחליף את מה שנמצא באתר המקומי."
 	],
-	"Pull WordPress.com sites with Reprint. Turn this off to pull from a Jetpack Backup instead.": [
-		"משיכת אתרי WordPress.com באמצעות Reprint. אפשר לכבות את האפשרות כדי למשוך מתוך Jetpack Backup במקום זאת."
+	"Pull a site": [
+		"משיכת אתר"
+	],
+	"Pull failed for %s": [
+		"המשיכה אל %s נכשלה"
 	],
 	"Pull from live site…": [
 		"משיכה מהאתר הפעיל…"
 	],
-	"Pull with Reprint": [
-		"משיכה באמצעות Reprint"
+	"Pull in progress. Finish the pull to start this site": [
+		"מתבצעת משיכה. יש להשלים את המשיכה כדי להפעיל את האתר הזה"
 	],
-	"Purchased WordPress.com AI credits never expire.": [
-		"לקרדיטים לבינה מלאכותית שנרכשו ב-WordPress.com אין תאריך תפוגה."
+	"Pulling needs hosting features.": [
+		"למשיכה נדרשות אפשרויות אחסון."
 	],
 	"Purchased credits": [
 		"קרדיטים שנרכשו"
 	],
-	"Push \"%1$s\" to %2$s": [
-		"דחיפה של \"%1$s\" אל %2$s"
+	"Push \"%1$s\" to %2$s? This replaces what is on the remote site.": [
+		"לדחוף את \"%1$s\" אל %2$s? הפעולה תחליף את מה שנמצא באתר המרוחק."
 	],
-	"Push and pull changes using your SSH key. The server must run PHP.": [
-		"דחיפה ומשיכה של שינויים באמצעות מפתח ה-SSH שלך. השרת חייב להריץ PHP."
+	"Push a site": [
+		"דחיפת אתר"
 	],
-	"Queue a message or manage queued work": [
-		"העברת הודעה לתור או ניהול העבודה שבתור"
-	],
-	"Queue paused · /queue to manage": [
-		"התור מושהה · /queue לניהול"
-	],
-	"Queued message %d": [
-		"הודעה %d בתור"
+	"Queued": [
+		"בתור"
 	],
 	"Read site option": [
 		"קריאת אפשרות אתר"
@@ -1347,8 +1818,11 @@
 	"Recent pages": [
 		"עמודים אחרונים"
 	],
-	"Reconnect to send your first prompt.": [
-		"יש להתחבר מחדש כדי לשלוח את הפרומפט הראשון שלך."
+	"Reconnect to the internet to load Blueprints.": [
+		"יש להתחבר מחדש לאינטרנט כדי לטעון את המודלים."
+	],
+	"Register it": [
+		"לרשום אותו"
 	],
 	"Remote backup failed": [
 		"הגיבוי המרוחק נכשל"
@@ -1356,11 +1830,20 @@
 	"Remote environment: %s": [
 		"סביבה מרוחקת: %s"
 	],
-	"Removing these sites deletes their chats and shared previews.": [
-		"הסרת האתרים האלה מוחקת את הצ'אטים שלהם ואת התצוגות המקדימות המשותפות שלהם."
+	"Remove %s from the sidebar?": [
+		"להסיר את %s מהסרגל הצדדי?"
 	],
-	"Removing this site deletes its chats and shared previews.": [
-		"הסרת האתר הזה מוחקת את הצ'אטים שלו ואת התצוגות המקדימות המשותפות שלו."
+	"Remove DNS records: the one with this value, or every record of this type and name": [
+		"הסרת רשומות DNS: הרשומה עם הערך הזה, או כל הרשומות מהסוג ומהשם האלה"
+	],
+	"Remove from sidebar": [
+		"הסרה מהסרגל הצדדי"
+	],
+	"Remove selected area": [
+		"הסרת האזור הנבחר"
+	],
+	"Remove the site \"%s\" and its chats from WordPress Studio? Its files stay on your computer.": [
+		"להסיר את האתר \"%s\" ואת הצ'אטים שלו מ-WordPress Studio? הקבצים שלו יישארו במחשב שלך."
 	],
 	"Rename section": [
 		"שינוי שם המקטע"
@@ -1368,38 +1851,11 @@
 	"Renew": [
 		"חידוש"
 	],
-	"Reorder %s": [
-		"שינוי המיקום של %s"
-	],
-	"Reorder queued message %d": [
-		"שינוי המיקום של הודעה %d בתור"
-	],
-	"Reorder the models you want quick access to in the composer.": [
-		"שינוי הסדר של המודלים שאליהם דרושה לך גישה מהירה בקומפוזר."
-	],
-	"Replace %s?": [
-		"להחליף את %s?"
-	],
-	"Replace API key…": [
-		"החלפת מפתח ה-API…"
-	],
-	"Replace content on %s?": [
-		"להחליף את התוכן ב-%s?"
-	],
 	"Replace local site": [
 		"החלפת האתר המקומי"
 	],
 	"Replace selected content": [
 		"החלפת התוכן שנבחר"
-	],
-	"Replace token…": [
-		"החלפת האסימון…"
-	],
-	"Replaces in the local site: %s": [
-		"מחליף באתר המקומי: %s"
-	],
-	"Replaces on the remote site: %s": [
-		"מחליף באתר המרוחק: %s"
 	],
 	"Reply in your own words instead of picking an option.": [
 		"אפשר להשיב במילים שלך במקום לבחור אפשרות."
@@ -1410,23 +1866,50 @@
 	"Requires internet connection.": [
 		"נדרש חיבור לאינטרנט."
 	],
-	"Reset the theme, accent color, intensity, and contrast.": [
-		"איפוס ערכת העיצוב, צבע ההדגשה, העוצמה והניגודיות."
-	],
 	"Resize viewport: %s": [
 		"שינוי גודל אזור התצוגה: %s"
 	],
-	"Restart to update": [
-		"יש להפעיל מחדש כדי לעדכן"
+	"Restore": [
+		"שחזור"
+	],
+	"Restore %s to before this message?": [
+		"לשחזר את %s למצב שלפני ההודעה הזו?"
+	],
+	"Restore %s to this checkpoint?": [
+		"לשחזר את %s לנקודת השחזור הזו?"
+	],
+	"Restore the site’s files and database to a checkpoint": [
+		"שחזור קובצי האתר ומסד הנתונים שלו לנקודת שחזור"
+	],
+	"Restore to before this": [
+		"שחזור למצב שלפני ההודעה הזו"
+	],
+	"Restore with checkpoints": [
+		"שחזור באמצעות נקודות שחזור"
+	],
+	"Restoring": [
+		"משחזר…"
+	],
+	"Restoring %s…": [
+		"משחזר את %s…"
+	],
+	"Restoring checkpoint…": [
+		"משחזר מנקודת שחזור…"
+	],
+	"Restoring rolls back changes since the checkpoint. WordPress Studio saves your current site first.": [
+		"שחזור מבטל את השינויים שבוצעו מאז נקודת השחזור. WordPress Studio שומר קודם את האתר הנוכחי שלך."
 	],
 	"Resume queue": [
 		"חידוש התור"
 	],
-	"Retry queue": [
-		"ניסיון חוזר של התור"
+	"Rex": [
+		"Rex"
 	],
-	"Run %s to use it, so it updates with the app": [
-		"יש להריץ את %s כדי להשתמש בה, כך שהיא תתעדכן יחד עם האפליקציה"
+	"Roll back your local WordPress and database to a saved checkpoint.": [
+		"אפשר להחזיר את ה-WordPress המקומי שלך ואת מסד הנתונים לנקודת שחזור שמורה."
+	],
+	"Rollback": [
+		"חזרה לאחור (Rollback)"
 	],
 	"Run WordPress code": [
 		"הרצת קוד WordPress"
@@ -1434,8 +1917,8 @@
 	"Run WordPress command": [
 		"הרצת פקודת WordPress"
 	],
-	"Runtime": [
-		"סביבת ריצה"
+	"Run a WP-CLI command": [
+		"הרצת פקודת WP-CLI"
 	],
 	"SSH key": [
 		"מפתח SSH"
@@ -1443,17 +1926,62 @@
 	"Saturation and brightness": [
 		"רוויה ובהירות"
 	],
-	"Save Image As…": [
-		"שמירת התמונה בשם…"
+	"Save a checkpoint now": [
+		"שמירת נקודת שחזור עכשיו"
 	],
-	"Save image": [
-		"שמירת התמונה"
+	"Save a checkpoint of %s": [
+		"שמירת נקודת שחזור של %s"
 	],
-	"Save steps for a recurring task.": [
-		"שמירת שלבים למשימה חוזרת."
+	"Save a checkpoint of the site’s files and database": [
+		"שמירת נקודת שחזור של קובצי האתר ומסד הנתונים שלו"
+	],
+	"Save and restore checkpoints of a site’s files and database": [
+		"שמירה ושחזור של נקודות שחזור של קובצי האתר ומסד הנתונים שלו"
+	],
+	"Save checkpoint": [
+		"שמירת נקודת שחזור"
+	],
+	"Save checkpoints": [
+		"שמירת נקודות שחזור"
+	],
+	"Save checkpoints automatically": [
+		"שמירה אוטומטית של נקודות שחזור"
+	],
+	"Save checkpoint…": [
+		"שמירת נקודת שחזור…"
+	],
+	"Save each site before a chat message, a pull or an import, so you can go back.": [
+		"שמירה של כל אתר לפני הודעת צ'אט, משיכה או ייבוא, כדי שאפשר יהיה לחזור אחורה."
+	],
+	"Saved by %s": [
+		"נשמרה על ידי %s"
+	],
+	"Saved checkpoints": [
+		"נקודות שחזור שמורות"
+	],
+	"Saves a checkpoint before chat messages, pulls, and imports. Applies to all sites.": [
+		"שומר נקודת שחזור לפני הודעות צ'אט, משיכות וייבואים. חל על כל האתרים."
+	],
+	"Saves the site’s files and database now, so you can restore it later. It’s kept until you delete it.": [
+		"הפעולה שומרת עכשיו את קובצי האתר ואת מסד הנתונים שלו, כדי שאפשר יהיה לשחזר אותו בהמשך. הנקודה נשמרת עד שמוחקים אותה."
+	],
+	"Saving a checkpoint of the site…": [
+		"שומר נקודת שחזור של האתר…"
+	],
+	"Saving checkpoint…": [
+		"שומר נקודת שחזור…"
+	],
+	"Saving restarts the site.": [
+		"השמירה תפעיל מחדש את האתר."
 	],
 	"Saving the %s connection…": [
 		"שומר את החיבור אל %s…"
+	],
+	"Saving tries to start the site again.": [
+		"השמירה תנסה להפעיל שוב את האתר."
+	],
+	"Scaffold a theme": [
+		"יצירת שלד של ערכת עיצוב"
 	],
 	"Screenshot": [
 		"צילום מסך"
@@ -1461,11 +1989,20 @@
 	"Search models": [
 		"חיפוש מודלים"
 	],
+	"Search sites in %s": [
+		"חיפוש אתרים ב-%s"
+	],
 	"Search skills": [
 		"חיפוש מיומנויות"
 	],
+	"Seconds resolvers keep the record, from 300 to 86400": [
+		"מספר השניות שבהן שרתי ה-DNS שומרים את הרשומה במטמון, בין 300 ל-86400"
+	],
 	"Section name": [
 		"שם המקטע"
+	],
+	"See your WordPress.com AI credits and preview usage.": [
+		"הצגת הקרדיטים לבינה מלאכותית ב-WordPress.com והשימוש בתצוגות מקדימות."
 	],
 	"Select a connected site": [
 		"בחירת אתר מחובר"
@@ -1479,14 +2016,20 @@
 	"Select the files and folders to publish.": [
 		"יש לבחור את הקבצים והתיקיות לפרסום."
 	],
-	"Send annotations together": [
-		"שליחת הביאורים יחד"
+	"Selected area %d": [
+		"אזור נבחר %d"
 	],
-	"Send changes one at a time": [
-		"שליחת השינויים אחד-אחד"
+	"Selected areas": [
+		"אזורים נבחרים"
 	],
-	"Send or remove an annotation to add another": [
-		"יש לשלוח או להסיר ביאור כדי להוסיף ביאור נוסף"
+	"Send a WordPress.com request": [
+		"שליחת בקשה ל-WordPress.com"
+	],
+	"Send annotations one at a time": [
+		"שליחת ביאורים אחד אחד"
+	],
+	"Send now": [
+		"לשלוח עכשיו"
 	],
 	"Send your note": [
 		"שליחת ההערה שלך"
@@ -1497,29 +2040,17 @@
 	"Server": [
 		"שרת"
 	],
-	"Setting up the pulled site…": [
-		"מגדיר את האתר שנמשך…"
+	"Set up local site": [
+		"הגדרת אתר מקומי"
 	],
-	"Share a preview to get feedback, or publish your site so anyone can discover it.": [
-		"אפשר לשתף תצוגה מקדימה כדי לקבל משוב, או לפרסם את האתר כדי שכל אחד יוכל לגלות אותו."
+	"Set up your WordPress": [
+		"הגדרת ה-WordPress שלך"
 	],
 	"Share ideas and report problems with the WordPress Studio team.": [
 		"אפשר לשתף רעיונות ולדווח על בעיות לצוות WordPress Studio."
 	],
-	"Share ideas or report bugs.": [
-		"שיתוף רעיונות או דיווח על באגים."
-	],
 	"Share usage data": [
 		"שיתוף נתוני שימוש"
-	],
-	"Share usage statistics": [
-		"שיתוף סטטיסטיקות שימוש"
-	],
-	"Share usage statistics about the features you use. When you’re signed in to WordPress.com, these statistics are linked to your account.": [
-		"שיתוף סטטיסטיקות שימוש על התכונות שבהן נעשה שימוש. כאשר החשבון שלך מחובר ל-WordPress.com, הסטטיסטיקות האלה מקושרות לחשבון שלך."
-	],
-	"Share usage statistics. When you're logged in to WordPress.com, stats are linked to your account.": [
-		"שיתוף סטטיסטיקות שימוש. כאשר החשבון שלך מחובר ל-WordPress.com, הסטטיסטיקות מקושרות לחשבון שלך."
 	],
 	"Show WordPress admin bar by default": [
 		"הצגת סרגל הניהול של WordPress כברירת מחדל"
@@ -1527,38 +2058,32 @@
 	"Show admin bar": [
 		"הצגת סרגל הניהול"
 	],
-	"Show chat when a site starts": [
-		"הצגת הצ'אט כשאתר מופעל"
-	],
-	"Show chat when starting sites": [
-		"הצגת הצ'אט בעת הפעלת אתרים"
+	"Show and change the DNS records of a domain on WordPress.com": [
+		"הצגה ושינוי של רשומות ה-DNS של דומיין ב-WordPress.com"
 	],
 	"Show device toolbar": [
 		"הצגת סרגל הכלים של המכשיר"
 	],
-	"Show fewer": [
-		"להציג פחות"
-	],
 	"Show in site": [
 		"הצגה באתר"
 	],
-	"Show or hide the side panel.": [
-		"הצגה או הסתרה של החלונית הצדית."
+	"Show the DNS records of a domain": [
+		"הצגת רשומות ה-DNS של דומיין"
 	],
-	"Show which site would be overwritten and with what, without pushing": [
-		"הצגת האתר שיידרס ובמה הוא יידרס, בלי לבצע את הדחיפה"
+	"Show the nameservers of a domain registered with WordPress.com, or point it at a host’s": [
+		"הצגת שרתי השמות של דומיין שרשום ב-WordPress.com, או הפנייתו לשרתי השמות של ספקית אחסון"
 	],
-	"Show which site would be pulled and what it would replace, without pulling": [
-		"הצגת האתר שיימשך ומה שהוא יחליף, בלי לבצע את המשיכה"
+	"Show the setting, or turn sharing on or off": [
+		"הצגת ההגדרה, או הפעלה או כיבוי של השיתוף"
 	],
-	"Sign in for free starter AI credits.": [
-		"יש להיכנס כדי לקבל קרדיטים חינמיים לבינה מלאכותית להתחלה."
+	"Show whether domains can be registered, transferred or connected, and their price": [
+		"הצגה אם אפשר לרשום, להעביר או לחבר דומיינים, ומה המחיר שלהם"
 	],
-	"Sign in or create a free account to start making changes to your site through chat.": [
-		"יש להיכנס או ליצור חשבון בחינם כדי להתחיל לבצע שינויים באתר שלך באמצעות הצ'אט."
+	"Showing %1$s in %2$s.": [
+		"מוצגת ההגדרה %1$s תחת %2$s."
 	],
-	"Sign in to ChatGPT in your browser, then return to WordPress Studio.": [
-		"יש להיכנס אל ChatGPT בדפדפן, ולאחר מכן לחזור אל WordPress Studio."
+	"Showing %s settings.": [
+		"מוצגות ההגדרות של %s."
 	],
 	"Sign in with ChatGPT": [
 		"כניסה באמצעות ChatGPT"
@@ -1569,14 +2094,20 @@
 	"Sign in with OpenRouter…": [
 		"כניסה באמצעות OpenRouter…"
 	],
-	"Sign in with your AI subscription or start with WordPress.com. Chat to make changes.": [
-		"יש להיכנס באמצעות מינוי הבינה המלאכותית שלך או להתחיל עם WordPress.com. אפשר לבצע שינויים באמצעות הצ'אט."
+	"Site %1$s requires a plan with hosting features to sync. Please upgrade at https://my.wordpress.com/sites/%2$s?activate-hosting=true, then try again.": [
+		"כדי לסנכרן את האתר %1$s נדרשת תוכנית עם אפשרויות אחסון. יש לשדרג בכתובת https://my.wordpress.com/sites/%2$s?activate-hosting=true ולנסות שוב."
 	],
-	"Signing in replaces the connected OpenAI API key.": [
-		"הכניסה מחליפה את מפתח ה-API המחובר של OpenAI."
+	"Site %1$s requires hosting features to be enabled. Please visit https://my.wordpress.com/sites/%2$s?activate-hosting=true to activate them, then try again.": [
+		"באתר %1$s נדרש להפעיל את אפשרויות האחסון. יש לעבור אל https://my.wordpress.com/sites/%2$s?activate-hosting=true כדי להפעיל אותן ולנסות שוב."
 	],
-	"Signing in replaces the connected xAI API key.": [
-		"הכניסה מחליפה את מפתח ה-API המחובר של xAI."
+	"Site agent": [
+		"סוכן האתר"
+	],
+	"Site confirmations": [
+		"אישורי אתר"
+	],
+	"Site couldn’t restart": [
+		"לא ניתן היה להפעיל מחדש את האתר"
 	],
 	"Site details": [
 		"פרטי האתר"
@@ -1593,11 +2124,11 @@
 	"Site link copied": [
 		"הקישור לאתר הועתק"
 	],
-	"Site setup didn’t finish": [
-		"הגדרת האתר לא הושלמה"
+	"Site menu for %s": [
+		"תפריט האתר של %s"
 	],
-	"Sites could not be loaded. Check your internet connection and try again.": [
-		"לא ניתן היה לטעון את האתרים. יש לבדוק את החיבור לאינטרנט ולנסות שוב."
+	"Sites in “%s” will move to Sites.": [
+		"האתרים שבמקטע “%s” יועברו אל 'אתרים'."
 	],
 	"Skill": [
 		"מיומנות"
@@ -1605,26 +2136,17 @@
 	"Skill details": [
 		"פרטי המיומנות"
 	],
-	"Skill library": [
-		"ספריית המיומנויות"
-	],
 	"Skills for all sites": [
 		"מיומנויות לכל האתרים"
 	],
 	"Skills for this site": [
 		"מיומנויות לאתר זה"
 	],
-	"Skills in ~/.agents/skills, the folder your other agents use. Switch one on to add it to WordPress Studio.": [
-		"מיומנויות שבתיקייה ‎~/.agents/skills, שבה משתמשים הסוכנים האחרים שלך. הפעלה של מיומנות מוסיפה אותה ל-WordPress Studio."
-	],
-	"Skills list": [
-		"רשימת המיומנויות"
+	"Skip confirmations": [
+		"דילוג על אישורים"
 	],
 	"Skip tour": [
 		"דילוג על הסיור"
-	],
-	"Slash": [
-		"לוכסן"
 	],
 	"Some destinations could not be loaded": [
 		"לא ניתן היה לטעון חלק מהיעדים"
@@ -1632,62 +2154,56 @@
 	"Something went wrong while updating the live site.": [
 		"משהו השתבש במהלך עדכון האתר הפעיל."
 	],
+	"Sort pinned by": [
+		"מיון המוצמדים לפי"
+	],
 	"Source is a temporary preview site.": [
 		"המקור הוא אתר תצוגה מקדימה זמני."
 	],
 	"Split view": [
 		"תצוגה מפוצלת"
 	],
-	"Start a new chat with %s?": [
-		"להתחיל צ'אט חדש עם %s?"
+	"Start building": [
+		"להתחיל לבנות"
+	],
+	"Start chat": [
+		"התחלת צ'אט"
 	],
 	"Start from scratch": [
 		"להתחיל מאפס"
 	],
-	"Start from scratch, try a design, or bring an existing site into WordPress Studio. You can explore without creating another site.": [
-		"אפשר להתחיל מאפס, לנסות עיצוב או להביא אתר קיים אל WordPress Studio. אפשר לחקור בלי ליצור אתר נוסף."
-	],
 	"Start new chat": [
 		"התחלת צ'אט חדש"
-	],
-	"Start sites when you send a message.": [
-		"הפעלת אתרים בעת שליחת הודעה."
-	],
-	"Start the site when you send a message": [
-		"הפעלת האתר בעת שליחת הודעה"
-	],
-	"Start with a blueprint": [
-		"להתחיל עם מודל"
-	],
-	"Start with this design, then tell WordPress Studio what you’d like to change.": [
-		"אפשר להתחיל עם העיצוב הזה, ואז לספר ל-WordPress Studio מה כדאי לשנות."
-	],
-	"Start with this site": [
-		"להתחיל עם האתר הזה"
-	],
-	"Start your model server with at least one model, then enter its address.": [
-		"יש להפעיל את שרת המודלים שלך עם מודל אחד לפחות, ואז להזין את הכתובת שלו."
-	],
-	"Starting and stopping sites": [
-		"הפעלה ועצירה של אתרים"
 	],
 	"Starting chat…": [
 		"מתחיל צ'אט…"
 	],
-	"Static Site Importer cleanup failed. The imported site and staged import were preserved.": [
-		"הניקוי של Static Site Importer נכשל. האתר המיובא והייבוא בשלבים נשמרו."
-	],
 	"Static export failed: %s": [
 		"הייצוא הסטטי נכשל: %s"
+	],
+	"Static site": [
+		"אתר סטטי"
 	],
 	"Static site exported to %s": [
 		"האתר הסטטי יוצא אל %s"
 	],
-	"Steer": [
-		"הכוונה"
+	"Stop a site": [
+		"עצירת אתר"
+	],
+	"Storage": [
+		"אחסון"
 	],
 	"Studio Cloud": [
 		"Studio Cloud"
+	],
+	"Studio can’t reach %s over SSH. A WordPress.com site needs a plan with hosting features, activated in its settings.": [
+		"ל-Studio אין אפשרות להגיע אל %s באמצעות SSH. אתר WordPress.com צריך תוכנית עם אפשרויות אחסון, שהופעלו בהגדרות שלו."
+	],
+	"Studio has no %1$s site %2$s. Connect it first.": [
+		"ב-Studio אין אתר %1$s שתואם ל-%2$s. יש לחבר אותו קודם."
+	],
+	"Suggest available domains, with their prices": [
+		"הצעת דומיינים זמינים, עם המחירים שלהם"
 	],
 	"Supported files: %s.": [
 		"קבצים נתמכים: %s."
@@ -1704,9 +2220,6 @@
 	"Switch OpenRouter account…": [
 		"החלפת חשבון OpenRouter…"
 	],
-	"Switch between Ask and Auto for actions that delete or replace your work": [
-		"מעבר בין המצבים 'שאלה' ו'אוטומטי' עבור פעולות שמוחקות או מחליפות את העבודה שלך"
-	],
 	"Switch providers": [
 		"החלפת ספק"
 	],
@@ -1716,38 +2229,38 @@
 	"Switch to ChatGPT…": [
 		"מעבר אל ChatGPT…"
 	],
-	"Switch to Claude subscription…": [
-		"מעבר למינוי Claude…"
-	],
 	"Switch to Grok Build…": [
 		"מעבר אל Grok Build…"
 	],
-	"Switch to your local copy.": [
-		"מעבר לעותק המקומי שלך."
+	"System default": [
+		"ברירת המחדל של המערכת"
 	],
-	"Sync your site with your own server.": [
-		"סנכרון האתר שלך עם השרת שלך."
+	"System terminal": [
+		"מסוף המערכת"
 	],
-	"Take a tour": [
-		"סיור היכרות"
+	"TTL": [
+		"TTL"
+	],
+	"Take a screenshot": [
+		"ביצוע צילום מסך"
 	],
 	"Team": [
 		"צוות"
 	],
-	"Tell WordPress Studio what you have in mind and see it take shape. Add pages, refresh your design, or update words and images.": [
-		"אפשר לספר ל-WordPress Studio מה עולה בדעתך ולראות את זה קורם עור וגידים. אפשר להוסיף עמודים, לרענן את העיצוב או לעדכן מילים ותמונות."
-	],
-	"Tell us what happened or what you’d like to improve.": [
-		"אפשר לספר לנו מה קרה או מה כדאי לשפר."
-	],
-	"The OAuth token is valid for one year. Usage counts toward your Claude subscription.": [
-		"אסימון ה-OAuth תקף לשנה אחת. השימוש נספר במסגרת מינוי Claude שלך."
+	"The DNS records of %s are set where these nameservers are. WordPress.com’s DNS records take effect only with its own nameservers.": [
+		"רשומות ה-DNS של %s מוגדרות אצל מי שמפעיל את שרתי השמות האלה. רשומות ה-DNS של WordPress.com נכנסות לתוקף רק עם שרתי השמות שלו."
 	],
 	"The SSH connection to %s closed unexpectedly.": [
 		"חיבור ה-SSH אל %s נסגר באופן בלתי צפוי."
 	],
-	"The affected chats are still selected. Try updating them again.": [
-		"הצ'אטים המושפעים עדיין מסומנים. יש לנסות לעדכן אותם שוב."
+	"The WordPress.com site, by its ID or address. Defaults to the site this local site is connected to": [
+		"האתר ב-WordPress.com, לפי המזהה או הכתובת שלו. ברירת המחדל היא האתר שאליו מחובר האתר המקומי הזה"
+	],
+	"The authorization code for %s is not valid.": [
+		"קוד ההרשאה של %s אינו תקין."
+	],
+	"The authorization code the current registrar gives for a transfer": [
+		"קוד ההרשאה שהרשם הנוכחי מספק לצורך העברה"
 	],
 	"The command on the server failed.": [
 		"הפקודה בשרת נכשלה."
@@ -1755,8 +2268,8 @@
 	"The description is too long.": [
 		"התיאור ארוך מדי."
 	],
-	"The files and database from %s will overwrite your local site. Any local changes will be lost.": [
-		"הקבצים ומסד הנתונים מתוך %s ידרסו את האתר המקומי שלך. כל השינויים המקומיים יאבדו."
+	"The domain, such as example.com": [
+		"הדומיין, למשל example.com"
 	],
 	"The folder with wp-config.php on the server.": [
 		"התיקייה עם wp-config.php בשרת."
@@ -1767,11 +2280,11 @@
 	"The instructions are too long.": [
 		"ההוראות ארוכות מדי."
 	],
+	"The local port assigned to this site.": [
+		"היציאה המקומית שהוקצתה לאתר הזה."
+	],
 	"The local server refused the API key. Check the key, and connect again.": [
 		"השרת המקומי דחה את מפתח ה-API. יש לבדוק את המפתח ולהתחבר שוב."
-	],
-	"The models you turned on need credits.": [
-		"המודלים שהפעלת דורשים קרדיטים."
 	],
 	"The name is too long.": [
 		"השם ארוך מדי."
@@ -1779,8 +2292,14 @@
 	"The name, the description and the instructions.": [
 		"השם, התיאור וההוראות."
 	],
-	"The preview link is invalid.": [
-		"הקישור לתצוגה המקדימה אינו תקין."
+	"The name: @ for the domain itself, or a subdomain such as www": [
+		"השם: @ לדומיין עצמו, או תת-דומיין כגון www"
+	],
+	"The nameservers to use, such as the ones a host gives": [
+		"שרתי השמות לשימוש, למשל אלה שספקית אחסון מספקת"
+	],
+	"The port used behind this site’s custom domain.": [
+		"היציאה שנמצאת בשימוש מאחורי הדומיין האישי של האתר הזה."
 	],
 	"The preview site could not be built from the archive: %s": [
 		"לא ניתן היה לבנות את אתר התצוגה המקדימה מתוך הארכיון: %s"
@@ -1788,71 +2307,93 @@
 	"The preview site has no preview link.": [
 		"לאתר התצוגה המקדימה אין קישור לתצוגה מקדימה."
 	],
+	"The priority of an MX record": [
+		"העדיפות של רשומת MX"
+	],
+	"The pull failed. Pull again before starting the site.": [
+		"המשיכה נכשלה. יש למשוך שוב לפני הפעלת האתר."
+	],
+	"The pulled WordPress core is incomplete.": [
+		"ליבת WordPress שנמשכה אינה שלמה."
+	],
+	"The record type": [
+		"סוג הרשומה"
+	],
 	"The requested site is unavailable.": [
 		"האתר המבוקש אינו זמין."
 	],
 	"The selected changes will be visible on the live site.": [
 		"השינויים שנבחרו יהיו גלויים באתר הפעיל."
 	],
-	"The site couldn’t restart.": [
-		"לא ניתן היה להפעיל מחדש את האתר."
+	"The site’s agent ended the turn without a task ID.": [
+		"הסוכן של האתר סיים את התור ללא מזהה משימה."
 	],
-	"The site was created, but its chat couldn’t start.": [
-		"האתר נוצר, אבל לא ניתן היה להתחיל את הצ'אט שלו."
+	"The site’s agent must accept credentials over HTTPS on the same origin as its Agent Card.": [
+		"הסוכן של האתר חייב לקבל פרטי גישה באמצעות HTTPS באותו מקור (origin) של ה-Agent Card שלו."
 	],
-	"The site was removed from WordPress Studio. To finish, delete %s.": [
-		"האתר הוסר מ-WordPress Studio. כדי לסיים, יש למחוק את %s."
+	"The site’s agent takes images of 5 MB or smaller.": [
+		"הסוכן של האתר מקבל תמונות בגודל של עד 5 MB."
+	],
+	"The site’s agent takes up to 4 images per message.": [
+		"הסוכן של האתר מקבל עד 4 תמונות בכל הודעה."
+	],
+	"The site’s plan pays for its first year.": [
+		"התוכנית של האתר מכסה את השנה הראשונה שלו."
 	],
 	"The transfer could not be completed. Please try again.": [
 		"לא ניתן היה להשלים את ההעברה. יש לנסות שוב."
 	],
-	"Themes and plugins can use the environment to adjust caching and debugging.": [
-		"ערכות עיצוב ותוספים יכולים להשתמש בסביבה כדי להתאים את המטמון ואת ניפוי הבאגים."
+	"The value of the record to remove": [
+		"הערך של הרשומה להסרה"
+	],
+	"The value: an address, a hostname or text": [
+		"הערך: כתובת, שם מארח או טקסט"
 	],
 	"There’s no SSH key at %s.": [
 		"אין מפתח SSH ב-%s."
 	],
-	"These skills are available only on this site.": [
-		"המיומנויות האלה זמינות רק באתר הזה."
+	"These are WordPress.com’s: it serves the domain’s DNS records.": [
+		"אלה שרתי השמות של WordPress.com: רשומות ה-DNS של הדומיין מוגשות ממנו."
+	],
+	"These are domains on WordPress.com. For a local site’s address, such as mysite.local, use `studio config set --domain`.": [
+		"אלה דומיינים ב-WordPress.com. לכתובת של אתר מקומי, למשל mysite.local, יש להשתמש ב-`studio config set --domain`."
+	],
+	"These messages won’t send by themselves.": [
+		"ההודעות האלה לא יישלחו מעצמן."
 	],
 	"Thinks briefly": [
 		"חושב לזמן קצר"
 	],
-	"This SQL file can overwrite data in the site’s database.": [
-		"קובץ ה-SQL הזה עלול לדרוס נתונים במסד הנתונים של האתר."
+	"This chat now uses “%s”": [
+		"הצ'אט הזה משתמש עכשיו במצב “%s”"
 	],
-	"This WordPress export adds its posts, pages, terms, authors, and media to your site.": [
-		"ייצוא ה-WordPress הזה מוסיף לאתר שלך את הפוסטים, העמודים, המונחים, המחברים והמדיה שלו."
-	],
-	"This also removes the linked folder from ~/.agents/skills, where your other agents use it. You can’t undo this.": [
-		"הפעולה מסירה גם את התיקייה המקושרת מתוך ‎~/.agents/skills, שבה הסוכנים האחרים שלך משתמשים בה. לא ניתן לבטל את הפעולה."
-	],
-	"This backup will replace the site’s files and database.": [
-		"הגיבוי הזה יחליף את הקבצים ואת מסד הנתונים של האתר."
+	"This hides the chat from the sidebar. You can still find it in the command palette.": [
+		"הפעולה מסתירה את הצ'אט מהסרגל הצדדי. עדיין אפשר למצוא אותו בערכת הפקודות.",
+		"הפעולה מסתירה את הצ'אטים מהסרגל הצדדי. עדיין אפשר למצוא אותם בערכת הפקודות."
 	],
 	"This is an Anthropic key. Add it to Anthropic instead.": [
 		"זהו מפתח של Anthropic. יש להוסיף אותו ל-Anthropic במקום זאת."
 	],
-	"This preview uses the original theme files for %s. To preview your edits, use the Site Editor or a child theme.": [
-		"התצוגה המקדימה הזו משתמשת בקובצי ערכת העיצוב המקוריים של %s. כדי לראות את העריכות שלך בתצוגה מקדימה, יש להשתמש בעורך האתר או בערכת עיצוב בת."
-	],
-	"This removes the expired preview from your list.": [
-		"הפעולה מסירה מהרשימה שלך את התצוגה המקדימה שפג תוקפה."
+	"This removes the connection to your local site. To publish to this destination again, reconnect it.": [
+		"הפעולה מסירה את החיבור לאתר המקומי שלך. כדי לפרסם שוב ליעד הזה, יש לחבר אותו מחדש."
 	],
 	"This sign-in is no longer active.": [
 		"כניסה זו אינה פעילה עוד."
 	],
-	"This site is connected to several sites. Choose one with `--remote-site`: %s": [
-		"האתר הזה מחובר לכמה אתרים. יש לבחור אחד מהם באמצעות `--remote-site`: %s"
+	"This site is no longer available": [
+		"האתר הזה כבר אינו זמין"
 	],
-	"This site is over %d GB. Select fewer files when publishing it back to WordPress.com.": [
-		"האתר הזה גדול מ-%d GB. יש לבחור פחות קבצים בעת פרסום שלו בחזרה ל-WordPress.com."
+	"This site is not eligible for hosting features.": [
+		"האתר הזה אינו זכאי לאפשרויות אחסון."
 	],
-	"This site will use PHP %s.": [
-		"האתר הזה ישתמש ב-PHP %s."
+	"This site is taking longer than expected to become ready. Check its status on WordPress.com.": [
+		"הכנת האתר הזה נמשכת זמן רב מהצפוי. אפשר לבדוק את הסטטוס שלו ב-WordPress.com."
 	],
-	"Tidy up post categories.": [
-		"סידור הקטגוריות של הפוסטים."
+	"This site needs hosting features.": [
+		"לאתר הזה נדרשות אפשרויות אחסון."
+	],
+	"This site’s agent is unavailable. Connect the site again.": [
+		"הסוכן של האתר הזה אינו זמין. יש לחבר את האתר מחדש."
 	],
 	"Tint intensity": [
 		"עוצמת הגוון"
@@ -1860,17 +2401,26 @@
 	"To %s": [
 		"אל %s"
 	],
+	"To buy one, run `%s`: it adds the domain to your cart and gives you the checkout link.": [
+		"כדי לרכוש דומיין, יש להריץ את `%s`: הפקודה מוסיפה את הדומיין לעגלת הקניות שלך ומציגה את הקישור לעמוד התשלום."
+	],
 	"Token is required": [
 		"נדרש אסימון"
 	],
-	"Top up your credits": [
-		"טעינת קרדיטים"
+	"Transfer": [
+		"העברה"
 	],
-	"Tour guide": [
-		"מדריך הסיור"
+	"Transfer it to WordPress.com from its current registrar": [
+		"להעביר אותו ל-WordPress.com מהרשם הנוכחי שלו"
 	],
-	"Tour paused": [
-		"הסיור מושהה"
+	"Transferring": [
+		"בהעברה"
+	],
+	"Transferring %s needs the authorization code from its current registrar (--auth-code).": [
+		"להעברת %s נדרש קוד ההרשאה מהרשם הנוכחי שלו (--auth-code)."
+	],
+	"Transferring %s needs the authorization code from its registrar.": [
+		"להעברת %s נדרש קוד ההרשאה מהרשם שלו."
 	],
 	"Try again. If it keeps failing, check your provider settings.": [
 		"יש לנסות שוב. אם הבעיה נמשכת, יש לבדוק את הגדרות הספק."
@@ -1878,26 +2428,14 @@
 	"Try another search.": [
 		"יש לנסות חיפוש אחר."
 	],
-	"Try starting the site again when this finishes.": [
-		"יש לנסות להפעיל את האתר שוב כשהפעולה הזו תסתיים."
+	"Turn it off at any time with `studio telemetry off`.": [
+		"אפשר לכבות את השיתוף בכל עת באמצעות `studio telemetry off`."
 	],
-	"Try stopping the site again when this finishes.": [
-		"יש לנסות לעצור את האתר שוב כשהפעולה הזו תסתיים."
+	"Undo changes": [
+		"ביטול שינויים"
 	],
-	"Turn off Auto (ask for confirmations)": [
-		"כיבוי המצב 'אוטומטי' (בקשת אישורים)"
-	],
-	"Turn on Auto (skip confirmations)": [
-		"הפעלת המצב 'אוטומטי' (דילוג על אישורים)"
-	],
-	"Unpin %s": [
-		"ביטול ההצמדה של %s"
-	],
-	"Unpin %s from toolbar": [
-		"ביטול ההצמדה של %s לסרגל הכלים"
-	],
-	"Up next · /queue to manage": [
-		"הבא בתור · /queue לניהול"
+	"Update a preview site": [
+		"עדכון אתר תצוגה מקדימה"
 	],
 	"Update all plugins": [
 		"עדכון כל התוספים"
@@ -1911,20 +2449,23 @@
 	"Update the Studio CLI with `%s`.": [
 		"יש לעדכן את Studio CLI באמצעות `%s`."
 	],
+	"Update the site’s Agents API to use agent-scoped application passwords.": [
+		"יש לעדכן את ה-Agents API של האתר כדי להשתמש בסיסמאות אפליקציה ייעודיות לסוכן."
+	],
 	"Update user": [
 		"עדכון משתמש"
 	],
 	"Uploading files…": [
 		"מעלה קבצים…"
 	],
-	"Usage data and your account": [
-		"נתוני השימוש והחשבון שלך"
+	"Usage data sharing is off.": [
+		"שיתוף נתוני השימוש כבוי."
+	],
+	"Usage data sharing is on. When you're logged in to WordPress.com, new usage data is linked to your account.": [
+		"שיתוף נתוני השימוש פועל. כאשר החשבון שלך מחובר ל-WordPress.com, נתוני שימוש חדשים מקושרים לחשבון שלך."
 	],
 	"Use %s models in chat.": [
 		"שימוש במודלים של %s בצ'אט."
-	],
-	"Use Alt and the up or down arrow key to move this shortcut.": [
-		"אפשר להשתמש ב-Alt ובמקש החץ למעלה או למטה כדי להזיז את הקיצור הזה."
 	],
 	"Use Blueprint": [
 		"שימוש במודל"
@@ -1932,35 +2473,17 @@
 	"Use ChatGPT": [
 		"שימוש ב-ChatGPT"
 	],
-	"Use ChatGPT or an OpenAI API key.": [
-		"שימוש ב-ChatGPT או במפתח API של OpenAI."
-	],
-	"Use Claude with your subscription or an API key.": [
-		"שימוש ב-Claude באמצעות המינוי שלך או מפתח API."
-	],
-	"Use Grok Build or an xAI API key.": [
-		"שימוש ב-Grok Build או במפתח API של xAI."
-	],
-	"Use Grok models in chat with your Grok Build subscription.": [
-		"שימוש במודלים של Grok בצ'אט באמצעות מינוי Grok Build שלך."
-	],
-	"Use Select to click an element or drag across an area. Switch to Draw to circle or sketch what you’d like to change.": [
-		"אפשר להשתמש ב'בחירה' כדי ללחוץ על רכיב או לגרור על פני אזור. אפשר לעבור ל'ציור' כדי להקיף בעיגול או לשרטט את מה שכדאי לשנות."
+	"Use SSH…": [
+		"שימוש ב-SSH…"
 	],
 	"Use WordPress Studio with your agents": [
 		"שימוש ב-WordPress Studio עם הסוכנים שלך"
 	],
-	"Use a Claude subscription": [
-		"שימוש במינוי Claude"
+	"Use WordPress.com to share previews and keep your sites in sync.": [
+		"אפשר להשתמש ב-WordPress.com כדי לשתף תצוגות מקדימות ולשמור על האתרים שלך מסונכרנים."
 	],
-	"Use a Claude token or an API key.": [
-		"שימוש באסימון של Claude או במפתח API."
-	],
-	"Use a GitHub account with Copilot access.": [
-		"שימוש בחשבון GitHub עם גישה ל-Copilot."
-	],
-	"Use a subscription or API key.": [
-		"שימוש במינוי או במפתח API."
+	"Use WordPress.com’s nameservers again": [
+		"חזרה לשימוש בשרתי השמות של WordPress.com"
 	],
 	"Use an API key": [
 		"שימוש במפתח API"
@@ -1971,41 +2494,32 @@
 	"Use an xAI API key.": [
 		"שימוש במפתח API של xAI."
 	],
-	"Use custom instructions": [
-		"שימוש בהוראות מותאמות אישית"
-	],
-	"Use models from your local server in chat.": [
-		"שימוש בצ'אט במודלים מהשרת המקומי שלך."
-	],
 	"Use preview version": [
 		"שימוש בגרסת התצוגה המקדימה"
-	],
-	"Use them to build and edit sites in WordPress Studio.": [
-		"אפשר להשתמש בהם כדי לבנות ולערוך אתרים ב-WordPress Studio."
 	],
 	"Use your ChatGPT plan.": [
 		"שימוש בתוכנית ה-ChatGPT שלך."
 	],
-	"Use your Gemini API key.": [
-		"שימוש במפתח ה-API של Gemini שלך."
-	],
-	"Use your Grok Build subscription.": [
-		"שימוש במינוי Grok Build שלך."
-	],
-	"Use your OpenRouter credits.": [
-		"שימוש בקרדיטים שלך ב-OpenRouter."
-	],
-	"Users aren’t published: posts by authors who aren’t users of the live site are credited to you.": [
-		"משתמשים לא מפורסמים: פוסטים של מחברים שאינם משתמשים באתר הפעיל משויכים אליך."
+	"Users aren’t published: posts by authors who aren’t users of the live site are credited to an administrator of the live site.": [
+		"משתמשים אינם מתפרסמים: פוסטים של מחברים שאינם משתמשים באתר הפעיל משויכים למנהל של האתר הפעיל."
 	],
 	"Using Grok Build": [
 		"שימוש ב-Grok Build"
 	],
-	"Using the preview will replace any edits on your local site.": [
-		"שימוש בתצוגה המקדימה יחליף את כל העריכות באתר המקומי שלך."
-	],
 	"Validate blocks": [
 		"אימות בלוקים"
+	],
+	"Value": [
+		"ערך"
+	],
+	"Verify your email": [
+		"אימות כתובת האימייל שלך"
+	],
+	"Verify your email to use WordPress.com AI.": [
+		"יש לאמת את כתובת האימייל שלך כדי להשתמש בבינה המלאכותית של WordPress.com."
+	],
+	"View checkpoints": [
+		"הצגת נקודות השחזור"
 	],
 	"View versions": [
 		"הצגת גרסאות"
@@ -2013,23 +2527,33 @@
 	"Visual Annotations": [
 		"ביאורים חזותיים"
 	],
-	"Wait for the current run to stop before resuming the queue.": [
-		"יש להמתין עד שההרצה הנוכחית תיעצר לפני חידוש התור."
-	],
-	"Waiting after an error": [
-		"ממתין לאחר שגיאה"
+	"Wait for active chats to finish before archiving.": [
+		"יש להמתין לסיום הצ'אטים הפעילים לפני ההעברה לארכיון."
 	],
 	"Waiting for approval…": [
 		"ממתין לאישור…"
 	],
+	"We added %s free AI credit to your account.": [
+		"הוספנו לחשבון שלך קרדיט אחד לבינה מלאכותית בחינם.",
+		"הוספנו לחשבון שלך %s קרדיטים לבינה מלאכותית בחינם."
+	],
 	"What to replace": [
 		"מה להחליף"
 	],
-	"When you're logged in to WordPress.com, WordPress Studio will link new usage data to your account. You can turn off sharing at any time in Settings → General.": [
-		"כאשר החשבון שלך מחובר ל-WordPress.com, ‏WordPress Studio יקשר נתוני שימוש חדשים לחשבון שלך. אפשר לכבות את השיתוף בכל עת דרך 'הגדרות ← כללי'."
+	"What’s New": [
+		"מה חדש"
 	],
-	"WordPress Studio can’t close %s. Quit it yourself and try again.": [
-		"ל-WordPress Studio אין אפשרות לסגור את %s. יש לצאת ממנו באופן עצמאי ולנסות שוב."
+	"When you're logged in to WordPress.com, new usage data is linked to your account.": [
+		"כאשר החשבון שלך מחובר ל-WordPress.com, נתוני שימוש חדשים מקושרים לחשבון שלך."
+	],
+	"Where do you want to work?": [
+		"איפה לעבוד?"
+	],
+	"With a WordPress.com account, you can build with the agent, share previews, and publish.": [
+		"עם חשבון WordPress.com אפשר לבנות עם הסוכן, לשתף תצוגות מקדימות ולפרסם."
+	],
+	"WordPress Studio can’t pull a multisite network over SSH.": [
+		"ל-WordPress Studio אין אפשרות למשוך רשת אתרים באמצעות SSH."
 	],
 	"WordPress Studio could not download this backup.": [
 		"ל-WordPress Studio לא הייתה אפשרות להוריד את הגיבוי הזה."
@@ -2040,17 +2564,14 @@
 	"WordPress Studio could not open the site.": [
 		"ל-WordPress Studio לא הייתה אפשרות לפתוח את האתר."
 	],
-	"WordPress Studio couldn’t check for changes on this preview. Replacing it will overwrite its files and database with your local copy.": [
-		"WordPress Studio לא הצליח לבדוק אם יש שינויים בתצוגה המקדימה הזו. החלפה שלה תדרוס את הקבצים ואת מסד הנתונים שלה בעותק המקומי שלך."
-	],
-	"WordPress Studio has a newer studio command: %1$s → %2$s": [
-		"ב-WordPress Studio יש גרסה חדשה יותר של הפקודה studio: ‏%1$s ← %2$s"
+	"WordPress Studio couldn’t set up SSH access to %s.": [
+		"ל-WordPress Studio לא הייתה אפשרות להגדיר גישת SSH אל %s."
 	],
 	"WordPress Studio is missing some of its files": [
 		"חלק מהקבצים של WordPress Studio חסרים"
 	],
-	"WordPress Studio opens sites in this browser.": [
-		"WordPress Studio פותח אתרים בדפדפן הזה."
+	"WordPress Studio needs a system keychain to store this site’s agent-scoped application password.": [
+		"WordPress Studio צריך מחזיק מפתחות של המערכת כדי לשמור את סיסמת האפליקציה הייעודית לסוכן של האתר הזה."
 	],
 	"WordPress admin bar hidden by default.": [
 		"סרגל הניהול של WordPress מוסתר כברירת מחדל."
@@ -2058,26 +2579,44 @@
 	"WordPress admin bar shown by default.": [
 		"סרגל הניהול של WordPress מוצג כברירת מחדל."
 	],
+	"WordPress could not connect to the database that the wp-config.php file in this folder points to. Check that the database server is running and that the settings in wp-config.php are correct, then try again, or import a backup of the site into a new site.": [
+		"ל-WordPress לא הייתה אפשרות להתחבר למסד הנתונים שאליו מפנה הקובץ wp-config.php בתיקייה הזו. יש לבדוק ששרת מסד הנתונים פועל ושההגדרות ב-wp-config.php נכונות ולנסות שוב, או לייבא גיבוי של האתר לאתר חדש."
+	],
 	"WordPress folder": [
 		"תיקיית WordPress"
+	],
+	"WordPress multisite": [
+		"רשת אתרים של WordPress"
+	],
+	"WordPress user": [
+		"משתמש WordPress"
 	],
 	"WordPress.com AI access": [
 		"גישה לבינה המלאכותית של WordPress.com"
 	],
-	"WordPress.com AI credits": [
-		"קרדיטים לבינה מלאכותית ב-WordPress.com"
-	],
-	"WordPress.com AI needs a payment method on file before you can send a message.": [
-		"כדי לשלוח הודעה, הבינה המלאכותית של WordPress.com דורשת שיטת תשלום שמורה."
-	],
 	"WordPress.com account": [
 		"חשבון WordPress.com"
 	],
-	"WordPress.com hosting actions": [
-		"פעולות אחסון ב-WordPress.com"
+	"WordPress.com account actions": [
+		"פעולות בחשבון WordPress.com"
 	],
-	"Work with your WordPress": [
-		"לעבוד עם ה-WordPress שלך"
+	"WordPress.com hosting features are required.": [
+		"נדרשות אפשרויות האחסון של WordPress.com."
+	],
+	"Words to base the domains on, such as the site’s name": [
+		"מילים שעליהן יתבססו הדומיינים, למשל שם האתר"
+	],
+	"Work locally": [
+		"עבודה מקומית"
+	],
+	"Work locally on %s": [
+		"עבודה מקומית על %s"
+	],
+	"Work on development site": [
+		"עבודה על אתר הפיתוח"
+	],
+	"Work on staging site": [
+		"עבודה על אתר הסטייג'ינג"
 	],
 	"Worked for %s": [
 		"עבד במשך %s"
@@ -2091,27 +2630,44 @@
 	"Yearly, save 20%": [
 		"שנתי, חיסכון של 20%"
 	],
+	"Yes": [
+		"כן"
+	],
 	"You": [
 		"אתה"
 	],
-	"You can also start with one of these designs. Change anything you like, from the words and photos to the layout.": [
-		"אפשר גם להתחיל עם אחד מהעיצובים האלה. אפשר לשנות כל מה שרוצים, מהמילים והתמונות ועד לפריסה."
+	"You can add another site here anytime.": [
+		"אפשר להוסיף כאן אתר נוסף בכל עת."
 	],
-	"You can attach up to %d images per message": [
-		"ניתן לצרף עד %d תמונות לכל הודעה"
+	"You can add this site back and pick up your chats. The site stays on its server, and publishing connections keep working.": [
+		"אפשר להוסיף את האתר הזה שוב ולהמשיך בצ'אטים שלך. האתר נשאר בשרת שלו, וחיבורי הפרסום ממשיכים לפעול."
 	],
-	"You can reconnect this site later. Its local and published content will stay as it is.": [
-		"אפשר לחבר את האתר הזה מחדש מאוחר יותר. התוכן המקומי והתוכן שפורסם יישארו כפי שהם."
+	"You don’t have permission to manage this site.": [
+		"אין לך הרשאה לנהל את האתר הזה."
 	],
-	"You got %s free AI credit": [
-		"קיבלת קרדיט אחד בחינם לבינה מלאכותית",
-		"קיבלת %s קרדיטים בחינם לבינה מלאכותית"
+	"You must provide a valid checkpoint command": [
+		"יש לספק פקודת checkpoint תקינה"
+	],
+	"You must provide a valid dns command": [
+		"יש לספק פקודת dns תקינה"
+	],
+	"You must provide a valid domain command": [
+		"יש לספק פקודת domain תקינה"
 	],
 	"You need administrator access to publish or pull changes.": [
 		"נדרשת גישת מנהל מערכת כדי לפרסם שינויים או למשוך אותם."
 	],
-	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
-		"הספק הנוכחי שלך לא זמין כאן. יש לחבר ספק אחר כדי להמשיך לערוך באמצעות הצ'אט."
+	"You won’t be able to restore the site to it.": [
+		"לא תהיה אפשרות לשחזר את האתר אליה."
+	],
+	"Your changes were pulled successfully.": [
+		"השינויים שלך נמשכו בהצלחה."
+	],
+	"Your invite link": [
+		"קישור ההזמנה שלך"
+	],
+	"Your invite link couldn’t be loaded.": [
+		"לא ניתן היה לטעון את קישור ההזמנה שלך."
 	],
 	"Your local files and database will replace the changes made on this preview.": [
 		"הקבצים ומסד הנתונים המקומיים שלך יחליפו את השינויים שבוצעו בתצוגה המקדימה הזו."
@@ -2125,56 +2681,35 @@
 	"Your local site has unpublished changes": [
 		"באתר המקומי שלך יש שינויים שלא פורסמו"
 	],
-	"Your models need credits": [
-		"המודלים שלך דורשים קרדיטים"
-	],
-	"Your next idea starts here. Add another WordPress site from scratch, choose a blueprint, or bring in a site you already have.": [
-		"הרעיון הבא שלך מתחיל כאן. אפשר להוסיף אתר WordPress נוסף מאפס, לבחור מודל או להביא אתר שכבר יש לך."
-	],
-	"Your one-time free allowance is used before any credits you buy.": [
-		"המכסה החינמית החד-פעמית שלך מנוצלת לפני קרדיטים שרכשת."
-	],
 	"Your plan has ended.": [
 		"התוכנית שלך הסתיימה."
-	],
-	"Your preview has changes": [
-		"בתצוגה המקדימה שלך יש שינויים"
 	],
 	"Your site is ready to publish": [
 		"האתר שלך מוכן לפרסום"
 	],
+	"Your site stays on WordPress.com. Your plan includes hosting features like SSH and SFTP, and activating them lets WordPress Studio connect to it.": [
+		"האתר שלך נשאר ב-WordPress.com. התוכנית שלך כוללת אפשרויות אחסון כמו SSH ו-SFTP, והפעלתן מאפשרת ל-WordPress Studio להתחבר אליו."
+	],
 	"Your site was created": [
 		"האתר שלך נוצר"
 	],
-	"Your sites live here. Open the sidebar to explore ways to add a new site.": [
-		"האתרים שלך נמצאים כאן. אפשר לפתוח את הסרגל הצדי כדי לגלות דרכים להוסיף אתר חדש."
+	"Your sites and Studio Code on a machine of your own, from any browser. Log in with your WordPress.com account to open your workspace.": [
+		"האתרים שלך ו-Studio Code במכונה משלך, מכל דפדפן. יש להתחבר עם חשבון WordPress.com שלך כדי לפתוח את סביבת העבודה שלך."
 	],
 	"You’ll complete your purchase on WordPress.com.": [
 		"הרכישה תושלם ב-WordPress.com."
 	],
-	"You’re now sharing usage data": [
-		"נתוני השימוש שלך משותפים מעכשיו"
+	"You’ll need to log in again to use WordPress.com features in WordPress Studio.": [
+		"יהיה צורך להתחבר שוב כדי להשתמש באפשרויות של WordPress.com ב-WordPress Studio."
 	],
-	"You’re out of WordPress.com AI credits.": [
-		"הקרדיטים שלך לבינה מלאכותית ב-WordPress.com אזלו."
-	],
-	"[Learn more](https://wordpress.studio/docs/providers/#anthropic)": [
-		"[מידע נוסף](https://wordpress.studio/docs/providers/#anthropic)"
+	"a checkpoint restore": [
+		"שחזור מנקודת שחזור"
 	],
 	"cmux": [
 		"cmux"
 	],
-	"ctrl+enter steer": [
-		"ctrl+enter להכוונה"
-	],
 	"database": [
 		"מסד נתונים"
-	],
-	"enter queue": [
-		"enter להעברה לתור"
-	],
-	"enter save · esc cancel": [
-		"enter לשמירה · esc לביטול"
 	],
 	"files": [
 		"קבצים"
@@ -2203,19 +2738,16 @@
 	"products": [
 		"מוצרים"
 	],
+	"unknown reason": [
+		"סיבה לא ידועה"
+	],
 	"wp-content files": [
 		"קובצי wp-content"
-	],
-	"xAI API": [
-		"xAI API"
 	],
 	"xAI API key": [
 		"מפתח API של xAI"
 	],
 	"· %d%%": [
 		"· %d%%"
-	],
-	"“%s” will be removed. The sites in this section are kept.": [
-		"המקטע \"%s\" יוסר. האתרים שבמקטע הזה נשמרים."
 	]
 }

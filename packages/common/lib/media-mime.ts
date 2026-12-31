@@ -1,7 +1,7 @@
 import path from 'node:path';
 
 /** Supported local-media MIME types, keyed by lowercase extension. */
-export const MEDIA_MIME_TYPES: Record< string, string > = {
+const MEDIA_MIME_TYPES: Record< string, string > = {
 	avif: 'image/avif',
 	avi: 'video/x-msvideo',
 	bmp: 'image/bmp',

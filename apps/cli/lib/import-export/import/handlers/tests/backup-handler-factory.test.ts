@@ -3,7 +3,7 @@ import os from 'os';
 import path from 'path';
 import zlib from 'zlib';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { BackupHandlerFactory } from '../backup-handler-factory';
+import { BackupHandlerFactory, isFileAllowed } from '../backup-handler-factory';
 import { BackupHandlerSql } from '../backup-handler-sql';
 import { BackupHandlerTarGz } from '../backup-handler-tar-gz';
 import { BackupHandlerWpress } from '../backup-handler-wpress';
@@ -31,11 +31,6 @@ describe( 'BackupHandlerFactory', () => {
 			path: '/tmp/export.xml',
 			type: 'application/xml',
 		} );
-		expect( handler ).toBeInstanceOf( BackupHandlerXml );
-	} );
-
-	it( 'creates a BackupHandlerXml for an .xml file with an empty mime type', () => {
-		const handler = BackupHandlerFactory.create( { path: '/tmp/export.xml', type: '' } );
 		expect( handler ).toBeInstanceOf( BackupHandlerXml );
 	} );
 
@@ -111,6 +106,33 @@ describe( 'BackupHandlerFactory', () => {
 		} );
 	} );
 
+	describe( 'isFileAllowed', () => {
+		it.each( [
+			'sql/db.sql',
+			'wp-content/uploads/photo.jpg',
+			'app/sql/local.sql',
+			'notes._hidden.sql',
+		] )( 'allows %s', ( filePath ) => {
+			expect( isFileAllowed( filePath ) ).toBe( true );
+		} );
+
+		it.each( [
+			'sql/._db.sql',
+			'._db.sql',
+			'wp-content/uploads/._photo.jpg',
+			'app/sql/._local.sql',
+			'./sql/._db.sql',
+			'__MACOSX/sql/._db.sql',
+			'__MACOSX/',
+			'__MACOSX',
+			'./__MACOSX/sql/db.sql',
+			'.DS_Store',
+			'wp-content/.DS_Store',
+		] )( 'skips macOS metadata entry %s', ( filePath ) => {
+			expect( isFileAllowed( filePath ) ).toBe( false );
+		} );
+	} );
+
 	describe( 'gzipped files that are not tar archives', () => {
 		const gzipped = zlib.gzipSync( Buffer.from( 'payload' ) );
 
@@ -118,20 +140,6 @@ describe( 'BackupHandlerFactory', () => {
 			const filePath = writeFixture( 'dump.sql', gzipped );
 			expect( BackupHandlerFactory.create( { path: filePath, type: '' } ) ).toBeInstanceOf(
 				BackupHandlerSql
-			);
-		} );
-
-		it( 'routes a gzipped .xml file to the xml handler', () => {
-			const filePath = writeFixture( 'export.xml', gzipped );
-			expect( BackupHandlerFactory.create( { path: filePath, type: '' } ) ).toBeInstanceOf(
-				BackupHandlerXml
-			);
-		} );
-
-		it( 'routes a gzipped .wpress file to the wpress handler', () => {
-			const filePath = writeFixture( 'backup.wpress', gzipped );
-			expect( BackupHandlerFactory.create( { path: filePath, type: '' } ) ).toBeInstanceOf(
-				BackupHandlerWpress
 			);
 		} );
 	} );

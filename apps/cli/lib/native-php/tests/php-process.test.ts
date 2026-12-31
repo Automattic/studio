@@ -11,6 +11,7 @@ vi.mock( 'node:child_process', () => {
 
 vi.mock( 'cli/lib/dependency-management/paths', () => ( {
 	getPhpBinaryPath: () => '/fake/php',
+	markPhpBinaryUsed: () => {},
 } ) );
 
 type FakeChild = EventEmitter & { stdout: PassThrough; stderr: PassThrough };

@@ -89,7 +89,6 @@ describe( 'github-copilot catalog', () => {
 		expect( labels( models.filter( ( model ) => model.recommended ) ) ).toEqual( [
 			'Sonnet 5.5',
 			'GPT-6.1 Terra',
-			'Gemini 4 Argon',
 		] );
 	} );
 

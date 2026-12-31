@@ -1,7 +1,3 @@
 .form {
 	display: contents;
 }
-
-.error {
-	color: var( --destructive );
-}

@@ -22,7 +22,7 @@ import {
 import { SITE_BUSY_ERROR_CODE } from '@studio/common/lib/site-operation';
 import { getSitePortValidationError } from '@studio/common/lib/site-port';
 
-// Start / stop / delete a local site via the Studio CLI's one-shot `site`
+// Start / stop / copy / delete a local site via the Studio CLI's one-shot `site`
 // commands, for the desktop main process and the `studio ui` server alike.
 
 // Each command reports a result once it finishes: start and stop the site as it
@@ -120,6 +120,16 @@ export function stopSite( execute: ExecuteCliCommand, sitePath: string ): Promis
 		[ 'site', 'stop', '--path', sitePath ],
 		siteListItemSchema,
 		'Failed to stop site'
+	);
+}
+
+/** Duplicate a local site via the Studio CLI, as a new site that isn't started. */
+export function copySite( execute: ExecuteCliCommand, sitePath: string ): Promise< SiteListItem > {
+	return runSiteCommand(
+		execute,
+		[ 'site', 'copy', '--path', sitePath ],
+		siteListItemSchema,
+		'Failed to duplicate site'
 	);
 }
 

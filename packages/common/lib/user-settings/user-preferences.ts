@@ -9,10 +9,17 @@ import {
 } from '@studio/providers';
 import { z } from 'zod';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
+import { readExperimentalFeatures } from '@studio/common/lib/experimental-features';
+import {
+	EXPERIMENTAL_FEATURE_IDS,
+	type ExperimentalFeatureId,
+} from '@studio/common/lib/experimental-features-list';
 import { isSupportedLocale } from '@studio/common/lib/locale';
 import { updateConfigAndMuPluginSettings } from '@studio/common/lib/mu-plugin-settings';
+import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
+import { getSpeechModel, isVoiceInputEnabled } from '@studio/common/lib/voice-input';
+import { SPEECH_MODEL_IDS, type SpeechModelId } from '@studio/common/lib/voice-input-format';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
-import { isReprintPullAvailable } from '@studio/common/lib/sync/reprint-pull';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
 import {
 	DEFAULT_COLOR_SCHEME,
@@ -22,10 +29,8 @@ import {
 	getColorTint,
 	getDefaultSidebarChatSort,
 	SIDEBAR_PINNED_SORTS,
-	LIVE_SITE_SORTS,
 	SIDEBAR_SITE_SORTS,
 	SIDEBAR_CHAT_SORTS,
-	SIDEBAR_MODES,
 	INTERFACE_PREFERENCE_DEFAULTS,
 	QUIT_SITES_BEHAVIORS,
 	SUPPORTED_COLOR_SCHEMES,
@@ -35,10 +40,11 @@ import { SUPPORTED_BROWSERS, type SupportedBrowser } from './browser';
 import {
 	applySidebarChatOrder,
 	applySidebarSectionChange,
+	applySidebarSiteNameChange,
+	sidebarSiteNameChangeSchema,
 	applySidebarSiteOrder,
 	applyWorkspaceSiteOrder,
 	sidebarSectionChangeSchema,
-	sidebarSectionEditSchema,
 	sidebarSectionsSchema,
 	withSidebarSectionSorts,
 	type SidebarSection,
@@ -51,10 +57,8 @@ import type {
 	PreviewToolbarAction,
 	QuitSitesBehavior,
 	SidebarPinnedSort,
-	LiveSiteSort,
 	SidebarSiteSort,
 	SidebarChatSort,
-	SidebarMode,
 } from '@studio/common/lib/user-settings/preferences';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
 
@@ -80,16 +84,12 @@ export interface UserPreferences extends ColorTint {
 	// The sidebar's Pinned group, in order, as site and chat keys.
 	sidebarPins: string[];
 	sidebarSections: SidebarSection[];
-	sidebarLiveSections: SidebarSection[];
-	sidebarLiveGroupOrder: string[];
-	sidebarLiveSiteSort?: LiveSiteSort;
-	sidebarLiveSiteOrder: string[];
 	sidebarGroupOrder: string[];
 	sidebarPinnedSort: SidebarPinnedSort;
 	sidebarSiteSort: SidebarSiteSort;
 	sidebarSiteOrder?: string[];
 	sidebarChatSort: SidebarChatSort;
-	sidebarMode: SidebarMode;
+	sidebarSiteNames?: Record< string, string >;
 	// Each site's chats in the order the user dragged them into, by site id.
 	sidebarChatOrder: Record< string, string[] >;
 	// The pinned browser shortcuts, in toolbar order.
@@ -102,10 +102,21 @@ export interface UserPreferences extends ColorTint {
 	autoStartSiteOnChat: boolean;
 	openChatOnSiteStart: boolean;
 	hideFrontendAdminBar: boolean;
+	followUpBehavior: 'queue' | 'steer';
 	batchAnnotations: boolean;
-	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup. Absent while the
-	// Reprint pull isn't available.
-	reprintPull?: boolean;
+	// Offer a next message in the composer once a reply ends.
+	promptSuggestions: boolean;
+	// Multiplayer mode, an experimental feature. Read-only.
+	multiplayer: boolean;
+	// Voice input, an experimental feature that also needs a speech engine for this computer. Read-only.
+	voiceInput: boolean;
+	// The microphone voice input records, by name: its id differs in each browser. `null` is the
+	// system's default.
+	microphone: string | null;
+	// The speech model voice input uses.
+	speechModel: SpeechModelId;
+	// The experimental features offered in Settings, and whether each is on.
+	experimentalFeatures: Partial< Record< ExperimentalFeatureId, boolean > >;
 	// Studio Code acts without asking for confirmation, unless an action could do
 	// grave harm beyond a site. Off is Ask, the default.
 	agentAutoMode: boolean;
@@ -135,6 +146,7 @@ const previewToolbarSchema = z
 	.array( z.enum( PREVIEW_TOOLBAR_ACTIONS ) )
 	.transform( ( actions ) => [ ...new Set( actions ) ] );
 const sidebarPinsSchema = z.array( z.string() );
+const sidebarSiteNamesSchema = z.record( z.string(), z.string() );
 const sidebarChatOrderSchema = z.record( z.string(), z.array( z.string() ) );
 const sidebarSiteSortSchema = z.enum( SIDEBAR_SITE_SORTS ).catch( 'manual' );
 
@@ -161,15 +173,11 @@ export const userPreferencesPatchSchema = z.object( {
 	sidebarPinToAdd: z.string().min( 1 ).optional(),
 	previewToolbar: previewToolbarSchema.nullish(),
 	sidebarSectionChange: sidebarSectionChangeSchema.optional(),
-	sidebarLiveSectionChange: sidebarSectionEditSchema.optional(),
-	sidebarLiveGroupOrder: z.array( z.string() ).optional(),
-	sidebarLiveSiteSort: z.enum( LIVE_SITE_SORTS ).optional(),
-	sidebarLiveSiteOrder: z.array( z.string() ).optional(),
 	sidebarGroupOrder: z.array( z.string() ).optional(),
 	sidebarPinnedSort: z.enum( SIDEBAR_PINNED_SORTS ).nullish(),
 	sidebarSiteSort: z.enum( SIDEBAR_SITE_SORTS ).nullish(),
 	sidebarChatSort: z.enum( SIDEBAR_CHAT_SORTS ).nullish(),
-	sidebarMode: z.enum( SIDEBAR_MODES ).nullish(),
+	sidebarSiteNameChange: sidebarSiteNameChangeSchema.optional(),
 	sidebarChatOrder: sidebarChatOrderSchema.nullish(),
 	showRecentChats: z.boolean().nullish(),
 	confirmChatArchive: z.boolean().nullish(),
@@ -177,8 +185,14 @@ export const userPreferencesPatchSchema = z.object( {
 	autoStartSiteOnChat: z.boolean().nullish(),
 	openChatOnSiteStart: z.boolean().nullish(),
 	hideFrontendAdminBar: z.boolean().nullish(),
+	followUpBehavior: z.enum( [ 'queue', 'steer' ] ).nullish(),
 	batchAnnotations: z.boolean().nullish(),
-	reprintPull: z.boolean().nullish(),
+	promptSuggestions: z.boolean().nullish(),
+	experimentalFeatureChange: z
+		.object( { id: z.enum( EXPERIMENTAL_FEATURE_IDS ), enabled: z.boolean() } )
+		.optional(),
+	microphone: z.string().min( 1 ).nullish(),
+	speechModel: z.enum( SPEECH_MODEL_IDS ).nullish(),
 	agentAutoMode: z.boolean().nullish(),
 	checkpointsEnabled: z.boolean().nullish(),
 	accentColor: z
@@ -208,22 +222,21 @@ const STORED_KEYS = [
 	[ 'sidebarPins', 'sidebarPins' ],
 	[ 'previewToolbar', 'previewToolbar' ],
 	[ 'sidebarPinnedSort', 'sidebarPinnedSort' ],
-	[ 'sidebarLiveGroupOrder', 'sidebarLiveGroupOrder' ],
-	[ 'sidebarLiveSiteSort', 'sidebarLiveSiteSort' ],
-	[ 'sidebarLiveSiteOrder', 'sidebarLiveSiteOrder' ],
 	[ 'sidebarGroupOrder', 'sidebarGroupOrder' ],
 	[ 'sidebarSiteSort', 'sidebarSiteSort' ],
 	[ 'sidebarChatSort', 'sidebarChatSort' ],
 	[ 'sidebarChatOrder', 'sidebarChatOrder' ],
-	[ 'sidebarMode', 'sidebarMode' ],
 	[ 'showRecentChats', 'showRecentChats' ],
 	[ 'confirmChatArchive', 'confirmChatArchive' ],
 	[ 'autoCollapseSites', 'autoCollapseSites' ],
 	[ 'autoStartSiteOnChat', 'autoStartSiteOnChat' ],
 	[ 'openChatOnSiteStart', 'openChatOnSiteStart' ],
 	[ 'hideFrontendAdminBar', 'hideFrontendAdminBar' ],
+	[ 'followUpBehavior', 'followUpBehavior' ],
 	[ 'batchAnnotations', 'batchAnnotations' ],
-	[ 'reprintPull', 'reprintPull' ],
+	[ 'promptSuggestions', 'promptSuggestions' ],
+	[ 'microphone', 'microphone' ],
+	[ 'speechModel', 'speechModel' ],
 	[ 'agentAutoMode', 'agentAutoMode' ],
 	[ 'checkpointsEnabled', 'checkpointsEnabled' ],
 	[ 'accentColor', 'accentColor' ],
@@ -251,6 +264,18 @@ export async function readDefaultSiteDirectory( sitesRoot: string ): Promise< st
 	return getDefaultSiteDirectory( ( await readConfig() ).preferences, sitesRoot );
 }
 
+/** The thinking level set for one of the user's favorite models in settings, if any. */
+export async function readPinnedModelEffort(
+	provider: string,
+	model: string
+): Promise< ThinkingLevel | undefined > {
+	const { preferences } = await readConfig();
+	const key = provider + ':' + model;
+	return readPinnedModels( preferences ).includes( key )
+		? pinnedModelEffortsSchema.catch( {} ).parse( preferences.pinnedModelEfforts )[ key ]
+		: undefined;
+}
+
 export async function readUserPreferences( {
 	sitesRoot,
 }: UserPreferencesContext ): Promise< UserPreferences > {
@@ -259,6 +284,7 @@ export async function readUserPreferences( {
 		autoStartSiteOnChat,
 		openChatOnSiteStart,
 		batchAnnotations,
+		promptSuggestions,
 		showRecentChats,
 		autoCollapseSites,
 	} = INTERFACE_PREFERENCE_DEFAULTS;
@@ -294,19 +320,15 @@ export async function readUserPreferences( {
 			.catch( [ ...DEFAULT_PREVIEW_TOOLBAR ] )
 			.parse( config.previewToolbar ),
 		sidebarGroupOrder: z.array( z.string() ).catch( [] ).parse( config.sidebarGroupOrder ),
-		sidebarLiveGroupOrder: z.array( z.string() ).catch( [] ).parse( config.sidebarLiveGroupOrder ),
-		sidebarLiveSiteSort: z
-			.enum( LIVE_SITE_SORTS )
-			.optional()
-			.catch( undefined )
-			.parse( config.sidebarLiveSiteSort ),
-		sidebarLiveSiteOrder: z.array( z.string() ).catch( [] ).parse( config.sidebarLiveSiteOrder ),
-		sidebarLiveSections: sidebarSectionsSchema.catch( [] ).parse( config.sidebarLiveSections ),
 		sidebarSections: withSidebarSectionSorts(
 			sidebarSectionsSchema.catch( [] ).parse( config.sidebarSections ),
 			sidebarSiteSort,
 			sidebarChatSort
 		),
+		sidebarSiteNames: sidebarSiteNamesSchema
+			.optional()
+			.catch( undefined )
+			.parse( config.sidebarSiteNames ),
 		sidebarChatOrder,
 		sidebarPinnedSort: z
 			.enum( SIDEBAR_PINNED_SORTS )
@@ -315,7 +337,6 @@ export async function readUserPreferences( {
 		sidebarSiteSort,
 		sidebarSiteOrder: sidebarSiteOrderSchema.parse( config.sidebarSiteOrder ),
 		sidebarChatSort,
-		sidebarMode: z.enum( SIDEBAR_MODES ).catch( 'local' ).parse( config.sidebarMode ),
 		showRecentChats: z.boolean().catch( showRecentChats ).parse( config.showRecentChats ),
 		confirmChatArchive: config.confirmChatArchive !== false,
 		autoCollapseSites: z.boolean().catch( autoCollapseSites ).parse( config.autoCollapseSites ),
@@ -328,7 +349,13 @@ export async function readUserPreferences( {
 			.catch( openChatOnSiteStart )
 			.parse( config.openChatOnSiteStart ),
 		batchAnnotations: z.boolean().catch( batchAnnotations ).parse( config.batchAnnotations ),
-		reprintPull: isReprintPullAvailable() ? config.reprintPull !== false : undefined,
+		promptSuggestions: z.boolean().catch( promptSuggestions ).parse( config.promptSuggestions ),
+		multiplayer: isMultiplayerEnabled(),
+		voiceInput: isVoiceInputEnabled(),
+		microphone: nonEmptyString.safeParse( config.microphone ).data ?? null,
+		speechModel: getSpeechModel(),
+		experimentalFeatures: await readExperimentalFeatures(),
+		followUpBehavior: config.followUpBehavior === 'steer' ? 'steer' : 'queue',
 		agentAutoMode: config.agentAutoMode === true,
 		hideFrontendAdminBar: z
 			.boolean()
@@ -371,6 +398,11 @@ export async function writeQuitSitesBehavior( behavior: QuitSitesBehavior ): Pro
 	await updateConfig( ( { preferences } ) => {
 		preferences.quitSitesBehavior = behavior;
 	} );
+}
+
+/** Whether a run suggests the user's next message once its reply ends. */
+export async function readPromptSuggestions(): Promise< boolean > {
+	return ( await readConfig() ).preferences.promptSuggestions !== false;
 }
 
 export async function readAgentAutoMode( sessionId?: string ): Promise< boolean > {
@@ -450,14 +482,11 @@ export async function writeUserPreferences(
 		await record();
 	}
 
-	// Older servers use the full list. Here the new pin is appended under the config lock.
-	const entries = STORED_KEYS.filter(
-		( [ key ] ) => key in patch && ! ( key === 'sidebarPins' && patch.sidebarPinToAdd )
-	);
+	const entries = STORED_KEYS.filter( ( [ key ] ) => key in patch );
 	const update = 'hideFrontendAdminBar' in patch ? updateConfigAndMuPluginSettings : updateConfig;
 	await update( ( { preferences, sites } ) => {
 		const stored: Preferences = preferences;
-		const change = patch.sidebarLiveSectionChange ?? patch.sidebarSectionChange;
+		const change = patch.sidebarSectionChange;
 		if (
 			Array.isArray( stored.sidebarSections ) &&
 			( 'sidebarSiteSort' in patch ||
@@ -498,14 +527,23 @@ export async function writeUserPreferences(
 			else delete efforts[ key ];
 			stored.pinnedModelEfforts = efforts;
 		}
+		if ( patch.experimentalFeatureChange ) {
+			const { id, enabled } = patch.experimentalFeatureChange;
+			preferences.experimentalFeatures = { ...preferences.experimentalFeatures, [ id ]: enabled };
+		}
+		if ( patch.sidebarSiteNameChange ) {
+			stored.sidebarSiteNames = applySidebarSiteNameChange(
+				sidebarSiteNamesSchema.catch( {} ).parse( stored.sidebarSiteNames ),
+				patch.sidebarSiteNameChange
+			);
+		}
 		if ( patch.sidebarPinToAdd ) {
 			const pins = sidebarPinsSchema.catch( [] ).parse( stored.sidebarPins );
 			if ( ! pins.includes( patch.sidebarPinToAdd ) )
 				stored.sidebarPins = [ ...pins, patch.sidebarPinToAdd ];
 		}
 		if ( change ) {
-			const key = patch.sidebarLiveSectionChange ? 'sidebarLiveSections' : 'sidebarSections';
-			const sections = sidebarSectionsSchema.catch( [] ).parse( stored[ key ] );
+			const sections = sidebarSectionsSchema.catch( [] ).parse( stored.sidebarSections );
 			const pins = sidebarPinsSchema.catch( [] ).parse( stored.sidebarPins );
 			if ( change.type === 'reorderSite' ) {
 				const sort = sections.find( ( section ) => section.id === change.sectionId )?.siteSort;
@@ -535,7 +573,7 @@ export async function writeUserPreferences(
 				);
 			} else {
 				const result = applySidebarSectionChange( sections, pins, change );
-				stored[ key ] = result.sidebarSections;
+				stored.sidebarSections = result.sidebarSections;
 				stored.sidebarPins = result.sidebarPins;
 			}
 		}

@@ -1,5 +1,9 @@
 .root {
-	position: relative;
+	/* Stay at the window edge while the workspace slides beside the sidebar. */
+	position: fixed;
+	inset-block-start: var( --band-inset );
+	inset-inline-start: var( --sidebar-toggle-start );
+	z-index: var( --z-band );
 	display: inline-flex;
 	flex-shrink: 0;
 	-webkit-app-region: no-drag;
@@ -12,7 +16,44 @@
 }
 
 .headerSlot {
+	--navigation-start: calc(
+		var( --sidebar-toggle-start ) + var( --control-size ) + var( --band-gap )
+	);
+	--arrows-width: calc( 2 * var( --control-size ) + var( --sidebar-action-gap ) );
+
+	/* Expand the space for the fixed toggle as the sidebar gives it up.
+	   Include the header gap in the transition so the docked slot takes no room. */
 	display: inline-flex;
+	justify-content: flex-end;
 	flex-shrink: 0;
-	gap: var( --band-gap );
+	margin-inline-start: calc( -1 * var( --band-gap ) );
+	width: calc(
+		( var( --navigation-start ) - var( --band-inset ) + var( --navigation-width, 0px ) ) *
+			var( --sidebar-collapse )
+	);
+	transition: width var( --sidebar-duration ) var( --motion-ease-layout );
+}
+
+@media ( width < 375px ) {
+	.headerSlot > [role='group'] {
+		display: none;
+	}
+}
+
+@media ( width >= 375px ) {
+	.headerSlot:has( > [role='group'] ) {
+		--navigation-width: calc( var( --arrows-width ) + var( --band-gap ) );
+	}
+
+	.headerSlot > [role='group'] {
+		--docked-start: calc( var( --sidebar-width ) - var( --space-3 ) - var( --arrows-width ) );
+		position: fixed;
+		inset-block-start: var( --band-inset );
+		inset-inline-start: calc(
+			var( --docked-start ) + ( var( --navigation-start ) - var( --docked-start ) ) *
+				var( --sidebar-collapse )
+		);
+		z-index: var( --z-band );
+		transition: inset-inline-start var( --sidebar-duration ) var( --motion-ease-layout );
+	}
 }

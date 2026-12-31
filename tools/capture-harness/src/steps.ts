@@ -197,7 +197,8 @@ export const HELPERS: Record< ( typeof HELPER_NAMES )[ number ], Helper > = {
 		await glideTo( ctx, button );
 		await button.click();
 		// The menu itself, not one of its items: items are renamed and regrouped between releases.
-		await ctx.w.getByRole( 'menu', { name: 'Site menu', exact: true } ).waitFor();
+		// It is named after the site, so it is found by role alone.
+		await ctx.w.getByRole( 'menu' ).first().waitFor();
 	},
 
 	/**

@@ -17,6 +17,7 @@ type SidebarPreferences = Partial<
 		| 'sidebarPinToAdd'
 		| 'sidebarGroupOrder'
 		| 'sidebarPins'
+		| 'sidebarSiteNameChange'
 		| 'sidebarChatOrder'
 		| 'sidebarPinnedSort'
 		| 'sidebarSiteSort'
@@ -45,7 +46,6 @@ export const chatPinKey = ( sessionId: string ) => `chat:${ sessionId }`;
 
 // The sidebar's preferences, kept in the config file so both Studio apps share them.
 export function useSidebarPreferences() {
-	const queryClient = useQueryClient();
 	const { mutateAsync } = useSaveUserPreferences();
 	const preferences = useUserPreferences().data;
 
@@ -66,18 +66,14 @@ export function useSidebarPreferences() {
 	};
 
 	return {
+		saveForForm: ( patch: SidebarPreferences ) => mutateAsync( patch ),
 		saveAsync,
 		moveSitesToSection: ( siteIds: string[], sectionId?: string ) =>
 			save( { sidebarSectionChange: { type: 'moveSites', siteIds, sectionId } } ),
-		pinSite: ( siteId: string ) => {
-			const key = sitePinKey( siteId );
-			const pins =
-				queryClient.getQueryData< UserPreferences >( USER_PREFERENCES_QUERY_KEY )?.sidebarPins ??
-				[];
-			save( { sidebarPinToAdd: key, sidebarPins: [ ...new Set( [ ...pins, key ] ) ] } );
-		},
+		pinSite: ( siteId: string ) => save( { sidebarPinToAdd: sitePinKey( siteId ) } ),
 		customSections: preferences?.sidebarSections,
 		groupOrder: preferences?.sidebarGroupOrder,
+		siteNames: preferences?.sidebarSiteNames,
 		siteOrder: preferences?.sidebarSiteOrder,
 		pins: preferences?.sidebarPins ?? NO_PINS,
 		chatOrder: preferences?.sidebarChatOrder ?? NO_ORDER,
@@ -89,6 +85,25 @@ export function useSidebarPreferences() {
 		showRecentChats: preferences?.showRecentChats !== false,
 		autoCollapseSites: preferences?.autoCollapseSites !== false,
 		save,
+	};
+}
+
+export function useForgetSidebarChats() {
+	const client = useQueryClient();
+	const { save } = useSidebarPreferences();
+	return ( siteId: string, ids: Set< string > ) => {
+		const current = client.getQueryData< UserPreferences >( USER_PREFERENCES_QUERY_KEY );
+		const pins = current?.sidebarPins ?? [];
+		const order = current?.sidebarChatOrder?.[ siteId ] ?? [];
+		const removedPins = new Set( [ ...ids ].map( chatPinKey ) );
+		const sidebarPins = pins.filter( ( pin ) => ! removedPins.has( pin ) );
+		const remaining = order.filter( ( id ) => ! ids.has( id ) );
+		const patch: SidebarPreferences = {};
+		if ( sidebarPins.length !== pins.length ) patch.sidebarPins = sidebarPins;
+		if ( remaining.length !== order.length ) {
+			patch.sidebarChatOrder = { ...current?.sidebarChatOrder, [ siteId ]: remaining };
+		}
+		if ( Object.keys( patch ).length ) save( patch );
 	};
 }
 

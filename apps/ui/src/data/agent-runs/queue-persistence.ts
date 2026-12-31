@@ -1,3 +1,5 @@
+import { toast } from '@/data/app-messages';
+import { __ } from '@wordpress/i18n';
 import { initialAgentRunState, type QueuedPrompt, type SessionStateStore } from './store';
 import type { Connector } from '@/data/core';
 
@@ -17,19 +19,27 @@ export function persistChatQueues( store: SessionStateStore, connector: Connecto
 			const last = saved[ sessionId ] ?? initialAgentRunState;
 			if (
 				state.queuedPrompts === last.queuedPrompts &&
-				state.queuePauseReason === last.queuePauseReason
+				state.queuePauseReason === last.queuePauseReason &&
+				state.sendingPrompt === last.sendingPrompt
 			)
 				continue;
 			const queue = {
 				pauseReason: state.queuePauseReason ?? undefined,
-				messages: state.queuedPrompts,
+				messages: state.sendingPrompt
+					? [ state.sendingPrompt, ...state.queuedPrompts ]
+					: state.queuedPrompts,
 			};
 			// Chained, so a chat's writes land in order.
 			writes.set(
 				sessionId,
 				( writes.get( sessionId ) ?? Promise.resolve() )
 					.then( () => saveChatQueue( sessionId, queue ) )
-					.catch( () => undefined )
+					.catch( () => {
+						toast.error(
+							__( 'Couldn’t save the queue. Changes may be lost when you close the app.' ),
+							{ id: 'queue-save-' + sessionId }
+						);
+					} )
 			);
 		}
 		saved = states;

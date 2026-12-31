@@ -32,6 +32,10 @@ export function PickerMenu( {
 	valueIcon?: ReactNode;
 	children: ReactNode;
 } ) {
+	// The gallery moves the mounted composer into its dialog without changing
+	// its React ancestors. Use the dialog portal so menus stay above the backdrop.
+	const container =
+		anchor?.closest( '[data-slot="dialog-content"]' )?.parentElement ?? anchor?.ownerDocument.body;
 	return (
 		<Menu.Root modal={ false } open={ open } onOpenChange={ onOpenChange }>
 			<Menu.Trigger
@@ -54,7 +58,7 @@ export function PickerMenu( {
 			<Menu.Popup
 				side="top"
 				align="start"
-				container={ anchor?.ownerDocument.body }
+				container={ container }
 				className={ styles.modelMenu }
 				finalFocus={ finalFocus }
 				aria-label={ menuLabel }

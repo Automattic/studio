@@ -1,7 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { wpcomClient } from '../../api';
 import { wpcomProvider } from '../../descriptor';
+import { fetchSyncableSites } from '../api';
 import { withWpcomDetails } from '../site';
 import { transformSitesResponse } from '../transform';
+
+vi.mock( '../../api' );
 
 // WordPress.com only returns options.software_version for Atomic/Jetpack
 // sites. Simple sites — which includes Business plans that have not yet been
@@ -63,6 +67,28 @@ function atomicSite() {
 	};
 }
 
+it( 'requests and preserves channel access separately from bot access', async () => {
+	const get = vi.fn().mockResolvedValue( {
+		sites: [
+			{ ...atomicSite(), site_agent: false, site_agent_channels: true },
+			{ ...atomicSite(), ID: 4, site_agent_channels: false },
+			{ ...atomicSite(), ID: 5, site_agent_channels: 'true' },
+			{ ...atomicSite(), ID: 6 },
+		],
+	} );
+	vi.mocked( wpcomClient ).mockReturnValue( { req: { get } } as never );
+
+	const sites = await fetchSyncableSites( 'token' );
+	expect( get.mock.calls[ 0 ][ 1 ].fields.split( ',' ) ).toContain( 'site_agent_channels' );
+	expect( sites.map( ( site ) => site.hasChannels ) ).toEqual( [
+		true,
+		false,
+		undefined,
+		undefined,
+	] );
+	expect( sites[ 0 ].agents ).toBeUndefined();
+} );
+
 describe( 'transformSitesResponse', () => {
 	it.each( [
 		[ { site_agent: false }, undefined ],
@@ -76,10 +102,34 @@ describe( 'transformSitesResponse', () => {
 			},
 			[ { id: 'site-agent', name: 'Franklin Jr.', icon: 'https://example.com/avatar.png' } ],
 		],
-	] )( 'lists the site agent, by its name when it has one (%o)', ( fields, agents ) => {
-		const [ site ] = transformSitesResponse( [ { ...atomicSite(), ...fields } ] );
-		expect( site.agents ).toEqual( agents );
-	} );
+		[
+			{
+				site_agent: true,
+				site_agent_models: [
+					{ id: 'strong', name: 'Claude Opus 5.5' },
+					{ id: 'fast', name: 'Claude Haiku 5.5' },
+				],
+				site_agent_default_model: 'strong',
+			},
+			[
+				{
+					id: 'site-agent',
+					name: 'Site agent',
+					models: [
+						{ id: 'strong', name: 'Claude Opus 5.5' },
+						{ id: 'fast', name: 'Claude Haiku 5.5' },
+					],
+					defaultModel: 'strong',
+				},
+			],
+		],
+	] )(
+		'lists the site agent, by its name when it has one, with the models it offers (%o)',
+		( fields, agents ) => {
+			const [ site ] = transformSitesResponse( [ { ...atomicSite(), ...fields } ] );
+			expect( site.agents ).toEqual( agents );
+		}
+	);
 
 	it.each( [
 		{ plan: { ...simpleBusinessSite().plan, is_free: false }, paid: true },

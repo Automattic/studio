@@ -12,16 +12,18 @@ describe( 'the site agent connection', () => {
 			jsonrpc: '2.0',
 			id: 1,
 			result: {
-				kind: 'status-update',
-				taskId: 'task-1',
-				contextId: 'chat-1',
-				status: {
-					state: 'completed',
-					message: {
-						parts: [ { kind: 'text', text: 'The site title is now **Corner Bakery**.' } ],
+				statusUpdate: {
+					taskId: 'task-1',
+					contextId: 'chat-1',
+					status: {
+						state: 'TASK_STATE_COMPLETED',
+						message: {
+							messageId: 'message-1',
+							role: 'ROLE_AGENT',
+							parts: [ { text: 'The site title is now **Corner Bakery**.' } ],
+						},
 					},
 				},
-				final: true,
 			},
 		};
 		const fetchMock = vi.fn( async () => new Response( `data: ${ JSON.stringify( final ) }\n\n` ) );
@@ -39,7 +41,11 @@ describe( 'the site agent connection', () => {
 		const [ url, init ] = fetchMock.mock.calls[ 0 ] as unknown as [ string, RequestInit ];
 		expect( url ).toBe( 'https://public-api.wordpress.com/wpcom/v2/sites/123/ai/agent/site-agent' );
 		expect( new Headers( init.headers ).get( 'Authorization' ) ).toBe( 'Bearer token' );
-		expect( JSON.parse( String( init.body ) ).params.message.contextId ).toBe( 'chat-1' );
+		expect( new Headers( init.headers ).get( 'A2A-Version' ) ).toBe( '1.0' );
+		expect( JSON.parse( String( init.body ) ) ).toMatchObject( {
+			method: 'SendStreamingMessage',
+			params: { message: { role: 'ROLE_USER', contextId: 'chat-1' } },
+		} );
 		expect( message ).toMatchObject( {
 			stopReason: 'stop',
 			content: [ { type: 'text', text: 'The site title is now **Corner Bakery**.' } ],

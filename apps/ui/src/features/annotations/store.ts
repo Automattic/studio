@@ -14,6 +14,7 @@ export interface PreviewAnnotation extends VisualAnnotation {
 	drawing?: AnnotationDrawing;
 	images: ComposerImageAttachment[];
 	capturedImageId?: string;
+	regionMarker?: { left: number; top: number };
 	// Saved to the chat draft, so the composer sends it with the next message.
 	staged?: boolean;
 	batched?: boolean;
@@ -216,6 +217,24 @@ export function editAnnotation( siteId: string, id: string ) {
 	return true;
 }
 
+// Moving the marker is a layout update, so a batched note stays staged.
+export function setRegionMarker(
+	siteId: string,
+	id: string,
+	regionMarker: PreviewAnnotation[ 'regionMarker' ]
+) {
+	update( siteId, ( current ) => {
+		if ( current.editingId !== id ) return current;
+		const previous = current.notes.find( ( note ) => note.id === id )?.regionMarker;
+		if ( previous?.left === regionMarker?.left && previous?.top === regionMarker?.top )
+			return current;
+		return {
+			...current,
+			notes: current.notes.map( ( note ) => ( note.id === id ? { ...note, regionMarker } : note ) ),
+		};
+	} );
+}
+
 export function changeAnnotation(
 	siteId: string,
 	id: string,
@@ -298,7 +317,7 @@ export function removeAnnotations( siteId: string, ids: string[] ) {
 	} ) );
 }
 
-type AnnotationSendRequest = { siteId: string; noteIds?: string[] };
+type AnnotationSendRequest = { siteId: string; noteIds?: string[]; conversationId?: string };
 
 // A request to send notes from the preview, held until a chat for that site
 // takes it. Without `noteIds` it sends the chat draft with every note; with
@@ -315,13 +334,20 @@ export function requestAnnotationSend( request: AnnotationSendRequest ) {
 	sendListeners.forEach( ( listener ) => listener() );
 }
 
+export function cancelConversationAnnotationSend( siteId: string, conversationId: string ) {
+	if ( pendingSend?.siteId !== siteId || pendingSend.conversationId !== conversationId ) return;
+	pendingSend = null;
+	setSending( siteId, false );
+}
+
 // `onRequest` returns the send, if it starts one, so the preview can show it in flight.
 export function subscribeAnnotationSend(
 	siteId: string,
-	onRequest: ( request: AnnotationSendRequest ) => Promise< unknown > | void
+	onRequest: ( request: AnnotationSendRequest ) => Promise< unknown > | void,
+	conversationId?: string
 ) {
 	const listener = () => {
-		if ( pendingSend?.siteId === siteId ) {
+		if ( pendingSend?.siteId === siteId && pendingSend.conversationId === conversationId ) {
 			const request = pendingSend;
 			pendingSend = null;
 			void Promise.resolve( onRequest( request ) )

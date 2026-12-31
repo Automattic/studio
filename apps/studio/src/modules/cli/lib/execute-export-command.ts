@@ -10,44 +10,25 @@ type ExportCliLifecycleEventEmitter = TypedEventEmitter< ExportCliLifecycleEvent
 
 export function executeExportCliCommand(
 	siteId: string,
-	args: string[],
-	options: {
-		abortSignal?: AbortSignal;
-	} = {}
+	args: string[]
 ): ExportCliLifecycleEventEmitter {
-	const [ cliEventEmitter, childProcess ] = executeCliCommand( args, {
+	const [ cliEventEmitter ] = executeCliCommand( args, {
 		output: 'capture',
 		logPrefix: siteId,
 	} );
 	const lifecycleEventEmitter = new TypedEventEmitter< ExportCliLifecycleEventMap >();
 	let structuredExportError: unknown;
 	let didEmitFinalLifecycleEvent = false;
-	const { abortSignal } = options;
-
-	function abortExportProcess() {
-		childProcess.kill( 'SIGTERM' );
-		emitFailure( new Error( 'Export aborted' ) );
-	}
 
 	function emitFailure( error: Error ) {
 		if ( didEmitFinalLifecycleEvent ) {
 			return;
 		}
 		didEmitFinalLifecycleEvent = true;
-		abortSignal?.removeEventListener( 'abort', abortExportProcess );
-
 		lifecycleEventEmitter.emit( 'failed', {
 			error,
 			displayError: structuredExportError ?? error,
 		} );
-	}
-
-	if ( abortSignal ) {
-		if ( abortSignal.aborted ) {
-			queueMicrotask( abortExportProcess );
-		} else {
-			abortSignal.addEventListener( 'abort', abortExportProcess, { once: true } );
-		}
 	}
 
 	cliEventEmitter.on( 'data', ( { data } ) => {
@@ -73,7 +54,6 @@ export function executeExportCliCommand(
 			return;
 		}
 		didEmitFinalLifecycleEvent = true;
-		abortSignal?.removeEventListener( 'abort', abortExportProcess );
 		lifecycleEventEmitter.emit( 'completed' );
 	} );
 

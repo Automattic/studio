@@ -4,9 +4,28 @@
 	padding: var( --dialog-inset ) var( --dialog-inset ) 0;
 }
 
+.narrowSidebar {
+	width: 100%;
+	box-shadow: none;
+}
+
+.focusTitle:focus {
+	outline: none;
+}
+
 .search {
 	width: auto;
 	margin: var( --dialog-inset ) var( --dialog-inset ) 0;
+}
+
+.sectionList {
+	min-block-size: 0;
+	overflow-y: auto;
+}
+
+.searchResults {
+	max-block-size: none;
+	margin: var( --dialog-inset );
 }
 
 .empty {
@@ -52,12 +71,6 @@
 .checkpointActions {
 	display: flex;
 	gap: var( --space-2 );
-}
-
-.empty {
-	padding: var( --space-4 ) var( --space-5 );
-	color: var( --muted-foreground );
-	font-size: var( --text-xs );
 }
 
 .content :global( [data-variant='settings'] > [data-settings-match] ) {

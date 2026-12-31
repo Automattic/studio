@@ -57,6 +57,8 @@ export const metaProvider: Provider< MetaConfig > = {
 	ai: {
 		models: META_AI_MODELS,
 		defaultModel: 'muse-spark-1.3',
+		designModel: 'muse-wonder-1.0',
+		cheapModel: 'muse-ember-1.1',
 		catalog: { prefixes: [ 'muse-' ] },
 		generatesImages: () => true,
 	},

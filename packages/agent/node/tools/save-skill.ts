@@ -4,8 +4,31 @@ import { createGlobalSkill } from '@studio/common/lib/global-skills';
 import { getGlobalSkillsDirectory } from '@studio/common/lib/well-known-paths';
 import { Type } from 'typebox';
 import { RESERVED_SKILL_NAMES } from '@studio/agent/protocol/reserved-skill-names';
-import { defineTool, LOCAL_CHANGE } from './define-tool';
-import { textResult } from './utils';
+import { defineTool, LOCAL_CHANGE } from '@studio/agent/core/tools/define-tool';
+import { textResult } from '@studio/agent/core/tools/utils';
+import { getSkillId } from '@studio/common/lib/skill-draft';
+import { botSkillSchema } from '@studio/common/sites/bot-skills';
+import type { BotSkill } from '@studio/common/sites/bot-skills';
+
+export function createSaveBotSkillTool( save: ( skill: BotSkill ) => Promise< void > ) {
+	return defineTool(
+		'save_skill',
+		'When the user asks you to save or change a skill, save it for yourself only. Saving the same name replaces its instructions.',
+		{
+			name: Type.String( { description: 'A short name for the task.' } ),
+			description: Type.String( { description: 'One line saying when to use it.' } ),
+			instructions: Type.String( { description: 'The steps to follow, in Markdown.' } ),
+		},
+		async ( args ) => {
+			const skill = botSkillSchema.parse( { ...args, name: getSkillId( args.name ) } );
+			await save( skill );
+			return textResult(
+				`Saved your own /${ skill.name } skill. You can load it starting with the next reply.`
+			);
+		},
+		{ annotations: LOCAL_CHANGE }
+	);
+}
 
 export const saveSkillTool = defineTool(
 	'save_skill',

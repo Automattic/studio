@@ -1,33 +1,15 @@
 import { Menu } from '@studio/ds';
-import {
-	ChatIcon,
-	ChatOffIcon,
-	PinIcon,
-	SquarePenIcon,
-	UnpinIcon,
-	WordPressIcon,
-} from '@studio/ds/icons';
+import { PinIcon, SquarePenIcon, UnpinIcon, WordPressIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
-import { useContext } from 'react';
-import { PanelCommandContext } from '@/data/use-panel-command';
 
-export function SiteChatMenuItems( { siteId, newChat }: { siteId: string; newChat?: () => void } ) {
-	const panel = useContext( PanelCommandContext );
-	const chatPanel = panel?.siteId === siteId ? panel : undefined;
-	if ( ! newChat ) return null;
+export function SiteNewChatMenuItem( { newChat }: { newChat: () => void } ) {
 	return (
 		<>
 			<Menu.Item onClick={ newChat }>
 				<SquarePenIcon />
 				{ __( 'New chat' ) }
 			</Menu.Item>
-			{ chatPanel?.toggleChat && (
-				<Menu.Item onClick={ chatPanel.toggleChat }>
-					{ chatPanel.chatHidden ? <ChatIcon /> : <ChatOffIcon /> }
-					{ chatPanel.chatHidden ? __( 'Show chat' ) : __( 'Hide chat' ) }
-				</Menu.Item>
-			) }
 			<Menu.Separator />
 		</>
 	);

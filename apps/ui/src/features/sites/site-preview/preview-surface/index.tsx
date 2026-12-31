@@ -9,6 +9,7 @@ import {
 } from '@/features/sites/site-preview/browser-state';
 import { forwardCommandPaletteShortcut } from '@/lib/keyboard';
 import { ResponsiveViewport } from '../responsive-preview/viewport';
+import { useFrameInspector, type FrameInspectorProps } from './frame-inspector';
 import styles from './style.module.css';
 import type { ResponsivePreviewSettings } from '@/data/responsive-preview';
 import type { BrowserCommand } from '@/features/sites/site-preview/browser-state';
@@ -71,7 +72,8 @@ function getIframePage( iframe: HTMLIFrameElement ) {
 }
 
 // Non-Electron fallback: plain iframe. Reloads by remounting; back/forward aren't reachable from
-// the host, and the annotation inspector can't reach a cross-origin frame's pages.
+// the host. The bridge the site prints in its pages reports navigation and runs the annotation
+// inspector.
 export function FrameSurface( {
 	src,
 	title,
@@ -83,7 +85,8 @@ export function FrameSurface( {
 	onCommandHandled,
 	onAdminBarVisibilityChange,
 	onOpenLinkInTab,
-}: {
+	...inspectorProps
+}: FrameInspectorProps & {
 	src: string;
 	title: string;
 	onLoad: ( src: string ) => void;
@@ -105,6 +108,7 @@ export function FrameSurface( {
 		onOpenLinkInTab,
 	} );
 	const navigationId = useRef( 0 );
+	const loadInspector = useFrameInspector( ref, navigationId, inspectorProps );
 	const pendingProbe = useRef( 0 );
 	const reportedPage = useRef< {
 		navigationId: number;
@@ -202,6 +206,7 @@ export function FrameSurface( {
 		<iframe
 			ref={ ref }
 			className={ styles.iframe }
+			data-annotation-surface={ inspectorProps.inspector ? 'frame' : undefined }
 			src={ src }
 			title={ title }
 			onLoad={ ( event ) => {
@@ -217,6 +222,7 @@ export function FrameSurface( {
 					},
 					new URL( loadedSrc ).origin
 				);
+				loadInspector();
 				const page = getIframePage( event.currentTarget );
 				if ( page && page.url !== loadedSrc ) callbacks.current.onNavigate?.( page.url );
 				onLoad( loadedSrc );

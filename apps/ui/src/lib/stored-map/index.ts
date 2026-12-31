@@ -23,18 +23,24 @@ function parse( stored: string ): unknown {
  * With `delayMs`, writes wait for that pause, or the page closing, for values that change on
  * every keystroke. When storage is full or unavailable, values still hold in memory.
  */
-export function createStoredMap< T >( prefix = '', { delayMs = 0 } = {} ) {
+export function createStoredMap< T >(
+	prefix = '',
+	{ delayMs = 0, onWriteError }: { delayMs?: number; onWriteError?: () => void } = {}
+) {
 	const unstored = new Map< string, T >();
 	let timer: ReturnType< typeof setTimeout > | undefined;
 
 	const store = () => {
 		clearTimeout( timer );
 		timer = undefined;
-		for ( const [ key, value ] of unstored )
-			attempt( () => {
+		for ( const [ key, value ] of unstored ) {
+			try {
 				window.localStorage.setItem( prefix + key, JSON.stringify( value ) );
 				unstored.delete( key );
-			} );
+			} catch {
+				onWriteError?.();
+			}
+		}
 	};
 	if ( delayMs ) window.addEventListener( 'pagehide', store );
 

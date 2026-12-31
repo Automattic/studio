@@ -9,7 +9,7 @@ type PlatformConfig = {
 	sep: typeof path.sep;
 };
 
-export const platforms: PlatformConfig[] = [
+const platforms: PlatformConfig[] = [
 	{
 		name: 'Posix',
 		join: path.posix.join,

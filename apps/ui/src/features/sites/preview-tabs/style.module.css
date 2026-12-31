@@ -8,6 +8,12 @@
 [data-panel-fullscreen] .root {
 	--tabs-start-inset: var( --band-gap );
 }
+.root:not( [data-multiple] ) {
+	margin-inline-start: var( --tabs-start-inset );
+}
+.root:not( [data-multiple] ) .tabs {
+	display: none;
+}
 .tabs {
 	--tabs-fade-left: 0px;
 	--tabs-fade-right: 0px;

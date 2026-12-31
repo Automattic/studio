@@ -1,0 +1,16 @@
+.trigger {
+	width: fit-content;
+	border-radius: var( --radius-sm );
+	text-align: start;
+	cursor: pointer;
+}
+
+.trigger:hover,
+.trigger[data-popup-open] {
+	color: var( --foreground );
+}
+
+.trigger:focus-visible {
+	outline: var( --focus-width ) solid var( --ring );
+	outline-offset: 2px;
+}

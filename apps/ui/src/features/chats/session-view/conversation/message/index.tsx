@@ -1,12 +1,19 @@
+import { attachmentRows } from '../image-gallery/rows';
+import { galleryId, imageEntry } from '@/data/image-reply';
+import toolStyles from '@/features/chats/tool-link/style.module.css';
+import { mentionPattern } from '@studio/agent/protocol/bot-mention';
+import { AgentAvatar } from '@/lib/agent-avatar';
+import { AuthorMenu } from '@/features/chats/author-menu';
+import { chatMentionPattern } from '@/lib/chat-mention';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
-import { AttachmentChip, AttachmentChipTrigger, IconButton } from '@studio/ds';
-import { AttachmentIcon, ReplyIcon, CodeIcon, BranchIcon } from '@studio/ds/icons';
+import { AttachmentChip, AttachmentChipTrigger } from '@studio/ds';
+import { MessageSquareTextIcon, AttachmentIcon, ClockIcon, CodeIcon } from '@studio/ds/icons';
+import { isSiteFileUrl, type SiteConversationFile } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
-import { memo, type ReactNode } from 'react';
-import { RestoreToBeforeThis } from '@/features/checkpoints';
-import { CopyButton } from '@/features/chats/copy-button';
+import { memo, useState, type ComponentProps, type ReactNode } from 'react';
+import { MessageActions, type MessageMenuProps } from './message-menu';
 import { Markdown } from '@/features/chats/markdown';
-import { SAVE_IMAGE_ATTRIBUTE } from '@/features/chats/save-image';
+import { ImageGallery } from '../image-gallery';
 import {
 	joinedAttributes,
 	isThumbnail,
@@ -22,93 +29,212 @@ import styles from './style.module.css';
 import type { StudioChatAttachmentSummary } from '@studio/agent/protocol/sessions/entry-types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 
-function MessageActions( {
-	text,
-	onReply,
-	onBranch,
-	children,
+function renderUserText( message: string, onOpenChat?: ( sessionId: string ) => void ) {
+	const text = message.replace( mentionPattern, '@$1' );
+	const parts: ReactNode[] = [];
+	let start = 0;
+	for ( const match of text.matchAll( chatMentionPattern ) ) {
+		const [ , title, sessionId ] = match;
+		parts.push(
+			text.slice( start, match.index ),
+			<a
+				key={ match.index }
+				className={ toolStyles.toolLink }
+				href={ `/sessions/${ encodeURIComponent( sessionId ) }` }
+				onClick={ ( event ) => {
+					if ( ! onOpenChat || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey )
+						return;
+					event.preventDefault();
+					onOpenChat( sessionId );
+				} }
+			>
+				<MessageSquareTextIcon aria-hidden="true" />
+				{ title }
+			</a>
+		);
+		start = match.index + match[ 0 ].length;
+	}
+	if ( ! start ) return text;
+	parts.push( text.slice( start ) );
+	return parts;
+}
+
+function ReferenceChip( {
+	label,
+	preview,
+	reply,
+	onOpenReply,
+	...joined
 }: {
-	text?: string;
-	onReply?: () => void;
-	onBranch?: () => void;
-	children?: ReactNode;
-} ) {
-	if ( ! text && ! onReply && ! onBranch && ! children ) return null;
+	label: string;
+	preview?: string;
+	reply?: ReplyReference;
+	onOpenReply?: ( reply: ReplyReference ) => void;
+} & Joined ) {
+	const imageReply = Boolean( reply && imageEntry( reply.entryId ) );
+	const content = (
+		<>
+			{ ! reply && <CodeIcon aria-hidden="true" /> }
+			{ preview ? (
+				<span className={ styles.replyPreview }>
+					<img src={ preview } alt="" loading="lazy" />
+				</span>
+			) : (
+				<span className={ styles.referenceText }>{ label }</span>
+			) }
+		</>
+	);
 	return (
-		<div className={ styles.messageActions }>
-			{ children }
-			{ text ? (
-				<CopyButton
-					size="sm"
-					keepTooltipOpenOnCopy={ false }
-					text={ text }
-					label={ __( 'Copy message' ) }
-				/>
-			) : null }
-			{ onReply ? (
-				<IconButton
-					size="sm"
-					variant="muted-ghost"
-					icon={ <ReplyIcon className={ styles.replyIcon } /> }
-					label={ __( 'Reply' ) }
-					onClick={ onReply }
-				/>
-			) : null }
-			{ onBranch ? (
-				<IconButton
-					size="sm"
-					variant="muted-ghost"
-					icon={ <BranchIcon /> }
-					label={ __( 'Branch in new chat' ) }
-					onClick={ onBranch }
-				/>
-			) : null }
-		</div>
+		<AttachmentChip
+			variant="outline"
+			className={ styles.referenceChip }
+			data-image-reply={ imageReply || undefined }
+			data-side="user"
+			font={ reply ? 'default' : 'mono' }
+			title={ reply ? undefined : label }
+			{ ...joinedAttributes( joined ) }
+		>
+			{ reply ? (
+				<AttachmentChipTrigger
+					nativeButton={ false }
+					role="link"
+					aria-label={ preview ? label : undefined }
+					render={
+						<a
+							href={ `/sessions/${ encodeURIComponent(
+								reply.sessionId
+							) }?message=${ encodeURIComponent( reply.entryId ) }` }
+						/>
+					}
+					onClick={ ( event ) => {
+						if (
+							onOpenReply &&
+							! ( event.metaKey || event.ctrlKey || event.shiftKey || event.altKey )
+						) {
+							event.preventDefault();
+							onOpenReply( reply );
+						}
+					} }
+					title={ label }
+				>
+					{ content }
+				</AttachmentChipTrigger>
+			) : (
+				content
+			) }
+		</AttachmentChip>
+	);
+}
+
+// The file's link stays below, so an image this computer can't load isn't an error.
+function FileImage( { url, label }: { url: string; label: string } ) {
+	const [ failed, setFailed ] = useState( false );
+	return failed ? null : (
+		<img
+			className={ styles.fileImage }
+			src={ url }
+			alt={ label }
+			loading="lazy"
+			decoding="async"
+			referrerPolicy="no-referrer"
+			onError={ () => setFailed( true ) }
+		/>
+	);
+}
+
+export function MessageAttachments( { files }: { files?: SiteConversationFile[] } ) {
+	const safe = files?.filter( ( file ) => isSiteFileUrl( file.url ) );
+	if ( ! safe?.length ) return null;
+	return (
+		<ul className={ styles.userAttachments } aria-label={ __( 'Attachments' ) }>
+			{ safe.map( ( { url, filename, mediaType }, index ) => (
+				<li key={ index }>
+					{ mediaType.startsWith( 'image/' ) && <FileImage url={ url } label={ filename } /> }
+					<AttachmentChip
+						render={ <a href={ url } target="_blank" rel="noopener noreferrer" /> }
+						className={ styles.userAttachment }
+						title={ filename }
+					>
+						<AttachmentIcon kind="file" mimeType={ mediaType } />
+						<span className={ styles.userAttachmentName }>{ filename }</span>
+					</AttachmentChip>
+				</li>
+			) ) }
+		</ul>
 	);
 }
 
 export const UserTurn = memo( function UserTurn( {
 	entryId,
 	showActions,
+	authorName,
+	peer,
+	compactActions,
+	threadAction,
+	threadRow,
 	reply,
 	onReply,
 	onOpenReply,
+	onOpenChat,
 	text,
+	automation,
 	attachments,
+	files,
+	replyPreview,
 	annotation,
-	checkpoint,
 	checkpointError,
 	...joined
 }: {
 	entryId?: string;
 	showActions: boolean;
+	authorName?: string;
+	peer?: boolean;
+	compactActions?: boolean;
+	threadAction?: ComponentProps< typeof MessageActions >[ 'threadAction' ];
+	threadRow?: import('react').ReactNode;
 	reply?: ReplyReference;
-	onReply?: () => void;
+	onReply?: ( entryId: string, text: string, imageId?: string ) => void;
+
 	onOpenReply?: ( reply: ReplyReference ) => void;
+	onOpenChat?: ( sessionId: string ) => void;
 	text: string;
+	// The name of the automation that sent it.
+	automation?: string;
 	attachments?: StudioChatAttachmentSummary[];
+	files?: SiteConversationFile[];
+	replyPreview?: string;
 	annotation?: StudioVisualAnnotationSummary;
-	// Offered as "Restore to before this" on any message, not only the last one.
-	checkpoint?: { siteId: string; id: string };
 	checkpointError?: string;
 } & Joined ) {
+	const imageReply = reply && imageEntry( reply.entryId );
+	const singleImage =
+		entryId && attachments?.length === 1 && isThumbnail( attachments[ 0 ] )
+			? galleryId( entryId, 0 ) + '-0'
+			: undefined;
+	const referenceLabel = imageReply
+		? __( 'Sent an image' )
+		: reply
+		? getMessagePreview( reply.excerpt )
+		: annotation && hasElementReference( annotation )
+		? [ annotation.elementLabel ?? `<${ annotation.tag }>`, annotation.nearbyText ]
+				.filter( Boolean )
+				.join( ' · ' )
+		: undefined;
 	const attachmentList = attachments?.length ? (
 		<ul className={ styles.userAttachments }>
-			{ attachments.map( ( attachment, index ) =>
-				attachment.kind === 'image' && attachment.previewDataUrl ? (
-					<li
-						key={ `${ attachment.name }:${ index }` }
-						className={ styles.userImageAttachment }
-						title={ attachment.name }
-					>
-						<img
-							className={ styles.userImageAttachmentContent }
-							src={ attachment.previewDataUrl }
-							alt={ attachment.name }
-							{ ...{ [ SAVE_IMAGE_ATTRIBUTE ]: attachment.name } }
-						/>
-					</li>
-				) : (
+			{ attachmentRows( attachments ).map( ( row ) => {
+				const { index } = row;
+				if ( 'images' in row ) {
+					const { images } = row;
+					const sourceId = entryId ? galleryId( entryId, index ) : undefined;
+					return (
+						<li className={ styles.userImageAttachment } key={ index }>
+							<ImageGallery compact sourceId={ sourceId } images={ images } />
+						</li>
+					);
+				}
+				const attachment = row.item;
+				return (
 					<AttachmentChip
 						key={ `${ attachment.name }:${ index }` }
 						render={ <li /> }
@@ -118,112 +244,89 @@ export const UserTurn = memo( function UserTurn( {
 						<AttachmentIcon kind={ attachment.kind } mimeType={ attachment.mimeType } />
 						<span className={ styles.userAttachmentName }>{ attachment.name }</span>
 					</AttachmentChip>
-				)
-			) }
+				);
+			} ) }
 		</ul>
 	) : null;
+	const galleryOnly =
+		! text && attachments && attachments.length > 1 && attachments.every( isThumbnail );
 	const thumbnailAboveText = isThumbnail( attachments?.at( -1 ) );
 	const referenceJoinedAbove = text && attachmentList ? ! thumbnailAboveText : joined.joinedAbove;
 	const referenceJoinedBelow =
 		text || ! attachmentList
 			? Boolean( text ) || joined.joinedBelow
 			: ! isThumbnail( attachments?.[ 0 ] );
-	const annotationChip =
-		annotation && hasElementReference( annotation ) ? (
-			<AttachmentChip
-				variant="outline"
-				className={ styles.referenceChip }
-				data-side="user"
-				{ ...joinedAttributes( {
-					joinedAbove: referenceJoinedAbove || Boolean( reply ),
-					joinedBelow: referenceJoinedBelow,
-				} ) }
-				font="mono"
-				title={ [ annotation.elementLabel ?? `<${ annotation.tag }>`, annotation.nearbyText ]
-					.filter( Boolean )
-					.join( ' · ' ) }
-			>
-				<CodeIcon aria-hidden="true" />
-				<span className={ styles.annotationElementTag }>
-					{ annotation.elementLabel ?? `<${ annotation.tag }>` }
-				</span>
-				{ annotation.nearbyText ? (
-					<span className={ styles.annotationElementText }>{ annotation.nearbyText }</span>
-				) : null }
-			</AttachmentChip>
-		) : null;
 	return (
 		<div
 			className={ styles.userTurn }
+			role={ authorName ? 'group' : undefined }
+			aria-label={ authorName }
+			data-peer={ peer || undefined }
+			data-gallery-only={ galleryOnly || undefined }
+			data-automation={ automation ? '' : undefined }
 			data-message-id={ entryId }
 			{ ...joinedAttributes( joined ) }
 			{ ...{ [ MESSAGE_TEXT_ATTRIBUTE ]: text, [ SCROLL_ANCHOR_ATTRIBUTE ]: '' } }
 		>
+			<MessageAttachments files={ files } />
 			{ text && attachmentList }
-			{ reply ? (
-				<AttachmentChip
-					variant="outline"
-					className={ styles.referenceChip }
-					data-side="user"
-					{ ...joinedAttributes( {
-						joinedAbove: referenceJoinedAbove,
-						joinedBelow: referenceJoinedBelow || Boolean( annotationChip ),
-					} ) }
-				>
-					<AttachmentChipTrigger
-						nativeButton={ false }
-						role="link"
-						render={
-							<a
-								href={ `/sessions/${ encodeURIComponent(
-									reply.sessionId
-								) }?message=${ encodeURIComponent( reply.entryId ) }` }
-							/>
-						}
-						onClick={ ( event ) => {
-							if (
-								onOpenReply &&
-								! ( event.metaKey || event.ctrlKey || event.shiftKey || event.altKey )
-							) {
-								event.preventDefault();
-								onOpenReply( reply );
-							}
-						} }
-						title={ getMessagePreview( reply.excerpt ) }
-					>
-						<span className={ styles.replyExcerptText }>
-							{ getMessagePreview( reply.excerpt ) }
-						</span>
-					</AttachmentChipTrigger>
-				</AttachmentChip>
-			) : null }
-			{ ( text || attachmentList ) && annotationChip }
+			{ referenceLabel && (
+				<ReferenceChip
+					label={ referenceLabel }
+					preview={ replyPreview }
+					reply={ reply }
+					onOpenReply={ onOpenReply }
+					joinedAbove={ referenceJoinedAbove }
+					joinedBelow={ referenceJoinedBelow }
+				/>
+			) }
 			<div className={ styles.userMessageRow }>
 				{ text ? (
 					<div
 						className={ styles.userText }
-						data-side="user"
+						data-side={ automation ? undefined : peer ? 'peer' : 'user' }
 						{ ...joinedAttributes( {
 							...joined,
 							joinedAbove:
-								Boolean( reply || annotationChip ) ||
+								Boolean( referenceLabel && ! imageReply ) ||
 								( joined.joinedAbove && ! thumbnailAboveText ),
 						} ) }
 					>
-						<div className={ styles.userTextBody }>{ text }</div>
+						{ automation && (
+							<div className={ styles.agentName }>
+								<ClockIcon aria-hidden="true" width="1em" height="1em" />
+								{ automation }
+							</div>
+						) }
+						<div className={ styles.userTextBody }>
+							{ peer ? text.replace( mentionPattern, '@$1' ) : renderUserText( text, onOpenChat ) }
+						</div>
 					</div>
 				) : (
-					attachmentList ?? annotationChip
+					attachmentList
 				) }
-				{ ( showActions || checkpoint ) && (
+				{ showActions && (
 					<MessageActions
-						text={ showActions ? text : undefined }
-						onReply={ showActions ? onReply : undefined }
-					>
-						{ checkpoint ? <RestoreToBeforeThis checkpoint={ checkpoint } /> : null }
-					</MessageActions>
+						text={ text }
+						threadAction={ threadAction }
+						compact={ compactActions }
+						onReply={
+							! galleryOnly && entryId && onReply
+								? () =>
+										onReply(
+											entryId,
+											text ||
+												attachments?.map( ( a ) => a.name ).join( ', ' ) ||
+												annotation?.elementLabel ||
+												__( 'Attachment' ),
+											singleImage
+										)
+								: undefined
+						}
+					/>
 				) }
 			</div>
+			{ threadRow }
 			{ checkpointError ? (
 				<p className={ styles.checkpointNote }>
 					{ __( 'No checkpoint was saved for this message.' ) }
@@ -235,30 +338,48 @@ export const UserTurn = memo( function UserTurn( {
 
 export const AssistantText = memo( function AssistantText( {
 	showActions = true,
-	actionsVisible = false,
+	compactActions,
+	threadAction,
+	threadRow,
 	entryId,
 	onBranch,
+	checkpoint,
 	onReply,
 	text,
 	messageText,
+	authorName,
+	agentId,
+	agentName,
+	agentIcon,
+	showAvatar,
 	copyText,
+	files,
 	streaming,
 	...joined
 }: {
 	showActions?: boolean;
-	actionsVisible?: boolean;
+	compactActions?: boolean;
+	threadAction?: ComponentProps< typeof MessageActions >[ 'threadAction' ];
+	threadRow?: import('react').ReactNode;
 	entryId?: string;
-	onReply?: () => void;
+	onReply?: ( entryId: string, text: string ) => void;
 	text: string;
 	messageText: string;
-	onBranch?: () => void;
+	authorName?: string;
+	agentId?: string;
+	agentName?: string;
+	agentIcon?: string;
+	showAvatar?: boolean;
 	copyText?: string;
+	files?: SiteConversationFile[];
 	streaming?: boolean;
-} & Joined ) {
+} & MessageMenuProps &
+	Joined ) {
 	return (
 		<div
 			className={ styles.assistantTurn }
-			data-actions-visible={ actionsVisible || undefined }
+			role={ authorName ? 'group' : undefined }
+			aria-label={ authorName }
 			data-message-id={ entryId }
 			{ ...joinedAttributes( joined ) }
 			{ ...{
@@ -266,12 +387,34 @@ export const AssistantText = memo( function AssistantText( {
 				[ QUOTABLE_TEXT_ATTRIBUTE ]: true,
 			} }
 		>
-			<div className={ styles.assistantText }>
-				<Markdown streaming={ streaming }>{ text }</Markdown>
+			<div className={ styles.assistantText } { ...joinedAttributes( joined ) }>
+				{ agentName && (
+					<AuthorMenu
+						author={ { type: 'bot', id: agentId, name: agentName } }
+						className={ styles.agentName }
+					>
+						{ showAvatar && <AgentAvatar name={ agentName } icon={ agentIcon } /> }
+						{ agentName }
+					</AuthorMenu>
+				) }
+				{ text && <Markdown streaming={ streaming }>{ text }</Markdown> }
+				<MessageAttachments files={ files } />
 			</div>
 			{ showActions && (
-				<MessageActions text={ copyText } onReply={ onReply } onBranch={ onBranch } />
+				<MessageActions
+					text={ copyText }
+					threadAction={ threadAction }
+					compact={ compactActions }
+					onBranch={ onBranch }
+					checkpoint={ checkpoint }
+					onReply={
+						entryId && onReply && messageText && ! streaming && copyText
+							? () => onReply( entryId, messageText )
+							: undefined
+					}
+				/>
 			) }
+			{ threadRow }
 		</div>
 	);
 } );

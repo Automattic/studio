@@ -91,17 +91,16 @@ export function DialogDismissButton( {
 export function DialogContent( {
 	className,
 	children,
-	showCloseButton: _showCloseButton,
 	layout = 'default',
 	backdrop = 'dimmed',
+	backdropMotion = 'none',
 	keepMounted = false,
 	motion = 'default',
 	...props
 }: ComponentProps< typeof BaseDialog.Popup > & {
-	/** @deprecated Custom headers such as the onboarding guide supply their own close button. */
-	showCloseButton?: false;
 	layout?: Layout;
-	backdrop?: 'dimmed' | 'transparent';
+	backdrop?: 'dimmed' | 'transparent' | 'solid';
+	backdropMotion?: 'none' | 'fade';
 	/** Keeps ongoing operations and form state alive after dismissal. */
 	keepMounted?: boolean;
 	motion?: 'default' | 'none';
@@ -110,9 +109,9 @@ export function DialogContent( {
 	return (
 		<BaseDialog.Portal keepMounted={ keepMounted } className={ styles.portal }>
 			<BaseDialog.Backdrop
-				forceRender={ backdrop === 'dimmed' }
+				forceRender={ backdrop !== 'transparent' }
 				data-variant={ backdrop }
-				data-motion={ motion }
+				data-motion={ motion === 'none' ? 'none' : backdropMotion }
 				className={ styles.overlay }
 			/>
 			<BaseDialog.Popup

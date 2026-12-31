@@ -12,3 +12,13 @@
 	color: var( --foreground );
 	font-size: var( --text-xs );
 }
+
+@media ( hover: none ) and ( pointer: coarse ) {
+	.launcher > button {
+		min-height: var( --control-size-lg );
+	}
+
+	.launcher kbd {
+		display: none;
+	}
+}

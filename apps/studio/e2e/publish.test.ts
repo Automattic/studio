@@ -40,27 +40,6 @@ test.describe( 'Publish', () => {
 		await session.cleanup();
 	} );
 
-	test( 'aligns the site icon and label in the header and sidebar', async () => {
-		const page = session.mainWindow;
-		const header = page.getByRole( 'button', { name: 'Site menu', exact: true } );
-		const row = page
-			.locator( '[data-slot="sidebar-menu-button"]:visible' )
-			.filter( { hasText: site.name } )
-			.first();
-		const positions = ( control: HTMLElement ) => {
-			const bounds = control.getBoundingClientRect();
-			return {
-				height: bounds.height,
-				icon: control.querySelector( 'svg' )!.getBoundingClientRect().left - bounds.left,
-				label: control.children[ 1 ].getBoundingClientRect().left - bounds.left,
-			};
-		};
-		await expect( header ).toBeVisible();
-		const reference = await header.evaluate( positions );
-		expect( reference ).toEqual( { height: 32, icon: 8, label: 30 } );
-		expect( await row.evaluate( positions ) ).toEqual( reference );
-	} );
-
 	test( 'copies a preview link and opens its checkout', async () => {
 		const page = session.mainWindow;
 		await session.electronApp.evaluate( ( { ipcMain }, siteId ) => {
@@ -140,7 +119,6 @@ test.describe( 'Publish', () => {
 			name: 'Continue on WordPress.com',
 			exact: true,
 		} );
-		await expect( checkoutButton ).toHaveCSS( 'height', '36px' );
 		await checkoutButton.click();
 		await expect( dialog ).toBeVisible();
 		const checkoutUrl = () =>
@@ -232,15 +210,12 @@ test.describe( 'Publish', () => {
 				)
 			)
 			.toBe( 1 );
+		// The person paid to publish, so the push starts without another click.
+		await expect.poll( async () => ( await publishCalls() ).length ).toBe( 1 );
+		await expect( page.getByRole( 'alertdialog' ) ).toHaveCount( 0 );
+		await finishPublish();
 		await page.getByRole( 'button', { name: 'Publish…', exact: true } ).click();
 		const panel = page.getByRole( 'dialog', { name: 'Publish', exact: true } );
-		await expect( panel.getByRole( 'button', { name: 'Update', exact: true } ) ).toBeEnabled();
-		expect( await publishCalls() ).toHaveLength( 0 );
-		await expect( panel.getByRole( 'button', { name: 'What to publish' } ) ).toHaveCount( 0 );
-		await expect( page.getByRole( 'alertdialog' ) ).toHaveCount( 0 );
-		await panel.getByRole( 'button', { name: 'Update', exact: true } ).click();
-		await expect.poll( async () => ( await publishCalls() ).length ).toBe( 1 );
-		await finishPublish();
 
 		await panel.getByRole( 'button', { name: 'Update…', exact: true } ).click();
 		const confirmation = page.getByRole( 'alertdialog', {

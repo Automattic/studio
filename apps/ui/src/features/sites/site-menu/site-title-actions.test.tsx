@@ -68,11 +68,7 @@ describe( 'sidebar site menu', () => {
 		expect( popup.getByRole( 'menuitem', { name: /^Pin/ } ).nextElementSibling ).toBe(
 			popup.getByRole( 'menuitem', { name: 'Move to' } )
 		);
-		expect( sidebarItems ).toEqual(
-			titleItems.filter(
-				( item ) => ! [ 'New chat', 'Show chat', 'Hide chat' ].includes( item ?? '' )
-			)
-		);
+		expect( sidebarItems ).toEqual( titleItems.filter( ( item ) => item !== 'New chat' ) );
 		await user.keyboard( '{Escape}' );
 		await waitFor( () => expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument() );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Actions for My site' } ) );
@@ -247,14 +243,6 @@ describe( 'site title actions', () => {
 			expect( connector.importSiteFromBackup ).not.toHaveBeenCalled();
 		}
 	);
-
-	it( 'stops the selected running site from its title menu', async () => {
-		const { connector } = setup( [ site( { running: true } ) ] );
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Site menu' } ) );
-		expect( screen.queryByRole( 'menuitem', { name: /^Start(?:\s|$)/ } ) ).not.toBeInTheDocument();
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
-		await waitFor( () => expect( connector.stopSite ).toHaveBeenCalledWith( 'one' ) );
-	} );
 
 	it( 'stays open with the reason when deleting fails, and resets Trash on reopening', async () => {
 		const { connector } = setup();

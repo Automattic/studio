@@ -1,22 +1,27 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { designSheet, parseDesignMd, themeJsonDesign } from '@studio/design-md';
-import { Button, Kbd, Menu } from '@studio/ds';
+import { Menu, ShortcutButton } from '@studio/ds';
 import {
-	CloudIcon,
 	DatabaseIcon,
 	DesignSystemIcon,
 	GlobeIcon,
 	PaperPlaneIcon,
 	PlayIcon,
+	TerminalIcon,
 	WordPressIcon,
 } from '@studio/ds/icons';
 import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useId, useMemo, useRef } from 'react';
-import { previewTabsKey, useOpenPreviewTab } from '@/data/preview-tabs';
+import { showToast } from '@/data/app-messages';
+import { useConnector } from '@/data/core';
+import { previewTabsKey } from '@/data/preview-tabs';
 import { useSiteDesign } from '@/data/queries/use-site-design';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
-import { useSessionPreviewActions } from '@/data/use-session-ui';
+import { getSiteType, siteIcons } from '@/data/site-environment';
+import { terminalPath } from '@/data/terminal-state';
+import { useTerminalsAvailable } from '@/data/terminals';
+import { useOpenPreviewTab, useSessionPreviewActions } from '@/data/use-session-ui';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { getSiteUrl } from '@/features/sites/get-site-url';
@@ -26,12 +31,15 @@ import {
 	EMAIL_PREVIEW_PATH,
 	getRealmNavigationPath,
 } from '@/features/sites/site-preview/address-bar';
+import { useLivePreviewCanSignIn } from '@/features/sites/site-preview/use-live-preview-sign-in';
 import { usePreviewOpenTracks } from '@/features/sites/site-preview/use-preview-open-tracks';
 import { isDialogOpen, isTextEntry } from '@/lib/keyboard';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
 
-export function getSiteTool( id: 'frontend' | 'admin' | 'database' | 'email' | 'design' ) {
+export function getSiteTool(
+	id: 'frontend' | 'admin' | 'database' | 'email' | 'design' | 'terminal'
+) {
 	return (
 		{
 			frontend: { label: __( 'Browser' ), Icon: GlobeIcon, shortcut: 'B', action: 'openBrowser' },
@@ -49,6 +57,12 @@ export function getSiteTool( id: 'frontend' | 'admin' | 'database' | 'email' | '
 				shortcut: 'S',
 				action: 'openDesignSystem',
 			},
+			terminal: {
+				label: __( 'Terminal' ),
+				Icon: TerminalIcon,
+				shortcut: 'T',
+				action: 'openTerminal',
+			},
 		} as const
 	 )[ id ];
 }
@@ -63,6 +77,7 @@ export function useSiteToolActions(
 	const openTab = useOpenPreviewTab( previewTabsKey( site.id, liveUrl ) );
 	const runLayoutTransition = useUserWorkspaceLayoutTransition( site.id );
 	const trackOpen = usePreviewOpenTracks();
+	const terminals = useConnector().terminals;
 	const open = async ( path: string ) => {
 		const location = liveUrl ? path : getRealmNavigationPath( path, getSiteUrl( site ) );
 		if ( onNavigate ) onNavigate( location );
@@ -75,9 +90,10 @@ export function useSiteToolActions(
 			return;
 		trackOpen( path );
 		runLayoutTransition( () => {
+			const shown = preview?.current().siteId === site.id;
 			preview?.setSite( site.id );
 			preview?.setOpen( true );
-			if ( preview?.current().siteId !== site.id ) {
+			if ( ! shown ) {
 				return navigate( { to: '/sites/$siteId', params: { siteId: site.id } } );
 			}
 		} );
@@ -90,6 +106,17 @@ export function useSiteToolActions(
 		},
 		openEmail: () => void open( EMAIL_PREVIEW_PATH ),
 		openDesignSystem: () => void open( DESIGN_SYSTEM_PREVIEW_PATH ),
+		// Each call starts a shell of its own, in the site's folder.
+		openTerminal: () =>
+			void terminals
+				?.open( site.id )
+				.then( ( terminal ) => open( terminalPath( terminal.id ) ) )
+				.catch( () =>
+					showToast( {
+						title: __( 'WordPress Studio could not open a terminal.' ),
+						intent: 'error',
+					} )
+				),
 		openPath: ( path: string ) => void open( path ),
 	};
 }
@@ -109,14 +136,21 @@ function useAvailableSiteTools( site: SiteDetails, live: boolean ) {
 			return false;
 		}
 	}, [ design ] );
-	// A live site's preview isn't signed in to its host, so it shows only the site's pages; its
-	// dashboard opens in the user's browser.
-	return ( [ 'frontend', 'admin', 'design', 'database', 'email' ] as const )
-		.filter( ( id ) => ( ! live || id === 'frontend' ) && ( id !== 'design' || designAvailable ) )
+	// A live site's preview shows its pages and, where it signs in, its dashboard.
+	const liveAdmin = useLivePreviewCanSignIn( site.id );
+	const terminalsAvailable = useTerminalsAvailable();
+	return ( [ 'frontend', 'admin', 'design', 'database', 'email', 'terminal' ] as const )
+		.filter(
+			( id ) =>
+				( ! live || id === 'frontend' || ( id === 'admin' && liveAdmin ) ) &&
+				( id !== 'design' || designAvailable ) &&
+				( id !== 'terminal' || terminalsAvailable )
+		)
 		.map( ( id ) => ( {
 			id,
 			...getSiteTool( id ),
-			...( live && id === 'frontend' && { Icon: CloudIcon } ),
+			...( live &&
+				id === 'frontend' && { Icon: siteIcons[ getSiteType( site.liveRemote?.site ) ] } ),
 			disabled: id === 'database' && site.phpMyAdminSupported === false,
 		} ) );
 }
@@ -175,19 +209,16 @@ export function SiteToolLauncher( {
 				const startsSite = id === 'frontend' && ! live && ! site.running;
 				const ToolIcon = startsSite ? PlayIcon : Icon;
 				return (
-					<Button
+					<ShortcutButton
 						key={ id }
-						variant="muted"
-						layout="inline"
+						shortcut={ shortcut }
 						disabled={ busy || disabled }
 						aria-describedby={ id === 'database' && databaseReason ? databaseReasonId : undefined }
 						onClick={ actions[ action ] }
-						aria-keyshortcuts={ shortcut }
 					>
 						<ToolIcon data-icon="inline-start" />
 						{ startsSite ? __( 'Start site' ) : label }
-						<Kbd variant="inset">{ shortcut }</Kbd>
-					</Button>
+					</ShortcutButton>
 				);
 			} ) }
 			{ databaseReason && (

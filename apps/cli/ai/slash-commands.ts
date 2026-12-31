@@ -7,6 +7,7 @@ import {
 import { changeAiSettings } from '@studio/common/lib/ai-provider-tracks';
 import { describeAccount, disconnectProvider } from '@studio/common/lib/ai-settings';
 import { isAutomatticianFromToken, readAuthToken } from '@studio/common/lib/auth-token';
+import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import {
 	clampQuotaFraction,
@@ -42,6 +43,12 @@ import { runCommand as runCreatePreviewCommand } from 'cli/commands/preview/crea
 import { runCommand as runUpdatePreviewCommand } from 'cli/commands/preview/update';
 import { runCommand as runPushCommand } from 'cli/commands/push';
 import { openBrowser } from 'cli/lib/browser';
+import {
+	readTerminalNotificationsSetting,
+	saveTerminalNotificationsSetting,
+	terminalShowsNotifications,
+	type TerminalNotificationsSetting,
+} from 'cli/lib/notify';
 import { getAppLocale } from 'cli/lib/i18n';
 import { isProviderConnected } from 'cli/lib/providers';
 import { getSnapshotLink, getSnapshotsFromConfig, isSnapshotExpired } from 'cli/lib/snapshots';
@@ -85,7 +92,11 @@ export interface SlashCommandDef {
 export function getActiveSlashCommands(): SlashCommandDef[] {
 	// Alphabetical order is what the autocomplete shows for a bare `/`; once
 	// the user types a query, fuzzy-match scoring takes over the ordering.
-	return [ ...AI_CHAT_SLASH_COMMANDS ].sort( ( a, b ) => a.name.localeCompare( b.name ) );
+	// With multiplayer on, each bot's settings say what it runs on.
+	const unavailable = isMultiplayerEnabled() ? [ 'model', 'provider', 'thinking' ] : [];
+	return AI_CHAT_SLASH_COMMANDS.filter( ( { name } ) => ! unavailable.includes( name ) ).sort(
+		( a, b ) => a.name.localeCompare( b.name )
+	);
 }
 
 function isPromptAbortError( error: unknown ): boolean {
@@ -624,6 +635,83 @@ export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
 		},
 	},
 	{
+		name: 'notifications',
+		description: __(
+			'Choose when the terminal notifies you that Studio Code is done or needs you'
+		),
+		argument: '[on|off|auto]',
+		handler: async ( prompt, ctx ) => {
+			const current = await readTerminalNotificationsSetting();
+			const labels: Record< TerminalNotificationsSetting, string > = {
+				auto: __( 'Auto' ),
+				on: __( 'On' ),
+				off: __( 'Off' ),
+			};
+			const descriptions: Record< TerminalNotificationsSetting, string > = {
+				auto: __( 'Notify in terminals known to show notifications' ),
+				on: __( 'Always notify' ),
+				off: __( 'Never notify' ),
+			};
+			const settings = Object.keys( labels ) as TerminalNotificationsSetting[];
+			const named = prompt.trim().split( /\s+/ )[ 1 ]?.toLowerCase();
+			let setting = named ? settings.find( ( id ) => id === named ) : undefined;
+			if ( named && ! setting ) {
+				ctx.ui.showError(
+					sprintf(
+						/* translators: 1: what the user typed, 2: a list of choices */
+						__( 'Unknown choice %1$s. Choose one of: %2$s.' ),
+						named,
+						settings.join( ', ' )
+					)
+				);
+				return 'continue';
+			}
+			if ( ! setting ) {
+				const labelToSetting = new Map< string, TerminalNotificationsSetting >();
+				const answer = await ctx.ui.askUser( [
+					{
+						question: __( 'When should the terminal notify you?' ),
+						options: settings.map( ( id ) => {
+							const label =
+								id === current
+									? sprintf(
+											/* translators: %s: a notification setting, such as Auto */
+											__( '%s (current)' ),
+											labels[ id ]
+									  )
+									: labels[ id ];
+							labelToSetting.set( label, id );
+							return { label, description: descriptions[ id ] };
+						} ),
+					},
+				] );
+				setting = labelToSetting.get( Object.values( answer )[ 0 ] as string );
+			}
+			if ( ! setting ) {
+				return 'continue';
+			}
+			if ( setting !== current ) {
+				await saveTerminalNotificationsSetting( setting );
+			}
+			if ( setting === 'auto' ) {
+				ctx.ui.showInfo(
+					terminalShowsNotifications()
+						? __( 'Notifications: Auto. This terminal shows them, so they are on.' )
+						: __( 'Notifications: Auto. This terminal may not show them, so they are off.' )
+				);
+			} else {
+				ctx.ui.showInfo(
+					sprintf(
+						/* translators: %s: a notification setting, such as On */
+						__( 'Notifications: %s' ),
+						labels[ setting ]
+					)
+				);
+			}
+			return 'continue';
+		},
+	},
+	{
 		name: 'provider',
 		description: __( 'Switch the AI provider' ),
 		handler: async ( _prompt, ctx ) => {
@@ -807,16 +895,37 @@ export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
 				);
 				ctx.ui.setBusy( true );
 
-				await runPushCommand(
+				const pushed = await runPushCommand(
 					site.path,
 					[ 'all' ],
 					String( remoteSite.id ),
 					new Logger( {
 						onProgress: ( message, update ) => ctx.ui.setLoaderMessage( message, update ),
-					} )
+					} ),
+					{
+						confirmOverwriteLiveChanges: async ( message ) => {
+							ctx.ui.setBusy( false );
+							const overwriteLabel = __( 'Publish anyway' );
+							const overwrite = await ctx.ui.askUser( [
+								{
+									question: message,
+									options: [
+										{ label: overwriteLabel, description: remoteSite.url },
+										{ label: __( 'Cancel' ), description: '' },
+									],
+								},
+							] );
+							ctx.ui.setBusy( true );
+							return Object.values( overwrite )[ 0 ] === overwriteLabel;
+						},
+					}
 				);
 
 				ctx.ui.setBusy( false );
+				if ( ! pushed ) {
+					ctx.ui.showInfo( __( 'Publish canceled.' ) );
+					return 'continue';
+				}
 				ctx.ui.showSuccess(
 					sprintf( __( 'Published to %s' ), remoteSite.url ) + '\n\n   ' + remoteSite.url
 				);

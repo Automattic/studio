@@ -22,13 +22,13 @@ describe( 'auth attempt attribution', () => {
 		expect( store.take( second.auth_attempt_id ) ).toEqual( second );
 	} );
 
-	it( 'discards expired and restarted context', () => {
+	it( 'keeps an attempt however long the sign-in takes, until restarted', () => {
 		vi.useFakeTimers();
 		const store = createAuthAttemptStore();
 		const attempt = createAuthAttempt( 'settings', false );
 		store.add( attempt );
-		vi.advanceTimersByTime( 15 * 60 * 1000 + 1 );
-		expect( store.take( attempt.auth_attempt_id ) ).toBeUndefined();
+		vi.advanceTimersByTime( 60 * 60 * 1000 );
+		expect( store.take( attempt.auth_attempt_id ) ).toEqual( attempt );
 		store.add( attempt );
 		store.clear();
 		expect( store.take( attempt.auth_attempt_id ) ).toBeUndefined();

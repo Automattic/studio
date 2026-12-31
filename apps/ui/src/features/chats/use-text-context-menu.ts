@@ -125,7 +125,7 @@ export function useTextContextMenu(): void {
 						?.getAttribute( 'data-session-id' );
 					emitComposerTextQuote(
 						result.selectionText,
-						connector.capabilities.messageReplies && entryId && sessionId
+						entryId && sessionId
 							? { entryId, sessionId, excerpt: result.selectionText.slice( 0, 4000 ) }
 							: undefined
 					);
@@ -135,5 +135,5 @@ export function useTextContextMenu(): void {
 
 		document.addEventListener( 'contextmenu', handleContextMenu );
 		return () => document.removeEventListener( 'contextmenu', handleContextMenu );
-	}, [ showTextContextMenu, connector.capabilities.messageReplies ] );
+	}, [ showTextContextMenu ] );
 }

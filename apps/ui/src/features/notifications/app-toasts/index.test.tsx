@@ -38,7 +38,7 @@ describe( 'AppToasts', () => {
 			vi.advanceTimersByTime( 10_000 );
 		} );
 		expect( screen.getByText( 'Creating preview…' ) ).toBeVisible();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Dismiss Creating preview…' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Dismiss “Creating preview…”' } ) );
 		act( () => {
 			vi.advanceTimersByTime( 300 );
 		} );
@@ -46,7 +46,7 @@ describe( 'AppToasts', () => {
 		act( () => {
 			toast.success( 'Preview ready', { id: 'progress' } );
 		} );
-		expect( screen.getByRole( 'button', { name: 'Dismiss Preview ready' } ) ).toBeVisible();
+		expect( screen.getByRole( 'button', { name: 'Dismiss “Preview ready”' } ) ).toBeVisible();
 	} );
 
 	it( 'replaces a toast in place, even when the replacement drops the description', async () => {

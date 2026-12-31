@@ -1,6 +1,7 @@
 import { aiSessionBelongsToSite } from '@studio/agent/protocol/sessions/owner-site';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { Tooltip, TooltipContent, TooltipTrigger, Menu, ToolbarButton } from '@studio/ds';
+import { useMediaQuery } from '@studio/ds/hooks';
 import {
 	ChevronDownIcon,
 	ExportIcon,
@@ -29,6 +30,7 @@ import {
 	useStopSiteAction,
 	useRestartSite,
 } from '@/data/queries/use-sites';
+import { NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { useOpenNewChat } from '@/data/use-open-site';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
@@ -51,7 +53,7 @@ import {
 	type SiteManagementActionId,
 } from '@/features/sites/use-site-management-actions';
 import { SitePublishMenu } from '@/features/sync';
-import { SiteAdminMenuItem, SiteChatMenuItems, SitePinMenuItem } from './shared-items';
+import { SiteAdminMenuItem, SiteNewChatMenuItem, SitePinMenuItem } from './shared-items';
 import { useSiteSectionMenu } from '../site-section-menu';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
@@ -195,6 +197,7 @@ export function SiteMenuItems( {
 	const { data: aiSettings } = useAiSettings();
 	const providerConnected = hasConnectedProvider( aiSettings );
 	const destinations = useOpenInDestinations( site );
+	const narrow = useMediaQuery( NARROW_WORKSPACE_QUERY );
 	const admin = destinations.find( ( destination ) => destination.id === 'wp-admin' )!;
 	const databaseReason = getPhpMyAdminUnavailableReason( site );
 	const databaseReasonId = useId();
@@ -205,7 +208,6 @@ export function SiteMenuItems( {
 		} ).map( ( action ) => [ action.id, action ] )
 	) as Record< SiteManagementActionId, SiteManagementAction >;
 	const deleteBlocked = useDeleteBlockedReason( [ site ], busy );
-	const stopIconClassName = inSidebar ? styles.sidebarStopIcon : undefined;
 	const lifecycleShortcut = current ? (
 		<Menu.Shortcut>{ displayShortcut.primaryAlt( 's' ) }</Menu.Shortcut>
 	) : null;
@@ -223,10 +225,7 @@ export function SiteMenuItems( {
 
 	return (
 		<div className={ styles.items }>
-			<SiteChatMenuItems
-				siteId={ site.id }
-				newChat={ ! inSidebar && providerConnected ? actions.newChat : undefined }
-			/>
+			{ ! inSidebar && providerConnected && <SiteNewChatMenuItem newChat={ actions.newChat } /> }
 			{ ! site.running ? (
 				<Menu.Item disabled={ busy } onClick={ actions.toggleRunning }>
 					<PlayIcon />
@@ -235,7 +234,7 @@ export function SiteMenuItems( {
 				</Menu.Item>
 			) : running.length <= 1 ? (
 				<Menu.Item disabled={ busy } onClick={ actions.toggleRunning }>
-					<SquareIcon className={ stopIconClassName } fill="currentColor" />
+					<SquareIcon fill="currentColor" />
 					{ __( 'Stop' ) }
 					{ lifecycleShortcut }
 				</Menu.Item>
@@ -251,23 +250,23 @@ export function SiteMenuItems( {
 							}
 						} }
 					>
-						<SquareIcon className={ stopIconClassName } fill="currentColor" />
+						<SquareIcon fill="currentColor" />
 						<span ref={ stopLabel } className={ styles.stopLabel }>
 							{ __( 'Stop' ) }
 						</span>
 					</Menu.SubmenuTrigger>
 					<Menu.SubmenuPopup { ...actions.shortcuts }>
 						<Menu.Item onClick={ actions.toggleRunning }>
-							<SquareIcon className={ stopIconClassName } fill="currentColor" />
+							<SquareIcon fill="currentColor" />
 							{ __( 'Stop site' ) }
 							{ lifecycleShortcut }
 						</Menu.Item>
 						<Menu.Item onClick={ () => actions.stop( othersRunning ) }>
-							<CircleStopIcon className={ stopIconClassName } />
+							<CircleStopIcon />
 							{ __( 'Stop other sites' ) }
 						</Menu.Item>
 						<Menu.Item onClick={ () => actions.stop( running ) }>
-							<CircleStopIcon className={ stopIconClassName } />
+							<CircleStopIcon />
 							{ __( 'Stop all sites' ) }
 						</Menu.Item>
 					</Menu.SubmenuPopup>
@@ -319,7 +318,10 @@ export function SiteMenuItems( {
 					) }
 				</Menu.SubmenuPopup>
 			</Menu.SubmenuRoot>
-			<SiteAdminMenuItem open={ admin.open } disabled={ admin.disabled } />
+			<SiteAdminMenuItem
+				open={ narrow ? actions.openAdmin : admin.open }
+				disabled={ narrow ? busy : admin.disabled }
+			/>
 			<Menu.Separator />
 			<SitePinMenuItem pinned={ actions.pinned } togglePin={ actions.togglePin } />
 			{ sectionMenu }

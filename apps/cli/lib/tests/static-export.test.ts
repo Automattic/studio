@@ -65,6 +65,7 @@ function mockWpCli( exitCode = 0 ) {
 		snapshot.close();
 		fs.mkdirSync( path.join( stagingDir, 'output' ) );
 		fs.writeFileSync( path.join( stagingDir, 'output', 'index.html' ), config.sourceUrl );
+		fs.writeFileSync( path.join( stagingDir, 'skipped.json' ), '["http://localhost:8881/a.js"]' );
 
 		return {
 			response: new WpCliResponse(
@@ -91,12 +92,14 @@ describe( 'exportStaticSite', () => {
 		const progress: string[] = [];
 		mockWpCli();
 
-		await exportStaticSite( {
+		const result = await exportStaticSite( {
 			site,
 			sourceUrl: 'http://localhost:8881',
 			outputDir,
 			onProgress: ( message ) => progress.push( message ),
 		} );
+
+		expect( result ).toEqual( { skippedUrls: [ 'http://localhost:8881/a.js' ] } );
 
 		expect( runWpCliCommand ).toHaveBeenCalledWith( site, [
 			'--no-color',

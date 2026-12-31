@@ -7,12 +7,12 @@ import path from 'path';
  */
 const WP_MAINTENANCE_TIMEOUT_SECONDS = 600;
 
-export interface MaintenanceFileInfo {
+interface MaintenanceFileInfo {
 	exists: true;
 	isStale: boolean;
 }
 
-export interface NoMaintenanceFile {
+interface NoMaintenanceFile {
 	exists: false;
 }
 

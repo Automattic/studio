@@ -12,12 +12,15 @@ interface SiteFileUploadProps {
 	disabled?: boolean;
 	onFile: ( file: File ) => void;
 	onChooseSource?: () => Promise< void >;
+	// Folders of static HTML can be chosen too.
+	staticSites?: boolean;
 }
 
 export function SiteFileUpload( {
 	disabled = false,
 	onFile,
 	onChooseSource,
+	staticSites = false,
 }: SiteFileUploadProps ) {
 	const fileInputRef = useRef< HTMLInputElement | null >( null );
 	const [ choosing, setChoosing ] = useState( false );
@@ -56,7 +59,11 @@ export function SiteFileUpload( {
 				}
 				description={
 					onChooseSource
-						? __( 'Blueprints, backups, WordPress exports, and existing WordPress sites' )
+						? staticSites
+							? __(
+									'Blueprints, backups, WordPress exports, existing WordPress sites, and static HTML sites'
+							  )
+							: __( 'Blueprints, backups, WordPress exports, and existing WordPress sites' )
 						: __( 'Blueprints, backups, and WordPress exports' )
 				}
 			>

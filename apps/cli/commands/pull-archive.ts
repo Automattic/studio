@@ -1,8 +1,7 @@
 /**
  * The archive engine behind `studio pull`: it imports a WordPress.com site's Jetpack Backup unless
- * the Reprint pull in `./pull` is enabled (`STUDIO_ENABLE_PULL_REPRINT` and the `reprintPull`
- * preference), and the archive a provider that sends the site writes (`pullArchive`), such as a
- * site over SSH.
+ * the Reprint pull in `./pull` is enabled (an experimental feature), and the archive a provider that
+ * sends the site writes (`pullArchive`), such as a site over SSH.
  */
 import fs from 'fs';
 import os from 'os';
@@ -286,6 +285,8 @@ export async function runCommand(
 		const tempDir = await fs.promises.mkdtemp( path.join( os.tmpdir(), 'studio-sync' ) );
 
 		try {
+			// The live site can change while it is copied, so the copy counts from its start.
+			const copiedAt = Date.now();
 			const destPath = await fetchArchive( tempDir );
 			if ( ! destPath ) {
 				return;
@@ -347,6 +348,10 @@ export async function runCommand(
 				await rememberRemoteSite( provider, site.id, remoteSite, {
 					synced: 'pull',
 					localVersionId,
+					databaseSyncedAt:
+						optionsToSync.includes( 'all' ) || optionsToSync.includes( 'sqls' )
+							? copiedAt
+							: undefined,
 				} );
 			} catch ( error ) {
 				logger.reportError( new LoggerError( 'Failed to save connected site', error ), false );

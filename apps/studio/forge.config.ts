@@ -11,7 +11,12 @@ import { globSync } from 'glob';
 import { PROTOCOL_PREFIX } from '../../packages/common/constants';
 import { RecommendedPHPVersion } from '../../packages/common/types/php-versions';
 import { dmgLayout } from '../../scripts/dmg-layout';
-import { buildSpotlightNative } from './native/build';
+import { copyVcRuntimeToSpeechEngine } from '../../scripts/speech-engine-vc-runtime';
+import {
+	buildNetworkPathNative,
+	buildSpotlightNative,
+	buildSystemSpeechNative,
+} from './native/build';
 import { squirrelWindowsSign, windowsSign } from './windowsSign';
 import type { ForgeConfig } from '@electron-forge/shared-types';
 
@@ -23,7 +28,9 @@ const displayName = 'WordPress Studio';
 
 const config: ForgeConfig = {
 	packagerConfig: {
-		asar: { unpack: 'native/*.node' },
+		// The system loads the speech engine's libraries and runs the system-speech program, and it
+		// can't read the archive.
+		asar: { unpack: '{**/native/system-speech,**/node_modules/@transcribe-cpp/**}' },
 		// macOS only lets an app handle URL schemes its Info.plist declares.
 		protocols: [ { name: 'Studio', schemes: [ PROTOCOL_PREFIX ] } ],
 		extendInfo: {
@@ -32,11 +39,15 @@ const config: ForgeConfig = {
 			// Finder, the Dock and the menu bar then take the name from the
 			// InfoPlist.strings written below.
 			LSHasLocalizedDisplayName: true,
+			NSMicrophoneUsageDescription:
+				'WordPress Studio uses the microphone for voice input in the composer.',
 		},
 		afterCopy: [
 			async ( { buildPath, platform, arch } ) => {
 				if ( platform === 'darwin' ) {
 					buildSpotlightNative( arch, path.join( buildPath, 'native', 'spotlight.node' ) );
+					buildNetworkPathNative( arch, path.join( buildPath, 'native', 'network-path.node' ) );
+					buildSystemSpeechNative( arch, path.join( buildPath, 'native', 'system-speech' ) );
 				}
 			},
 		],
@@ -104,6 +115,8 @@ const config: ForgeConfig = {
 			/^\/.*\.log$/,
 			// Source maps are uploaded to Sentry at build time and not needed at runtime.
 			/\.map$/,
+			// zod publishes its TypeScript sources and tests; the app loads the compiled files.
+			/^\/node_modules\/zod\/src$/,
 			// Resources copied separately via extraResource
 			/^\/assets/,
 			/^\/bin/,
@@ -233,10 +246,12 @@ const config: ForgeConfig = {
 				} );
 
 			// Packages that ship prebuilt binaries per platform, such as the keychain's, install the
-			// target's: Windows and Linux arm64 builds run on x64 machines.
+			// target's: Windows and Linux arm64 builds run on x64 machines. Install scripts run on the build
+			// machine, where koffi's can't load the target's binary and then needs CMake to compile one.
 			const targetEnv = {
 				npm_config_os: platform,
 				npm_config_cpu: arch,
+				npm_config_ignore_scripts: 'true',
 				...( platform === 'linux' && { npm_config_libc: 'glibc' } ),
 			};
 
@@ -355,6 +370,12 @@ const config: ForgeConfig = {
 					STUDIO_PHP_BINARY_DOWNLOAD_REQUIRED: '1',
 				}
 			);
+
+			// transcribe.cpp has no Windows arm64 build, so only x64 ships the speech engine.
+			if ( platform === 'win32' && arch === 'x64' ) {
+				console.log( 'Copying the Visual C++ runtime beside the speech engine...' );
+				copyVcRuntimeToSpeechEngine( bundledPhpBinaryRoot, [ studioNodeModules, cliNodeModules ] );
+			}
 
 			// Build CLI launcher executable for Windows AppX (Microsoft Store).
 			// AppX packages require AppExecutionAlias with an .exe target — batch files won't work.

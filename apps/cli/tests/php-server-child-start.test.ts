@@ -1,6 +1,7 @@
 import { EventEmitter, once } from 'node:events';
 import fs from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import nock from 'nock';
@@ -278,7 +279,7 @@ it( 'lets the Site directory jail load the files the router requires', async () 
 			);
 			expect( requiredFiles ).toContain( path.join( phpDirectory, 'missing-image-size.php' ) );
 
-			const [ , , openBasedir ] = vi.mocked( writeSiteUrlPrependFile ).mock.calls.at( -1 )!;
+			const [ , , , openBasedir ] = vi.mocked( writeSiteUrlPrependFile ).mock.calls.at( -1 )!;
 			for ( const file of [ path.join( phpDirectory, 'router.php' ), ...requiredFiles ] ) {
 				expect( openBasedir ).toContain( file );
 			}
@@ -286,5 +287,110 @@ it( 'lets the Site directory jail load the files the router requires', async () 
 		} );
 	} finally {
 		fs.rmSync( sitePath, { recursive: true, force: true } );
+	}
+} );
+
+async function canListen( port: number, host: string ): Promise< boolean > {
+	const server = net.createServer();
+	try {
+		await new Promise< void >( ( resolve, reject ) => {
+			server.once( 'error', reject );
+			server.listen( port, host, resolve );
+		} );
+	} catch {
+		return false;
+	}
+	await new Promise< void >( ( resolve ) => server.close( () => resolve() ) );
+	return true;
+}
+
+async function get( host: string, port: number ): Promise< string > {
+	const [ res ] = await once( http.get( { host, port, path: '/', agent: false } ), 'response' );
+	const chunks: Buffer[] = [];
+	for await ( const chunk of res ) {
+		chunks.push( chunk );
+	}
+	return Buffer.concat( chunks ).toString();
+}
+
+async function withProxy(
+	port: number,
+	run: ( proxyPort: number, child: typeof import('cli/php-server-child') ) => Promise< void >
+) {
+	const sitePath = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-proxy-test-' ) );
+	const createServer = http.createServer;
+	const servers = vi
+		.spyOn( http, 'createServer' )
+		.mockImplementation( ( listener ) => createServer( listener as http.RequestListener ) );
+	vi.stubGlobal(
+		'fetch',
+		vi.fn( async () => new Response( null ) )
+	);
+	nock.enableNetConnect( () => true );
+	try {
+		await withServerChild( async ( child ) => {
+			await child.startServer(
+				{ siteId: 'proxy-test', sitePath, port, fileAccess: 'all-files' },
+				new AbortController().signal,
+				60_000
+			);
+			const front = servers.mock.results
+				.map( ( result ) => result.value as http.Server )
+				.find( ( server ) => server.address() && ! [ ...backends.values() ].includes( server ) )!;
+			await run( ( front.address() as AddressInfo ).port, child );
+		} );
+	} finally {
+		nock.disableNetConnect();
+		fs.rmSync( sitePath, { recursive: true, force: true } );
+	}
+}
+
+it( 'serves the site on both loopback addresses', async () => {
+	const hasIpv6 = await canListen( 0, '::1' );
+	await withProxy( 0, async ( port ) => {
+		expect( await get( '127.0.0.1', port ) ).toBe( 'WordPress' );
+		if ( hasIpv6 ) {
+			expect( await get( '::1', port ) ).toBe( 'WordPress' );
+		}
+	} );
+} );
+
+it( 'fails with EADDRINUSE and holds no address when 127.0.0.1 is taken', async () => {
+	const blocker = net.createServer();
+	await new Promise< void >( ( resolve ) => blocker.listen( 0, '127.0.0.1', resolve ) );
+	const { port } = blocker.address() as AddressInfo;
+	const hasIpv6 = await canListen( port, '::1' );
+	try {
+		await expect( withProxy( port, async () => {} ) ).rejects.toMatchObject( {
+			code: 'EADDRINUSE',
+		} );
+		if ( hasIpv6 ) {
+			expect( await canListen( port, '::1' ) ).toBe( true );
+		}
+	} finally {
+		await new Promise< void >( ( resolve ) => blocker.close( () => resolve() ) );
+	}
+} );
+
+it( 'frees both loopback addresses when the server stops', async () => {
+	const hasIpv6 = await canListen( 0, '::1' );
+	const originalDisconnect = process.disconnect;
+	process.disconnect = vi.fn();
+	try {
+		let proxyPort = 0;
+		await withProxy( 0, async ( port ) => {
+			proxyPort = port;
+			const handleMessage = process.listeners( 'message' ).at( -1 ) as (
+				message: object
+			) => Promise< void >;
+			await handleMessage( { messageId: 'test-stop', topic: 'stop-server', data: {} } );
+			expect( await canListen( port, '127.0.0.1' ) ).toBe( true );
+			if ( hasIpv6 ) {
+				expect( await canListen( port, '::1' ) ).toBe( true );
+			}
+		} );
+		expect( proxyPort ).not.toBe( 0 );
+	} finally {
+		process.disconnect = originalDisconnect;
 	}
 } );

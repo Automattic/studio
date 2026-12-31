@@ -15,15 +15,15 @@
 		inset: 0;
 		isolation: isolate;
 		z-index: 0;
-		transition: opacity var( --motion-duration-surface ) var( --motion-ease-enter );
 	}
 
 	.overlay[data-variant='dimmed'] {
 		background-color: var( --backdrop );
+		backdrop-filter: blur( 2px );
 	}
 
-	.overlay[data-variant='dimmed']:has( ~ .content[data-nested] ) {
-		backdrop-filter: blur( 2px );
+	.overlay[data-variant='solid'] {
+		background-color: var( --background );
 	}
 
 	.overlay::before {
@@ -34,12 +34,20 @@
 		-webkit-app-region: drag;
 	}
 
-	.overlay:is( [data-starting-style], [data-ending-style] ) {
+	.overlay[data-motion='fade'] {
+		transition: opacity var( --motion-duration-quick ) var( --motion-ease-enter );
+	}
+
+	.overlay[data-motion='fade']:is( [data-starting-style], [data-ending-style] ) {
 		opacity: 0;
 	}
 
+	.overlay[data-motion='fade'][data-ending-style] {
+		transition-timing-function: ease-in-out;
+	}
+
 	@starting-style {
-		.overlay {
+		.overlay[data-motion='fade'] {
 			opacity: 0;
 		}
 	}
@@ -59,6 +67,7 @@
 		left: 50%;
 		z-index: 0;
 		display: grid;
+		grid-template-columns: minmax( 0, 1fr );
 		gap: var( --space-4 );
 		width: calc( 100% - 2rem );
 		max-width: 384px;
@@ -70,7 +79,7 @@
 		line-height: var( --text-sm--line-height );
 		translate: -50% -50%;
 		transition-property: opacity, scale;
-		transition-duration: var( --motion-duration-surface ), var( --motion-duration-quick );
+		transition-duration: var( --motion-duration-surface ), var( --motion-duration-overlay );
 		transition-timing-function: var( --motion-ease-enter );
 	}
 
@@ -91,10 +100,6 @@
 	}
 
 	@media ( prefers-reduced-motion: reduce ) {
-		.overlay {
-			transition-duration: var( --motion-duration-feedback );
-		}
-
 		.content {
 			transition-property: opacity;
 			transition-duration: var( --motion-duration-feedback );
@@ -111,16 +116,27 @@
 		}
 	}
 
-	:is( .content, .overlay )[data-motion='none'] {
+	.content[data-motion='none'] {
 		transition: none;
 	}
 
 	.content[data-layout='compact'] {
 		--dialog-content-inset: calc( var( --dialog-inset ) + var( --dialog-header-offset ) );
 
+		display: flex;
+		flex-direction: column;
 		max-width: 420px;
 		padding-inline: var( --dialog-content-inset );
 		padding-block-end: var( --dialog-content-inset );
+		/* A focused field scrolls clear of the actions. */
+		scroll-padding-block-end: calc(
+			var( --space-4 ) + var( --control-size ) + var( --dialog-content-inset )
+		);
+	}
+
+	/* The dialog scrolls when it's too tall, not its parts. */
+	:is( .content[data-layout='compact'], .content[data-layout='compact'] > form ) > * {
+		flex-shrink: 0;
 	}
 
 	/* Keep the header and close button on their original grid. */
@@ -130,6 +146,19 @@
 
 	.content[data-layout='compact'] .footer {
 		flex-wrap: wrap;
+	}
+
+	/* The actions at the end stay in view while the rest of a tall dialog scrolls. */
+	:is( .content[data-layout='compact'], .content[data-layout='compact'] > form:last-child )
+		> .footer:last-child {
+		position: sticky;
+		inset-block-end: calc( -1 * var( --dialog-content-inset ) );
+		z-index: 1;
+		/* As wide as the dialog, so nothing behind it shows at its edges. */
+		margin: calc( -1 * var( --space-4 ) ) calc( -1 * var( --dialog-content-inset ) )
+			calc( -1 * var( --dialog-content-inset ) );
+		padding: var( --space-4 ) var( --dialog-content-inset ) var( --dialog-content-inset );
+		background: var( --surface );
 	}
 
 	.content[data-layout='illustrated'] {
@@ -382,6 +411,11 @@
 		position: relative;
 		flex: 1;
 		container-type: inline-size;
+	}
+
+	.content[data-layout='settings'] .panelScroll {
+		scrollbar-width: thin;
+		scrollbar-gutter: stable;
 	}
 
 	.panelBody {

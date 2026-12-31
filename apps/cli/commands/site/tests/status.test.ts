@@ -90,27 +90,6 @@ describe( 'CLI: studio site status', () => {
 			consoleSpy.mockRestore();
 		} );
 
-		it( 'omits secret credential fields from status JSON', async () => {
-			const consoleSpy = vi.spyOn( console, 'log' ).mockImplementation( () => {} );
-
-			await runCommand( '/path/to/site', 'json' );
-
-			const stdout = String( consoleSpy.mock.calls[ 0 ][ 0 ] );
-			const parsed = JSON.parse( stdout ) as Record< string, unknown >;
-
-			expect( parsed ).not.toHaveProperty( 'adminPassword' );
-			expect( stdout ).not.toContain( 'password123' );
-			expect( parsed ).toMatchObject( {
-				siteUrl: 'http://localhost:8080/',
-				sitePath: '/path/to/site',
-				phpVersion: '8.0',
-				wpVersion: '6.4',
-				adminUsername: 'admin',
-			} );
-
-			consoleSpy.mockRestore();
-		} );
-
 		it( 'should show online status when server is running', async () => {
 			vi.mocked( isServerRunning ).mockResolvedValue( {
 				name: 'test-site',

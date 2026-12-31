@@ -84,11 +84,50 @@ describe( 'JsonAdapter IPC messaging', () => {
 		send.mockRestore();
 	} );
 
-	it( 'does nothing when onInterrupt is not set', () => {
-		const adapter = new JsonAdapter();
-		adapter.start();
+	it.each( [ 'interrupt', 'disconnect' ] )(
+		'stops waiting for an answer on %s, and asks nothing after an interrupt',
+		async ( event ) => {
+			const adapter = new JsonAdapter();
+			adapter.onInterrupt = vi.fn();
+			adapter.start();
+			const before = process.listeners( 'disconnect' );
+			const ask = () => adapter.askUser( [ { question: 'Approve?', options: [] } ] );
+			const asked = ask();
+			if ( event === 'interrupt' ) {
+				listeners[ 0 ]( { type: 'interrupt' } );
+			} else {
+				// Only the adapter's own listener: the test runner has one too.
+				process
+					.listeners( 'disconnect' )
+					.filter( ( listener ) => ! before.includes( listener ) )
+					.forEach( ( listener ) => listener() );
+			}
+			await expect( asked ).rejects.toThrow( 'Stopped before an answer.' );
+			expect( adapter.onInterrupt ).toHaveBeenCalledOnce();
+			expect( listeners ).toHaveLength( 1 );
+			expect( process.listeners( 'disconnect' ) ).toEqual( before );
+			if ( event === 'interrupt' ) {
+				await expect( ask() ).rejects.toThrow( 'Stopped before an answer.' );
+			}
+		},
+		5000
+	);
 
-		expect( () => listeners[ 0 ]( { type: 'interrupt' } ) ).not.toThrow();
+	it( 'sends no events once the app is gone', () => {
+		const send = vi.spyOn( process, 'send' );
+		const connected = Object.getOwnPropertyDescriptor( process, 'connected' );
+		Object.defineProperty( process, 'connected', { value: false, configurable: true } );
+		try {
+			new JsonAdapter().showInfo( 'Working' );
+			expect( send ).not.toHaveBeenCalled();
+		} finally {
+			if ( connected ) {
+				Object.defineProperty( process, 'connected', connected );
+			} else {
+				Reflect.deleteProperty( process, 'connected' );
+			}
+			send.mockRestore();
+		}
 	} );
 
 	it( 'removes the IPC listener on stop', () => {
@@ -145,5 +184,36 @@ describe( 'JsonAdapter notices', () => {
 		expect( stderrWriteSpy ).toHaveBeenCalledTimes( 1 );
 		expect( String( stderrWriteSpy.mock.calls[ 0 ][ 0 ] ) ).toContain( 'studio telemetry off' );
 		expect( stdoutWriteSpy ).not.toHaveBeenCalled();
+	} );
+} );
+
+describe( 'JsonAdapter with no app attached', () => {
+	let originalSend: typeof process.send;
+	let stdout: MockInstance;
+
+	beforeEach( () => {
+		originalSend = process.send;
+		( process as unknown as { send?: typeof process.send } ).send = undefined;
+		stdout = vi.spyOn( process.stdout, 'write' ).mockImplementation( () => true );
+	} );
+
+	afterEach( () => {
+		( process as unknown as { send?: typeof process.send } ).send = originalSend;
+		stdout.mockRestore();
+	} );
+
+	it( 'declines what the agent asks, and still reports the question', async () => {
+		const adapter = new JsonAdapter();
+
+		expect( adapter.unattended ).toBe( true );
+		const answers = await adapter.askUser( [
+			{ question: 'Delete “Blog”', options: [], confirmation: { details: [ 'Blog' ] } },
+			{ question: 'Which theme?', options: [] },
+		] );
+
+		expect( answers[ 'Delete “Blog”' ] ).toMatch( /^Denied: this run is unattended/ );
+		expect( answers[ 'Which theme?' ] ).toMatch( /^No answer: this run is unattended/ );
+		const events = stdout.mock.calls.map( ( [ line ] ) => JSON.parse( String( line ) ).type );
+		expect( events ).toEqual( [ 'question.asked' ] );
 	} );
 } );

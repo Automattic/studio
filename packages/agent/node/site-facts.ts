@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'fs';
 import path from 'path';
 import { getWordPressVersion } from '@studio/common/lib/get-wordpress-version';
+import type { SiteInfo } from '@studio/agent/core/types';
 
 // Facts about a local site read from its own files and its SQLite database,
 // read-only and without starting it, one line each, stated on the site_create
@@ -86,4 +87,15 @@ export async function readSiteFacts( root: string ): Promise< string[] > {
 		);
 	}
 	return facts;
+}
+
+// The active local site's DESIGN.md, when it has one.
+export async function findActiveSiteDesign(
+	site: SiteInfo | null | undefined
+): Promise< string | undefined > {
+	if ( ! site || site.remoteSite ) {
+		return undefined;
+	}
+	const designPath = path.join( site.path, 'DESIGN.md' );
+	return existsSync( designPath ) ? designPath : undefined;
 }

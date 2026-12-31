@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { LOCKFILE_WAIT_TIME } from '../constants';
+import { lockFileAsync, unlockFileAsync } from './lockfile';
 import { getAdminApiSecretPath } from './well-known-paths';
 
 /**
@@ -22,20 +24,28 @@ export async function getAdminApiSecret(): Promise< string > {
 	}
 
 	await mkdir( path.dirname( secretPath ), { recursive: true } );
+	const lockPath = `${ secretPath }.lock`;
+	await lockFileAsync( lockPath, { wait: LOCKFILE_WAIT_TIME } );
 	try {
-		await writeFile( secretPath, randomBytes( 32 ).toString( 'hex' ), {
-			flag: 'wx',
-			mode: 0o600,
-		} );
-	} catch ( error ) {
-		if ( ( error as NodeJS.ErrnoException ).code !== 'EEXIST' ) {
-			throw error;
-		}
+		return ( await readSecret( secretPath ) ) ?? ( await createSecret( secretPath ) );
+	} finally {
+		await unlockFileAsync( lockPath );
 	}
+}
 
-	const secret = await readSecret( secretPath );
-	if ( ! secret ) {
-		throw new Error( `The admin API secret at ${ secretPath } is empty` );
+/**
+ * Written whole beside the target, then renamed into place: callers and the site
+ * servers read the file without the lock, so they must never find it unfinished.
+ * The rename also replaces an empty file, which a crash in an older version can leave.
+ */
+async function createSecret( secretPath: string ): Promise< string > {
+	const secret = randomBytes( 32 ).toString( 'hex' );
+	const temporaryPath = `${ secretPath }.${ randomBytes( 8 ).toString( 'hex' ) }.tmp`;
+	try {
+		await writeFile( temporaryPath, secret, { flag: 'wx', mode: 0o600 } );
+		await rename( temporaryPath, secretPath );
+	} finally {
+		await rm( temporaryPath, { force: true } );
 	}
 	return secret;
 }

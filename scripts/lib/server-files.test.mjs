@@ -197,7 +197,7 @@ describe( 'downloadServerFiles', () => {
 		await fs.remove( output( 'sqlite-command' ) );
 		failLookup.add( RELEASE_LOOKUP );
 		failDownloads = true;
-		await expect( run() ).rejects.toThrow( /v1\.1\.13.*403/ );
+		await expect( run() ).rejects.toThrow( /v1\.1\.14.*403/ );
 	} );
 
 	it( 'repatches only phpMyAdmin from cache when the installed tools version changes', async () => {

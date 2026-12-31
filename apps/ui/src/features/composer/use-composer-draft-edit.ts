@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { saveComposerDraft, type ComposerDraft } from './draft-store';
+import type { ComposerDraft } from './draft-store';
 
 export interface ComposerDraftEdit {
 	draft: ComposerDraft;
@@ -20,7 +20,6 @@ export function useComposerDraftEdit( draftKey: string | undefined ) {
 		return () => {
 			const current = sessionRef.current;
 			if ( current ) {
-				saveComposerDraft( draftKey, current.originalDraft );
 				current.onClose();
 			}
 		};
@@ -43,7 +42,6 @@ export function useComposerDraftEdit( draftKey: string | undefined ) {
 			if ( draft ) current.onSave( draft );
 			sessionRef.current = undefined;
 			setSession( undefined );
-			saveComposerDraft( draftKey, current.originalDraft );
 			current.onClose();
 			return current.originalDraft;
 		},

@@ -9,8 +9,8 @@ import {
 import { StatsGroup, StatsMetric } from 'cli/lib/types/bump-stats';
 import { getCliInstallKind } from 'cli/lib/update-notifier';
 
-export function bumpStat( group: StatsGroup, stat: StatsMetric, bumpInDev = false ) {
-	return __bumpStat( group, stat, bumpInDev );
+export function bumpStat( group: StatsGroup, stat: StatsMetric ) {
+	return __bumpStat( group, stat );
 }
 
 export async function recordLaunchStats() {
@@ -40,7 +40,9 @@ export async function recordLaunchStats() {
 	}
 
 	// Pass the entire batch at spawn time: no IPC writes to flush and no inherited stdio.
-	const sender = fileURLToPath( new URL( './bump-stat-sender.mjs', import.meta.url ) );
+	const sender = fileURLToPath(
+		new URL( /* @vite-ignore */ './bump-stat-sender.mjs', import.meta.url )
+	);
 	const child = spawn( process.execPath, [ sender, JSON.stringify( pending ) ], {
 		detached: true,
 		stdio: 'ignore',

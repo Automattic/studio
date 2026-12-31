@@ -27,6 +27,7 @@ type ToastInput = {
 	// Zero keeps the notice visible until it is dismissed or replaced.
 	durationMs?: number;
 	dismissible?: boolean;
+	onDismiss?: () => void;
 	processing?: boolean;
 };
 
@@ -39,6 +40,7 @@ export type ToastMessage = {
 	action?: ToastAction;
 	durationMs: number;
 	dismissible?: boolean;
+	onDismiss?: () => void;
 	processing?: boolean;
 	// The renderer removes the toast and promotes the queue after its exit.
 	leaving?: boolean;
@@ -191,6 +193,7 @@ export function showToast( input: ToastInput ): string {
 		action: input.action,
 		actionPending: input.action && pendingActions.has( input.action ) ? true : undefined,
 		dismissible: input.dismissible,
+		onDismiss: input.onDismiss,
 		processing: input.processing,
 		durationMs:
 			input.durationMs ?? ( intent === 'error' || intent === 'warning' ? 0 : DEFAULT_TOAST_TTL_MS ),
@@ -229,6 +232,7 @@ export function dismissToast( id: string ): void {
 	cancelDelayedToast( id );
 	if ( target?.processing ) dismissedProcessingNotices.add( id );
 	beginToastExit( id );
+	if ( target && ! target.leaving ) target.onDismiss?.();
 }
 
 // Programmatic completion also releases a dismissed operation for its next run.
@@ -240,6 +244,48 @@ export function clearToast( id: string ): void {
 
 export function errorMessage( error: unknown ): string {
 	return error instanceof Error ? error.message : String( error );
+}
+
+function errorCode( error: unknown ): string {
+	if ( error && typeof error === 'object' && 'code' in error && typeof error.code === 'string' ) {
+		return error.code;
+	}
+	return '';
+}
+
+/** Mapped recovery copy for a known failure, or undefined when the cause is unknown. */
+export function knownErrorDescription( error: unknown ): string | undefined {
+	const haystack = `${ errorCode( error ) } ${ errorMessage( error ) }`;
+	if (
+		/\bENOSPC\b/i.test( haystack ) ||
+		/\bdisk (?:is )?full\b/i.test( haystack ) ||
+		/no space left/i.test( haystack )
+	) {
+		return __( 'Not enough disk space' );
+	}
+	if (
+		/\bEACCES\b/i.test( haystack ) ||
+		/\bEPERM\b/i.test( haystack ) ||
+		/permission denied/i.test( haystack )
+	) {
+		return __( 'No folder access' );
+	}
+	if ( /\boffline\b/i.test( haystack ) ) {
+		return __( 'No internet connection' );
+	}
+	if (
+		/\bENOTFOUND\b/i.test( haystack ) ||
+		/\bECONNREFUSED\b/i.test( haystack ) ||
+		/\bETIMEDOUT\b/i.test( haystack ) ||
+		/\b(?:network ?error|network request failed|fetch failed|failed to fetch)\b/i.test( haystack )
+	) {
+		return __( 'Couldn’t connect' );
+	}
+	return undefined;
+}
+
+export function friendlyErrorMessage( error: unknown, fallback: string ): string {
+	return knownErrorDescription( error ) ?? fallback;
 }
 
 function setActionPending( action: ToastAction, actionPending: boolean ) {

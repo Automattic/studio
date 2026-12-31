@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { loadSkills } from '@studio/agent/node/skills';
-import { buildSystemPrompt } from '@studio/agent/node/system-prompt';
+import { CLI_CLIENT } from '@studio/agent/core/clients';
+import { loadSkills } from '@studio/agent/core/skills';
+import { STUDIO_AGENT_FILE } from '@studio/agent/core/studio-agent-instructions';
+import { buildSystemPrompt } from '@studio/agent/core/system-prompt';
 import { resolveStudioTools, type StudioToolsOptions } from '@studio/agent/node/tools';
 import { createFakeHost } from './fake-host';
-import type { StudioAgentHost } from '@studio/agent/node/host';
 
 function extractReferencedSkillNames( prompt: string ): string[] {
 	return [
@@ -11,56 +12,31 @@ function extractReferencedSkillNames( prompt: string ): string[] {
 	].sort();
 }
 
-const toolsFor = ( options: StudioToolsOptions, host: StudioAgentHost = createFakeHost() ) =>
-	resolveStudioTools( host, options ).map( ( tool ) => ( {
+const toolsFor = ( options: StudioToolsOptions ) =>
+	resolveStudioTools( createFakeHost(), options ).map( ( tool ) => ( {
 		name: tool.name,
 		promptSnippet: tool.promptSnippet,
 	} ) );
 
 describe( 'buildSystemPrompt', () => {
-	it( 'routes plugin-specific feature work to the plugin recommendations skill', () => {
-		const prompt = buildSystemPrompt();
-
-		expect( prompt ).toContain( 'plugin-recommendations' );
-		expect( prompt ).toContain( 'any feature that core WordPress blocks do not cleanly provide' );
-		expect( prompt ).not.toContain( '## Jetpack Forms' );
-		expect( prompt ).not.toContain( 'wp_cli jetpack module activate contact-form' );
-	} );
-
-	it( 'routes block markup recipes to the block content skill', () => {
-		const prompt = buildSystemPrompt();
-
-		expect( prompt ).toContain( 'block-content' );
-		expect( prompt ).toContain( 'page/post content, template or template-part content' );
-		expect( prompt ).not.toContain( '## Block-theme layout cascade' );
-		expect( prompt ).not.toContain( 'core/post-content' );
-	} );
-
-	it( 'routes site builds to the build-site skill in every runtime', () => {
-		for ( const prompt of [ buildSystemPrompt( {} ), buildSystemPrompt( { external: true } ) ] ) {
-			expect( prompt ).toContain( 'load the `build-site` skill first' );
-		}
-	} );
-
-	it( 'routes live-site work to the skill the Active site context names, before any change', () => {
-		expect( buildSystemPrompt() ).toContain(
-			'Work on a live site loads the skill the Active site context names, before any change.'
+	it( 'tells an external agent when to load the skills its app and tools do not list', () => {
+		const prompt = buildSystemPrompt( { external: true, hostSkills: [ 'imagery' ] } );
+		const listed = Array.from( prompt.matchAll( /^- ([a-z-]+): .*[Ll]oad (?:it )?before/gm ) );
+		expect( listed.map( ( match ) => match[ 1 ] ) ).toEqual(
+			expect.arrayContaining( [ 'block-content', 'plugin-recommendations', 'visual-design' ] )
 		);
-		expect( buildSystemPrompt() ).not.toContain( '## Common wp/v2 Endpoints' );
+		expect( prompt ).not.toContain( '- imagery:' );
 	} );
 
-	it( 'lists the remote-site skill with what it covers, for sites the user names', () => {
-		const runbook = loadSkills().find( ( skill ) => skill.name === 'edit-manage-remote-site' );
-
-		expect( runbook?.userInvokable ).toBe( true );
-		expect( runbook?.description ).toContain( 'live remote sites' );
-	} );
-
-	it( 'leaves plan questions to the hosting-plans-helper skill index entry', () => {
-		const helper = loadSkills().find( ( skill ) => skill.name === 'hosting-plans-helper' );
-
-		expect( helper?.description ).toContain( 'Load before answering ANY plan' );
-		expect( buildSystemPrompt() ).not.toContain( 'hosting-plans-helper' );
+	it( 'sends live-site work to the skill the Active site context names', () => {
+		for ( const prompt of [
+			buildSystemPrompt(),
+			buildSystemPrompt( { bot: { name: 'WordPress Studio', files: [], isStudio: true } } ),
+		] ) {
+			expect( prompt ).toContain(
+				'Before changing a live site, load the skill the Active site context names.'
+			);
+		}
 	} );
 
 	it( 'references only bundled skills', () => {
@@ -92,6 +68,30 @@ describe( 'buildSystemPrompt', () => {
 		expect( prompt ).not.toContain( '## Working cadence' );
 	} );
 
+	// WordPress.com's AI proxy refuses Studio prompts whose opening it doesn't list.
+	it( 'opens a bot’s prompt as WordPress Studio, then says who the bot is', () => {
+		const prompt = buildSystemPrompt( { bot: { name: 'Ledger', files: [] } } );
+		expect( prompt.startsWith( 'You are WordPress Studio, built by Automattic. ' ) ).toBe( true );
+		expect( prompt ).toContain( 'In this chat you are Ledger' );
+	} );
+
+	it( 'builds the Studio agent’s prompt like any other bot’s, with the instructions it ships with', () => {
+		const files = [ { filename: 'SOUL.md', layer: 'agent', content: 'Likes tea.' } ];
+		const bot = ( own: typeof files ) =>
+			buildSystemPrompt( { bot: { name: 'WordPress Studio', files: own } } );
+		const [ start, end ] = bot( files ).split( '<file name="SOUL.md"' );
+		const prompt = bot( [ STUDIO_AGENT_FILE, ...files ] );
+		expect( prompt.startsWith( `${ start }<file name="AGENT.md"` ) ).toBe( true );
+		expect( prompt.endsWith( end ) ).toBe( true );
+		expect( prompt ).toContain( '## Working cadence' );
+	} );
+
+	it( 'gives a bot the shared rules without Studio Code’s own instructions', () => {
+		const prompt = buildSystemPrompt( { bot: { name: 'Ledger', files: [] } } );
+		expect( prompt ).toContain( 'A request works on exactly one site' );
+		expect( prompt ).not.toMatch( /You manage and modify|Working cadence|Pressable/ );
+	} );
+
 	it( 'describes the screenshot and inspect tools for models without vision', () => {
 		const withVision = buildSystemPrompt( { tools: toolsFor( { visionEnabled: true } ) } );
 		expect( withVision ).toContain( 'Pair with take_screenshot' );
@@ -102,12 +102,17 @@ describe( 'buildSystemPrompt', () => {
 		expect( textOnly ).not.toContain( 'Pair with take_screenshot' );
 	} );
 
-	it( 'lists refresh_browser only when a Studio UI is attached', () => {
-		const ui = { showArtifact: () => {}, reloadPreview: () => {} };
-		expect( buildSystemPrompt( { tools: toolsFor( {}, { ...createFakeHost(), ui } ) } ) ).toContain(
-			'- refresh_browser:'
+	it( 'names no site tool outside the tool list, since Studio Cloud has none', () => {
+		expect(
+			buildSystemPrompt( { tools: [ { name: 'wp_cli', promptSnippet: 'Run WP-CLI' } ] } )
+		).not.toMatch( /site_(list|info|create|start)/ );
+	} );
+
+	it( 'says where the user talks to Studio Code from', () => {
+		expect( buildSystemPrompt( { client: CLI_CLIENT } ) ).toContain(
+			'generate content for these sites. You are replying in WordPress Studio CLI.'
 		);
-		expect( buildSystemPrompt( { tools: toolsFor( {} ) } ) ).not.toContain( 'refresh_browser' );
+		expect( buildSystemPrompt() ).not.toContain( 'You are replying in' );
 	} );
 
 	it( 'appends the user global instructions when set', () => {

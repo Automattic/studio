@@ -5,6 +5,8 @@ import type { ModelRequestRecord } from 'cli/ai/eval-timing';
 export interface HarnessInput {
 	harness?: string;
 	ui?: boolean;
+	// The attached Studio UI can be controlled, by the agent's UI tools.
+	uiControl?: boolean;
 	prompt: string;
 	followUps?: Array< { prompt: string } >;
 	answers?: Array< { label: string } >;
@@ -71,8 +73,15 @@ export interface HarnessTranscript {
 		turnIndex: number;
 	} | null;
 	textSegments: string[];
-	// `details` are a confirmation card's detail lines.
-	questions: Array< { question: string; options: string[]; answer: string; details?: string[] } >;
+	// `previews`: how many options came with a rendered image. `details` are a
+	// confirmation card's detail lines.
+	questions: Array< {
+		question: string;
+		options: string[];
+		previews: number;
+		answer: string;
+		details?: string[];
+	} >;
 	phaseTimingsMs: Record< string, number >;
 	unsupported?: string[];
 }

@@ -1,7 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { getSnapshotLink } from '@studio/common/lib/snapshots';
 import { Type } from 'typebox';
-import { defineTool, REMOTE_CHANGE } from './define-tool';
+import { defineTool, REMOTE_CHANGE } from '@studio/agent/core/tools/define-tool';
 import { runPreviewCommand } from './preview-helpers';
 
 export const createPreviewTool = defineTool(

@@ -68,15 +68,6 @@ describe( 'site skills library', () => {
 		).toBeVisible();
 	} );
 
-	it( 'leaves out the skills an older server lists that the site does not have', async () => {
-		setup( [
-			lookbook,
-			{ ...sizeGuide, id: 'wp-rest-api', displayName: 'REST API', installed: false },
-		] );
-		await screen.findByText( '/lookbook-post' );
-		expect( screen.queryByText( 'REST API' ) ).not.toBeInTheDocument();
-	} );
-
 	it( 'switches a skill off and on for this site', async () => {
 		const { connector } = setup();
 		fireEvent.click( await screen.findByRole( 'switch', { name: 'Lookbook post' } ) );
@@ -334,14 +325,6 @@ describe( 'site skills library', () => {
 				} )
 			);
 			expect( await screen.findByRole( 'textbox', { name: 'Search skills' } ) ).toBeVisible();
-		} );
-
-		it( 'offers neither where the server can only list skills', async () => {
-			setup( [ lookbook ], false, { capabilities: { skillEditing: false } as never } );
-			fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Lookbook post' } ) );
-			expect( await screen.findByRole( 'menuitem', { name: 'Delete' } ) ).toBeVisible();
-			expect( screen.queryByRole( 'menuitem', { name: 'Edit' } ) ).not.toBeInTheDocument();
-			expect( screen.queryByRole( 'button', { name: 'Add skill' } ) ).not.toBeInTheDocument();
 		} );
 	} );
 

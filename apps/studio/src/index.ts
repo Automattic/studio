@@ -16,12 +16,13 @@ import fs from 'fs';
 import path from 'path';
 import * as Sentry from '@sentry/electron/main';
 import { moveAiSessionsToStudioDir } from '@studio/agent/node/sessions/root-migration';
-import { PROTOCOL_PREFIX, SENTRY_DSN } from '@studio/common/constants';
+import { PANEL_SPLIT_MIN_WIDTH, PROTOCOL_PREFIX, SENTRY_DSN } from '@studio/common/constants';
 import { getCurrentUserId } from '@studio/common/lib/auth-token';
 import { ConfigTooNewError, getConfigPath, readConfig } from '@studio/common/lib/config/store';
 import { refreshAgentPlugins } from '@studio/common/lib/connect-agent-app';
 import { prepareErrorEvent, setErrorReporter } from '@studio/common/lib/error-reporting';
 import { getOrCreateSentryUserId, readSentryUserId } from '@studio/common/lib/install';
+import { startAutomations } from 'src/modules/ai-agent/run-manager';
 import { getSentryReleaseInfo } from '@studio/common/lib/sentry-release';
 import { runStartupTasks } from '@studio/common/lib/startup-tasks';
 import { suppressPunycodeWarning } from '@studio/common/lib/suppress-punycode-warning';
@@ -30,7 +31,9 @@ import {
 	readQuitSitesBehavior,
 	writeQuitSitesBehavior,
 } from '@studio/common/lib/user-settings/user-preferences';
+import { isVoiceInputEnabled } from '@studio/common/lib/voice-input';
 import { updateSiteMetadata } from '@studio/common/sites/metadata';
+import { closeKeptSshConnections, ownKeptSshConnections } from '@studio/providers/ssh-owner';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { installExtension, REACT_DEVELOPER_TOOLS } from 'electron-devtools-installer';
 import { IPC_VOID_HANDLERS } from 'src/constants';
@@ -58,11 +61,16 @@ import {
 import { handOffToRunningUpdateInstall } from 'src/lib/macos-update-install';
 import { setSentryWpcomUserIdMain } from 'src/lib/main-sentry-utils';
 import { maybePromptNightlySwitch, startNightlyPromptPoller } from 'src/lib/nightly-prompt';
-import { forwardPreviewShortcut } from 'src/lib/preview-shortcuts';
+import { canAnnotateWebview, canAttachWebviewImage } from 'src/lib/preview-browser';
+import { limitPagePermissions } from 'src/lib/page-permissions';
+import { forwardPreviewShortcut, isPreviewFindShortcut } from 'src/lib/preview-shortcuts';
 import { parseWebUrl } from 'src/lib/shell-open-external-wrapper';
 import { getSites, stopAllServers } from 'src/lib/sites';
+import { prepareSpareWordPress } from 'src/lib/spare-wordpress';
 import { refreshSpotlightIndex, setupSpotlight } from 'src/lib/spotlight';
+import { setupSystemSpeech } from 'src/lib/system-speech';
 import { recordTracksEvent, TRACKS_EVENTS } from 'src/lib/tracks';
+import { getDefenderPromptAnswer } from 'src/lib/windows-helpers';
 import { setupLogging } from 'src/logging';
 import {
 	createMainWindow,
@@ -78,6 +86,7 @@ import { stopCliCommands } from 'src/modules/cli/lib/execute-command';
 import { autoInstallLinuxCliIfNeeded } from 'src/modules/cli/lib/linux-installation-manager';
 import { autoInstallMacOSCliIfNeeded } from 'src/modules/cli/lib/macos-installation-manager';
 import { autoInstallWindowsCliIfNeeded } from 'src/modules/cli/lib/windows-installation-manager';
+import { closeAllTerminals } from 'src/modules/terminal/terminals';
 import { getBundledNodeBinaryPath, getCliPath, getWpCliPharPath } from 'src/storage/paths';
 import { setupMenu } from 'src/menu';
 import { getAutoUpdaterState, setupUpdates } from 'src/updates';
@@ -86,6 +95,14 @@ import type { QuitSitesBehavior } from '@studio/common/lib/user-settings/prefere
 import packageJson from '../package.json';
 
 const STOP_ALL_SERVERS_ON_QUIT_TIMEOUT_MS = process.env.E2E ? 20_000 : 6_000;
+
+function previewLinkLabel( contents: WebContents ) {
+	const host = contents.hostWebContents;
+	const owner = host && ! host.isDestroyed() && BrowserWindow.fromWebContents( host );
+	return owner && owner.getContentBounds().width / host.getZoomFactor() < PANEL_SPLIT_MIN_WIDTH
+		? __( 'Open link' )
+		: __( 'Open link in new tab' );
+}
 
 function isOtherSiteThanPreview( contents: WebContents, url: string ) {
 	const currentUrl = parseWebUrl( contents.getURL() );
@@ -108,29 +125,101 @@ function openSitePreviewPopupUrl( contents: WebContents, url: string ) {
 // Scripts like the block editor's Preview open a blank window and point it at
 // the real URL later, so those get a hidden window that is followed instead.
 function handleSitePreviewPopups( contents: WebContents ) {
-	const openLinkInTab = ( url: string ) => {
+	const sendPreviewAction = (
+		request:
+			| { action: 'open-link' | 'attach-image'; url: string }
+			| { action: 'annotate'; x: number; y: number }
+	) => {
 		if ( contents.isDestroyed() ) return false;
 		const host = contents.hostWebContents;
 		if ( host && ! host.isDestroyed() ) {
-			host.send( 'preview-open-link', { guestId: contents.id, url } );
+			host.send( 'preview-action', { guestId: contents.id, ...request } );
 			return true;
 		}
 		return false;
 	};
-	contents.on( 'context-menu', ( _event, { linkURL } ) => {
-		const url = parseWebUrl( linkURL );
-		if ( ! url ) return;
-		Menu.buildFromTemplate( [
-			isOtherSiteThanPreview( contents, url )
-				? {
-						label: __( 'Open link in browser' ),
-						click: () => void shell.openExternal( url ).catch( () => undefined ),
-				  }
-				: { label: __( 'Open link in new tab' ), click: () => openLinkInTab( url ) },
-			{ type: 'separator' },
-			{ label: __( 'Copy link' ), click: () => clipboard.writeText( url ) },
-		] ).popup();
-	} );
+	contents.on(
+		'context-menu',
+		(
+			_event,
+			{ linkURL, mediaType, srcURL, x, y, isEditable, editFlags, selectionText, hasImageContents }
+		) => {
+			const items: Electron.MenuItemConstructorOptions[] = [];
+			const group = ( ...actions: Electron.MenuItemConstructorOptions[] ) => {
+				if ( items.length ) items.push( { type: 'separator' } );
+				items.push( ...actions );
+			};
+			const image = mediaType === 'image' && /^(https?:\/\/|data:image\/)/i.test( srcURL );
+			const url = parseWebUrl( linkURL );
+			if ( canAnnotateWebview( contents ) )
+				items.push( {
+					label: __( 'Annotate' ),
+					click: () => sendPreviewAction( { action: 'annotate', x, y } ),
+				} );
+			if ( image )
+				group(
+					...( canAttachWebviewImage( contents )
+						? [
+								{
+									label: __( 'Attach image to chat' ),
+									click: () => sendPreviewAction( { action: 'attach-image', url: srcURL } ),
+								},
+						  ]
+						: [] ),
+					{ label: __( 'Save image as…' ), click: () => contents.downloadURL( srcURL ) },
+					{
+						label: __( 'Copy image' ),
+						enabled: hasImageContents,
+						click: () => contents.copyImageAt( x, y ),
+					}
+				);
+			if ( isEditable ) {
+				group(
+					{ label: __( 'Undo' ), enabled: editFlags.canUndo, click: () => contents.undo() },
+					{ label: __( 'Redo' ), enabled: editFlags.canRedo, click: () => contents.redo() }
+				);
+				group(
+					{ label: __( 'Cut' ), enabled: editFlags.canCut, click: () => contents.cut() },
+					{ label: __( 'Copy' ), enabled: editFlags.canCopy, click: () => contents.copy() },
+					{ label: __( 'Paste' ), enabled: editFlags.canPaste, click: () => contents.paste() },
+					{
+						label: __( 'Select all' ),
+						enabled: editFlags.canSelectAll,
+						click: () => contents.selectAll(),
+					}
+				);
+			} else if ( selectionText ) group( { label: __( 'Copy' ), click: () => contents.copy() } );
+			if ( url )
+				group(
+					isOtherSiteThanPreview( contents, url )
+						? {
+								label: __( 'Open link in browser' ),
+								click: () => void shell.openExternal( url ).catch( () => undefined ),
+						  }
+						: {
+								label: previewLinkLabel( contents ),
+								click: () => sendPreviewAction( { action: 'open-link', url } ),
+						  },
+					{ label: __( 'Copy link' ), click: () => clipboard.writeText( url ) }
+				);
+			if ( ! image && ! url && ! selectionText && ! isEditable )
+				group(
+					{
+						label: __( 'Back' ),
+						enabled: contents.navigationHistory.canGoBack(),
+						click: () => contents.navigationHistory.goBack(),
+					},
+					{
+						label: __( 'Forward' ),
+						enabled: contents.navigationHistory.canGoForward(),
+						click: () => contents.navigationHistory.goForward(),
+					},
+					{ label: __( 'Reload' ), click: () => contents.reload() }
+				);
+			group( { label: __( 'Inspect' ), click: () => contents.inspectElement( x, y ) } );
+			Menu.buildFromTemplate( items ).popup();
+		}
+	);
 	contents.setWindowOpenHandler( ( details ) => {
 		const url = parseWebUrl( details.url );
 		if ( url ) {
@@ -138,7 +227,7 @@ function handleSitePreviewPopups( contents: WebContents ) {
 				details.disposition === 'background-tab' &&
 				! details.postBody &&
 				! isOtherSiteThanPreview( contents, url ) &&
-				openLinkInTab( url )
+				sendPreviewAction( { action: 'open-link', url } )
 			)
 				return { action: 'deny' };
 			openSitePreviewPopupUrl( contents, url );
@@ -270,6 +359,9 @@ async function appBoot() {
 
 	// The WP-CLI the SSH sites provider runs on the servers it reaches, when it connects a site here.
 	process.env.STUDIO_WP_CLI_PHAR = getWpCliPharPath();
+	setupSystemSpeech();
+	// The SSH connections the chats keep between turns close when the app quits.
+	ownKeptSshConnections();
 
 	if ( process.defaultApp ) {
 		if ( process.argv.length >= 2 ) {
@@ -293,6 +385,14 @@ async function appBoot() {
 		app.enableSandbox();
 	}
 
+	// The app's own windows use the default session, whose permissions are set once it's ready. Every
+	// other one shows web pages, such as the browser panel.
+	app.on( 'session-created', ( created ) => {
+		if ( created !== session.defaultSession ) {
+			limitPagePermissions( created );
+		}
+	} );
+
 	// Prevent navigation to anywhere other than known locations.
 	// The site-preview `<webview>` is a separate webContents that intentionally
 	// loads local WordPress pages — it's identified by `getType() === 'webview'`
@@ -300,7 +400,32 @@ async function appBoot() {
 	app.on( 'web-contents-created', ( _event, contents ) => {
 		const isSitePreviewWebview = contents.getType() === 'webview';
 		if ( isSitePreviewWebview ) {
+			// A same-site wp-login.php link can redirect to WordPress.com without
+			// another will-navigate. Passkey sign-in needs the system browser.
+			contents.on( 'will-redirect', ( event ) => {
+				if ( ! event.isMainFrame || ! parseWebUrl( contents.getURL() ) ) return;
+				const target = parseWebUrl( event.url );
+				if ( ! target ) return;
+				const { origin, pathname, username, password } = new URL( target );
+				if (
+					origin === 'https://wordpress.com' &&
+					! username &&
+					! password &&
+					/^\/log-in(?:\/|$)/.test( pathname )
+				) {
+					event.preventDefault();
+					void shell.openExternal( target ).catch( () => undefined );
+				}
+			} );
 			contents.on( 'before-input-event', ( event, input ) => {
+				if ( isPreviewFindShortcut( input ) ) {
+					event.preventDefault();
+					const host = contents.hostWebContents;
+					if ( host && ! host.isDestroyed() ) {
+						host.send( 'preview-find', { guestId: contents.id } );
+					}
+					return;
+				}
 				if ( forwardPreviewShortcut( contents, input ) ) {
 					event.preventDefault();
 					return;
@@ -493,9 +618,19 @@ async function appBoot() {
 
 		// By default Electron automatically approves all permissions requests (e.g. notifications, webcam)
 		// We'll opt-in to permissions we specifically need instead.
-		session.defaultSession.setPermissionRequestHandler( ( webContents, permission, callback ) => {
-			callback( false );
-		} );
+		session.defaultSession.setPermissionRequestHandler(
+			( webContents, permission, callback, details ) => {
+				// The microphone, for voice input in the app's own window. Never the camera.
+				callback(
+					permission === 'media' &&
+						'mediaTypes' in details &&
+						details.mediaTypes?.length === 1 &&
+						details.mediaTypes[ 0 ] === 'audio' &&
+						new URL( details.requestingUrl ).origin === new URL( getCurrentRendererUrl() ).origin &&
+						isVoiceInputEnabled()
+				);
+			}
+		);
 
 		session.defaultSession.webRequest.onBeforeSendHeaders(
 			{ urls: YOUTUBE_EMBED_URL_PATTERNS },
@@ -525,7 +660,8 @@ async function appBoot() {
 				"font-src 'self' https://fonts.gstatic.com",
 				process.env.NODE_ENV === 'development'
 					? "script-src 'self' 'unsafe-eval' 'unsafe-inline' data: http://localhost:*"
-					: "script-src 'self'",
+					: // wasm-unsafe-eval: the terminal's engine is WebAssembly. It doesn't allow eval().
+					  "script-src 'self' 'wasm-unsafe-eval'",
 				// Site preview uses `<webview>` to host local WordPress sites
 				// served from arbitrary localhost ports and (optionally) HTTPS
 				// custom domains.
@@ -597,11 +733,13 @@ async function appBoot() {
 		await initializeTour();
 
 		await createMainWindow();
+		startAutomations();
 
 		void setupSentryUserId().catch( Sentry.captureException );
 
 		void maybePromptNightlySwitch().catch( Sentry.captureException );
 		startNightlyPromptPoller();
+		prepareSpareWordPress();
 
 		// The app's first run is when no stat was ever bumped.
 		const isFirstLaunch = ! Object.keys( ( await readConfig() ).stats.lastBump ).length;
@@ -631,6 +769,7 @@ async function appBoot() {
 		// dedicated flag, or it will silently report true on every launch. See the analytics design doc.
 		void recordTracksEvent( TRACKS_EVENTS.APP_LAUNCH, {
 			is_first_launch: isFirstLaunch,
+			defender_prompt_answer: await getDefenderPromptAnswer(),
 		} ).catch( ( err ) => Sentry.captureException( err ) );
 
 		await autoInstallWindowsCliIfNeeded();
@@ -818,6 +957,8 @@ async function appBoot() {
 		globalShortcut.unregisterAll();
 		stopCliEventsSubscriber();
 		stopCliCommands();
+		closeKeptSshConnections();
+		closeAllTerminals();
 
 		void ( async () => {
 			try {

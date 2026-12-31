@@ -15,7 +15,7 @@ import {
 } from '@studio/ds';
 import { ChevronDownIcon, SearchIcon } from '@studio/ds/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { __, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useConnector } from '@/data/core';
@@ -24,32 +24,21 @@ import { isImeComposing } from '@/lib/keyboard';
 import styles from './style.module.css';
 import type { PaletteChat, PaletteCommand } from '@/features/commands/studio-commands';
 
-const SITE_PAGE_SIZE = 20;
-const MORE_SITES = 'more-sites';
+const PAGE_SIZE = 20;
+const SHOW_MORE = 'show-more';
 
 export type PaletteProps = {
-	sitesOnly?: boolean;
-	sectionName?: string;
+	scope?: { searchLabel: string; listLabel: string; emptyLabel: string };
 	open: boolean;
 	onOpenChange: ( open: boolean ) => void;
 	commands: PaletteCommand[];
 	chats: PaletteChat[];
 };
 
-export function PaletteDialog( {
-	open,
-	onOpenChange,
-	commands,
-	chats,
-	sitesOnly,
-	sectionName,
-}: PaletteProps ) {
-	const searchLabel = sectionName
-		? sprintf( __( 'Search sites in %s' ), sectionName )
-		: sitesOnly
-		? __( 'Search sites' )
-		: __( 'Search commands' );
-	const [ siteLimit, setSiteLimit ] = useState( SITE_PAGE_SIZE );
+export function PaletteDialog( { open, onOpenChange, commands, chats, scope }: PaletteProps ) {
+	const searchLabel = scope?.searchLabel ?? __( 'Search commands' );
+	const scoped = !! scope;
+	const [ limit, setLimit ] = useState( PAGE_SIZE );
 	const [ query, setQuery ] = useState( '' );
 	const [ highlight, setHighlight ] = useState< string >();
 	const listId = useId();
@@ -103,22 +92,22 @@ export function PaletteDialog( {
 		return matches;
 	}, [ commands, query, results, searching ] );
 	const groups = useMemo( () => {
-		const groups = groupCommands( sitesOnly ? matches.slice( 0, siteLimit ) : matches );
-		if ( sitesOnly && matches.length > siteLimit ) {
+		const groups = groupCommands( scoped ? matches.slice( 0, limit ) : matches );
+		if ( scoped && matches.length > limit ) {
 			groups[ 0 ].items.push( {
-				value: MORE_SITES,
+				value: SHOW_MORE,
 				label: __( 'Show more' ),
 				icon: ChevronDownIcon,
 			} );
 		}
 		return groups;
-	}, [ matches, sitesOnly, siteLimit ] );
+	}, [ matches, scoped, limit ] );
 	const active = getActiveCommand( groups, highlight );
 
 	const run = ( id: string ) => {
-		if ( id === MORE_SITES ) {
-			setHighlight( matches[ siteLimit ]?.id );
-			setSiteLimit( siteLimit + SITE_PAGE_SIZE );
+		if ( id === SHOW_MORE ) {
+			setHighlight( matches[ limit ]?.id );
+			setLimit( limit + PAGE_SIZE );
 			return;
 		}
 		// Restore the dialog’s accessibility attributes before a command hides another pane.
@@ -155,7 +144,7 @@ export function PaletteDialog( {
 						value={ query }
 						onChange={ ( event ) => {
 							setQuery( event.target.value );
-							setSiteLimit( SITE_PAGE_SIZE );
+							setLimit( PAGE_SIZE );
 							setHighlight( undefined );
 						} }
 						onKeyDown={ ( event ) => {
@@ -171,7 +160,7 @@ export function PaletteDialog( {
 				<CommandList
 					className={ styles.list }
 					id={ listId }
-					label={ sectionName ?? ( sitesOnly ? __( 'Sites' ) : __( 'Commands' ) ) }
+					label={ scope?.listLabel ?? __( 'Commands' ) }
 					layout="palette"
 					groups={ groups }
 					highlighted={ active?.value }
@@ -185,9 +174,9 @@ export function PaletteDialog( {
 						) : (
 							<div className={ styles.empty }>
 								<p role="status" className={ styles.emptyLabel }>
-									{ sitesOnly ? __( 'No matching sites' ) : __( 'Nothing found.' ) }
+									{ scope?.emptyLabel ?? __( 'Nothing found.' ) }
 								</p>
-								{ ! sitesOnly && (
+								{ ! scoped && (
 									<>
 										<hr className={ styles.divider } aria-hidden="true" />
 										<p className={ styles.haiku }>

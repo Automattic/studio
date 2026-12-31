@@ -18,6 +18,19 @@
 		outline: none;
 	}
 
+	.compact {
+		composes: padded from '../surface/style.module.css';
+		--space-menu-inset: var( --space-1 );
+		--control-size: var( --control-size-sm );
+		--space-control-inline: var( --space-2 );
+		--space-control-inset: var( --space-control-sm-inset );
+		--radius-control: var( --radius-md );
+		--radius-menu-row: var( --radius-control );
+
+		display: flex;
+		flex-direction: column;
+	}
+
 	.commands {
 		composes: floating commandPopup from '../surface/style.module.css';
 		display: flex;

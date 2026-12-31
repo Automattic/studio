@@ -1,6 +1,7 @@
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { validateSelectedSitePath } from '@studio/common/lib/site-path-validation';
 import { replaceOpenDialogs } from '@studio/ds';
+import { useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useRef } from 'react';
@@ -13,7 +14,7 @@ import { resolveSettingsLink } from '@/data/settings-sections';
 import { getSnapshotHostname } from '@/data/snapshot-url';
 import { requestHeaderPanel } from '@/data/use-open-header-panel';
 import { KEYBOARD_SETTINGS_SHORTCUT_KEY, useOpenSettings } from '@/data/use-open-settings';
-import { useOpenSite } from '@/data/use-open-site';
+import { useOpenSite, useRevealSiteChat } from '@/data/use-open-site';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
 import {
 	useOpenAddSite,
@@ -22,6 +23,7 @@ import {
 	pendingBackupSlot,
 	pendingRemoteSiteSlot,
 	pendingSiteFolderSlot,
+	pendingSshSiteSlot,
 } from '@/features/sites';
 import { isShortcut } from '@/lib/keyboard';
 
@@ -36,6 +38,16 @@ export function useAppMenuNavigation() {
 	const { mutate: publishPreview } = usePublishPreviewSite();
 
 	const pickingFolder = useRef( false );
+	const navigate = useNavigate();
+	const revealSiteChat = useRevealSiteChat();
+	useEffect(
+		() =>
+			connector.onOpenSiteConversation?.( ( params ) => {
+				revealSiteChat( params.siteId );
+				void navigate( { to: '/sites/$siteId/conversations/$conversationId', params } );
+			} ),
+		[ connector, navigate, revealSiteChat ]
+	);
 
 	useEffect( () => {
 		const onKeyDown = ( event: KeyboardEvent ) => {
@@ -75,10 +87,11 @@ export function useAppMenuNavigation() {
 								return;
 							}
 							const sites = await connector.getSites();
-							const matches = await Promise.all(
-								sites.map( ( site ) => connector.comparePaths( site.path, folder.path ) )
+							const match = await connector.findSamePath(
+								sites.map( ( site ) => site.path ),
+								folder.path
 							);
-							const existing = sites.find( ( _site, index ) => matches[ index ] );
+							const existing = sites[ match ];
 							if ( existing ) {
 								openSite( existing );
 								if ( ! existing.running && ! isSiteIncomplete( existing ) )
@@ -109,7 +122,8 @@ export function useAppMenuNavigation() {
 		() =>
 			connector.onAddSite( ( payload ) => {
 				if ( payload?.backup ) pendingBackupSlot.set( payload.backup );
-				openAddSite();
+				if ( payload?.ssh ) pendingSshSiteSlot.set( payload.ssh );
+				openAddSite( payload?.ssh ? 'connect' : 'create' );
 			} ),
 		[ connector, openAddSite ]
 	);
@@ -214,9 +228,10 @@ export function useAppMenuNavigation() {
 			connector.onAddSiteWithBlueprint( ( { blueprint, source } ) => {
 				const name =
 					( source && new URL( source ).pathname.split( '/' ).pop() ) || 'blueprint.json';
-				pendingBlueprintSlot.set(
-					createSelectedBlueprint( blueprint, { name, size: 0 }, source ?? blueprint )
-				);
+				pendingBlueprintSlot.set( {
+					...createSelectedBlueprint( blueprint, { name, size: 0 }, source ?? blueprint ),
+					fromLink: true,
+				} );
 				openAddSite();
 			} ),
 		[ connector, openAddSite ]

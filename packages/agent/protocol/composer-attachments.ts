@@ -12,6 +12,7 @@ import {
 } from '@studio/agent/protocol/chat-images';
 
 export interface ComposerImageAttachment {
+	annotationCapture?: boolean;
 	id: string;
 	kind: 'image';
 	name: string;
@@ -28,11 +29,11 @@ export interface ComposerFileAttachment {
 	mimeType?: string;
 	size: number;
 	preview?: ComposerFilePreview;
+	// A live chat uploads this data on send instead of sending a local path.
+	siteDataBase64?: string;
 }
 
-export type ComposerFilePreview =
-	| { kind: 'image'; dataUrl: string }
-	| { kind: 'text'; text: string };
+type ComposerFilePreview = { kind: 'image'; dataUrl: string } | { kind: 'text'; text: string };
 
 export type ComposerAttachment = ComposerImageAttachment | ComposerFileAttachment;
 
@@ -73,6 +74,7 @@ export function toComposerSendAttachments(
 				mimeType: attachment.mimeType,
 				size: attachment.size,
 				dataBase64: attachment.dataBase64,
+				...( attachment.annotationCapture && { annotationCapture: true } ),
 			} );
 		} else {
 			files.push( {
@@ -216,6 +218,25 @@ async function buildFilePreview(
 	}
 }
 
+export async function prepareSiteComposerAttachment(
+	file: File,
+	signal?: AbortSignal
+): Promise< ComposerFileAttachment > {
+	const dataUrl = await readFileAsDataUrl( file, signal );
+	return {
+		id: newAttachmentId(),
+		kind: 'file',
+		path: '',
+		name: file.name,
+		size: file.size,
+		mimeType: file.type,
+		siteDataBase64: dataUrl.slice( dataUrl.indexOf( ',' ) + 1 ),
+		preview: file.type.startsWith( 'image/' )
+			? { kind: 'image', dataUrl }
+			: await buildFilePreview( file, signal ),
+	};
+}
+
 function normalizePastedFile( file: File, index: number ): File {
 	if ( file.name ) {
 		return file;
@@ -242,6 +263,21 @@ export function getComposerClipboardFiles( dataTransfer: DataTransfer ): File[] 
 		.map( ( item ) => item.getAsFile() )
 		.filter( ( file ): file is File => file !== null )
 		.map( normalizePastedFile );
+}
+
+const COMPOSER_PASTED_TEXT_MAX_CHARS = 3_000;
+const COMPOSER_PASTED_TEXT_MAX_LINES = 30;
+
+// Text this long would flood the draft and the conversation, so it is attached as a file.
+export function getLargePastedTextFile( dataTransfer: DataTransfer ): File | null {
+	const text = dataTransfer.getData?.( 'text/plain' ) ?? '';
+	if (
+		text.length <= COMPOSER_PASTED_TEXT_MAX_CHARS &&
+		text.split( '\n' ).length <= COMPOSER_PASTED_TEXT_MAX_LINES
+	) {
+		return null;
+	}
+	return new File( [ text ], 'pasted-text.txt', { type: 'text/plain' } );
 }
 
 /**

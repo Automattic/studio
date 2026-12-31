@@ -94,6 +94,14 @@ WordPress Studio also sets `WP_DEVELOPMENT_MODE` to `'theme'` in `wp-config.php`
 
 The button appears once `wp-content/debug.log` exists. WordPress creates the file the first time it logs something. Load a page of the site, then check again.
 
+### What does “SQLite database connection failed” mean?
+
+WordPress couldn’t open the site’s SQLite database. The site shows a 503 page with this message, and commands that use the database, such as `studio wp`, an export, or a publish, stop with the same message followed by the reason, for example `unable to open database file`. Check that the site’s `wp-content/database` folder exists and that you can read and write the files in it. A site picks up this message the next time it starts, and a site with its own `db.php` drop-in doesn’t show it.
+
+### Why does WordPress Studio say WordPress could not connect to the database?
+
+The site’s folder has its own `wp-config.php` that points to a database server, and that server isn’t running or its settings are wrong. See [Why can’t my site connect to its database?](https://wordpress.studio/docs/sites/#why-cant-my-site-connect-to-its-database)
+
 ### Why are Database and phpMyAdmin unavailable?
 
 The site uses an external MySQL server. WordPress Studio’s phpMyAdmin works only with SQLite. Use a separate database client that connects to your MySQL server.

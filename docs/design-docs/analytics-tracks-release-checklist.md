@@ -6,8 +6,9 @@ measures attribution and must not be added to operation counts.
 
 - Prompt exposure records visible account UI. Signup/login describes the chosen route, not confirmed
   account creation or the sign-in provider used on WordPress.com.
-- Auth outcomes match an opaque attempt ID. Callback context expires after 15 minutes; missing or
-  expired context stays unknown. Browser handoff failure can coexist with later CLI success.
+- Auth outcomes match an opaque attempt ID. Callback context lasts as long as the process that
+  started the sign-in; missing context stays unknown. Browser handoff failure can coexist with later
+  CLI success.
 - Task attribution is in memory, scoped to the initiating site when available, and expires 24 hours
   after initiation. Account changes invalidate it. Reload/restart does not reconstruct attribution.
 - Journey results carry a bounded `completion_kind`. `ai_response` is a successful AI response;

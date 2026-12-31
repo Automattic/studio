@@ -124,8 +124,7 @@
 	color: transparent;
 }
 
-.addressBar:has( .input:focus ) .displayUrl,
-.addressBar[data-compact] .actions {
+.addressBar:has( .input:focus ) .displayUrl {
 	display: none;
 }
 

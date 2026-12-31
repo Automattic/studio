@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { createFakeConnector, makeSite } from '@/test/fake-connector';
 import { createTestQueryClient, renderWithProviders } from '@/test/render';
@@ -11,6 +11,7 @@ async function setup( active = true, phpMyAdminSupported = true ) {
 		openDatabase: vi.fn(),
 		openEmail: vi.fn(),
 		openDesignSystem: vi.fn(),
+		openTerminal: vi.fn(),
 	};
 	const site = makeSite( { running: false, phpMyAdminSupported } );
 	const view = renderWithProviders(
@@ -119,6 +120,7 @@ it( 'hides an unreadable design system and its shortcut in the launcher', async 
 				openDatabase: vi.fn(),
 				openEmail: vi.fn(),
 				openDesignSystem,
+				openTerminal: vi.fn(),
 			} }
 		/>,
 		{ queryClient }
@@ -135,4 +137,66 @@ it( 'hides an unreadable design system and its shortcut in the launcher', async 
 		} )
 	);
 	await screen.findByRole( 'button', { name: 'Design System S' } );
+} );
+
+it( 'offers a live site’s dashboard unless its preview can’t sign in', async () => {
+	const queryClient = createTestQueryClient();
+	const actions = {
+		openBrowser: vi.fn(),
+		openAdmin: vi.fn(),
+		openDatabase: vi.fn(),
+		openEmail: vi.fn(),
+		openDesignSystem: vi.fn(),
+		openTerminal: vi.fn(),
+	};
+	renderWithProviders(
+		<SiteToolLauncher site={ makeSite( { id: 'wpcom:456' } ) } actions={ actions } live />,
+		{ queryClient }
+	);
+	expect( await screen.findByRole( 'button', { name: 'Admin A' } ) ).toBeVisible();
+	expect( screen.queryByRole( 'button', { name: 'Database D' } ) ).not.toBeInTheDocument();
+	queryClient.setQueryData( [ 'live-preview-session', 'wpcom:456' ], null );
+	await waitFor( () =>
+		expect( screen.queryByRole( 'button', { name: 'Admin A' } ) ).not.toBeInTheDocument()
+	);
+} );
+
+it( 'offers the terminal only where the host has terminals and the experiment is on', async () => {
+	const actions = {
+		openBrowser: vi.fn(),
+		openAdmin: vi.fn(),
+		openDatabase: vi.fn(),
+		openEmail: vi.fn(),
+		openDesignSystem: vi.fn(),
+		openTerminal: vi.fn(),
+	};
+	const terminals = {
+		open: vi.fn(),
+		snapshot: vi.fn(),
+		write: vi.fn(),
+		resize: vi.fn(),
+		close: vi.fn(),
+		look: vi.fn(),
+		onEvent: () => () => {},
+	};
+	const on = { preferences: { experimentalFeatures: { terminal: true } } };
+	const launcher = <SiteToolLauncher site={ makeSite( { running: true } ) } actions={ actions } />;
+
+	const off = renderWithProviders( launcher, {
+		connector: createFakeConnector( {}, { terminals } ),
+	} );
+	await screen.findByRole( 'button', { name: 'Email log E' } );
+	expect( screen.queryByRole( 'button', { name: 'Terminal T' } ) ).not.toBeInTheDocument();
+	fireEvent.keyDown( document.body, { key: 't' } );
+	expect( actions.openTerminal ).not.toHaveBeenCalled();
+	off.unmount();
+
+	const noHost = renderWithProviders( launcher, { connector: createFakeConnector( on ) } );
+	await screen.findByRole( 'button', { name: 'Email log E' } );
+	expect( screen.queryByRole( 'button', { name: 'Terminal T' } ) ).not.toBeInTheDocument();
+	noHost.unmount();
+
+	renderWithProviders( launcher, { connector: createFakeConnector( on, { terminals } ) } );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Terminal T' } ) );
+	expect( actions.openTerminal ).toHaveBeenCalledOnce();
 } );

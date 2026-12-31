@@ -49,7 +49,7 @@ export function subscribeHeaderPanelRequest< Panel extends HeaderPanelRequest[ '
 export function useOpenHeaderPanel() {
 	const navigate = useNavigate();
 	const { data: sites } = useSites();
-	const openSite = useOpenSite( { animateSelection: false } );
+	const openSite = useOpenSite();
 	const headerSiteId = useContext( PanelCommandContext )?.siteId;
 	return useCallback(
 		( request: HeaderPanelRequest ) => {

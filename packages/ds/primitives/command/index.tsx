@@ -15,6 +15,7 @@ import type {
 export interface Command {
 	value: string;
 	label: string;
+	ariaDescription?: string;
 	description?: ReactNode;
 	excerpt?: string;
 	trailing?: ReactNode;
@@ -95,7 +96,9 @@ export function CommandList( {
 	onSelect,
 	listRef,
 	id: listId,
+	tabIndex = 0,
 	layout,
+	wrapLabels,
 	empty,
 	className,
 }: {
@@ -107,7 +110,9 @@ export function CommandList( {
 	onSelect: ( value: string ) => void;
 	listRef?: Ref< HTMLDivElement >;
 	id?: string;
+	tabIndex?: number;
 	layout?: 'palette';
+	wrapLabels?: boolean;
 	empty?: ReactNode;
 	className?: string;
 } ) {
@@ -122,10 +127,11 @@ export function CommandList( {
 			ref={ listRef }
 			id={ id }
 			role="listbox"
-			tabIndex={ 0 }
+			tabIndex={ tabIndex }
 			aria-label={ label }
 			aria-activedescendant={ active ? optionId( active.value ) : undefined }
 			data-layout={ layout }
+			data-wrap-labels={ wrapLabels ? '' : undefined }
 			className={ clsx( styles.list, className ) }
 			onKeyDown={ ( event ) =>
 				handleCommandKey( event, groups, active?.value, onHighlight, onSelect )
@@ -143,6 +149,7 @@ export function CommandList( {
 						( {
 							value,
 							label: itemLabel,
+							ariaDescription,
 							description,
 							excerpt,
 							trailing,
@@ -153,6 +160,8 @@ export function CommandList( {
 								key={ value }
 								id={ optionId( value ) }
 								role="option"
+								aria-label={ ariaDescription ? itemLabel : undefined }
+								aria-description={ ariaDescription }
 								data-marquee-row
 								data-has-excerpt={ excerpt ? '' : undefined }
 								aria-selected={ value === active?.value }

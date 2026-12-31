@@ -15,10 +15,17 @@ import {
 	type BrowserNavigationState,
 } from '@/features/sites/site-preview/browser-state';
 import { getEmbeddedFontData } from '@studio/ds/theme';
-import { buildClearSelectionScript, buildInspectorCommandScript } from './inspector-command';
+import { toSurfaceAnchor } from '../use-preview-annotations';
+import {
+	buildPickAtScript,
+	buildClearSelectionScript,
+	buildInspectorCommandScript,
+} from './inspector-command';
 import styles from './style.module.css';
 import {
 	ERR_ABORTED,
+	PREVIEW_PARTITION,
+	subscribePreviewAction,
 	getPreviewIpc,
 	getWebviewContentsId,
 	isOffOriginRedirect,
@@ -37,6 +44,8 @@ import type { SiteAnnotations } from '@/features/annotations';
 interface WebviewSurfaceProps {
 	url: string;
 	followRedirects?: boolean;
+	// The browser session the page loads in.
+	partition?: string;
 	colorScheme?: PreviewColorScheme;
 	reloadNonce: number;
 	// The site's annotations, mirrored into the page as markers.
@@ -54,6 +63,8 @@ interface WebviewSurfaceProps {
 	// Whether to inject the annotation inspector into the guest page. Off for
 	// phpMyAdmin, which can't be annotated.
 	inspector?: boolean;
+	onAnnotate?: () => boolean;
+	allowImageAttachment?: boolean;
 }
 
 /**
@@ -65,6 +76,7 @@ interface WebviewSurfaceProps {
 export function WebviewSurface( {
 	url,
 	followRedirects = false,
+	partition = PREVIEW_PARTITION,
 	colorScheme = 'system',
 	reloadNonce,
 	annotations,
@@ -78,6 +90,8 @@ export function WebviewSurface( {
 	onAdminBarVisibilityChange,
 	onLoad,
 	inspector = true,
+	onAnnotate,
+	allowImageAttachment = true,
 }: WebviewSurfaceProps ) {
 	const ref = useRef< HTMLElement | null >( null );
 	const [ ready, setReady ] = useState( false );
@@ -260,10 +274,7 @@ export function WebviewSurface( {
 				const box = webview.getBoundingClientRect();
 				const scaleX = webview.clientWidth ? box.width / webview.clientWidth : 1;
 				const scaleY = webview.clientHeight ? box.height / webview.clientHeight : 1;
-				parsed.anchor = {
-					left: box.left + parsed.anchor.left * scaleX,
-					top: box.top + parsed.anchor.top * scaleY,
-				};
+				parsed.anchor = toSurfaceAnchor( parsed.anchor, box, scaleX, scaleY );
 			}
 			onInspectorEventRef.current?.( parsed );
 		};
@@ -427,6 +438,30 @@ export function WebviewSurface( {
 			.catch( ( error ) => console.error( 'Failed to set preview appearance:', error ) );
 	}, [ colorScheme, documentVersion ] );
 
+	const annotationEnabled = !! onAnnotate && inspectorReady;
+	useEffect( () => {
+		const webview = ref.current as WebviewTag | null;
+		if ( ! documentVersion || ! webview ) return;
+		void getPreviewIpc()
+			?.setWebviewAnnotationEnabled?.(
+				getWebviewContentsId( webview ),
+				annotationEnabled,
+				allowImageAttachment
+			)
+			.catch( () => undefined );
+	}, [ documentVersion, annotationEnabled, allowImageAttachment ] );
+	useEffect( () => {
+		const webview = ref.current as WebviewTag | null;
+		if ( ! webview || ! inspectorReady || ! onAnnotate ) return;
+		const id = getWebviewContentsId( webview );
+		return subscribePreviewAction( ( _event, request ) => {
+			if ( request.action !== 'annotate' || request.guestId !== id || ! onAnnotate() ) return;
+			void webview
+				.executeJavaScript( buildPickAtScript( request.x, request.y ) )
+				.catch( () => undefined );
+		} );
+	}, [ inspectorReady, onAnnotate ] );
+
 	// Mirrors the notes into the page, in the theme's accent.
 	const appColorScheme = useColorScheme();
 	useEffect( () => {
@@ -487,7 +522,7 @@ export function WebviewSurface( {
 				// @types/react types this as boolean, but React 19 drops `true` on
 				// unknown attributes, which leaves Electron blocking every popup.
 				allowpopups={ 'true' as unknown as boolean }
-				partition="persist:site-preview"
+				partition={ partition }
 				// A guest is transparent by default, which shows Studio's own background behind a
 				// page that sets none; a browser paints it from the page's color scheme instead.
 				webpreferences="transparent=no"

@@ -1,8 +1,6 @@
 import fs from 'fs';
 import path from 'path';
 import { __ } from '@wordpress/i18n';
-import { readSitePaths } from '../sites/site-path';
-import { readConfig, updateConfig } from './config/store';
 import { pathExists, recursiveCopyDirectory } from './fs-utils';
 import { getEnabledGlobalSkills, type GlobalSkillSource } from './global-skills';
 import { isErrnoException } from './is-errno-exception';
@@ -23,23 +21,12 @@ import { SHIPPED_SKILL_IDS, type SkillDetails, type SkillDraft } from './skill-d
 const MANAGED_INSTRUCTION_FILES = [ 'STUDIO.md' ];
 
 /**
- * Install all bundled AI instructions and skills from a source directory into a site.
- *
- * Source directory layout (flat):
- *   AGENTS.md, CLAUDE.md, STUDIO.md — loose .md files rendered and written to site root
- *   studio-cli/SKILL.md             — directories are skills, installed to .agents/skills/
- *   wp-plugin-development/SKILL.md
- *
- * Site directory layout after install:
- *   AGENTS.md, CLAUDE.md, STUDIO.md
- *   .agents/skills/<id>/SKILL.md
- *   .claude/skills/<id> -> ../../.agents/skills/<id>
+ * Write the bundled instruction files (AGENTS.md, CLAUDE.md, STUDIO.md) into a site, keeping
+ * the ones the site already has or switched off.
  */
 export async function installAiInstructionsToSite(
 	site: { path: string },
-	bundledPath: string,
-	userSelectedGlobalSkills: string[] = [],
-	overwrite: boolean = false
+	bundledPath: string
 ): Promise< void > {
 	if ( ! ( await pathExists( bundledPath ) ) ) {
 		return;
@@ -49,14 +36,12 @@ export async function installAiInstructionsToSite(
 
 	const tasks: Promise< void >[] = [];
 	for ( const entry of entries ) {
-		if ( entry.isFile() && entry.name.endsWith( '.md' ) ) {
-			if ( ! ( await isSiteAgentFileDisabled( site.path, 'instructions', entry.name ) ) ) {
-				tasks.push( installInstructionFile( site.path, bundledPath, entry.name, overwrite ) );
-			}
-		} else if ( entry.isDirectory() && userSelectedGlobalSkills.includes( entry.name ) ) {
-			if ( ! ( await isSiteAgentFileDisabled( site.path, 'skills', entry.name ) ) ) {
-				tasks.push( installSkillToSite( site, bundledPath, entry.name, overwrite ) );
-			}
+		if (
+			entry.isFile() &&
+			entry.name.endsWith( '.md' ) &&
+			! ( await isSiteAgentFileDisabled( site.path, 'instructions', entry.name ) )
+		) {
+			tasks.push( installInstructionFile( site.path, bundledPath, entry.name ) );
 		}
 	}
 
@@ -91,18 +76,13 @@ export async function updateManagedInstructionFiles(
 async function installInstructionFile(
 	sitePath: string,
 	bundledPath: string,
-	fileName: string,
-	overwrite: boolean
+	fileName: string
 ): Promise< void > {
 	const dest = path.join( sitePath, fileName );
-	if ( ( await pathExists( dest ) ) && ! overwrite ) {
+	if ( await pathExists( dest ) ) {
 		return;
 	}
 	await fs.promises.copyFile( path.join( bundledPath, fileName ), dest );
-}
-
-export async function removeSkillFromSite( sitePath: string, skillId: string ): Promise< void > {
-	await removeSiteAgentFile( sitePath, 'skills', skillId );
 }
 
 export async function installSkillToSite(
@@ -165,13 +145,6 @@ async function ensureSkillSymlink(
 	}
 }
 
-export interface SkillStatus {
-	id: string;
-	displayName: string;
-	description: string;
-	installed: boolean;
-}
-
 export const getBundledSkills = () => [
 	{
 		id: 'studio-cli',
@@ -204,47 +177,6 @@ export const getBundledSkills = () => [
 		description: __( 'CLI commands, automation, and search-replace' ),
 	},
 ];
-
-// "Installed" means selected for every site: new sites get it too, on creation.
-export async function getSkillsStatusForAllSites(): Promise< SkillStatus[] > {
-	const selectedSkills = ( await readConfig() ).preferences.selectedSkills ?? [];
-	return getBundledSkills().map( ( skill ) => ( {
-		...skill,
-		installed: selectedSkills.includes( skill.id ),
-	} ) );
-}
-
-export async function installSkillToAllSites(
-	bundledPath: string,
-	skillId: string,
-	overwrite = false
-): Promise< void > {
-	await forEachSite( ( sitePath ) =>
-		installSkillToSite( { path: sitePath }, bundledPath, skillId, overwrite )
-	);
-	await updateConfig( ( { preferences } ) => {
-		preferences.selectedSkills = Array.from(
-			new Set( [ ...( preferences.selectedSkills ?? [] ), skillId ] )
-		);
-	} );
-}
-
-export async function removeSkillFromAllSites( skillId: string ): Promise< void > {
-	await forEachSite( ( sitePath ) => removeSkillFromSite( sitePath, skillId ) );
-	await updateConfig( ( { preferences } ) => {
-		preferences.selectedSkills = preferences.selectedSkills?.filter( ( id ) => id !== skillId );
-	} );
-}
-
-// One site failing (moved, unreadable) shouldn't stop the others.
-async function forEachSite( operation: ( sitePath: string ) => Promise< void > ): Promise< void > {
-	const results = await Promise.allSettled( ( await readSitePaths() ).map( operation ) );
-	for ( const result of results ) {
-		if ( result.status === 'rejected' ) {
-			console.error( '[skills] Failed to update a site:', result.reason );
-		}
-	}
-}
 
 export type SiteAgentFileKind = 'skills' | 'instructions';
 

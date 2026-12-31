@@ -150,7 +150,7 @@ function FeedbackForm( {
 	const transcriptId = useId();
 	const send = useMutation( {
 		mutationFn: ( feedback: { type: StudioFeedbackType; message: string } ) =>
-			connector.sendFeedback( feedback ),
+			connector.sendFeedback!( feedback ),
 	} );
 	const options = getTypeOptions();
 

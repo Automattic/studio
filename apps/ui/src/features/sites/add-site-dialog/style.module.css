@@ -2,10 +2,23 @@
 	.connectSidebar {
 		width: clamp( 7.75rem, 29vw, 10rem );
 	}
+
+	.connectSidebar [role='tab'] {
+		height: auto;
+		min-height: var( --control-size );
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
 }
 
-.sshTab {
-	padding-inline-start: calc( var( --control-icon-padding ) + var( --space-1 ) );
+@media ( width < 440px ) {
+	.connectSidebar {
+		width: 7.25rem;
+	}
+
+	.connectSidebar [role='tab'] > svg {
+		display: none;
+	}
 }
 
 .setupDialog {
@@ -60,7 +73,6 @@
 }
 
 .sourceThumbnail,
-.sourceSiteThumbnail,
 .sourceIcon {
 	flex: none;
 	width: 112px;
@@ -110,7 +122,6 @@
 
 @container ( width < 380px ) {
 	.sourceThumbnail,
-	.sourceSiteThumbnail,
 	.sourceIcon {
 		width: 80px;
 		height: 64px;
@@ -224,4 +235,19 @@
 .useCaseHeader {
 	margin-block-start: var( --space-6 );
 	padding-inline-start: calc( var( --space-control-inline ) - var( --control-icon-padding ) );
+}
+
+.staticUrlForm {
+	padding-top: var( --space-4 );
+}
+
+.staticUrlRow {
+	display: flex;
+	gap: var( --space-2 );
+	align-items: center;
+}
+
+.staticUrlRow > :first-child {
+	flex: 1;
+	min-width: 0;
 }

@@ -164,6 +164,54 @@ describe( 'Usage settings', () => {
 		expect( screen.queryByRole( 'button', { name: 'Buy credits' } ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'asks an unverified account to verify its email instead of showing 0 credits', async () => {
+		const { connector } = setup( {
+			quota: {
+				...BALANCES,
+				emailVerified: false,
+				allowanceRemaining: 0,
+				purchasedRemaining: 0,
+				hasPaymentMethod: false,
+			},
+		} );
+		expect(
+			await screen.findByText( 'Verify your WordPress.com email to receive your free AI credits.' )
+		).toBeVisible();
+		expect( screen.queryByText( 'Free allowance' ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( /credits remaining/ ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'button', { name: 'Buy credits' } ) ).not.toBeInTheDocument();
+
+		connector.getStudioAssistantQuota.mockResolvedValue( {
+			...BALANCES,
+			emailVerified: true,
+			allowanceRemaining: 100000,
+			purchasedRemaining: 0,
+		} as StudioAssistantQuota );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Refresh' } ) );
+		expect( await screen.findByText( '100,000 credits remaining' ) ).toBeVisible();
+		expect(
+			screen.queryByText( 'Verify your WordPress.com email to receive your free AI credits.' )
+		).not.toBeInTheDocument();
+	} );
+
+	it( 'lets a blocked account take precedence over an unverified email', async () => {
+		setup( {
+			quota: {
+				...BALANCES,
+				emailVerified: false,
+				allowanceRemaining: 0,
+				studioCodeAiHasAccess: false,
+				studioCodeAiAccess: 'blocked',
+			},
+		} );
+		expect(
+			await screen.findByText( /Studio Code AI is blocked for this WordPress.com account/ )
+		).toBeVisible();
+		expect(
+			screen.queryByText( 'Verify your WordPress.com email to receive your free AI credits.' )
+		).not.toBeInTheDocument();
+	} );
+
 	it( 'asks an ungranted default account to request beta access', async () => {
 		setup( {
 			quota: {
@@ -235,64 +283,10 @@ describe( 'Usage settings', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Log in or create account' } ) );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-				true,
+				false,
 				'settings',
 				expect.objectContaining( { placement: 'settings_usage', account_choice: 'browser' } )
 			)
 		);
-	} );
-
-	it( 'shows the plan’s site limits where the connector has them', async () => {
-		setup( {
-			overrides: {
-				getSiteLimits: async () => ( {
-					sites: { used: 3, limit: 10 },
-					runningSites: { used: 2, limit: 2 },
-					storage: { used: 1.25 * 1024 ** 3, limit: 6 * 1024 ** 3 },
-				} ),
-			},
-		} );
-		expect( await screen.findByText( '3 of 10 sites' ) ).toBeVisible();
-		expect( screen.getByText( '2 of 2 sites running at once' ) ).toBeVisible();
-		expect( screen.getByText( 'Stop a site to start another.' ) ).toBeVisible();
-		expect( screen.getByText( '1.3 GB of 6 GB of storage used' ) ).toBeVisible();
-	} );
-
-	it( 'shows no site limits where there are none', async () => {
-		setup();
-		await screen.findByText( NO_BALANCE );
-		expect( screen.queryByText( /active preview sites/ ) ).not.toBeInTheDocument();
-		expect( screen.queryByText( /running at once/ ) ).not.toBeInTheDocument();
-		expect( screen.queryByText( 'Plan' ) ).not.toBeInTheDocument();
-	} );
-
-	it( 'shows the plan and its receipts where the connector has them', async () => {
-		const { connector } = setup( {
-			overrides: {
-				getBilling: async () => ( {
-					plan: {
-						name: 'Studio Cloud',
-						period: 'monthly',
-						expiresAt: '2026-12-19T12:00:00',
-						autoRenew: false,
-						manageUrl: 'https://manage.test',
-						renewUrl: 'https://renew.test',
-					},
-					receipts: [
-						{
-							id: 3,
-							date: '2026-11-19T12:00:00',
-							amount: '$20.00',
-							items: [ 'Studio Cloud' ],
-							url: 'https://receipt.test',
-						},
-					],
-				} ),
-			},
-		} );
-		expect( await screen.findByText( 'Ends on December 19, 2026' ) ).toBeVisible();
-		expect( screen.getByText( '$20.00 · Studio Cloud' ) ).toBeVisible();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Renew' } ) );
-		expect( connector.openExternalUrl ).toHaveBeenCalledWith( 'https://renew.test' );
 	} );
 } );

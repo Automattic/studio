@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { SiteLink } from '../../types';
 
 // Whether a WordPress.com site can sync with a local site, and why not.
-export const syncSupportValues = [
+const syncSupportValues = [
 	'unsupported',
 	'syncable',
 	'needs-transfer',
@@ -29,6 +29,10 @@ export const syncSiteSchema = z.object( {
 	syncSupport: z.enum( syncSupportValues ),
 	lastPullTimestamp: z.string().nullable(),
 	lastPushTimestamp: z.string().nullable(),
+	// The last pull or push that included the database: what the live-changes check compares
+	// with. Null when every sync since this was recorded left the database out; absent on
+	// connections saved before it was recorded.
+	lastDatabaseSyncTimestamp: z.string().nullable().optional(),
 	wpVersion: z.string().optional(),
 	planName: z.string().optional(),
 	hasPaidPlan: z.boolean().optional(),
@@ -38,6 +42,7 @@ export const syncSiteSchema = z.object( {
 	localVersionId: z.string().nullable().optional(),
 	launchStatus: z.string().optional(),
 	visibility: z.enum( [ 'private', 'coming-soon', 'public' ] ).optional(),
+	hasChannels: z.boolean().optional(),
 	agents: z
 		.array(
 			z.object( {
@@ -70,6 +75,8 @@ export type PushSyncOptions = {
 	optionsToSync?: SyncOption[];
 	specificSelectionPaths?: string[];
 	launchAfterPush?: boolean;
+	// Push the database even though the live site changed since the last pull or push.
+	overwriteLiveChanges?: boolean;
 };
 /**
  * What a pull includes. By default, all files and the database. A pick of files is sent both as
@@ -202,13 +209,8 @@ function wpcomSiteLinks( site: SyncSite ): SiteLink[] {
 }
 
 export function wpcomVisibilityLink( site: SyncSite ): SiteLink | undefined {
-	return site.isPressable || ! URL.canParse( site.url )
-		? undefined
-		: {
-				title: __( 'Manage on WordPress.com' ),
-				url: new URL( 'wp-admin/admin.php?page=jetpack_modules', site.url.replace( /\/?$/, '/' ) )
-					.href,
-		  };
+	const dashboard = wpcomSiteDashboard( site );
+	return dashboard && { title: __( 'Manage on WordPress.com' ), url: dashboard.url };
 }
 
 // Where the site's paid plan is managed; undefined without one.

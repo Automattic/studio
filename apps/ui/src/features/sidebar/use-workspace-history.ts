@@ -1,7 +1,9 @@
 import { useRouter, type RouterHistory } from '@tanstack/react-router';
 import { useSyncExternalStore } from 'react';
+import { useConnector } from '@/data/core';
 import { useSessions } from '@/data/queries/use-sessions';
-import { useSites } from '@/data/queries/use-sites';
+import { useWorkspaceSites } from '@/data/queries/use-live-sites';
+import { useUserPreferences } from '@/data/queries/use-user-preferences';
 
 type Location = RouterHistory[ 'location' ];
 
@@ -51,18 +53,33 @@ function hasDialog( location: Location ) {
 
 export function useWorkspaceHistory() {
 	const { history } = useRouter();
+	const { capabilities } = useConnector();
 	let store = histories.get( history );
 	if ( ! store ) {
 		store = createWorkspaceHistory( history );
 		histories.set( history, store );
 	}
 	const { location, entries } = useSyncExternalStore( store.subscribe, store.getSnapshot );
-	const { data: sites } = useSites();
+	const sites = useWorkspaceSites();
 	const { data: sessions } = useSessions();
 	const index = location.state.__TSR_index;
+	const { data: preferences } = useUserPreferences();
 
 	const available = entries.filter( ( entry ) => {
+		if ( entry.pathname === '/workspace/knowledge' ) {
+			const search = new URLSearchParams( entry.search );
+			const current = new URLSearchParams( location.search );
+			return (
+				!! preferences?.multiplayer &&
+				( search.has( 'site' ) || capabilities.localMachine !== false ) &&
+				! hasDialog( entry ) &&
+				( entry.pathname !== location.pathname ||
+					search.get( 'site' ) !== current.get( 'site' ) ||
+					search.get( 'page' ) !== current.get( 'page' ) )
+			);
+		}
 		if ( hasDialog( entry ) || entry.pathname === location.pathname ) return false;
+		if ( entry.pathname === '/workspace/sites' ) return !! preferences?.multiplayer;
 		const site = /^\/sites\/([^/]+)(?:\/new)?\/?$/.exec( entry.pathname );
 		if ( site ) return sites?.some( ( item ) => item.id === decodeURIComponent( site[ 1 ] ) );
 		const chat = /^\/sessions\/([^/]+)\/?$/.exec( entry.pathname );

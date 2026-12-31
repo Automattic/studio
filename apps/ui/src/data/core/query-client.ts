@@ -45,7 +45,7 @@ const maxAge = 1000 * 60 * 60 * 24;
 const [ , persistPromise ] = persistQueryClient( {
 	queryClient,
 	persister,
-	buster: '7', // Bump when query data shape changes.
+	buster: '8', // Bump when query data shape changes.
 	maxAge,
 	dehydrateOptions: {
 		shouldRedactErrors: () => false,

@@ -1,4 +1,5 @@
-import { Popover, Tooltip, TooltipContent, TooltipTrigger } from '@studio/ds';
+import { Button, Popover, Spinner, Tooltip, TooltipContent, TooltipTrigger } from '@studio/ds';
+import { __ } from '@wordpress/i18n';
 import { useRef } from 'react';
 import styles from './style.module.css';
 import type { ComponentProps, ReactElement } from 'react';
@@ -17,6 +18,38 @@ export function SiteDeliveryTrigger( {
 			<TooltipTrigger render={ <Popover.Trigger render={ button } /> } />
 			<TooltipContent>{ tooltip }</TooltipContent>
 		</Tooltip>
+	);
+}
+
+export function PublishTrigger( {
+	tooltip,
+	tooltipDisabled,
+	loading,
+	children,
+	...props
+}: Pick< ComponentProps< typeof Button >, 'ref' | 'aria-description' | 'children' > & {
+	tooltip?: string;
+	tooltipDisabled?: boolean;
+	loading?: boolean;
+} ) {
+	const label = __( 'Publish' );
+	return (
+		<SiteDeliveryTrigger
+			tooltip={ tooltip ?? label }
+			tooltipDisabled={ tooltipDisabled }
+			button={
+				<Button
+					{ ...props }
+					className={ styles.publishTrigger }
+					variant="neutral"
+					aria-label={ __( 'Publish…' ) }
+				>
+					{ loading && <Spinner data-icon="inline-start" /> }
+					<span>{ label }</span>
+					{ children }
+				</Button>
+			}
+		/>
 	);
 }
 

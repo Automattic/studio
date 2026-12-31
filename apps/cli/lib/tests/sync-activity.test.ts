@@ -63,6 +63,28 @@ describe( 'exitOnCancel', () => {
 		}
 	} );
 
+	it( 'cancels a preview update while WordPress.com is rebuilding it', async () => {
+		vi.mocked( emitCliEvent ).mockResolvedValue();
+		const exit = vi.spyOn( process, 'exit' ).mockImplementation( () => undefined as never );
+		const abort = new AbortController();
+		exitOnCancel( abort );
+		await reportSyncActivity( 'site-1', {
+			kind: 'pending',
+			direction: 'preview',
+			action: 'ready',
+			hostname: 'preview.example.com',
+		} );
+
+		process.emit( 'SIGTERM' );
+
+		await vi.waitFor( () => expect( exit ).toHaveBeenCalledTimes( 1 ) );
+		expect( abort.signal.aborted ).toBe( true );
+		expect( emitCliEvent ).toHaveBeenLastCalledWith( {
+			event: 'sync-activity',
+			data: { siteId: 'site-1', activity: { kind: 'cancelled', direction: 'preview' } },
+		} );
+	} );
+
 	it( 'cancels on the host’s IPC message, which also works on Windows', async () => {
 		vi.mocked( emitCliEvent ).mockResolvedValue();
 		const exit = vi.spyOn( process, 'exit' ).mockImplementation( () => undefined as never );

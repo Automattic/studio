@@ -1,9 +1,24 @@
 {
+	" Selected site: %1$s (%2$s)": [
+		" ماڵپەڕی هەڵبژێردراو: %1$s (%2$s)"
+	],
 	"%1$s (did you mean %2$s?)": [
 		"%1$s (مەبەستت %2$s بوو؟)"
 	],
+	"%1$s can’t be added this way: %2$s.": [
+		"%1$s ناتوانرێت بەم شێوەیە زیاد بکرێت: %2$s."
+	],
 	"%1$s credits for %2$s": [
 		"%1$s یەکە بە %2$s"
+	],
+	"%1$s is outside the site’s folder (%2$s) and the drafts folder (%3$s).": [
+		"%1$s لە دەرەوەی بوخچەی ماڵپەڕەکە (%2$s) و بوخچەی ڕەشنووسەکانە (%3$s)."
+	],
+	"%1$s isn’t available (%2$s).": [
+		"%1$s بەردەست نییە (%2$s)."
+	],
+	"%1$s · %2$s": [
+		"%1$s · %2$s"
 	],
 	"%1$s, %2$s, and %3$s": [
 		"%1$s، %2$s و %3$s"
@@ -24,6 +39,12 @@
 	"%s actions": [
 		"کردارەکانی %s"
 	],
+	"%s can’t be registered.": [
+		"%s ناتوانرێت تۆمار بکرێت."
+	],
+	"%s can’t be transferred.": [
+		"%s ناتوانرێت بگوازرێتەوە."
+	],
 	"%s credit": [
 		"%s یەکە",
 		"%s یەکە"
@@ -37,6 +58,12 @@
 	],
 	"%s of monthly limit left": [
 		"%s لە سنووری مانگانە ماوە"
+	],
+	"%s on disk": [
+		"%s لەسەر پەپکە"
+	],
+	"%s restored": [
+		"%s گەڕێندرایەوە"
 	],
 	"%s sites can’t be pulled.": [
 		"ماڵپەڕەکانی %s ناتوانرێت ڕابکێشرێن."
@@ -53,6 +80,12 @@
 	"A skill named “%s” already exists.": [
 		"شارەزاییەک بە ناوی «%s» پێشتر بوونی هەیە."
 	],
+	"AI credits": [
+		"یەکەکانی ژیریی دەستکرد"
+	],
+	"AI credits added": [
+		"یەکەکانی ژیریی دەستکرد زیادکران"
+	],
 	"API key": [
 		"کلیلی (API)"
 	],
@@ -68,11 +101,20 @@
 	"Activate all plugins": [
 		"چالاککردنی هەموو پێوەکراوەکان"
 	],
+	"Activate hosting features": [
+		"چالاککردنی تایبەتمەندییەکانی خانەخوێکردن"
+	],
+	"Activate hosting features for %s?": [
+		"تایبەتمەندییەکانی خانەخوێکردن بۆ %s چالاک بکرێن؟"
+	],
 	"Activate plugin": [
 		"چالاککردنی پێوەکراو"
 	],
 	"Activate theme": [
 		"چالاککردنی ڕووکار"
+	],
+	"Activating hosting features…": [
+		"چالاککردنی تایبەتمەندییەکانی خانەخوێکردن…"
 	],
 	"Add SSH host": [
 		"زیادکردنی خانەخوێی (SSH)"
@@ -80,8 +122,17 @@
 	"Add SSH host…": [
 		"زیادکردنی خانەخوێی (SSH)…"
 	],
+	"Add a DNS record, such as one a host asks for": [
+		"زیادکردنی تۆمارێکی (DNS)، وەک ئەوەی خانەخوێیەک داوای دەکات"
+	],
+	"Add a WordPress": [
+		"وۆردپرێسێک زیاد بکە"
+	],
 	"Add a new site": [
 		"ماڵپەڕێکی نوێ زیاد بکە"
+	],
+	"Add models…": [
+		"زیادکردنی مۆدێلەکان…"
 	],
 	"Add skill": [
 		"زیادکردنی شارەزایی"
@@ -92,6 +143,9 @@
 	"Add to queue": [
 		"زیادکردن بۆ ڕیز"
 	],
+	"Adding %s to the cart…": [
+		"زیادکردنی %s بۆ سەبەتە…"
+	],
 	"Address is required": [
 		"ناونیشان پێویستە"
 	],
@@ -100,6 +154,9 @@
 	],
 	"All sites": [
 		"هەموو ماڵپەڕەکان"
+	],
+	"Annotations will be sent together.": [
+		"یاداشتەکان پێکەوە دەنێردرێن."
 	],
 	"Another app": [
 		"بەرنامەیەکی بەکاربەریی تر"
@@ -113,11 +170,32 @@
 	"Ask for approval": [
 		"داوای پەسەندکردن بکە"
 	],
+	"Ask for available names, then purchase on WordPress.com.": [
+		"داوای ناوە بەردەستەکان بکە، پاشان لە (WordPress.com) بیکڕە."
+	],
+	"Attaching files…": [
+		"هاوپێچکردنی پەڕگەکان…"
+	],
+	"Attaching file…": [
+		"هاوپێچکردنی پەڕگە…"
+	],
+	"Attachments ready": [
+		"هاوپێچەکان ئامادەن"
+	],
 	"Authenticated": [
 		"ڕەسەنایەتی سەلمێندرا"
 	],
 	"Auto": [
 		"خۆکار"
+	],
+	"Auto-detect": [
+		"دۆزینەوەی خۆکار"
+	],
+	"Auto-renew": [
+		"نوێکردنەوەی خۆکار"
+	],
+	"Back to settings sections": [
+		"گەڕانەوە بۆ بەشەکانی ڕێکخستنەکان"
 	],
 	"Back to skills": [
 		"گەڕانەوە بۆ شارەزاییەکان"
@@ -125,17 +203,47 @@
 	"Balanced": [
 		"هاوسەنگ"
 	],
+	"Before import": [
+		"پێش هاوردن"
+	],
+	"Before pull": [
+		"پێش ڕاکێشان"
+	],
+	"Before restore": [
+		"پێش گەڕاندنەوە"
+	],
 	"Billing period": [
 		"ماوەی پارەدان"
+	],
+	"Cancel attaching %s": [
+		"هەڵوەشاندنەوەی هاوپێچکردنی %s"
+	],
+	"Cancel attachment": [
+		"هەڵوەشاندنەوەی هاوپێچ"
 	],
 	"Can’t import %s files as backups": [
 		"ناتوانرێت پەڕگەکانی %s وەک پاڵپشت هاوردە بکرێن"
 	],
+	"Capturing and importing the website… This can take a few minutes.": [
+		"گرتن و هاوردنی ماڵپەڕەکە… ئەمە لەوانەیە چەند خولەکێک بخایەنێت."
+	],
 	"Change defaults…": [
 		"گۆڕینی بنەڕەتەکان…"
 	],
+	"Change domain": [
+		"گۆڕینی پاوان"
+	],
+	"Change site settings": [
+		"گۆڕینی ڕێکخستنەکانی ماڵپەڕ"
+	],
+	"Changes go to this site right away.": [
+		"گۆڕانکارییەکان دەستبەجێ دەچنە سەر ئەم ماڵپەڕە."
+	],
 	"Changes pulled": [
 		"گۆڕانکارییەکان ڕاکێشران"
+	],
+	"Changes: %s": [
+		"گۆڕانکارییەکان: %s"
 	],
 	"Chat provider": [
 		"دابینکەری چات"
@@ -149,6 +257,9 @@
 	"Check your internet connection.": [
 		"پەیوەندیی ئینتەرنێتەکەت بپشکنە."
 	],
+	"Checking %s…": [
+		"پشکنینی %s…"
+	],
 	"Checking the host": [
 		"پشکنینی خانەخوێ"
 	],
@@ -157,6 +268,9 @@
 	],
 	"Choose a site": [
 		"ماڵپەڕێک هەڵبژێرە"
+	],
+	"Choose an agent": [
+		"بریکارێک هەڵبژێرە"
 	],
 	"Choose your plan.": [
 		"پلانەکەت هەڵبژێرە."
@@ -173,9 +287,6 @@
 	"Connect Spacefast to publish sites.": [
 		"(Spacefast) پەیوەست بکە بۆ بڵاوکردنەوەی ماڵپەڕەکان."
 	],
-	"Connect more providers": [
-		"دابینکەری زیاتر پەیوەست بکە"
-	],
 	"Connect providers": [
 		"پەیوەستکردنی دابینکەران"
 	],
@@ -191,6 +302,9 @@
 	"Continue to checkout": [
 		"بەردەوامبوون بۆ پارەدان"
 	],
+	"Copy invite link": [
+		"ڕوونووسکردنی بەستەری بانگهێشت"
+	],
 	"Could not continue the tour. Please try again.": [
 		"نەتوانرا گەشتەکە بەردەوام بێت. تکایە دووبارە هەوڵ بدەرەوە."
 	],
@@ -200,11 +314,14 @@
 	"Could not open %s": [
 		"نەتوانرا %s بکرێتەوە"
 	],
-	"Could not open WordPress.com sign-in": [
-		"نەتوانرا چوونەژوورەوەی (WordPress.com) بکرێتەوە"
+	"Could not open WordPress.com": [
+		"نەتوانرا (WordPress.com) بکرێتەوە"
 	],
 	"Could not publish. Please try again.": [
 		"نەتوانرا بڵاو بکرێتەوە. تکایە دووبارە هەوڵ بدەرەوە."
+	],
+	"Could not update links to %s.": [
+		"نەتوانرا بەستەرەکان بۆ %s بەڕۆژ بکرێنەوە."
 	],
 	"Could not update your local site from this preview. Please try again.": [
 		"نەتوانرا ماڵپەڕە خۆماڵییەکەت لەم پێشبینینەوە بەڕۆژ بکرێتەوە. تکایە دووبارە هەوڵ بدەرەوە."
@@ -214,6 +331,9 @@
 	],
 	"Couldn’t capture the selected area": [
 		"نەتوانرا ناوچە دیاریکراوەکە بگیرێت"
+	],
+	"Couldn’t check for local sites": [
+		"نەتوانرا بوونی ماڵپەڕە خۆماڵییەکان بپشکنرێت"
 	],
 	"Couldn’t check previews.": [
 		"نەتوانرا پێشبینینەکان بپشکنرێن."
@@ -226,6 +346,9 @@
 	],
 	"Couldn’t load your previews.": [
 		"نەتوانرا پێشبینینەکانت بار بکرێن."
+	],
+	"Couldn’t open site": [
+		"نەتوانرا ماڵپەڕ بکرێتەوە"
 	],
 	"Couldn’t open the folder": [
 		"نەتوانرا بوخچەکە بکرێتەوە"
@@ -244,6 +367,12 @@
 	],
 	"Couldn’t publish the preview": [
 		"نەتوانرا پێشبینینەکە بڵاوبکرێتەوە"
+	],
+	"Couldn’t pull changes": [
+		"نەتوانرا گۆڕانکارییەکان ڕابکێشرێن"
+	],
+	"Couldn’t send": [
+		"نەتوانرا بنێردرێت"
 	],
 	"Couldn’t send feedback": [
 		"نەتوانرا پێڕاگەیاندنەوە بنێردرێت"
@@ -272,6 +401,12 @@
 	"Create a key in the [OpenAI Platform](https://platform.openai.com/api-keys), then paste it below.": [
 		"کلیلێک لە [OpenAI Platform](https://platform.openai.com/api-keys) دروست بکە، پاشان لە خوارەوە بیلکێنە."
 	],
+	"Create a site": [
+		"دروستکردنی ماڵپەڕێک"
+	],
+	"Create local site": [
+		"دروستکردنی ماڵپەڕی خۆماڵی"
+	],
 	"Create section": [
 		"دروستکردنی بەش"
 	],
@@ -281,11 +416,20 @@
 	"Create user": [
 		"دروستکردنی بەکارهێنەر"
 	],
+	"Creating local site": [
+		"دروستکردنی ماڵپەڕی خۆماڵی"
+	],
 	"Creating preview": [
 		"دروستکردنی پێشبینین"
 	],
 	"Creating preview link…": [
 		"دروستکردنی بەستەری پێشبینین…"
+	],
+	"Creating site": [
+		"دروستکردنی ماڵپەڕ"
+	],
+	"Credits arrive after the refund period.": [
+		"یەکەکان دوای ماوەی گەڕاندنەوەی پارە دەگەن."
 	],
 	"Current skill": [
 		"شارەزایی ئێستا"
@@ -311,6 +455,12 @@
 	"Delete %s": [
 		"سڕینەوەی %s"
 	],
+	"Delete a preview site": [
+		"سڕینەوەی ماڵپەڕێکی پێشبینین"
+	],
+	"Delete a site": [
+		"سڕینەوەی ماڵپەڕێک"
+	],
 	"Delete annotation %1$d: %2$s": [
 		"سڕینەوەی یاداشتی %1$d: %2$s"
 	],
@@ -335,11 +485,20 @@
 	"Device toolbar": [
 		"تووڵامرازی ئامێر"
 	],
-	"Disconnect site": [
-		"پچڕاندنی ماڵپەڕ"
+	"Done, thanks!": [
+		"تەواو، سوپاس!"
 	],
 	"Download WordPress Studio": [
 		"داگرتنی وۆردپرێس ستۆدیۆ"
+	],
+	"Download WordPress Studio %s?": [
+		"وۆردپرێس ستۆدیۆ %s دابگیرێت؟"
+	],
+	"Download the WordPress Studio update?": [
+		"بەڕۆژکردنەوەی وۆردپرێس ستۆدیۆ دابگیرێت؟"
+	],
+	"Download version %s": [
+		"داگرتنی وەشانی %s"
 	],
 	"Downloading site…": [
 		"داگرتنی ماڵپەڕ…"
@@ -350,6 +509,18 @@
 	"Edit message": [
 		"دەستکاریکردنی پەیام"
 	],
+	"Edit on your computer. Publish when you’re ready.": [
+		"لەسەر کۆمپیوتەرەکەت دەستکاری بکە. کاتێک ئامادە بوویت بڵاوی بکەرەوە."
+	],
+	"Edits apply directly to %s.": [
+		"دەستکارییەکان ڕاستەوخۆ لەسەر %s جێبەجێ دەبن."
+	],
+	"Edits apply directly to the development site.": [
+		"دەستکارییەکان ڕاستەوخۆ لەسەر ماڵپەڕی گەشەپێدان جێبەجێ دەبن."
+	],
+	"Edits apply directly to the staging site.": [
+		"دەستکارییەکان ڕاستەوخۆ لەسەر ماڵپەڕی تاقیکاری جێبەجێ دەبن."
+	],
 	"Effort": [
 		"هەوڵ"
 	],
@@ -358,6 +529,9 @@
 	],
 	"Enter a token from claude setup-token, not an API key.": [
 		"تۆکنێک لە claude setup-token بنووسە، نەک کلیلی (API)."
+	],
+	"Enter a whole number from 1024 to 65535.": [
+		"ژمارەیەکی تەواو لە 1024 تا 65535 بنووسە."
 	],
 	"Enter the folder WordPress is in, such as /var/www/html.": [
 		"ئەو بوخچەیە بنووسە کە وۆردپرێسی تێدایە، وەک /var/www/html."
@@ -368,11 +542,29 @@
 	"Everything": [
 		"هەموو شتێک"
 	],
+	"Export a site": [
+		"هەناردنی ماڵپەڕێک"
+	],
+	"Exporting Blueprint…": [
+		"هەناردنی نەخشە…"
+	],
+	"Failed to add %s to the cart": [
+		"زیادکردنی %s بۆ سەبەتە شکستی هێنا"
+	],
+	"Failed to change the primary domain": [
+		"گۆڕینی پاوانی سەرەکی شکستی هێنا"
+	],
+	"Failed to check %s": [
+		"پشکنینی %s شکستی هێنا"
+	],
 	"Failed to check backup size": [
 		"پشکنینی قەبارەی پاڵپشت شکستی هێنا"
 	],
 	"Failed to check backup status": [
 		"پشکنینی دۆخی پاڵپشت شکستی هێنا"
+	],
+	"Failed to check the authorization code": [
+		"پشکنینی کۆدی ڕێگەپێدان شکستی هێنا"
 	],
 	"Failed to download the site": [
 		"داگرتنی ماڵپەڕەکە شکستی هێنا"
@@ -380,14 +572,59 @@
 	"Failed to find existing preview site in config": [
 		"دۆزینەوەی ماڵپەڕی پێشبینینی بەردەست لە شێوەپێدانەکەدا شکستی هێنا"
 	],
+	"Failed to find the WordPress.com site": [
+		"دۆزینەوەی ماڵپەڕی (WordPress.com) شکستی هێنا"
+	],
 	"Failed to initiate backup": [
 		"دەستپێکردنی پاڵپشت شکستی هێنا"
+	],
+	"Failed to load DNS records": [
+		"بارکردنی تۆمارەکانی (DNS) شکستی هێنا"
+	],
+	"Failed to load domains": [
+		"بارکردنی پاوانەکان شکستی هێنا"
+	],
+	"Failed to load the DNS records of %s": [
+		"بارکردنی تۆمارەکانی (DNS)ی %s شکستی هێنا"
+	],
+	"Failed to load the site’s domains": [
+		"بارکردنی پاوانەکانی ماڵپەڕەکە شکستی هێنا"
+	],
+	"Failed to load your domains": [
+		"بارکردنی پاوانەکانت شکستی هێنا"
+	],
+	"Failed to make %s the primary domain": [
+		"کردنی %s بە پاوانی سەرەکی شکستی هێنا"
+	],
+	"Failed to read the cart": [
+		"خوێندنەوەی سەبەتە شکستی هێنا"
+	],
+	"Failed to update DNS records": [
+		"بەڕۆژکردنەوەی تۆمارەکانی (DNS) شکستی هێنا"
+	],
+	"Failed to update the DNS records of %s": [
+		"بەڕۆژکردنەوەی تۆمارەکانی (DNS)ی %s شکستی هێنا"
 	],
 	"Files": [
 		"پەڕگەکان"
 	],
 	"Files could not be loaded.": [
 		"نەتوانرا پەڕگەکان بار بکرێن."
+	],
+	"Filter sites": [
+		"پاڵاوتنی ماڵپەڕەکان"
+	],
+	"Filter sites in %s": [
+		"پاڵاوتنی ماڵپەڕەکان لە %s"
+	],
+	"Find a site via SSH": [
+		"دۆزینەوەی ماڵپەڕێک لە ڕێگەی (SSH)"
+	],
+	"Find site": [
+		"دۆزینەوەی ماڵپەڕ"
+	],
+	"Find your sites": [
+		"ماڵپەڕەکانت بدۆزەرەوە"
 	],
 	"Flush cache": [
 		"پاککردنەوەی کاش"
@@ -401,8 +638,14 @@
 	"Getting started": [
 		"دەستپێکردن"
 	],
+	"Go to": [
+		"بڕۆ بۆ"
+	],
 	"Group related sites in your sidebar.": [
 		"ماڵپەڕە پەیوەندیدارەکان لە لاتەنیشتەکەتدا کۆبکەرەوە."
+	],
+	"HTTPS certificate isn’t trusted": [
+		"بڕوانامەی (HTTPS) متمانەپێکراو نییە"
 	],
 	"Herdr": [
 		"Herdr"
@@ -431,6 +674,9 @@
 	"Image generation provider": [
 		"دابینکەری بەدیهێنانی وێنە"
 	],
+	"Import a site": [
+		"هاوردنی ماڵپەڕێک"
+	],
 	"Import database": [
 		"هاوردنی بنکەدراوە"
 	],
@@ -439,6 +685,9 @@
 	],
 	"Import site": [
 		"هاوردنی ماڵپەڕ"
+	],
+	"Importing static site…": [
+		"هاوردنی ماڵپەڕی وەستاو…"
 	],
 	"Inspect design": [
 		"پشکنینی دیزاین"
@@ -451,6 +700,9 @@
 	],
 	"Instruction files": [
 		"پەڕگەکانی ڕێنمایی"
+	],
+	"Invite a friend": [
+		"هاوڕێیەک بانگهێشت بکە"
 	],
 	"Invited people": [
 		"کەسانی بانگهێشتکراو"
@@ -500,11 +752,26 @@
 	"Loading destinations": [
 		"بارکردنی مەبەستەکان"
 	],
+	"Loading your invite link": [
+		"بارکردنی بەستەری بانگهێشتەکەت"
+	],
+	"Local address": [
+		"ناونیشانی خۆماڵی"
+	],
 	"Local changes": [
 		"گۆڕانکارییە خۆماڵییەکان"
 	],
+	"Local site": [
+		"ماڵپەڕی خۆماڵی"
+	],
+	"Look up domains": [
+		"گەڕان بەدوای پاوانەکاندا"
+	],
 	"Make a change": [
 		"گۆڕانکارییەک بکە"
+	],
+	"Manage account": [
+		"بەڕێوەبردنی هەژمار"
 	],
 	"Manage cache": [
 		"بەڕێوەبردنی کاش"
@@ -560,6 +827,15 @@
 	"Meta is limiting requests on your API key. Try again shortly, or check your limits at dev.meta.ai.": [
 		"(Meta) داواکارییەکانی سەر کلیلی (API)ـەکەت سنووردار دەکات. کەمێکی تر دووبارە هەوڵ بدەرەوە، یان سنوورەکانت لە dev.meta.ai بپشکنە."
 	],
+	"Move %s": [
+		"گواستنەوەی %s"
+	],
+	"Move to": [
+		"گواستنەوە بۆ"
+	],
+	"Name (optional)": [
+		"ناو (ئارەزوومەندانە)"
+	],
 	"Needs credits": [
 		"پێویستی بە یەکەیە"
 	],
@@ -575,14 +851,23 @@
 	"New section": [
 		"بەشی نوێ"
 	],
+	"New site address: %s": [
+		"ناونیشانی نوێی ماڵپەڕ: %s"
+	],
 	"New skill": [
 		"شارەزایی نوێ"
+	],
+	"Newest created": [
+		"نوێترین دروستکراو"
 	],
 	"No WordPress.com AI credits left": [
 		"هیچ یەکەیەکی ژیریی دەستکردی (WordPress.com) نەماوە"
 	],
-	"No files are available to choose.": [
-		"هیچ پەڕگەیەک بۆ هەڵبژاردن بەردەست نییە."
+	"No WordPress.com site found matching \"%s\"": [
+		"هیچ ماڵپەڕێکی (WordPress.com) نەدۆزرایەوە کە لەگەڵ \"%s\" بگونجێت"
+	],
+	"No domains found.": [
+		"هیچ پاوانێک نەدۆزرایەوە."
 	],
 	"No models found.": [
 		"هیچ مۆدێلێک نەدۆزرایەوە."
@@ -599,20 +884,44 @@
 	"Not answered": [
 		"وەڵام نەدراوەتەوە"
 	],
+	"Not available": [
+		"بەردەست نییە"
+	],
+	"Note": [
+		"تێبینی"
+	],
+	"Nothing found.": [
+		"هیچ شتێک نەدۆزرایەوە."
+	],
 	"Off": [
 		"کوژاوە"
+	],
+	"One of the site’s domains, such as example.com": [
+		"یەکێک لە پاوانەکانی ماڵپەڕەکە، وەک example.com"
 	],
 	"Only if your server asks for one.": [
 		"تەنیا ئەگەر ڕاژەکارەکەت داوای بکات."
 	],
+	"Only one site will stay expanded at a time.": [
+		"لە یەک کاتدا تەنیا یەک ماڵپەڕ بە فراوانکراوی دەمێنێتەوە."
+	],
 	"Only you": [
 		"تەنیا تۆ"
+	],
+	"Open Admin": [
+		"کردنەوەی بەڕێوەبەر"
+	],
+	"Open Publish": [
+		"کردنەوەی بڵاوکردنەوە"
 	],
 	"Open Settings": [
 		"کردنەوەی ڕێکخستنەکان"
 	],
 	"Open folder": [
 		"کردنەوەی بوخچە"
+	],
+	"Open in Browser": [
+		"کردنەوە لە وێبگەڕ"
 	],
 	"Open link in browser": [
 		"کردنەوەی بەستەر لە وێبگەڕدا"
@@ -632,11 +941,14 @@
 	"Opening %s": [
 		"کردنەوەی %s"
 	],
+	"Opens at %s.": [
+		"لە %s دەکرێتەوە."
+	],
 	"Options for %s": [
 		"هەڵبژاردنەکان بۆ %s"
 	],
-	"Options for Sites": [
-		"هەڵبژاردنەکان بۆ ماڵپەڕەکان"
+	"Origin": [
+		"سەرچاوە"
 	],
 	"Original chat": [
 		"چاتی سەرەکی"
@@ -698,6 +1010,12 @@
 	"Preview expiration": [
 		"بەسەرچوونی پێشبینین"
 	],
+	"Preview is missing your theme edits": [
+		"پێشبینین دەستکارییەکانی ڕووکارەکەتی تێدا نییە"
+	],
+	"Preview link": [
+		"بەستەری پێشبینین"
+	],
 	"Preview link is not available yet. Please try again.": [
 		"بەستەری پێشبینین هێشتا بەردەست نییە. تکایە دووبارە هەوڵ بدەرەوە."
 	],
@@ -710,6 +1028,15 @@
 	"Previews": [
 		"پێشبینینەکان"
 	],
+	"Price": [
+		"نرخ"
+	],
+	"Price: %s.": [
+		"نرخ: %s."
+	],
+	"Primary": [
+		"سەرەکی"
+	],
 	"Publish options could not be loaded.": [
 		"نەتوانرا هەڵبژاردنەکانی بڵاوکردنەوە بار بکرێن."
 	],
@@ -718,6 +1045,12 @@
 	],
 	"Published site actions": [
 		"کردارەکانی ماڵپەڕی بڵاوکراوە"
+	],
+	"Pull a site": [
+		"ڕاکێشانی ماڵپەڕێک"
+	],
+	"Pull failed for %s": [
+		"ڕاکێشان بۆ %s شکستی هێنا"
 	],
 	"Pull from preview…": [
 		"ڕاکێشان لە پێشبینینەوە…"
@@ -734,8 +1067,14 @@
 	"Purchased credits": [
 		"یەکە کڕدراوەکان"
 	],
+	"Push a site": [
+		"پەستاوتنی ماڵپەڕێک"
+	],
 	"Push site": [
 		"پەستاوتنی ماڵپەڕ"
+	],
+	"Queued": [
+		"لە ڕیزدایە"
 	],
 	"Queued message %d": [
 		"پەیامی ڕیزکراوی %d"
@@ -752,8 +1091,17 @@
 	"Refresh preview": [
 		"نوێکردنەوەی پێشبینین"
 	],
+	"Register it": [
+		"تۆماری بکە"
+	],
 	"Remote backup failed": [
 		"پاڵپشتی دوور شکستی هێنا"
+	],
+	"Remove %s from the sidebar?": [
+		"%s لە لاتەنیشت لاببرێت؟"
+	],
+	"Remove from sidebar": [
+		"لابردن لە لاتەنیشت"
 	],
 	"Remove reply": [
 		"لابردنی وەڵام"
@@ -776,8 +1124,26 @@
 	"Replying to: %s": [
 		"وەڵامدانەوە بۆ: %s"
 	],
+	"Reset filter": [
+		"ڕێکخستنەوەی پاڵاوتن"
+	],
+	"Restart": [
+		"دەستپێکردنەوە"
+	],
 	"Restart to update": [
 		"دەستپێبکەرەوە بۆ بەڕۆژکردنەوە"
+	],
+	"Restore %s to before this message?": [
+		"%s بگەڕێندرێتەوە بۆ پێش ئەم پەیامە؟"
+	],
+	"Restore to before this": [
+		"گەڕاندنەوە بۆ پێش ئەمە"
+	],
+	"Restoring": [
+		"گەڕاندنەوە"
+	],
+	"Restoring %s…": [
+		"گەڕاندنەوەی %s…"
 	],
 	"Resume queue": [
 		"بەردەوامبوونەوەی ڕیز"
@@ -788,17 +1154,20 @@
 	"Run WordPress command": [
 		"جێبەجێکردنی فەرمانی وۆردپرێس"
 	],
+	"Run a WP-CLI command": [
+		"جێبەجێکردنی فەرمانێکی (WP-CLI)"
+	],
 	"SSH key": [
 		"کلیلی (SSH)"
 	],
 	"Search skills": [
 		"گەڕان لە شارەزاییەکاندا"
 	],
-	"Section": [
-		"بەش"
-	],
 	"Section name": [
 		"ناوی بەش"
+	],
+	"See your WordPress.com AI credits and preview usage.": [
+		"یەکەکانی ژیریی دەستکردی (WordPress.com) و بەکارهێنانی پێشبینینەکانت ببینە."
 	],
 	"Select the files and folders to publish.": [
 		"ئەو پەڕگە و بوخچانە هەڵبژێرە کە بڵاو دەکرێنەوە."
@@ -815,20 +1184,32 @@
 	"Share a preview or publish your site": [
 		"پێشبینینێک هاوبەش بکە یان ماڵپەڕەکەت بڵاو بکەرەوە"
 	],
+	"Share on X": [
+		"هاوبەشیکردن لە (X)"
+	],
 	"Show fewer": [
 		"کەمتر پیشان بدە"
+	],
+	"Show the DNS records of a domain": [
+		"پیشاندانی تۆمارەکانی (DNS)ی پاوانێک"
 	],
 	"Sign in with OpenRouter": [
 		"چوونەژوورەوە بە (OpenRouter)"
 	],
-	"Sign in with WordPress.com": [
-		"چوونەژوورەوە بە (WordPress.com)"
+	"Site address": [
+		"ناونیشانی ماڵپەڕ"
+	],
+	"Site agent": [
+		"بریکاری ماڵپەڕ"
 	],
 	"Site details": [
 		"وردەکارییەکانی ماڵپەڕ"
 	],
 	"Site imported, but the WordPress server failed to start: %s": [
 		"ماڵپەڕەکە هاوردە کرا، بەڵام دەستپێکردنی ڕاژەکاری وۆردپرێس شکستی هێنا: %s"
+	],
+	"Site menu for %s": [
+		"لیستەی ماڵپەڕ بۆ %s"
 	],
 	"Skill": [
 		"شارەزایی"
@@ -842,11 +1223,29 @@
 	"Skills for this site": [
 		"شارەزاییەکان بۆ ئەم ماڵپەڕە"
 	],
+	"Start a site": [
+		"دەستپێکردنی ماڵپەڕێک"
+	],
+	"Start building": [
+		"دەست بە دروستکردن بکە"
+	],
+	"Static site": [
+		"ماڵپەڕی وەستاو"
+	],
+	"Stop a site": [
+		"وەستاندنی ماڵپەڕێک"
+	],
+	"Studio": [
+		"ستۆدیۆ"
+	],
 	"Studio doesn’t know how to reach this site. Connect it again.": [
 		"ستۆدیۆ نازانێت چۆن بگاتە ئەم ماڵپەڕە. دووبارە پەیوەستی بکەرەوە."
 	],
 	"Studio needs the OpenSSH client. Add it in Settings → System → Optional features, then try again.": [
 		"ستۆدیۆ پێویستی بە ڕاژەخوازی (OpenSSH) هەیە. لە ڕێکخستنەکان ← سیستەم ← تایبەتمەندییە ئارەزوومەندانەکان زیادی بکە، پاشان دووبارە هەوڵ بدەرەوە."
+	],
+	"Suggest available domains, with their prices": [
+		"پێشنیارکردنی پاوانە بەردەستەکان، لەگەڵ نرخەکانیان"
 	],
 	"Switch ChatGPT account…": [
 		"گۆڕینی هەژماری (ChatGPT)…"
@@ -869,8 +1268,14 @@
 	"Switch to Grok Build…": [
 		"گۆڕین بۆ (Grok Build)…"
 	],
-	"Switch to your local copy.": [
-		"بگۆڕە بۆ ڕوونووسە خۆماڵییەکەت."
+	"System default": [
+		"بنەڕەتی سیستەم"
+	],
+	"System terminal": [
+		"تێرمیناڵی سیستەم"
+	],
+	"Take a screenshot": [
+		"گرتنی وێنەی پەردە"
 	],
 	"Take a tour": [
 		"گەشتێک بکە"
@@ -887,6 +1292,9 @@
 	"The command on the server failed.": [
 		"فەرمانەکە لەسەر ڕاژەکارەکە شکستی هێنا."
 	],
+	"The domain, such as example.com": [
+		"پاوانەکە، وەک example.com"
+	],
 	"The instructions are too long.": [
 		"ڕێنماییەکان زۆر درێژن."
 	],
@@ -899,11 +1307,14 @@
 	"The requested site is unavailable.": [
 		"ماڵپەڕی داواکراو بەردەست نییە."
 	],
-	"The site couldn’t restart.": [
-		"ماڵپەڕەکە نەیتوانی دەستپێبکاتەوە."
+	"The site’s plan pays for its first year.": [
+		"پلانی ماڵپەڕەکە پارەی ساڵی یەکەمی دەدات."
 	],
 	"The transfer could not be completed. Please try again.": [
 		"نەتوانرا گواستنەوەکە تەواو بکرێت. تکایە دووبارە هەوڵ بدەرەوە."
+	],
+	"The value of the record to remove": [
+		"بەهای ئەو تۆمارەی لادەبرێت"
 	],
 	"Themes": [
 		"ڕووکارەکان"
@@ -923,6 +1334,9 @@
 	"Thinks briefly": [
 		"بە کورتی بیر دەکاتەوە"
 	],
+	"This can take a few minutes.": [
+		"ئەمە لەوانەیە چەند خولەکێک بخایەنێت."
+	],
 	"This provider doesn’t make previews.": [
 		"ئەم دابینکەرە پێشبینین دروست ناکات."
 	],
@@ -932,6 +1346,12 @@
 	"This sign-in is no longer active.": [
 		"ئەم چوونەژوورەوەیە چیتر چالاک نییە."
 	],
+	"This site is no longer available": [
+		"ئەم ماڵپەڕە چیتر بەردەست نییە"
+	],
+	"This site is no longer available.": [
+		"ئەم ماڵپەڕە چیتر بەردەست نییە."
+	],
 	"This website has been deleted. Choose another website.": [
 		"ئەم ماڵپەڕە سڕاوەتەوە. ماڵپەڕێکی تر هەڵبژێرە."
 	],
@@ -940,6 +1360,15 @@
 	],
 	"Tour guide": [
 		"ڕێبەری گەشت"
+	],
+	"Transfer": [
+		"گواستنەوە"
+	],
+	"Transferring": [
+		"لە گواستنەوەدایە"
+	],
+	"Undo changes": [
+		"هەڵوەشاندنەوەی گۆڕانکارییەکان"
 	],
 	"Unexpected response from server while checking backup status": [
 		"وەڵامێکی چاوەڕواننەکراو لە ڕاژەکارەوە لە کاتی پشکنینی دۆخی پاڵپشت"
@@ -958,6 +1387,9 @@
 	],
 	"Update WordPress Studio.": [
 		"وۆردپرێس ستۆدیۆ بەڕۆژ بکەرەوە."
+	],
+	"Update a preview site": [
+		"بەڕۆژکردنەوەی ماڵپەڕێکی پێشبینین"
 	],
 	"Update all plugins": [
 		"بەڕۆژکردنەوەی هەموو پێوەکراوەکان"
@@ -1001,6 +1433,12 @@
 	"Using Grok Build": [
 		"بەکارهێنانی (Grok Build)"
 	],
+	"Value": [
+		"بەها"
+	],
+	"Verify your email": [
+		"پۆستی ئەلیکترۆنییەکەت بسەلمێنە"
+	],
 	"View backups": [
 		"بینینی پاڵپشتەکان"
 	],
@@ -1010,14 +1448,17 @@
 	"Visual Annotations": [
 		"یاداشتە بینراوەکان"
 	],
+	"Where do you want to work?": [
+		"دەتەوێت لە کوێ کار بکەیت؟"
+	],
 	"Where skills are kept": [
 		"شوێنی هەڵگرتنی شارەزاییەکان"
 	],
-	"Where the site is hosted": [
-		"ئەو شوێنەی ماڵپەڕەکەی لێ خانەخوێ کراوە"
-	],
 	"WordPress Studio can’t close %s. Quit it yourself and try again.": [
 		"وۆردپرێس ستۆدیۆ ناتوانێت %s دابخات. خۆت دایبخە و دووبارە هەوڵ بدەرەوە."
+	],
+	"WordPress Studio can’t pull a multisite network over SSH.": [
+		"وۆردپرێس ستۆدیۆ ناتوانێت ڕایەڵەیەکی فرەماڵپەڕ لە ڕێگەی (SSH)ەوە ڕابکێشێت."
 	],
 	"WordPress Studio opens sites in this browser.": [
 		"وۆردپرێس ستۆدیۆ ماڵپەڕەکان لەم وێبگەڕەدا دەکاتەوە."
@@ -1025,11 +1466,29 @@
 	"WordPress folder": [
 		"بوخچەی وۆردپرێس"
 	],
+	"WordPress multisite": [
+		"فرەماڵپەڕی وۆردپرێس"
+	],
+	"WordPress user": [
+		"بەکارهێنەری وۆردپرێس"
+	],
 	"WordPress.com account": [
 		"هەژماری (WordPress.com)"
 	],
+	"WordPress.com account actions": [
+		"کردارەکانی هەژماری (WordPress.com)"
+	],
 	"WordPress.com hosting actions": [
 		"کردارەکانی خانەخوێی (WordPress.com)"
+	],
+	"WordPress.com hosting features are required.": [
+		"تایبەتمەندییەکانی خانەخوێکردنی (WordPress.com) پێویستن."
+	],
+	"Work on development site": [
+		"کارکردن لەسەر ماڵپەڕی گەشەپێدان"
+	],
+	"Work on staging site": [
+		"کارکردن لەسەر ماڵپەڕی تاقیکاری"
 	],
 	"Work with your WordPress": [
 		"لەگەڵ وۆردپرێسەکەت کار بکە"
@@ -1048,6 +1507,9 @@
 	],
 	"Your Studio, in the cloud.": [
 		"ستۆدیۆکەت، لە هەوردا."
+	],
+	"Your invite link": [
+		"بەستەری بانگهێشتەکەت"
 	],
 	"Your local server refused the request: %s.": [
 		"ڕاژەکارە خۆماڵییەکەت داواکارییەکەی ڕەت کردەوە: %s."
@@ -1105,6 +1567,9 @@
 	],
 	"themes": [
 		"ڕووکارەکان"
+	],
+	"unknown reason": [
+		"هۆکاری نەزانراو"
 	],
 	"uploads": [
 		"بارکراوەکان"

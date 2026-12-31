@@ -1,8 +1,7 @@
 import path from 'node:path';
-import { ConfigTooNewError, readConfig } from '@studio/common/lib/config/store';
 import { suppressPunycodeWarning } from '@studio/common/lib/suppress-punycode-warning';
+import { ownKeptSshConnections } from '@studio/providers/ssh-owner';
 import { __, sprintf } from '@wordpress/i18n';
-import semver from 'semver';
 import yargs from 'yargs';
 import { registerCommand as registerExportStaticCommand } from 'cli/commands/export-static.command';
 import { registerCommand as registerExportCommand } from 'cli/commands/export.command';
@@ -10,7 +9,7 @@ import { registerCommand as registerImportCommand } from 'cli/commands/import.co
 import { registerCommand as registerMcpCommand } from 'cli/commands/mcp.command';
 import { registerCommand as registerPullCommand } from 'cli/commands/pull.command';
 import { registerCommand as registerPushCommand } from 'cli/commands/push.command';
-import { registerCommand as registerServeCommand } from 'cli/commands/serve.command';
+import { registerCommand as registerSiteCopyCommand } from 'cli/commands/site/copy.command';
 import { registerCommand as registerSiteCreateCommand } from 'cli/commands/site/create.command';
 import { registerCommand as registerSiteDeleteCommand } from 'cli/commands/site/delete.command';
 import { registerCommand as registerSiteListCommand } from 'cli/commands/site/list.command';
@@ -21,12 +20,13 @@ import { registerCommand as registerTelemetryCommand } from 'cli/commands/teleme
 import { registerCommand as registerUiCommand } from 'cli/commands/ui.command';
 import { registerCommand as registerUninstallCommand } from 'cli/commands/uninstall.command';
 import { recordLaunchStats } from 'cli/lib/bump-stat';
+import { prepareConfig } from 'cli/lib/config-startup';
 import { getWpCliPharPath } from 'cli/lib/dependency-management/paths';
 import { setupServerFiles } from 'cli/lib/dependency-management/setup';
 import { loadTranslations } from 'cli/lib/i18n';
 import { keepStdoutForMcp } from 'cli/lib/mcp-stdout';
 import { setupTosNotice } from 'cli/lib/tos-notice';
-import { getUpdateInstruction, setupUpdateNotifier } from 'cli/lib/update-notifier';
+import { setupUpdateNotifier } from 'cli/lib/update-notifier';
 import { setupUsageNotice } from 'cli/lib/usage-notice';
 import { untildify } from 'cli/lib/utils';
 import { StudioArgv } from 'cli/types';
@@ -39,31 +39,14 @@ suppressPunycodeWarning();
 process.env.STUDIO_WP_CLI_PHAR = getWpCliPharPath();
 
 export async function main() {
+	ownKeptSshConnections();
 	await setupUpdateNotifier( version );
 
 	const yargsLocale = await loadTranslations();
 
-	if ( semver.lt( process.version, __MINIMUM_NODE_VERSION__ ) ) {
-		console.error(
-			sprintf(
-				__(
-					'Studio CLI requires Node.js %s or newer. You are running %s.\nUpgrade Node.js and run this command again.\nDownload: https://nodejs.org/en/download'
-				),
-				__MINIMUM_NODE_VERSION__,
-				process.version
-			)
-		);
-		process.exit( 1 );
-	}
-
-	// Brings the config file up to date, and stops a CLI older than the file before it reads it.
-	try {
-		await readConfig();
-	} catch ( error ) {
-		if ( ! ( error instanceof ConfigTooNewError ) ) {
-			throw error;
-		}
-		console.error( `${ error.message } ${ getUpdateInstruction( version ) }` );
+	const configError = await prepareConfig( version );
+	if ( configError ) {
+		console.error( configError );
 		process.exit( 1 );
 	}
 
@@ -109,11 +92,16 @@ export async function main() {
 		.middleware( async ( argv ) => {
 			const { runStartupTasks } = await import( '@studio/common/lib/startup-tasks' );
 			const { installBundledDefaultPhp } = await import( 'cli/lib/install-bundled-default-php' );
+			const { removeUnusedPhpBuilds } = await import( 'cli/lib/dependency-management/php-binary' );
 			const { moveAiSessionsToStudioDir } = await import(
 				'@studio/agent/node/sessions/root-migration'
 			);
-			await runStartupTasks( [ installBundledDefaultPhp, moveAiSessionsToStudioDir ] );
-			if ( argv._[ 0 ] === 'ui' || argv._[ 0 ] === 'serve' ) {
+			await runStartupTasks( [
+				installBundledDefaultPhp,
+				removeUnusedPhpBuilds,
+				moveAiSessionsToStudioDir,
+			] );
+			if ( argv._[ 0 ] === 'ui' ) {
 				const { initializeTour } = await import( '@studio/common/lib/user-settings/tour' );
 				await initializeTour();
 			}
@@ -150,21 +138,38 @@ export async function main() {
 	const studioCodeCommandBuilder = async ( aiYargs: StudioArgv ) => {
 		const [
 			{ registerCommand: registerAiCommand },
+			{ registerCommand: registerAiConnectCommand },
+			{ registerCommand: registerAiSignInPreviewCommand },
+			{
+				registerCommand: registerAiOrganizationCommand,
+				registerAutomationCommand: registerAiAutomationCommand,
+				registerBotCommand: registerAiBotCommand,
+				registerKnowledgeCommand: registerAiKnowledgeCommand,
+				registerMembersCommand: registerAiMembersCommand,
+				registerChannelCommand: registerAiChannelCommand,
+				registerStopCommand: registerAiOrganizationStopCommand,
+			},
 			{ setSshAgentHost },
-			{ getSavedRemoteSites },
-			{ getKeychain },
+			{ sshAgentHost },
 		] = await Promise.all( [
 			import( 'cli/commands/ai' ),
+			import( 'cli/commands/ai/connect' ),
+			import( 'cli/commands/ai/sign-in-preview' ),
+			import( 'cli/commands/ai/organization' ),
 			import( '@studio/providers/services' ),
-			import( '@studio/common/lib/remote-sites' ),
-			import( '@studio/common/lib/keychain' ),
+			import( '@studio/common/lib/ssh-agent-host' ),
 		] );
-		setSshAgentHost( {
-			findSite: async ( id ) =>
-				( await getSavedRemoteSites( 'ssh' ) ).find( ( site ) => site.id === id ),
-			getKeychain,
-		} );
+		setSshAgentHost( sshAgentHost );
 		registerAiCommand( aiYargs );
+		registerAiConnectCommand( aiYargs );
+		registerAiSignInPreviewCommand( aiYargs );
+		registerAiOrganizationCommand( aiYargs );
+		registerAiAutomationCommand( aiYargs );
+		registerAiBotCommand( aiYargs );
+		registerAiKnowledgeCommand( aiYargs );
+		registerAiMembersCommand( aiYargs );
+		registerAiChannelCommand( aiYargs );
+		registerAiOrganizationStopCommand( aiYargs );
 		aiYargs.command(
 			'sessions',
 			__( 'List, resume, and delete code sessions' ),
@@ -185,6 +190,20 @@ export async function main() {
 				registerAiSessionsDeleteCommand( sessionsYargs );
 				registerAiSessionsListCommand( sessionsYargs );
 				registerAiSessionsResumeCommand( sessionsYargs );
+				sessionsYargs.command( {
+					command: '_undo-image <sessionId> <changeId>',
+					describe: false,
+					builder: ( args ) =>
+						args
+							.positional( 'sessionId', { type: 'string', demandOption: true } )
+							.positional( 'changeId', { type: 'string', demandOption: true } ),
+					handler: async ( { sessionId, changeId } ) => {
+						const { undoSessionImage } = await import( 'cli/commands/ai/sessions/undo-image' );
+						const { Logger } = await import( 'cli/logger' );
+						const result = await undoSessionImage( sessionId, changeId );
+						new Logger< string >().reportResult( { restored: result } );
+					},
+				} );
 				sessionsYargs
 					.version( false )
 					.demandCommand( 1, __( 'You must provide a valid code sessions command' ) );
@@ -230,6 +249,7 @@ export async function main() {
 	// `studio start`, `studio list`). These used to live under the `site` group,
 	// which is kept hidden below for backward compatibility.
 	registerSiteCreateCommand( studioArgv );
+	registerSiteCopyCommand( studioArgv );
 	registerSiteListCommand( studioArgv );
 	registerSiteStartCommand( studioArgv );
 	registerSiteStopCommand( studioArgv );
@@ -263,11 +283,30 @@ export async function main() {
 		checkpointCommandBuilder
 	);
 
+	studioArgv.command(
+		'email',
+		__( 'Read the email a site sent, which WordPress Studio saves instead of delivering' ),
+		async ( emailYargs ) => {
+			const [
+				{ registerCommand: registerEmailListCommand },
+				{ registerCommand: registerEmailShowCommand },
+			] = await Promise.all( [
+				import( 'cli/commands/email/list' ),
+				import( 'cli/commands/email/show' ),
+			] );
+			registerEmailListCommand( emailYargs );
+			registerEmailShowCommand( emailYargs );
+			emailYargs
+				.version( false )
+				.demandCommand( 1, __( 'You must provide a valid email command' ) );
+		}
+	);
+
 	studioArgv.command( {
 		command: '_publish-status <remoteSiteId>',
 		describe: false,
 		builder: async ( yargs ) => {
-			const { SITES_PROVIDER_IDS } = await import( '@studio/providers' );
+			const { SITES_PROVIDER_IDS } = await import( '@studio/providers/registry' );
 			return yargs
 				.positional( 'remoteSiteId', { type: 'string', demandOption: true } )
 				.option( 'preview', { type: 'boolean' } )
@@ -298,7 +337,6 @@ export async function main() {
 	registerExportStaticCommand( studioArgv );
 
 	registerUiCommand( studioArgv );
-	registerServeCommand( studioArgv );
 	registerUninstallCommand( studioArgv );
 	registerTelemetryCommand( studioArgv );
 
@@ -420,6 +458,7 @@ export async function main() {
 
 			registerSiteStatusCommand( sitesYargs );
 			registerSiteCreateCommand( sitesYargs );
+			registerSiteCopyCommand( sitesYargs );
 			registerSiteListCommand( sitesYargs );
 			registerSiteStartCommand( sitesYargs );
 			registerSiteStopCommand( sitesYargs );
@@ -442,6 +481,15 @@ export async function main() {
 				const { commandHandler: eventsCommandHandler } = await import( 'cli/commands/_events' );
 
 				return eventsCommandHandler( argv.listener );
+			},
+		} )
+		.command( {
+			command: '_prepare-spare-wordpress',
+			describe: false, // Hidden command
+			handler: async () => {
+				const { commandHandler } = await import( 'cli/commands/_prepare-spare-wordpress' );
+
+				return commandHandler();
 			},
 		} )
 		.demandCommand( 1, __( 'You must provide a valid command' ) )

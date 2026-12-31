@@ -38,17 +38,16 @@ export enum StatsMetric {
 	NO_BLUEPRINT = 'no-blueprint',
 }
 
-export function bumpStat( group: StatsGroup, stat: StatsMetric | string, bumpInDev = false ) {
-	return __bumpStat( group, stat, bumpInDev );
+export function bumpStat( group: StatsGroup, stat: StatsMetric | string ) {
+	return __bumpStat( group, stat );
 }
 
 export async function bumpAggregatedUniqueStat(
 	group: StatsGroup,
 	stat: StatsMetric,
-	aggregateBy: AggregateInterval,
-	bumpInDev = false
+	aggregateBy: AggregateInterval
 ) {
-	return __bumpAggregatedUniqueStat( group, stat, aggregateBy, bumpInDev );
+	return __bumpAggregatedUniqueStat( group, stat, aggregateBy );
 }
 
 export function getPlatformMetric(): StatsMetric {

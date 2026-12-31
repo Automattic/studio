@@ -1,0 +1,67 @@
+@layer ui {
+	.list {
+		display: grid;
+		grid-template-columns: minmax( 0, 1fr );
+		row-gap: var( --space-row-gap );
+		width: 100%;
+	}
+
+	.item[data-layout='row'] {
+		min-width: 0;
+		padding-block: var( --space-2 );
+		gap: var( --space-2 );
+	}
+
+	.icon {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		inline-size: var( --space-4 );
+		block-size: var( --space-4 );
+	}
+
+	.text {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.title,
+	.trailing {
+		display: flex;
+		align-items: center;
+		gap: var( --space-1_5 );
+	}
+
+	.label {
+		min-width: 0;
+	}
+
+	.description {
+		color: var( --muted-foreground );
+		font-weight: var( --font-weight-normal );
+	}
+
+	.compact .description {
+		font-size: var( --text-xxs );
+		line-height: var( --text-xxs--line-height );
+	}
+
+	.compact :is( .label, .description ) {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+
+	.trailing {
+		gap: var( --space-1 );
+		flex-shrink: 0;
+	}
+
+	.chevron:dir( rtl ) {
+		transform: scaleX( -1 );
+	}
+}

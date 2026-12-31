@@ -4,17 +4,17 @@ Install the WordPress Studio plugin in Claude Code, and Claude Code can create, 
 
 The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named `wordpress-studio`, and the WordPress Studio skills to Claude Code. It carries its own WordPress Studio CLI, so you don’t need anything else. In the Claude desktop app, the plugin works in the **Code** tab and in Cowork tasks on your computer, not in regular chats. For regular chats, see [Connect other AI agents to WordPress Studio](https://wordpress.studio/docs/mcp-on-studio/other-agents/).
 
-**Applies to:** Claude Code in the terminal or in the Claude desktop app, on macOS, Windows, or Linux. The steps match WordPress Studio 2.6.0, and the WordPress Studio app is optional. You don’t need a WordPress.com account for local sites. To work on WordPress.com sites, create previews, or publish, log in to WordPress.com when the agent asks.
+**Applies to:** Claude Code in the terminal or in the Claude desktop app, on macOS, Windows, or Linux. The steps match WordPress Studio 2.7.0, and the WordPress Studio app is optional. You don’t need a WordPress.com account for local sites. To work on WordPress.com sites, create previews, or publish, log in to WordPress.com when the agent asks.
 
 ## Before you start
 
 - Claude Code, installed and signed in.
-- To install from the terminal, Node.js 22 or later on your `PATH`. A plugin installed from the WordPress Studio app runs with the app’s own Node.js.
+- To install from the terminal, Node.js 22.15 or later on your `PATH`. A plugin installed from the WordPress Studio app runs with the app’s own Node.js.
 
 ## Install the plugin from WordPress Studio
 
 1.  In WordPress Studio, open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux).
-2.  Select **Agents**.
+2.  Select **AI apps**.
 3.  Next to **Claude Code**, click **Add to Claude Code**. The row shows **Installed** when the plugin is in place.
 4.  Start a new Claude Code session, or run `/reload-plugins` in the current one.
 
@@ -59,17 +59,18 @@ An answer without a WordPress Studio tool call doesn’t confirm the connection.
 - “Build a WordPress site for my bakery, with a menu page and opening hours.”
 - “Start my site Coffee Shop and take a screenshot of its home page.”
 - “Install WooCommerce on Coffee Shop and add three sample products.”
+- “Redesign Coffee Shop with the work-of-art skill.”
 - “Run an SEO audit on the home page of Coffee Shop.”
 - “Check how fast the home page of Coffee Shop loads.”
 - “Create a preview link of Coffee Shop that I can share.”
 
-Replace Coffee Shop with the name of one of your sites. Previews need a WordPress.com login.
+Replace Coffee Shop with the name of one of your sites. Previews need a WordPress.com login. The work-of-art skill needs a provider that generates images and a model that can see them, both connected in WordPress Studio, and uses the credits of the accounts it runs on.
 
 ## Troubleshooting
 
-### Why does the Agents page say Not installed next to Claude Code?
+### Why does the AI apps page say Not installed next to Claude Code?
 
-WordPress Studio didn’t find the `claude` command. It looks in `~/.local/bin`, in `~/.claude/local`, and on the `PATH` of your login shell. Install Claude Code, then open the **Agents** page again, or install the plugin from the terminal.
+WordPress Studio didn’t find the `claude` command. It looks in `~/.local/bin`, in `~/.claude/local`, and on the `PATH` of your login shell. Install Claude Code, then open the **AI apps** page again, or install the plugin from the terminal.
 
 ### Why doesn’t Claude Code see WordPress Studio after I install the plugin?
 

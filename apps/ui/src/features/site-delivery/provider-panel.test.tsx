@@ -1,4 +1,5 @@
 import { SNAPSHOT_EVENTS } from '@studio/common/lib/cli-events';
+import { LIVE_CHANGED_CODE } from '@studio/common/lib/sync/live-changes';
 import { getProvider } from '@studio/providers';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
@@ -770,7 +771,9 @@ it( 'renders the selected provider capabilities and retains another destination�
 	expect(
 		within( screen.getByRole( 'group', { name: 'Published site actions' } ) ).queryByRole(
 			'button',
-			{ name: 'Copy link' }
+			{
+				name: 'Copy link',
+			}
 		)
 	).not.toBeInTheDocument();
 	const spacefastMenu = await openSiteActions( user );
@@ -1222,16 +1225,30 @@ it( 'reports a failed live push as a notification while keeping the panel open',
 	expect( within( panel ).queryByRole( 'alert' ) ).not.toBeInTheDocument();
 	expect( within( panel ).getByRole( 'button', { name: 'Update' } ) ).toBeEnabled();
 } );
-async function refusePushOverLiveChanges() {
-	const rendered = setup( {
-		getRemoteSites: async ( provider ) => ( provider === 'wpcom' ? [ live ] : [] ),
-		getSnapshots: async () => [],
-		getSitePublishStatus: async () => ( { localChanged: true } ),
-	} );
+const liveChangesSummary = 'Since your last sync, Live has 2 content changes.';
+const liveChangesMessage = `${ liveChangesSummary } Publishing replaces the live database, so anything new there would be lost. Pulling keeps it, but replaces your local database.`;
+const activePushNotice = () =>
+	getVisibleToasts().find( ( notice ) => notice.id === `push-${ site.id }` && ! notice.leaving );
+
+async function refusePushOverLiveChanges( closePanel = false ) {
+	const rendered = setup(
+		{
+			getRemoteSites: async ( provider ) => ( provider === 'wpcom' ? [ live ] : [] ),
+			getSnapshots: async () => [],
+			getSitePublishStatus: async () => ( { localChanged: true } ),
+		},
+		true
+	);
 	await openFirstDestination();
 	await rendered.user.click( await screen.findByRole( 'button', { name: 'Update…' } ) );
 	await confirmPublish();
 	await waitFor( () => expect( rendered.connector.pushSite ).toHaveBeenCalledTimes( 1 ) );
+	const panel = await screen.findByRole( 'dialog', { name: publishPanelName } );
+	expect( activePushNotice() ).toMatchObject( { processing: true } );
+	if ( closePanel ) {
+		await rendered.user.keyboard( '{Escape}' );
+		await waitFor( () => expect( panel ).not.toBeInTheDocument() );
+	}
 	act( () =>
 		rendered.connector.emit( 'onSyncActivity', {
 			siteId: site.id,
@@ -1240,20 +1257,47 @@ async function refusePushOverLiveChanges() {
 				direction: 'push',
 				provider: 'wpcom',
 				remoteSiteId: live.id,
-				code: 'live_changed',
-				message: 'Since your last sync, Live has 2 content changes.',
+				code: LIVE_CHANGED_CODE,
+				summary: liveChangesSummary,
+				message: liveChangesMessage,
 			},
 		} )
 	);
 	return rendered;
 }
-it( 'offers to publish anyway when the live site changed since the last sync', async () => {
+it( 'shows the live changes once in the open Publish panel without a notice', async () => {
+	await refusePushOverLiveChanges();
+	const panel = await screen.findByRole( 'dialog', { name: publishPanelName } );
+	expect( await within( panel ).findByRole( 'button', { name: 'Publish anyway…' } ) ).toBeVisible();
+	expect( within( panel ).getByText( liveChangesMessage ) ).toBeVisible();
+	expect( activePushNotice() ).toBeUndefined();
+} );
+
+it( 'shows a warning that opens Publish when the panel was closed', async () => {
+	const { user } = await refusePushOverLiveChanges( true );
+	expect( activePushNotice() ).toMatchObject( {
+		intent: 'warning',
+		title: 'Publish paused',
+		description: liveChangesSummary,
+	} );
+	expect( activePushNotice()?.processing ).toBeFalsy();
+	await user.click( await screen.findByRole( 'button', { name: 'Open Publish' } ) );
+	const panel = await screen.findByRole( 'dialog', { name: publishPanelName } );
+	expect( await within( panel ).findByRole( 'button', { name: 'Publish anyway…' } ) ).toBeVisible();
+	expect( within( panel ).getByText( liveChangesMessage ) ).toBeVisible();
+	expect( activePushNotice() ).toBeUndefined();
+} );
+
+it( 'confirms publishing over live changes without repeating the general database warning', async () => {
 	const { connector, user } = await refusePushOverLiveChanges();
 	await user.click( await screen.findByRole( 'button', { name: 'Publish anyway…' } ) );
 	const dialog = await screen.findByRole( 'alertdialog', { name: /^Publish to .+\?$/ } );
+	expect( within( dialog ).getByText( liveChangesMessage ) ).toBeVisible();
+	expect( dialog ).toHaveAccessibleDescription( expect.stringContaining( liveChangesMessage ) );
 	expect(
-		within( dialog ).getByText( /Since your last sync, Live has 2 content changes\./ )
-	).toBeVisible();
+		within( dialog ).queryByText( /Publishing the database replaces/ )
+	).not.toBeInTheDocument();
+	expect( within( dialog ).getByText( /Users aren’t published/ ) ).toBeVisible();
 	const publishAnyway = within( dialog ).getByRole( 'button', { name: 'Publish anyway' } );
 	await waitFor( () => expect( publishAnyway ).toBeEnabled() );
 	await user.click( publishAnyway );
@@ -1269,11 +1313,7 @@ it( 'offers to publish anyway when the live site changed since the last sync', a
 } );
 it( 'offers publishing anyway only while the selection still includes the database', async () => {
 	const { user } = await refusePushOverLiveChanges();
-	await waitFor( () =>
-		expect(
-			getVisibleToasts().find( ( notice ) => notice.id === `push-${ site.id }` )
-		).toMatchObject( { title: 'Publishing didn’t finish', action: undefined } )
-	);
+
 	await user.click( await screen.findByRole( 'button', { name: 'Publish anyway…' } ) );
 	const dialog = await screen.findByRole( 'alertdialog', { name: /^Publish to .+\?$/ } );
 	expect( within( dialog ).getByRole( 'button', { name: 'Publish anyway' } ) ).toBeVisible();

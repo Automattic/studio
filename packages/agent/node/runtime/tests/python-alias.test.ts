@@ -1,18 +1,24 @@
+import { spawnSync } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { withPythonAlias } from '@studio/agent/node/runtime/python-alias';
+import { aliasPythonInShell } from '@studio/agent/node/runtime/python-alias';
 
-describe.skipIf( process.platform === 'win32' )( 'withPythonAlias', () => {
+describe.skipIf( process.platform === 'win32' )( 'aliasPythonInShell', () => {
 	const folders: string[] = [];
-	const binWith = async ( ...names: string[] ) => {
+	// Runs `python make-page.py` as the Bash tool would, on a computer with only these programs.
+	const runPython = async ( ...programs: string[] ) => {
 		const bin = await mkdtemp( path.join( os.tmpdir(), 'studio-fake-bin-' ) );
 		folders.push( bin );
-		for ( const name of names ) {
-			await writeFile( path.join( bin, name ), `#!/bin/sh\necho ${ name }\n`, { mode: 0o755 } );
+		for ( const name of programs ) {
+			await writeFile( path.join( bin, name ), `#!/bin/sh\necho "${ name } got $*"\n`, {
+				mode: 0o755,
+			} );
 		}
-		return bin;
+		const env = { PATH: bin };
+		const { command } = aliasPythonInShell( { command: 'python make-page.py', cwd: bin, env } );
+		return spawnSync( '/bin/sh', [ '-c', command ], { env, encoding: 'utf8' } );
 	};
 	afterEach( async () => {
 		await Promise.all(
@@ -20,18 +26,17 @@ describe.skipIf( process.platform === 'win32' )( 'withPythonAlias', () => {
 		);
 	} );
 
-	it( 'leaves the PATH alone where python exists', async () => {
-		const env = { PATH: await binWith( 'python', 'python3' ) };
-		expect( withPythonAlias( env ) ).toBe( env );
+	it( 'runs python3 where the computer has no python', async () => {
+		expect( ( await runPython( 'python3' ) ).stdout ).toBe( 'python3 got make-page.py\n' );
 	} );
 
-	it( 'leaves the PATH alone where python3 is missing too', async () => {
-		const env = { PATH: await binWith() };
-		expect( withPythonAlias( env ) ).toBe( env );
+	it( 'runs the python the computer has', async () => {
+		expect( ( await runPython( 'python', 'python3' ) ).stdout ).toBe( 'python got make-page.py\n' );
 	} );
 
-	it( 'adds its folder last, so a python installed later comes first', async () => {
-		const bin = await binWith( 'python3' );
-		expect( withPythonAlias( { PATH: bin } ).PATH?.split( path.delimiter )[ 0 ] ).toBe( bin );
+	it( 'reports python as missing where python3 is missing too', async () => {
+		const { status, stderr } = await runPython();
+		expect( status ).toBe( 127 );
+		expect( stderr ).toMatch( /python: (command )?not found/ );
 	} );
 } );

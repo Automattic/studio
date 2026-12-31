@@ -1156,11 +1156,12 @@ describe( 'pi runtime', () => {
 			} );
 			const { spawnHook } = mocks.bashToolOptions as {
 				spawnHook: ( context: { command: string; cwd: string; env: NodeJS.ProcessEnv } ) => {
-					env: NodeJS.ProcessEnv;
+					command: string;
 				};
 			};
-			const { env } = spawnHook( { command: 'python make-page.py', cwd: bin, env: { PATH: bin } } );
-			expect( execFileSync( 'python', [ 'make-page.py' ], { env, encoding: 'utf8' } ) ).toBe(
+			const env = { PATH: bin };
+			const { command } = spawnHook( { command: 'python make-page.py', cwd: bin, env } );
+			expect( execFileSync( '/bin/sh', [ '-c', command ], { env, encoding: 'utf8' } ) ).toBe(
 				'python3 got make-page.py\n'
 			);
 			await rm( bin, { recursive: true, force: true } );

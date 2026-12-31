@@ -55,6 +55,17 @@ describe( 'the order of the tool calls of one message', () => {
 		expect( log.indexOf( 'clean up starts' ) ).toBeGreaterThan( log.indexOf( 'update ends' ) );
 	} );
 
+	it( 'reads with WP-CLI only after the WP-CLI change written before it', async () => {
+		const { log, call } = logged();
+
+		await Promise.all( [
+			call( changes( 'wp_cli' ), 'delete', 20 ),
+			call( reads( 'wp_cli' ), 'list' ),
+		] );
+
+		expect( log ).toEqual( [ 'delete starts', 'delete ends', 'list starts', 'list ends' ] );
+	} );
+
 	it( 'does not hold a call back for a WP-CLI command that only reads', async () => {
 		const { log, call } = logged();
 

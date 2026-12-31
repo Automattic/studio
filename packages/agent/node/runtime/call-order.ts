@@ -1,7 +1,7 @@
 // The tool calls of one message start together. A model still writes them in an order it means:
 // a script that makes a page file, the call that publishes that file, then a capture of the page.
 // So a call waits for the calls written before it that change the site. Two shell commands keep
-// running side by side, and so do two WP-CLI commands.
+// running side by side, and so do two WP-CLI commands that change the site.
 const SIDE_BY_SIDE = new Set( [ 'Bash', 'wp_cli' ] );
 
 type RunningCall = { order: number; toolName: string; done: Promise< void > };
@@ -23,7 +23,8 @@ export function createCallOrder(): CallOrder {
 			const earlier = [ ...running ]
 				.filter(
 					( call ) =>
-						call.order < order && ! ( call.toolName === toolName && SIDE_BY_SIDE.has( toolName ) )
+						call.order < order &&
+						! ( changesSite && call.toolName === toolName && SIDE_BY_SIDE.has( toolName ) )
 				)
 				.map( ( call ) => call.done );
 			const result = earlier.length

@@ -73,6 +73,7 @@ import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { getPassedOnPolicy } from '@studio/common/sites/bot-tools';
 import { isBotOnSite, listBotModels, STUDIO_BOT } from '@studio/common/sites/bots';
 import {
+	isSingleRun,
 	readOrganizationBots,
 	type Automation,
 	type OrganizationBot,
@@ -1275,10 +1276,15 @@ export async function runCommand( options: {
 	const sayAutomationPaused = () =>
 		closeWithError(
 			sprintf(
-				/* translators: %s: the automation's name */
-				__(
-					'“%s” is paused because it failed three times in a row. Ask its bot to resume it once the problem is solved.'
-				),
+				automation && isSingleRun( automation.schedule )
+					? /* translators: %s: the automation's name */
+					  __(
+							'“%s” didn’t finish, so it’s paused. Resume it in Settings → Automations to try again.'
+					  )
+					: /* translators: %s: the automation's name */
+					  __(
+							'“%s” is paused because it failed three times in a row. Ask its bot to resume it once the problem is solved.'
+					  ),
 				automation?.name ?? ''
 			)
 		);

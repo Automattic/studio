@@ -82,7 +82,7 @@
 		"crc-32": "^1.2.2",
 		"date-fns": "^4.1.0",
 		"fs-extra": "^11.3.4",
-		"glob": "^14.0.7",
+		"glob": "^15.0.14",
 		"http-proxy": "^1.18.1",
 		"node-forge": "^1.5.0",
 		"picospinner": "^3.0.0",

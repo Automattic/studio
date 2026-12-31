@@ -986,6 +986,7 @@ export async function runCommand( options: {
 						// Studio quit during that turn, and the chat waits for it.
 						ended: known?.turn && { turn: known.turn, status: 'cancelled' },
 						message: displayMessage,
+						client,
 						mentions: getMentions( prompt )
 							.map( ( { id } ) => id )
 							.filter(

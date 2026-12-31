@@ -995,7 +995,8 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		config: Config | undefined,
 		name: string,
 		input: Record< string, string >,
-		site?: Site
+		site?: Site,
+		client?: AgentClient
 	): Promise< unknown >;
 	// A new site to push to, for a provider that can create one.
 	create?( config: Config | undefined, site: NewSite ): Promise< Site >;

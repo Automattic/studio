@@ -61,8 +61,60 @@ if ( ! fflush( $out ) || ! fclose( $out ) ) {
 	WP_CLI::error( 'Could not finish writing the database backup.' );
 }`;
 
-// Runs SQL from STUDIO_FILE or stdin, one statement at a time, and stops at the first failure. A semicolon
-// ends a statement only outside quotes, since content often has one inside.
+// A statement ends at a semicolon outside quotes and comments, not inside a row's content.
+export const SQL_STATEMENTS = `$statements = function ( $in ) {
+	$statement = '';
+	$quote = '';
+	$comment = false;
+	while ( false !== ( $line = fgets( $in ) ) ) {
+		if ( ! $comment && '' === $quote && '' === trim( $statement ) && preg_match( '~^\\s*(--(?:\\s|$)|#|/\\*M?![0-9]+\\s*\\x5c-|$)~', $line ) ) {
+			continue;
+		}
+		$length = strlen( $line );
+		$start = 0;
+		for ( $i = 0; $i < $length; $i++ ) {
+			if ( $comment ) {
+				$end = strpos( $line, '*/', $i );
+				if ( false === $end ) {
+					break;
+				}
+				$comment = false;
+				$i = $end + 1;
+				continue;
+			}
+			$i += strcspn( $line, '' === $quote ? "'\\"\`;/#-" : $quote . '\\\\', $i );
+			if ( $i >= $length ) {
+				break;
+			}
+			$char = $line[ $i ];
+			if ( '\\\\' === $char ) {
+				$i++;
+			} elseif ( '' !== $quote ) {
+				$quote = $char === $quote ? '' : $quote;
+			} elseif ( ';' === $char ) {
+				yield $statement . substr( $line, $start, $i - $start );
+				$statement = '';
+				$start = $i + 1;
+			} elseif ( '/' === $char && '*' === ( $line[$i + 1] ?? '' ) ) {
+				$comment = true;
+				$i++;
+			} elseif ( '#' === $char || ( '--' === substr( $line, $i, 2 ) && ord( $line[$i + 2] ?? "\\n" ) <= 32 ) ) {
+				$statement .= substr( $line, $start, $i - $start ) . "\\n";
+				$start = $length;
+				break;
+			} elseif ( "'" === $char || '"' === $char || '\`' === $char ) {
+				$quote = $char;
+			}
+		}
+		$statement .= substr( $line, $start );
+	}
+	if ( '' !== $quote || $comment ) {
+		WP_CLI::error( 'The SQL backup ends inside a statement.' );
+	}
+	yield $statement;
+};`;
+
+// Runs SQL from STUDIO_FILE or stdin, stopping at the first failure.
 export const IMPORT_SQL = `ini_set( 'display_errors', 'stderr' );
 global $wpdb;
 $db = $wpdb->dbh;
@@ -79,33 +131,8 @@ $in = fopen( getenv( 'STUDIO_FILE' ) ?: 'php://stdin', 'rb' );
 if ( ! $in ) {
 	WP_CLI::error( 'Could not open the database backup.' );
 }
-$statement = '';
-$quote = '';
-while ( false !== ( $line = fgets( $in ) ) ) {
-	if ( '' === $quote && '' === trim( $statement ) && preg_match( '/^\\s*(--|#|$)/', $line ) ) {
-		continue;
-	}
-	$length = strlen( $line );
-	$start = 0;
-	for ( $i = 0; $i < $length; $i++ ) {
-		$i += strcspn( $line, '' === $quote ? "'\\"\`;" : $quote . '\\\\', $i );
-		if ( $i >= $length ) {
-			break;
-		}
-		$char = $line[ $i ];
-		if ( '\\\\' === $char ) {
-			$i++;
-		} elseif ( '' !== $quote ) {
-			$quote = $char === $quote ? '' : $quote;
-		} elseif ( ';' === $char ) {
-			$run( $statement . substr( $line, $start, $i - $start ) );
-			$statement = '';
-			$start = $i + 1;
-		} else {
-			$quote = $char;
-		}
-	}
-	$statement .= substr( $line, $start );
+${ SQL_STATEMENTS }
+foreach ( $statements( $in ) as $sql ) {
+	$run( $sql );
 }
-$run( $statement );
 $run( 'SET FOREIGN_KEY_CHECKS=1' );`;

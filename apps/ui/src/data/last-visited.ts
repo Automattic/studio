@@ -9,6 +9,8 @@ import { createStoredValue } from '@/lib/stored-map';
 
 interface LastVisited {
 	siteId?: string;
+	sitesScreen?: boolean;
+	knowledgeScreen?: { site?: string; page?: number };
 	chats?: Record< string, string | null >;
 }
 
@@ -24,6 +26,16 @@ export function rememberVisit( siteId: string, sessionId?: string | null ): void
 		siteId,
 		chats: sessionId !== undefined ? { ...chats, [ siteId ]: sessionId } : chats,
 	} );
+}
+
+export function rememberSitesScreen(): void {
+	lastVisited.set( { ...readLastVisited(), sitesScreen: true, knowledgeScreen: undefined } );
+}
+
+export function rememberKnowledgeScreen(
+	knowledgeScreen: NonNullable< LastVisited[ 'knowledgeScreen' ] >
+): void {
+	lastVisited.set( { ...readLastVisited(), sitesScreen: undefined, knowledgeScreen } );
 }
 
 /** The site's chat to reopen: the one last open, else its most recent. */

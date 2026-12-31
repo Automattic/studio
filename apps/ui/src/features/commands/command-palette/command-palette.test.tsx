@@ -391,8 +391,8 @@ describe( 'command palette', () => {
 
 	it.each( [
 		[ 'Providers', 'Models', 'providers' ],
-		[ 'MCP', 'Agents', 'mcp' ],
-		[ 'AI apps', 'Agents', 'mcp' ],
+		[ 'MCP', 'AI apps', 'mcp' ],
+		[ 'Agents', 'AI apps', 'mcp' ],
 		[ 'Codex', 'ChatGPT', 'mcp' ],
 		[ 'Spacefast', 'Spacefast', 'hosting' ],
 		[ 'Hosting providers', 'Hosting', 'hosting' ],

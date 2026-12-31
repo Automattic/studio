@@ -9,6 +9,10 @@
 	-webkit-app-region: drag;
 }
 
+.headerSlot:not( [hidden] ) {
+	display: contents;
+}
+
 .chatHeader {
 	position: relative;
 	width: var( --panel-chat-header-width );

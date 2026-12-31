@@ -16,7 +16,7 @@ import {
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { isAnnotationCapture, type PreviewAnnotation } from './store';
 
-function truncateText( text: string, maxLength: number ): string {
+export function truncateText( text: string, maxLength: number ): string {
 	if ( text.length <= maxLength ) {
 		return text;
 	}

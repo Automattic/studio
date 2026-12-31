@@ -13,8 +13,9 @@ Run a performance audit on a WordPress site to measure Core Web Vitals and page 
 1. Determine which site to audit. If the user hasn't specified, ask them or use the site from the current context.
 2. Ensure the site is running (use `site_start` if needed).
 3. Call `need_for_speed` with the site name and path (defaults to `/`).
-4. Analyze the results using the interpretation guide below.
-5. Present a clear summary with specific, actionable recommendations. Give each Core Web Vitals metric its full name and what it means for a visitor, in a few plain words: many people don't know the abbreviations.
+4. Check that the result's `url`, `status` and `title` are the page's own. If visitors get a login, coming soon or maintenance page instead, call `need_for_speed` again with `signedIn: true`.
+5. Analyze the results using the interpretation guide below.
+6. Present a clear summary with specific, actionable recommendations. Give each Core Web Vitals metric its full name and what it means for a visitor, in a few plain words: many people don't know the abbreviations.
 
 ## Interpreting Results
 
@@ -49,7 +50,8 @@ Based on the metrics, suggest specific actions:
 
 ## Important Notes
 
-- These are **synthetic measurements on a local dev server**. TTFB will be artificially low compared to production. Focus on relative comparisons (before/after changes) rather than absolute values.
+- These are **synthetic measurements**. Focus on relative comparisons (before/after changes) rather than absolute values. On a local site, TTFB will be artificially low compared to production.
+- A live site's result says who the page was measured as in `measuredAs`. As a `visitor`, it goes through the site's page cache: after a change, the first load can be the one that fills the cache, so measure twice and use the second. As an `administrator` (`wp-admin`, and private or coming soon sites), it skips the page cache and shows the toolbar, so tell the user the numbers are higher than visitors will get, and don't use them to judge a caching change.
 - CLS is measured during page load only, not during user interaction.
 - INP (Interaction to Next Paint) is not measured — it requires real user interaction patterns.
 - Page weight may undercount if some resources report 0 transfer size (e.g., service worker cached resources).

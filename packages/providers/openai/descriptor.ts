@@ -77,6 +77,8 @@ export const openaiProvider: Provider< OpenaiConfig > = {
 	ai: {
 		models: OPENAI_AI_MODELS,
 		defaultModel: 'gpt-6.1-terra',
+		designModel: 'gpt-6.3-astra',
+		cheapModel: 'gpt-6-luna',
 		catalog: { prefixes: [ 'gpt-' ] },
 		// A ChatGPT plan doesn't cover image generation.
 		generatesImages: ( config ) => config.method === 'api-key',

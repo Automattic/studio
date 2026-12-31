@@ -46,6 +46,15 @@ describe( 'getListedSessions', () => {
 		const sent = { ...blank, id: 'sent', firstPrompt: 'Hello' };
 		expect( getListedSessions( [ blank, named, sent ] ) ).toEqual( [ sent ] );
 	} );
+
+	it( 'only lists channel threads with Multiplayer mode on', () => {
+		const thread = chat( 'thread', '', '2026-01-06T00:00:00Z', {
+			firstPrompt: 'Hello',
+			channelId: '2',
+		} );
+		expect( getListedSessions( [ thread ], true ) ).toEqual( [ thread ] );
+		expect( getListedSessions( [ thread ], false ) ).toEqual( [] );
+	} );
 } );
 
 describe( 'createSiteRows', () => {

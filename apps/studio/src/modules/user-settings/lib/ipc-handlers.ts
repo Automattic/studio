@@ -1,6 +1,8 @@
 import { IpcMainInvokeEvent, nativeTheme, shell } from 'electron';
 import {
+	readAboutYou,
 	readGlobalInstructionsFile,
+	writeAboutYou,
 	writeGlobalInstructions,
 } from '@studio/agent/node/global-instructions';
 import { isAgentAppId, type AgentApp } from '@studio/common/lib/agent-apps';
@@ -40,11 +42,14 @@ import {
 	writeUserPreferences,
 	type UserPreferencesPatch,
 } from '@studio/common/lib/user-settings/user-preferences';
+import { stopOrganizationWhenOff } from '@studio/common/sites/organization-bots';
 import { AI_PROVIDER_IDS, normalizeProviderId, type CatalogModel } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { getUserLocaleWithFallback, loadLocaleData, setMacAppLanguage } from 'src/lib/locale-node';
 import { refreshSpotlightIndex } from 'src/lib/spotlight';
 import { recordTracksEvent, TRACKS_EVENTS } from 'src/lib/tracks';
+import { setupMenu } from 'src/menu';
+import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
 import { readDesktopState } from 'src/storage/desktop-state';
 import { defaultSitePath, getBundledNodeBinaryPath, getCliPath } from 'src/storage/paths';
 
@@ -80,6 +85,12 @@ export async function setUserPreferences(
 ): Promise< void > {
 	const parsed = userPreferencesPatchSchema.parse( patch );
 	await writeUserPreferences( parsed, { sitesRoot: defaultSitePath, recordTracksEvent } );
+	if ( parsed.experimentalFeatureChange ) {
+		if ( parsed.experimentalFeatureChange.id === 'multiplayer' ) {
+			void setupMenu();
+		}
+		void stopOrganizationWhenOff( executeCliCommand ).catch( ( error ) => console.error( error ) );
+	}
 	if ( parsed.colorScheme !== undefined ) {
 		nativeTheme.themeSource = parsed.colorScheme ?? DEFAULT_COLOR_SCHEME;
 	}
@@ -87,6 +98,22 @@ export async function setUserPreferences(
 		loadLocaleData( parsed.locale );
 		setMacAppLanguage( parsed.locale );
 		void refreshSpotlightIndex();
+	}
+}
+
+// The agent saved these settings in the config file: what `setUserPreferences` does beyond saving.
+export async function applyAgentSettingsChange( keys: string[] ): Promise< void > {
+	const preferences = await readUserPreferences( { sitesRoot: defaultSitePath } );
+	nativeTheme.themeSource = preferences.colorScheme;
+	if ( keys.includes( 'locale' ) ) {
+		const locale = await getUserLocaleWithFallback();
+		loadLocaleData( locale );
+		setMacAppLanguage( locale );
+		void refreshSpotlightIndex();
+	}
+	if ( keys.some( ( key ) => key.startsWith( 'experimental.' ) ) ) {
+		void import( 'src/menu' ).then( ( { setupMenu } ) => setupMenu() );
+		void stopOrganizationWhenOff( executeCliCommand ).catch( ( error ) => console.error( error ) );
 	}
 }
 
@@ -123,6 +150,14 @@ export async function saveOnboardingHints(
 
 export async function getGlobalAgentInstructions(): Promise< string > {
 	return ( await readGlobalInstructionsFile() ) ?? '';
+}
+
+export async function getAboutYou(): Promise< string | null > {
+	return readAboutYou();
+}
+
+export async function saveAboutYou( _event: IpcMainInvokeEvent, content: string ): Promise< void > {
+	await writeAboutYou( content );
 }
 
 export async function getAiSettings() {

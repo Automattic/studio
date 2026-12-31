@@ -13,8 +13,8 @@ const packageJson = createRequire( import.meta.url )( './package.json' ) as {
 };
 
 // Kept external and installed by `install:bundle`; everything else, including the
-// workspace packages and their dependencies, is bundled. See "Bundled Workspace
-// Packages" in AGENTS.md.
+// workspace packages and their dependencies, is bundled. See "Bundled workspace
+// packages" in docs/code-contributions.md.
 const packageJsonDependencies = Object.keys( packageJson.dependencies || {} );
 const minimumNodeVersionRange = packageJson.engines?.node;
 
@@ -313,6 +313,8 @@ export const baseConfig = defineConfig( {
 			'@studio/agent': resolve( __dirname, '../../packages/agent' ),
 			'@studio/providers': resolve( __dirname, '../../packages/providers' ),
 			'@studio/design-md': resolve( __dirname, '../../packages/design-md/index.ts' ),
+			'@studio/blocks-engine': resolve( __dirname, '../../packages/blocks-engine/index.ts' ),
+			'@studio/images': resolve( __dirname, '../../packages/images/index.ts' ),
 			// The `studio ui` local server (apps/local) is bundled into the CLI
 			// from source, the same way `@studio/common` is.
 			'@studio/local': resolve( __dirname, '../local/src' ),

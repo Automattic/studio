@@ -20,12 +20,15 @@ import { pipeline } from 'node:stream/promises';
 import { recordAnnotationSubmitted } from '@studio/agent/node/annotation-tracks';
 import {
 	getGlobalInstructionsEnabled,
+	readAboutYou,
 	readGlobalInstructionsFile,
 	setGlobalInstructionsEnabled,
+	writeAboutYou,
 	writeGlobalInstructions,
 } from '@studio/agent/node/global-instructions';
 import { resolveLocalMediaFile } from '@studio/agent/node/local-media';
 import { APP_CLIENT } from '@studio/agent/core/clients';
+import { runAutomationsWhenDue } from '@studio/agent/node/automations';
 import { createAgentRunManager } from '@studio/agent/node/run-manager';
 import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
@@ -38,6 +41,7 @@ import {
 import { RESERVED_SKILL_NAMES } from '@studio/agent/protocol/reserved-skill-names';
 import { expandSkillCommandPrompt } from '@studio/agent/protocol/slash-commands';
 import { THINKING_SETTINGS } from '@studio/agent/protocol/thinking';
+import { isUiControlResult } from '@studio/agent/protocol/ui-control';
 import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
 import { readBlueprintPreview } from '@studio/blueprints/node';
 import type { Blueprint } from '@studio/blueprints';
@@ -68,6 +72,12 @@ import {
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { createUploadPath } from '@studio/common/lib/uploads';
 import {
+	getVoiceInputStatus,
+	prepareVoiceInput,
+	transcribeVoiceInput,
+} from '@studio/common/lib/voice-input';
+import { SPEECH_MODEL_IDS, VOICE_INPUT_MAX_SAMPLES } from '@studio/common/lib/voice-input-format';
+import {
 	onboardingAnalyticsSchema,
 	authAnalyticsSchema,
 	authSourceSchema,
@@ -85,6 +95,26 @@ import {
 	siteListItemSchema,
 } from '@studio/common/lib/cli-events';
 import { undoSessionImage } from '@studio/common/sites/gallery-edit';
+import {
+	botChangeSchema,
+	automationChangeSchema,
+	changeOrganizationAutomation,
+	deleteOrganizationBot,
+	getOrganizationAutomations,
+	moveOrganizationBot,
+	getOrganizationBots,
+	getOrganizationChatMembers,
+	chatMembersInputSchema,
+	saveOrganizationBot,
+	stopOrganizationWhenOff,
+	runOrganizationKnowledgeRequest,
+} from '@studio/common/sites/organization-bots';
+import { knowledgeRequestSchema } from '@studio/common/sites/knowledge';
+import {
+	getOrganizationChannels,
+	changeOrganizationChannel,
+	organizationChannelChangeSchema,
+} from '@studio/common/sites/organization-channels';
 import { CliCommandError, createCliRunner, runCliCommand } from '@studio/common/lib/cli-process';
 import {
 	connectAgentApp,
@@ -226,6 +256,7 @@ import {
 	listSiteEmails,
 	readSiteEmail,
 } from '@studio/common/sites/site-email';
+import { readSiteAbilities } from '@studio/common/sites/site-abilities';
 import { readSiteAgents } from '@studio/common/sites/site-agents';
 import { siteStyles } from '@studio/common/sites/site-identity';
 import { sshAgentHost } from '@studio/common/lib/ssh-agent-host';
@@ -517,8 +548,19 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		surface: 'cliui',
 		client: APP_CLIENT,
 		// Agent-run events on `agent`.
-		emit: ( output ) => sseSend( { channel: output.kind, payload: output.event } ),
+		emit: ( output ) => {
+			sseSend( { channel: output.kind, payload: output.event } );
+			const { event } = output.event;
+			// The agent saved settings in the config file: what the preferences route does beyond saving.
+			if (
+				event.type === 'settings.changed' &&
+				event.keys.some( ( key ) => key.startsWith( 'experimental.' ) )
+			) {
+				void stopOrganizationWhenOff( execute ).catch( ( error ) => console.error( error ) );
+			}
+		},
 	} );
+	const stopAutomations = runAutomationsWhenDue( runManager, runManager.startAgentRun );
 
 	// Changes made anywhere — the agent, a terminal, the Desktop app — reach the
 	// browser through `_events`, listening on the socket kept for `studio ui`.
@@ -569,8 +611,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	// Origin (same-origin navigations, the served SPA's same-origin fetches, curl,
 	// SSE) pass through; a present-but-disallowed Origin is rejected outright.
 	const allowedOrigins = new Set( [
-		`http://localhost:${ port }`,
-		`http://127.0.0.1:${ port }`,
 		// Vite dev server for `npm run dev:local --workspace=apps/ui`, which proxies
 		// the API but keeps the page's Origin on POSTs.
 		'http://localhost:5400',
@@ -759,7 +799,26 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	// --- Agent instructions — the shared ~/.studio/knowledge/instructions.md --
+	api.get(
+		'/about-you',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( { content: await readAboutYou() } );
+		} )
+	);
+
+	api.put(
+		'/about-you',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			if ( typeof req.body?.content !== 'string' ) {
+				res.status( 400 ).json( { error: 'content required' } );
+				return;
+			}
+			await writeAboutYou( req.body.content );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	// --- Agent instructions — shared by the apps on this computer --
 	api.get(
 		'/agent-instructions',
 		asyncHandler( async ( _req: Request, res: Response ) => {
@@ -1263,6 +1322,13 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	);
 
 	api.get(
+		'/sites/:id/abilities',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( await readSiteAbilities( execute, req.params.id ) );
+		} )
+	);
+
+	api.get(
 		'/sites/:id/design',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			const site = await readSite( req.params.id );
@@ -1634,6 +1700,44 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
+	// --- Voice input: speech from the browser's microphone, written by a model on this computer ---
+	const speechModelParam = ( req: Request ) =>
+		z.enum( SPEECH_MODEL_IDS ).optional().parse( req.query.model );
+
+	api.get(
+		'/voice-input',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( await getVoiceInputStatus( speechModelParam( req ) ) );
+		} )
+	);
+
+	api.post(
+		'/voice-input/model',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await prepareVoiceInput( speechModelParam( req ) );
+			res.status( 204 ).end();
+		} )
+	);
+
+	// The body is the recording: mono 32-bit float samples at `VOICE_INPUT_SAMPLE_RATE`.
+	api.post(
+		'/voice-input/transcriptions',
+		express.raw( { type: 'application/octet-stream', limit: VOICE_INPUT_MAX_SAMPLES * 4 } ),
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const body: unknown = req.body;
+			if ( ! Buffer.isBuffer( body ) || body.byteLength % 4 !== 0 ) {
+				res.status( 400 ).json( { error: 'Expected 32-bit float samples.' } );
+				return;
+			}
+			// A copy, because a Buffer can start anywhere in its pool and floats need alignment.
+			const samples = new Float32Array(
+				body.buffer.slice( body.byteOffset, body.byteOffset + body.byteLength )
+			);
+			const language = typeof req.query.language === 'string' ? req.query.language : undefined;
+			res.json( { text: await transcribeVoiceInput( samples, { language } ) } );
+		} )
+	);
+
 	// Opens a live site's connection ahead of a chat turn.
 	api.post(
 		'/live-sites/connect',
@@ -1872,6 +1976,9 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					await options.recordTracksEvent?.( event, props ).catch( () => undefined );
 				},
 			} );
+			if ( parsed.data.experimentalFeatureChange ) {
+				void stopOrganizationWhenOff( execute ).catch( ( error ) => console.error( error ) );
+			}
 			res.status( 204 ).end();
 		} )
 	);
@@ -2185,9 +2292,17 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			if ( ! provider ) return;
 			const message = z
 				.object( {
-					text: z.string().min( 1 ),
+					text: z.string(),
+					answer: z
+						.object( { messageId: z.string().min( 1 ), taskId: z.string().min( 1 ).optional() } )
+						.optional(),
 					mentions: z.array( z.object( { type: z.enum( [ 'user', 'agent' ] ), id: z.string() } ) ),
+					files: z
+						.array( z.object( { url: z.string(), filename: z.string(), mediaType: z.string() } ) )
+						.max( 8 )
+						.optional(),
 				} )
+				.refine( ( { text, files } ) => !! ( text.trim() || files?.length ) )
 				.safeParse( req.body );
 			if ( ! message.success ) {
 				res.status( 400 ).json( { error: 'Invalid message' } );
@@ -2631,8 +2746,10 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			// Bind the new chat to the requested local site (the same way the
 			// desktop does), so "new chat" on a site is placed under it, or to
 			// the remote site it works on directly.
-			const { siteId, remoteSite } = req.body as {
+			const { siteId, remoteSite, channelId, isChannelMain } = req.body as {
 				siteId?: string;
+				channelId?: string;
+				isChannelMain?: boolean;
 				remoteSite?: RemoteSessionSite;
 			};
 			let site;
@@ -2647,6 +2764,8 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				summary = await createHydratedAiSession( sessionsRoot, {
 					site,
 					remoteSite,
+					channelId,
+					isChannelMain: isChannelMain === true,
 				} );
 			} catch ( error ) {
 				res.status( 400 ).json( { error: ( error as Error ).message } );
@@ -2854,7 +2973,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 400 ).json( { error: ( error as Error ).message } );
 				return;
 			}
-			const { runId } = runManager.startAgentRun( {
+			const input = {
 				sessionId: req.params.id,
 				prompt: expandSkillCommandPrompt( prompt ),
 				turnId: typeof req.body.turnId === 'string' ? req.body.turnId : undefined,
@@ -2863,14 +2982,114 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				images,
 				files,
 				visualAnnotations: validatedVisualAnnotations,
-			} );
+			};
+			const result =
+				req.body.threadEntryId !== undefined
+					? await runManager.startThreadReply( sessionsRoot, req.body.threadEntryId, input )
+					: { ...runManager.startAgentRun( input ), sessionId: undefined };
 			void recordAnnotationSubmitted( {
 				annotationCount: validatedVisualAnnotations?.length ?? 0,
 				sessionsRoot,
-				sessionId: req.params.id,
+				sessionId: result.sessionId ?? req.params.id,
 				record: options.recordTracksEvent,
 			} );
-			res.json( { runId } );
+			res.json( result );
+		} )
+	);
+
+	api.get(
+		'/organization/bots',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( await getOrganizationBots( execute ) );
+		} )
+	);
+
+	api.put(
+		'/organization/bots',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const draft = botChangeSchema.safeParse( req.body );
+			if ( ! draft.success ) {
+				res.status( 400 ).json( { error: 'Invalid bot' } );
+				return;
+			}
+			res.json( await saveOrganizationBot( execute, draft.data ) );
+		} )
+	);
+
+	api.get(
+		'/organization/channels',
+		asyncHandler( async ( _req, res ) => {
+			res.json( await getOrganizationChannels() );
+		} )
+	);
+	api.put(
+		'/organization/channels',
+		asyncHandler( async ( req, res ) => {
+			res.json(
+				await changeOrganizationChannel(
+					execute,
+					organizationChannelChangeSchema.parse( req.body )
+				)
+			);
+		} )
+	);
+
+	api.post(
+		'/organization/chat-members',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const input = chatMembersInputSchema.safeParse( req.body );
+			if ( ! input.success ) {
+				res.status( 400 ).json( { error: 'Invalid chat members request' } );
+				return;
+			}
+			res.json( await getOrganizationChatMembers( execute, input.data ) );
+		} )
+	);
+
+	api.delete(
+		'/organization/bots/:id',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( await deleteOrganizationBot( execute, req.params.id ) );
+		} )
+	);
+
+	api.post(
+		'/organization/knowledge',
+		asyncHandler( async ( req, res ) => {
+			res.json(
+				await runOrganizationKnowledgeRequest( execute, knowledgeRequestSchema.parse( req.body ) )
+			);
+		} )
+	);
+
+	api.get(
+		'/organization/automations',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( await getOrganizationAutomations() );
+		} )
+	);
+
+	api.put(
+		'/organization/automations',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const change = automationChangeSchema.safeParse( req.body );
+			if ( ! change.success ) {
+				res.status( 400 ).json( { error: 'Invalid automation change' } );
+				return;
+			}
+			res.json( await changeOrganizationAutomation( execute, change.data ) );
+		} )
+	);
+
+	api.post(
+		'/organization/bots/:id/move',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const move = z.object( { site: z.string().min( 1 ) } ).safeParse( req.body );
+			if ( ! move.success ) {
+				res.status( 400 ).json( { error: 'Invalid site' } );
+				return;
+			}
+			res.json( await moveOrganizationBot( execute, req.params.id, move.data.site ) );
 		} )
 	);
 
@@ -3148,6 +3367,16 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		}
 	} );
 
+	api.post( '/runs/:runId/ui-result', ( req: Request, res: Response ) => {
+		const { requestId, result } = req.body as { requestId?: unknown; result?: unknown };
+		if ( typeof requestId !== 'string' || ! isUiControlResult( result ) ) {
+			res.status( 400 ).json( { error: 'A request ID and a result are required.' } );
+			return;
+		}
+		runManager.answerAgentUiRequest( req.params.runId, requestId, result );
+		res.sendStatus( 204 );
+	} );
+
 	app.use( '/api', api );
 
 	// OAuth redirect target for the browser login flow (registered before the SPA
@@ -3190,11 +3419,15 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	const address = server.address();
 	const listeningPort = typeof address === 'object' && address ? address.port : port;
 	const url = `http://localhost:${ listeningPort }`;
+	// With --port 0 the OS chooses the port when the server starts listening.
+	allowedOrigins.add( url );
+	allowedOrigins.add( `http://127.0.0.1:${ listeningPort }` );
 
 	return {
 		url,
 		port: listeningPort,
 		async close() {
+			stopAutomations();
 			cliRunner.killAll();
 			for ( const watch of publishWatches.values() ) {
 				watch.cancelled = true;

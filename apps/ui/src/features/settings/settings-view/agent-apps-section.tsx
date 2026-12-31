@@ -95,7 +95,11 @@ function AgentAppRow( { app }: { app: AgentApp } ) {
 export function AgentAppsSection() {
 	const apps = useAgentApps();
 	return (
-		<SettingsGroup settingId="external-ai-apps" title={ __( 'Agent apps' ) }>
+		<SettingsGroup
+			settingId="external-ai-apps"
+			title={ __( 'AI apps' ) }
+			description={ __( 'Use WordPress Studio from Claude, ChatGPT and other AI apps.' ) }
+		>
 			{ apps.isPending ? <SettingsRow title={ __( 'Loading apps…' ) } /> : null }
 			{ apps.isError ? (
 				<SettingsRow title={ __( 'Couldn’t load apps.' ) }>

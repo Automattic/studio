@@ -1,4 +1,5 @@
 import { getLatestLinkedPreview, getPreviewPublishWarning } from '@studio/common/lib/snapshots';
+import { LIVE_CHANGED_CODE } from '@studio/common/lib/sync/live-changes';
 import { getPushUsersWarning, pushesDatabase } from '@studio/common/lib/sync/push-warnings';
 import {
 	AlertDialog,
@@ -23,6 +24,7 @@ import { useSnapshots } from '@/data/queries/use-snapshots';
 import { usePushSite, usePullSite } from '@/data/queries/use-sync-site';
 import { getRemoteSiteHostname, getRemoteSiteName } from '@/data/remote-site-name';
 import { getSiteDisplayName } from '@/data/site-display-name';
+import { useSiteSyncActivity } from '@/data/sync-activity';
 import { useTransferSelection, FilePicker } from '@/features/sync';
 import { PublishFilesDialog, PublishOptionsControl } from './publish-options-control';
 import styles from './style.module.css';
@@ -81,6 +83,22 @@ export function LiveSiteAction( {
 	);
 	const push = usePushSite();
 	const pull = usePullSite();
+	const activity = useSiteSyncActivity( site.id );
+	const pushOptions = descriptor.selective ? selection.options.push : undefined;
+	const pushedParts = pushOptions?.optionsToSync ?? [ 'all' ];
+	// The last push here stopped before changing anything because the live site changed since the
+	// last sync. Publishing anyway replaces those changes, which only a push of the database can.
+	const liveChanges =
+		direction === 'push' &&
+		activity?.kind === 'error' &&
+		activity.direction === 'push' &&
+		activity.code === LIVE_CHANGED_CODE &&
+		activity.provider === provider &&
+		String( activity.remoteSiteId ) === String( remote.id ) &&
+		( pushedParts.includes( 'all' ) || pushedParts.includes( 'sqls' ) )
+			? activity.message
+			: undefined;
+	const liveChanged = liveChanges !== undefined;
 	const issue = descriptor.issue?.( remote, direction );
 	const hostname = getRemoteSiteHostname( remote.url ) || getRemoteSiteName( remote );
 	const canAdjustSelection = !! onConfirmPublish && descriptor.selective;
@@ -95,7 +113,7 @@ export function LiveSiteAction( {
 		if ( direction === 'push' ) {
 			push.mutate( {
 				...variables,
-				options: descriptor.selective ? selection.options.push : undefined,
+				options: liveChanged ? { ...pushOptions, overwriteLiveChanges: true } : pushOptions,
 			} );
 			if ( confirmation ) onBack?.();
 		} else {
@@ -111,7 +129,9 @@ export function LiveSiteAction( {
 	const action = (
 		<Button
 			ref={ onConfirmPublish ? returnFocus : undefined }
-			variant={ direction === 'pull' || showDatabaseWarning ? 'destructive' : 'accent' }
+			variant={
+				direction === 'pull' || showDatabaseWarning || liveChanged ? 'destructive' : 'accent'
+			}
 			disabled={ disabled || blocked || working }
 			loading={ working || checking }
 			aria-describedby={ showDatabaseWarning ? databaseWarningId : undefined }
@@ -123,6 +143,10 @@ export function LiveSiteAction( {
 				? __( 'Updating…' )
 				: checking
 				? __( 'Checking…' )
+				: liveChanged
+				? onConfirmPublish
+					? __( 'Publish anyway…' )
+					: __( 'Publish anyway' )
 				: confirmation
 				? __( 'Publish changes' )
 				: onConfirmPublish
@@ -134,7 +158,12 @@ export function LiveSiteAction( {
 		issue ??
 		( direction === 'push'
 			? selection.warning ??
-			  ( selection.blocked ? __( 'Select something to publish.' ) : undefined )
+			  ( selection.blocked ? __( 'Select something to publish.' ) : undefined ) ??
+			  ( liveChanged
+					? `${ liveChanges } ${ __(
+							'Publish anyway to replace them. Pulling the live site keeps them, but replaces your local changes.'
+					  ) }`
+					: undefined )
 			: undefined );
 	const publishMessage = ! working && ! checking && ( message || selection.error ) && (
 		<p role="status" className={ confirmation ? styles.changeStatus : styles.footerStatus }>

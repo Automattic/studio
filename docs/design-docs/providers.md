@@ -68,7 +68,7 @@ What surfaces read uses no Node APIs. The services may, where a provider runs a 
 
 Dependencies point one way:
 
-- `@studio/providers` imports no other workspace package but `@studio/ds`, for the forms in `./ui`. WordPress Studio passes in what a provider needs, such as its config.
+- `@studio/providers` imports no other workspace package but `@studio/ds`, for the forms in `./ui`, and `@studio/images`, for the images its services generate. WordPress Studio passes in what a provider needs, such as its config.
 - `@studio/common` holds WordPress Studio's side, next to the rest of the config store: storing provider configs, the selected chat provider and remote-site connections. It may import what surfaces read, for schemas and types, never the services; the apps pass in the provider a stored operation needs.
 
 It is a package of its own because sites and previews are not agent concerns, so the push command must not depend on `@studio/agent`. It isn't part of `@studio/common` because providers must stay free of WordPress Studio's storage, and the browser-safe boundary needs lint enforcement.
@@ -99,15 +99,15 @@ Each provider lists the models it serves. Several providers can serve the same m
 
 Where the account decides which of those models it runs, rather than the provider, the connected account says so and the pickers offer only those; a provider that doesn't narrow them offers all it lists. The provider reads that set when it connects and keeps it current when it renews its credential, so the pickers never reach the service to build their list. A GitHub Copilot plan works this way: it includes its own set of models, and leaves some of them off until they are turned on. Its catalog is the plan's models that pi knows how to run, described the way Copilot's own picker sorts them (lightweight, versatile, powerful). The account offers Studio's three until the user picks others, and picking one the plan leaves off turns it on, as Copilot Chat does.
 
-The catalogs of the providers pi runs (Anthropic, OpenAI, Google Gemini, Meta, xAI, GitHub Copilot) hold only the models pi knows, since pi says how each one is called and how it thinks: a new model comes with a pi upgrade. The account's own list narrows them, as a plan runs only some, and where the provider doesn't list them for the account, its catalog is all of pi's. All but Copilot's share one (`piCatalog`): it keeps the models that reason, a preview or a dated snapshot only when its release isn't listed, recommends the newest of the families Studio lists, and runs each model within Studio Code's limits (a 32K-token reply, a 200K-token context).
+The catalogs of the providers pi runs (Anthropic, OpenAI, Google Gemini, Meta, xAI, GitHub Copilot) hold only the models pi knows, since pi says how each one is called and how it thinks: a new model comes with a pi upgrade. The models Studio recommends are written by hand in each provider's `descriptor.ts` (`models`, `defaultModel` and `designModel`), so with every pi upgrade, check them for all providers against the models pi added or dropped, and update those a newer model replaces. The account's own list narrows them, as a plan runs only some, and where the provider doesn't list them for the account, its catalog is all of pi's. All but Copilot's share one (`piCatalog`): it keeps the models that reason, a preview or a dated snapshot only when its release isn't listed, recommends the newest of the families Studio lists, and runs each model within Studio Code's limits (a 32K-token reply, a 200K-token context).
 
 Anthropic's catalog is the Claude models Anthropic lists for the account, with prices only for an API key. The newest of each family is recommended, and the account offers those until the user picks others in the settings. Its ids are Anthropic's own (`claude-opus-5-5`), the ids other providers serving the model use, so a catalog says which ids are its own by their prefixes (`ai.catalog.prefixes`).
 
-OpenAI's catalog is the GPT models OpenAI lists for the API key, or the ChatGPT plan's own list, which says what each model is for and hides some. Keeping the models that reason leaves out GPT-4o and GPT-4.1. The newest of Studio's families (Terra, Sol) are recommended, and only an API key's models show their price.
+OpenAI's catalog is the GPT models OpenAI lists for the API key, or the ChatGPT plan's own list, which says what each model is for and hides some. Keeping the models that reason leaves out GPT-4o and GPT-4.1. The newest of Studio's families (Terra, Sol, Astra) are recommended, and only an API key's models show their price.
 
-Google Gemini's catalog is the chat models Google lists for the key (Pro, Flash, Flash Lite, Argon), with their prices, leaving out aliases such as `gemini-flash-latest` and models made for one task such as Computer Use. The newest of Studio's families (Flash, Argon) are recommended.
+Google Gemini's catalog is the chat models Google lists for the key (Pro, Flash, Flash Lite, Helium, Neon, Carbon), with their prices, leaving out aliases such as `gemini-flash-latest` and models made for one task such as Computer Use. The newest of Studio's families (Helium, Neon, Carbon) are recommended.
 
-Meta's catalog is the Muse models Meta lists for the key, with their prices; a `-contributor` model is a family of its own. xAI's is the Grok models xAI lists for the API key or the Grok plan, with prices only for a key.
+Meta's catalog is the Muse models Meta lists for the key, with their prices. xAI's is the Grok models xAI lists for the API key or the Grok plan, with prices only for a key.
 
 The Local LLM connector's catalog is the chat models the user's server lists, less those it says only make embeddings. Connecting offers them all, those the server says call tools first, and the settings narrow them like OpenRouter's. Its model ids are `local-llm/` and the server's name for the model (`local-llm/qwen3:0.6b`). Chats on these models need no internet, and analytics never name them.
 
@@ -134,7 +134,15 @@ Where WordPress Studio doesn't run on the user's computer (a host without the `l
 
 ### Images
 
-Image generation is available when a connected provider offers it, whichever provider serves chat. WordPress.com does, as do Google Gemini, Meta and OpenAI with an API key; a ChatGPT plan shared with WordPress Studio can't, which its `canGenerateImages( config )` says. When several providers do, the chat's provider generates the images; otherwise the first connected provider that does. The agent gets it from its host, which finds that provider, so the agent never names one.
+Image generation is available when a connected provider offers it, whichever provider serves chat. WordPress.com does, as do Google Gemini, Meta, xAI and OpenAI with an API key; a ChatGPT plan shared with WordPress Studio can't, which its `generatesImages( config )` says. All of them also paint from pictures (`references`), and each renders the canvas nearest to the `size` asked for. When several providers do, the chat's provider generates the images; otherwise the first connected provider that does. The agent gets it from its host, which finds that provider, so the agent never names one.
+
+### A tool's own model calls
+
+A tool that asks a model something outside the conversation, as the `work-of-art` skill's do to design a site, asks the design model of the chat's provider (`ai.designModel` in its descriptor), through the host's `completer`. When the user left that model out of the ones they picked, it asks the chat's own.
+
+A chat on another provider can also design with WordPress.com's model when that account has paid AI credits to spend. The skill asks which one to use at the start (`designModels`), and never uses the credits unasked.
+
+Under `studio mcp`, no tool can call the model the agent app runs on, so the agent designs the site itself (`agentDesigns`), unless the user picks WordPress.com's model. A design step then stops at each question it would ask a model and returns it; `answer_design` brings the answers and the step goes on where it stopped (`packages/agent/core/design-rounds.ts`).
 
 ### Persisted ids
 

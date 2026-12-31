@@ -256,6 +256,8 @@
 									"@studio/agent/node/**",
 									"!@studio/agent/node/annotation-tracks",
 									"!@studio/agent/node/annotation-tracks/**",
+									"!@studio/agent/node/automations",
+									"!@studio/agent/node/automations/**",
 									"!@studio/agent/node/global-instructions",
 									"!@studio/agent/node/global-instructions/**",
 									"!@studio/agent/node/local-media",
@@ -560,6 +562,29 @@
 		},
 		{
 			"files": [
+				"packages/images/**/*.ts"
+			],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"group": [
+									"node:*",
+									"@studio/**",
+									"cli/**",
+									"src/**"
+								],
+								"message": "@studio/images runs in the browser too, and builds on no other workspace package."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": [
 				"packages/providers/**/*.ts"
 			],
 			"excludeFiles": [
@@ -573,10 +598,11 @@
 							{
 								"group": [
 									"@studio/**",
+									"!@studio/images",
 									"cli/**",
 									"src/**"
 								],
-								"message": "@studio/providers imports no other workspace package."
+								"message": "@studio/providers imports no other workspace package but @studio/images."
 							}
 						]
 					}
@@ -637,6 +663,8 @@
 				"packages/providers/errors.ts",
 				"packages/providers/connection.ts",
 				"packages/providers/api-key.ts",
+				"packages/providers/channel-site-url.ts",
+				"packages/providers/site-conversation-files.ts",
 				"packages/providers/picked-models.ts",
 				"packages/providers/secret.ts",
 				"packages/providers/*/descriptor.ts",
@@ -659,6 +687,8 @@
 									"packages/providers/errors.ts",
 									"packages/providers/connection.ts",
 									"packages/providers/api-key.ts",
+									"packages/providers/channel-site-url.ts",
+									"packages/providers/site-conversation-files.ts",
 									"packages/providers/picked-models.ts",
 									"packages/providers/secret.ts",
 									"packages/providers/*/descriptor.ts",
@@ -678,6 +708,8 @@
 									"packages/providers/errors.ts",
 									"packages/providers/connection.ts",
 									"packages/providers/api-key.ts",
+									"packages/providers/channel-site-url.ts",
+									"packages/providers/site-conversation-files.ts",
 									"packages/providers/picked-models.ts",
 									"packages/providers/secret.ts",
 									"packages/providers/*/descriptor.ts",

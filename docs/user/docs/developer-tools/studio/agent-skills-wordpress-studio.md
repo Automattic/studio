@@ -33,10 +33,10 @@ An Agent Skill is a `SKILL.md` file that tells an agent how to approach one area
 
 1.  Open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux).
 2.  Select the **Skills** page.
-3.  Switch between **WordPress Studio** (`~/.studio/skills`) and **Other agents** (`~/.agents/skills`, skills shared by your other coding agents). Turning on a skill under **Other agents** links it into `~/.studio/skills` so edits or deletions apply in both places.
+3.  Switch between **WordPress Studio** (`~/.studio/skills`) and **Other AI apps** (`~/.agents/skills`, skills shared by your other coding agents). Turning on a skill under **Other AI apps** links it into `~/.studio/skills` so edits or deletions apply in both places.
 4.  Click **Add skill** to create a new global skill, or use the **Actions** (**⋯**) menu on any skill to **Edit**, **Open in**, or **Delete** it.
 
-![The Skills page of WordPress Studio Settings, showing Skills for all sites, WordPress Studio and Other agents tabs, Add skill, and a Skills for this site link.](../../../screenshots/images/settings-skills.webp)
+![The Skills page of WordPress Studio Settings, showing Skills for all sites, WordPress Studio and Other AI apps tabs, Add skill, and a Skills for this site link.](../../../screenshots/images/settings-skills.webp)
 
 ## Manage skills for one site
 
@@ -57,6 +57,12 @@ You can create a skill from **Settings → Skills** (**Add skill**) or directly 
 4.  Click **Create skill** (or **Save changes** when editing). Existing skills also list `SKILL.md` and up to 49 companion files under **Files**.
 
 In the WordPress Studio Code composer, type `/` or `$` to pick a skill. Accepted skills appear as clickable labels that open the skill’s name and description.
+
+## Choose skills for a bot
+
+In Multiplayer mode, open **Settings → Bots** and add or edit a bot. Open **Skills** below **Tools** to pick which WordPress Studio, site, and global skills it can use. A site skill is available only in chats on that site. If a picked skill is removed, it stays selected but is unavailable until it comes back.
+
+Use **Add skill** under **This bot’s skills** to write instructions only that bot can load. Its own skill takes precedence over a shared one with the same name. If the bot can save skills, you can also ask it to save or update its own skills in chat. The built-in WordPress Studio agent can still use all its usual skills.
 
 ## Where skills are stored
 

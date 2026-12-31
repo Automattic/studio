@@ -13,9 +13,17 @@ import {
  */
 export function isExperimentalFeatureEnabled( id: ExperimentalFeatureId ): boolean {
 	return (
-		readConfigSync().preferences.experimentalFeatures?.[ id ] ??
-		! [ undefined, '', '0', 'false' ].includes( process.env[ EXPERIMENTAL_FEATURES[ id ].envVar ] )
+		runsOnThisComputer( id ) &&
+		( readConfigSync().preferences.experimentalFeatures?.[ id ] ??
+			! [ undefined, '', '0', 'false' ].includes(
+				process.env[ EXPERIMENTAL_FEATURES[ id ].envVar ]
+			) )
 	);
+}
+
+function runsOnThisComputer( id: ExperimentalFeatureId ): boolean {
+	const { platforms } = EXPERIMENTAL_FEATURES[ id ];
+	return ! platforms || platforms.includes( `${ process.platform }-${ process.arch }` );
 }
 
 let accountCheck: { token: string; automattician: boolean } | undefined;
@@ -39,7 +47,8 @@ async function isAutomattician(): Promise< boolean > {
 
 /**
  * The features Settings offers, and whether each is on. An internal one is left out for people
- * outside Automattic, unless it is on, so they can turn it off.
+ * outside Automattic, unless it is on, so they can turn it off. One that can't run on this computer
+ * is always left out.
  */
 export async function readExperimentalFeatures(): Promise<
 	Partial< Record< ExperimentalFeatureId, boolean > >
@@ -49,7 +58,9 @@ export async function readExperimentalFeatures(): Promise<
 		EXPERIMENTAL_FEATURE_IDS.map(
 			( id ) => [ id, isExperimentalFeatureEnabled( id ) ] as const
 		).filter(
-			( [ id, enabled ] ) => enabled || automattician || ! EXPERIMENTAL_FEATURES[ id ].internal
+			( [ id, enabled ] ) =>
+				runsOnThisComputer( id ) &&
+				( enabled || automattician || ! EXPERIMENTAL_FEATURES[ id ].internal )
 		)
 	);
 }

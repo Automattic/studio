@@ -13,7 +13,7 @@
 	},
 	"scripts": {
 		"start": "node ../../scripts/start-studio.mjs",
-		"prestart": "npm -w wp-studio run build && node ../../scripts/ensure-dev-bundle-id.mjs",
+		"prestart": "npm --prefix ../.. -w wp-studio run build && node ../../scripts/ensure-dev-bundle-id.mjs",
 		"make": "electron-vite build --config ./electron.vite.config.ts --outDir=dist && node --experimental-strip-types ../../scripts/build-ui-renderer.ts && electron-forge make .",
 		"make:windows-x64": "electron-vite build --config ./electron.vite.config.ts --outDir=dist && node --experimental-strip-types ../../scripts/build-ui-renderer.ts && electron-forge make . --arch=x64 --platform=win32",
 		"make:windows-arm64": "electron-vite build --config ./electron.vite.config.ts --outDir=dist && node --experimental-strip-types ../../scripts/build-ui-renderer.ts && electron-forge make . --arch=arm64 --platform=win32",
@@ -24,11 +24,12 @@
 		"install:bundle": "npm install --omit=dev --no-audit --no-fund --no-package-lock --no-progress --install-links --no-workspaces && node ../../scripts/apply-available-patches.mjs patches",
 		"package": "electron-vite build --config ./electron.vite.config.ts --outDir=dist && node --experimental-strip-types ../../scripts/build-ui-renderer.ts && electron-forge package .",
 		"release": "electron-forge release .",
-		"start-wayland": "npm -w wp-studio run build && electron-vite build --config ./electron.vite.config.ts --outDir=dist && node --experimental-strip-types ../../scripts/build-ui-renderer.ts && electron-forge start . -- --enable-features=UseOzonePlatform --ozone-platform=wayland",
+		"start-wayland": "npm --prefix ../.. -w wp-studio run build && electron-vite build --config ./electron.vite.config.ts --outDir=dist && node --experimental-strip-types ../../scripts/build-ui-renderer.ts && electron-forge start . -- --enable-features=UseOzonePlatform --ozone-platform=wayland",
 		"typecheck": "tsc -p tsconfig.json --noEmit"
 	},
 	"dependencies": {
 		"@formatjs/intl-localematcher": "^0.5.4",
+		"@lydell/node-pty": "^1.2.0-beta.18",
 		"@napi-rs/keyring": "^2.1.2",
 		"@sentry/electron": "^8.5.0",
 		"@vscode/sudo-prompt": "^9.3.2",
@@ -40,6 +41,7 @@
 		"follow-redirects": "^1.16.2",
 		"fs-extra": "^11.3.2",
 		"ignore": "^7.0.5",
+		"transcribe-cpp": "0.6.0",
 		"tus-js-client": "^4.3.1",
 		"zod": "^4.3.6"
 	},

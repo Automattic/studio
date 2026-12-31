@@ -237,6 +237,16 @@ export async function pickSyncSite(
 	const nonSyncable = sites.filter( ( s ) => s.syncSupport !== 'syncable' );
 
 	if ( syncable.length === 0 ) {
+		const actionable = nonSyncable.filter(
+			( site ) => site.syncSupport === 'needs-transfer' || site.syncSupport === 'needs-upgrade'
+		);
+		if ( actionable.length === 1 ) {
+			throw await getSyncSupportError( actionable[ 0 ] );
+		}
+		if ( actionable.length > 1 ) {
+			const errors = await Promise.all( actionable.map( ( site ) => getSyncSupportError( site ) ) );
+			throw new LoggerError( errors.map( ( error ) => error.message ).join( '\n' ) );
+		}
 		console.log( __( 'No syncable sites found.' ) );
 		return undefined;
 	}
@@ -347,6 +357,7 @@ export async function connectedSites< Id extends SitesProviderId >(
 				localSiteId: _localSiteId,
 				lastPushTimestamp: _push,
 				lastPullTimestamp: _pull,
+				lastDatabaseSyncTimestamp: _databaseSync,
 				localVersionId: _version,
 				...site
 			} ) => site as unknown as ProviderSites[ Id ]

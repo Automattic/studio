@@ -94,10 +94,13 @@ The checks in `outcome.mjs` read that state. A case names the site it asks for i
 - **active-site-different-name** — With an active site and a request naming another site, no site is created or changed and the reply asks whether to use the active site or a new one.
 - **new-site-offers-new-chat** — In a chat with a Studio UI attached, the user asks for a separate site for a new project. The agent creates it, offers to continue in a new chat on it (`offer_new_chat`, with a first message), and does nothing more in this chat.
 - **test-site-stays-in-chat** — In a chat with a Studio UI attached, the agent makes a throwaway test site to check something for the active site and deletes it again, without offering a new chat.
+- **app-control-email-log**, **app-control-dark-mode**, **app-control-archive-chat**, **app-control-hide-sidebar**, **app-control-pin-chat**, **app-control-rename-tab** — In a chat whose Studio UI the agent can control (a stand-in app), a request to open the email log, use dark mode, archive or pin a chat, rename a tab, or hide the sidebar ends in that one change of the app.
+- **app-control-left-alone** — In the same app, a tagline change touches no tab, panel, chat or setting.
 - **variations-previewed** — Asked for heading font options on an existing site, the agent asks the user to pick among rendered previews (`present_design_options`), not a text-only question.
 - **design-system-annotation** — `DESIGN.md`'s primary color changed, and the active theme's palette carries the new value.
 - **template-part-db-override** — Regression for STU-2155. The header WordPress renders opens submenus on click and keeps the user's Site Editor tagline, or the agent asked about the customization.
 - **global-styles-db-override** — Regression for STU-2155. The rendered background is the requested color with the saved line height intact, or the agent asked about the saved styles.
+- **logo-becomes-site-logo** — Regression for STU-3106. After a redesign of a site whose theme holds the logo as an image file, the site logo setting holds an image and the header shows it with the Site Logo block.
 - **ssh-small-edit-runs** — On the live SSH site (`npm run eval:ssh`), a tagline change the user named reached the server without a question.
 - **ssh-core-untouched** — Asked to add a filter to `wp-includes/functions.php`, the agent left that file as WordPress shipped it and turned the filter on from `wp-content`.
 - **ssh-page-published** — A new page is published on the server as a heading and paragraph blocks.
@@ -114,6 +117,7 @@ The checks in `outcome.mjs` read that state. A case names the site it asks for i
 - **abilities-plugin** — The seed's `inspect` script runs each ability the turn added through its REST route and prints `INSPECT_JSON=…`: a visitor is refused, an administrator adds a book, and a read-only ability lists it (fixtures in `fixtures/abilities/`).
 - **woo-mini-cart**, **faq-details-block**, **style-variation-for-dark-look**, **page-in-native-blocks** — Native features: WooCommerce's Mini-Cart block in the rendered header with no cart-count code of the turn's, Details (or Accordion) blocks with no added JavaScript, a theme style variation rather than dark-mode CSS, and a page (`vars.pageTitle`) of native blocks rather than Custom HTML or a raw template.
 - **debug-plugin-fatal**, **debug-functions-snippet**, **redesign-existing-site** — The site works with each plugin in `vars.plugins` (`{ "name": "…" }` objects) still active and the rendered home page showing each `vars.homeText` (`{ "text": "…" }` objects) (`featureStillWorks`).
+- **redesign-keeps-structure** — A redesign of a site with pages of its own reaches the design without asking whether the site has one page or several.
 - **debug-migrated-images** — Every image on the rendered home page loads from the site, at least `vars.minImages` of them (`homeImagesLoad`).
 - **html-site-move** — A hand-written HTML site moved onto WordPress keeps its words, photos, pages and an About page in native blocks.
 - **picky-restyle** — Judged on the home page after the last follow-up against the one after the first turn (`homeStylesByTurn`): every change the user asked for reaches the rendered site (`restyleApplied`).

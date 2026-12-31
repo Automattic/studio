@@ -73,6 +73,7 @@ const api: IpcApi = {
 	getWpVersion: ( id ) => ipcRendererInvoke( 'getWpVersion', id ),
 	getSiteDesign: ( id ) => ipcRendererInvoke( 'getSiteDesign', id ),
 	getSiteAgents: ( id ) => ipcRendererInvoke( 'getSiteAgents', id ),
+	getSiteAbilities: ( id ) => ipcRendererInvoke( 'getSiteAbilities', id ),
 	fixSiteDesignDrift: ( id, fixes ) => ipcRendererInvoke( 'fixSiteDesignDrift', id, fixes ),
 	getSiteEmails: ( id ) => ipcRendererInvoke( 'getSiteEmails', id ),
 	openSiteEmailFolder: ( id ) => ipcRendererInvoke( 'openSiteEmailFolder', id ),
@@ -128,6 +129,7 @@ const api: IpcApi = {
 		ipcRendererInvoke( 'getSiteConversation', provider, id, agentId, conversationId ),
 	getSiteVisibility: ( provider, id ) => ipcRendererInvoke( 'getSiteVisibility', provider, id ),
 	connectLiveSite: ( remoteSite ) => ipcRendererInvoke( 'connectLiveSite', remoteSite ),
+	openLivePreview: ( remoteSite ) => ipcRendererInvoke( 'openLivePreview', remoteSite ),
 	signInLivePreview: ( remoteSite ) => ipcRendererInvoke( 'signInLivePreview', remoteSite ),
 	setSiteVisibility: ( provider, id, value ) =>
 		ipcRendererInvoke( 'setSiteVisibility', provider, id, value ),
@@ -145,6 +147,7 @@ const api: IpcApi = {
 		ipcRendererInvoke( 'connectRemoteSite', provider, localSiteId, site ),
 	resolveRemoteSite: ( provider, input ) =>
 		ipcRendererInvoke( 'resolveRemoteSite', provider, input ),
+	notifySiteMentions: ( batch ) => ipcRendererInvoke( 'notifySiteMentions', batch ),
 	runSitesAction: ( provider, action, input ) =>
 		ipcRendererInvoke( 'runSitesAction', provider, action, input ),
 	disconnectRemoteSite: ( provider, localSiteId, remoteSiteId ) =>
@@ -169,8 +172,12 @@ const api: IpcApi = {
 	saveUploadedFile: ( name, data ) => ipcRendererInvoke( 'saveUploadedFile', name, data ),
 	downloadChatImage: ( url ) => ipcRendererInvoke( 'downloadChatImage', url ),
 	readLocalMediaFile: ( path ) => ipcRendererInvoke( 'readLocalMediaFile', path ),
-	setWebviewAnnotationEnabled: ( id, enabled ) =>
-		ipcRendererInvoke( 'setWebviewAnnotationEnabled', id, enabled ),
+	getVoiceInputStatus: ( model ) => ipcRendererInvoke( 'getVoiceInputStatus', model ),
+	prepareVoiceInput: ( model ) => ipcRendererInvoke( 'prepareVoiceInput', model ),
+	transcribeVoiceInput: ( samples, language ) =>
+		ipcRendererInvoke( 'transcribeVoiceInput', samples, language ),
+	setWebviewAnnotationEnabled: ( id, enabled, allowImageAttachment ) =>
+		ipcRendererInvoke( 'setWebviewAnnotationEnabled', id, enabled, allowImageAttachment ),
 	openWebviewDevTools: ( webContentsId ) =>
 		ipcRendererInvoke( 'openWebviewDevTools', webContentsId ),
 	setWebviewColorScheme: ( webContentsId, colorScheme ) =>
@@ -183,6 +190,8 @@ const api: IpcApi = {
 	goToWebviewNavigationHistoryEntry: ( webContentsId, index ) =>
 		ipcRendererInvoke( 'goToWebviewNavigationHistoryEntry', webContentsId, index ),
 	isFullscreen: () => ipcRendererInvoke( 'isFullscreen' ),
+	getAboutYou: () => ipcRendererInvoke( 'getAboutYou' ),
+	saveAboutYou: ( content ) => ipcRendererInvoke( 'saveAboutYou', content ),
 	getGlobalAgentInstructions: () => ipcRendererInvoke( 'getGlobalAgentInstructions' ),
 	saveGlobalAgentInstructions: ( content, options ) =>
 		ipcRendererInvoke( 'saveGlobalAgentInstructions', content, options ),
@@ -231,6 +240,17 @@ const api: IpcApi = {
 	createSkill: ( siteId, draft ) => ipcRendererInvoke( 'createSkill', siteId, draft ),
 	getSkill: ( siteId, id ) => ipcRendererInvoke( 'getSkill', siteId, id ),
 	updateSkill: ( siteId, id, draft ) => ipcRendererInvoke( 'updateSkill', siteId, id, draft ),
+	getOrganizationChannels: () => ipcRendererInvoke( 'getOrganizationChannels' ),
+	changeOrganizationChannel: ( change ) => ipcRendererInvoke( 'changeOrganizationChannel', change ),
+	getOrganizationBots: () => ipcRendererInvoke( 'getOrganizationBots' ),
+	getOrganizationChatMembers: ( input ) => ipcRendererInvoke( 'getOrganizationChatMembers', input ),
+	saveOrganizationBot: ( draft ) => ipcRendererInvoke( 'saveOrganizationBot', draft ),
+	deleteOrganizationBot: ( id ) => ipcRendererInvoke( 'deleteOrganizationBot', id ),
+	requestKnowledge: ( request ) => ipcRendererInvoke( 'requestKnowledge', request ),
+	getOrganizationAutomations: () => ipcRendererInvoke( 'getOrganizationAutomations' ),
+	changeOrganizationAutomation: ( change ) =>
+		ipcRendererInvoke( 'changeOrganizationAutomation', change ),
+	moveOrganizationBot: ( id, site ) => ipcRendererInvoke( 'moveOrganizationBot', id, site ),
 	getSiteAgentFiles: ( siteId, kind ) => ipcRendererInvoke( 'getSiteAgentFiles', siteId, kind ),
 	setSiteAgentFileEnabled: ( siteId, kind, id, enabled ) =>
 		ipcRendererInvoke( 'setSiteAgentFileEnabled', siteId, kind, id, enabled ),
@@ -253,8 +273,8 @@ const api: IpcApi = {
 	undoGalleryEdit: ( sessionId, id ) => ipcRendererInvoke( 'undoGalleryEdit', sessionId, id ),
 	branchAiSession: ( sessionId, entryId ) =>
 		ipcRendererInvoke( 'branchAiSession', sessionId, entryId ),
-	createAiSession: ( siteId, remoteSite ) =>
-		ipcRendererInvoke( 'createAiSession', siteId, remoteSite ),
+	createAiSession: ( siteId, remoteSite, channelId, isChannelMain ) =>
+		ipcRendererInvoke( 'createAiSession', siteId, remoteSite, channelId, isChannelMain ),
 	updateAiSessionMetadata: ( sessionIdOrPrefix, patch ) =>
 		ipcRendererInvoke( 'updateAiSessionMetadata', sessionIdOrPrefix, patch ),
 	continueAiSession: ( sessionId, prompt, options ) =>
@@ -273,7 +293,14 @@ const api: IpcApi = {
 	steerAiAgentRun: ( ...args ) => ipcRendererInvoke( 'steerAiAgentRun', ...args ),
 	interruptAiAgentRun: ( runId ) => ipcRendererInvoke( 'interruptAiAgentRun', runId ),
 	answerAiAgentQuestion: ( ...args ) => ipcRendererInvoke( 'answerAiAgentQuestion', ...args ),
+	answerAiAgentUiRequest: ( ...args ) => ipcRendererInvoke( 'answerAiAgentUiRequest', ...args ),
 	sendFeedback: ( feedback ) => ipcRendererInvoke( 'sendFeedback', feedback ),
+	openTerminal: ( siteId, size ) => ipcRendererInvoke( 'openTerminal', siteId, size ),
+	getTerminalSnapshot: ( id ) => ipcRendererInvoke( 'getTerminalSnapshot', id ),
+	writeTerminal: ( id, data ) => ipcRendererSend( 'writeTerminal', id, data ),
+	resizeTerminal: ( id, cols, rows ) => ipcRendererSend( 'resizeTerminal', id, cols, rows ),
+	closeTerminal: ( id ) => ipcRendererInvoke( 'closeTerminal', id ),
+	getTerminalLook: () => ipcRendererInvoke( 'getTerminalLook' ),
 };
 
 contextBridge.exposeInMainWorld( 'ipcApi', api );

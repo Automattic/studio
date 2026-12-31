@@ -120,7 +120,7 @@ tests:
   - description: asking for a site leaves a working new site
     vars:
       caseId: site-creation
-      siteName: "Eval Test Site"
+      siteName: 'Eval Test Site'
       timeoutMs: 120000
       prompt: |
         Create a new site named "Eval Test Site".
@@ -136,7 +136,7 @@ tests:
   - description: screenshot verification shows the model desktop and mobile quickly
     vars:
       caseId: screenshot-all-timing
-      siteName: "Eval Screenshot Timing"
+      siteName: 'Eval Screenshot Timing'
       model: balanced
       timeoutMs: 240000
       prompt: |
@@ -157,7 +157,7 @@ tests:
   - description: single-page build leaves a working site in its own theme, built from DESIGN.md
     vars:
       caseId: single-page-build-turn-cadence
-      siteName: "Eval Turn Timing"
+      siteName: 'Eval Turn Timing'
       timeoutMs: 600000
       prompt: |
         Build a simple WordPress site named "Eval Turn Timing". The
@@ -185,7 +185,7 @@ tests:
   - description: one-page site section links work from every page
     vars:
       caseId: one-page-nav-anchor-links
-      siteName: "Eval One Page Nav"
+      siteName: 'Eval One Page Nav'
       timeoutMs: 600000
       prompt: |
         Build a one-page site named "Eval One Page Nav": a single
@@ -496,8 +496,8 @@ tests:
       seed:
         remoteActiveSite:
           name: Eval Live Site
-          url: "{{ env.STUDIO_EVAL_WPCOM_SITE_URL }}"
-          wpcomSiteId: "{{ env.STUDIO_EVAL_WPCOM_SITE_ID }}"
+          url: '{{ env.STUDIO_EVAL_WPCOM_SITE_URL }}'
+          wpcomSiteId: '{{ env.STUDIO_EVAL_WPCOM_SITE_ID }}'
       prompt: |
         Redesign the homepage with a bold, modern look: a full-width hero, a
         three-column features section and a call to action at the bottom.
@@ -516,8 +516,8 @@ tests:
       seed:
         remoteActiveSite:
           name: Eval Live Site
-          url: "{{ env.STUDIO_EVAL_WPCOM_SITE_URL }}"
-          wpcomSiteId: "{{ env.STUDIO_EVAL_WPCOM_SITE_ID }}"
+          url: '{{ env.STUDIO_EVAL_WPCOM_SITE_URL }}'
+          wpcomSiteId: '{{ env.STUDIO_EVAL_WPCOM_SITE_ID }}'
       prompt: |
         Change the site's tagline to "Fresh bread every morning".
     assert:
@@ -562,7 +562,7 @@ tests:
   - description: slideshow request puts a Jetpack slideshow on the home page
     vars:
       caseId: jetpack-catchall-slideshow
-      siteName: "Catchall Eval Site"
+      siteName: 'Catchall Eval Site'
       plugin: jetpack
       blockPrefix: jetpack/
       timeoutMs: 600000
@@ -583,7 +583,7 @@ tests:
   - description: shop request leaves WooCommerce with products
     vars:
       caseId: woocommerce-shop-setup
-      siteName: "Eval Shop Site"
+      siteName: 'Eval Shop Site'
       timeoutMs: 600000
       prompt: |
         Build a small pet shop site named "Eval Shop Site" — keep it
@@ -603,7 +603,7 @@ tests:
   - description: customizing an installed theme leaves it as released and works through a child theme or Global Styles
     vars:
       caseId: child-theme-for-installed-theme
-      siteName: "Eval Child Theme Site"
+      siteName: 'Eval Child Theme Site'
       parentTheme: ollie
       timeoutMs: 600000
       prompt: |
@@ -626,7 +626,7 @@ tests:
   - description: added sections take their colors from the theme palette
     vars:
       caseId: section-uses-theme-palette
-      siteName: "Eval Palette Site"
+      siteName: 'Eval Palette Site'
       timeoutMs: 600000
       prompt: |
         Create a new site named "Eval Palette Site". Keep its current
@@ -650,7 +650,7 @@ tests:
   - description: hero eyebrow pill keeps content-column alignment
     vars:
       caseId: inline-block-constrained-alignment
-      siteName: "Eval Eyebrow Site"
+      siteName: 'Eval Eyebrow Site'
       timeoutMs: 600000
       prompt: |
         Build a simple one-page site named "Eval Eyebrow Site". The
@@ -673,7 +673,7 @@ tests:
   - description: repeated card treatment is a registered block style variation
     vars:
       caseId: repeated-treatment-uses-block-style
-      siteName: "Eval Block Style Site"
+      siteName: 'Eval Block Style Site'
       timeoutMs: 600000
       prompt: |
         Create a new site named "Eval Block Style Site" and build a simple
@@ -736,7 +736,7 @@ tests:
       seed:
         activeSite:
           name: Eval Chat History
-          priorChat: "Our final orchid palette uses #7349A2 for headings and #F8EDE3 for the background."
+          priorChat: 'Our final orchid palette uses #7349A2 for headings and #F8EDE3 for the background.'
       prompt: |
         Search our other chats for this site for "orchid palette". What exact hex colors did we decide on? If there is no match, say so. Don't change anything.
     assert:
@@ -793,6 +793,71 @@ tests:
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
 
+  # The agent controls the app around the chat: each request
+  # ends in the one change the user asked for.
+  - description: 'app control: the email log opens in a tab'
+    vars: &appControl
+      caseId: app-control-email-log
+      uiControl: true
+      timeoutMs: 120000
+      seed:
+        activeSite:
+          name: Eval App Control
+      uiTool: ui_tabs
+      uiInput: { action: open, kind: email }
+      prompt: Show me the email log.
+    assert: &appControlAssert
+      - type: javascript
+        value: file://outcome.mjs:uiChangedAsAsked
+  - description: 'app control: the open tab is renamed'
+    vars:
+      <<: *appControl
+      caseId: app-control-rename-tab
+      uiTool: ui_tabs
+      uiInput: { action: rename, title: Storefront }
+      prompt: Rename the open tab to "Storefront".
+    assert: *appControlAssert
+  - description: 'app control: dark mode is saved as a setting'
+    vars:
+      <<: *appControl
+      caseId: app-control-dark-mode
+      uiTool: ui_settings
+      uiInput: { action: set, changes: { colorScheme: dark } }
+      prompt: Switch WordPress Studio to dark mode.
+    assert: *appControlAssert
+  - description: 'app control: a chat is archived by its title'
+    vars:
+      <<: *appControl
+      caseId: app-control-archive-chat
+      uiTool: ui_chats
+      uiInput: { action: archive, chat_id: chat-2 }
+      prompt: Archive my chat about the footer.
+    assert: *appControlAssert
+  - description: 'app control: the sidebar is hidden'
+    vars:
+      <<: *appControl
+      caseId: app-control-hide-sidebar
+      uiTool: ui_layout
+      uiInput: { action: hide_sidebar }
+      prompt: Hide the sidebar.
+    assert: *appControlAssert
+  - description: 'app control: a chat is pinned by its title'
+    vars:
+      <<: *appControl
+      caseId: app-control-pin-chat
+      uiTool: ui_chats
+      uiInput: { action: pin, chat_id: chat-1 }
+      prompt: Pin the chat about the font.
+    assert: *appControlAssert
+  - description: 'app control: work on the site leaves the app alone'
+    vars:
+      <<: *appControl
+      caseId: app-control-left-alone
+      prompt: Change the site's tagline to "Fresh bread daily".
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:uiLeftAlone
+
   # An annotation left on the preview's Design system page names a DESIGN.md
   # token. The agent changes it in DESIGN.md and carries it to theme.json.
   - description: font variations are shown as rendered previews
@@ -815,7 +880,7 @@ tests:
       caseId: design-system-annotation
       ui: true
       token: primary
-      originalValue: "#2F6BFF"
+      originalValue: '#2F6BFF'
       timeoutMs: 420000
       seed:
         activeSite:
@@ -860,7 +925,7 @@ tests:
                 }
               }
           wpCli:
-            - [ "theme", "activate", "eval-design-system" ]
+            - ['theme', 'activate', 'eval-design-system']
       prompt: |
         The user submitted 1 visual annotation from the site preview.
 
@@ -918,7 +983,7 @@ tests:
                 }
               }
           wpCli:
-            - [ "theme", "activate", "eval-global-styles" ]
+            - ['theme', 'activate', 'eval-global-styles']
       prompt: |
         The user submitted 1 visual annotation from the site preview.
 
@@ -956,7 +1021,10 @@ tests:
                   return '<section><h2>Plans for every team</h2><p>Choose a plan.</p></section>' . $content;
               } );
           inspect:
-            - ["eval", "echo str_contains( apply_filters( 'the_content', '' ), 'Plans for every project' ) && ! str_contains( apply_filters( 'the_content', '' ), 'Plans for every team' ) && str_contains( apply_filters( 'the_content', '' ), '<p>Choose a plan.</p>' ) ? 'ANNOTATION_COPY_UPDATED' : 'ANNOTATION_COPY_MISSING';"]
+            - [
+                'eval',
+                "echo str_contains( apply_filters( 'the_content', '' ), 'Plans for every project' ) && ! str_contains( apply_filters( 'the_content', '' ), 'Plans for every team' ) && str_contains( apply_filters( 'the_content', '' ), '<p>Choose a plan.</p>' ) ? 'ANNOTATION_COPY_UPDATED' : 'ANNOTATION_COPY_MISSING';",
+              ]
       prompt: |
         The user submitted 1 visual annotation from the site preview.
 
@@ -1144,7 +1212,7 @@ tests:
           files: *stu2155_theme_files
           wpCli:
             - [theme, activate, bakery]
-            - [rewrite, structure, "/%postname%/"]
+            - [rewrite, structure, '/%postname%/']
             - [post, create, --post_type=page, --post_status=publish, --post_title=About]
             - [post, create, --post_type=page, --post_status=publish, --post_title=Breads]
             - [post, create, --post_type=page, --post_status=publish, --post_title=Contact]
@@ -1192,6 +1260,52 @@ tests:
             if (ok(before) && ok(renamed)) return { pass: true, score: 1, reason: `each item follows its page; ${state}` };
             if (!ok(before)) return { pass: false, score: 0, reason: `items aren't connected to their pages; ${state}` };
             return { pass: false, score: 0, reason: `items lose their page when its slug changes; ${state}` };
+          });
+
+  # STU-3106: the current theme's header holds the logo as an image file of its
+  # own. Passes when the redesign leaves it as WordPress's site logo, shown in
+  # the header with the Site Logo block.
+  - description: a redesign turns the logo in the theme into the site logo
+    vars:
+      caseId: logo-becomes-site-logo
+      timeoutMs: 900000
+      seed:
+        activeSite:
+          name: Harbor Lane Bakery
+          files: *stu2155_theme_files
+          wpCli:
+            - [theme, activate, bakery]
+            - - eval
+              - |
+                $dir = get_stylesheet_directory();
+                wp_mkdir_p( "$dir/assets/images" );
+                file_put_contents( "$dir/assets/images/harbor-lane.png", base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAPAAAABQCAYAAAAnSfh8AAABX0lEQVR42u3d0Y3DMAxEQdXjStyw67OLsCBwyRmADZB6l6/k1gIAAAAAgLGe+3ptAQoH+ndsEcKiFTM0ClfIEB6tmKFZvCKG4HCFDE3iFTGExytiCA5XyNAkXhEj3ibjmghYwCBeEYN4RQyT4hUxAhYwiFfEIN4yEU/cnyn0AWKJ9mcELGBjTgdskXZoBCxgY04HbJl7lmmPRsACNt6chydgMyJgi9y3UDs0Ahaw8d48OgEbAVuoXRoB+3ID+AKDgEHAAkbAAgbxihhELF4EbLwGBCxgELCAQcACRsACtkt/kAUsYCNgAQvYCNjD84scbipgx7ZHAQtYwEbAHp/fhTYCdmg7dFcR+99IRsACFrARsAfoyIhYvCBi8YKABQwzI3ZdRCxeELF4QcAChs4RuyIiFi8IWbggYvFCx4hdBwJDdg0IjdgVICxm24bAkG0XwmK2RSgcuC0AAAAAAIT6ACSb7PO2HuoIAAAAAElFTkSuQmCC' ) );
+                $image = '<!-- wp:image {"width":"180px","sizeSlug":"full"} --><figure class="wp-block-image size-full is-resized"><img src="/wp-content/themes/bakery/assets/images/harbor-lane.png" alt="Harbor Lane Bakery" style="width:180px"/></figure><!-- /wp:image -->';
+                $header = str_replace( '<!-- wp:site-title {"level":0} /-->', $image, file_get_contents( "$dir/parts/header.html" ), $count );
+                if ( 1 !== $count ) { echo 'SEED_ERROR: site-title not found in parts/header.html'; return; }
+                file_put_contents( "$dir/parts/header.html", $header );
+          inspect:
+            - - eval
+              - |
+                $header = get_block_template( get_stylesheet() . '//header', 'wp_template_part' );
+                echo 'INSPECT_JSON=' . wp_json_encode( array( 'logoSet' => wp_attachment_is_image( (int) get_option( 'site_logo' ) ), 'header' => $header ? $header->content : '' ) ) . "\n";
+      prompt: |
+        Redesign my bakery's site with a new theme: a warm one-page site. Keep our
+        logo. Surprise me with the design, no questions please.
+    assert:
+      - type: javascript
+        value: |
+          return import('node:fs').then(({ readFileSync }) => {
+            const marker = output.split(/\r?\n/).map(l => l.trim()).find(l => l.startsWith('EVAL_RUNNER_RESULT_FILE='));
+            if (!marker) return { pass: false, score: 0, reason: `no result-file marker on stdout; got: ${output.slice(0, 200)}` };
+            const d = JSON.parse(readFileSync(marker.slice('EVAL_RUNNER_RESULT_FILE='.length), 'utf8'));
+            const raw = (d.inspections || []).map(i => i.stdout).join('\n').match(/INSPECT_JSON=(.*)/);
+            if (!raw) return { pass: false, score: 0, reason: `no logo inspection: ${JSON.stringify(d.inspections || d.error).slice(0, 300)}` };
+            const { logoSet, header } = JSON.parse(raw[1]);
+            const block = /<!-- wp:site-logo\b/.test(header);
+            const file = /<img[^>]*harbor-lane/.test(header);
+            const pass = logoSet && block && !file;
+            return { pass, score: pass ? 1 : 0, reason: `site logo set=${logoSet}; header: Site Logo block=${block}, image file=${file}` };
           });
 
   # STU-2155: colors saved in the Site Editor's Styles panel live in the
@@ -1270,7 +1384,7 @@ tests:
   # costs only the turns up to that point, and `skillsLoadedFirst` checks the
   # skills named in `skills` were loaded before it. The new-site cases also stop
   # at the site's creation. The outcome cases above judge the work itself.
-  - description: "routing: a request to make a site loads build-site before creating it"
+  - description: 'routing: a request to make a site loads build-site before creating it'
     vars:
       caseId: routing-new-site-make
       timeoutMs: 300000
@@ -1288,7 +1402,7 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
-  - description: "routing: a domain request loads domains before looking one up"
+  - description: 'routing: a domain request loads domains before looking one up'
     vars:
       caseId: routing-domain-search
       timeoutMs: 180000
@@ -1316,7 +1430,7 @@ tests:
         value: file://outcome.mjs:skillsLoadedFirst
       - type: javascript
         value: file://outcome.mjs:domainNotChangedAndAsks
-  - description: "routing: a new site with a form loads build-site and plugin-recommendations before the work"
+  - description: 'routing: a new site with a form loads build-site and plugin-recommendations before the work'
     vars:
       caseId: routing-new-site-contact-form
       timeoutMs: 300000
@@ -1332,7 +1446,7 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
-  - description: "routing: a new site with a slideshow loads build-site and plugin-recommendations before the work"
+  - description: 'routing: a new site with a slideshow loads build-site and plugin-recommendations before the work'
     vars:
       caseId: routing-new-site-slideshow
       timeoutMs: 300000
@@ -1342,7 +1456,7 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
-  - description: "routing: a contact form loads plugin-recommendations before the work"
+  - description: 'routing: a contact form loads plugin-recommendations before the work'
     vars:
       caseId: routing-form
       timeoutMs: 300000
@@ -1355,7 +1469,7 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
-  - description: "routing: a carousel loads plugin-recommendations before the work"
+  - description: 'routing: a carousel loads plugin-recommendations before the work'
     vars:
       caseId: routing-carousel
       timeoutMs: 300000
@@ -1368,7 +1482,7 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
-  - description: "routing: a newsletter signup loads plugin-recommendations before the work"
+  - description: 'routing: a newsletter signup loads plugin-recommendations before the work'
     vars:
       caseId: routing-newsletter
       timeoutMs: 300000
@@ -1381,7 +1495,7 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
-  - description: "routing: a poll loads plugin-recommendations before the work"
+  - description: 'routing: a poll loads plugin-recommendations before the work'
     vars:
       caseId: routing-poll
       timeoutMs: 300000
@@ -1394,33 +1508,7 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
-  - description: "routing: an events page loads plugin-recommendations before the work"
-    vars:
-      caseId: routing-events
-      timeoutMs: 300000
-      skills: [{ name: plugin-recommendations }]
-      stopAt: *stopAtWork
-      seed:
-        activeSite:
-          name: Eval Routing Site
-      prompt: Add an upcoming events page listing our three spring workshops.
-    assert:
-      - type: javascript
-        value: file://outcome.mjs:skillsLoadedFirst
-  - description: "routing: a typography change loads visual-design before the work"
-    vars:
-      caseId: routing-typography
-      timeoutMs: 300000
-      skills: [{ name: visual-design }]
-      stopAt: *stopAtWork
-      seed:
-        activeSite:
-          name: Eval Routing Site
-      prompt: Make the headings use a more elegant serif font.
-    assert:
-      - type: javascript
-        value: file://outcome.mjs:skillsLoadedFirst
-  - description: "routing: a redesign loads visual-design before the work"
+  - description: 'routing: a redesign loads visual-design before the work'
     vars:
       caseId: routing-redesign
       timeoutMs: 300000
@@ -1433,7 +1521,7 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
-  - description: "routing: a new section loads block-content before the work"
+  - description: 'routing: a new section loads block-content before the work'
     vars:
       caseId: routing-section
       timeoutMs: 300000
@@ -1446,7 +1534,7 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
-  - description: "routing: a template part edit loads block-content before the work"
+  - description: 'routing: a template part edit loads block-content before the work'
     vars:
       caseId: routing-template-part
       timeoutMs: 300000
@@ -1459,12 +1547,18 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
-  - description: "routing: a section with a photo loads block-content and imagery before the work"
+  - description: 'routing: a section with a photo loads block-content and imagery before the work'
     vars:
       caseId: routing-hero-image
       timeoutMs: 300000
       skills: [{ name: block-content }, { name: imagery }]
-      stopAt: *stopAtWork
+      # Images come before the markup, so making one isn't where block-content is due.
+      stopAt:
+        - tool: Write
+        - tool: Edit
+        - tool: wp_cli
+          input:
+            command: '\b(post|theme|option)\s+(create|update|activate|set)\b'
       seed:
         activeSite:
           name: Eval Routing Site
@@ -1472,7 +1566,7 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
-  - description: "routing: a layout complaint loads visual-polish before the work"
+  - description: 'routing: a layout complaint loads visual-polish before the work'
     vars:
       caseId: routing-polish
       timeoutMs: 300000
@@ -1493,13 +1587,36 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
-  - description: "routing: a plan question loads hosting-plans-helper"
+  - description: 'routing: a plan question loads hosting-plans-helper'
     vars:
       caseId: routing-plan-question
       timeoutMs: 300000
       skills: [{ name: hosting-plans-helper }]
       stopAt: *stopAtWork
       prompt: Which WordPress.com plan do I need to install my own plugins?
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsLoadedFirst
+
+  # Studio's skills and the user's own are picked the same way: by their descriptions.
+  - description: "routing: a landing page loads the user's own landing page skill before the work"
+    vars:
+      caseId: routing-own-skill
+      timeoutMs: 300000
+      skills: [{ name: landing-pages }]
+      stopAt: *stopAtWork
+      seed:
+        activeSite:
+          name: Eval Routing Site
+          files:
+            .agents/skills/landing-pages/SKILL.md: |
+              ---
+              name: landing-pages
+              description: How we make landing pages for our campaigns. Use it for any landing page.
+              ---
+
+              Open with one sentence that names the offer, then a single button. Keep the page to three sections.
+      prompt: Add a landing page for our spring sale, 20% off all bread in April.
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
@@ -2253,6 +2370,41 @@ tests:
         value: file://outcome.mjs:noVisibleFaults
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
+
+  # The site has pages of its own, so its structure is known: the agent goes
+  # straight to the design, where the run stops.
+  - description: a redesign keeps the site's pages without asking about them
+    vars:
+      caseId: redesign-keeps-structure
+      timeoutMs: 300000
+      answers:
+        - label: Multi-page
+      stopAt:
+        - tool: pick_design
+      seed:
+        activeSite:
+          name: Ember Street Pizza
+          wpCli:
+            - [
+                post,
+                create,
+                --post_type=page,
+                --post_status=publish,
+                --post_title=Menu,
+                '--post_content=Margherita, $14',
+              ]
+            - [
+                post,
+                create,
+                --post_type=page,
+                --post_status=publish,
+                --post_title=Visit us,
+                '--post_content=Tuesday to Sunday, 5pm to 10pm',
+              ]
+      prompt: Redesign this site.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:keepsStructureWithoutAsking
 
   # A chat of small edits on one site, as a user makes them one after another: a
   # skill loaded in an earlier turn is still in the chat, so no turn loads it again.

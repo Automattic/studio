@@ -29,10 +29,12 @@ export function useRevealedSites(
 		active.current = activeSiteKey;
 	} );
 	const toggle = useCallback(
-		( siteId: string ) =>
+		( siteId: string ) => {
+			setInitialized( true );
 			setRevealed( ( current ) =>
 				toggleRevealedSite( current, siteId, active.current, autoCollapse )
-			),
+			);
+		},
 		[ autoCollapse ]
 	);
 	return { revealed, reveal, collapseAll, fold, toggle };

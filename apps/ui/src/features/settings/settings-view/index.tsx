@@ -353,6 +353,17 @@ function PreferencesPanel( {
 						onChange={ ( batchAnnotations ) => onChange( { batchAnnotations } ) }
 					/>
 				</SettingsRow>
+				<SettingsRow
+					settingId="prompt-suggestions"
+					title={ __( 'Suggest your next message' ) }
+					description={ __( 'Press Tab in the composer to use the suggestion.' ) }
+				>
+					<SettingsToggle
+						label={ __( 'Suggest your next message' ) }
+						checked={ data.promptSuggestions }
+						onChange={ ( promptSuggestions ) => onChange( { promptSuggestions } ) }
+					/>
+				</SettingsRow>
 				{ showSiteConfirmations && (
 					<SettingsRow
 						settingId="site-confirmations"

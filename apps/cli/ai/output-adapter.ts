@@ -219,6 +219,10 @@ export class JsonAdapter implements AiOutputAdapter {
 		} );
 	}
 
+	emitPromptSuggested( text: string ): void {
+		emitEvent( { type: 'prompt.suggested', timestamp: new Date().toISOString(), text } );
+	}
+
 	waitForInput(): Promise< string > {
 		throw new Error( 'waitForInput is not available in JSON mode' );
 	}

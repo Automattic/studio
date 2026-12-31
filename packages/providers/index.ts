@@ -14,6 +14,7 @@ export {
 export {
 	findAiModel,
 	getAiModels,
+	getCheapAiModel,
 	getDefaultAiModel,
 	getDesignAiModel,
 	servesAiModel,

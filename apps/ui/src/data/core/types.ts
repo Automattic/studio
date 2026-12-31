@@ -1127,6 +1127,8 @@ export interface UserPreferences {
 	hideFrontendAdminBar?: boolean;
 	// Save annotation notes for a combined send.
 	batchAnnotations?: boolean;
+	// Offer a next message in the composer once a reply ends.
+	promptSuggestions?: boolean;
 	// Multiplayer mode, an experimental feature. Read-only.
 	multiplayer?: boolean;
 	// Voice input in the composer, an experimental feature. Read-only.

@@ -114,6 +114,21 @@ it( 'keeps the microphone for voice input, which defaults to the system’s', as
 	expect( await microphone() ).toBeNull();
 } );
 
+it( 'keeps the speech model for voice input, and uses the default for one it does not know', async () => {
+	const context = { sitesRoot: configDir };
+	const speechModel = async () => ( await readUserPreferences( context ) ).speechModel;
+	expect( await speechModel() ).toBe( 'whisper-base' );
+	await writeUserPreferences(
+		userPreferencesPatchSchema.parse( { speechModel: 'parakeet-v3' } ),
+		context
+	);
+	expect( await speechModel() ).toBe( 'parakeet-v3' );
+	await updateConfig( ( config ) => {
+		config.preferences.speechModel = 'from-a-newer-build';
+	} );
+	expect( await speechModel() ).toBe( 'whisper-base' );
+} );
+
 it( 'keeps concurrent sidebar renames independent when saving and resetting', async () => {
 	const context = { sitesRoot: configDir, installedApps: {} as never };
 	const rename = ( siteId: string, name: string | null ) =>

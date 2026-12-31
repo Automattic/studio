@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { TranscribeModel, artifactDir } from 'transcribe-cpp';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { CONFIG_VERSION } from '@studio/common/lib/config/schema';
 import { downloadFile } from '@studio/common/lib/download-file';
 import {
 	VOICE_INPUT_MAX_SAMPLES,
@@ -25,6 +26,8 @@ vi.mock( 'transcribe-cpp', () => ( {
 } ) );
 
 const MODEL_BYTES = 84_962_880;
+const PARAKEET_BYTES = 485_425_504;
+const PARAKEET_FILE = 'parakeet-tdt-0.6b-v3-Q4_K_M.gguf';
 
 let configDirectory: string;
 // The module keeps the download and the loaded model, so each test imports a fresh copy.
@@ -38,11 +41,18 @@ function setPlatform( platform: NodeJS.Platform, arch: NodeJS.Architecture ) {
 }
 
 // A file of the model's size, with nothing in it.
-function placeModel() {
-	const file = path.join( modelDirectory(), 'whisper-base-Q8_0.gguf' );
+function placeModel( name = 'whisper-base-Q8_0.gguf', bytes = MODEL_BYTES ) {
+	const file = path.join( modelDirectory(), name );
 	mkdirSync( modelDirectory(), { recursive: true } );
 	writeFileSync( file, '' );
-	truncateSync( file, MODEL_BYTES );
+	truncateSync( file, bytes );
+}
+
+function chooseModel( speechModel: string, locale?: string ) {
+	writeFileSync(
+		path.join( configDirectory, 'config.json' ),
+		JSON.stringify( { version: CONFIG_VERSION, preferences: { speechModel, locale } } )
+	);
 }
 
 function fakeModel( text = ' Hello from the microphone. ' ) {
@@ -127,6 +137,96 @@ it( 'does not download a model it has', async () => {
 	expect( await voiceInput.getVoiceInputStatus() ).toEqual( { model: 'ready' } );
 	await voiceInput.prepareVoiceInput();
 	expect( downloadFile ).not.toHaveBeenCalled();
+} );
+
+it( 'prepares the chosen model, or the one asked for', async () => {
+	placeModel();
+	chooseModel( 'parakeet-v3' );
+	const missing = { model: 'missing', totalBytes: PARAKEET_BYTES };
+	expect( await voiceInput.getVoiceInputStatus() ).toEqual( missing );
+	expect( await voiceInput.getVoiceInputStatus( 'whisper-base' ) ).toEqual( { model: 'ready' } );
+
+	vi.mocked( downloadFile ).mockRejectedValue( new Error( 'offline' ) );
+	await voiceInput.prepareVoiceInput( 'whisper-base' );
+	expect( downloadFile ).not.toHaveBeenCalled();
+	await expect( voiceInput.prepareVoiceInput() ).rejects.toThrow( 'offline' );
+	expect( vi.mocked( downloadFile ).mock.calls[ 0 ][ 0 ] ).toContain( PARAKEET_FILE );
+	expect( await voiceInput.getVoiceInputStatus() ).toEqual( missing );
+} );
+
+it( 'changes the model between recordings, and lets one that runs end first', async () => {
+	placeModel();
+	placeModel( PARAKEET_FILE, PARAKEET_BYTES );
+	const samples = new Float32Array( VOICE_INPUT_SAMPLE_RATE );
+	const whisper = fakeModel();
+	let finish = () => {};
+	whisper.transcribe.mockImplementationOnce( async () => {
+		await new Promise< void >( ( resolve ) => ( finish = resolve ) );
+		return { text: 'from Whisper' };
+	} );
+	const first = voiceInput.transcribeVoiceInput( samples );
+	await vi.waitFor( () => expect( whisper.transcribe ).toHaveBeenCalled() );
+
+	chooseModel( 'parakeet-v3' );
+	const parakeet = fakeModel( 'from Parakeet' );
+	expect( await voiceInput.transcribeVoiceInput( samples ) ).toBe( 'from Parakeet' );
+	expect( TranscribeModel.load ).toHaveBeenLastCalledWith(
+		path.join( modelDirectory(), PARAKEET_FILE )
+	);
+	expect( whisper.dispose ).not.toHaveBeenCalled();
+
+	finish();
+	expect( await first ).toBe( 'from Whisper' );
+	await vi.waitFor( () => expect( whisper.dispose ).toHaveBeenCalledTimes( 1 ) );
+	expect( parakeet.dispose ).not.toHaveBeenCalled();
+} );
+
+// Stands in for the macOS program: it knows French only, and prints how much audio it got.
+function placeSystemSpeech() {
+	const program = path.join( configDirectory, 'system-speech' );
+	writeFileSync(
+		program,
+		`#!/bin/sh
+[ "$2" = fr ] || [ "$1" != status ] || { echo unavailable; exit; }
+[ "$2" = fr ] || { echo "no model for $2" >&2; exit 1; }
+case "$1" in
+	status) echo ready ;;
+	transcribe) echo "heard $( wc -c | tr -d ' ' ) bytes" ;;
+esac
+`,
+		{ mode: 0o755 }
+	);
+	vi.stubEnv( 'STUDIO_SYSTEM_SPEECH', program );
+	vi.spyOn( os, 'release' ).mockReturnValue( '25.0.0' );
+}
+
+it.skipIf( process.platform === 'win32' )(
+	'uses the model of macOS, in the language of the app',
+	async () => {
+		placeSystemSpeech();
+		chooseModel( 'system', 'fr' );
+		const samples = new Float32Array( VOICE_INPUT_SAMPLE_RATE );
+		expect( await voiceInput.getVoiceInputStatus() ).toEqual( { model: 'ready' } );
+		expect( await voiceInput.transcribeVoiceInput( samples ) ).toBe( 'heard 64000 bytes' );
+		expect( TranscribeModel.load ).not.toHaveBeenCalled();
+		expect( downloadFile ).not.toHaveBeenCalled();
+
+		chooseModel( 'system', 'ar' );
+		expect( await voiceInput.getVoiceInputStatus() ).toEqual( { model: 'unavailable' } );
+		await expect( voiceInput.transcribeVoiceInput( samples ) ).rejects.toThrow( 'no model for ar' );
+	}
+);
+
+it( 'uses the default model where macOS has none', async () => {
+	chooseModel( 'system' );
+	vi.stubEnv( 'STUDIO_SYSTEM_SPEECH', undefined );
+	expect( voiceInput.getSpeechModel() ).toBe( 'whisper-base' );
+	expect( await voiceInput.getVoiceInputStatus( 'system' ) ).toEqual( { model: 'unavailable' } );
+
+	placeSystemSpeech();
+	expect( voiceInput.getSpeechModel() ).toBe( 'system' );
+	vi.spyOn( os, 'release' ).mockReturnValue( '24.6.0' );
+	expect( voiceInput.getSpeechModel() ).toBe( 'whisper-base' );
 } );
 
 it( 'refuses to prepare where voice input is off', async () => {

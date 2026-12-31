@@ -88,6 +88,7 @@ export function getAppSettingLabels() {
 	return {
 		codeEditor: __( 'Code editor' ),
 		microphone: __( 'Microphone' ),
+		speechModel: __( 'Speech model' ),
 		browser: __( 'Browser' ),
 		terminal: __( 'Terminal' ),
 		resetAppearance: __( 'Reset appearance' ),
@@ -377,13 +378,20 @@ function getStudioSections(
 						EXPERIMENTAL_FEATURES[ id ].description(),
 						experimentalSettingId( id )
 					),
-					aliases: [ __( 'Experimental' ) ],
+					aliases: [
+						__( 'Experimental' ),
+						...( id === 'voiceInput' ? [ __( 'Dictation' ) ] : [] ),
+					],
 				} ) ),
 				...( voiceInput
 					? [
 							{
 								...setting( 'navigate', labels.microphone, '', 'microphone' ),
 								aliases: [ __( 'Voice input' ), __( 'Dictation' ) ],
+							},
+							{
+								...setting( 'navigate', labels.speechModel, '', 'speech-model' ),
+								aliases: [ __( 'Voice input' ), __( 'Dictation' ), 'Whisper', 'Parakeet' ],
 							},
 					  ]
 					: [] ),
@@ -854,6 +862,7 @@ const LOCAL_MACHINE_IDS = new Set( [
 	...SETTINGS_AI_PROVIDER_IDS.map( ( id ) => `${ id }-provider` ),
 	...EXPERIMENTAL_FEATURE_IDS.map( experimentalSettingId ),
 	'microphone',
+	'speech-model',
 ] );
 
 const CHECKPOINT_IDS = new Set( [

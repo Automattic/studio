@@ -4,7 +4,7 @@ import {
 } from '@studio/common/lib/voice-input-format';
 import { __, sprintf } from '@wordpress/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { clearToast, toast } from '@/data/app-messages';
+import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import {
 	canRecordMicrophone,
@@ -13,32 +13,17 @@ import {
 } from '@/data/host/microphone-recording';
 import { getMicrophoneName } from '@/data/host/microphones';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
+import { hasVoiceInput, prepareSpeechModel } from '@/data/speech-model';
 import { useOpenSettings } from '@/data/use-open-settings';
-import type { Connector } from '@/data/core';
 
 export type VoiceInputPhase = 'idle' | 'starting' | 'recording' | 'transcribing';
 
-type VoiceInputConnector = Connector &
-	Required<
-		Pick< Connector, 'getVoiceInputStatus' | 'prepareVoiceInput' | 'transcribeVoiceInput' >
-	>;
-
 const TOAST_ID = 'voice-input';
-const MODEL_TOAST_ID = 'voice-input-model';
-const MODEL_POLL_MS = 1000;
 const MAX_RECORDING_MS = ( VOICE_INPUT_MAX_SAMPLES / VOICE_INPUT_SAMPLE_RATE ) * 1000;
 // Less than this is a slip of the finger, not speech.
 const MIN_SAMPLES = VOICE_INPUT_SAMPLE_RATE * 0.3;
 // A speech model makes up words for a silent recording, so it never gets one.
 const SILENCE_LEVEL = 0.01;
-
-function hasVoiceInput( connector: Connector ): connector is VoiceInputConnector {
-	return (
-		!! connector.getVoiceInputStatus &&
-		!! connector.prepareVoiceInput &&
-		!! connector.transcribeVoiceInput
-	);
-}
 
 function microphoneErrorTitle( error: unknown ): string {
 	const name = error && typeof error === 'object' && 'name' in error ? error.name : '';
@@ -49,46 +34,6 @@ function microphoneErrorTitle( error: unknown ): string {
 		return __( 'No microphone found' );
 	}
 	return __( 'Couldn’t start the microphone' );
-}
-
-// The host downloads the speech model the first time. A notice follows the download.
-async function prepareModel( connector: VoiceInputConnector ): Promise< void > {
-	if ( ( await connector.getVoiceInputStatus() ).model === 'ready' ) {
-		return;
-	}
-	let settled = false;
-	const show = ( description?: string ) =>
-		toast.processing( __( 'Downloading the speech model' ), {
-			id: MODEL_TOAST_ID,
-			durationMs: 0,
-			description,
-		} );
-	show();
-	const poll = setInterval( () => {
-		void connector.getVoiceInputStatus().then( ( status ) => {
-			if ( ! settled && status.model === 'downloading' ) {
-				show(
-					sprintf(
-						/* translators: 1: percentage downloaded. 2: size of the download in megabytes. */
-						__( '%1$d%% of %2$d MB' ),
-						Math.floor( ( status.downloadedBytes / status.totalBytes ) * 100 ),
-						Math.round( status.totalBytes / 1_000_000 )
-					)
-				);
-			}
-		} );
-	}, MODEL_POLL_MS );
-	try {
-		await connector.prepareVoiceInput();
-		settled = true;
-		clearToast( MODEL_TOAST_ID );
-	} catch ( error ) {
-		settled = true;
-		toast.error( __( 'Couldn’t download the speech model' ), { id: MODEL_TOAST_ID } );
-		throw error;
-	} finally {
-		clearInterval( poll );
-	}
 }
 
 /**
@@ -104,7 +49,9 @@ export function useVoiceInput( onText: ( text: string ) => void ) {
 	const available =
 		!! preferences?.voiceInput && hasVoiceInput( connector ) && canRecordMicrophone();
 	const [ phase, setPhase ] = useState< VoiceInputPhase >( 'idle' );
-	const [ download, setDownload ] = useState( { open: false, totalBytes: 0 } );
+	const [ download, setDownload ] = useState< { open: boolean; totalBytes?: number } >( {
+		open: false,
+	} );
 	const active = useRef<
 		| {
 				recording: MicrophoneRecording;
@@ -162,7 +109,7 @@ export function useVoiceInput( onText: ( text: string ) => void ) {
 			try {
 				await current.model;
 			} catch {
-				// `prepareModel` has reported it.
+				// `prepareSpeechModel` has reported it.
 				return;
 			}
 			const text = await connector.transcribeVoiceInput(
@@ -206,7 +153,7 @@ export function useVoiceInput( onText: ( text: string ) => void ) {
 			recording.cancel();
 			return;
 		}
-		const model = prepareModel( connector );
+		const model = prepareSpeechModel( connector );
 		// Read when the recording stops; until then a failure has no handler.
 		model.catch( () => undefined );
 		active.current = { recording, model, limit: setTimeout( () => void stop(), MAX_RECORDING_MS ) };
@@ -229,8 +176,19 @@ export function useVoiceInput( onText: ( text: string ) => void ) {
 			setPhase( 'idle' );
 			return;
 		}
+		if ( status?.model === 'unavailable' ) {
+			setPhase( 'idle' );
+			toast.error( __( 'The built-in speech model can’t write your language' ), {
+				id: TOAST_ID,
+				action: {
+					label: __( 'Choose speech model' ),
+					onClick: () => openSettings( 'general', undefined, 'speech-model' ),
+				},
+			} );
+			return;
+		}
 		await record();
-	}, [ connector, record ] );
+	}, [ connector, openSettings, record ] );
 
 	const confirmDownload = useCallback( () => {
 		setDownload( ( current ) => ( { ...current, open: false } ) );

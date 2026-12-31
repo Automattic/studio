@@ -42,7 +42,7 @@ async function openSettings( preferences: Partial< UserPreferences > = {} ) {
 		preferences: { voiceInput: true, experimentalFeatures: { voiceInput: true }, ...preferences },
 	} );
 	renderApp( { connector, path: '/?settings=general' } );
-	await screen.findByRole( 'group', { name: 'Experimental' } );
+	await screen.findByRole( 'switch', { name: 'Voice input' } );
 	return connector;
 }
 
@@ -53,13 +53,13 @@ it( 'saves the chosen microphone, and the system default again', async () => {
 	const connector = await openSettings();
 	const saved = async () => ( await connector.getUserPreferences() ).microphone;
 	await waitFor( async () =>
-		expect( await picker() ).toHaveTextContent( `System default (${ BUILT_IN })` )
+		expect( await picker() ).toHaveTextContent( 'System default (MacBook Pro Microphone)' )
 	);
 
 	await user.click( await picker() );
 	const list = await screen.findByRole( 'listbox' );
 	expect( within( list ).getAllByRole( 'option' ) ).toHaveLength( 3 );
-	await user.click( within( list ).getByRole( 'option', { name: DISPLAY } ) );
+	await user.click( within( list ).getByRole( 'option', { name: 'Studio Display Microphone' } ) );
 	await waitFor( async () => expect( await saved() ).toBe( DISPLAY ) );
 
 	await user.click( await picker() );
@@ -71,11 +71,22 @@ it( 'keeps an unplugged microphone chosen, and notices when it is back', async (
 	devices = connected.slice( 0, 2 );
 	await openSettings( { microphone: DISPLAY } );
 	await waitFor( async () =>
-		expect( await picker() ).toHaveTextContent( `${ DISPLAY } (not connected)` )
+		expect( await picker() ).toHaveTextContent( 'Studio Display Microphone (not connected)' )
 	);
 	devices = connected;
 	navigator.mediaDevices.dispatchEvent( new Event( 'devicechange' ) );
-	await waitFor( async () => expect( await picker() ).toHaveTextContent( /1114\)$/ ) );
+	await waitFor( async () => expect( await picker() ).not.toHaveTextContent( 'not connected' ) );
+} );
+
+it( 'shows full names for two microphones that would read the same', async () => {
+	const second = 'Studio Display Microphone (05ac:1115)';
+	devices = [ ...connected, input( 'second-id', second ) ];
+	const user = userEvent.setup();
+	await openSettings();
+	await user.click( await picker() );
+	expect( await screen.findByRole( 'option', { name: DISPLAY } ) ).toBeInTheDocument();
+	expect( screen.getByRole( 'option', { name: second } ) ).toBeInTheDocument();
+	expect( screen.getByRole( 'option', { name: 'MacBook Pro Microphone' } ) ).toBeInTheDocument();
 } );
 
 it( 'asks for the microphone where the browser hides the names', async () => {
@@ -94,4 +105,5 @@ it( 'asks for the microphone where the browser hides the names', async () => {
 it( 'has no microphone setting while voice input is off', async () => {
 	await openSettings( { voiceInput: false, experimentalFeatures: { voiceInput: false } } );
 	expect( screen.queryByText( 'Microphone' ) ).not.toBeInTheDocument();
+	expect( screen.queryByText( 'Speech model' ) ).not.toBeInTheDocument();
 } );

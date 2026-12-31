@@ -1,7 +1,7 @@
 import { Button } from '@studio/ds';
 import { useMutation } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
-import { allowMicrophone } from '@/data/host/microphones';
+import { allowMicrophone, getMicrophoneTitle } from '@/data/host/microphones';
 import { useMicrophones } from '@/data/queries/use-microphones';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { getAppSettingLabels } from '@/data/settings-sections';
@@ -55,18 +55,18 @@ export function MicrophoneRow() {
 							? sprintf(
 									/* translators: %s: the name of the microphone the system uses. */
 									__( 'System default (%s)' ),
-									microphones.defaultName
+									getMicrophoneTitle( microphones.defaultName, names )
 							  )
 							: __( 'System default' ),
 					},
-					...names.map( ( name ) => ( { value: name, label: name } ) ),
+					...names.map( ( name ) => ( { value: name, label: getMicrophoneTitle( name, names ) } ) ),
 					// Keep the saved microphone in the list while it is unplugged.
 					...( saved && microphones && ! names.includes( saved )
 						? [
 								{
 									value: saved,
 									/* translators: %s: a microphone's name. */
-									label: sprintf( __( '%s (not connected)' ), saved ),
+									label: sprintf( __( '%s (not connected)' ), getMicrophoneTitle( saved, names ) ),
 								},
 						  ]
 						: [] ),

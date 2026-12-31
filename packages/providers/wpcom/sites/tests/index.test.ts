@@ -124,12 +124,38 @@ describe( 'push', () => {
 		await wpcomSites.push( config, { id: 42, name: 'Live' }, archive, {}, onStatus );
 
 		expect( openSiteSsh ).toHaveBeenCalledWith( 'token', 42 );
-		expect( pushOverSsh ).toHaveBeenCalledWith( connection, archive, onStatus, undefined );
+		expect( pushOverSsh ).toHaveBeenCalledWith( connection, archive, {}, onStatus, undefined );
 		expect( runSsh ).toHaveBeenCalledWith(
 			connection,
 			expect.stringContaining( 'edge-cache purge' )
 		);
 		expect( dispose ).toHaveBeenCalled();
+	} );
+
+	it( 'stops before a Jetpack import when the live site changed during the upload', async () => {
+		vi.mocked( lacksJetpackBackup ).mockResolvedValue( false );
+		vi.mocked( createTusUpload ).mockReturnValue( {
+			promise: Promise.resolve( 'attachment-1' ),
+			abort: vi.fn(),
+		} as never );
+		vi.mocked( fetchLiveChangesSince ).mockResolvedValue( {
+			posts: 0,
+			comments: 1,
+			siteDesign: 0,
+		} );
+		const unchangedAt = '2026-11-01T00:00:00.000Z';
+
+		await expect(
+			wpcomSites.push(
+				config,
+				{ id: 42, name: 'Live', isPressable: true },
+				archive,
+				{ unchangedAt },
+				vi.fn()
+			)
+		).rejects.toMatchObject( { code: 'live_changed', changes: { comments: 1 } } );
+		expect( fetchLiveChangesSince ).toHaveBeenCalledWith( 'token', 42, unchangedAt );
+		expect( initiateImport ).not.toHaveBeenCalled();
 	} );
 
 	it( "imports through Jetpack Backup when the site's plan has no SSH", async () => {

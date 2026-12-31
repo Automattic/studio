@@ -5,7 +5,12 @@ import path from 'path';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { readFreshProviderConfig } from '@studio/common/lib/provider-config';
 import { getRemoteSites, recordRemoteSitePublish } from '@studio/common/lib/remote-sites';
-import { RemoteSiteError, type PushContent, type PushStatus } from '@studio/providers';
+import {
+	LiveChangedError,
+	RemoteSiteError,
+	type PushContent,
+	type PushStatus,
+} from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
@@ -531,6 +536,45 @@ describe( 'CLI: studio push when the live site changed since the last sync', () 
 			Date.parse( '2026-11-05T10:01:00.000Z' )
 		);
 	} );
+
+	it( 'refuses, and records no sync, when the live site changes while the push runs', async () => {
+		vi.mocked( wpcomSites.liveChanges! ).mockResolvedValue( {
+			posts: 0,
+			comments: 0,
+			siteDesign: 0,
+		} );
+		pushes( [], new LiveChangedError( { posts: 0, comments: 0, siteDesign: 0, orders: 1 } ) );
+
+		await expect(
+			runCommand( site.path, [ 'all' ], String( remoteSite.id ) )
+		).rejects.toMatchObject( {
+			code: 'live_changed',
+			message: expect.stringContaining( 'While the push ran, Live got 1 new or updated order.' ),
+		} );
+		expect( recordRemoteSitePublish ).not.toHaveBeenCalled();
+	} );
+
+	it.each( [
+		{ found: 0, overwriteLiveChanges: false, watches: true },
+		{ found: 1, overwriteLiveChanges: false, watches: false },
+		{ found: 0, overwriteLiveChanges: true, watches: false },
+	] )(
+		'watches for changes during the push only when it found none ($found) and wasn’t told to overwrite them ($overwriteLiveChanges)',
+		async ( { found, overwriteLiveChanges, watches } ) => {
+			vi.mocked( wpcomSites.liveChanges! ).mockResolvedValue( {
+				posts: found,
+				comments: 0,
+				siteDesign: 0,
+			} );
+			await runCommand( site.path, [ 'all' ], String( remoteSite.id ), undefined, {
+				overwriteLiveChanges,
+				confirmOverwriteLiveChanges: async () => true,
+			} );
+			expect( vi.mocked( wpcomSites.push ).mock.lastCall?.[ 3 ].unchangedAt ).toEqual(
+				watches ? expect.any( String ) : undefined
+			);
+		}
+	);
 
 	it( 'refuses when the live site cannot be checked', async () => {
 		vi.mocked( wpcomSites.liveChanges! ).mockRejectedValue( new Error( 'Forbidden' ) );

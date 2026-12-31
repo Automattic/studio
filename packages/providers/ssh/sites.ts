@@ -171,8 +171,8 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 		restore: ( _config, site, id, confirm ) =>
 			restoreSshCheckpoint( connection( site ), id, confirm ),
 	},
-	push: ( _config, site, content, _options, onStatus, signal ) =>
-		pushOverSsh( connection( site ), content, onStatus, signal ),
+	push: ( _config, site, content, options, onStatus, signal ) =>
+		pushOverSsh( connection( site ), content, options, onStatus, signal ),
 	liveChanges: ( _config, site, since ) => fetchLiveChangesOverSsh( connection( site ), since ),
 	pullArchive: ( _config, site, options, archive, onProgress, signal ) =>
 		pullOverSsh( connection( site ), options, archive, onProgress, signal ),

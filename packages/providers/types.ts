@@ -1004,6 +1004,9 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		content: PushContent,
 		options: PushSyncOptions & {
 			preview?: PreviewOptions;
+			// When Studio found nothing changed on the live site (ISO 8601): the push stops with a
+			// `LiveChangedError` when something did since, before it replaces the live database.
+			unchangedAt?: string;
 			// The stored config, renewed if needed, for a push that outlasts its credential.
 			renewConfig?: () => Promise< Config | undefined >;
 		},

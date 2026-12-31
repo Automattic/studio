@@ -50,4 +50,12 @@ describe( 'compose_sections', () => {
 		await expect( compose( 'Collage', home.slice( 0, 2 ) ) ).rejects.toThrow( 'at least 4' );
 		await expect( compose( 'Collage', home.slice( 0, 2 ), true ) ).resolves.toContain( 'Plain.' );
 	} );
+
+	it( 'does not count the footer as a section of the home page', async () => {
+		const footer = section( 'Footer', 'footer' );
+		await expect( compose( 'Collage', [ ...home.slice( 0, 3 ), footer ] ) ).rejects.toThrow(
+			'3 sections below its hero, not counting the footer'
+		);
+		await expect( compose( 'Collage', [ ...home, footer ] ) ).resolves.toContain( 'Footer' );
+	} );
 } );

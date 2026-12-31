@@ -18,11 +18,11 @@ import { getExporter } from 'cli/lib/import-export/export/export-manager';
 import { getSiteVersion } from 'cli/lib/site-versions';
 import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
 import { exportStaticContent } from 'cli/lib/static-content';
-import { onCancel, reportSyncActivity } from 'cli/lib/sync-activity';
+import { exitOnCancel, onCancel, reportSyncActivity } from 'cli/lib/sync-activity';
 import { fetchSyncableSites } from 'cli/lib/sync-api';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { Logger } from 'cli/logger';
-import { runCommand } from '../push';
+import { commandHandler, runCommand } from '../push';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { Snapshot } from '@studio/common/types/snapshot';
 import type { SyncOption, SyncSite } from '@studio/common/types/sync';
@@ -422,10 +422,47 @@ describe( 'CLI: studio push when the live site changed since the last sync', () 
 		);
 		expect( getExporter ).not.toHaveBeenCalled();
 		expect( wpcomSites.push ).not.toHaveBeenCalled();
-		expect( reported().at( -1 ) ).toMatchObject( { kind: 'error', code: 'live_changed' } );
+		expect( reported().at( -1 ) ).toMatchObject( {
+			kind: 'error',
+			code: 'live_changed',
+			summary: 'Since your last sync, Live has 2 content changes and 5 new comments.',
+		} );
 		expect( recordTracksEvent ).toHaveBeenCalledExactlyOnceWith(
 			TRACKS_EVENTS.SYNC_PUSH,
 			expect.objectContaining( { success: false, failure_reason: 'live_changed' } )
+		);
+	} );
+
+	it( 'prints the live changes and an overwrite flag hint without repeating the pull alternative', async () => {
+		vi.mocked( exitOnCancel ).mockReturnValueOnce( vi.fn() );
+		const tty = Object.getOwnPropertyDescriptor( process.stdin, 'isTTY' );
+		Object.defineProperty( process.stdin, 'isTTY', { value: false, configurable: true } );
+		const reportError = vi.spyOn( Logger.prototype, 'reportError' ).mockImplementation( () => {} );
+		try {
+			await commandHandler( {
+				path: site.path,
+				options: [ 'all' ],
+				remoteSite: String( remoteSite.id ),
+				'remote-site': String( remoteSite.id ),
+				'dry-run': false,
+				dryRun: false,
+				'include-only': undefined,
+				includeOnly: undefined,
+				'overwrite-live-changes': undefined,
+				overwriteLiveChanges: undefined,
+				_: [],
+				$0: 'studio push',
+			} );
+		} finally {
+			if ( tty ) Object.defineProperty( process.stdin, 'isTTY', tty );
+			else Reflect.deleteProperty( process.stdin, 'isTTY' );
+		}
+		expect( reportError ).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining( {
+				code: 'live_changed',
+				message:
+					'Since your last sync, Live has 2 content changes and 5 new comments. Publishing replaces the live database. Pulling keeps the live version but replaces your local database. To publish anyway, run the command again with --overwrite-live-changes.',
+			} )
 		);
 	} );
 
@@ -549,9 +586,13 @@ describe( 'CLI: studio push when the live site changed since the last sync', () 
 			runCommand( site.path, [ 'all' ], String( remoteSite.id ) )
 		).rejects.toMatchObject( {
 			code: 'live_changed',
-			message: expect.stringContaining( 'While the push ran, Live got 1 new or updated order.' ),
+			message: expect.stringContaining( 'Live had 1 new or updated order during the push.' ),
 		} );
 		expect( recordRemoteSitePublish ).not.toHaveBeenCalled();
+		expect( reported().at( -1 ) ).toMatchObject( {
+			code: 'live_changed',
+			summary: 'Live had 1 new or updated order during the push.',
+		} );
 	} );
 
 	it.each( [
@@ -583,9 +624,13 @@ describe( 'CLI: studio push when the live site changed since the last sync', () 
 			runCommand( site.path, [ 'all' ], String( remoteSite.id ) )
 		).rejects.toMatchObject( {
 			code: 'live_changed',
-			message: expect.stringContaining( 'Could not check Live' ),
+			message: expect.stringContaining( 'Couldn’t check Live for changes.' ),
 		} );
 		expect( wpcomSites.push ).not.toHaveBeenCalled();
+		expect( reported().at( -1 ) ).toMatchObject( {
+			code: 'live_changed',
+			summary: 'Couldn’t check Live for changes.',
+		} );
 	} );
 } );
 

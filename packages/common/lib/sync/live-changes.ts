@@ -75,26 +75,29 @@ function describeChanges( { posts, comments, siteDesign, orders = 0 }: LiveChang
 	);
 }
 
-function getLiveChangesMessage( siteName: string, changes: LiveChanges ): string {
-	return sprintf(
-		/* translators: 1: site name, 2: what changed, such as "2 content changes and 5 new comments" */
-		__(
-			'Since your last sync, %1$s has %2$s. Publishing the database replaces the live one, so those changes would be lost.'
-		),
-		siteName,
-		describeChanges( changes )
-	);
+export type LiveChangesMessage = { summary: string; message: string };
+
+function explainLiveChanges( summary: string ): LiveChangesMessage {
+	return {
+		summary,
+		message: `${ summary } ${ __(
+			'Publishing replaces the live database. Pulling keeps the live version but replaces your local database.'
+		) }`,
+	};
 }
 
 // For a push that stopped because the live site changed after the check before it.
-export function getChangedDuringPushMessage( siteName: string, changes: LiveChanges ): string {
-	return sprintf(
-		/* translators: 1: site name, 2: what changed, such as "2 content changes and 5 new comments" */
-		__(
-			'While the push ran, %1$s got %2$s. The push stopped before it replaced the live database, which would have lost those changes.'
-		),
-		siteName,
-		describeChanges( changes )
+export function getChangedDuringPushMessage(
+	siteName: string,
+	changes: LiveChanges
+): LiveChangesMessage {
+	return explainLiveChanges(
+		sprintf(
+			/* translators: 1: site name, 2: what changed, such as "2 content changes and 5 new comments" */
+			__( '%1$s had %2$s during the push.' ),
+			siteName,
+			describeChanges( changes )
+		)
 	);
 }
 
@@ -107,10 +110,8 @@ export type LiveChangesCheck =
 	// No sync of this connection included the database, so there is nothing to compare with.
 	| { kind: 'skipped' }
 	| { kind: 'unchanged' }
-	// Something changed live: refuse the push, or ask, with `message`.
-	| { kind: 'changed'; message: string }
-	// The check itself failed, so changes may be there: refuse the push, or ask, all the same.
-	| { kind: 'failed'; message: string };
+	// Whether changes were found or the check failed, refuse the push or ask.
+	| ( { kind: 'changed' | 'failed' } & LiveChangesMessage );
 
 /**
  * Asks the live site what changed since the connection's last database sync. Every Studio app
@@ -128,12 +129,12 @@ export async function checkLiveChanges( {
 	if ( connection?.databaseRestored ) {
 		return {
 			kind: 'changed',
-			message: sprintf(
-				/* translators: %s: site name */
-				__(
-					'The database of %s was restored from a server checkpoint since your last sync. Publishing the database replaces it, so what the restore brought back would be lost.'
-				),
-				siteName
+			...explainLiveChanges(
+				sprintf(
+					/* translators: %s: site name */
+					__( 'The database for %s was restored from a server checkpoint.' ),
+					siteName
+				)
 			),
 		};
 	}
@@ -144,20 +145,28 @@ export async function checkLiveChanges( {
 	let changes: LiveChanges;
 	try {
 		changes = await fetchChanges( since );
-	} catch ( error ) {
+	} catch {
 		return {
 			kind: 'failed',
-			message: sprintf(
-				/* translators: 1: site name, 2: error message */
-				__(
-					'Could not check %1$s for changes made since your last sync (%2$s). Publishing the database replaces the live one, so any such changes would be lost.'
-				),
-				siteName,
-				error instanceof Error ? error.message : String( error )
+			...explainLiveChanges(
+				sprintf(
+					/* translators: %s: site name */
+					__( 'Couldn’t check %s for changes.' ),
+					siteName
+				)
 			),
 		};
 	}
-	return hasLiveChanges( changes )
-		? { kind: 'changed', message: getLiveChangesMessage( siteName, changes ) }
-		: { kind: 'unchanged' };
+	if ( ! hasLiveChanges( changes ) ) return { kind: 'unchanged' };
+	return {
+		kind: 'changed',
+		...explainLiveChanges(
+			sprintf(
+				/* translators: 1: site name, 2: what changed, such as "2 content changes and 5 new comments" */
+				__( 'Since your last sync, %1$s has %2$s.' ),
+				siteName,
+				describeChanges( changes )
+			)
+		),
+	};
 }

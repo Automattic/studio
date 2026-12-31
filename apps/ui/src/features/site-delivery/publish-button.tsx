@@ -2,6 +2,7 @@ import { useTourProgress } from '@/data/queries/use-tour-progress';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getQualifyingLiveSites } from '@studio/common/lib/live-preview-site';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
+import { LIVE_CHANGED_CODE } from '@studio/common/lib/sync/live-changes';
 import {
 	Alert,
 	AlertTitle,
@@ -1445,7 +1446,9 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					aria-description={
 						setupError ??
 						( activity?.kind === 'error'
-							? activity.message
+							? activity.code === LIVE_CHANGED_CODE
+								? undefined
+								: activity.message
 							: pending || selectedPending
 							? activity?.direction === 'pull'
 								? __( 'Pulling…' )

@@ -278,6 +278,24 @@ export async function saveRemoteSite< Id extends SitesProviderId >(
 	} );
 }
 
+// SSH's account list uses the agent snapshot saved when the site was connected.
+export async function refreshSavedSshBotsAfterDelete(
+	siteId: string,
+	agent: string,
+	agents: ProviderSites[ 'ssh' ][ 'agents' ]
+): Promise< void > {
+	await updateConfig( ( config ) => {
+		const saved = config.remoteSites.find(
+			( entry ) => entry.provider === 'ssh' && String( entry.site.id ) === siteId
+		);
+		if ( ! saved ) return;
+		const site = saved.site as Pick< ProviderSites[ 'ssh' ], 'agents' | 'agentCards' >;
+		const current = agents ?? site.agents;
+		if ( current ) site.agents = current.filter( ( { id } ) => id !== agent );
+		if ( site.agentCards ) delete site.agentCards[ agent ];
+	} );
+}
+
 // Takes a site out of live mode. Local sites connected to it stay connected.
 export async function removeRemoteSite< Id extends SitesProviderId >(
 	provider: Id,

@@ -10,6 +10,7 @@ import {
 	getRemoteSites,
 	getSavedRemoteSites,
 	getSidebarSiteIds,
+	refreshSavedSshBotsAfterDelete,
 	rememberRemoteSite,
 } from '@studio/common/lib/remote-sites';
 import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
@@ -243,7 +244,15 @@ export async function runSitesAction(
 	if ( ! site ) {
 		throw new Error( `Studio has no ${ getProvider( provider.id ).label } site ${ id }.` );
 	}
-	return run( await config( provider ), action, values, site );
+	const credentials = await config( provider );
+	const result = await run( credentials, action, values, site );
+	if ( provider.id === 'ssh' && action === 'deleteBot' ) {
+		const agents = await sites( provider )
+			.conversations?.agents?.( credentials, site.id )
+			.catch( () => null );
+		await refreshSavedSshBotsAfterDelete( id, values.agent.trim(), agents ?? undefined );
+	}
+	return result;
 }
 
 // What a selective pull needs: the latest backup, and the files in it.
@@ -333,8 +342,10 @@ export async function addBotToSite(
 export async function listConversationAgents(
 	provider: SitesProvider,
 	id: Site[ 'id' ]
-): Promise< SiteAgent[] > {
-	return ( await sites( provider ).conversations?.agents?.( await config( provider ), id ) ) ?? [];
+): Promise< SiteAgent[] | null > {
+	return (
+		( await sites( provider ).conversations?.agents?.( await config( provider ), id ) ) ?? null
+	);
 }
 
 export async function getSiteConversation(

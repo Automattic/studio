@@ -949,7 +949,8 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 	// The conversations one of the site's agents keeps on the site, for the user to read.
 	conversations?: {
 		// The agents that can take part, under the ids the conversations use.
-		agents?( config: Config | undefined, id: Site[ 'id' ] ): Promise< SiteAgent[] >;
+		// Null means the site could not list agents; an empty list means none are available.
+		agents?( config: Config | undefined, id: Site[ 'id' ] ): Promise< SiteAgent[] | null >;
 		list(
 			config: Config | undefined,
 			id: Site[ 'id' ],
@@ -1358,7 +1359,7 @@ export type SiteAutomationAction =
 	| 'changeAutomation'
 	| 'editAutomation';
 
-export type SiteBotAction = 'createBot' | 'readBot' | 'updateBot';
+export type SiteBotAction = 'createBot' | 'readBot' | 'updateBot' | 'deleteBot';
 
 type SiteBotSkill = { name: string; description: string; instructions: string };
 

@@ -841,6 +841,15 @@ const FILE_WRITERS = new Set( [ 'Bash', 'Write', 'Edit' ] );
 const changesSite = ( tool: AgentToolAny, params: unknown ) =>
 	FILE_WRITERS.has( tool.name ) || ( tool.name === 'wp_cli' && ! onlyReads( tool, params ) );
 
+// A plugin or theme command changes the commands and the code that the next command finds, and
+// two installs write the same folders.
+const PLUGIN_OR_THEME_COMMAND = /^\s*(?:plugin|theme)\s/;
+const runsInOrder = ( tool: AgentToolAny, params: unknown ) =>
+	tool.name === 'wp_cli' &&
+	PLUGIN_OR_THEME_COMMAND.test(
+		String( ( params as { command?: unknown } | null )?.command ?? '' )
+	);
+
 function toToolDefinition(
 	host: StudioAgentHost,
 	root: string,
@@ -861,7 +870,11 @@ function toToolDefinition(
 		promptSnippet: ( tool as ToolPromptFields ).promptSnippet,
 		execute: ( toolCallId, params, signal, onUpdate ) =>
 			callOrder.run(
-				{ toolName: tool.name, changesSite: changesSite( tool, params ) },
+				{
+					toolName: tool.name,
+					changesSite: changesSite( tool, params ),
+					inOrder: runsInOrder( tool, params ),
+				},
 				async () => {
 					// pi checks for Stop before it starts a call, and this one may have waited since.
 					signal?.throwIfAborted();

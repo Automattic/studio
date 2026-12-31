@@ -4,12 +4,13 @@ import { createCallOrder } from '@studio/agent/node/runtime/call-order';
 const tick = ( ms: number ) => new Promise< void >( ( resolve ) => setTimeout( resolve, ms ) );
 const changes = ( toolName: string ) => ( { toolName, changesSite: true } );
 const reads = ( toolName: string ) => ( { toolName, changesSite: false } );
+const install = ( toolName: string ) => ( { toolName, changesSite: true, inOrder: true } );
 
 describe( 'the order of the tool calls of one message', () => {
 	const logged = () => {
 		const order = createCallOrder();
 		const log: string[] = [];
-		const call = ( tool: ReturnType< typeof changes >, name: string, ms = 0 ) =>
+		const call = ( tool: Parameters< typeof order.run >[ 0 ], name: string, ms = 0 ) =>
 			order.run( tool, async () => {
 				log.push( `${ name } starts` );
 				await tick( ms );
@@ -103,6 +104,41 @@ describe( 'the order of the tool calls of one message', () => {
 		] );
 
 		expect( log ).toEqual( [ 'fast', 'slow' ] );
+	} );
+
+	it( 'runs a WP-CLI change only after the plugin install written before it', async () => {
+		const { log, call } = logged();
+
+		await Promise.all( [
+			call( install( 'wp_cli' ), 'install', 20 ),
+			call( changes( 'wp_cli' ), 'activate module' ),
+		] );
+
+		expect( log ).toEqual( [
+			'install starts',
+			'install ends',
+			'activate module starts',
+			'activate module ends',
+		] );
+	} );
+
+	it( 'runs a plugin install only after the WP-CLI changes written before it', async () => {
+		const { log, call } = logged();
+
+		await Promise.all( [
+			call( changes( 'wp_cli' ), 'option', 20 ),
+			call( install( 'wp_cli' ), 'first install', 20 ),
+			call( install( 'wp_cli' ), 'second install' ),
+		] );
+
+		expect( log ).toEqual( [
+			'option starts',
+			'option ends',
+			'first install starts',
+			'first install ends',
+			'second install starts',
+			'second install ends',
+		] );
 	} );
 
 	it( 'goes on after a writer that failed, and passes that failure on', async () => {

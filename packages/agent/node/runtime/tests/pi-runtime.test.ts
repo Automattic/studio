@@ -1241,6 +1241,65 @@ describe( 'pi runtime', () => {
 		expect( log ).toEqual( [ 'option update blogname Hi', 'read', 'read', 'option get blogname' ] );
 	} );
 
+	it( 'runs a WP-CLI change after the plugin install written before it, and other WP-CLI changes side by side', async () => {
+		const log: string[] = [];
+		const live = {
+			path: '/var/www',
+			url: 'https://example.com',
+			drafts: '/home/deploy/.studio-sync/drafts',
+			wpCli: vi.fn( async ( args: string[] ) => {
+				const command = args.join( ' ' );
+				log.push( `${ command } starts` );
+				const slow = command.startsWith( 'plugin install' ) || command.endsWith( 'A' );
+				await new Promise( ( resolve ) => setTimeout( resolve, slow ? 30 : 0 ) );
+				log.push( `${ command } ends` );
+				return { exitCode: 0, stdout: '', stderr: '' };
+			} ),
+			files: {} as LiveSiteAccess[ 'files' ],
+			close: vi.fn( async () => undefined ),
+		};
+		host.openLiveSite = vi.fn( async () => live );
+		const wpCli = ( command: string ) =>
+			getCreatedTool( 'wp_cli' ).execute( command, { nameOrPath: 'Blog', command } );
+		try {
+			await runRuntime( {
+				prompt: 'hello',
+				model: 'fast',
+				session: newSession(),
+				activeSite: {
+					id: 'ssh:deploy@example.com:/var/www',
+					name: 'Blog',
+					path: '',
+					running: false,
+					remoteSite: 'ssh:deploy@example.com:/var/www',
+					url: 'https://example.com',
+				},
+			} );
+			// The model sends each pair in one message, and its calls start together.
+			await Promise.all( [
+				wpCli( 'plugin install jetpack --activate' ),
+				wpCli( 'jetpack module activate contact-form' ),
+			] );
+			await Promise.all( [
+				wpCli( 'option update blogname A' ),
+				wpCli( 'option update blogname B' ),
+			] );
+		} finally {
+			delete host.openLiveSite;
+		}
+
+		expect( log ).toEqual( [
+			'plugin install jetpack --activate starts',
+			'plugin install jetpack --activate ends',
+			'jetpack module activate contact-form starts',
+			'jetpack module activate contact-form ends',
+			'option update blogname A starts',
+			'option update blogname B starts',
+			'option update blogname B ends',
+			'option update blogname A ends',
+		] );
+	} );
+
 	it( 'does not run a call that was waiting when the user stopped the turn', async () => {
 		await runRuntime( { prompt: 'hello', model: 'balanced', session: newSession() } );
 		const stop = new AbortController();

@@ -49,11 +49,12 @@ case "$*" in
 		case "$2" in *"function_exists( 'wp_get_agents' )"*"method_exists( \\$agent, 'is_human_facing' ) && \\$agent->is_human_facing()"*) ;; *) exit 1 ;; esac
 		agents='[]'
 		home="\${FAKE_AGENT_ORIGIN:-https://acme.test}"
+		[ "$FAKE_MULTISITE" = true ] && [ -n "$FAKE_URL" ] && home="https://$FAKE_URL"
 		if [ -n "$FAKE_AGENTS" ]; then
 			# wp_get_agents() includes editor and internal; only editor is human-facing.
 			agents=$(printf '[{"id":"editor","name":"Editor","card":"%s/?rest_route=/agents-api/v1/agent/editor/agent-card.json","icon":"https://acme.test/editor.png"}]' "$home")
 		fi
-		printf '{"home":"%s","name":"Acme","contentDir":"%s/wp-content","multisite":%s,"agents":%s}\\n' "$home" "$PWD" "\${FAKE_MULTISITE:-false}" "$agents" ;;
+		printf '{"home":"%s","name":"Acme","contentDir":"%s/wp-content","multisite":%s,"network":%s,"agents":%s}\\n' "$home" "$PWD" "\${FAKE_MULTISITE:-false}" "\${FAKE_NETWORK:-[]}" "$agents" ;;
 	*) exit 1 ;;
 esac
 `;
@@ -86,13 +87,29 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 
 	it( 'connects a multisite network with its human-facing agents', async () => {
 		vi.stubEnv( 'FAKE_MULTISITE', 'true' );
+		vi.stubEnv( 'FAKE_NETWORK', '[{"name":"News","url":"https://news.acme.test/"}]' );
 		vi.stubEnv( 'FAKE_AGENTS', '1' );
 		await expect(
 			sshSites.resolve!( undefined, { input: { host: 'deploy@acme.test', path: site() } } )
 		).resolves.toMatchObject( {
 			multisite: true,
+			networkSites: [ { name: 'News', address: 'news.acme.test' } ],
 			agents: [ { id: 'editor', name: 'Editor' } ],
 		} );
+	} );
+
+	it( 'connects one site of a network by itself', async () => {
+		const input = { host: 'deploy@acme.test', path: site(), site: 'https://News.acme.test/' };
+		await expect( sshSites.resolve!( undefined, { input } ) ).rejects.toMatchObject( {
+			code: 'ssh_probe',
+		} );
+		vi.stubEnv( 'FAKE_MULTISITE', 'true' );
+		const remote = await sshSites.resolve!( undefined, { input } );
+		expect( remote ).toMatchObject( {
+			id: `deploy@acme.test:${ input.path }?site=news.acme.test`,
+			url: 'https://news.acme.test',
+		} );
+		await expect( sshSites.resolve!( undefined, { id: remote.id } ) ).resolves.toEqual( remote );
 	} );
 
 	it.each( [ false, true ] )( 'probes a site by ID (Agents API: %s)', async ( available ) => {

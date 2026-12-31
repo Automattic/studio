@@ -1288,21 +1288,27 @@ export interface SiteApprovalTool {
 	label: string;
 }
 
-// What a bot does by itself on a site.
+/** What a site does by itself, on a schedule or when another service asks. */
 export interface SiteAutomation {
 	id: string;
 	name: string;
-	// What it asks each time, and the step of the automation that holds it.
-	message: string;
-	step: string;
-	// The site's bot it messages and the conversation it answers in. Without them it messages one elsewhere.
+	// The step that holds what it asks a bot, or AI, each time. Not every automation asks.
+	asks?: { step: string; of: 'message' | 'ai' };
+	// The site's bot it messages and the conversation it answers in. Without them, a message goes elsewhere.
 	bot?: string;
 	conversation?: string;
+	// What it reads first, by name, and its web address.
+	source?: string;
+	reads?: string;
+	// Where the result goes: a service, or a kind of post and the status it gets.
+	destination?: { name: string; postType?: string; status?: string };
+	// What the site files it under, when that isn't its own name.
+	group?: string;
+	// Whether it runs as a person, such as whoever approved it.
+	owned: boolean;
 	// A cron expression on the site's clock, or one of the site's named schedules, such as `daily`.
 	// `webhook` waits for another service, and `manual` for a person.
 	schedule: string;
-	// The web address it reads first.
-	reads?: string;
 	paused: boolean;
 	// Paused because the person it ran as left the site. Whoever resumes it takes their place.
 	ownerLeft?: boolean;
@@ -1314,7 +1320,21 @@ export interface SiteAutomation {
 	failed: boolean;
 }
 
-export type SiteAutomationAction = 'automations' | 'changeAutomation' | 'editAutomation';
+/** The automations of one site. A WordPress network answers for each of its sites. */
+export interface SiteAutomations {
+	// Its address, without a scheme. Changes name it.
+	site: string;
+	name: string;
+	automations: SiteAutomation[];
+	// It didn't answer.
+	failed?: boolean;
+}
+
+export type SiteAutomationAction =
+	| 'automations'
+	| 'automationMessage'
+	| 'changeAutomation'
+	| 'editAutomation';
 
 export type SiteBotAction = 'createBot' | 'readBot' | 'updateBot';
 

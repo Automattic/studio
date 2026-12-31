@@ -1,6 +1,7 @@
-import { validateBlocks } from '@studio/agent/core/block-validator';
+import { serializeBlocks, validateBlocks } from '@studio/agent/core/block-validator';
 import { fromBase64, toBase64 } from '@studio/agent/core/bytes';
 import { inspectPage } from '@studio/agent/core/design-inspection';
+import { renderDocument } from '@studio/agent/core/document-views';
 import { auditPerformance } from '@studio/agent/core/performance-audit';
 import { platform } from '@studio/agent/core/platform';
 import { auditSeo } from '@studio/agent/core/seo-audit';
@@ -23,6 +24,8 @@ const jobs = {
 	screenshot: captureScreenshotBuffer,
 	inspectDesign: inspectPage,
 	validateBlocks,
+	serializeBlocks,
+	renderDocument,
 	auditPerformance,
 	auditSeo,
 };

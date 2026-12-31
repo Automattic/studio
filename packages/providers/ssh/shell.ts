@@ -4,7 +4,7 @@ import { createReadStream, existsSync } from 'node:fs';
 import { lstat, mkdir, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { Readable } from 'node:stream';
+import { Duplex, Readable } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { __, sprintf } from '@wordpress/i18n';
 import { RemoteSiteError } from '../errors';
@@ -22,6 +22,7 @@ import {
 import { shellServer } from './shell-server';
 import type { SshTarget } from './address';
 import { connectKeeper, startKeeper, type Keeper } from './keeper';
+import { restrictWindowsFolder, windowsExecutable } from './private-folder';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 
 export { inSite, shellQuote, syncFolder, wpJson, type SshConnection } from './script';
@@ -37,13 +38,9 @@ export function requireSingleSite( site: SshConnection ): void {
 	}
 }
 
-// Windows ships the OpenSSH client, which an app's PATH doesn't always include.
+// Windows ships the OpenSSH client.
 export function sshExecutable(): string {
-	const bundled =
-		process.platform === 'win32' && process.env.SystemRoot
-			? path.join( process.env.SystemRoot, 'System32', 'OpenSSH', 'ssh.exe' )
-			: undefined;
-	return bundled && existsSync( bundled ) ? bundled : 'ssh';
+	return windowsExecutable( 'OpenSSH', 'ssh.exe' ) ?? 'ssh';
 }
 
 interface ConnectOptions {
@@ -56,14 +53,15 @@ interface ConnectOptions {
 // `remoteCommand` is what the server's login shell gets: `fromStdin` or `oneLine( … )`.
 function sshArgs(
 	{ destination, port, identity }: SshHost,
-	remoteCommand: string,
+	remoteCommand: string | undefined,
 	{
 		acceptNewHostKey = false,
 		compress = false,
 		control,
 		master = false,
 		persist = 300,
-	}: ConnectOptions & { compress?: boolean; persist?: number }
+		forward,
+	}: ConnectOptions & { compress?: boolean; persist?: number; forward?: string }
 ): string[] {
 	// Without a terminal or prompts, a key ssh can't use fails instead of waiting.
 	const options = [
@@ -84,6 +82,9 @@ function sshArgs(
 					`IdentityFile="${ identity.key }"`,
 					'IdentitiesOnly=yes',
 					`UserKnownHostsFile="${ identity.knownHosts }"`,
+					// `IdentitiesOnly` still offers the keys the user's config names.
+					'IdentityAgent=none',
+					'PubkeyAcceptedKeyTypes=ssh-ed25519',
 			  ]
 			: [] ),
 		...( control
@@ -98,9 +99,10 @@ function sshArgs(
 		...( compress ? [ '-C' ] : [] ),
 		...options.flatMap( ( option ) => [ '-o', option ] ),
 		...( port ? [ '-p', String( port ) ] : [] ),
+		...( forward ? [ '-W', forward ] : [] ),
 		'--',
 		destination,
-		remoteCommand,
+		...( remoteCommand ? [ remoteCommand ] : [] ),
 	];
 }
 
@@ -173,6 +175,28 @@ function sshError(
 			);
 		}
 		if ( stderr.includes( 'Permission denied' ) ) {
+			// The server also denies access when ssh had no key to offer.
+			const unusableKey = /^(?:Permissions .* are too open\.|Load key .*)$/m.exec( stderr )?.[ 0 ];
+			if ( unusableKey ) {
+				return new RemoteSiteError(
+					sprintf(
+						// translators: %s: the reason ssh reported, in English
+						__( 'SSH on this computer couldn’t use the private key: %s' ),
+						unusableKey
+					),
+					'ssh_auth'
+				);
+			}
+			if ( target.identity ) {
+				return new RemoteSiteError(
+					sprintf(
+						// translators: %s: an SSH destination, such as deploy@example.com
+						__( '%s didn’t accept the SSH key WordPress Studio added to the site. Try again.' ),
+						target.destination
+					),
+					'ssh_auth'
+				);
+			}
 			return new RemoteSiteError(
 				sprintf(
 					// translators: %s: an SSH destination, such as deploy@example.com
@@ -379,13 +403,13 @@ function controlCommand(
 }
 
 // The folder that holds the connections kept between processes: this user's alone, since a
-// connection in it runs commands on the server without signing in. Windows gives each user a
-// temporary folder of their own.
+// connection in it runs commands on the server without signing in.
 async function keptConnectionsFolder(): Promise< string | undefined > {
 	if ( process.platform === 'win32' ) {
 		const folder = keptConnectionsFolderPath();
 		await mkdir( folder ).catch( () => undefined );
-		return ( await lstat( folder ).catch( () => undefined ) )?.isDirectory() ? folder : undefined;
+		const isFolder = ( await lstat( folder ).catch( () => undefined ) )?.isDirectory();
+		return isFolder && ( await restrictWindowsFolder( folder ) ) ? folder : undefined;
 	}
 	const { uid } = os.userInfo();
 	const folder = keptConnectionsFolderPath();
@@ -393,6 +417,15 @@ async function keptConnectionsFolder(): Promise< string | undefined > {
 	const stats = await lstat( folder ).catch( () => undefined );
 	const own = stats?.isDirectory() && stats.uid === uid && ( stats.mode & 0o077 ) === 0;
 	return own ? folder : undefined;
+}
+
+function keptConnectionPath( target: SshHost, folder: string ): string {
+	// Short: a socket's path can't be much longer than 100 bytes.
+	const hash = createHash( 'sha256' )
+		.update( JSON.stringify( [ target.destination, target.port ?? null ] ) )
+		.digest( 'hex' )
+		.slice( 0, 12 );
+	return path.join( folder, `${ keptConnectionOwner() }-${ hash }` );
 }
 
 // How long a process waits for another to sign in to the same server, and after which a lock
@@ -418,12 +451,7 @@ async function openKept< T >(
 	if ( ! folder ) {
 		return undefined;
 	}
-	// Short: a socket's path can't be much longer than 100 bytes.
-	const hash = createHash( 'sha256' )
-		.update( JSON.stringify( [ target.destination, target.port ?? null ] ) )
-		.digest( 'hex' )
-		.slice( 0, 12 );
-	const base = path.join( folder, `${ keptConnectionOwner() }-${ hash }` );
+	const base = keptConnectionPath( target, folder );
 	const lock = `${ base }.lock`;
 	const announce = () => {
 		onConnecting?.();
@@ -616,6 +644,60 @@ export async function withSsh< T >(
 	} finally {
 		await ssh.close();
 	}
+}
+
+/**
+ * A connection to `address` as the server reaches it, over the kept connection if there is one. A
+ * keeper only runs commands, so ssh signs in separately there. `failure` resolves once ssh ends,
+ * with the reason if it failed.
+ */
+export async function forwardSsh(
+	target: SshHost,
+	address: string
+): Promise< { stream: Duplex; failure: Promise< Error | undefined > } > {
+	const folder = process.platform === 'win32' ? undefined : await keptConnectionsFolder();
+	const base = folder && keptConnectionPath( target, folder );
+	const control = base && existsSync( base ) ? base : undefined;
+	const child = spawn(
+		sshExecutable(),
+		sshArgs( target, undefined, { control, forward: address } ),
+		{
+			stdio: [ 'pipe', 'pipe', 'pipe' ],
+			windowsHide: true,
+		}
+	);
+	let stderr = '';
+	child.stderr.on( 'data', ( chunk: Buffer ) => ( stderr += chunk ) );
+	const failure = new Promise< Error | undefined >( ( resolve ) => {
+		child.on( 'error', ( error ) => resolve( spawnError( error ) ) );
+		child.on( 'close', ( exitCode ) => {
+			// Without an exit code, it was stopped here, perhaps just after it said what failed.
+			if ( exitCode === 0 || ( exitCode === null && ! stderr ) ) {
+				resolve( undefined );
+			} else if ( /open failed|forwarding/i.test( stderr ) ) {
+				// Signed in, but nothing answers at the address, or the server doesn't allow forwarding.
+				resolve(
+					new RemoteSiteError(
+						sprintf(
+							// translators: 1: a site's address, such as localhost:8881. 2: an SSH destination, such as deploy@example.com
+							__(
+								'Could not reach the site at %1$s on %2$s. Check that the site is running and that the server allows SSH forwarding.'
+							),
+							address,
+							target.destination
+						),
+						'ssh_forward'
+					)
+				);
+			} else {
+				resolve( sshError( target, 255, stderr ) );
+			}
+		} );
+	} );
+	const stream = Duplex.from( { readable: child.stdout, writable: child.stdin } );
+	stream.on( 'error', () => undefined );
+	stream.on( 'close', () => child.kill() );
+	return { stream, failure };
 }
 
 // Studio's own WP-CLI, which each Studio process names in STUDIO_WP_CLI_PHAR, named by its hash.

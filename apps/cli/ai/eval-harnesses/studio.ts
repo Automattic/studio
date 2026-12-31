@@ -30,6 +30,14 @@ import { matchesStopRule } from 'cli/ai/eval-stop';
 import { type ModelRequestRecord } from 'cli/ai/eval-timing';
 import { cliAgentHost, connectedRemoteSites } from 'cli/ai/host';
 import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
+import { saveSnapshotToConfig } from 'cli/lib/snapshots';
+import { uiSettings } from 'cli/ai/ui-control';
+import { requireAuthToken } from 'cli/lib/wpcom-auth';
+import type {
+	UiControlAction,
+	UiControlResult,
+	UiTabState,
+} from '@studio/agent/protocol/ui-control';
 import type { HarnessInput, HarnessContext, HarnessTranscript } from './types';
 
 function extractToolCalls( event: AgentSessionEvent ) {
@@ -126,6 +134,60 @@ function extractToolResult( event: AgentSessionEvent ): {
 	};
 }
 
+// Saves a made-up preview in the case's config, as the real command does once WordPress.com has
+// built one.
+async function createFakePreview( site: HostSite ) {
+	const { id: userId } = await requireAuthToken();
+	const id = Date.now();
+	const url = `https://studio-eval-preview-${ id }.wpcomstaging.com`;
+	const name = `${ site.name } Preview`;
+	return saveSnapshotToConfig( site.path, { id, name, url }, userId, name );
+}
+
+// Stands in for a Studio app whose UI the agent controls: the email log is closed, and there are
+// two more chats.
+function createFakeApp() {
+	let tabs: UiTabState[] = [
+		{ id: 'tab-1', kind: 'frontend', path: '/', title: 'Home', selected: true },
+	];
+	const chats = [ 'Pick a font', 'Fix the footer' ].map( ( title, index ) => ( {
+		id: `chat-${ index + 1 }`,
+		title,
+		archived: false,
+		pinned: false,
+		running: false,
+	} ) );
+	return async ( action: UiControlAction ): Promise< UiControlResult > => {
+		switch ( action.type ) {
+			case 'state.get':
+				return {
+					ok: true,
+					data: { panel: tabs.length ? 'open' : 'closed', sidebar: 'open', tabs, settings: null },
+				};
+			case 'tabs.open': {
+				const id = `tab-${ tabs.length + 1 }`;
+				tabs = [
+					...tabs.map( ( tab ) => ( { ...tab, selected: false } ) ),
+					{
+						id,
+						kind: action.kind ?? 'frontend',
+						path: action.path ?? '/',
+						title: null,
+						selected: true,
+					},
+				];
+				return { ok: true, data: { tabs } };
+			}
+			case 'chats.list':
+				return { ok: true, data: { chats } };
+			case 'chats.update':
+				return { ok: true, data: { id: action.sessionId, ...action.patch } };
+			default:
+				return { ok: true };
+		}
+	};
+}
+
 export async function runStudioConversation(
 	input: HarnessInput,
 	ctx: HarnessContext
@@ -152,6 +214,8 @@ export async function runStudioConversation(
 		// The real sendFeedback files a report with the Studio team under the eval user's login,
 		// so a case that fails by sending feedback would still deliver it.
 		sendFeedback: async () => ( { feedbackId: 0 } ),
+		// A real preview is a site hosted on the eval user's account.
+		previews: { ...cliAgentHost.previews, create: createFakePreview },
 	};
 	// Seeded connections are made up, so filling them in from the account would report them gone.
 	const host = ctx.seededRemoteSites
@@ -164,7 +228,17 @@ export async function runStudioConversation(
 		  }
 		: evalHost;
 	const agent = createAgent( {
-		host: input.ui ? { ...host, ui: { showArtifact: () => {}, reloadPreview: () => {} } } : host,
+		host:
+			input.ui || input.uiControl
+				? {
+						...host,
+						ui: {
+							showArtifact: () => {},
+							reloadPreview: () => {},
+							...( input.uiControl && { control: createFakeApp(), settings: uiSettings } ),
+						},
+				  }
+				: host,
 	} );
 	const resolvedModel =
 		input.model && findAiModel( input.model )

@@ -22,6 +22,7 @@ import { ConfigTooNewError, getConfigPath, readConfig } from '@studio/common/lib
 import { refreshAgentPlugins } from '@studio/common/lib/connect-agent-app';
 import { prepareErrorEvent, setErrorReporter } from '@studio/common/lib/error-reporting';
 import { getOrCreateSentryUserId, readSentryUserId } from '@studio/common/lib/install';
+import { startAutomations } from 'src/modules/ai-agent/run-manager';
 import { getSentryReleaseInfo } from '@studio/common/lib/sentry-release';
 import { runStartupTasks } from '@studio/common/lib/startup-tasks';
 import { suppressPunycodeWarning } from '@studio/common/lib/suppress-punycode-warning';
@@ -30,6 +31,7 @@ import {
 	readQuitSitesBehavior,
 	writeQuitSitesBehavior,
 } from '@studio/common/lib/user-settings/user-preferences';
+import { isVoiceInputEnabled } from '@studio/common/lib/voice-input';
 import { updateSiteMetadata } from '@studio/common/sites/metadata';
 import { closeKeptSshConnections, ownKeptSshConnections } from '@studio/providers/ssh-owner';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -59,12 +61,15 @@ import {
 import { handOffToRunningUpdateInstall } from 'src/lib/macos-update-install';
 import { setSentryWpcomUserIdMain } from 'src/lib/main-sentry-utils';
 import { maybePromptNightlySwitch, startNightlyPromptPoller } from 'src/lib/nightly-prompt';
-import { canAnnotateWebview } from 'src/lib/preview-browser';
+import { canAnnotateWebview, canAttachWebviewImage } from 'src/lib/preview-browser';
 import { forwardPreviewShortcut, isPreviewFindShortcut } from 'src/lib/preview-shortcuts';
 import { parseWebUrl } from 'src/lib/shell-open-external-wrapper';
 import { getSites, stopAllServers } from 'src/lib/sites';
+import { prepareSpareWordPress } from 'src/lib/spare-wordpress';
 import { refreshSpotlightIndex, setupSpotlight } from 'src/lib/spotlight';
+import { setupSystemSpeech } from 'src/lib/system-speech';
 import { recordTracksEvent, TRACKS_EVENTS } from 'src/lib/tracks';
+import { getDefenderPromptAnswer } from 'src/lib/windows-helpers';
 import { setupLogging } from 'src/logging';
 import {
 	createMainWindow,
@@ -80,6 +85,7 @@ import { stopCliCommands } from 'src/modules/cli/lib/execute-command';
 import { autoInstallLinuxCliIfNeeded } from 'src/modules/cli/lib/linux-installation-manager';
 import { autoInstallMacOSCliIfNeeded } from 'src/modules/cli/lib/macos-installation-manager';
 import { autoInstallWindowsCliIfNeeded } from 'src/modules/cli/lib/windows-installation-manager';
+import { closeAllTerminals } from 'src/modules/terminal/terminals';
 import { getBundledNodeBinaryPath, getCliPath, getWpCliPharPath } from 'src/storage/paths';
 import { setupMenu } from 'src/menu';
 import { getAutoUpdaterState, setupUpdates } from 'src/updates';
@@ -151,10 +157,14 @@ function handleSitePreviewPopups( contents: WebContents ) {
 				} );
 			if ( image )
 				group(
-					{
-						label: __( 'Attach image to chat' ),
-						click: () => sendPreviewAction( { action: 'attach-image', url: srcURL } ),
-					},
+					...( canAttachWebviewImage( contents )
+						? [
+								{
+									label: __( 'Attach image to chat' ),
+									click: () => sendPreviewAction( { action: 'attach-image', url: srcURL } ),
+								},
+						  ]
+						: [] ),
 					{ label: __( 'Save image as…' ), click: () => contents.downloadURL( srcURL ) },
 					{
 						label: __( 'Copy image' ),
@@ -348,6 +358,7 @@ async function appBoot() {
 
 	// The WP-CLI the SSH sites provider runs on the servers it reaches, when it connects a site here.
 	process.env.STUDIO_WP_CLI_PHAR = getWpCliPharPath();
+	setupSystemSpeech();
 	// The SSH connections the chats keep between turns close when the app quits.
 	ownKeptSshConnections();
 
@@ -598,9 +609,19 @@ async function appBoot() {
 
 		// By default Electron automatically approves all permissions requests (e.g. notifications, webcam)
 		// We'll opt-in to permissions we specifically need instead.
-		session.defaultSession.setPermissionRequestHandler( ( webContents, permission, callback ) => {
-			callback( false );
-		} );
+		session.defaultSession.setPermissionRequestHandler(
+			( webContents, permission, callback, details ) => {
+				// The microphone, for voice input in the app's own window. Never the camera.
+				callback(
+					permission === 'media' &&
+						'mediaTypes' in details &&
+						details.mediaTypes?.length === 1 &&
+						details.mediaTypes[ 0 ] === 'audio' &&
+						new URL( details.requestingUrl ).origin === new URL( getCurrentRendererUrl() ).origin &&
+						isVoiceInputEnabled()
+				);
+			}
+		);
 
 		session.defaultSession.webRequest.onBeforeSendHeaders(
 			{ urls: YOUTUBE_EMBED_URL_PATTERNS },
@@ -630,7 +651,8 @@ async function appBoot() {
 				"font-src 'self' https://fonts.gstatic.com",
 				process.env.NODE_ENV === 'development'
 					? "script-src 'self' 'unsafe-eval' 'unsafe-inline' data: http://localhost:*"
-					: "script-src 'self'",
+					: // wasm-unsafe-eval: the terminal's engine is WebAssembly. It doesn't allow eval().
+					  "script-src 'self' 'wasm-unsafe-eval'",
 				// Site preview uses `<webview>` to host local WordPress sites
 				// served from arbitrary localhost ports and (optionally) HTTPS
 				// custom domains.
@@ -702,11 +724,13 @@ async function appBoot() {
 		await initializeTour();
 
 		await createMainWindow();
+		startAutomations();
 
 		void setupSentryUserId().catch( Sentry.captureException );
 
 		void maybePromptNightlySwitch().catch( Sentry.captureException );
 		startNightlyPromptPoller();
+		prepareSpareWordPress();
 
 		// The app's first run is when no stat was ever bumped.
 		const isFirstLaunch = ! Object.keys( ( await readConfig() ).stats.lastBump ).length;
@@ -736,6 +760,7 @@ async function appBoot() {
 		// dedicated flag, or it will silently report true on every launch. See the analytics design doc.
 		void recordTracksEvent( TRACKS_EVENTS.APP_LAUNCH, {
 			is_first_launch: isFirstLaunch,
+			defender_prompt_answer: await getDefenderPromptAnswer(),
 		} ).catch( ( err ) => Sentry.captureException( err ) );
 
 		await autoInstallWindowsCliIfNeeded();
@@ -924,6 +949,7 @@ async function appBoot() {
 		stopCliEventsSubscriber();
 		stopCliCommands();
 		closeKeptSshConnections();
+		closeAllTerminals();
 
 		void ( async () => {
 			try {

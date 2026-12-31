@@ -325,6 +325,13 @@ describe( 'global skills', () => {
 			expect( await names() ).toEqual( [] );
 		} );
 
+		it( 'gives an agent only the global skills picked for it, and the site’s own', async () => {
+			const read = async ( picked: string[] ) =>
+				( await readSkillsForAgent( site, picked ) ).map( ( { name } ) => name );
+			expect( await read( [] ) ).toEqual( [ 'lookbook-post' ] );
+			expect( await read( [ 'brand-voice' ] ) ).toEqual( [ 'lookbook-post', 'brand-voice' ] );
+		} );
+
 		it( 'never deletes a global skill from a site', async () => {
 			await expect( removeSiteAgentFile( site, 'skills', 'brand-voice' ) ).rejects.toThrow(
 				'Unknown skills file'

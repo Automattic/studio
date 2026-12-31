@@ -23,6 +23,9 @@ const FILES: Record< string, string | Buffer > = {
 	'theme/mixed-endings.txt': 'one\r\ntwo\nthree\r\n',
 	'theme/crlf-bom.txt': `﻿${ numbered( 8, '\r\n' ) }`,
 	'theme/quotes.txt': 'a “quoted” line   \nnext\n',
+	'@types/global.d.ts': 'export {};\n',
+	'my notes/two words.txt': 'plain space\n',
+	'my notes/two\u3000words.txt': 'ideographic space\n',
 };
 
 let root: string;
@@ -83,7 +86,32 @@ const browserTools = () =>
 
 it.each< [ string, string, object ] >( [
 	[ 'reads a file', 'Read', { path: 'theme/style.css' } ],
-	[ 'reads part of a file', 'Read', { path: '@theme/style.css', offset: 2, limit: 1 } ],
+	[ 'reads part of a file', 'Read', { path: 'theme/style.css', offset: 2, limit: 1 } ],
+	[ 'reads a file in a folder that starts with @', 'Read', { path: '@types/global.d.ts' } ],
+	[ 'reads a name as written', 'Read', { path: 'my notes/two\u3000words.txt' } ],
+	[ 'reads a name under another space', 'Read', { path: 'my notes/two\u00A0words.txt' } ],
+	[
+		'edits a name under another space',
+		'Edit',
+		{
+			path: 'my\u00A0notes/two words.txt',
+			edits: [ { oldText: 'plain', newText: 'ordinary' } ],
+		},
+	],
+	[ 'writes a name as written', 'Write', { path: 'my notes/a\u00A0b.txt', content: 'x' } ],
+	[ 'lists a folder under another space', 'Ls', { path: 'my\u00A0notes' } ],
+	[
+		'finds files in a folder under another space',
+		'Glob',
+		{ pattern: '*', path: 'my\u00A0notes' },
+	],
+	[ 'lists a missing folder under other spaces', 'Ls', { path: 'no\u00A0folder' } ],
+	[ 'lists a file under another space', 'Ls', { path: 'my\u00A0notes/two words.txt' } ],
+	[
+		'finds files in a missing folder under other spaces',
+		'Glob',
+		{ pattern: '*', path: 'no\u00A0folder' },
+	],
 	[ 'reads past the end of a file', 'Read', { path: 'theme/style.css', offset: 99 } ],
 	[ 'reads a file with too many lines', 'Read', { path: 'theme/many-lines.txt', offset: 5 } ],
 	[ 'reads a file with too many bytes', 'Read', { path: 'theme/heavy-lines.txt' } ],

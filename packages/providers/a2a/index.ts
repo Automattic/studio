@@ -1,8 +1,14 @@
 import { createAssistantMessageEventStream } from '@earendil-works/pi-ai/utils/event-stream';
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
-import { createRpcRequest, requestHeaders, type EndpointOptions } from './request';
-import type { AgentClient, AiConnection, Mention } from '../types';
+import { createRpcRequest, requestHeaders, type AgentFetch, type EndpointOptions } from './request';
+import type {
+	AgentClient,
+	AiConnection,
+	Mention,
+	SiteConversationFile,
+	SiteQuestionAnswer,
+} from '../types';
 import type { AssistantMessage, TextContent, TranscriptContext } from '@earendil-works/pi-ai';
 
 export { getConversation, listConversations } from './conversations';
@@ -33,6 +39,7 @@ export class UnsupportedAgentError extends Error {
 }
 
 interface RequestOptions extends Pick< RequestInit, 'redirect' > {
+	fetch?: AgentFetch;
 	headers?: HeadersInit;
 	signal?: AbortSignal;
 }
@@ -50,11 +57,12 @@ export async function readAgentCard( url: string | URL, options: RequestOptions 
 		signal: options.signal,
 		redirect: options.redirect,
 	};
-	let response = await fetch( cardUrl, request );
+	const send = options.fetch ?? fetch;
+	let response = await send( cardUrl, request );
 	// A custom Card URL need not end in .json.
 	if ( ! explicit && site.pathname !== '/' && response.status === 404 ) {
 		await response.body?.cancel();
-		response = await fetch( site, request );
+		response = await send( site, request );
 	}
 	if ( ! response.ok ) {
 		await response.body?.cancel();
@@ -243,6 +251,10 @@ type ConnectionOptions = Partial< A2AConversation > & {
 	// Who the message mentions, for a site that routes it among its agents. Without
 	// this, even empty, the chat has one agent and shows only the task's own reply.
 	mentions?: Mention[];
+	files?: SiteConversationFile[];
+	answer?: SiteQuestionAnswer;
+	// What was said in the chat out of the agent's sight, sent ahead of the message.
+	missed?: string;
 	// Called as each turn settles, including one that fails after the server named its context.
 	onConversation?: ( conversation: A2AConversation ) => void;
 } & ( EndpointOptions | { resolve: ( signal?: AbortSignal ) => Promise< EndpointOptions > } );
@@ -366,7 +378,7 @@ async function runTurn(
 ) {
 	signal?.throwIfAborted();
 	const endpoint = 'resolve' in connection ? await connection.resolve( signal ) : connection;
-	const streaming = endpoint.streaming ?? true;
+	const streaming = ! connection.answer && ( endpoint.streaming ?? true );
 	const { request, credentialsRejected } = createRpcRequest( endpoint, {
 		'A2A-Version': PROTOCOL_VERSION,
 		...( connection.client && { 'A2A-Extensions': CLIENT_CONTEXT_EXTENSION } ),
@@ -377,6 +389,7 @@ async function runTurn(
 			const payload: unknown = await response.json().catch( () => undefined );
 			const parsed = rpcResponse.safeParse( payload );
 			if ( parsed.success && parsed.data.error?.message ) throw new RpcError( parsed.data.error );
+			if ( connection.answer ) throw new Error( __( 'The site didn’t accept the answer.' ) );
 			throw new Error( `A2A ${ method }: HTTP ${ response.status }` );
 		}
 		return response;
@@ -518,7 +531,47 @@ async function runTurn(
 		}
 	};
 
+	const closed = () => new Error( __( 'This question is no longer open.' ) );
 	try {
+		const answer = connection.answer;
+		let taskId = answer?.taskId ?? connection.taskId;
+		if ( answer && ! taskId ) {
+			let pageToken = '';
+			const seen = new Set< string >();
+			while ( ! seen.has( pageToken ) ) {
+				seen.add( pageToken );
+				const page = await call(
+					'ListTasks',
+					{
+						contextId: connection.contextId,
+						status: 'TASK_STATE_INPUT_REQUIRED',
+						pageToken: pageToken || undefined,
+					},
+					'application/json',
+					signal ?? AbortSignal.timeout( 30_000 )
+				);
+				const { tasks, nextPageToken } = z
+					.object( {
+						tasks: z.array( taskSchema.nullable().catch( null ) ),
+						nextPageToken: z.string().optional(),
+					} )
+					.parse( rpcResult( await page.json() ) );
+				const task = tasks.find(
+					( task ) =>
+						task &&
+						task.contextId === connection.contextId &&
+						task.status.state === 'TASK_STATE_INPUT_REQUIRED' &&
+						task.status.message?.messageId === answer.messageId
+				);
+				if ( task ) {
+					taskId = task.status.message?.taskId ?? task.id;
+					break;
+				}
+				if ( ! nextPageToken ) break;
+				pageToken = nextPageToken;
+			}
+			if ( ! taskId ) throw closed();
+		}
 		const response = await call(
 			streaming ? 'SendStreamingMessage' : 'SendMessage',
 			{
@@ -526,11 +579,22 @@ async function runTurn(
 					role: 'ROLE_USER',
 					messageId: crypto.randomUUID(),
 					contextId: connection.contextId,
-					taskId: connection.taskId,
-					parts: messageParts( context ),
+					taskId,
+					parts: [
+						...( connection.missed ? [ { text: connection.missed } ] : [] ),
+						...messageParts( context ).filter(
+							( part ) => ! connection.files?.length || part.text !== ''
+						),
+						...( connection.files ?? [] ).map( ( { url, mediaType, filename } ) => ( {
+							url,
+							mediaType,
+							filename,
+						} ) ),
+					],
 					...( connection.client && { extensions: [ CLIENT_CONTEXT_EXTENSION ] } ),
-					...( ( connection.client || connection.mentions?.length ) && {
+					...( ( connection.client || connection.mentions?.length || answer ) && {
 						metadata: {
+							...( answer && { answer_to: answer.messageId } ),
 							...( connection.client && {
 								[ CLIENT_CONTEXT_EXTENSION ]: { client: connection.client },
 							} ),
@@ -543,6 +607,14 @@ async function runTurn(
 			},
 			streaming ? 'text/event-stream' : 'application/json'
 		);
+		if ( answer ) {
+			// An accepted answer queues input on the same task. The chat refreshes independently.
+			const result = z
+				.object( { task: z.object( { id: z.string() } ) } )
+				.safeParse( rpcResult( await response.json() ) );
+			if ( result.data?.task.id !== taskId ) throw new Error( __( 'Couldn’t send the message.' ) );
+			return;
+		}
 		let ended = streaming
 			? await follow( response )
 			: receive( streamResponse.parse( rpcResult( await response.json() ) ) );
@@ -567,6 +639,12 @@ async function runTurn(
 				if ( index > 0 || ! replies.length ) write( reply, index );
 				credit( index, agent_slug );
 			} );
+	} catch ( error ) {
+		if ( connection.answer && error instanceof RpcError ) {
+			if ( error.code === -32004 || error.code === TASK_NOT_FOUND ) throw closed();
+			throw new Error( __( 'The site didn’t accept the answer.' ) );
+		}
+		throw error;
 	} finally {
 		if ( signal?.aborted && turn.taskId ) {
 			// The agent keeps working when the connection closes, so tell it to stop. Not every server can.

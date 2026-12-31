@@ -9,13 +9,13 @@ The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named 
 ## Before you start
 
 - The ChatGPT desktop app or the Codex CLI, signed in.
-- For a standalone Codex CLI install, Node.js 22 or later on your `PATH`, or an installed `studio` command. The plugin bundles the WordPress Studio CLI, but not Node.js. The ChatGPT app supplies its own Node.js.
+- For a standalone Codex CLI install, Node.js 22.15 or later on your `PATH`, or an installed `studio` command. The plugin bundles the WordPress Studio CLI, but not Node.js. The ChatGPT app supplies its own Node.js.
 
 ## Install the plugin in ChatGPT
 
-If WordPress Studio already shows **Installed** next to **ChatGPT** in **Settings** → **Agents**, skip to [Check that Codex is connected](#check-that-codex-is-connected). You only need one copy.
+If WordPress Studio already shows **Installed** next to **ChatGPT** in **Settings** → **AI apps**, skip to [Check that Codex is connected](#check-that-codex-is-connected). You only need one copy.
 
-1.  Open [WordPress Studio in ChatGPT’s plugin directory](https://chatgpt.com/plugins/plugins_6ad3ad9e33f48191b7ee5f08bf3b6e7e?open_in_app). You can also get there from **Settings** → **Agents** in WordPress Studio by clicking **View plugin** next to **ChatGPT**.
+1.  Open [WordPress Studio in ChatGPT’s plugin directory](https://chatgpt.com/plugins/plugins_6ad3ad9e33f48191b7ee5f08bf3b6e7e?open_in_app). You can also get there from **Settings** → **AI apps** in WordPress Studio by clicking **View plugin** next to **ChatGPT**.
 2.  Follow the prompts in ChatGPT to install the plugin.
 3.  Restart the ChatGPT app or start a new Codex CLI session.
 
@@ -55,19 +55,20 @@ An answer without a WordPress Studio tool call doesn’t confirm the connection.
 - “Build a WordPress site for my bakery, with a menu page and opening hours.”
 - “Start my site Coffee Shop and take a screenshot of its home page.”
 - “Install WooCommerce on Coffee Shop and add three sample products.”
+- “Redesign Coffee Shop with the work-of-art skill.”
 - “Run an SEO audit on the home page of Coffee Shop.”
 - “Pull my WordPress.com site into WordPress Studio so I can work on it locally.”
 - “Create a preview link of Coffee Shop that I can share.”
 
-Replace Coffee Shop with the name of one of your sites. Pulling a site and creating a preview need a WordPress.com login.
+Replace Coffee Shop with the name of one of your sites. Pulling a site and creating a preview need a WordPress.com login. The work-of-art skill needs a provider that generates images and a model that can see them, both connected in WordPress Studio, and uses the credits of the accounts it runs on.
 
-In the ChatGPT app, when you start a new site, Codex shows rendered design options for its look and layout, and you click the one you want. Codex in the ChatGPT app makes site images with its own image tool, on your ChatGPT plan, rather than through WordPress Studio.
+In the ChatGPT app, when you start a new site, Codex shows rendered design options for its look and layout, and you click the one you want. Codex in the ChatGPT app makes site images with its own image tool, on your ChatGPT plan, rather than through WordPress Studio, except for the creative directions and home page of the work-of-art skill.
 
 ## Troubleshooting
 
-### Why does the Agents page say Not installed next to ChatGPT (Codex)?
+### Why does the AI apps page say Not installed next to ChatGPT (Codex)?
 
-WordPress Studio didn’t find Codex. On a Mac, it looks for the Codex inside the ChatGPT app in `/Applications` or `~/Applications`, then for `codex` on the `PATH` of your login shell. On Windows and Linux, it looks only on the `PATH`. Install the ChatGPT app or the Codex CLI, then open the **Agents** page again.
+WordPress Studio didn’t find Codex. On a Mac, it looks for the Codex inside the ChatGPT app in `/Applications` or `~/Applications`, then for `codex` on the `PATH` of your login shell. On Windows and Linux, it looks only on the `PATH`. Install the ChatGPT app or the Codex CLI, then open the **AI apps** page again.
 
 ### Why doesn’t Codex see WordPress Studio after I install the plugin?
 
@@ -79,7 +80,7 @@ The standalone Codex CLI doesn’t supply Node.js. Run `node --version` and chec
 
 ### Why doesn’t the WordPress tab appear in the ChatGPT app?
 
-The **WordPress** tab appears after the plugin is installed and the ChatGPT app restarts. Check that the **Agents** page shows **Installed** next to **ChatGPT**, then restart the ChatGPT app.
+The **WordPress** tab appears after the plugin is installed and the ChatGPT app restarts. Check that the **AI apps** page shows **Installed** next to **ChatGPT**, then restart the ChatGPT app.
 
 ### Why does Codex ask for approval before some WordPress Studio calls?
 

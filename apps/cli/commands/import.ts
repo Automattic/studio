@@ -303,6 +303,8 @@ async function importBackup(
 	let importError: unknown;
 	let restartSiteError: unknown;
 	let importerType: ImporterType | undefined;
+	let siteChanged = false;
+	let recoveryCheckpointSaved = false;
 
 	try {
 		logger.reportStart( LoggerAction.START_DAEMON, __( 'Starting process daemon…' ) );
@@ -322,7 +324,12 @@ async function importBackup(
 			);
 		}
 
-		await saveCheckpointBefore( site, 'import', logger, LoggerAction.SAVE_CHECKPOINT );
+		recoveryCheckpointSaved = await saveCheckpointBefore(
+			site,
+			'import',
+			logger,
+			LoggerAction.SAVE_CHECKPOINT
+		);
 
 		wasServerRunning = !! ( await isServerRunning( site.id ) );
 
@@ -348,6 +355,7 @@ async function importBackup(
 		);
 		importer.on( ImporterEvents.IMPORT_START, ( type ) => {
 			importerType = type;
+			siteChanged = true;
 		} );
 		if ( process.send ) {
 			forwardImportEvents( importer, sendIpcEvent );
@@ -435,6 +443,13 @@ async function importBackup(
 	}
 
 	if ( importError instanceof Error ) {
+		if ( siteChanged && recoveryCheckpointSaved ) {
+			logger.reportWarning(
+				__(
+					'The site may be incomplete. Restore the Before import checkpoint to recover its files and database.'
+				)
+			);
+		}
 		throw importError;
 	}
 

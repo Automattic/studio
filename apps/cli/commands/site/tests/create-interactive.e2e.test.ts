@@ -21,14 +21,14 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio site create wiza
 	let env: CliEnv | undefined;
 	let terminal: CliTerminal | undefined;
 
-	afterEach( () => {
+	afterEach( async () => {
 		terminal?.kill();
 		terminal = undefined;
 		if ( env ) {
-			cleanupCliEnv( env );
+			await cleanupCliEnv( env );
 			env = undefined;
 		}
-	} );
+	}, 60_000 );
 
 	it( 'creates the site the answers describe', { tags: [ 'e2e' ], timeout: 120_000 }, async () => {
 		env = setupCliEnv();

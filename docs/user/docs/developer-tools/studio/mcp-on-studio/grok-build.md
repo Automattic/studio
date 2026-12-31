@@ -9,12 +9,12 @@ The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named 
 ## Before you start
 
 - Grok Build, installed and signed in.
-- To install from the terminal, Node.js 22 or later on your `PATH`. A plugin installed from the WordPress Studio app runs with the app’s own Node.js.
+- To install from the terminal, Node.js 22.15 or later on your `PATH`. A plugin installed from the WordPress Studio app runs with the app’s own Node.js.
 
 ## Install the plugin from WordPress Studio
 
 1.  In WordPress Studio, open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux).
-2.  Select **Agents**.
+2.  Select **AI apps**.
 3.  Next to **Grok Build**, click **Add to Grok Build**. The row shows **Installed** when the plugin is in place.
 4.  Start a new Grok Build session.
 
@@ -48,17 +48,18 @@ An answer without a WordPress Studio tool call doesn’t confirm the connection.
 - “Build a WordPress site for my bakery, with a menu page and opening hours.”
 - “Start my site Coffee Shop and take a screenshot of its home page.”
 - “Install WooCommerce on Coffee Shop and add three sample products.”
+- “Redesign Coffee Shop with the work-of-art skill.”
 - “Run an SEO audit on the home page of Coffee Shop.”
 - “Bring my website at https://example.com into a new local WordPress site.”
 - “Create a preview link of Coffee Shop that I can share.”
 
-Replace Coffee Shop and the address with your own. Previews need a WordPress.com login.
+Replace Coffee Shop and the address with your own. Previews need a WordPress.com login. The work-of-art skill needs a provider that generates images and a model that can see them, both connected in WordPress Studio, and uses the credits of the accounts it runs on.
 
 ## Troubleshooting
 
-### Why does the Agents page say Not installed next to Grok Build?
+### Why does the AI apps page say Not installed next to Grok Build?
 
-WordPress Studio didn’t find the `grok` command. It looks in `~/.grok/bin`, then on the `PATH` of your login shell. Install Grok Build, then open the **Agents** page again, or install the plugin from the terminal.
+WordPress Studio didn’t find the `grok` command. It looks in `~/.grok/bin`, then on the `PATH` of your login shell. Install Grok Build, then open the **AI apps** page again, or install the plugin from the terminal.
 
 ### Why doesn’t Grok Build see WordPress Studio after I install the plugin?
 

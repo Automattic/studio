@@ -4,7 +4,11 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { getVisibleToasts, runNoticeAction } from '@/data/app-messages';
 import { buildPublishCheckoutUrl } from '@/data/core/connectors/publish-checkout-url';
-import { publishTargetQueryKey, remoteSitesQueryKey } from '@/data/queries/use-remote-sites';
+import {
+	accountSitesQueryKey,
+	publishTargetQueryKey,
+	remoteSitesQueryKey,
+} from '@/data/queries/use-remote-sites';
 import {
 	SNAPSHOTS_QUERY_KEY,
 	SNAPSHOT_USAGE_QUERY_KEY,
@@ -243,6 +247,8 @@ it( 'checks only the selected destination in the background and refreshes the ot
 		expect( connector.getSitePublishStatus ).not.toHaveBeenCalled();
 	} finally {
 		unmount();
+		// jsdom runs no more animation frames if the timer for its next one goes away with the fake timers.
+		vi.runOnlyPendingTimers();
 		vi.useRealTimers();
 	}
 } );
@@ -1072,6 +1078,71 @@ it( 'reports a failed live push as a notification while keeping the panel open',
 	expect( within( panel ).queryByRole( 'alert' ) ).not.toBeInTheDocument();
 	expect( within( panel ).getByRole( 'button', { name: 'Update' } ) ).toBeEnabled();
 } );
+async function refusePushOverLiveChanges() {
+	const rendered = setup( {
+		getRemoteSites: async ( provider ) => ( provider === 'wpcom' ? [ live ] : [] ),
+		getSnapshots: async () => [],
+		getSitePublishStatus: async () => ( { localChanged: true } ),
+	} );
+	await openFirstDestination();
+	await rendered.user.click( await screen.findByRole( 'button', { name: 'Update…' } ) );
+	await confirmPublish();
+	await waitFor( () => expect( rendered.connector.pushSite ).toHaveBeenCalledTimes( 1 ) );
+	act( () =>
+		rendered.connector.emit( 'onSyncActivity', {
+			siteId: site.id,
+			activity: {
+				kind: 'error',
+				direction: 'push',
+				provider: 'wpcom',
+				remoteSiteId: live.id,
+				code: 'live_changed',
+				message: 'Since your last sync, Live has 2 content changes.',
+			},
+		} )
+	);
+	return rendered;
+}
+it( 'offers to publish anyway when the live site changed since the last sync', async () => {
+	const { connector, user } = await refusePushOverLiveChanges();
+	await user.click( await screen.findByRole( 'button', { name: 'Publish anyway…' } ) );
+	const dialog = await screen.findByRole( 'alertdialog', { name: /^Publish to .+\?$/ } );
+	expect(
+		within( dialog ).getByText( /Since your last sync, Live has 2 content changes\./ )
+	).toBeVisible();
+	const publishAnyway = within( dialog ).getByRole( 'button', { name: 'Publish anyway' } );
+	await waitFor( () => expect( publishAnyway ).toBeEnabled() );
+	await user.click( publishAnyway );
+	await waitFor( () =>
+		expect( connector.pushSite ).toHaveBeenLastCalledWith(
+			'wpcom',
+			site.id,
+			live.id,
+			expect.objectContaining( { overwriteLiveChanges: true } )
+		)
+	);
+	expect( connector.pushSite.mock.calls[ 0 ][ 3 ] ).not.toHaveProperty( 'overwriteLiveChanges' );
+} );
+it( 'offers publishing anyway only while the selection still includes the database', async () => {
+	const { user } = await refusePushOverLiveChanges();
+	await waitFor( () =>
+		expect(
+			getVisibleToasts().find( ( notice ) => notice.id === `push-${ site.id }` )
+		).toMatchObject( { title: 'Publishing didn’t finish', action: undefined } )
+	);
+	await user.click( await screen.findByRole( 'button', { name: 'Publish anyway…' } ) );
+	const dialog = await screen.findByRole( 'alertdialog', { name: /^Publish to .+\?$/ } );
+	expect( within( dialog ).getByRole( 'button', { name: 'Publish anyway' } ) ).toBeVisible();
+	await user.click( within( dialog ).getByRole( 'button', { name: 'What to publish' } ) );
+	await user.click( await screen.findByRole( 'checkbox', { name: /Database/ } ) );
+	await user.keyboard( '{Escape}' );
+	expect(
+		await within( dialog ).findByRole( 'button', { name: 'Publish changes' } )
+	).toBeVisible();
+	expect(
+		within( dialog ).queryByRole( 'button', { name: 'Publish anyway' } )
+	).not.toBeInTheDocument();
+} );
 it( 'shows preview names in the chooser and only the domain in selected details', async () => {
 	const unnamed = { ...preview, sequence: 7, date: Date.now() - 1000 };
 	const named = {
@@ -1759,8 +1830,7 @@ it( 'offers WordPress.com directly when Spacefast is the only connected destinat
 it( 'connects Spacefast from the destination picker and returns to publishing', async () => {
 	const signIn = {
 		url: 'https://auth.example.test/spacefast',
-		code: 'ABCD-EFGH',
-		handoff: { deviceCode: 'device-1' },
+		handoff: { attemptId: 'attempt-1' },
 	};
 	const { connector, user } = setup( {
 		getAuthUser: async () => null,
@@ -1792,12 +1862,10 @@ it( 'connects Spacefast from the destination picker and returns to publishing', 
 		await within( panel ).findByRole( 'button', { name: 'Connect to Spacefast' } )
 	);
 	let dialog = await screen.findByRole( 'dialog', { name: 'Connect to Spacefast' } );
-	expect( await within( dialog ).findByText( signIn.code ) ).toBeVisible();
 	expect(
-		within( dialog ).getByText(
-			'Make sure the codes match in your browser, then approve the connection.'
-		)
+		await within( dialog ).findByText( 'Approve the connection in your browser.' )
 	).toBeVisible();
+	expect( within( dialog ).queryByRole( 'button', { name: 'Copy code' } ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'dialog', { name: 'Publish' } ) ).not.toBeInTheDocument();
 	await waitFor( () =>
 		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith( signIn.url )
@@ -1810,7 +1878,7 @@ it( 'connects Spacefast from the destination picker and returns to publishing', 
 	expect( destination ).toHaveAccessibleDescription( 'Spacefast' );
 	await user.click( screen.getByRole( 'button', { name: 'Connect to Spacefast' } ) );
 	dialog = await screen.findByRole( 'dialog', { name: 'Connect to Spacefast' } );
-	expect( await within( dialog ).findByText( signIn.code ) ).toBeVisible();
+	expect( await within( dialog ).findByText( 'Waiting for approval…' ) ).toBeVisible();
 	await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 2 ) );
 	await user.click( within( dialog ).getByRole( 'button', { name: 'Continue on Spacefast' } ) );
 	expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 3 );
@@ -1838,8 +1906,7 @@ it( 'returns to existing sites after connecting Spacefast', async () => {
 	} );
 	connector.startProviderConnect.mockResolvedValue( {
 		url: 'https://auth.example.test/spacefast',
-		code: 'ABCD-EFGH',
-		handoff: { deviceCode: 'device-1' },
+		handoff: { attemptId: 'attempt-1' },
 	} );
 	let approve!: () => void;
 	connector.connectProvider.mockReturnValue(
@@ -1855,7 +1922,7 @@ it( 'returns to existing sites after connecting Spacefast', async () => {
 	await openExistingSitePicker( user );
 	await user.click( screen.getByRole( 'button', { name: 'Connect to Spacefast' } ) );
 	const signIn = await screen.findByRole( 'dialog', { name: 'Connect to Spacefast' } );
-	expect( await within( signIn ).findByText( 'ABCD-EFGH' ) ).toBeVisible();
+	expect( await within( signIn ).findByText( 'Waiting for approval…' ) ).toBeVisible();
 	await act( async () => approve() );
 	const step = await screen.findByRole( 'dialog', { name: 'Choose an existing site' } );
 	expect(
@@ -1946,11 +2013,7 @@ it( 'does not open Spacefast if its connection dialog is closed before the link 
 		getRemoteSites: async () => [],
 		getSnapshots: async () => [],
 	} );
-	let finishStart!: ( value: {
-		url: string;
-		code: string;
-		handoff: Record< string, string >;
-	} ) => void;
+	let finishStart!: ( value: { url: string; handoff: Record< string, string > } ) => void;
 	connector.startProviderConnect.mockReturnValue(
 		new Promise( ( resolve ) => ( finishStart = resolve ) )
 	);
@@ -1962,7 +2025,7 @@ it( 'does not open Spacefast if its connection dialog is closed before the link 
 	const dialog = await screen.findByRole( 'dialog', { name: 'Connect to Spacefast' } );
 	await user.click( within( dialog ).getByRole( 'button', { name: 'Close' } ) );
 	await act( async () =>
-		finishStart( { url: 'https://auth.example.test/spacefast', code: 'ABCD', handoff: {} } )
+		finishStart( { url: 'https://auth.example.test/spacefast', handoff: {} } )
 	);
 	await waitFor( () => expect( connector.connectProvider ).toHaveBeenCalledOnce() );
 	expect( connector.openExternalUrl ).not.toHaveBeenCalled();
@@ -2865,6 +2928,52 @@ it( 'waits for WordPress.com to finish setting up the new site before connecting
 	}
 	expect( connector.connectRemoteSite ).toHaveBeenCalledOnce();
 	expect( screen.queryByRole( 'button', { name: 'Try again' } ) ).not.toBeInTheDocument();
+} );
+
+it( 'shows a readable message when the last checkout site list request is cancelled', async () => {
+	const { connector, queryClient } = setup(
+		{
+			getRemoteSites: async () => [],
+			listAccountSites: async () => [],
+			connectRemoteSite: async () => {},
+		},
+		true
+	);
+	await openFirstDestination();
+	const listed = connector.listAccountSites.mock.calls.length;
+	connector.listAccountSites.mockImplementation( () => new Promise( () => {} ) );
+	vi.useFakeTimers( { shouldAdvanceTime: true } );
+	try {
+		void queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( 'wpcom' ) } );
+		await waitFor( () =>
+			expect( connector.listAccountSites.mock.calls.length ).toBeGreaterThan( listed )
+		);
+		act( () =>
+			connector.emit( 'onSyncConnectSite', {
+				studioSiteId: site.id,
+				remoteSiteId: live.id,
+				autoOpenPush: true,
+			} )
+		);
+		await act( () => vi.advanceTimersByTimeAsync( SITE_READY_TIMEOUT_MS ) );
+		void queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( 'wpcom' ) } );
+		const panel = await screen.findByRole( 'dialog', { name: publishPanelName } );
+		const alert = await within( panel ).findByRole( 'alert' );
+		expect( alert ).toHaveTextContent( 'Couldn’t load your WordPress.com sites.' );
+		expect( alert ).not.toHaveTextContent( 'CancelledError' );
+		expect( within( alert ).getByRole( 'button', { name: 'Try again' } ) ).toBeVisible();
+		expect(
+			getVisibleToasts().find(
+				( notice ) => ! notice.leaving && notice.title === 'Couldn’t connect your new site'
+			)
+		).toMatchObject( {
+			description: 'Couldn’t load your WordPress.com sites.',
+			action: { label: 'Try again' },
+		} );
+		expect( screen.queryByText( 'CancelledError' ) ).not.toBeInTheDocument();
+	} finally {
+		vi.useRealTimers();
+	}
 } );
 
 it( 'uses the shared visibility picker with Spacefast options and saves restricted access', async () => {

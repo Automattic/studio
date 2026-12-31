@@ -1,0 +1,12 @@
+.header {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	height: var( --band-height );
+	padding-inline: var( --band-inset );
+	-webkit-app-region: drag;
+}
+
+.headerSidebarCollapsed {
+	padding-inline-start: var( --traffic-light-space );
+}

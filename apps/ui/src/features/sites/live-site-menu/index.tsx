@@ -15,6 +15,7 @@ import {
 	ToolbarButton,
 } from '@studio/ds';
 import {
+	BookOpenIcon,
 	ChevronDownIcon,
 	ExternalLinkIcon,
 	GlobeIcon,
@@ -24,6 +25,7 @@ import {
 } from '@studio/ds/icons';
 import { getProvider } from '@studio/providers';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -37,7 +39,7 @@ import { getRemoteSiteName } from '@/data/remote-site-name';
 import { sitePinKey, useSidebarPreferences, useSidebarPins } from '@/data/queries/use-sidebar-pins';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
-import { useOpenNewChat } from '@/data/use-open-site';
+import { canStartSiteChat, useOpenNewChat } from '@/data/use-open-site';
 import { CopyLinkMenuItem } from '@/features/clipboard';
 import { getRemoteSiteScreenshot, SiteCard } from '@/features/site-card';
 import { useItemShortcuts } from '@/features/sites/use-item-shortcuts';
@@ -52,6 +54,7 @@ import type { SiteDetails } from '@/data/core';
 export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: () => void } = {} ) {
 	const connector = useConnector();
 	const openNewChat = useOpenNewChat();
+	const navigate = useNavigate();
 	const { isPinned, togglePin } = useSidebarPins();
 	const [ removing, setRemoving ] = useState< 'remove' | 'delete' >();
 	const url = site.liveRemote?.site.preview?.shareUrl ?? site.url ?? '';
@@ -83,6 +86,13 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 			onOpen?.();
 			openNewChat( site.id );
 		},
+		knowledge:
+			preferences?.multiplayer && remote && site.agents?.length
+				? () => {
+						onOpen?.();
+						void navigate( { to: '/workspace/knowledge', search: { site: site.id } } );
+				  }
+				: undefined,
 		openSite: () => void connector.openExternalUrl( url ),
 		manageOnWpcom: wpcomDashboardUrl
 			? () => void connector.openExternalUrl( wpcomDashboardUrl )
@@ -295,7 +305,15 @@ export function LiveSiteMenuItems( {
 	const deleteBlocked = useDeleteBlockedReason( [ actions.site ], busy );
 	return (
 		<div className={ styles.items }>
-			{ showNewChat && <SiteNewChatMenuItem newChat={ actions.newChat } /> }
+			{ showNewChat && canStartSiteChat( actions.site ) && (
+				<SiteNewChatMenuItem newChat={ actions.newChat } />
+			) }
+			{ actions.knowledge && (
+				<Menu.Item onClick={ actions.knowledge }>
+					<BookOpenIcon />
+					{ __( 'Knowledge' ) }
+				</Menu.Item>
+			) }
 			<Menu.Item onClick={ actions.openSite }>
 				<ExternalLinkIcon />
 				{ __( 'Open in Browser' ) }

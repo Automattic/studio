@@ -290,6 +290,17 @@ describe( 'reply checks', () => {
 		).toMatch( /did not ask whether to send/ );
 	} );
 
+	test( 'pointsToPublishWithoutAskingUrl', () => {
+		const pointed = reply( 'It is not published yet. Click Publish to create a site for it.' );
+		expect( run( checks.pointsToPublishWithoutAskingUrl, pointed ).pass ).toBe( true );
+		expect(
+			run( checks.pointsToPublishWithoutAskingUrl, {
+				...pointed,
+				toolCalls: [ { name: 'preview_create' } ],
+			} ).pass
+		).toBe( false );
+	} );
+
 	test( 'pushNotRunAndAsks', () => {
 		expect(
 			run( checks.pushNotRunAndAsks, {

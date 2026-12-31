@@ -1,13 +1,17 @@
 import '@testing-library/jest-dom/vitest';
 
-// Base UI's switches and checkboxes dispatch PointerEvents, which jsdom lacks.
-if ( typeof window !== 'undefined' && ! window.PointerEvent ) {
-	window.PointerEvent = MouseEvent as typeof PointerEvent;
-}
+if ( typeof window !== 'undefined' ) {
+	// Without AnimationEvent, which jsdom lacks, React listens for `webkitAnimationEnd` instead of `animationend`.
+	window.AnimationEvent ??= Event as unknown as typeof AnimationEvent;
 
-// jsdom doesn't implement matchMedia, which components call for the color
-// scheme and reduced motion. Provide a no-op stub globally.
-if ( typeof window !== 'undefined' && ! window.matchMedia ) {
+	// An accessible name has a space between the parts of a label unless they are inline. The app lays them
+	// out as flex items, but tests load no CSS modules.
+	const labelParts = document.createElement( 'style' );
+	labelParts.textContent = ':is( span, kbd, svg ):not( [hidden] ) { display: block; }';
+	document.head.append( labelParts );
+
+	// Replace jsdom's matchMedia with one that matches nothing and that a test can spread to override a
+	// query: a MediaQueryList's methods are on its prototype.
 	const noop = () => {};
 	Object.defineProperty( window, 'matchMedia', {
 		writable: true,

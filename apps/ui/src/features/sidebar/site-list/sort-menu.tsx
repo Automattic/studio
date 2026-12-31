@@ -81,7 +81,7 @@ export function SiteSortMenuItems( {
 	onChatSort,
 }: Pick< Preferences, 'siteSort' | 'chatSort' > & {
 	onSiteSort: ( sort: Preferences[ 'siteSort' ] ) => void;
-	onChatSort: ( sort: Preferences[ 'chatSort' ] ) => void;
+	onChatSort?: ( sort: Preferences[ 'chatSort' ] ) => void;
 } ) {
 	return (
 		<>
@@ -105,22 +105,24 @@ export function SiteSortMenuItems( {
 					</Menu.RadioGroup>
 				</Menu.SubmenuPopup>
 			</Menu.SubmenuRoot>
-			<Menu.SubmenuRoot>
-				<Menu.SubmenuTrigger>
-					<ChatIcon />
-					{ __( 'Sort chats by' ) }
-				</Menu.SubmenuTrigger>
-				<Menu.SubmenuPopup>
-					<Menu.RadioGroup
-						aria-label={ __( 'Sort chats by' ) }
-						value={ chatSort }
-						onValueChange={ onChatSort }
-					>
-						<Menu.RadioItem value="updated">{ __( 'Last updated' ) }</Menu.RadioItem>
-						<Menu.RadioItem value="manual">{ __( 'Manual order' ) }</Menu.RadioItem>
-					</Menu.RadioGroup>
-				</Menu.SubmenuPopup>
-			</Menu.SubmenuRoot>
+			{ onChatSort && (
+				<Menu.SubmenuRoot>
+					<Menu.SubmenuTrigger>
+						<ChatIcon />
+						{ __( 'Sort chats by' ) }
+					</Menu.SubmenuTrigger>
+					<Menu.SubmenuPopup>
+						<Menu.RadioGroup
+							aria-label={ __( 'Sort chats by' ) }
+							value={ chatSort }
+							onValueChange={ onChatSort }
+						>
+							<Menu.RadioItem value="updated">{ __( 'Last updated' ) }</Menu.RadioItem>
+							<Menu.RadioItem value="manual">{ __( 'Manual order' ) }</Menu.RadioItem>
+						</Menu.RadioGroup>
+					</Menu.SubmenuPopup>
+				</Menu.SubmenuRoot>
+			) }
 		</>
 	);
 }

@@ -2,7 +2,7 @@ import { STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
 import { clearComposerDrafts } from '@/features/composer';
 import { composerText, setComposerText } from '@/test/composer-input';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { aiSettings, createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 import {
@@ -170,6 +170,10 @@ it( 'continues tabbing from the selected message after leaving Add to chat', asy
 	const message = screen.getByText( 'Use a coral palette for the header.' );
 	selectText( message );
 	const action = await screen.findByRole( 'button', { name: 'Add to chat' } );
+	// jsdom moves the selection to an element that gets focus; browsers leave it alone.
+	const ignore = ( event: Event ) => event.stopImmediatePropagation();
+	window.addEventListener( 'selectionchange', ignore, true );
+	onTestFinished( () => window.removeEventListener( 'selectionchange', ignore, true ) );
 	await user.tab();
 	expect( action ).toHaveFocus();
 	await user.tab();

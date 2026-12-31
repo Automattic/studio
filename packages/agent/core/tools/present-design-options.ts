@@ -33,32 +33,35 @@ const INLINE_IMAGE_MIME_TYPES: Record< string, string > = {
 	'.webp': 'image/webp',
 };
 
+const IMAGE_FILE = /^\s*[^<>\n]+\.(?:jpe?g|png|webp)\s*$/i;
+
+type ReadImage = ( file: string ) => Promise< Uint8Array >;
+
+async function imageDataUrl( file: string, readImage: ReadImage ): Promise< string > {
+	let bytes: Uint8Array;
+	try {
+		bytes = await readImage( file );
+	} catch {
+		throw new Error(
+			`Preview image not found: ${ file }. Generate it first, or use a solid color shape instead.`
+		);
+	}
+	const mimeType = INLINE_IMAGE_MIME_TYPES[ file.slice( file.lastIndexOf( '.' ) ).toLowerCase() ];
+	return `data:${ mimeType };base64,${ toBase64( bytes ) }`;
+}
+
 const LOCAL_IMAGE_REFERENCE =
 	/(src=|url\()(["']?)((?:file:\/\/|\/)[^"')\s]+\.(?:jpe?g|png|webp))\2/gi;
 
 // Referenced images are inlined rather than loaded by the rendered document.
 // They can live anywhere, such as where an agent's own image tool saved them.
-async function inlineLocalImages(
-	html: string,
-	readImage: ( file: string ) => Promise< Uint8Array >
-): Promise< string > {
+async function inlineLocalImages( html: string, readImage: ReadImage ): Promise< string > {
 	const references = [ ...html.matchAll( LOCAL_IMAGE_REFERENCE ) ];
 	const dataUrls = new Map< string, string >();
 	for ( const [ , , , reference ] of references ) {
-		if ( dataUrls.has( reference ) ) {
-			continue;
+		if ( ! dataUrls.has( reference ) ) {
+			dataUrls.set( reference, await imageDataUrl( reference, readImage ) );
 		}
-		let bytes: Uint8Array;
-		try {
-			bytes = await readImage( reference );
-		} catch {
-			throw new Error(
-				`Preview image not found: ${ reference }. Generate it first, or use a solid color shape instead.`
-			);
-		}
-		const mimeType =
-			INLINE_IMAGE_MIME_TYPES[ reference.slice( reference.lastIndexOf( '.' ) ).toLowerCase() ];
-		dataUrls.set( reference, `data:${ mimeType };base64,${ toBase64( bytes ) }` );
 	}
 	return html.replace(
 		LOCAL_IMAGE_REFERENCE,
@@ -201,7 +204,7 @@ export function createPresentDesignOptionsTool( {
 			onAskUser ? 'with AskUserQuestion' : 'in your reply'
 		}. Pass 2–4 options, each with a \`preview\` rendered in a ${ PREVIEW_VIEWPORT.width }×${
 			PREVIEW_VIEWPORT.height
-		} frame: a DESIGN.md draft for a whole look, rendered as a design board with its generated \`image\` if it has one; with \`page\`, CSS layered on that page of a site, for variations of its existing design; otherwise a complete standalone HTML document, such as a layout sneak peek or a specimen of the options — inline CSS, no scripts, optionally a Google Fonts link with a fallback stack; images referenced by absolute path under the site are inlined, otherwise use solid color shapes, never web URLs. An HTML document must fill the frame to the bottom: ${ FRAME_FILL_RECIPE }; one whose content ends above the bottom of the frame is rejected. The user can also type their own answer, or pick "${ OTHER_OPTIONS }", added for you after the previews: then draw that step again with pick_design, or make new variations.`,
+		} frame: a DESIGN.md draft for a whole look, rendered as a design board with its generated \`image\` if it has one; with \`page\`, CSS layered on that page of a site, for variations of its existing design; the absolute path of an image that is the preview itself; otherwise a complete standalone HTML document, such as a layout sneak peek or a specimen of the options — inline CSS, no scripts, optionally a Google Fonts link with a fallback stack; images referenced by absolute path under the site are inlined, otherwise use solid color shapes, never web URLs. An HTML document must fill the frame to the bottom: ${ FRAME_FILL_RECIPE }; one whose content ends above the bottom of the frame is rejected. The user can also type their own answer, or pick "${ OTHER_OPTIONS }", added for you after the previews: then draw that step again with pick_design, or make new variations.`,
 		{
 			catalog: Type.Optional(
 				Type.Union( [ Type.Literal( 'directions' ), Type.Literal( 'layouts' ) ], {
@@ -235,7 +238,7 @@ export function createPresentDesignOptionsTool( {
 					} ),
 					preview: Type.String( {
 						description:
-							'A DESIGN.md draft (front matter and Overview) for a look, CSS for the `page`, or a complete HTML document.',
+							'A DESIGN.md draft (front matter and Overview) for a look, CSS for the `page`, the absolute path of an image, or a complete HTML document.',
 					} ),
 					image: Type.Optional(
 						Type.String( {
@@ -258,7 +261,10 @@ export function createPresentDesignOptionsTool( {
 				throw new Error( '`section` needs `page`.' );
 			}
 			const stylesheet =
-				! args.page && args.options.find( ( option ) => ! /^\s*(---|<)/.test( option.preview ) );
+				! args.page &&
+				args.options.find(
+					( { preview } ) => ! /^\s*(---|<)/.test( preview ) && ! IMAGE_FILE.test( preview )
+				);
 			if ( stylesheet ) {
 				throw new Error(
 					`The preview of "${ stylesheet.label }" is CSS, not an HTML document: pass the site page it applies to as \`page\`.`
@@ -287,7 +293,9 @@ export function createPresentDesignOptionsTool( {
 				args.options.map( async ( option, index ) => {
 					let capture;
 					try {
-						const isDocument = ! page && ! option.preview.trimStart().startsWith( '---' );
+						const isImage = ! page && IMAGE_FILE.test( option.preview );
+						const isDocument =
+							! page && ! isImage && ! option.preview.trimStart().startsWith( '---' );
 						const captureOptions = {
 							fullPage: false,
 							format: previewFormat,
@@ -307,12 +315,17 @@ export function createPresentDesignOptionsTool( {
 							  )
 							: await pageJobs.screenshot(
 									{
-										html: await inlineLocalImages(
-											isDocument
-												? option.preview
-												: renderDesignBoard( option.preview, option.image ),
-											readImage
-										),
+										html: isImage
+											? `<body style="margin:0"><img src="${ await imageDataUrl(
+													option.preview.trim(),
+													readImage
+											  ) }" style="display:block;width:100%"></body>`
+											: await inlineLocalImages(
+													isDocument
+														? option.preview
+														: renderDesignBoard( option.preview, option.image ),
+													readImage
+											  ),
 									},
 									PREVIEW_VIEWPORT,
 									captureOptions

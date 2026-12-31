@@ -234,11 +234,11 @@ To connect your Spacefast account:
 
 1.  Open **Settings**.
 2.  Select **Hosting**.
-3.  Click **Connect** next to **Spacefast**. The **Connect to Spacefast** dialog shows a sign-in code.
-4.  Click **Open Spacefast**.
-5.  In your browser, check that the code matches the one in WordPress Studio, and approve the connection.
+3.  Click **Connect** next to **Spacefast**.
+4.  Click **Continue on Spacefast**.
+5.  Approve the connection in your browser and return to WordPress Studio.
 
-Spacefast appears under **Connected**. If you need to enter the code yourself, click **Copy code**. To disconnect, click **Disconnect** next to **Spacefast**.
+Spacefast appears under **Connected**. To disconnect, click **Disconnect** next to **Spacefast**.
 
 To publish a site to Spacefast:
 
@@ -246,7 +246,7 @@ To publish a site to Spacefast:
 2.  Click **Publish** at the top right of the site preview.
 3.  If the site already has a website or a preview, click **Publish somewhere else**.
 4.  Under **Destination**, choose **Spacefast**.
-5.  If you haven’t connected Spacefast yet, click **Connect to Spacefast**, and approve the code in the browser window that opens.
+5.  If you haven’t connected Spacefast yet, click **Connect to Spacefast**, and approve the connection in the browser window that opens.
 6.  If your Spacefast account belongs to more than one team, choose a **Team**.
 7.  Under **Who can view**, choose **Restricted** (your team and people you give access to) or **Everyone**. (Some teams allow restricted sites only.)
 8.  Click **Publish**. WordPress Studio creates a Space named after your local site and publishes to it.
@@ -278,7 +278,7 @@ To connect an existing site over SSH:
 
 Once a local site is connected, **Publish** shows the **Server** and **Folder**, **Pull from live site…**, and **Update…**:
 
-- **Pushing:** Click **Update…** to send **Everything**, **Database**, **Plugins**, **Themes**, **Uploads**, or **Choose specific files**. WordPress Studio leaves `wp-config.php` and server cache drop-ins unchanged, keeps the server’s site URLs and Jetpack options, replaces your local site’s address with the server’s in the database and in the theme and plugin files it sends, credits posts by authors who aren’t users of the server to its first administrator, skips host-managed symlinked plugin or theme folders, and saves a rollback backup on the server before swapping database tables. It keeps the backups of the last three pushes in the login user’s home folder on the server, or in the site’s `_wpeprivate` folder on WP Engine. Only the upload step can be cancelled.
+- **Pushing:** Click **Update…** to send **Everything**, **Database**, **Plugins**, **Themes**, **Uploads**, or **Choose specific files**. WordPress Studio leaves `wp-config.php` and server cache drop-ins unchanged, keeps the server’s site URLs, admin email, and Jetpack options, replaces your local site’s address with the server’s in the database and in the theme and plugin files it sends, credits posts by authors who aren’t users of the server to its first administrator, skips host-managed symlinked plugin or theme folders, and saves a rollback backup on the server before swapping database tables. It keeps the backups of the last three pushes in the login user’s home folder on the server, or in the site’s `_wpeprivate` folder on WP Engine. Only the upload step can be cancelled.
 - **Pulling:** Click **Pull from live site…** to replace **Entire site**, **Files only**, or **Content and settings only** (**Choose files…** isn’t available over SSH). The pull leaves Jetpack’s `wp-content/jetpack-waf` and `wp-content/jetpack-temp` folders on the server.
 
 ## Publish and pull from the terminal

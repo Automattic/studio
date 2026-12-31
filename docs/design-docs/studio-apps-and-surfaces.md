@@ -73,6 +73,13 @@ Each connector maps the interface onto its own backend; browser-only helpers sit
 
 Where surfaces genuinely differ, the UI branches on the connector's `capabilities` (`ConnectorCapabilities` in `types.ts`) instead of sniffing the environment. For example, the create-site form shows an editable path field when `nativeFolderPicker` is false, and the preview's **Annotate** control is hidden when `annotatePreview` is false (a cross-origin `<iframe>` can't host the inspector). `reservesTrafficLightSpace` plus `isFullscreen()` tells the UI when to leave room for the macOS window controls, which only the desktop app has.
 
+A `Connector` method implemented for only some connectors fails silently in the others: `local` tends to fall back to browser-local defaults, so the browser UI shows stale or empty values. When adding one:
+
+- Write the operation once in `@studio/common`, as [Convergence](#convergence-local--desktop) describes, with the fallback for an unset value in the shared module. State in `config.json` goes through the config store (`@studio/common/lib/config/store.ts`), not a copy in the browser.
+- Where a front end can't do something, hide its entry points with a capability or an optional `Connector` method, so that no reachable control throws `UnsupportedError` or returns an empty stub.
+- A feature that needs the computer has no meaning in Studio Cloud. Gate it the same way, and check it with the fake connector set to `localMachine: false`, as `apps/ui/src/features/sites/add-site.test.tsx` does.
+- Verify it in the desktop app and in `studio ui`.
+
 ### Build targets
 
 `apps/ui` builds per target via `STUDIO_TARGET`, each entry constructing its connector and mounting `AppProviders`:

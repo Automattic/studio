@@ -416,8 +416,8 @@ describe( 'PanelSplitFrame', () => {
 			);
 
 			await waitFor( () => {
-				expect( document.body ).toHaveStyle( { cursor: '' } );
-				expect( document.body ).toHaveStyle( { userSelect: '' } );
+				expect( document.body ).toHaveStyle( { cursor: 'auto' } );
+				expect( document.body ).toHaveStyle( { userSelect: 'auto' } );
 			} );
 			fireEvent.mouseUp( document, { clientX: 440 } );
 			expect( window.localStorage.getItem( SITE_WIDTH_KEY ) ).toBeNull();

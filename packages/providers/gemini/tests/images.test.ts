@@ -30,6 +30,26 @@ describe( 'the Gemini image request', () => {
 			} );
 		}
 	} );
+
+	it( 'sends the pictures it paints from, on the canvas nearest to a size', () => {
+		expect(
+			body(
+				{
+					prompt: 'a section',
+					size: '1536x1024',
+					references: [ { bytes: new Uint8Array( [ 1 ] ), mediaType: 'image/png' } ],
+				},
+				'ignored'
+			)
+		).toMatchObject( {
+			contents: [
+				{
+					parts: [ { text: 'a section' }, { inlineData: { mimeType: 'image/png', data: 'AQ==' } } ],
+				},
+			],
+			generationConfig: { imageConfig: { aspectRatio: '3:2' } },
+		} );
+	} );
 } );
 
 describe( 'the Gemini image response', () => {

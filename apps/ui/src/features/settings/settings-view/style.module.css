@@ -671,6 +671,17 @@
 	text-align: end;
 }
 
+.botException {
+	display: grid;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.botExceptionMode {
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+
 .botAvatar > * {
 	width: var( --space-6 );
 	height: var( --space-6 );

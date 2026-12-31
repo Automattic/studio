@@ -1283,10 +1283,32 @@ export type SiteApprovalAction =
 	| 'approvals'
 	| 'resolveApproval'
 	| 'approvalMode'
-	| 'setApprovalMode';
+	| 'setApprovalMode'
+	| 'approvalTools';
 
 /** Whether a person is asked about what a site's bot wants to change, or has it approved for them. */
 export type SiteApprovalMode = 'ask' | 'approve';
+
+export interface SiteApprovalModes {
+	mode: SiteApprovalMode;
+	source?: 'person' | 'agent' | 'default';
+	// Only for who manages the bot: what counts for everyone, and what differs from that.
+	everyone?: SiteApprovalMode;
+	exceptions?: SiteApprovalException[];
+}
+
+/** What counts for one person, one tool, or one person using one tool. */
+export interface SiteApprovalException {
+	person?: string;
+	tool?: string;
+	mode: SiteApprovalMode;
+}
+
+/** A tool that can make changes a person is asked about. */
+export interface SiteApprovalTool {
+	name: string;
+	label: string;
+}
 
 /** What a site does by itself, on a schedule or when another service asks. */
 export interface SiteAutomation {

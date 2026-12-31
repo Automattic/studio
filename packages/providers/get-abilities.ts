@@ -9,4 +9,5 @@ export const GET_ABILITIES: readonly string[] = [
 	'datamachine/get-agent',
 	'intelligence/wiki-tree',
 	'intelligence/wiki-read',
+	'datamachine/list-agent-tools',
 ];

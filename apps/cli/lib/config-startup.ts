@@ -1,6 +1,6 @@
 import { ConfigTooNewError, getConfigPath, readConfig } from '@studio/common/lib/config/store';
 import { isErrnoException } from '@studio/common/lib/is-errno-exception';
-import { __, sprintf } from '@wordpress/i18n';
+import { getAccessDeniedMessage } from 'cli/lib/access-denied';
 import { getUpdateInstruction } from 'cli/lib/update-notifier';
 
 /**
@@ -16,13 +16,7 @@ export async function prepareConfig( version: string ): Promise< string | undefi
 			return `${ error.message } ${ getUpdateInstruction( version ) }`;
 		}
 		if ( isErrnoException( error ) && ( error.code === 'EPERM' || error.code === 'EACCES' ) ) {
-			return sprintf(
-				/* translators: %s: path of a file */
-				__(
-					'WordPress Studio is not allowed to open %s. If this command runs in a sandbox, give it read and write access to that folder.'
-				),
-				error.path ?? getConfigPath()
-			);
+			return getAccessDeniedMessage( error.path ?? getConfigPath() );
 		}
 		throw error;
 	}

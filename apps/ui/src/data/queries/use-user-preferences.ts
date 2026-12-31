@@ -1,8 +1,9 @@
-import { notifyManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { notifyManager, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { MutationKey, QueryClient } from '@tanstack/react-query';
 import { fetchSites, SITES_QUERY_KEY } from './use-sites';
 import { USAGE_NOTICE_QUERY_KEY } from './use-usage-notice';
 import { useConnector } from '@/data/core';
+import { SITE_AGENTS_QUERY_KEY } from '@/data/queries/use-site-agents';
 import { ACCOUNT_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import type {
 	Connector,
@@ -22,7 +23,12 @@ export function pinnedModelEffort(
 		: undefined;
 }
 
-export const USER_PREFERENCES_QUERY_KEY = [ 'user-preferences' ] as const;
+import { USER_PREFERENCES_QUERY_KEY } from './user-preferences-query';
+export {
+	USER_PREFERENCES_QUERY_KEY,
+	useUserPreferences,
+	userPreferencesQuery,
+} from './user-preferences-query';
 const SIDEBAR_SITE_ORDER_REFRESH_KEY = [ 'sidebar-site-order-refresh' ] as const;
 const sidebarSiteOrderRefreshes = new WeakMap< QueryClient, Promise< void > >();
 
@@ -76,18 +82,6 @@ function refreshSidebarSiteOrder( queryClient: QueryClient, connector: Connector
 	} );
 	sidebarSiteOrderRefreshes.set( queryClient, refresh );
 	return refresh;
-}
-
-// No staleTime override: preferences can change outside this renderer (the
-// Desktop app and `studio ui` share the same config), so the persisted cache paints instantly
-// and a mount/focus refetch reconciles it. Settings save on change, so a
-// background refetch can't wipe in-progress edits.
-export function useUserPreferences() {
-	const connector = useConnector();
-	return useQuery( {
-		queryKey: USER_PREFERENCES_QUERY_KEY,
-		queryFn: () => connector.getUserPreferences(),
-	} );
 }
 
 type PreferencesPatch = Partial< WritableUserPreferences > & { source?: PreferenceChangeSource };
@@ -148,6 +142,12 @@ export function useSaveUserPreferences( mutationKey?: MutationKey ) {
 			// The Jetpack Backup pull needs a plan, so the pull engine changes which sites are listed.
 			if ( partial.experimentalFeatureChange?.id === 'reprintPull' ) {
 				void queryClient.invalidateQueries( { queryKey: ACCOUNT_SITES_QUERY_KEY } );
+			}
+			// Studio only tells a chat's runs which bots a local site has when it reads them in multiplayer
+			// mode, and only then lists the sites the user reaches through channels or bots.
+			if ( partial.experimentalFeatureChange?.id === 'multiplayer' ) {
+				void queryClient.invalidateQueries( { queryKey: ACCOUNT_SITES_QUERY_KEY } );
+				void queryClient.invalidateQueries( { queryKey: SITE_AGENTS_QUERY_KEY } );
 			}
 			if ( 'analyticsEnabled' in partial ) {
 				void queryClient.invalidateQueries( { queryKey: USAGE_NOTICE_QUERY_KEY } );

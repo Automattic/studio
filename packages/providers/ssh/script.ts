@@ -38,7 +38,7 @@ fi`;
 // Shell lines that set `$dir` to the folder of a push or pull named `run`.
 export function syncFolder( sitePath: string, run: string ): string {
 	return `${ studioBase( sitePath ) }
-dir="$base/.studio-sync/${ run }"`;
+dir="$base/.studio-sync/"${ shellQuote( run ) }`;
 }
 
 /**

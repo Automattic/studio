@@ -1,4 +1,16 @@
+import { normalizeProviderId, type ProviderId } from '@studio/providers';
 import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent';
+import { __ } from '@wordpress/i18n';
+
+// The diagnostic on a failed assistant message that names the provider that refused the key or
+// sign-in.
+export const REFUSED_CREDENTIALS = 'studio.refused_credentials';
+
+export interface AgentEndFailure {
+	message: string;
+	// The provider to connect again, when it refused the key or sign-in.
+	refusedBy?: ProviderId;
+}
 
 // The proxy's refusals carry their code inside the message text, since the AI
 // SDKs surface only the message string; these helpers key on those codes.
@@ -44,7 +56,7 @@ export function isAiAccessRequiredError( message: string | undefined | null ): b
  * Returns `null` for successful, interrupted, or will-retry ends — and a
  * possibly-empty `message` for failures, so callers can show fallback copy.
  */
-export function getAgentEndFailure( event: AgentSessionEvent ): { message: string } | null {
+export function getAgentEndFailure( event: AgentSessionEvent ): AgentEndFailure | null {
 	if ( event.type !== 'agent_end' || event.willRetry ) {
 		return null;
 	}
@@ -58,7 +70,10 @@ export function getAgentEndFailure( event: AgentSessionEvent ): { message: strin
 		}
 		const fromErrorField = message.errorMessage?.trim();
 		if ( fromErrorField ) {
-			return { message: fromErrorField };
+			const provider = message.diagnostics?.find( ( { type } ) => type === REFUSED_CREDENTIALS )
+				?.details?.provider;
+			const refusedBy = typeof provider === 'string' ? normalizeProviderId( provider ) : undefined;
+			return { message: fromErrorField, ...( refusedBy && { refusedBy } ) };
 		}
 		const fromTextBlocks = message.content
 			.filter( ( block ): block is { type: 'text'; text: string } => block.type === 'text' )
@@ -74,22 +89,40 @@ export function getAgentEndFailure( event: AgentSessionEvent ): { message: strin
  * A provider error as people read it: the SDKs put the status and raw body in
  * the message (`529 {"type":"error","error":{…}}`), and Gemini nests another
  * JSON error inside its `message` string. This drops the status codes and
- * replaces the body with its innermost message. For display only: the helpers
- * above key on codes it drops.
+ * replaces the body with its innermost message. A 429 with no body is the
+ * SDK's stand-in for a rate limit, so it becomes recovery copy for a stopped
+ * turn. Active auto-retries use their own retry wording. For display only:
+ * the helpers above key on codes it drops.
  */
 export function formatErrorMessage( message: string ): string {
-	const start = message.indexOf( '{' );
-	const end = message.lastIndexOf( '}' );
-	const body = start === -1 ? undefined : messageFromJson( message.slice( start, end + 1 ) );
-	if ( ! body ) {
-		return message.trim();
+	const trimmed = message.trim();
+	if ( isBodylessRateLimitError( trimmed ) ) {
+		return __( 'Too many requests. Try again in a moment.' );
 	}
-	const prefix = message
+	const start = trimmed.indexOf( '{' );
+	const end = trimmed.lastIndexOf( '}' );
+	const body = start === -1 ? undefined : messageFromJson( trimmed.slice( start, end + 1 ) );
+	if ( ! body ) {
+		return trimmed;
+	}
+	const prefix = trimmed
 		.slice( 0, start )
 		.replace( /\(?\b\d{3}\b\)?/g, '' )
 		.replace( /[\s:]+$/, '' )
 		.trim();
 	return prefix ? `${ prefix }: ${ body }` : body;
+}
+
+// The OpenAI SDK reports an empty 429 as `429 status code (no body)`. Usage-cap
+// and out-of-credits refusals keep their own copy.
+export function isBodylessRateLimitError( message: string | undefined | null ): boolean {
+	const text = message ?? '';
+	return (
+		/\b429\b/.test( text ) &&
+		/\(no body\)/i.test( text ) &&
+		! isUsageCapError( text ) &&
+		! isOutOfCreditsError( text )
+	);
 }
 
 function messageFromJson( text: string ): string | undefined {

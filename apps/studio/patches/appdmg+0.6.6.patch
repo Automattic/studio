@@ -1,0 +1,13 @@
+diff --git a/node_modules/appdmg/lib/appdmg.js b/node_modules/appdmg/lib/appdmg.js
+index 77748bf..503ab89 100644
+--- a/node_modules/appdmg/lib/appdmg.js
++++ b/node_modules/appdmg/lib/appdmg.js
+@@ -6,7 +6,7 @@ const path = require('path')
+ 
+ const async = require('async')
+ const DSStore = require('ds-store')
+-const sizeOf = require('image-size')
++const sizeOf = require('util').callbackify(require('image-size/fromFile').imageSizeFromFile)
+ const validator = require('is-my-json-valid')
+ const parseColor = require('parse-color')
+ 

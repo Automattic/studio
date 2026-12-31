@@ -90,6 +90,29 @@ export function findDesignEntry( kind: DesignCatalogKind, name: string ): Design
 	return loadDesignCatalog( kind ).find( ( entry ) => entry.name.toLowerCase() === wanted );
 }
 
+// How much two names look alike, from 0 to 1: the share of letter pairs they have in common.
+function similarity( a: string, b: string ): number {
+	const pairs = ( name: string ) =>
+		Array.from( { length: name.length - 1 }, ( _, i ) => name.slice( i, i + 2 ).toLowerCase() );
+	const left = pairs( a );
+	const right = pairs( b );
+	const total = left.length + right.length;
+	const shared = left.filter( ( pair ) => {
+		const at = right.indexOf( pair );
+		return at >= 0 && right.splice( at, 1 );
+	} );
+	return ( 2 * shared.length ) / total;
+}
+
+// The entry a name rules out, also when it is misspelt. A look the catalog lacks rules out nothing:
+// the draw can't return it anyway.
+function findExcludedEntry( kind: DesignCatalogKind, name: string ): DesignEntry | undefined {
+	return (
+		findDesignEntry( kind, name ) ??
+		loadDesignCatalog( kind ).find( ( entry ) => similarity( entry.name, name.trim() ) >= 0.7 )
+	);
+}
+
 export interface DesignDrawRequest {
 	kind: DesignCatalogKind;
 	count: number;
@@ -135,7 +158,7 @@ export function drawDesignEntries(
 			}
 			return picked.slice( 0, count );
 		}
-		const ruledOut = new Set( excluded.map( ( name ) => findChosenEntry( kind, name ) ) );
+		const ruledOut = new Set( excluded.map( ( name ) => findExcludedEntry( kind, name ) ) );
 		const allowed = loadDesignCatalog( kind ).filter( ( entry ) => ! ruledOut.has( entry ) );
 		if ( allowed.length < MIN_DRAW_POOL ) {
 			throw new Error(

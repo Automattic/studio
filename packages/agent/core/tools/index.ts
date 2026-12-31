@@ -17,6 +17,7 @@ import { scaffoldThemeTool } from './scaffold-theme';
 import { sendFeedbackTool } from './send-feedback';
 import { createSkillTool } from './skill';
 import { createTakeScreenshotTool, takeScreenshotTool } from './take-screenshot';
+import { createUiControlTools } from './ui-control';
 import { createWpCliTool, runWpCliTool } from './wp-cli';
 import { WPCOM_REQUEST_TOOL_NAME } from './wpcom-request';
 import type {
@@ -27,6 +28,7 @@ import type {
 import type { DesignTracksContext } from '@studio/agent/core/design-tracks';
 import type { StudioAgentHost, StudioAgentUi } from '@studio/agent/core/host';
 import type { AskUserHandler, ShowQuestionsHandler } from '@studio/agent/core/types';
+import type { BotSkills } from '@studio/common/sites/bot-skills';
 import type { UserSkill } from '@studio/common/lib/user-skills';
 import type { LiveSiteAccess } from '@studio/providers';
 
@@ -86,6 +88,7 @@ export interface ConversationToolsOptions
 	tracks: DesignTracksContext;
 	// The user's own skills, for the active site and for all sites, offered next to Studio's.
 	userSkills?: UserSkill[];
+	botSkills?: BotSkills;
 }
 
 // The tools bound to `host`. Visual results show in the conversation
@@ -167,6 +170,7 @@ export function bindConversationTools(
 		unlaunchedPreview,
 		tracks,
 		userSkills,
+		botSkills,
 		chatTools = [],
 		skillTools = [],
 		...options
@@ -178,7 +182,11 @@ export function bindConversationTools(
 	}
 ): AnyStudioAgentTool[] {
 	// The feedback skill only works through send_feedback.
-	const skillTool = createSkillTool( host.sendFeedback ? [] : [ 'feedback' ], userSkills );
+	const skillTool = createSkillTool(
+		host.sendFeedback ? [] : [ 'feedback' ],
+		userSkills,
+		botSkills
+	);
 	const canAskUser = Boolean( onAskUser ) && ! unattended;
 	return [
 		...bindStudioTools( definitions, host, { ...options, canAskUser, tracks } ),
@@ -197,6 +205,15 @@ export function bindConversationTools(
 			? bindWorkOfArtTools( host, { tracks, liveSite: options.liveSite } )
 			: [] ),
 		...chatTools.map( ( tool ) => bindTool( tool, host ) ),
+		// Only an app whose UI can be driven, with someone watching it.
+		...( host.ui?.control && ! unattended
+			? createUiControlTools( {
+					onAskUser,
+					settings: !! host.ui.settings,
+					// As the terminal tools: the terminals are on the app's computer.
+					terminals: !! host.ui.terminals && ! options.liveSite,
+			  } ).map( ( tool ) => bindTool( tool, host ) )
+			: [] ),
 		...( onAskUser
 			? [
 					bindTool(
@@ -220,11 +237,8 @@ export function bindConversationTools(
 					),
 			  ]
 			: [] ),
-		...( skillTool
-			? [ skillTool, ...skillTools ].map( ( tool ) =>
-					bindTool( tool as StudioToolDefinition, host )
-			  )
-			: [] ),
+		...( skillTool ? [ bindTool( skillTool, host ) ] : [] ),
+		...skillTools.map( ( tool ) => bindTool( tool, host ) ),
 	] as AnyStudioAgentTool[];
 }
 

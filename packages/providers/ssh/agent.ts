@@ -1,11 +1,16 @@
 import { __ } from '@wordpress/i18n';
 import {
 	createSiteAgentConnection,
+	describeSiteAgents,
+	SITE_AGENTS_PHP,
+	siteAgentsSchema,
+	isLoopbackHost,
 	resolveSiteAgentEndpoint,
 	type SiteAgentAccess,
 	type SiteAgentKeychain,
 } from '../site-agent';
 import { RemoteSiteError } from '../errors';
+import { agentForward } from './agent-forward';
 import { inSite, shellQuote, uploadWpCli, withSsh, wpJson, type SshConnection } from './shell';
 import type { SshSite } from './descriptor';
 import type { AiConnection, SiteAgentOptions } from '../types';
@@ -41,22 +46,48 @@ export async function runPhp(
 	return exitCode === 0 ? wpJson( stdout ) : undefined;
 }
 
+async function readSiteAgents( site: SshSite, connection: ( site: SshSite ) => SshConnection ) {
+	const output = await runPhp(
+		connection( site ),
+		site.url,
+		`${ SITE_AGENTS_PHP }\necho json_encode( $agents );`,
+		site.wpUser?.trim() ?? ''
+	);
+	return siteAgentsSchema.safeParse( output ).data;
+}
+
+export async function listSiteAgents( id: string, connection: ( site: SshSite ) => SshConnection ) {
+	const site = await host?.findSite( id );
+	const agents = site && ( await readSiteAgents( site, connection ) );
+	return agents ? describeSiteAgents( agents ) : null;
+}
+
 async function openSite(
 	id: string,
 	agentId: string,
 	connection: ( site: SshSite ) => SshConnection
 ): Promise< SiteAgentAccess > {
 	const site = await host?.findSite( id );
+	const savedCard = site?.agents?.some( ( agent ) => agent.id === agentId )
+		? site.agentCards?.[ agentId ]
+		: undefined;
 	const card =
-		site?.agents?.some( ( agent ) => agent.id === agentId ) && site.agentCards?.[ agentId ];
+		savedCard ??
+		( site &&
+			( await readSiteAgents( site, connection ) )?.find( ( agent ) => agent.id === agentId )
+				?.card );
 	if ( ! site || ! card ) {
 		throw new RemoteSiteError(
 			__( 'This site’s agent is unavailable. Connect the site again.' ),
 			'ssh_agent'
 		);
 	}
+	// On the server, not on this computer.
+	const { hostname, origin, protocol } = new URL( card );
+	const forward = protocol === 'http:' && isLoopbackHost( hostname );
 	return {
 		card,
+		...( forward && { fetch: agentForward( connection( site ), origin ) } ),
 		keyPrefix: 'ssh.agent',
 		siteId: id,
 		wpUser: site.wpUser?.trim() ?? '',

@@ -90,13 +90,15 @@ describe( 'getSettingsAccessRefusal', () => {
 		).toContain( 'Not run' );
 	} );
 
+	it( 'keeps a bot’s file tools out of the bots’ memory, which save_memory changes', () => {
+		const file = 'organization/datamachine-private-1a/agents/ledger/MEMORY.md';
+		expect(
+			getSettingsAccessRefusal( 'Edit', { path: path.join( settings, file ) }, resolvePath )
+		).toContain( 'Not run' );
+	} );
+
 	it( 'allows the folders the agent works in', () => {
-		for ( const folder of [
-			'tmp/ai-payloads/home.html',
-			'skills/a/SKILL.md',
-			'knowledge',
-			'organization/datamachine-private-1a/agents/ledger/MEMORY.md',
-		] ) {
+		for ( const folder of [ 'tmp/ai-payloads/home.html', 'skills/a/SKILL.md', 'knowledge' ] ) {
 			expect(
 				getSettingsAccessRefusal( 'Write', { path: path.join( settings, folder ) }, resolvePath )
 			).toBeUndefined();

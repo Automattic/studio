@@ -385,7 +385,14 @@ describe( 'Studio AI MCP tools', () => {
 						tag: 'a',
 						classes: [ 'wp-block-button__link', 'wp-element-button' ],
 						boundingBox: { x: 0, y: 0, width: 120, height: 44 },
-						computedStyle: { 'background-color': 'rgb(0, 0, 0)' },
+						computedStyle: {
+							position: 'static',
+							'margin-top': '0px',
+							'padding-top': '12px',
+							'background-color': 'rgb(0, 0, 0)',
+							'border-style': 'none',
+							'border-color': 'rgb(17, 17, 17)',
+						},
 						ancestors: [ 'div.wp-block-button' ],
 					},
 				],
@@ -415,9 +422,10 @@ describe( 'Studio AI MCP tools', () => {
 		expect( parsed.viewport ).toBe( 'desktop' );
 		expect( parsed.viewportWidth ).toBe( 1040 );
 		expect( parsed.selectors[ 0 ].matchCount ).toBe( 1 );
-		expect( parsed.selectors[ 0 ].matches[ 0 ].computedStyle[ 'background-color' ] ).toBe(
-			'rgb(0, 0, 0)'
-		);
+		expect( parsed.selectors[ 0 ].matches[ 0 ].computedStyle ).toEqual( {
+			'padding-top': '12px',
+			'background-color': 'rgb(0, 0, 0)',
+		} );
 		expect( parsed.hover ).toBeUndefined();
 		expect( page.hover ).not.toHaveBeenCalled();
 		expect( page.close ).toHaveBeenCalled();
@@ -903,6 +911,22 @@ describe( 'Studio AI MCP tools', () => {
 		}
 	);
 
+	it( 'pushes over live changes only when told to', async () => {
+		const push = getTool( 'site_push' );
+
+		await push.rawHandler( { nameOrPath: 'My Site', remoteSite: '42' } as never );
+		await push.rawHandler( {
+			nameOrPath: 'My Site',
+			remoteSite: '42',
+			overwriteLiveChanges: true,
+		} as never );
+
+		expect( vi.mocked( host.sync.push ).mock.calls.map( ( call ) => call[ 5 ] ) ).toEqual( [
+			{ overwriteLiveChanges: undefined },
+			{ overwriteLiveChanges: true },
+		] );
+	} );
+
 	it.each( [ 'push', 'pull' ] as const )(
 		'keeps the provider prefix of the remote site in a %s',
 		async ( direction ) => {
@@ -951,6 +975,12 @@ describe( 'Studio AI MCP tools', () => {
 		expect( [ ...Value.Errors( tool.outputSchema as TSchema, result.structuredContent ) ] ).toEqual(
 			[]
 		);
+	} );
+
+	it( 'site_copy duplicates the site and names the copy', async () => {
+		const result = await getTool( 'site_copy' ).rawHandler( { nameOrPath: 'My Site' } );
+		expect( host.sites.copy ).toHaveBeenCalledWith( mockSite, expect.any( Function ) );
+		expect( getTextContent( result ) ).toContain( '"My Site Copy" in /sites/my-site-copy' );
 	} );
 
 	describe( 'site_export', () => {
@@ -1079,6 +1109,22 @@ describe( 'Studio AI MCP tools', () => {
 			} as never )
 		).rejects.toThrow( /typographic dash/ );
 		expect( host.sites.wpCli ).not.toHaveBeenCalled();
+	} );
+
+	it.each( [
+		[ 'post update 12 tmp/home.html && post delete 11 --force', false ],
+		[ 'option get blogname; option get siteurl', false ],
+		[ 'post create --post_content="<p>Hi</p>" --porcelain && post list', false ],
+		[ 'post list | head -5', false ],
+		[ `eval 'echo 1; echo "a && b";'`, true ],
+		[ 'option update blogname "Fish && Chips; Co | Ltd"', true ],
+		[ 'post create --post_content=<p>a; b && c | d</p>', true ],
+	] )( 'wp_cli runs only a single command: %s', async ( command, runs ) => {
+		vi.mocked( host.sites.wpCli ).mockResolvedValue( { exitCode: 0, stdout: 'Done', stderr: '' } );
+		const result = getTool( 'wp_cli' ).rawHandler( { nameOrPath: 'My Site', command } as never );
+
+		await ( runs ? result : expect( result ).rejects.toThrow( 'Nothing was run' ) );
+		expect( host.sites.wpCli ).toHaveBeenCalledTimes( runs ? 1 : 0 );
 	} );
 
 	it.each( [
@@ -1356,6 +1402,39 @@ describe( 'Studio AI MCP tools', () => {
 			expect( wpCli ).toHaveBeenCalledTimes( 1 );
 		} );
 
+		it.each( [
+			[ 'the home page of a theme Studio made', {}, {}, true ],
+			[ 'another page', { path: '/pricing/' }, {}, false ],
+			[ 'a mobile capture', { viewport: 'mobile' }, {}, false ],
+			[ 'a call that keeps the thumbnail', { themeScreenshot: false }, {}, false ],
+			[ 'a theme from elsewhere', {}, { 'style.css': 'Theme Name: Acme' }, false ],
+			[ 'a theme with its own thumbnail', {}, { 'screenshot.png': 'png' }, false ],
+		] )( 'decides on the theme thumbnail for %s', async ( _, args, themeFiles, saves ) => {
+			const theme = '/var/www/html/wp-content/themes/acme/';
+			const { live, files, wpCli } = memoryLive( {
+				[ `${ theme }style.css` ]: 'Description: A custom block theme scaffolded by Studio Code.',
+				...Object.fromEntries(
+					Object.entries( themeFiles ).map( ( [ name, text ] ) => [ theme + name, text ] )
+				),
+			} );
+			wpCli.mockImplementation( async ( command?: string[] ) => ( {
+				exitCode: 0,
+				stdout: command?.[ 0 ] === 'option' ? 'acme\n' : '[]',
+				stderr: '',
+			} ) );
+			mockScreenshotBrowser( {
+				...createMockPage( { buffer: Buffer.from( 'jpeg' ), documentHeight: 900 } ),
+				context: () => ( { addCookies: vi.fn() } ),
+			} as never );
+
+			await getTool( 'take_screenshot', live ).rawHandler( {
+				nameOrPath: 'Acme',
+				...args,
+			} as never );
+
+			expect( files[ `${ theme }screenshot.jpg` ] ).toBe( saves ? 'jpeg' : undefined );
+		} );
+
 		it( 'audits its pages for SEO as its administrator', async () => {
 			const { live } = memoryLive();
 			vi.mocked( auditSeo ).mockResolvedValue( { url: 'https://acme.test/' } as never );
@@ -1555,6 +1634,43 @@ describe( 'Studio AI MCP tools', () => {
 			expect( getTextContent( result ) ).toContain(
 				'theme.json carries the DESIGN.md tokens under the same names (1 color, 1 font family, 2 text styles, 0 spacing steps), with its fonts downloaded to assets/fonts and declared as fontFace.'
 			);
+		} );
+
+		it( 'keeps every numbered slice of a font and leaves the list out of its reply', async () => {
+			await writeNunitoDesign();
+			const slices = Array.from( { length: 30 }, ( _, index ) => index );
+			vi.stubGlobal(
+				'fetch',
+				vi.fn( async ( url: string ) =>
+					url.startsWith( 'https://fonts.googleapis.com/' )
+						? new Response(
+								slices
+									.map(
+										( slice ) =>
+											`@font-face {\n  font-family: 'Nunito';\n  font-weight: 400;\n  src: url(https://fonts.gstatic.com/nunito.${ slice }.woff2) format('woff2');\n  unicode-range: U+${ slice };\n}\n`
+									)
+									.join( '' )
+						  )
+						: new Response( new Uint8Array( [ Number( url.match( /(\d+)\.woff2$/ )?.[ 1 ] ) ] ) )
+				)
+			);
+
+			const result = await getTool( 'scaffold_theme' ).rawHandler( {
+				nameOrPath: scaffoldSite.name,
+				name: 'Acme Studio',
+				activate: false,
+			} as never );
+
+			const themeDir = path.join( tempSiteRoot, 'wp-content', 'themes', 'acme-studio' );
+			const themeJson = JSON.parse( await readFile( path.join( themeDir, 'theme.json' ), 'utf8' ) );
+			const files = await Promise.all(
+				themeJson.settings.typography.fontFamilies[ 0 ].fontFace.map( ( face: { src: string[] } ) =>
+					readFile( path.join( themeDir, face.src[ 0 ].replace( 'file:./', '' ) ) )
+				)
+			);
+			expect( files.map( ( file ) => file[ 0 ] ) ).toEqual( slices );
+			expect( getTextContent( result ) ).toContain( '(30 font files, left out here)' );
+			expect( getTextContent( result ) ).not.toContain( 'unicodeRange' );
 		} );
 
 		it( 'honors an explicit slug argument over the derived one', async () => {

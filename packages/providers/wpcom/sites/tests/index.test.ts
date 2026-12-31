@@ -1,11 +1,14 @@
 import { Readable } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RemoteSiteError } from '../../../errors';
+import { listSshCheckpoints, restoreSshCheckpoint } from '../../../ssh/checkpoints';
+import { fetchLiveChangesOverSsh } from '../../../ssh/live-changes';
 import { pushOverSsh } from '../../../ssh/push';
 import { runSsh } from '../../../ssh/shell';
 import { openSiteSsh } from '../../ssh-key';
 import {
 	fetchLatestRewindId,
+	fetchLiveChangesSince,
 	initiateBackup,
 	initiateImport,
 	lacksJetpackBackup,
@@ -14,9 +17,12 @@ import {
 } from '../api';
 import { wpcomSites } from '../index';
 import { createTusUpload } from '../upload';
+import type { SyncSite } from '../site';
 
 vi.mock( '../api' );
 vi.mock( '../../ssh-key' );
+vi.mock( '../../../ssh/checkpoints' );
+vi.mock( '../../../ssh/live-changes' );
 vi.mock( '../../../ssh/push' );
 vi.mock( '../../../ssh/shell' );
 vi.mock( '../upload' );
@@ -118,12 +124,38 @@ describe( 'push', () => {
 		await wpcomSites.push( config, { id: 42, name: 'Live' }, archive, {}, onStatus );
 
 		expect( openSiteSsh ).toHaveBeenCalledWith( 'token', 42 );
-		expect( pushOverSsh ).toHaveBeenCalledWith( connection, archive, onStatus, undefined );
+		expect( pushOverSsh ).toHaveBeenCalledWith( connection, archive, {}, onStatus, undefined );
 		expect( runSsh ).toHaveBeenCalledWith(
 			connection,
 			expect.stringContaining( 'edge-cache purge' )
 		);
 		expect( dispose ).toHaveBeenCalled();
+	} );
+
+	it( 'stops before a Jetpack import when the live site changed during the upload', async () => {
+		vi.mocked( lacksJetpackBackup ).mockResolvedValue( false );
+		vi.mocked( createTusUpload ).mockReturnValue( {
+			promise: Promise.resolve( 'attachment-1' ),
+			abort: vi.fn(),
+		} as never );
+		vi.mocked( fetchLiveChangesSince ).mockResolvedValue( {
+			posts: 0,
+			comments: 1,
+			siteDesign: 0,
+		} );
+		const unchangedAt = '2026-11-01T00:00:00.000Z';
+
+		await expect(
+			wpcomSites.push(
+				config,
+				{ id: 42, name: 'Live', isPressable: true },
+				archive,
+				{ unchangedAt },
+				vi.fn()
+			)
+		).rejects.toMatchObject( { code: 'live_changed', changes: { comments: 1 } } );
+		expect( fetchLiveChangesSince ).toHaveBeenCalledWith( 'token', 42, unchangedAt );
+		expect( initiateImport ).not.toHaveBeenCalled();
 	} );
 
 	it( "imports through Jetpack Backup when the site's plan has no SSH", async () => {
@@ -381,5 +413,81 @@ describe( 'push to Pressable', () => {
 			code: 'remote_import',
 		} );
 		expect( initiateImport ).toHaveBeenCalledTimes( 1 );
+	} );
+} );
+
+describe( 'liveChanges', () => {
+	const since = '2026-11-01T00:00:00.000Z';
+	const changes = { posts: 2, comments: 5, siteDesign: 1 };
+
+	it( 'reads the database over SSH, as the push writes it, so a disabled REST API doesn’t matter', async () => {
+		const dispose = vi.fn();
+		const connection = { [ Symbol.asyncDispose ]: dispose };
+		vi.mocked( openSiteSsh ).mockResolvedValue( connection as never );
+		vi.mocked( fetchLiveChangesOverSsh ).mockImplementation( async () => {
+			await new Promise( ( resolve ) => setTimeout( resolve ) );
+			expect( dispose ).not.toHaveBeenCalled();
+			return { ...changes, orders: 1 };
+		} );
+
+		await expect(
+			wpcomSites.liveChanges!( config, { id: 42, name: 'Live' }, since )
+		).resolves.toEqual( { ...changes, orders: 1 } );
+		expect( fetchLiveChangesOverSsh ).toHaveBeenCalledWith( connection, since );
+		expect( fetchLiveChangesSince ).not.toHaveBeenCalled();
+		expect( dispose ).toHaveBeenCalled();
+	} );
+
+	it.each( [
+		[ 'a Pressable site', { id: 42, name: 'Live', isPressable: true } ],
+		[ 'a plan without SSH', { id: 42, name: 'Live' } ],
+	] )( 'asks the REST API for %s', async ( _kind, site ) => {
+		vi.mocked( openSiteSsh ).mockResolvedValue( undefined );
+		vi.mocked( fetchLiveChangesSince ).mockResolvedValue( changes );
+
+		await expect( wpcomSites.liveChanges!( config, site, since ) ).resolves.toEqual( changes );
+		expect( fetchLiveChangesSince ).toHaveBeenCalledWith( 'token', 42, since );
+	} );
+
+	it( 'reports a failed check as a remote site error', async () => {
+		vi.mocked( fetchLiveChangesSince ).mockRejectedValue( new Error( '403' ) );
+
+		await expect(
+			wpcomSites.liveChanges!( config, { id: 42, name: 'Live' }, since )
+		).rejects.toMatchObject( {
+			message: 'Failed to check the live site for changes',
+			code: 'live_changes',
+		} );
+	} );
+} );
+
+describe( 'checkpoints', () => {
+	const site = { id: 42, name: 'Live' } as SyncSite;
+	const dispose = vi.fn();
+	const connection = { [ Symbol.asyncDispose ]: dispose };
+
+	it( 'keeps the site’s SSH key until a restore ends, then purges the edge cache', async () => {
+		vi.mocked( openSiteSsh ).mockResolvedValue( connection as never );
+		vi.mocked( restoreSshCheckpoint ).mockImplementation( async () => {
+			await new Promise( ( resolve ) => setTimeout( resolve ) );
+			expect( dispose ).not.toHaveBeenCalled();
+			return 'push-2';
+		} );
+
+		await expect( wpcomSites.checkpoints!.restore( config, site, 'push-1' ) ).resolves.toBe(
+			'push-2'
+		);
+		expect( runSsh ).toHaveBeenCalledWith(
+			connection,
+			expect.stringContaining( 'edge-cache purge' )
+		);
+		expect( dispose ).toHaveBeenCalled();
+	} );
+
+	it( 'points a site pushed through Jetpack Backup to its backups', async () => {
+		await expect(
+			wpcomSites.checkpoints!.list( config, { ...site, isPressable: true } )
+		).rejects.toThrow( 'Jetpack Backup' );
+		expect( listSshCheckpoints ).not.toHaveBeenCalled();
 	} );
 } );

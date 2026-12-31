@@ -1,9 +1,11 @@
-import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, type QueryClient } from '@tanstack/react-query';
 import { useConnector } from '@/data/core';
 import type { SiteDetails } from '@/data/core';
 import type { SiteAgent } from '@studio/providers';
 
-const siteAgentsQueryKey = ( siteId: string | undefined ) => [ 'site-agents', siteId ] as const;
+export const SITE_AGENTS_QUERY_KEY = [ 'site-agents' ] as const;
+const siteAgentsQueryKey = ( siteId: string | undefined ) =>
+	[ ...SITE_AGENTS_QUERY_KEY, siteId ] as const;
 
 /**
  * The agents the open chat's site offers. A live site's come with the site. A local site's are read
@@ -21,6 +23,37 @@ export function useSiteAgents( site: SiteDetails | undefined ): SiteAgent[] | un
 		meta: { persist: false },
 	} );
 	return isLocal ? data : site?.agents;
+}
+
+/**
+ * What the running ones of these sites can do, for a bot to be allowed. Read each time it's asked for,
+ * since a plugin can add to it.
+ */
+export function useSiteAbilities( sites: SiteDetails[], enabled: boolean ) {
+	const connector = useConnector();
+	return useQueries( {
+		queries: sites
+			.filter( ( { running } ) => running )
+			.map( ( { id } ) => ( {
+				queryKey: [ ...siteAgentsQueryKey( id ), 'abilities' ],
+				queryFn: () => connector.getSiteAbilities( id ),
+				enabled,
+				retry: false,
+				meta: { persist: false },
+			} ) ),
+		combine: ( results ) => ( {
+			// Sites share many of them.
+			abilities: [
+				...new Map(
+					results
+						.flatMap( ( { data = [] } ) => data )
+						.map( ( ability ) => [ ability.name, ability ] )
+				).values(),
+			],
+			isLoading: results.some( ( { isLoading } ) => isLoading ),
+			isError: results.some( ( { isError } ) => isError ),
+		} ),
+	} );
 }
 
 /** Expires a site's agents when it stops, and reads expired ones again once it runs, for an open chat. */

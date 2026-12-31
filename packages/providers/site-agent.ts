@@ -3,7 +3,7 @@ import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import { RemoteSiteError } from './errors';
 import { createA2AConnection, readAgentCard, readAgentIcon, UnsupportedAgentError } from './a2a';
-import type { EndpointOptions } from './a2a/request';
+import type { AgentFetch, EndpointOptions } from './a2a/request';
 import type { AiConnection, SiteAgent, SiteAgentOptions } from './types';
 
 // The agents a WordPress site runs itself with Agents API: finding them and chatting with one.
@@ -82,6 +82,7 @@ export interface SiteAgentKeychain {
 
 export interface SiteAgentAccess {
 	card: string;
+	fetch?: AgentFetch;
 	// The keychain keeps one password per site and WordPress user, under this prefix.
 	keyPrefix: string;
 	siteId: string;
@@ -96,6 +97,10 @@ export interface SiteAgentAccess {
 	// Runs PHP on the site with STUDIO_WP_USER set. Returns the JSON it printed, or undefined when
 	// it failed or printed none.
 	runPhp( php: string, wpUser: string, signal?: AbortSignal ): Promise< unknown >;
+}
+
+export function isLoopbackHost( hostname: string ): boolean {
+	return [ 'localhost', '127.0.0.1', '[::1]' ].includes( hostname );
 }
 
 function readStored( stored: string | undefined ): SiteAgentCredentials | undefined {
@@ -141,6 +146,7 @@ export async function resolveSiteAgentEndpoint(
 	const access = await openSite( signal );
 	const { card, keyPrefix, siteId, wpUser, trustedOrigin } = access;
 	const { url, capabilities } = await readAgentCard( card, {
+		fetch: access.fetch,
 		signal,
 		redirect: 'error',
 	} ).catch( ( error: unknown ) => {
@@ -156,7 +162,7 @@ export async function resolveSiteAgentEndpoint(
 		endpoint.origin !== new URL( card ).origin ||
 		( endpoint.protocol !== 'https:' &&
 			endpoint.origin !== trustedOrigin &&
-			! [ 'localhost', '127.0.0.1', '[::1]' ].includes( endpoint.hostname ) )
+			! isLoopbackHost( endpoint.hostname ) )
 	) {
 		throw new RemoteSiteError(
 			__(
@@ -197,6 +203,7 @@ export async function resolveSiteAgentEndpoint(
 		cached && ( ( await access.hasPassword?.( cached, signal ) ) ?? true ) ? cached : undefined;
 	return {
 		endpoint: url,
+		...( access.fetch && { fetch: access.fetch } ),
 		headers: reusable ? headers( reusable ) : await refreshHeaders( signal ),
 		refreshHeaders,
 		redirect: 'error',
@@ -205,7 +212,7 @@ export async function resolveSiteAgentEndpoint(
 }
 
 export function createSiteAgentConnection(
-	{ agentId, sessionId, model, client, mentions, missed }: SiteAgentOptions,
+	{ agentId, sessionId, model, client, mentions, missed, files, answer }: SiteAgentOptions,
 	getKeychain: () => Promise< SiteAgentKeychain | undefined >,
 	openSite: ( signal?: AbortSignal ) => Promise< SiteAgentAccess >
 ): AiConnection {
@@ -216,6 +223,8 @@ export function createSiteAgentConnection(
 		client,
 		mentions,
 		missed,
+		files,
+		answer,
 		resolve: ( signal ) => resolveSiteAgentEndpoint( getKeychain, openSite, signal ),
 	} );
 }

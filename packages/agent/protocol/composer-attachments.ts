@@ -29,6 +29,8 @@ export interface ComposerFileAttachment {
 	mimeType?: string;
 	size: number;
 	preview?: ComposerFilePreview;
+	// A live chat uploads this data on send instead of sending a local path.
+	siteDataBase64?: string;
 }
 
 type ComposerFilePreview = { kind: 'image'; dataUrl: string } | { kind: 'text'; text: string };
@@ -214,6 +216,25 @@ async function buildFilePreview(
 	} catch {
 		return undefined;
 	}
+}
+
+export async function prepareSiteComposerAttachment(
+	file: File,
+	signal?: AbortSignal
+): Promise< ComposerFileAttachment > {
+	const dataUrl = await readFileAsDataUrl( file, signal );
+	return {
+		id: newAttachmentId(),
+		kind: 'file',
+		path: '',
+		name: file.name,
+		size: file.size,
+		mimeType: file.type,
+		siteDataBase64: dataUrl.slice( dataUrl.indexOf( ',' ) + 1 ),
+		preview: file.type.startsWith( 'image/' )
+			? { kind: 'image', dataUrl }
+			: await buildFilePreview( file, signal ),
+	};
 }
 
 function normalizePastedFile( file: File, index: number ): File {

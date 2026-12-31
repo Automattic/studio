@@ -1,11 +1,13 @@
-export { ComposerAttachmentChip, PendingAttachments } from './attachment-chips';
+export { AttachmentChips, ComposerAttachmentChip, PendingAttachments } from './attachment-chips';
 export { Composer, ComposerSkeleton } from './composer';
 export {
+	clearComposerDraft,
 	clearComposerDrafts,
 	getComposerDraft,
 	hasComposerDraft,
 	saveComposerDraft,
 	type ComposerDraft,
+	type ThreadTarget,
 } from './draft-store';
 export { composerSubmission, toComposerDraftAttachments } from './composer-submission';
 export { pendingComposerFilesSlot } from './pending-files';

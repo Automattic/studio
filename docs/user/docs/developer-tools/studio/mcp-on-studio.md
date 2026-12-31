@@ -22,7 +22,7 @@ Each agent has its own setup page, with install steps, a check that it’s conne
 ## Before you start
 
 - An agent app, such as Claude Code, Codex in the ChatGPT app, Cursor, Grok Build, or Google Antigravity, installed on the same computer as WordPress Studio.
-- Node.js 22 or later on your `PATH` for Cursor’s marketplace and for terminal installations of the Claude Code, Cursor, Grok Build, or Google Antigravity plugin.
+- Node.js 22.15 or later on your `PATH` for Cursor’s marketplace and for terminal installations of the Claude Code, Cursor, Grok Build, or Google Antigravity plugin.
 
 ## Install the WordPress Studio plugin
 
@@ -33,8 +33,8 @@ The WordPress Studio plugin connects Claude Code, Codex, Cursor, Grok Build, or 
 To install the plugin from the app:
 
 1.  Open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux).
-2.  Select **Agents**.
-3.  Under **Agent apps**, find your app. If the row shows **Installed**, you already have the plugin.
+2.  Select **AI apps**.
+3.  Under **AI apps**, find your app. If the row shows **Installed**, you already have the plugin.
 4.  For **ChatGPT** (Codex) or **Cursor**, click **View plugin** and finish installing in that app. For **Claude Code** or **Grok Build**, click **Add to Claude Code** or **Add to Grok Build**.
 5.  Start a new session or chat in that app. For ChatGPT, restart the app.
 
@@ -44,9 +44,9 @@ ChatGPT and Cursor manage plugins installed from their directories. For Cursor, 
 
 WordPress Studio keeps the copies it installed up to date, including earlier ChatGPT and Cursor installations. When an update is available, the button shows **Update**. If an installation or update fails, the button shows **Retry**, with the error below the app’s name.
 
-The **Agents** page doesn’t list Google Antigravity. Install its plugin from the terminal as described below.
+The **AI apps** page doesn’t list Google Antigravity. Install its plugin from the terminal as described below.
 
-![The Agents tab in WordPress Studio Settings shows the available agent apps and their installation status.](../../../screenshots/images/settings-mcp.webp)
+![The AI apps tab in WordPress Studio Settings shows the available agent apps and their installation status.](../../../screenshots/images/settings-mcp.webp)
 
 <span id="claude-code"></span><span id="codex"></span>To install the plugin from the terminal instead, follow your agent’s setup page: [Claude Code](https://wordpress.studio/docs/mcp-on-studio/claude-code/#install-the-plugin-from-the-terminal), [Codex](https://wordpress.studio/docs/mcp-on-studio/codex/#install-the-plugin-from-the-terminal), [Cursor](https://wordpress.studio/docs/mcp-on-studio/cursor/#install-the-plugin-from-the-terminal), or [Grok Build](https://wordpress.studio/docs/mcp-on-studio/grok-build/#install-the-plugin-from-the-terminal).
 
@@ -75,7 +75,7 @@ Use a manual configuration for an agent the plugin doesn’t cover, such as Clau
 }
 ```
 
-On the **Agents** page, **Manual MCP setup** has **Copy install command** for the CLI and **Copy MCP configuration** for this entry. For each agent’s steps, see [Connect other AI agents to WordPress Studio](https://wordpress.studio/docs/mcp-on-studio/other-agents/).
+On the **AI apps** page, **Manual MCP setup** has **Copy install command** for the CLI and **Copy MCP configuration** for this entry. For each agent’s steps, see [Connect other AI agents to WordPress Studio](https://wordpress.studio/docs/mcp-on-studio/other-agents/).
 
 ## What the agent gets
 
@@ -96,15 +96,15 @@ Once connected, the agent can use WordPress Studio tools, such as creating sites
 
 ## Troubleshooting
 
-### Why does the Agents page say Not installed?
+### Why does the AI apps page say Not installed?
 
-WordPress Studio didn’t find that app on your computer. Install the app, then open the **Agents** page again. Each agent’s setup page lists where WordPress Studio looks for it. To connect an app WordPress Studio doesn’t list, see [Connect other AI agents to WordPress Studio](https://wordpress.studio/docs/mcp-on-studio/other-agents/).
+WordPress Studio didn’t find that app on your computer. Install the app, then open the **AI apps** page again. Each agent’s setup page lists where WordPress Studio looks for it. To connect an app WordPress Studio doesn’t list, see [Connect other AI agents to WordPress Studio](https://wordpress.studio/docs/mcp-on-studio/other-agents/).
 
 ### Why doesn’t my agent see WordPress Studio after I install the plugin?
 
 The agent loads plugins when a session starts. Start a new session or chat. In Claude Code, you can run `/reload-plugins` instead. For Codex in the ChatGPT app, restart the app. In Cursor, run **Developer: Reload Window**. In Google Antigravity, start a new conversation.
 
-### Why does the Agents page say an app couldn’t install the WordPress Studio plugin?
+### Why does the AI apps page say an app couldn’t install the WordPress Studio plugin?
 
 WordPress Studio installs the plugin with the agent app’s own command, and that command failed. The error reads “Claude Code couldn’t install the WordPress Studio plugin:” or the same for another app, followed by the last line of the command’s output. Click **Retry**. If it fails again, install the plugin from the terminal, using your agent’s setup page, to see the full output.
 

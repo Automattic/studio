@@ -61,6 +61,15 @@ describe( 'a sync that studio mcp runs', () => {
 		] );
 	} );
 
+	it( 'passes on the choice to overwrite live changes', async () => {
+		const pushed = mcpAgentHost.sync.push( site, 'all', 'example.com', () => {}, undefined, {
+			overwriteLiveChanges: true,
+		} );
+		emitter.emit( 'success', {} );
+		await pushed;
+		expect( execute.mock.calls[ 0 ][ 0 ] ).toContain( '--overwrite-live-changes' );
+	} );
+
 	it( 'asks the command to stop when the call is cancelled', async () => {
 		const cancel = new AbortController();
 		const pulled = mcpAgentHost.sync.pull( site, 'all', 'example.com', () => {}, cancel.signal );

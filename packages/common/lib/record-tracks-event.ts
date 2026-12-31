@@ -12,6 +12,8 @@ const TRACKS_PIXEL_URL = 'https://pixel.wp.com/t.gif';
 // validly named events can be collected and queried before registration. See the design doc.
 export const TRACKS_EVENTS = {
 	APP_LAUNCH: 'studio_app_launch',
+	// Windows only: the prompt to exclude Studio and its PHP from Defender's real-time scanning.
+	DEFENDER_PROMPT_ANSWERED: 'studio_defender_prompt_answered',
 	SITE_START: 'studio_site_start',
 	SITE_CREATE: 'studio_site_created',
 	SITE_CREATE_FAILED: 'studio_site_create_failed',
@@ -241,6 +243,7 @@ export type TracksSyncFailureReason =
 	| 'disk_full'
 	| 'storage_write'
 	| 'site_fetch'
+	| 'live_changed'
 	| 'unknown';
 
 // Builds the Tracks pixel URL. Isolated so a param-name correction is a one-file change. These are

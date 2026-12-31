@@ -7,9 +7,12 @@ import { LOCKFILE_WAIT_TIME, PROXY_PROCESS_NAME } from '@studio/common/constants
 import { readConfig } from '@studio/common/lib/config/store';
 import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { lockFileAsync, unlockFileAsync } from '@studio/common/lib/lockfile';
+import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
 import { __, sprintf } from '@wordpress/i18n';
 import semver from 'semver';
 import { z } from 'zod';
+import { getAccessDeniedMessage, isWriteAccessError } from 'cli/lib/access-denied';
+import { ExpectedLoggerError } from 'cli/lib/logger-error';
 import {
 	PROCESS_MANAGER_EVENTS_SOCKET_PATH,
 	PROCESS_MANAGER_CONTROL_SOCKET_PATH,
@@ -94,6 +97,20 @@ export type EventsListener = keyof typeof EVENTS_SOCKET_PATHS | 'mcp';
 function ensureProcessManagerHome() {
 	if ( ! fs.existsSync( PROCESS_MANAGER_HOME ) ) {
 		fs.mkdirSync( PROCESS_MANAGER_HOME, { recursive: true } );
+	}
+}
+
+async function lockProcessManager(): Promise< void > {
+	try {
+		ensureProcessManagerHome();
+		await lockFileAsync( PROCESS_MANAGER_LOCKFILE_PATH, { wait: LOCKFILE_WAIT_TIME } );
+	} catch ( error ) {
+		if ( isWriteAccessError( error ) ) {
+			// Names the whole config directory: with only the daemon's folder, the command
+			// would fail on the config file next.
+			throw new ExpectedLoggerError( getAccessDeniedMessage( getConfigDirectory() ) );
+		}
+		throw error;
 	}
 }
 
@@ -418,8 +435,7 @@ export async function connectToDaemon(): Promise< void > {
 	if ( isConnected ) {
 		return;
 	}
-	ensureProcessManagerHome();
-	await lockFileAsync( PROCESS_MANAGER_LOCKFILE_PATH, { wait: LOCKFILE_WAIT_TIME } );
+	await lockProcessManager();
 
 	let processesToRestart: string[];
 	try {

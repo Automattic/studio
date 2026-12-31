@@ -35,6 +35,7 @@ import { ensurePhpBinaryAvailable } from 'cli/lib/dependency-management/php-bina
 import { isPhpMyAdminSupported } from 'cli/lib/native-php/phpmyadmin';
 import { recordSiteRuntimeUsage } from 'cli/lib/site-runtime-stats';
 import { getSiteDatabasePath, replaceMysql8OnlyCollations } from 'cli/lib/sqlite-collations';
+import { stopPreparingWhileSiteStarts } from 'cli/lib/spare-wordpress';
 import { diagnoseStalledPhp } from 'cli/lib/stalled-php';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { ProcessDescription, SITE_PROCESS_PREFIX } from 'cli/lib/types/process-manager-ipc';
@@ -217,6 +218,7 @@ export async function startWordPressServer(
 		? AbortSignal.any( [ startSignal, abortController.signal ] )
 		: abortController.signal;
 	signal.throwIfAborted();
+	const allowPreparingSpare = await stopPreparingWhileSiteStarts();
 	await ensureSitePhpBinaryAvailable( site, logger );
 	signal.throwIfAborted();
 
@@ -333,6 +335,7 @@ export async function startWordPressServer(
 		}
 		throw await withCapturedPhpErrors( error, phpErrorLogPath, phpErrorLogSizeAtStart );
 	} finally {
+		await allowPreparingSpare();
 		readyOrExit.dispose();
 	}
 }

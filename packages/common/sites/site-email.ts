@@ -7,7 +7,7 @@
  * `sendmail_path` to its own `php/sendmail.php` instead, which saves each message as
  * an `.eml` file in the site's email folder, named by the time it arrived.
  */
-import { mkdir, readdir, readFile, stat } from 'node:fs/promises';
+import { mkdir, open, readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import PostalMime, { type Address } from 'postal-mime';
 import { getSiteEmailDirectory, resolveEmailEntry } from './site-email-path';
@@ -70,17 +70,34 @@ async function getSavedDate( filePath: string, header: string | undefined ): Pro
 	return ( await stat( filePath ) ).mtime.toISOString();
 }
 
+// The email list polls every two seconds. Stop at the first blank line so
+// each poll doesn't read every message's attachments.
+async function readHeaders( filePath: string ): Promise< Buffer > {
+	await using file = await open( filePath, 'r' );
+	let buffer = Buffer.alloc( 4096 );
+	let length = 0;
+	while ( true ) {
+		const { bytesRead } = await file.read( buffer, length, buffer.length - length );
+		// A CRLF separator can start in the last three bytes of the previous read.
+		const start = Math.max( 0, length - 3 );
+		length += bytesRead;
+		const source = buffer.subarray( 0, length );
+		const headerEnd = [ source.indexOf( '\r\n\r\n', start ), source.indexOf( '\n\n', start ) ]
+			.filter( ( index ) => index !== -1 )
+			.reduce( ( first, index ) => Math.min( first, index ), length );
+		if ( headerEnd < length || bytesRead === 0 ) {
+			return Buffer.concat( [ source.subarray( 0, headerEnd ), Buffer.from( '\r\n\r\n' ) ] );
+		}
+		if ( length === buffer.length ) {
+			buffer = Buffer.concat( [ buffer ], length * 2 );
+		}
+	}
+}
+
 async function readSummary( directory: string, id: string ): Promise< SiteEmailSummary | null > {
 	const filePath = path.join( directory, id );
 	try {
-		const source = await readFile( filePath );
-		// The list needs only the headers, which end at the first empty line.
-		const headerEnd = [ source.indexOf( '\r\n\r\n' ), source.indexOf( '\n\n' ) ]
-			.filter( ( index ) => index !== -1 )
-			.reduce( ( first, index ) => Math.min( first, index ), source.length );
-		const email = await PostalMime.parse(
-			Buffer.concat( [ source.subarray( 0, headerEnd ), Buffer.from( '\r\n\r\n' ) ] )
-		);
+		const email = await PostalMime.parse( await readHeaders( filePath ) );
 		return {
 			id,
 			subject: email.subject ?? '',

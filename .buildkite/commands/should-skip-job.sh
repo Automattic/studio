@@ -15,7 +15,9 @@ set -eu
 #
 # Job types:
 #   - validation: Skip if changes are limited to documentation, config, localization, and non-code files.
-#                 Used for lint, unit tests, and CLI e2e tests. Agent skill changes always run it.
+#                 Used for lint and unit tests. Agent skill changes always run it.
+#   - cli-e2e: Same as validation, but also skips on renderer-only changes. The CLI e2e job
+#              builds the CLI without the browser UI and never loads the renderer.
 #   - e2e: Same as validation, but also skips on Studio Code agent-only changes.
 #          The desktop E2E suite runs with AI features off, so it never runs agent code.
 #   - metrics: Same as validation, but also skips on test-only and agent-only changes.
@@ -140,21 +142,25 @@ run_job() { echo false; exit 0; }
 # Buildkite rejects the whole pipeline upload if a `skip:` reason is longer than 70 characters.
 skip_job() { echo "${1:0:70}"; exit 0; }
 
-if [[ $# -gt 2 || ! "${1:-}" =~ ^(validation|e2e|metrics|fastlane|ssh-e2e)$ ]]; then
-  echo "Usage: should-skip-job.sh <validation|e2e|metrics|fastlane|ssh-e2e>" >&2
+if [[ $# -gt 2 || ! "${1:-}" =~ ^(validation|cli-e2e|e2e|metrics|fastlane|ssh-e2e)$ ]]; then
+  echo "Usage: should-skip-job.sh <validation|cli-e2e|e2e|metrics|fastlane|ssh-e2e>" >&2
   exit 15
 fi
 
 [[ -n ${2:-} ]] || run_job
 
 case "$1" in
-  "validation")
-    # Skip validation jobs (lint, unit tests, e2e) if ALL changes are in
-    # non-code files OR localization-only changes
+  "validation"|"cli-e2e")
     relevant=$(check_changed_files --base "$2" --stdout --any-match "${SKILL_PATTERNS[@]}") || run_job
     [[ "$relevant" == false ]] || run_job
     PATTERNS=("${COMMON_NON_CODE_PATTERNS[@]}" "${LOCALIZATION_PATTERNS[@]}")
+    if [[ "$1" == cli-e2e ]]; then
+      PATTERNS+=("apps/ui/src/**")
+    fi
     if check_changed_files --base "$2" --all-match "${PATTERNS[@]}"; then
+      if [[ "$1" == cli-e2e ]]; then
+        skip_job "Only renderer, docs, config or localization files changed"
+      fi
       skip_job "Only docs, config or localization files changed"
     fi
     ;;

@@ -216,7 +216,9 @@ export async function isSiteRunning( siteId: string ): Promise< boolean > {
 /**
  * Whether each saved site is running, by site id, from a single daemon call.
  */
-export async function getSitesRunningStatus(): Promise< Map< string, boolean > > {
+export async function getSitesRunningStatus(
+	connectedSites?: ConfigSite[]
+): Promise< Map< string, boolean > > {
 	let processes: Awaited< ReturnType< typeof listProcesses > >;
 	try {
 		processes = await listProcesses();
@@ -225,8 +227,8 @@ export async function getSitesRunningStatus(): Promise< Map< string, boolean > >
 		return new Map();
 	}
 
-	// Read after connecting, which can replace an outdated daemon and restart its sites with new pids.
-	const { sites } = await readConfig();
+	// Only reuse sites read after connecting. Replacing an outdated daemon changes PIDs.
+	const sites = connectedSites ?? ( await readConfig() ).sites;
 	return new Map(
 		sites.map( ( site ) => {
 			const processInfo = processes.find(

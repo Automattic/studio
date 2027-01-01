@@ -250,3 +250,92 @@ it( 'lists the chats while one is being dropped', async () => {
 	expect( await live.list() ).toEqual( [] );
 	expect( [ ...values.keys() ] ).toEqual( [] );
 } );
+
+it( 'skips unchanged unopened chats but follows changes to their rows and leases', async () => {
+	const changed = vi.fn();
+	const live = new LiveChats( changed );
+	const lease = { holder: 'first', expiresAt: Date.now() + 60_000 };
+	chats = [ remoteChat( 'c1', { lease } ) ];
+	await live.refresh();
+	const puts = vi.spyOn( values, 'set' );
+	changed.mockClear();
+	await live.refresh();
+	expect( puts ).not.toHaveBeenCalled();
+	puts.mockRestore();
+	expect( changed ).not.toHaveBeenCalled();
+
+	const site = { name: 'Site', id: 'wpcom:1', url: 'https://example.test' };
+	const summary = { ...row.summary, firstPrompt: 'Hello' };
+	const metadata = { title: 'Renamed' };
+	for ( const change of [ { site }, { site, summary }, { site, summary, metadata } ] ) {
+		chats = [ remoteChat( 'c1', { lease, summary: { ...row, ...change } } ) ];
+		await live.refresh();
+		expect( changed ).toHaveBeenCalledWith( 'c1' );
+		changed.mockClear();
+	}
+	expect( await live.list() ).toMatchObject( [
+		{ ownerSiteId: site.id, firstPrompt: 'Hello', title: 'Renamed' },
+	] );
+	const second = { ...lease, holder: 'second' };
+	chats = [ remoteChat( 'c1', { lease: second, summary: { ...row, site, summary, metadata } } ) ];
+	await live.refresh();
+	expect( await kvGet( 'chat:c1' ) ).toMatchObject( { lease: second } );
+} );
+
+it( 'keeps unsent local edits when an unopened chat gains remote entries', async () => {
+	const live = new LiveChats( vi.fn() );
+	chats = [ remoteChat( 'c1' ) ];
+	await live.refresh();
+	answers[ 'PUT /api/chats/c1' ] = [ () => Promise.reject( new Error( 'offline' ) ) ];
+	await live.updateMetadata( 'c1', { title: 'Mine' } );
+	await live.settledAll();
+	chats = [ remoteChat( 'c1', { entryCount: 2 } ) ];
+	await live.refresh();
+	expect( await kvGet( 'chat:c1' ) ).toMatchObject( {
+		metadata: { title: 'Mine' },
+		dirty: true,
+		entryCount: 0,
+		remoteCount: 2,
+	} );
+} );
+
+const entryPage = ( seq: number, entryCount: number ) => ( {
+	parts: [ { seq, part: 0, parts: 1, data: base64( { type: 'custom', id: 'e' + seq } ) } ],
+	entryCount,
+	more: seq + 1 < entryCount,
+} );
+
+it( 'lets the open chat retry a dropped first page on the next successful poll', async () => {
+	const changed = vi.fn();
+	const live = new LiveChats( changed );
+	chats = [ remoteChat( 'c1' ) ];
+	await live.refresh();
+	changed.mockClear();
+	answers[ 'GET /api/chats/c1/entries?after=-1' ] = [
+		() => Promise.reject( new Error( 'offline' ) ),
+		() => entryPage( 0, 1 ),
+	];
+	expect( ( await live.read( 'c1' ) )?.entries ).toEqual( [] );
+	answers[ 'GET /api/chats' ] = [ () => Promise.reject( new Error( 'offline' ) ) ];
+	await expect( live.refresh() ).rejects.toThrow( 'offline' );
+	await live.refresh();
+	expect( changed ).toHaveBeenCalledExactlyOnceWith();
+	expect( ( await live.read( 'c1' ) )?.entries ).toMatchObject( [ { id: 'e0' } ] );
+	changed.mockClear();
+	await live.refresh();
+	expect( changed ).not.toHaveBeenCalled();
+} );
+
+it( 'retries a partial download even when the remote count is unchanged', async () => {
+	const live = new LiveChats( vi.fn() );
+	chats = [ remoteChat( 'c1', { entryCount: 2 } ) ];
+	await live.refresh();
+	answers[ 'GET /api/chats/c1/entries?after=-1' ] = [ () => entryPage( 0, 2 ) ];
+	answers[ 'GET /api/chats/c1/entries?after=0' ] = [
+		() => Promise.reject( new Error( 'offline' ) ),
+		() => entryPage( 1, 2 ),
+	];
+	expect( ( await live.read( 'c1' ) )?.entries ).toHaveLength( 1 );
+	await live.refresh();
+	expect( await kvGet( 'chat:c1' ) ).toMatchObject( { entryCount: 2 } );
+} );

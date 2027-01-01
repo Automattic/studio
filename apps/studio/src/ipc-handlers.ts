@@ -11,6 +11,7 @@ import {
 	writeChatQueue,
 } from '@studio/agent/node/sessions/manage';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
+import { sessionForDisplay } from '@studio/agent/protocol/sessions/display';
 import { exec, execFile, ExecOptions } from 'child_process';
 import {
 	BrowserWindow,
@@ -420,7 +421,9 @@ export async function loadAiSession(
 	_event: IpcMainInvokeEvent,
 	sessionIdOrPrefix: string
 ): Promise< LoadedAiSession > {
-	return loadHydratedAiSession( getSessionsDirectory(), sessionIdOrPrefix );
+	return sessionForDisplay(
+		await loadHydratedAiSession( getSessionsDirectory(), sessionIdOrPrefix )
+	);
 }
 
 export async function listAiSessionQueues( _event: IpcMainInvokeEvent ): Promise< ChatQueue[] > {

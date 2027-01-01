@@ -53,6 +53,7 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, 
 	const root = host.attachShadow({ mode: 'open' });
 	const cursorStyle = document.createElement('style');
 	document.documentElement.append(cursorStyle);
+	let cursorRule;
 	const style = document.createElement('style');
 	style.textContent =
 		'.highlight{position:fixed;pointer-events:none;box-sizing:border-box;border:2px solid var(--accent);box-shadow:0 0 0 0.5px color-mix(in srgb,var(--on-accent) 20%,transparent);background:color-mix(in srgb,var(--accent) 8%,transparent)}' +
@@ -552,7 +553,14 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, 
 			host.style.setProperty('--motion-duration-surface', state.motionDuration || '180ms');
 			host.style.setProperty('--motion-ease-enter', state.motionEasing || 'cubic-bezier(.165,.84,.44,1)');
 			const cursor = state.tool === 'draw' ? drawingCursor() : 'crosshair';
-			cursorStyle.textContent = state.active ? '*{cursor:' + cursor + '!important' + (state.areaSelection || state.tool === 'draw' ? ';touch-action:none!important' : '') + '}' : '';
+			const css = state.active ? '*{cursor:' + cursor + '!important' + (state.areaSelection || state.tool === 'draw' ? ';touch-action:none!important' : '') + '}' : '';
+			// Replacing this rule restyles the entire page. CSSOM edits can change it without changing the text.
+			const sheet = cursorStyle.sheet;
+			if (cursorStyle.textContent !== css || !sheet || sheet.disabled ||
+				sheet.cssRules.length !== (css ? 1 : 0) || sheet.cssRules[0]?.cssText !== cursorRule) {
+				cursorStyle.textContent = css;
+				cursorRule = cursorStyle.sheet?.cssRules[0]?.cssText;
+			}
 			const note = state.notes.find((n) => n.id === state.editingId);
 			selected = note && onPage(note) ? resolve(note) : null;
 			render();

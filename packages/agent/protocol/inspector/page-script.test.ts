@@ -805,6 +805,39 @@ describe( 'annotation inspector', () => {
 		expect( highlight ).toHaveStyle( { borderRadius: '' } );
 	} );
 
+	it( 'retains the cursor stylesheet across note edits but updates it when switching tools', () => {
+		mount();
+		const state = { active: true, areaSelection: true, tool: 'select' };
+		publish( state );
+		const style = document.querySelector( '#__studio-inspector-host + style' ) as HTMLStyleElement;
+		const rule = style.firstChild;
+		expect( style ).toHaveTextContent( /cursor:crosshair/ );
+		expect( style ).toHaveTextContent( /touch-action:none/ );
+
+		publish( { ...state, editingId: 'pending' } );
+		expect( style.firstChild ).toBe( rule );
+
+		publish( { ...state, tool: 'draw' } );
+		expect( style ).toHaveTextContent( /cursor:url\(/ );
+		publish( { ...state, areaSelection: false } );
+		expect( style ).toHaveTextContent( /cursor:crosshair/ );
+		expect( style ).not.toHaveTextContent( /touch-action/ );
+		publish( { ...state, active: false } );
+		expect( style ).toHaveTextContent( '' );
+	} );
+
+	it( 'restores a cursor rule changed by the page', () => {
+		mount();
+		publish( { active: true } );
+		const style = document.querySelector( '#__studio-inspector-host + style' ) as HTMLStyleElement;
+		style.textContent = '';
+		publish( { active: true } );
+		expect( style ).toHaveTextContent( /cursor:crosshair/ );
+		style.sheet!.deleteRule( 0 );
+		publish( { active: true } );
+		expect( style.sheet!.cssRules ).toHaveLength( 1 );
+	} );
+
 	it( 'keeps edge markers inside the viewport and changes the same marker on Save', () => {
 		document.body.innerHTML = '<h1>Welcome</h1>';
 		const heading = document.querySelector( 'h1' ) as HTMLElement;

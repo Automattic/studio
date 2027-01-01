@@ -354,8 +354,11 @@ class Store< M > implements SnapshotStore< M > {
 				WHERE seq >= versions.held_from
 					AND ( versions.held_until IS NULL OR seq < versions.held_until )
 			);
-			DELETE FROM chunks WHERE NOT EXISTS (
-				SELECT 1 FROM version_chunks WHERE chunk_id = chunks.id
+			-- The unary + keeps SQLite from scanning the BLOB table in rowid order.
+			-- It can read the IDs from the much smaller hash index instead.
+			DELETE FROM chunks WHERE id IN (
+				SELECT +id FROM chunks
+				EXCEPT SELECT chunk_id FROM version_chunks
 			);
 		` );
 	}

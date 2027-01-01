@@ -169,6 +169,30 @@ describe( 'snapshot store', () => {
 		}
 	);
 
+	it( 'keeps chunks shared by different files and drops chunks from an abandoned first pass', async () => {
+		const shared = randomBytes( MB );
+		write( 'uploads/first.jpg', shared );
+		const first = await save( 'First' );
+		const size = store.sizeOnDisk();
+		fs.rmSync( at( 'uploads/first.jpg' ) );
+		write( 'uploads/second.jpg', shared );
+		write( 'uploads/draft.jpg', randomBytes( MB ) );
+		source.stable = () => {
+			fs.rmSync( at( 'uploads/draft.jpg' ) );
+			return () => {};
+		};
+		const second = await save( 'Second' );
+		delete source.stable;
+		const expected = state();
+
+		store.delete( [ first.id ] );
+
+		expect( store.sizeOnDisk() - size ).toBeLessThan( MB * 0.2 );
+		fs.rmSync( at( 'uploads/second.jpg' ) );
+		await restore( second.id );
+		expect( state() ).toEqual( expected );
+	} );
+
 	it( 'keeps every older snapshot restoring exactly after the latest is deleted and a save takes its place', async () => {
 		const saved = new Map< string, ReturnType< typeof state > >();
 		const keep = async ( label: string ) => saved.set( ( await save( label ) ).id, state() );

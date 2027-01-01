@@ -2,6 +2,7 @@ import { readNonEmptyLines } from './read-lines';
 import { extractAiSessionIdFromFilePath } from '@studio/agent/node/sessions/file-naming';
 import {
 	listSessionFilesRecursively,
+	partitionSessionFiles,
 	streamPiFileEntries,
 } from '@studio/agent/node/sessions/store';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
@@ -104,7 +105,8 @@ export async function searchSessionMessages(
 		else remaining.push( file );
 	}
 	if ( paths.size < ids.length ) {
-		for ( const file of remaining ) {
+		const { candidates, others } = partitionSessionFiles( remaining, eligible );
+		for ( const file of [ ...candidates, ...others ] ) {
 			signal?.throwIfAborted();
 			const id = await readHeaderId( file );
 			if ( id && eligible.has( id ) && ! paths.has( id ) ) paths.set( id, file );

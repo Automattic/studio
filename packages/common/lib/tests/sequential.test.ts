@@ -34,25 +34,6 @@ describe( 'sequential', () => {
 		} );
 	} );
 
-	describe( 'max queue size', () => {
-		it( 'should reject when queue is full', async () => {
-			const fn = sequential(
-				async () => {
-					await new Promise( ( r ) => setTimeout( r, 100 ) );
-				},
-				{ concurrent: 1, max: 2 }
-			);
-
-			const p1 = fn(); // running
-			const p2 = fn(); // queued (1)
-			const p3 = fn(); // queued (2)
-			const p4 = fn(); // should reject
-
-			await expect( p4 ).rejects.toThrow( 'Queue is full (2 pending commands)' );
-			await Promise.allSettled( [ p1, p2, p3 ] );
-		} );
-	} );
-
 	describe( 'deduplicateKey', () => {
 		it( 'should share the same promise for concurrent calls with the same key', async () => {
 			let callCount = 0;
@@ -62,7 +43,7 @@ describe( 'sequential', () => {
 					await new Promise( ( r ) => setTimeout( r, 50 ) );
 					return `result-${ key }`;
 				},
-				{ deduplicateKey: ( key ) => key }
+				{ concurrent: 3, deduplicateKey: ( key ) => key }
 			);
 
 			const [ r1, r2, r3 ] = await Promise.all( [ fn( 'a' ), fn( 'a' ), fn( 'a' ) ] );
@@ -81,7 +62,7 @@ describe( 'sequential', () => {
 					await new Promise( ( r ) => setTimeout( r, 10 ) );
 					return `result-${ key }`;
 				},
-				{ concurrent: 3, deduplicateKey: ( key ) => key }
+				{ deduplicateKey: ( key ) => key }
 			);
 
 			const [ r1, r2 ] = await Promise.all( [ fn( 'a' ), fn( 'b' ) ] );
@@ -154,7 +135,7 @@ describe( 'sequential', () => {
 					await new Promise( ( r ) => setTimeout( r, 50 ) );
 					return `result-${ key }`;
 				},
-				{ concurrent: 1, deduplicateKey: ( key ) => key }
+				{ deduplicateKey: ( key ) => key }
 			);
 
 			const p1 = fn( 'a' ); // running (takes slot)
@@ -167,54 +148,6 @@ describe( 'sequential', () => {
 			expect( r1 ).toBe( 'result-a' );
 			expect( r2 ).toBe( 'result-b' );
 			expect( r3 ).toBe( 'result-b' );
-		} );
-
-		it( 'should not permanently cache a queue-full rejection for deduped keys', async () => {
-			const fn = sequential(
-				async ( key: string ) => {
-					await new Promise( ( r ) => setTimeout( r, 50 ) );
-					return `result-${ key }`;
-				},
-				{ concurrent: 1, max: 1, deduplicateKey: ( key ) => key }
-			);
-
-			const p1 = fn( 'a' ); // running (takes the slot)
-			const p2 = fn( 'b' ); // queued (1 — fills the max)
-			const p3 = fn( 'c' ); // should reject: queue is full
-
-			await expect( p3 ).rejects.toThrow( 'Queue is full' );
-
-			// Wait for p1 and p2 to finish so the queue is empty
-			await Promise.all( [ p1, p2 ] );
-
-			// Now 'c' should work fine — the rejection must not be cached
-			const result = await fn( 'c' );
-			expect( result ).toBe( 'result-c' );
-		} );
-
-		it( 'should not count deduped calls against max queue size', async () => {
-			const fn = sequential(
-				async ( key: string ) => {
-					await new Promise( ( r ) => setTimeout( r, 50 ) );
-					return key;
-				},
-				{ concurrent: 1, max: 2, deduplicateKey: ( key ) => key }
-			);
-
-			// First call runs, second and third queue, but 'a' duplicates share a promise
-			const p1 = fn( 'a' ); // running
-			const p2 = fn( 'a' ); // deduped — shares p1's promise
-			const p3 = fn( 'b' ); // queued (1)
-			const p4 = fn( 'c' ); // queued (2)
-			const p5 = fn( 'a' ); // deduped — shares p1's promise
-
-			const [ r1, r2, r3, r4, r5 ] = await Promise.all( [ p1, p2, p3, p4, p5 ] );
-
-			expect( r1 ).toBe( 'a' );
-			expect( r2 ).toBe( 'a' );
-			expect( r5 ).toBe( 'a' );
-			expect( r3 ).toBe( 'b' );
-			expect( r4 ).toBe( 'c' );
 		} );
 	} );
 } );

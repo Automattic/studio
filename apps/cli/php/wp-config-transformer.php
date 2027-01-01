@@ -166,75 +166,6 @@ class WP_Config_Transformer {
 	}
 
 	/**
-	 * Inject code block into the wp-config.php file.
-	 *
-	 * @param string $code The code to inject.
-	 */
-	public function inject_code_block( string $code ): void {
-		// Tokenize the injected code for insertion in the token array.
-		$tokens      = token_get_all( sprintf( '<?php %s', trim( $code ) ) );
-		$code_tokens = array_slice( $tokens, 1 );
-
-		// Inject the code at the anchor location.
-		$anchor = $this->get_injected_code_location();
-		array_splice( $this->tokens, $anchor, 0, $code_tokens );
-
-		/*
-		 * Ensure empty line before and after the code block (at least two "\n").
-		 * This must be done after inserting the injected code, and the location
-		 * AFTER must be updated prior to the location BEFORE, in order to avoid
-		 * shifting the anchor location when a new token is inserted.
-		 */
-		$this->ensure_newlines( $anchor + count( $code_tokens ), 2 );
-		$this->ensure_newlines( $anchor - 1, 2 );
-	}
-
-	/**
-	 * Remove code block defined by two comment fragments from the wp-config.php file.
-	 *
-	 * @param string $from_comment_fragment A comment fragment from which to remove the code.
-	 * @param string $to_comment_fragment   A comment fragment to which to remove the code.
-	 */
-	public function remove_code_block( string $from_comment_fragment, string $to_comment_fragment ): void {
-		$start = $this->find_first_token_location( T_COMMENT, $from_comment_fragment );
-		$end   = $this->find_first_token_location( T_COMMENT, $to_comment_fragment );
-		if ( null === $start || null === $end ) {
-			return;
-		}
-
-		// Remove the code, including the comment fragments.
-		array_splice( $this->tokens, $start, $end - $start + 1 );
-
-		// If previous and next tokens are whitespace, merge them.
-		$prev = $this->tokens[ $start - 1 ];
-		$next = $this->tokens[ $start ] ?? null;
-		if (
-			is_array( $prev ) && T_WHITESPACE === $prev[0]
-			&& is_array( $next ) && T_WHITESPACE === $next[0]
-		) {
-			$this->tokens[ $start - 1 ][1] = $prev[1] . $next[1];
-			array_splice( $this->tokens, $start, 1 );
-		}
-
-		// Remove up to two empty lines (before & after), keeping at least one.
-		$token = $this->tokens[ $start - 1 ];
-		if ( is_array( $token ) && T_WHITESPACE === $token[0] ) {
-			$newlines = substr_count( $token[1], "\n" );
-			if ( $newlines > 2 ) {
-				$limit = min( $newlines - 2, 4 );
-				$value = $token[1];
-				for ( $i = 0; $limit > 0; $i += 1 ) {
-					if ( "\n" === $value[ $i ] ) {
-						$value  = substr_replace( $value, '', $i, 1 );
-						$limit -= 1;
-					}
-				}
-				$this->tokens[ $start - 1 ][1] = $value;
-			}
-		}
-	}
-
-	/**
 	 * Parse arguments of a function call and collect their locations.
 	 *
 	 * @param  int $start             The location of the first token of the function call.
@@ -384,60 +315,6 @@ class WP_Config_Transformer {
 
 		// If we still don't have an anchor, the file is not a valid PHP file.
 		throw new Exception( "The 'wp-config.php' file is not a valid PHP file." );
-	}
-
-	/**
-	 * Get the location to inject new code in the token array.
-	 *
-	 * @return int The location for injected code in the token array.
-	 */
-	private function get_injected_code_location(): int {
-		// First try to find the "/** Sets up WordPress vars and included files. */" comment.
-		$anchor = $this->find_first_token_location( T_DOC_COMMENT, 'Sets up WordPress vars and included files.' );
-		if ( null !== $anchor ) {
-			return $anchor;
-		}
-
-		// If not found, try "require_once ABSPATH . 'wp-settings.php';".
-		$anchor = $this->find_require_wp_settings_location();
-		if ( null !== $anchor ) {
-			return $anchor;
-		}
-
-		// If not found, fall back to the PHP opening tag.
-		$open_tag_anchor = $this->find_first_token_location( T_OPEN_TAG );
-		if ( null !== $open_tag_anchor ) {
-			return $open_tag_anchor + 1;
-		}
-
-		// If we still don't have an anchor, the file is not a valid PHP file.
-		throw new Exception( "The 'wp-config.php' file is not a valid PHP file." );
-	}
-
-	/**
-	 * Find location of the "wp-settings.php" require statement in the token array.
-	 *
-	 * This method searches for the following statement:
-	 *
-	 *   require_once ABSPATH . 'wp-settings.php';
-	 *
-	 * @return int|null The location of the require statement.
-	 */
-	private function find_require_wp_settings_location(): ?int {
-		$require_anchor = $this->find_first_token_location( T_REQUIRE_ONCE );
-		if ( null === $require_anchor ) {
-			return null;
-		}
-
-		$abspath = $this->tokens[ $require_anchor + 2 ] ?? null;
-		$path    = $this->tokens[ $require_anchor + 6 ] ?? null;
-		if (
-			( is_array( $abspath ) && 'ABSPATH' === $abspath[1] )
-			&& ( is_array( $path ) && "'wp-settings.php'" === $path[1] )
-		) {
-			return $require_anchor;
-		}
-		return null;
 	}
 
 	/**

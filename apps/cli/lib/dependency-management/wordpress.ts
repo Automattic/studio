@@ -6,10 +6,8 @@ import { downloadFile } from '@studio/common/lib/download-file';
 import { extractZip } from '@studio/common/lib/extract-zip';
 import { recursiveCopyDirectory } from '@studio/common/lib/fs-utils';
 import { getWordPressVersionUrl } from '@studio/common/lib/wordpress-version-utils';
-import semver from 'semver';
 import { getWordPressVersionPath } from './paths';
 
-const MINIMUM_SUPPORTED_WP_VERSION = 6;
 const DEFAULT_WORDPRESS_VERSION = 'latest';
 
 export async function downloadWordPress(
@@ -50,33 +48,17 @@ export async function downloadWordPress(
 	}
 }
 
-async function fetchWordPressVersions() {
+async function fetchLatestWordPressVersion() {
 	try {
 		const response = await fetch( 'https://api.wordpress.org/core/stable-check/1.0/', {
 			signal: AbortSignal.timeout( 5_000 ),
 		} );
 		const versionsStatus: Record< string, string > = await response.json();
-		const versions = Object.keys( versionsStatus )
-			.filter( ( item ) => {
-				const version = semver.coerce( item );
-				const minVersion = semver.coerce( MINIMUM_SUPPORTED_WP_VERSION );
-				return version && minVersion && semver.gte( version, minVersion );
-			} )
-			.sort( ( a, b ) => {
-				const versionA = semver.coerce( a );
-				const versionB = semver.coerce( b );
-				if ( ! versionA || ! versionB ) {
-					return 0;
-				}
-				return semver.compare( versionA, versionB );
-			} )
-			.reverse();
-		const latestVersion = Object.keys( versionsStatus ).find(
-			( index ) => versionsStatus[ index ] === 'latest'
+		return Object.keys( versionsStatus ).find(
+			( version ) => versionsStatus[ version ] === 'latest'
 		);
-		return { versions, latest: latestVersion };
 	} catch ( exception ) {
-		return { versions: [], latest: DEFAULT_WORDPRESS_VERSION };
+		return DEFAULT_WORDPRESS_VERSION;
 	}
 }
 
@@ -104,8 +86,7 @@ export async function updateLatestWordPressVersion() {
 	if ( latestVersionFiles.length !== 0 ) {
 		const installedVersion = await getWordPressVersionFromInstallation( latestVersionPath );
 
-		const wordPressVersions = await fetchWordPressVersions();
-		const latestVersion = wordPressVersions.latest ?? DEFAULT_WORDPRESS_VERSION;
+		const latestVersion = ( await fetchLatestWordPressVersion() ) ?? DEFAULT_WORDPRESS_VERSION;
 
 		if ( installedVersion && latestVersion !== 'latest' && installedVersion !== latestVersion ) {
 			// We keep a copy of the latest installed version instead of removing it.

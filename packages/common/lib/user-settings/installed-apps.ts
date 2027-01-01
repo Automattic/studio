@@ -57,9 +57,8 @@ function getLocalProgramsPath(): string {
 	return path.win32.join( os.homedir(), 'AppData', 'Local', 'Programs' );
 }
 
-// Installation paths for each editor/terminal by platform. Linux editors and
-// terminals are detected via `$PATH` (see `isInstalled`), so those entries are
-// intentionally empty here.
+// Installation paths for each editor/terminal by platform. Linux has none: its
+// editors and terminals are detected via `$PATH` (see `isInstalled`).
 const installationPaths: Record< string, PlatformPaths > = {
 	darwin: {
 		antigravity: [ 'Antigravity IDE.app' ],
@@ -77,23 +76,6 @@ const installationPaths: Record< string, PlatformPaths > = {
 		cmux: [ 'cmux.app' ],
 		herdr: [ 'Herdr.app' ],
 		rex: [ 'Rex.app' ],
-	},
-	linux: {
-		antigravity: [],
-		vscode: [],
-		phpstorm: [],
-		cursor: [],
-		windsurf: [],
-		webstorm: [],
-		sublime: [],
-		zed: [],
-		iterm: [],
-		terminal: [],
-		warp: [],
-		ghostty: [],
-		cmux: [],
-		herdr: [],
-		rex: [],
 	},
 	win32: {
 		antigravity: [
@@ -173,25 +155,15 @@ function isSupportedEditor( key: AppKey ): key is SupportedEditor {
 	return ( SUPPORTED_EDITORS as readonly string[] ).includes( key );
 }
 
-function isSupportedTerminal( key: AppKey ): key is SupportedTerminal {
-	return ( SUPPORTED_TERMINALS as readonly string[] ).includes( key );
-}
-
 export function isInstalled( key: AppKey ): boolean {
 	const platform = process.platform;
 
 	// On Linux, resolve editors/terminals against $PATH via their `linuxCommands`.
 	if ( platform === 'linux' ) {
-		if ( isSupportedEditor( key ) ) {
-			return supportedEditorConfig[ key ].linuxCommands.some(
-				( command ) => findOnPath( command ) !== null
-			);
-		}
-		if ( isSupportedTerminal( key ) ) {
-			return terminalConfig[ key ].linuxCommands.some(
-				( command ) => findOnPath( command ) !== null
-			);
-		}
+		const { linuxCommands } = isSupportedEditor( key )
+			? supportedEditorConfig[ key ]
+			: terminalConfig[ key ];
+		return linuxCommands.some( ( command ) => findOnPath( command ) !== null );
 	}
 
 	const paths = installationPaths[ platform ]?.[ key ];

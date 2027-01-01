@@ -5,7 +5,6 @@ import { decodePassword } from '@studio/common/lib/passwords';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __ } from '@wordpress/i18n';
 import { openBrowser } from 'cli/lib/browser';
-import { generateSiteCertificate } from 'cli/lib/certificate-manager';
 import { getSiteUrl } from 'cli/lib/cli-config/sites';
 import {
 	isProxyProcessRunning,
@@ -158,6 +157,7 @@ export async function setupCustomDomain(
 
 	if ( site.enableHttps && ! site.tlsKey && ! site.tlsCert ) {
 		logger.reportStart( LoggerAction.GENERATE_CERT, __( 'Generating SSL certificates…' ) );
+		const { generateSiteCertificate } = await import( 'cli/lib/certificate-manager' );
 		await generateSiteCertificate( site.customDomain );
 		logger.reportSuccess( __( 'SSL certificates generated' ) );
 	}

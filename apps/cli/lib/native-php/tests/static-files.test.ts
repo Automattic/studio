@@ -9,12 +9,14 @@ describe( 'StaticFiles', () => {
 	let sitePath: string;
 	let server: http.Server;
 	let baseUrl: string;
-	let phpRequests: string[];
+	let phpRequests: string[] = [];
 
 	beforeAll( async () => {
 		sitePath = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-static-files-' ) );
 		fs.mkdirSync( path.join( sitePath, 'wp-includes' ) );
 		fs.writeFileSync( path.join( sitePath, 'wp-includes', 'app.js' ), 'console.log(1);' );
+		fs.writeFileSync( path.join( sitePath, 'clip.mp4' ), '0123456789' );
+		fs.writeFileSync( path.join( sitePath, 'empty.mp4' ), '' );
 		fs.writeFileSync( path.join( sitePath, '.env' ), 'SECRET=1' );
 
 		// Stands in for the proxy in front of PHP's built-in server, which serves existing files
@@ -26,11 +28,13 @@ describe( 'StaticFiles', () => {
 			}
 			phpRequests.push( req.url! );
 			const isPrivate = req.url!.startsWith( '/.' );
-			const headers: http.IncomingHttpHeaders = { 'content-type': 'text/javascript' };
+			const file = new URL( req.url!, baseUrl ).pathname;
+			const headers: http.IncomingHttpHeaders = {
+				'content-type': file.endsWith( '.mp4' ) ? 'video/mp4' : 'text/javascript',
+			};
 			staticFiles.addValidators( req, isPrivate ? 404 : 200, headers );
 			res.writeHead( isPrivate ? 404 : 200, headers as http.OutgoingHttpHeaders );
-			// The only public file the tests request.
-			res.end( isPrivate ? '' : fs.readFileSync( path.join( sitePath, 'wp-includes', 'app.js' ) ) );
+			res.end( isPrivate ? '' : fs.readFileSync( path.join( sitePath, file ) ) );
 		} );
 		await new Promise< void >( ( resolve ) => server.listen( 0, '127.0.0.1', resolve ) );
 		baseUrl = `http://127.0.0.1:${ ( server.address() as AddressInfo ).port }`;
@@ -79,7 +83,88 @@ describe( 'StaticFiles', () => {
 		const response = await fetch( `${ baseUrl }/.env`, { headers: { 'If-None-Match': etag } } );
 		expect( response.status ).toBe( 404 );
 		expect( response.headers.get( 'etag' ) ).toBeNull();
-		await fetch( `${ baseUrl }/.env` );
+		const range = await fetch( `${ baseUrl }/.env`, { headers: { Range: 'bytes=0-' } } );
+		expect( range.status ).toBe( 404 );
+		expect( range.headers.has( 'accept-ranges' ) ).toBe( false );
 		expect( phpRequests ).toEqual( [ '/.env', '/.env' ] );
+	} );
+
+	describe( 'byte ranges', () => {
+		let url: string;
+		let first: Response;
+
+		beforeAll( async () => {
+			url = `${ baseUrl }/clip.mp4`;
+			first = await fetch( url, { headers: { Range: 'bytes=0-' } } );
+		} );
+
+		it( 'lets PHP serve the first request and advertises support for subsequent seeks', async () => {
+			expect( first.status ).toBe( 200 );
+			expect( first.headers.get( 'accept-ranges' ) ).toBe( 'bytes' );
+			expect( await first.text() ).toBe( '0123456789' );
+		} );
+
+		it.each( [
+			[ 'bytes=3-5', '3-5', '345' ],
+			[ 'bytes=8-', '8-9', '89' ],
+			[ 'bytes=-3', '7-9', '789' ],
+			[ 'bytes=-20', '0-9', '0123456789' ],
+			[ 'Bytes=9-20', '9-9', '9' ],
+		] )( 'serves %s without PHP', async ( range, bounds, body ) => {
+			const res = await fetch( url, { headers: { range } } );
+			expect( res.status ).toBe( 206 );
+			expect( res.headers.get( 'content-type' ) ).toBe( 'video/mp4' );
+			expect( res.headers.get( 'content-range' ) ).toBe( `bytes ${ bounds }/10` );
+			expect( res.headers.get( 'content-length' ) ).toBe( String( body.length ) );
+			expect( res.headers.get( 'etag' ) ).toBe( first.headers.get( 'etag' ) );
+			expect( await res.text() ).toBe( body );
+			expect( phpRequests ).toEqual( [] );
+		} );
+
+		it.each( [ 'bytes=10-', 'bytes=-0' ] )(
+			'rejects an unsatisfiable range %s',
+			async ( range ) => {
+				const res = await fetch( url, { headers: { range } } );
+				expect( res.status ).toBe( 416 );
+				expect( res.headers.get( 'content-range' ) ).toBe( 'bytes */10' );
+				expect( await res.text() ).toBe( '' );
+			}
+		);
+
+		it( 'rejects a range on an empty file', async () => {
+			const empty = `${ baseUrl }/empty.mp4`;
+			await fetch( empty, { method: 'HEAD' } );
+			const res = await fetch( empty, { headers: { Range: 'bytes=0-' } } );
+			expect( res.status ).toBe( 416 );
+			expect( res.headers.get( 'content-range' ) ).toBe( 'bytes */0' );
+		} );
+
+		it.each( [ 'bytes=-', 'bytes=2-1', 'bytes=0-1,4-6', 'items=0-1' ] )(
+			'ignores unsupported or invalid range %s',
+			async ( range ) => {
+				const res = await fetch( url, { headers: { range } } );
+				expect( res.status ).toBe( 200 );
+				expect( res.headers.has( 'content-range' ) ).toBe( false );
+				expect( await res.text() ).toBe( '0123456789' );
+			}
+		);
+
+		it( 'ignores ranges for HEAD and when If-Range cannot be strongly validated', async () => {
+			const headers = { Range: 'bytes=2-3' };
+			const head = await fetch( url, { method: 'HEAD', headers } );
+			expect( head.status ).toBe( 200 );
+			expect( head.headers.get( 'content-length' ) ).toBe( '10' );
+			for ( const field of [ 'etag', 'last-modified' ] ) {
+				const res = await fetch( url, {
+					headers: { ...headers, 'If-Range': first.headers.get( field )! },
+				} );
+				expect( res.status ).toBe( 200 );
+				expect( await res.text() ).toBe( '0123456789' );
+			}
+			const unchanged = await fetch( url, {
+				headers: { ...headers, 'If-None-Match': first.headers.get( 'etag' )! },
+			} );
+			expect( unchanged.status ).toBe( 304 );
+		} );
 	} );
 } );

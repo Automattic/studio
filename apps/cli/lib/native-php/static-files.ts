@@ -34,18 +34,27 @@ export class StaticFiles {
 			return true;
 		}
 
-		res.writeHead( 200, {
+		const range = getByteRange( req, file.size );
+		if ( range && range.start >= file.size ) {
+			res.writeHead( 416, { 'Content-Range': `bytes */${ file.size }` } );
+			res.end();
+			return true;
+		}
+
+		res.writeHead( range ? 206 : 200, {
 			...file.validators,
+			'Accept-Ranges': 'bytes',
 			'Content-Type': contentType,
-			'Content-Length': file.size,
+			'Content-Length': range ? range.end - range.start + 1 : file.size,
+			...( range && { 'Content-Range': `bytes ${ range.start }-${ range.end }/${ file.size }` } ),
 		} );
 		if ( req.method === 'HEAD' ) {
 			res.end();
 			return true;
 		}
-		fs.createReadStream( file.path )
-			.on( 'error', () => res.destroy() )
-			.pipe( res );
+		const stream = fs.createReadStream( file.path, range );
+		res.once( 'close', () => stream.destroy() );
+		stream.on( 'error', () => res.destroy() ).pipe( res );
 		return true;
 	}
 
@@ -65,6 +74,7 @@ export class StaticFiles {
 		const contentType = headers[ 'content-type' ];
 		if ( contentType ) {
 			this.servedPaths.set( urlPath, contentType );
+			headers[ 'accept-ranges' ] = 'bytes';
 		}
 		headers.etag = file.validators.ETag;
 		headers[ 'last-modified' ] = file.validators[ 'Last-Modified' ];
@@ -101,6 +111,26 @@ export class StaticFiles {
 			},
 		};
 	}
+}
+
+function getByteRange( req: http.IncomingMessage, size: number ) {
+	// Neither our weak ETag nor a second-resolution mtime can satisfy If-Range.
+	if ( req.method !== 'GET' || ! req.headers.range || req.headers[ 'if-range' ] !== undefined ) {
+		return;
+	}
+	const match = /^bytes=(\d*)-(\d*)$/i.exec( req.headers.range );
+	if ( ! match || ( ! match[ 1 ] && ! match[ 2 ] ) ) {
+		return;
+	}
+	const [ , first, last ] = match;
+	if ( ! first ) {
+		return { start: Math.max( 0, size - Number( last ) ), end: size - 1 };
+	}
+	const start = Number( first );
+	if ( last && Number( last ) < start ) {
+		return;
+	}
+	return { start, end: last ? Math.min( size - 1, Number( last ) ) : size - 1 };
 }
 
 function getUrlPath( req: http.IncomingMessage ): string | null {

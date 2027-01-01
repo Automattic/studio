@@ -437,19 +437,24 @@ The same renderer `Connector.trackEvent` path records Add site dialog and empty-
 `flow_type` reuses the `studio_site_created` values. Blueprint path views stay on
 `studio_blueprint_viewed`; Blank picks stay on `studio_blank_site_selected`. View events fire once
 per presentation, not on re-render. Tab views fire when that tab becomes visible. Closing the dialog
-after a successful create emits no close event.
+after a successful create emits no close event, even if starting the chat failed. Changing sections
+or covering the dialog with Settings keeps the same visit and its original entry point. Browser Back
+can end a visit. Moving directly from New to Blank setup counts as one `new` view. Accepting an
+uploaded Blueprint counts as an Import selection. Choosing a local or live destination counts as
+an Existing site selection.
 
 | Event                            | When                                                                 | Event-specific props                                                                                                                                     |
 | -------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `studio_add_site_dialog_opened`  | Add site dialog becomes visible                                      | None                                                                                                                                                     |
-| `studio_add_site_dialog_closed`  | Dialog closes without creating a site                                | `flow_type` (`new`/`blueprint`/`import`/`sync`/`ai`/`static_site_import`) for the tab or start path showing at close                                     |
+| `studio_add_site_dialog_opened`  | Add site dialog becomes visible                                      | `entry_point` (`welcome`/`auto_open`/`start_here`/`sidebar`/`other`)                                                                                     |
+| `studio_add_site_dialog_closed`  | Dialog closes without creating a site                                | `entry_point`, `flow_type` (`new`/`blueprint`/`import`/`sync`/`ai`/`static_site_import`) for the tab or start path showing at close                      |
 | `studio_add_site_path_viewed`    | A start path or tab becomes visible                                  | `flow_type` (`new` for the New gallery or Blank setup, `import` for the Import tab, `sync` for Existing site, `ai` when the Instructions field is shown) |
 | `studio_add_site_path_selected`  | Import, static import, Existing site, or AI prompt is picked         | `flow_type` (`import`/`static_site_import`/`sync`/`ai`)                                                                                                  |
-| `studio_no_sites_viewed`         | No-sites Start here screen (or its load-error state) becomes visible | None                                                                                                                                                     |
+| `studio_no_sites_viewed`         | No-sites Start here screen (or its load-error state) becomes visible | `screen` (`start_here`/`error`)                                                                                                                          |
 | `studio_no_sites_action_clicked` | Start here or Try again is clicked                                   | `action` (`start_here`/`try_again`)                                                                                                                      |
 
-These events send no site names, URLs, file paths, prompt text, install IDs, or other PII. The AI
-path records only that Instructions were shown or submitted, never the text.
+Event-specific properties contain only the fixed values above. They exclude site names, URLs,
+file paths and prompt text. The shared Tracks sender sets `_ui` to the random install ID for
+anonymous events or the WordPress.com user ID for linked events.
 
 #### Site operation events
 

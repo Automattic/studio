@@ -10,7 +10,7 @@ import {
 } from '@studio/ds';
 import { createRoute, useNavigate, useSearch } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { useWelcomeOpen } from '@/data/queries/use-onboarding-completed';
 import { useWorkspaceSiteLists } from '@/data/queries/use-live-sites';
@@ -53,34 +53,30 @@ function NoSitesContent() {
 	};
 	const hasSites = !! ( sites.data?.length || live.data?.length );
 	const empty = sites.isSuccess && ! live.isPending && ! hasSites;
-	const offered = useRef( false );
-	const [ addSiteSeen, setAddSiteSeen ] = useState( !! addSite );
+	const [ offerSettled, setOfferSettled ] = useState( false );
 	useEffect( () => {
-		if ( addSite ) setAddSiteSeen( true );
-	}, [ addSite ] );
-	useEffect( () => {
-		if ( welcome ) offered.current = true;
-		if ( ! startSite && empty && welcome === false && ! offered.current ) {
-			offered.current = true;
-			if ( ! addSite && ! settings ) {
-				openAddSite();
-			}
+		if ( offerSettled || startSite ) return;
+		if ( addSite || settings || welcome ) {
+			setOfferSettled( true );
+		} else if ( empty && welcome === false ) {
+			openAddSite( 'create', { entryPoint: 'auto_open' } );
 		}
-	}, [ empty, welcome, addSite, settings, openAddSite, startSite ] );
+	}, [ empty, welcome, addSite, settings, openAddSite, startSite, offerSettled ] );
 	useEffect( () => {
 		if ( hasSites && ! addSite ) {
 			void navigate( { to: '/', search: true, replace: true } );
 		}
 	}, [ hasSites, addSite, navigate ] );
 	const loadFailed = ( sites.isError || ( !! startSite && live.isError ) ) && ! hasSites;
-	const startHereVisible = empty && ! startSite && welcome === false && ! addSite && addSiteSeen;
-	useTrackWhenVisible(
-		startHereVisible || ( loadFailed && welcome === false && ! addSite ),
-		'no-sites',
-		() => {
-			trackAddSiteEvent( connector, TRACKS_EVENTS.NO_SITES_VIEWED );
-		}
-	);
+	const screen = loadFailed ? 'error' : 'start_here';
+	const visible =
+		! settings &&
+		! addSite &&
+		! welcome &&
+		( loadFailed || ( empty && ! startSite && offerSettled && welcome === false ) );
+	useTrackWhenVisible( visible, screen, () => {
+		trackAddSiteEvent( connector, TRACKS_EVENTS.NO_SITES_VIEWED, { screen } );
+	} );
 	if ( loadFailed ) {
 		return (
 			<Empty>
@@ -94,7 +90,7 @@ function NoSitesContent() {
 							trackAddSiteEvent( connector, TRACKS_EVENTS.NO_SITES_ACTION_CLICKED, {
 								action: 'try_again',
 							} );
-							if ( live.isError && startSite ) window.location.reload();
+							if ( live.isError && startSite ) live.retryFailed();
 							else void sites.refetch();
 						} }
 					>
@@ -125,7 +121,7 @@ function NoSitesContent() {
 						trackAddSiteEvent( connector, TRACKS_EVENTS.NO_SITES_ACTION_CLICKED, {
 							action: 'start_here',
 						} );
-						openAddSite();
+						openAddSite( 'create', { entryPoint: 'start_here' } );
 					} }
 				>
 					{ __( 'Start here' ) }

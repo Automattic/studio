@@ -1,3 +1,4 @@
+import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -737,7 +738,7 @@ describe( 'Sites workspace', () => {
 	} );
 
 	it( 'filters a long list and opens the existing Add site dialog', async () => {
-		const { user } = await setup( {
+		const { user, connector } = await setup( {
 			sites: [
 				mySite,
 				runningSite,
@@ -752,6 +753,9 @@ describe( 'Sites workspace', () => {
 		expect( sites.getByRole( 'button', { name: 'Alpha' } ) ).toBeVisible();
 		await user.click( sites.getByRole( 'button', { name: 'Add site' } ) );
 		expect( await screen.findByRole( 'dialog', { name: 'Add a WordPress' } ) ).toBeVisible();
+		expect( connector.trackEvent ).toHaveBeenCalledWith( TRACKS_EVENTS.ADD_SITE_DIALOG_OPENED, {
+			entry_point: 'other',
+		} );
 	} );
 
 	it( 'does not open the workspace directly with Multiplayer off', async () => {
@@ -845,6 +849,15 @@ describe( 'sidebar site list', () => {
 			expect( connector.getRemoteSites ).toHaveBeenCalledWith( 'wpcom' );
 		}
 	);
+
+	it( 'records the sidebar as the Add site entry point', async () => {
+		const { user, connector } = await setup();
+		await user.click( await screen.findByRole( 'button', { name: 'Add site' } ) );
+		await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
+		expect( connector.trackEvent ).toHaveBeenCalledWith( TRACKS_EVENTS.ADD_SITE_DIALOG_OPENED, {
+			entry_point: 'sidebar',
+		} );
+	} );
 
 	it( 'keeps separate rows while connections load and if refreshing fails', async () => {
 		const methods = liveCopy();

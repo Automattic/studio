@@ -75,6 +75,11 @@ function combineLiveSites( results: UseQueryResult< SiteDetails[] >[] ) {
 		data: results.flatMap( ( result ) => result.data ?? [] ),
 		isPending: results.some( ( result ) => result.isLoading ),
 		isError: results.some( ( result ) => result.isError ),
+		retryFailed: () => {
+			for ( const result of results ) {
+				if ( result.isError ) void result.refetch();
+			}
+		},
 	};
 }
 

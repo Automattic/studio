@@ -1,3 +1,4 @@
+import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFakeConnector, TEST_USER } from '@/test/fake-connector';
@@ -84,6 +85,13 @@ describe( 'Welcome dialog', () => {
 			key: 'Escape',
 		} );
 		await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
+		expect( connector.trackEvent ).toHaveBeenCalledWith( TRACKS_EVENTS.ADD_SITE_DIALOG_OPENED, {
+			entry_point: 'welcome',
+		} );
+		expect( connector.trackEvent ).not.toHaveBeenCalledWith(
+			TRACKS_EVENTS.NO_SITES_VIEWED,
+			expect.anything()
+		);
 		expect( connector.setOnboardingCompleted ).toHaveBeenCalledExactlyOnceWith(
 			true,
 			expect.any( Object )

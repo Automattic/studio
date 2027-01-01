@@ -4,6 +4,7 @@ import {
 	type TracksProps,
 	type TracksSiteCreateFlowType,
 } from '@studio/common/lib/record-tracks-event';
+import { useLocation } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { useConnector } from '@/data/core';
 import { getComposerDraft } from '@/features/composer';
@@ -48,7 +49,7 @@ export function useAddSitePathViewed( active: boolean, flowType: TracksSiteCreat
 
 // The tab or start path showing in Add site, using the same `flow_type` values as
 // `studio_site_created` where they overlap. Prompt text is never returned.
-export function getAddSiteFlowType( {
+function getAddSiteFlowType( {
 	view,
 	source,
 	briefDraftKey,
@@ -70,7 +71,7 @@ export function getAddSiteFlowType( {
 	return 'new';
 }
 
-export function getAddSitePathView(
+function getAddSitePathView(
 	view: AddSiteView,
 	source: SetupSource
 ): TracksSiteCreateFlowType | null {
@@ -79,4 +80,58 @@ export function getAddSitePathView(
 	if ( view.name === 'setup' && source.type === 'blank' ) return 'new';
 	if ( view.name === 'gallery' && ! view.useCase ) return 'new';
 	return null;
+}
+
+export function useAddSiteVisit( {
+	open,
+	visible,
+	created,
+	view,
+	source,
+	briefDraftKey,
+}: {
+	open: boolean;
+	visible: boolean;
+	created: boolean;
+	view: AddSiteView;
+	source: SetupSource;
+	briefDraftKey: string;
+} ) {
+	const connector = useConnector();
+	const entry = useLocation( { select: ( location ) => location.state.addSiteEntry } );
+	const visit = useRef< {
+		entryPoint: string;
+		created: boolean;
+		flow: () => TracksSiteCreateFlowType;
+	} | null >( null );
+	useEffect( () => {
+		if ( ! open ) {
+			const last = visit.current;
+			visit.current = null;
+			if ( last && ! last.created && ! created ) {
+				trackAddSiteEvent( connector, TRACKS_EVENTS.ADD_SITE_DIALOG_CLOSED, {
+					entry_point: last.entryPoint,
+					flow_type: last.flow(),
+				} );
+			}
+			return;
+		}
+		if ( ! visible ) return;
+		// Read the latest composer draft on dismissal, before the dialog clears it.
+		const flow = () => getAddSiteFlowType( { view, source, briefDraftKey } );
+		if ( ! visit.current ) {
+			const entryPoint = entry ?? 'other';
+			visit.current = { entryPoint, created, flow };
+			trackAddSiteEvent( connector, TRACKS_EVENTS.ADD_SITE_DIALOG_OPENED, {
+				entry_point: entryPoint,
+			} );
+		} else {
+			visit.current.flow = flow;
+			visit.current.created ||= created;
+		}
+	}, [ connector, open, visible, entry, created, view, source, briefDraftKey ] );
+	useAddSitePathViewed( visible, getAddSitePathView( view, source ) );
+	return () => {
+		if ( visit.current ) visit.current.created = true;
+	};
 }

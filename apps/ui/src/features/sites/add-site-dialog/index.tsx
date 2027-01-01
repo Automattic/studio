@@ -58,13 +58,7 @@ import { pendingBackupSlot } from '@/features/sites/pending-backup';
 import { pendingBlueprintSlot } from '@/features/sites/pending-blueprint';
 import { pendingSiteFolderSlot } from '@/features/sites/pending-site-folder';
 import { pendingSshSiteSlot } from '@/features/sites/pending-ssh-site';
-import {
-	getAddSiteFlowType,
-	getAddSitePathView,
-	trackAddSiteEvent,
-	useAddSitePathViewed,
-	useTrackWhenVisible,
-} from './add-site-tracks';
+import { useAddSiteVisit, trackAddSiteEvent } from './add-site-tracks';
 import { getUseCases } from './blueprint-catalog';
 import { BlueprintDetails } from './blueprint-details';
 import { BlueprintGallery } from './blueprint-gallery';
@@ -207,15 +201,14 @@ export function AddSiteDialog() {
 	const [ sshFromLink, setSshFromLink ] = useState( false );
 	const { source, setSource, adoptFolder, folderResetKey, removeFolder } = useSetupSource();
 	const briefDraftKey = useId();
-	const createdSiteRef = useRef( false );
-	const closedTrackedRef = useRef( false );
-	const dialogVisible = !! addSite && ! settings;
-	useTrackWhenVisible( dialogVisible, addSite ?? '', () => {
-		createdSiteRef.current = false;
-		closedTrackedRef.current = false;
-		trackAddSiteEvent( connector, TRACKS_EVENTS.ADD_SITE_DIALOG_OPENED );
+	const markCreated = useAddSiteVisit( {
+		open: !! addSite,
+		visible: !! addSite && ! settings,
+		created: !! createdSite,
+		view,
+		source,
+		briefDraftKey,
 	} );
-	useAddSitePathViewed( dialogVisible, getAddSitePathView( view, source ) );
 	useEffect( () => {
 		if ( addSite ) return;
 		scrollPositions.current.clear();
@@ -323,6 +316,13 @@ export function AddSiteDialog() {
 		},
 		[ connector, selectSetupSource ]
 	);
+	const selectUploadedBlueprint = useCallback(
+		( blueprint: SelectedBlueprint ) => {
+			trackAddSiteEvent( connector, TRACKS_EVENTS.ADD_SITE_PATH_SELECTED, { flow_type: 'import' } );
+			selectBlueprint( blueprint );
+		},
+		[ connector, selectBlueprint ]
+	);
 	const selectBackup = useCallback(
 		( backup: File | { name: string; path: string } ) => {
 			trackAddSiteEvent( connector, TRACKS_EVENTS.ADD_SITE_PATH_SELECTED, { flow_type: 'import' } );
@@ -363,7 +363,7 @@ export function AddSiteDialog() {
 	}, [ addSite, pendingSshSite, progress, canUseSsh, setView ] );
 	const upload = useBlueprintUpload( {
 		enabled: local && !! addSite && ! settings && ! progress,
-		onSelect: selectBlueprint,
+		onSelect: selectUploadedBlueprint,
 		onValidityChange: setIsBlueprintValid,
 		onBackup: selectBackup,
 	} );
@@ -404,7 +404,7 @@ export function AddSiteDialog() {
 				return;
 			}
 			if ( folder.blueprint ) {
-				selectBlueprint(
+				selectUploadedBlueprint(
 					createSelectedBlueprint( folder.blueprint, { name: folder.name, size: 0 }, folder.path )
 				);
 				return;
@@ -439,7 +439,7 @@ export function AddSiteDialog() {
 			connector,
 			sites,
 			showSetup,
-			selectBlueprint,
+			selectUploadedBlueprint,
 			selectBackup,
 			selectStaticSite,
 			canImportStaticSites,
@@ -488,12 +488,6 @@ export function AddSiteDialog() {
 		}
 	};
 	const close = () => {
-		if ( ! createdSiteRef.current && ! closedTrackedRef.current ) {
-			closedTrackedRef.current = true;
-			trackAddSiteEvent( connector, TRACKS_EVENTS.ADD_SITE_DIALOG_CLOSED, {
-				flow_type: getAddSiteFlowType( { view, source, briefDraftKey } ),
-			} );
-		}
 		activeVisit.current = null;
 		void router.navigate( {
 			to: '.',
@@ -512,13 +506,13 @@ export function AddSiteDialog() {
 		site,
 		{ sessionId, openSite } = {}
 	) => {
-		createdSiteRef.current = true;
 		const open = sessionId
 			? () => openSiteChat( site.id, sessionId )
 			: openSite ??
 			  ( () => router.navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } ) );
 		// Only the empty workspace needs a destination. A chat or site under the dialog stays put.
 		if ( isDialogOpen() ) {
+			markCreated();
 			const { pathname } = router.history.location;
 			if ( pathname === '/' || pathname === '/sites' ) {
 				if ( local ) notifySiteCreated( site );
@@ -815,10 +809,12 @@ export function AddSiteDialog() {
 							isDialogOpen={ isDialogOpen }
 							query={ connectQuery }
 							onQueryChange={ setConnectQuery }
-							onConnect={ ( provider, remote ) => {
+							onPick={ () => {
 								trackAddSiteEvent( connector, TRACKS_EVENTS.ADD_SITE_PATH_SELECTED, {
 									flow_type: 'sync',
 								} );
+							} }
+							onConnect={ ( provider, remote ) => {
 								selectSetupSource( { type: 'connect', provider, remote } );
 							} }
 						/>

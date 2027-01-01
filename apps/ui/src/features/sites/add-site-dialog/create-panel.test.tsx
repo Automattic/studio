@@ -1,3 +1,4 @@
+import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { studioAssistantQuotaSchema } from '@studio/common/lib/studio-assistant-quota';
 import { blueprintLibraryResponse, type GalleryEntry } from '@/test/blueprint-library';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -569,6 +570,17 @@ describe( 'Add site › blank setup', () => {
 		expect(
 			await screen.findByText( 'Your site was created, but the AI chat could not start.' )
 		).toBeVisible();
+		expect(
+			connector.trackEvent.mock.calls.filter(
+				( [ name ] ) => name === TRACKS_EVENTS.ADD_SITE_DIALOG_OPENED
+			)
+		).toHaveLength( 1 );
+		expect(
+			connector.trackEvent.mock.calls.filter(
+				( [ name, props ] ) =>
+					name === TRACKS_EVENTS.ADD_SITE_PATH_VIEWED && props?.flow_type === 'ai'
+			)
+		).toHaveLength( 1 );
 		expect( screen.getByRole( 'button', { name: 'Open site' } ) ).toBeVisible();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Try again' } ) );
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
@@ -588,6 +600,11 @@ describe( 'Add site › blank setup', () => {
 		await waitFor( () => expect( close ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
 		fireEvent.click( close );
 		await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
+		expect(
+			connector.trackEvent.mock.calls.filter(
+				( [ name ] ) => name === TRACKS_EVENTS.ADD_SITE_DIALOG_CLOSED
+			)
+		).toHaveLength( 0 );
 		expect( connector.createSite ).toHaveBeenCalledOnce();
 	} );
 

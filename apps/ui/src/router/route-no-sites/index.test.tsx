@@ -63,7 +63,16 @@ describe( 'the empty workspace', () => {
 				)
 			).toHaveLength( 1 )
 		);
+		expect( connector.trackEvent ).toHaveBeenCalledWith( TRACKS_EVENTS.ADD_SITE_DIALOG_CLOSED, {
+			entry_point: 'auto_open',
+			flow_type: 'new',
+		} );
 		await user.click( screen.getByRole( 'button', { name: 'Start here' } ) );
+		await waitFor( () =>
+			expect( connector.trackEvent ).toHaveBeenCalledWith( TRACKS_EVENTS.ADD_SITE_DIALOG_OPENED, {
+				entry_point: 'start_here',
+			} )
+		);
 		expect(
 			connector.trackEvent.mock.calls.filter(
 				( [ name ] ) => name === TRACKS_EVENTS.NO_SITES_ACTION_CLICKED
@@ -71,9 +80,23 @@ describe( 'the empty workspace', () => {
 		).toEqual( [ [ TRACKS_EVENTS.NO_SITES_ACTION_CLICKED, { action: 'start_here' } ] ] );
 	} );
 
+	it( 'records Start here when Settings prevented the automatic offer', async () => {
+		const { connector, user } = renderApp( { path: '/sites?settings=general' } );
+		await screen.findByRole( 'dialog', { name: 'Settings' } );
+		expect( connector.trackEvent ).not.toHaveBeenCalledWith(
+			TRACKS_EVENTS.NO_SITES_VIEWED,
+			expect.anything()
+		);
+		await user.keyboard( '{Escape}' );
+		await waitFor( () =>
+			expect( connector.trackEvent ).toHaveBeenCalledWith( TRACKS_EVENTS.NO_SITES_VIEWED, {
+				screen: 'start_here',
+			} )
+		);
+	} );
 	it( 'records Try again on the no-sites load error', async () => {
 		const connector = createFakeConnector(
-			{},
+			{ onboardingCompleted: false },
 			{
 				getSites: async () => {
 					throw new Error( 'offline' );
@@ -89,6 +112,9 @@ describe( 'the empty workspace', () => {
 				)
 			).toHaveLength( 1 )
 		);
+		expect( connector.trackEvent ).toHaveBeenCalledWith( TRACKS_EVENTS.NO_SITES_VIEWED, {
+			screen: 'error',
+		} );
 		await user.click( screen.getByRole( 'button', { name: 'Try again' } ) );
 		expect(
 			connector.trackEvent.mock.calls.filter(

@@ -97,7 +97,7 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	const provider = getEffectiveSessionProvider( [], settings );
 	const notice = useComposerNotice( provider );
 	const providerConnected = !! settings?.accounts[ provider ].connected;
-	useAddSitePathViewed( enabled && providerConnected, 'ai' );
+	useAddSitePathViewed( enabled && providerConnected && ! createdSite, 'ai' );
 	const model = resolveSessionModelForProvider( [], provider, {
 		canUsePaidModels: canUsePaidAiModels( quota, user?.email ),
 		account: settings?.accounts[ provider ],

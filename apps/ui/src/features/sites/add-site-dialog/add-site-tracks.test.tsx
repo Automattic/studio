@@ -1,6 +1,6 @@
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { blueprintLibraryResponse } from '@/test/blueprint-library';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFakeConnector, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
@@ -73,7 +73,9 @@ describe( 'Add site Tracks events', () => {
 		await waitFor( () =>
 			expect( tracked( connector, TRACKS_EVENTS.ADD_SITE_DIALOG_OPENED ) ).toHaveLength( 1 )
 		);
-		expect( tracked( connector, TRACKS_EVENTS.ADD_SITE_DIALOG_OPENED )[ 0 ][ 1 ] ).toBeUndefined();
+		expect( tracked( connector, TRACKS_EVENTS.ADD_SITE_DIALOG_OPENED )[ 0 ][ 1 ] ).toEqual( {
+			entry_point: 'other',
+		} );
 		expect( tracked( connector, TRACKS_EVENTS.ADD_SITE_PATH_VIEWED ) ).toEqual(
 			expect.arrayContaining( [ [ TRACKS_EVENTS.ADD_SITE_PATH_VIEWED, { flow_type: 'new' } ] ] )
 		);
@@ -138,6 +140,49 @@ describe( 'Add site Tracks events', () => {
 		expect( JSON.stringify( connector.trackEvent.mock.calls ) ).not.toContain( 'Bakery' );
 	} );
 
+	it( 'keeps one visit across section changes and records browser Back', async () => {
+		const { connector, history } = setup( { path: '/sites', sites: [ makeSite() ] } );
+		await waitFor( () => expect( history.location.pathname ).not.toBe( '/sites' ) );
+		act( () => history.push( '/sites?addSite=create' ) );
+		await screen.findByRole( 'button', { name: 'Start with Blank site' } );
+		act( () => history.replace( '/sites?addSite=import' ) );
+		await screen.findByRole( 'heading', { name: /Import a blueprint/ } );
+		act( () => history.back() );
+		await waitFor( () =>
+			expect( tracked( connector, TRACKS_EVENTS.ADD_SITE_DIALOG_CLOSED ) ).toEqual( [
+				[ TRACKS_EVENTS.ADD_SITE_DIALOG_CLOSED, { flow_type: 'import', entry_point: 'other' } ],
+			] )
+		);
+		expect( tracked( connector, TRACKS_EVENTS.ADD_SITE_DIALOG_OPENED ) ).toHaveLength( 1 );
+	} );
+
+	it( 'records an uploaded Blueprint as an Import pick', async () => {
+		const { connector } = setup( { path: '/?addSite=import' } );
+		await screen.findByRole( 'button', { name: /^Choose file/ } );
+		const file = new File( [ '{}' ], 'private.json', { type: 'application/json' } );
+		Object.defineProperty( file, 'text', { value: async () => JSON.stringify( { steps: [] } ) } );
+		fireEvent.change( document.querySelector( 'input[type="file"]' )!, {
+			target: { files: [ file ] },
+		} );
+		await waitFor( () =>
+			expect( tracked( connector, TRACKS_EVENTS.ADD_SITE_PATH_SELECTED ) ).toEqual( [
+				[ TRACKS_EVENTS.ADD_SITE_PATH_SELECTED, { flow_type: 'import' } ],
+			] )
+		);
+		expect( tracked( connector, TRACKS_EVENTS.BLUEPRINT_VIEWED ) ).toHaveLength( 0 );
+	} );
+
+	it( 'records a live choice only after choosing a destination', async () => {
+		const { connector } = setup( { path: '/?addSite=connect' } );
+		fireEvent.click( await screen.findByRole( 'button', { name: /Remote site/ } ) );
+		const live = await screen.findByRole( 'button', { name: /Work on live site/ } );
+		expect( tracked( connector, TRACKS_EVENTS.ADD_SITE_PATH_SELECTED ) ).toHaveLength( 0 );
+		fireEvent.click( live );
+		expect( tracked( connector, TRACKS_EVENTS.ADD_SITE_PATH_SELECTED ) ).toEqual( [
+			[ TRACKS_EVENTS.ADD_SITE_PATH_SELECTED, { flow_type: 'sync' } ],
+		] );
+	} );
+
 	it( 'records an Import pick without the file name or path', async () => {
 		const { connector } = setup( { path: '/?addSite=import' } );
 		await screen.findByRole( 'button', { name: /^Choose file/ } );
@@ -174,7 +219,7 @@ describe( 'Add site Tracks events', () => {
 			expect( screen.queryByRole( 'dialog', { name: 'Add a WordPress' } ) ).not.toBeInTheDocument()
 		);
 		expect( tracked( connector, TRACKS_EVENTS.ADD_SITE_DIALOG_CLOSED ) ).toEqual( [
-			[ TRACKS_EVENTS.ADD_SITE_DIALOG_CLOSED, { flow_type: 'import' } ],
+			[ TRACKS_EVENTS.ADD_SITE_DIALOG_CLOSED, { flow_type: 'import', entry_point: 'other' } ],
 		] );
 	} );
 
@@ -195,6 +240,11 @@ describe( 'Add site Tracks events', () => {
 		const { connector } = setup();
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Start with Blank site' } ) );
 		await screen.findByLabelText( 'Site name' );
+		expect(
+			tracked( connector, TRACKS_EVENTS.ADD_SITE_PATH_VIEWED ).filter(
+				( [ , props ] ) => props?.flow_type === 'new'
+			)
+		).toHaveLength( 1 );
 		expect( tracked( connector, TRACKS_EVENTS.BLANK_SITE_SELECTED ) ).toHaveLength( 1 );
 		expect(
 			tracked( connector, TRACKS_EVENTS.ADD_SITE_PATH_SELECTED ).some(

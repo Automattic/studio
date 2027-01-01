@@ -64,6 +64,7 @@ function WelcomeFlow() {
 				queryClient.setQueryData( ONBOARDING_COMPLETED_QUERY_KEY, true );
 				await navigate( {
 					to: '.',
+					state: { addSiteEntry: 'welcome' },
 					search: ( previous: Record< string, unknown > ) => ( { ...previous, addSite: 'create' } ),
 				} );
 			} catch {

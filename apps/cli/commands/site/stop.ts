@@ -6,12 +6,14 @@ import {
 	connectToDaemon,
 	disconnectFromDaemon,
 	killDaemonAndChildren,
+	listProcesses,
 } from 'cli/lib/daemon-client';
 import { getSiteDetails } from 'cli/lib/site-details';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { stopProxyIfNoSitesNeedIt } from 'cli/lib/site-utils';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import {
+	getProcessName,
 	getRunningSiteCount,
 	isServerRunning,
 	stopWordPressServer,
@@ -65,6 +67,29 @@ export async function runCommand(
 	return stopSites( target, siteFolder, logger );
 }
 
+async function getRunningSites( sites: ConfigSite[] ): Promise< ConfigSite[] > {
+	if ( ! sites.length ) {
+		return [];
+	}
+
+	const processes = await listProcesses().catch( () => undefined );
+	if ( processes ) {
+		const online = new Set(
+			processes.filter( ( p ) => p.status === 'online' ).map( ( p ) => p.name )
+		);
+		return sites.filter( ( site ) => online.has( getProcessName( site.id ) ) );
+	}
+
+	// A dropped connection shouldn't make every site look stopped.
+	const running: ConfigSite[] = [];
+	for ( const site of sites ) {
+		if ( await isServerRunning( site.id ) ) {
+			running.push( site );
+		}
+	}
+	return running;
+}
+
 async function stopSites(
 	target: Mode,
 	siteFolder: string | undefined,
@@ -94,16 +119,8 @@ async function stopSites(
 				throw new LoggerError( __( 'Failed to stop WordPress server' ), error );
 			}
 		} else {
-			const cliConfig = await readConfig();
-			const runningSites: ConfigSite[] = [];
-
-			for ( const site of cliConfig.sites ) {
-				const runningProcess = await isServerRunning( site.id );
-
-				if ( runningProcess ) {
-					runningSites.push( site );
-				}
-			}
+			const { sites } = await readConfig();
+			const runningSites = await getRunningSites( sites );
 
 			if ( ! runningSites.length ) {
 				await killDaemonAndChildren();

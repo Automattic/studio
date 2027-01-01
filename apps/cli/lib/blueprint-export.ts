@@ -179,6 +179,15 @@ async function listWpContent( site: ConfigSite ) {
 		dot: true,
 		follow: true,
 		nodir: true,
+		ignore: {
+			childrenIgnored: ( directory ) => {
+				const relative = path.join( 'wp-content', directory.relative() );
+				return (
+					exporter.isExactPathExcluded( relative ) ||
+					exporter.isPathExcludedByPattern( relative, 'directory' )
+				);
+			},
+		},
 		posix: true,
 	} );
 	return names.flatMap( ( name ) => {

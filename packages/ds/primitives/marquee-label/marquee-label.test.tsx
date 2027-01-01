@@ -103,3 +103,17 @@ it( 'ignores coarse-pointer hover', async () => {
 	await act( () => vi.advanceTimersByTime( 600 ) );
 	expect( animate ).not.toHaveBeenCalled();
 } );
+
+it( 'scrolls a selected command until the highlight moves away', async () => {
+	const { getByRole } = render(
+		<div role="option" aria-selected="false" data-marquee-row>
+			<MarqueeLabel>A long description</MarqueeLabel>
+		</div>
+	);
+	const row = getByRole( 'option' );
+	await act( () => row.setAttribute( 'aria-selected', 'true' ) );
+	await act( () => vi.advanceTimersByTime( 600 ) );
+	expect( animate ).toHaveBeenCalledOnce();
+	await act( () => row.setAttribute( 'aria-selected', 'false' ) );
+	expect( cancel ).toHaveBeenCalledOnce();
+} );

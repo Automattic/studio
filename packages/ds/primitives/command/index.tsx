@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import { isValidElement, useId } from 'react';
+import { cloneElement, isValidElement, useId, useMemo } from 'react';
 import { MarqueeLabel } from '../marquee-label';
 import * as Popover from '../popover';
 import styles from './style.module.css';
@@ -119,33 +119,15 @@ export function CommandList( {
 	const fallbackId = useId();
 	const id = listId ?? fallbackId;
 	const active = getActiveCommand( groups, highlighted );
-	const optionId = ( value: string ) => `${ id }-${ value }`;
-	const shown = groups.filter( ( group ) => group.items.length );
-
-	return (
-		<div
-			ref={ listRef }
-			id={ id }
-			role="listbox"
-			tabIndex={ tabIndex }
-			aria-label={ label }
-			aria-activedescendant={ active ? optionId( active.value ) : undefined }
-			data-layout={ layout }
-			data-wrap-labels={ wrapLabels ? '' : undefined }
-			className={ clsx( styles.list, className ) }
-			onKeyDown={ ( event ) =>
-				handleCommandKey( event, groups, active?.value, onHighlight, onSelect )
-			}
-		>
-			{ shown.length === 0 && empty ? <div className={ styles.empty }>{ empty }</div> : null }
-			{ shown.map( ( group ) => (
-				<div key={ group.label } role="group" aria-label={ group.label }>
-					{ group.heading ? (
-						<div className={ styles.heading } aria-hidden="true">
-							{ group.heading }
-						</div>
-					) : null }
-					{ group.items.map(
+	// Moving the highlight should only render the previously and newly selected options.
+	const shown = useMemo(
+		() =>
+			groups
+				.filter( ( group ) => group.items.length )
+				.map( ( { label, heading, items } ) => ( {
+					label,
+					heading,
+					options: items.map(
 						( {
 							value,
 							label: itemLabel,
@@ -158,15 +140,14 @@ export function CommandList( {
 						} ) => (
 							<div
 								key={ value }
-								id={ optionId( value ) }
+								id={ `${ id }-${ value }` }
 								role="option"
 								aria-label={ ariaDescription ? itemLabel : undefined }
 								aria-description={ ariaDescription }
 								data-marquee-row
 								data-has-excerpt={ excerpt ? '' : undefined }
-								aria-selected={ value === active?.value }
+								aria-selected={ false }
 								aria-disabled={ disabled || undefined }
-								data-highlighted={ value === active?.value ? '' : undefined }
 								data-disabled={ disabled ? '' : undefined }
 								className={ layout === 'palette' ? styles.menuItem : styles.item }
 								onPointerMove={ () => ! disabled && onHighlight( value, 'pointer' ) }
@@ -192,6 +173,38 @@ export function CommandList( {
 								{ trailing }
 							</div>
 						)
+					),
+				} ) ),
+		[ groups, id, layout, onHighlight, onSelect ]
+	);
+
+	return (
+		<div
+			ref={ listRef }
+			id={ id }
+			role="listbox"
+			tabIndex={ tabIndex }
+			aria-label={ label }
+			aria-activedescendant={ active ? `${ id }-${ active.value }` : undefined }
+			data-layout={ layout }
+			data-wrap-labels={ wrapLabels ? '' : undefined }
+			className={ clsx( styles.list, className ) }
+			onKeyDown={ ( event ) =>
+				handleCommandKey( event, groups, active?.value, onHighlight, onSelect )
+			}
+		>
+			{ shown.length === 0 && empty ? <div className={ styles.empty }>{ empty }</div> : null }
+			{ shown.map( ( group ) => (
+				<div key={ group.label } role="group" aria-label={ group.label }>
+					{ group.heading ? (
+						<div className={ styles.heading } aria-hidden="true">
+							{ group.heading }
+						</div>
+					) : null }
+					{ group.options.map( ( option ) =>
+						option.key === active?.value
+							? cloneElement( option, { 'aria-selected': true } )
+							: option
 					) }
 				</div>
 			) ) }

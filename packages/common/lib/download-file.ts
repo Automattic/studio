@@ -9,7 +9,8 @@ export async function downloadFile(
 	url: string,
 	destinationPath: string,
 	onProgress?: ( downloaded: number, total: number ) => void,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	options?: { allowedOrigin?: string }
 ): Promise< void > {
 	try {
 		await fs.promises.mkdir( path.dirname( destinationPath ), { recursive: true } );
@@ -31,7 +32,28 @@ export async function downloadFile(
 	try {
 		const response = await fetchWithRetry(
 			`GET ${ url }`,
-			( attemptSignal ) => fetch( url, { signal: attemptSignal, dispatcher } ),
+			async ( attemptSignal ) => {
+				const init = { signal: attemptSignal, dispatcher };
+				if ( ! options?.allowedOrigin ) {
+					return fetch( url, init );
+				}
+				let requestUrl = new URL( url );
+				for ( let redirects = 0; ; redirects++ ) {
+					if ( requestUrl.origin !== options.allowedOrigin ) {
+						throw new Error( 'Download URL is outside the allowed origin.' );
+					}
+					const result = await fetch( requestUrl, { ...init, redirect: 'manual' } );
+					if ( ! [ 301, 302, 303, 307, 308 ].includes( result.status ) ) {
+						return result;
+					}
+					const location = result.headers.get( 'location' );
+					await result.body?.cancel();
+					if ( ! location || redirects >= 19 ) {
+						throw new Error( 'Invalid or excessive download redirects.' );
+					}
+					requestUrl = new URL( location, requestUrl );
+				}
+			},
 			signal
 		);
 		if ( ! response.ok ) {

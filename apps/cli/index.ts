@@ -19,6 +19,7 @@ import { registerCommand as registerSiteStopCommand } from 'cli/commands/site/st
 import { registerCommand as registerTelemetryCommand } from 'cli/commands/telemetry.command';
 import { registerCommand as registerUiCommand } from 'cli/commands/ui.command';
 import { registerCommand as registerUninstallCommand } from 'cli/commands/uninstall.command';
+import { registerCommand as registerUpdateCommand } from 'cli/commands/update.command';
 import { recordLaunchStats } from 'cli/lib/bump-stat';
 import { prepareConfig } from 'cli/lib/config-startup';
 import { getWpCliPharPath } from 'cli/lib/dependency-management/paths';
@@ -26,7 +27,7 @@ import { setupServerFiles } from 'cli/lib/dependency-management/setup';
 import { loadTranslations } from 'cli/lib/i18n';
 import { keepStdoutForMcp } from 'cli/lib/mcp-stdout';
 import { setupTosNotice } from 'cli/lib/tos-notice';
-import { setupUpdateNotifier } from 'cli/lib/update-notifier';
+import { getCliInstallKind, setupUpdateNotifier } from 'cli/lib/update-notifier';
 import { setupUsageNotice } from 'cli/lib/usage-notice';
 import { untildify } from 'cli/lib/utils';
 import { StudioArgv } from 'cli/types';
@@ -40,8 +41,6 @@ process.env.STUDIO_WP_CLI_PHAR = getWpCliPharPath();
 
 export async function main() {
 	ownKeptSshConnections();
-	await setupUpdateNotifier( version );
-
 	const yargsLocale = await loadTranslations();
 
 	const configError = await prepareConfig( version );
@@ -50,6 +49,11 @@ export async function main() {
 		process.exit( 1 );
 	}
 
+	if ( getCliInstallKind() === 'standalone' ) {
+		const { setupStandaloneAutoUpdates } = await import( 'cli/lib/standalone-updates' );
+		await setupStandaloneAutoUpdates();
+	}
+	await setupUpdateNotifier( version );
 	await setupTosNotice();
 	await setupUsageNotice();
 
@@ -338,6 +342,7 @@ export async function main() {
 
 	registerUiCommand( studioArgv );
 	registerUninstallCommand( studioArgv );
+	registerUpdateCommand( studioArgv );
 	registerTelemetryCommand( studioArgv );
 
 	studioArgv.command( 'preview', __( 'Manage preview sites' ), async ( previewYargs ) => {

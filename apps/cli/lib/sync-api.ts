@@ -58,7 +58,7 @@ export function fetchSyncableSites(
 	options: { planRequired?: boolean } = {}
 ): Promise< SyncSite[] > {
 	return remote( __( 'Failed to fetch WordPress.com sites' ), () =>
-		wpcomSites.list( { token }, options )
+		wpcomSites.list( { token }, { ...options, includeAgentIcons: false } )
 	);
 }
 

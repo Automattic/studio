@@ -6,7 +6,8 @@ import type { SyncSite, SyncSupport } from './site';
 function transformSingleSiteResponse(
 	site: SitesEndpointSite,
 	syncSupport: SyncSupport,
-	isStaging: boolean
+	isStaging: boolean,
+	includeAgentIcons: boolean
 ): SyncSite {
 	const pressable = isPressableSite( site );
 	return {
@@ -46,7 +47,9 @@ function transformSingleSiteResponse(
 						{
 							id: 'site-agent',
 							name: site.site_agent_name || __( 'Site agent' ),
-							...( site.site_agent_icon ? { icon: site.site_agent_icon } : {} ),
+							...( includeAgentIcons && site.site_agent_icon
+								? { icon: site.site_agent_icon }
+								: {} ),
 							...( site.site_agent_models?.length
 								? { models: site.site_agent_models, defaultModel: site.site_agent_default_model }
 								: {} ),
@@ -65,6 +68,7 @@ function transformSingleSiteResponse(
  *                           When provided, used to: 1) keep deleted sites in the list if they're connected, and
  *                           2) determine sync support status (already-connected vs syncable).
  * @param options.onParseError - Optional callback for site parse errors (e.g. Sentry.captureException)
+ * @param options.includeAgentIcons - Whether to include the site agents' avatar URLs. Defaults to true.
  * @param options.planRequired - Whether syncing needs a plan with the Studio sync feature. Defaults
  *                           to true; a Reprint pull passes false.
  */
@@ -73,6 +77,7 @@ export function transformSitesResponse(
 	options?: {
 		connectedSiteIds?: number[];
 		onParseError?: ( error: unknown ) => void;
+		includeAgentIcons?: boolean;
 		planRequired?: boolean;
 	}
 ): SyncSite[] {
@@ -98,7 +103,8 @@ export function transformSitesResponse(
 			transformSingleSiteResponse(
 				site,
 				getSyncSupport( site, connectedSiteIds, { planRequired: options?.planRequired } ),
-				site.is_wpcom_staging_site ?? false
+				site.is_wpcom_staging_site ?? false,
+				options?.includeAgentIcons !== false
 			)
 		);
 }

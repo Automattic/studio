@@ -529,12 +529,13 @@ export function Tour( {
 	const sendButton = anchor?.querySelector< HTMLElement >( '[data-composer-send]' );
 	const connectStep = step === 'composer' && target.reason === 'connect';
 	const blueprintDetails = step === 'create' && createStage === 'details';
-	const dismissCreateTip = () => {
+	const dismissCreateTip = ( focusTarget = getFocusTarget( anchor ) ) => {
 		track( 'dismiss' );
 		setDismissedCreateStages( ( stages ) => [ ...stages, createStage ] );
-		focusAnchor();
+		focusTarget?.focus();
 	};
 	const firstStep = step === 'create' && createStage === 'gallery' && galleryStep === 'fresh';
+	const startBlank = firstStep && sites?.length === 0;
 	const focusAnchor = () => getFocusTarget( anchor )?.focus();
 	const finish = ( next: typeof content.next | 'annotate' | 'skipped', action = 'next' ) => {
 		track( action, next );
@@ -570,7 +571,9 @@ export function Tour( {
 			return;
 		}
 		if ( step === 'create' ) {
-			if ( firstStep && target.nextElement ) {
+			if ( startBlank ) {
+				anchor?.click();
+			} else if ( firstStep && target.nextElement ) {
 				track( 'next' );
 				showNextImmediately.current = true;
 				updateProgress( { gallery: 'design' } );
@@ -621,7 +624,9 @@ export function Tour( {
 					focusAnchor();
 			  }
 			: blueprintDetails
-			? dismissCreateTip
+			? () => dismissCreateTip()
+			: startBlank && target.nextElement
+			? () => dismissCreateTip( target.nextElement )
 			: step === 'more-sites' && sidebarClosed
 			? () => finish( 'completed', 'finish' )
 			: step === 'create' && ! blueprintDetails && ! firstStep && onContinue
@@ -629,7 +634,7 @@ export function Tour( {
 					track( 'next' );
 					onContinue();
 			  }
-			: step === 'intro' || ( firstStep && sites?.length === 0 )
+			: step === 'intro'
 			? () => finish( 'skipped', 'skip' )
 			: undefined;
 	const onNavigationKeyDown = ( event: KeyboardEvent< HTMLButtonElement > ) => {
@@ -711,11 +716,15 @@ export function Tour( {
 					step === 'composer' ? target.description ?? content.description : content.description
 				}
 				descriptionId={ descriptionId }
+				dismissLabel={ startBlank ? __( 'Skip tour' ) : undefined }
+				onDismiss={ startBlank ? () => finish( 'skipped', 'skip' ) : undefined }
 				footer={
 					<FeaturePopover.Navigation
 						skipLabel={
 							connectStep
 								? __( 'Skip' )
+								: startBlank
+								? __( 'Browse designs' )
 								: step === 'annotate' || ( step === 'create' && ! blueprintDetails && onContinue )
 								? __( 'Next' )
 								: step === 'annotate-tools'
@@ -729,6 +738,8 @@ export function Tour( {
 						nextLabel={
 							connectStep
 								? __( 'Connect' )
+								: startBlank
+								? __( 'Start with a blank site' )
 								: firstStep && ! target.nextElement
 								? __( 'Got it' )
 								: content.action

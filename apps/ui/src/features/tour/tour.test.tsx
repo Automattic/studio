@@ -1,6 +1,7 @@
 import { resetAppMessagesForTests } from '@/data/app-messages';
 import { AppToasts } from '@/features/notifications';
 import { blueprintLibraryResponse } from '@/test/blueprint-library';
+import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -276,13 +277,14 @@ describe( 'interactive tour', () => {
 		expect( readProgress().step ).toBe( 'composer' );
 	} );
 
-	it( 'restores the highlighted Blueprint after pausing from the card and relaunching', async () => {
-		const { connector, readProgress } = setup( { step: 'create' }, { sites: [] } );
+	it( 'resumes saved design guidance after pausing from the card and relaunching', async () => {
+		const { connector, readProgress } = setup(
+			{ step: 'create', gallery: 'design' },
+			{ sites: [] }
+		);
 		const firstView = renderApp( { connector, path: '/sites?addSite=create' } );
-		const first = await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
-		await firstView.user.click( within( first ).getByRole( 'button', { name: 'Next' } ) );
 		await screen.findByRole( 'dialog', { name: 'Start with a blueprint' } );
-		expect( screen.getByRole( 'button', { name: 'View Substrata' } ) ).toHaveFocus();
+		screen.getByRole( 'button', { name: 'View Substrata' } ).focus();
 		await firstView.user.keyboard( '{Escape}' );
 		await screen.findByText( 'Tour paused' );
 		expect( screen.getByRole( 'dialog', { name: 'Add a WordPress' } ) ).toBeVisible();
@@ -317,6 +319,7 @@ describe( 'interactive tour', () => {
 		const introduction = await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
 		await user.click( within( introduction ).getByRole( 'button', { name: 'Skip tour' } ) );
 		await waitFor( () => expect( readProgress().step ).toBe( 'skipped' ) );
+		expect( screen.getByRole( 'button', { name: 'Start with Blank site' } ) ).toHaveFocus();
 		unmount();
 		connector.getTourProgress.mockClear();
 		renderApp( { connector, path: '/sites?addSite=create' } );
@@ -337,35 +340,35 @@ describe( 'interactive tour', () => {
 		}
 	);
 
-	it( 'introduces creation choices without selecting or creating a site', async () => {
+	it( 'leaves the gallery open without another tip when browsing designs', async () => {
 		const { connector, readProgress } = setup( { step: 'create' }, { sites: [] } );
 		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
 		const introduction = await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
-		expect( within( introduction ).getByRole( 'button', { name: 'Skip tour' } ) ).toBeVisible();
 		expect( within( introduction ).queryByRole( 'status' ) ).not.toBeInTheDocument();
-		within( introduction ).getByRole( 'button', { name: 'Next' } ).focus();
-		await user.keyboard( '{Enter}' );
-		const designTip = await screen.findByRole( 'dialog', { name: 'Start with a blueprint' } );
-		expect(
-			within( designTip ).queryByRole( 'button', { name: 'Skip tour' } )
-		).not.toBeInTheDocument();
-		expect( within( designTip ).queryByRole( 'status' ) ).not.toBeInTheDocument();
-		await user.click( within( designTip ).getByRole( 'button', { name: 'Browse designs' } ) );
-		await waitFor( () => expect( designTip ).not.toBeInTheDocument() );
-		expect( screen.getByRole( 'button', { name: 'View Substrata' } ) ).toHaveFocus();
+		await user.click( within( introduction ).getByRole( 'button', { name: 'Browse designs' } ) );
+		await waitFor( () => expect( introduction ).not.toBeInTheDocument() );
+		const design = screen.getByRole( 'button', { name: 'View Substrata' } );
+		expect( design ).toHaveFocus();
 		expect( screen.getByRole( 'button', { name: 'Start with Blank site' } ) ).toBeVisible();
 		expect( screen.queryByLabelText( 'Site name' ) ).not.toBeInTheDocument();
 		expect( readProgress().step ).toBe( 'create' );
+		expect( readProgress().gallery ).not.toBe( 'design' );
+		expect(
+			screen.queryByRole( 'dialog', { name: 'Start with a blueprint' } )
+		).not.toBeInTheDocument();
+		await user.keyboard( '{Enter}' );
+		expect( await screen.findByRole( 'dialog', { name: 'Make it yours' } ) ).toBeVisible();
 		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );
 
-	it( 'keeps the creation tips next to their highlighted cards in keyboard order', async () => {
+	it( 'keeps the first creation tip next to the Blank site card in keyboard order', async () => {
 		const { connector } = setup( { step: 'create' }, { sites: [] } );
 		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
 		const introduction = await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
 		const blank = screen.getByRole( 'button', { name: 'Start with Blank site' } );
 		const skip = within( introduction ).getByRole( 'button', { name: 'Skip tour' } );
-		const next = within( introduction ).getByRole( 'button', { name: 'Next' } );
+		const browse = within( introduction ).getByRole( 'button', { name: 'Browse designs' } );
+		const start = within( introduction ).getByRole( 'button', { name: 'Start with a blank site' } );
 		expect( blank ).toHaveFocus();
 		await waitFor( () =>
 			expect( blank ).toHaveAccessibleDescription(
@@ -375,23 +378,19 @@ describe( 'interactive tour', () => {
 		await user.tab();
 		expect( skip ).toHaveFocus();
 		await user.tab();
-		expect( next ).toHaveFocus();
+		expect( browse ).toHaveFocus();
+		await user.tab();
+		expect( start ).toHaveFocus();
 		await user.tab();
 		expect( screen.getByRole( 'button', { name: 'View Substrata' } ) ).toHaveFocus();
 		await user.tab( { shift: true } );
-		expect( next ).toHaveFocus();
+		expect( start ).toHaveFocus();
+		await user.tab( { shift: true } );
+		expect( browse ).toHaveFocus();
 		await user.tab( { shift: true } );
 		expect( skip ).toHaveFocus();
 		await user.tab( { shift: true } );
 		expect( blank ).toHaveFocus();
-		await user.tab();
-		await user.tab();
-		await user.keyboard( '{Enter}' );
-		const designTip = await screen.findByRole( 'dialog', { name: 'Start with a blueprint' } );
-		const design = screen.getByRole( 'button', { name: 'View Substrata' } );
-		expect( design ).toHaveFocus();
-		await user.tab();
-		expect( within( designTip ).getByRole( 'button', { name: 'Browse designs' } ) ).toHaveFocus();
 	} );
 
 	it( 'preserves a control’s existing description when a tour tip closes', async () => {
@@ -442,10 +441,6 @@ describe( 'interactive tour', () => {
 			const { connector, readProgress } = setup( { step: 'create' }, { sites: [] } );
 			const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
 			await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
-			if ( tab === 'Import' ) {
-				await user.click( screen.getByRole( 'button', { name: 'Next' } ) );
-				await screen.findByRole( 'dialog', { name: 'Start with a blueprint' } );
-			}
 			await user.click( screen.getByRole( 'tab', { name: tab } ) );
 			expect(
 				screen.queryByRole( 'dialog', { name: 'Start from scratch' } )
@@ -458,19 +453,25 @@ describe( 'interactive tour', () => {
 			await user.click( screen.getByRole( 'tab', { name: 'New' } ) );
 			expect(
 				await screen.findByRole( 'dialog', {
-					name: tab === 'Existing site' ? 'Start from scratch' : 'Start with a blueprint',
+					name: 'Start from scratch',
 				} )
 			).toBeVisible();
 		}
 	);
 
-	it( 'continues to Blank site when blueprints are unavailable', async () => {
+	it( 'offers blank site setup without Browse designs when Blueprints are unavailable', async () => {
 		const { connector, readProgress } = setup( { step: 'create' }, { sites: [] } );
 		vi.mocked( fetch ).mockResolvedValue( Response.json( { blueprints: [] } ) );
 		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
 		const tip = await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
-		await user.click( within( tip ).getByRole( 'button', { name: 'Got it' } ) );
-		await waitFor( () => expect( tip ).not.toBeInTheDocument() );
+		expect(
+			within( tip ).queryByRole( 'button', { name: 'Browse designs' } )
+		).not.toBeInTheDocument();
+		await user.click( within( tip ).getByRole( 'button', { name: 'Start with a blank site' } ) );
+		expect( await screen.findByRole( 'textbox', { name: 'Site name' } ) ).toBeVisible();
+		expect( tip ).not.toBeInTheDocument();
+		await user.click( screen.getByRole( 'button', { name: /^Back$/ } ) );
+		expect( await screen.findByRole( 'dialog', { name: 'Start from scratch' } ) ).toBeVisible();
 		expect( screen.getByRole( 'button', { name: 'Start with Blank site' } ) ).toHaveFocus();
 		expect( readProgress().step ).toBe( 'create' );
 		expect( connector.createSite ).not.toHaveBeenCalled();
@@ -493,7 +494,7 @@ describe( 'interactive tour', () => {
 		async ( source ) => {
 			const { connector, readProgress } = setup( { step: 'create' }, { sites: [] } );
 			const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
-			await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
+			const introduction = await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
 			if ( source === 'blueprint' ) {
 				await user.click( await screen.findByRole( 'button', { name: 'View Substrata' } ) );
 				const blueprintTip = await screen.findByRole( 'dialog', {
@@ -509,9 +510,21 @@ describe( 'interactive tour', () => {
 				expect( connector.createSite ).toHaveBeenCalledTimes( 1 );
 				return;
 			}
-			await user.click( await screen.findByRole( 'button', { name: 'Start with Blank site' } ) );
-			await screen.findByLabelText( 'Site name' );
-			expect( screen.queryByRole( 'dialog', { name: 'Make it yours' } ) ).not.toBeInTheDocument();
+			within( introduction ).getByRole( 'button', { name: 'Start with a blank site' } ).focus();
+			await user.keyboard( '{Enter}' );
+			await screen.findByRole( 'textbox', { name: 'Site name' } );
+			expect( introduction ).not.toBeInTheDocument();
+			expect( connector.createSite ).not.toHaveBeenCalled();
+			expect(
+				connector.trackEvent.mock.calls.filter(
+					( [ event ] ) => event === TRACKS_EVENTS.TOUR_ACTION
+				)
+			).toEqual( [
+				[
+					TRACKS_EVENTS.TOUR_ACTION,
+					expect.objectContaining( { step: 'create', action: 'target_clicked' } ),
+				],
+			] );
 			expect( readProgress().step ).toBe( 'create' );
 			const create = screen.getByRole( 'button', { name: 'Create site' } );
 			await waitFor( () => expect( create ).toBeEnabled() );
@@ -549,6 +562,8 @@ describe( 'interactive tour', () => {
 		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
 		await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
 		screen.getByRole( 'button', { name: 'Skip tour' } ).focus();
+		await user.keyboard( '{Escape}' );
+		expect( readProgress().pause ).toBeFalsy();
 		await user.keyboard( '{Escape}' );
 		await waitFor( () => expect( readProgress().pause ).toBeTruthy() );
 		expect( screen.getByRole( 'dialog', { name: 'Add a WordPress' } ) ).toBeVisible();
@@ -1021,9 +1036,7 @@ describe( 'interactive tour', () => {
 	it( 'replays the introduction from command search after continuing to browse', async () => {
 		const { connector } = setup( { step: 'create' }, { sites: [] } );
 		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
-		await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
-		await user.click( screen.getByRole( 'button', { name: 'Next' } ) );
-		const tip = await screen.findByRole( 'dialog', { name: 'Start with a blueprint' } );
+		const tip = await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
 		await user.click( within( tip ).getByRole( 'button', { name: 'Browse designs' } ) );
 		await waitFor( () => expect( tip ).not.toBeInTheDocument() );
 		const isApple = /Mac|iPhone|iPad/.test( navigator.platform );

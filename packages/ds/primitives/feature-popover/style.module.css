@@ -179,6 +179,8 @@
 	}
 
 	.actions {
+		flex-wrap: wrap;
+		justify-content: flex-end;
 		margin-inline-start: auto;
 	}
 

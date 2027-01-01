@@ -29,6 +29,24 @@ describe( 'files', () => {
 } );
 
 describe( 'pixels', () => {
+	it.each( [ { width: 2 }, { width: 2, height: 1 } ] )(
+		'copies the source pixels independently at the same size %o',
+		( size ) => {
+			const bytes = new Uint8ClampedArray( [ 99, 1, 2, 3, 0, 4, 5, 6, 125, 88 ] );
+			const image = { width: 2, height: 1, data: bytes.subarray( 1, 9 ) };
+			const copy = resize( image, size );
+			expect( copy ).toEqual( image );
+			copy.data[ 0 ] = 255;
+			expect( image.data[ 0 ] ).toBe( 1 );
+		}
+	);
+
+	it( 'keeps the requested size when the source has extra bytes', () => {
+		const data = new Uint8ClampedArray( [ 7, 8, 9, 10, 11 ] );
+		const copy = resize( { width: 1, height: 1, data }, { width: 1 } );
+		expect( [ ...copy.data ] ).toEqual( [ 7, 8, 9, 10 ] );
+	} );
+
 	it( 'keeps proportions without a height', () => {
 		const image = plain( 400, 300, '#224466' );
 		expect( resize( image, { width: 200 } ) ).toMatchObject( { width: 200, height: 150 } );

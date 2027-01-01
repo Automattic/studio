@@ -36,6 +36,18 @@ export function resize(
 	}: { width: number; height?: number }
 ): Pixels {
 	const out = new Uint8ClampedArray( width * height * 4 );
+	if (
+		width === source.width &&
+		height === source.height &&
+		width > 0 &&
+		height > 0 &&
+		Number.isInteger( width ) &&
+		Number.isInteger( height ) &&
+		source.data.length === out.length
+	) {
+		out.set( source.data );
+		return { data: out, width, height };
+	}
 	const sx = source.width / width;
 	const sy = source.height / height;
 	for ( let y = 0; y < height; y++ ) {

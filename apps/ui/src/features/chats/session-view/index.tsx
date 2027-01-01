@@ -1285,6 +1285,9 @@ function SessionViewContent( {
 							data={ data }
 							siteAgents={ repliers }
 							showAvatars={ multiplayer }
+							userAvatarEmail={
+								effectiveEnvironment === 'local' && siteAgent ? authUser?.email : undefined
+							}
 							showStudioAvatar={ inOrganization }
 							isRunning={ isRunning }
 							startedAt={ startedAt }

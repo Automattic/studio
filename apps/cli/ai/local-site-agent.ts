@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import tls from 'node:tls';
+import { readAuthToken } from '@studio/common/lib/auth-token';
 import { getKeychain } from '@studio/common/lib/keychain';
 import { DEFAULT_ADMIN_USERNAME } from '@studio/common/lib/passwords';
 import { resolveSupportedPhpVersion } from '@studio/common/lib/php-binary-metadata';
@@ -58,6 +59,32 @@ async function runPhp(
 	}
 }
 
+const SET_CHAT_DISPLAY_NAME = `$user = get_user_by( 'login', getenv( 'STUDIO_WP_USER' ) );
+$name = getenv( 'STUDIO_WP_DISPLAY_NAME' );
+if ( $user && $name !== false && $name !== '' && $user->display_name === $user->user_login && $name !== $user->display_name ) {
+	wp_update_user( array( 'ID' => $user->ID, 'display_name' => wp_slash( $name ) ) );
+}`;
+
+// Share the attempt across concurrent turns, even if the site can't make the update.
+const chatDisplayNames = new Map< string, Promise< void > >();
+
+async function prepareChatDisplayName( site: ConfigSite ): Promise< void > {
+	if ( ! chatDisplayNames.has( site.id ) ) {
+		const name = ( await readAuthToken().catch( () => null ) )?.displayName.trim();
+		if ( name && ! chatDisplayNames.has( site.id ) ) {
+			const attempt = runPhp( site, SET_CHAT_DISPLAY_NAME, {
+				STUDIO_WP_USER: site.adminUsername ?? DEFAULT_ADMIN_USERNAME,
+				STUDIO_WP_DISPLAY_NAME: name,
+			} ).then(
+				() => {},
+				() => {}
+			);
+			chatDisplayNames.set( site.id, attempt );
+		}
+	}
+	await chatDisplayNames.get( site.id );
+}
+
 // Restoring a checkpoint, pulling or importing replaces the site's passwords. WordPress then takes the
 // saved one for an anonymous request, which Agents API answers with 403 rather than 401.
 const HAS_PASSWORD = `$user = get_user_by( 'login', getenv( 'STUDIO_WP_USER' ) );
@@ -110,6 +137,7 @@ export function resolveLocalSiteAgent(
 		if ( protocol === 'https:' ) {
 			await trustStudioCertificates();
 		}
+		await prepareChatDisplayName( site );
 		return {
 			card,
 			keyPrefix: 'local.agent',
@@ -141,6 +169,7 @@ export async function saveSiteBotReply(
 	message: string,
 	reply: string
 ): Promise< void > {
+	await prepareChatDisplayName( site );
 	const append = abilityPhp( 'agents/append-conversation-session', {
 		session_id: chat,
 		messages: [

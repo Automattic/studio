@@ -227,6 +227,30 @@
 	gap: var( --space-control-gap );
 }
 
+.botStatus {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var( --space-1 );
+	margin-block-end: var( --space-2 );
+	padding: var( --space-1 ) var( --space-2 );
+	border-radius: var( --radius-lg );
+	background: var( --muted );
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+	overflow-wrap: anywhere;
+}
+
+.botStatusEntry,
+.waitActions,
+.waitButtons {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var( --space-1 );
+	min-width: 0;
+}
+
 .earlier {
 	align-self: center;
 }

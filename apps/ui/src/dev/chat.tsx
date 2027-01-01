@@ -3,6 +3,10 @@ import '@studio/ds/theme/base.css';
 import '@/index.css';
 import { useState } from 'react';
 import { Conversation } from '@/features/chats/session-view/conversation';
+import { BotStatusLine } from '@/features/chats/site-conversation/bot-status';
+import { Composer } from '@/features/composer';
+import { DEFAULT_PROVIDER_ID, getDefaultAiModel } from '@studio/providers';
+import type { SiteConversationStatus } from '@studio/providers';
 import { chatSamples, sampleImage, type ChatSample } from './chat-samples';
 import { renderPlayground } from './playground';
 import styles from './style.module.css';
@@ -65,9 +69,61 @@ const decisions = new URLSearchParams( location.search ).has( 'decisions' );
 const samples = decisions
 	? chatSamples.filter( ( sample ) => sample.pendingQuestions?.length )
 	: chatSamples;
+const wait = {
+	agent: 'Franklin',
+	wait_id: 'review',
+	wake_at: new Date( Date.now() + 3600_000 ).toISOString(),
+	reason: 'Reviewing five fixes',
+};
+const activity = [ { agent: 'Franklin', run_id: 'review', label: 'Reading the bridge code' } ];
+const statuses: [ string, SiteConversationStatus ][] = [
+	[ 'Working', { activeAgents: [ 'Franklin' ], activity } ],
+	[ 'Waiting', { waitingAgents: [ wait ] } ],
+	[
+		'One-time reminder',
+		{ waitingAgents: [ { ...wait, reason: 'Remind me to send the draft' } ] },
+	],
+	[ 'Idle', {} ],
+	[ 'Needs you', { needsYouAgents: [ 'Franklin' ] } ],
+	[ 'Offline', { offlineAgents: [ 'Franklin' ] } ],
+	[
+		'Several bots',
+		{
+			needsYouAgents: [ 'Ada' ],
+			activeAgents: [ 'Max' ],
+			waitingAgents: [ wait ],
+			offlineAgents: [ 'Scout' ],
+		},
+	],
+];
+const showStatuses = new URLSearchParams( location.search ).has( 'bot-status' );
 renderPlayground(
-	decisions ? 'Questions and approvals' : 'Chat transcript',
-	samples.map( ( sample ) => <Sample key={ sample.title } sample={ sample } /> ),
+	showStatuses
+		? 'Bot status beside the composer'
+		: decisions
+		? 'Questions and approvals'
+		: 'Chat transcript',
+	showStatuses
+		? statuses.map( ( [ title, status ] ) => (
+				<section key={ title } className={ styles.section }>
+					<h2 className={ styles.sectionTitle }>{ title }</h2>
+					<BotStatusLine
+						status={ status }
+						name={ ( id ) => id }
+						locale="en"
+						canChat={ () => true }
+						requestWait={ async () => 'accepted' }
+					/>
+					<Composer
+						busy={ false }
+						autoFocus={ false }
+						model={ getDefaultAiModel( DEFAULT_PROVIDER_ID ) }
+						onSend={ async () => {} }
+						onInterrupt={ async () => {} }
+					/>
+				</section>
+		  ) )
+		: samples.map( ( sample ) => <Sample key={ sample.title } sample={ sample } /> ),
 	{
 		readLocalMediaFile: async ( path ) => ( {
 			name: path,

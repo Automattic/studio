@@ -1463,6 +1463,11 @@ export async function runCommand( options: {
 		}
 
 		ui.beginAgentTurn( sessionId );
+		// The turn shows as running from here, but the agent starts only once its checkpoint is saved.
+		let stoppedEarly = false;
+		ui.onInterrupt = () => {
+			stoppedEarly = true;
+		};
 
 		// The active site rides to the runtime, which states it in the system
 		// prompt. Remote (WordPress.com) sites only have a URL and site ID; local
@@ -1719,6 +1724,7 @@ export async function runCommand( options: {
 		ui.onInterrupt = () => {
 			void agentQuery.interrupt();
 		};
+		if ( stoppedEarly ) void agentQuery.interrupt();
 
 		const consumeAgentTurnResult = agentQuery.result.catch( ( error ) => {
 			turnState.status = 'error';

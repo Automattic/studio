@@ -41,6 +41,56 @@ const session: StartShellSession = async ( script, io ) => startSh( script, io )
 
 const text = ( bytes: Uint8Array ) => new TextDecoder().decode( bytes );
 
+describe( 'fragmented shell replies', () => {
+	const encode = ( value: string ) => new TextEncoder().encode( value );
+
+	async function openSession() {
+		let io!: Parameters< StartShellSession >[ 1 ];
+		const shell = await openServerShell( async ( script, sessionIO ) => {
+			io = sessionIO;
+			const ready = script.match( /^echo (studio-ready-\S+)$/m )![ 1 ];
+			io.onOutput( encode( `Welcome\n${ ready }\n` ) );
+			return { write: vi.fn(), close: io.onEnd };
+		} );
+		return { shell, ...io };
+	}
+
+	it( 'keeps binary stdout and split UTF-8 stderr with their command across packet boundaries', async () => {
+		const { shell, onOutput } = await openSession();
+		const first = shell.run( 'true' );
+		const second = shell.run( 'cat file' );
+		const file = Uint8Array.from( { length: 256 * 1024 + 5 }, ( _, index ) => index % 256 );
+		const error = encode( 'café' );
+		onOutput( encode( '2 7 ' ) );
+		onOutput( encode( `${ file.length } ${ error.length }\n` ) );
+		for ( let offset = 0; offset < file.length; offset += 1023 ) {
+			const chunk = file.slice( offset, offset + 1023 );
+			onOutput( chunk );
+			chunk.fill( 0 );
+		}
+		onOutput( error.subarray( 0, -1 ) );
+		onOutput( new Uint8Array( [ error.at( -1 )!, ...encode( '1 0 0 0\n' ) ] ) );
+
+		expect( await first ).toEqual( { exitCode: 0, stdout: new Uint8Array(), stderr: '' } );
+		const result = await second;
+		expect( result.exitCode ).toBe( 7 );
+		expect( Buffer.from( result.stdout ).equals( file ) ).toBe( true );
+		expect( result.stderr ).toBe( 'café' );
+		shell.close();
+	} );
+
+	it( 'rejects incomplete and queued replies when a session ends mid-file', async () => {
+		const { shell, onOutput, onEnd } = await openSession();
+		const requests = Array.from( { length: 5 }, () => shell.run( 'cat file' ) );
+		onOutput( encode( `1 0 ${ Number.MAX_SAFE_INTEGER } 0\n` ) );
+		onOutput( new Uint8Array( 32768 ) );
+		onEnd();
+		for ( const request of requests ) {
+			await expect( request ).rejects.toBeInstanceOf( ServerShellClosed );
+		}
+	} );
+} );
+
 describe.skipIf( process.platform === 'win32' )( 'a shell that stays on the server', () => {
 	it( 'runs commands at once, each with its own output, errors, exit code and stdin', async () => {
 		const shell = await openServerShell( session );

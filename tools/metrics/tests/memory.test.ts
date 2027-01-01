@@ -14,6 +14,7 @@ const SCREENSHOTS = 3;
 const SAMPLE_INTERVAL_MS = 250;
 const SETTLE_MS = 5000;
 const IDLE_SAMPLES = 5;
+const CPU_WINDOW_MS = 20_000;
 const TOOL_TIMEOUT_MS = 120_000;
 const SITE_TIMEOUT_MS = 180_000;
 const BROWSER_INSTALL_TIMEOUT_MS = 10 * 60_000;
@@ -103,6 +104,7 @@ class McpClient {
 	}
 }
 
+type StudioProcess = { pid: number; bytes: number; cpuMs: number; part: string };
 type Usage = { total: number; parts: Record< string, number > };
 
 function partOf( command: string, fromPackage: boolean ): string {
@@ -116,24 +118,30 @@ function partOf( command: string, fromPackage: boolean ): string {
 	return /\/bin\/node( |$)/.test( command ) ? 'cli' : 'app';
 }
 
+// `ps` prints CPU time as [[dd-]hh:]mm:ss, with hundredths of a second on macOS.
+function parseCpuTime( time: string ): number {
+	const [ clock, days = '0' ] = time.split( '-' ).reverse();
+	const seconds = clock.split( ':' ).reduce( ( total, part ) => total * 60 + Number( part ), 0 );
+	return ( Number( days ) * 86_400 + seconds ) * 1000;
+}
+
 /**
- * The resident memory, in bytes, of every process Studio runs: the ones started from the
- * packaged app (some outlive the process that started them, so they are found by their path),
- * `rootPids`, and everything those started. Processes share pages, so the sum counts some
- * memory more than once: it follows Studio's real use, and is higher than it.
+ * Every process Studio runs: the ones started from the packaged app (some outlive the process
+ * that started them, so they are found by their path), `rootPids`, and everything those started.
  */
-function studioMemory( packagePaths: string[], rootPids: number[] ): Usage {
-	const processes = execFileSync( 'ps', [ '-axo', 'pid=,ppid=,rss=,args=' ], {
+function studioProcesses( packagePaths: string[], rootPids: number[] ): StudioProcess[] {
+	const processes = execFileSync( 'ps', [ '-axo', 'pid=,ppid=,rss=,time=,args=' ], {
 		maxBuffer: 64 * BYTES_PER_MB,
 	} )
 		.toString()
 		.split( '\n' )
-		.map( ( line ) => line.trim().match( /^(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/ ) )
+		.map( ( line ) => line.trim().match( /^(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/ ) )
 		.filter( ( match ): match is RegExpMatchArray => match !== null )
-		.map( ( [ , pid, parent, rss, command ] ) => ( {
+		.map( ( [ , pid, parent, rss, time, command ] ) => ( {
 			pid: Number( pid ),
 			parent: Number( parent ),
 			bytes: Number( rss ) * 1024,
+			cpuMs: parseCpuTime( time ),
 			command,
 		} ) );
 	const isFromPackage = ( command: string ) =>
@@ -154,27 +162,56 @@ function studioMemory( packagePaths: string[], rootPids: number[] ): Usage {
 		);
 	}
 
+	return processes
+		.filter( ( { pid } ) => counted.has( pid ) )
+		.map( ( { pid, bytes, cpuMs, command } ) => ( {
+			pid,
+			bytes,
+			cpuMs,
+			part: partOf( command, isFromPackage( command ) ),
+		} ) );
+}
+
+function sumByPart(
+	processes: StudioProcess[],
+	valueOf: ( process: StudioProcess ) => number
+): Usage {
 	const usage: Usage = { total: 0, parts: {} };
-	for ( const { pid, bytes, command } of processes ) {
-		if ( counted.has( pid ) ) {
-			const part = partOf( command, isFromPackage( command ) );
-			usage.total += bytes;
-			usage.parts[ part ] = ( usage.parts[ part ] ?? 0 ) + bytes;
-		}
+	for ( const process of processes ) {
+		const value = valueOf( process );
+		usage.total += value;
+		usage.parts[ process.part ] = ( usage.parts[ process.part ] ?? 0 ) + value;
 	}
 	return usage;
 }
 
-function describe( { total, parts }: Usage ): string {
-	const megabytes = ( bytes: number ) => `${ ( bytes / BYTES_PER_MB ).toFixed( 0 ) } MB`;
-	const split = Object.entries( parts )
-		.sort( ( [ , a ], [ , b ] ) => b - a )
-		.map( ( [ part, bytes ] ) => `${ part } ${ megabytes( bytes ) }` );
-	return `${ megabytes( total ) } (${ split.join( ', ' ) })`;
+// Processes share pages, so the sum counts some memory more than once: it follows Studio's real
+// use, and is higher than it.
+const memoryOf = ( processes: StudioProcess[] ) => sumByPart( processes, ( { bytes } ) => bytes );
+
+/** The CPU time, in ms per minute, that Studio takes while nobody uses it. */
+async function measureIdleCpu( list: () => StudioProcess[] ): Promise< Usage > {
+	const before = new Map( list().map( ( { pid, cpuMs } ) => [ pid, cpuMs ] ) );
+	const startedAt = Date.now();
+	await new Promise( ( resolve ) => setTimeout( resolve, CPU_WINDOW_MS ) );
+	const perMinute = 60_000 / ( Date.now() - startedAt );
+	return sumByPart( list(), ( { pid, cpuMs } ) =>
+		Math.round( ( cpuMs - ( before.get( pid ) ?? 0 ) ) * perMinute )
+	);
 }
 
-test.describe( 'Memory Metrics', () => {
-	test.skip( process.platform === 'win32', 'Reads process memory with ps' );
+const megabytes = ( bytes: number ) => `${ ( bytes / BYTES_PER_MB ).toFixed( 0 ) } MB`;
+const cpuTime = ( ms: number ) => `${ ms } ms`;
+
+function describe( { total, parts }: Usage, format: ( value: number ) => string ): string {
+	const split = Object.entries( parts )
+		.sort( ( [ , a ], [ , b ] ) => b - a )
+		.map( ( [ part, value ] ) => `${ part } ${ format( value ) }` );
+	return `${ format( total ) } (${ split.join( ', ' ) })`;
+}
+
+test.describe( 'Memory and CPU Metrics', () => {
+	test.skip( process.platform === 'win32', 'Reads processes with ps' );
 
 	const session = new E2ESession();
 	const siteName = 'Memory-Test-Site';
@@ -184,7 +221,7 @@ test.describe( 'Memory Metrics', () => {
 	} );
 
 	// eslint-disable-next-line no-empty-pattern
-	test( 'measure the memory of Studio at rest and at work', async ( {}, testInfo ) => {
+	test( 'measure the memory and CPU of Studio at rest and at work', async ( {}, testInfo ) => {
 		test.setTimeout( BROWSER_INSTALL_TIMEOUT_MS + SITE_TIMEOUT_MS + TOOL_TIMEOUT_MS * SCREENSHOTS );
 
 		const buildPath = findLatestBuild( path.resolve( __dirname, '../../../apps/studio/out' ) );
@@ -211,7 +248,13 @@ test.describe( 'Memory Metrics', () => {
 
 		const packagePaths = [ ...new Set( [ buildPath, fs.realpathSync( buildPath ) ] ) ];
 		const rootPids = [ appPid ];
-		const measure = () => studioMemory( packagePaths, rootPids );
+		const list = () => studioProcesses( packagePaths, rootPids );
+		const measure = () => memoryOf( list() );
+		const settle = () => new Promise( ( resolve ) => setTimeout( resolve, SETTLE_MS ) );
+
+		// What a new user leaves open: no sites yet, and the Add site dialog over the welcome screen.
+		await settle();
+		const cpuNoSites = await measureIdleCpu( list );
 
 		let peak: Usage = { total: 0, parts: {} };
 		const sampler = setInterval( () => {
@@ -258,7 +301,7 @@ test.describe( 'Memory Metrics', () => {
 			}
 
 			// At rest: the app is open, the site runs, and the tools' browser waits for a call.
-			await new Promise( ( resolve ) => setTimeout( resolve, SETTLE_MS ) );
+			await settle();
 			const idleSamples: Usage[] = [];
 			for ( let sample = 0; sample < IDLE_SAMPLES; sample++ ) {
 				idleSamples.push( measure() );
@@ -267,14 +310,22 @@ test.describe( 'Memory Metrics', () => {
 			const idleTotal = median( idleSamples.map( ( { total } ) => total ) );
 			const idle = idleSamples.find( ( { total } ) => total === idleTotal ) ?? idleSamples[ 0 ];
 			if ( ! idle.parts.browser || ! idle.parts.app ) {
-				throw new Error( `Found no app or no browser process: ${ describe( idle ) }` );
+				throw new Error( `Found no app or no browser process: ${ describe( idle, megabytes ) }` );
 			}
+			const cpuIdle = await measureIdleCpu( list );
 
-			console.log( `Memory at rest: ${ describe( idle ) }` );
-			console.log( `Memory at peak: ${ describe( peak ) }` );
+			console.log( `Memory at rest: ${ describe( idle, megabytes ) }` );
+			console.log( `Memory at peak: ${ describe( peak, megabytes ) }` );
+			console.log( `CPU per minute with no sites: ${ describe( cpuNoSites, cpuTime ) }` );
+			console.log( `CPU per minute at rest: ${ describe( cpuIdle, cpuTime ) }` );
 
 			await testInfo.attach( 'results', {
-				body: JSON.stringify( { memoryIdle: idle.total, memoryPeak: peak.total } ),
+				body: JSON.stringify( {
+					memoryIdle: idle.total,
+					memoryPeak: peak.total,
+					cpuIdle: cpuIdle.total,
+					cpuNoSites: cpuNoSites.total,
+				} ),
 				contentType: 'application/json',
 			} );
 		} finally {

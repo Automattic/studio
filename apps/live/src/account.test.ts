@@ -2,32 +2,43 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { exportAccountData, forgetBrowserData } from './account';
 import { createLiveBackend } from './backend';
 import { LiveChats } from './chats';
-import { kvGet, kvRange, kvSet } from './store';
+import { kvDelete, kvGet, kvRange, kvSet, kvUpdate } from './store';
 
 // As much of IndexedDB as the key-value store uses, over one map the store opens once.
 const values = new Map< string, unknown >();
+const getAllKeys = vi.fn( () => [ ...values.keys() ].sort() );
+let abortDelete = false;
 function memoryIndexedDb() {
 	const request = ( result?: unknown ) => {
 		const pending = { result } as { result: unknown; onsuccess?: () => void };
 		queueMicrotask( () => pending.onsuccess?.() );
 		return pending;
 	};
-	const keys = ( range?: { lower: string; upper: string } ) =>
-		[ ...values.keys() ]
-			.filter( ( key ) => ! range || ( key >= range.lower && key <= range.upper ) )
-			.sort();
+	const keys = ( range: IDBKeyRange ) =>
+		[ ...values.keys() ].filter( ( key ) => range.includes( key ) ).sort();
 	const transaction = () => {
-		const done = { oncomplete: undefined as undefined | ( () => void ) };
+		const done: { oncomplete?: () => void; onabort?: () => void } = {};
+		const removed: string[] = [];
 		const store = {
 			get: ( key: string ) => request( values.get( key ) ),
 			put: ( value: unknown, key: string ) => request( values.set( key, value ) && undefined ),
-			getAll: ( range: { lower: string; upper: string } ) =>
+			getAll: ( range: IDBKeyRange ) =>
 				request( keys( range ).map( ( key ) => values.get( key ) ) ),
-			getAllKeys: () => request( keys() ),
-			delete: ( key: string ) => request( values.delete( key ) && undefined ),
+			getAllKeys: () => request( getAllKeys() ),
+			delete: ( key: string | IDBKeyRange ) => {
+				removed.push( ...( typeof key === 'string' ? [ key ] : keys( key ) ) );
+				return request();
+			},
 		};
 		// Completes once the requests made from its callbacks have run.
-		setTimeout( () => done.oncomplete?.() );
+		setTimeout( () => {
+			if ( removed.length && abortDelete ) {
+				done.onabort?.();
+				return;
+			}
+			removed.forEach( ( key ) => values.delete( key ) );
+			done.oncomplete?.();
+		} );
 		return Object.assign( done, { objectStore: () => store } );
 	};
 	return { open: () => request( { createObjectStore: () => undefined, transaction } ) };
@@ -62,12 +73,17 @@ const requests = () =>
 
 beforeEach( () => {
 	values.clear();
+	getAllKeys.mockClear();
+	abortDelete = false;
 	localStorage.clear();
 	chats = [];
 	answers = {};
 	vi.stubGlobal( 'indexedDB', indexedDb );
 	vi.stubGlobal( 'IDBKeyRange', {
-		bound: ( lower: string, upper: string ) => ( { lower, upper } ),
+		bound: ( lower: string, upper: string, _lowerOpen = false, upperOpen = false ) => ( {
+			includes: ( key: string ) => key >= lower && ( upperOpen ? key < upper : key <= upper ),
+		} ),
+		lowerBound: ( lower: string ) => ( { includes: ( key: string ) => key >= lower } ),
 	} );
 	vi.stubGlobal(
 		'fetch',
@@ -218,6 +234,53 @@ it( 'keeps only the sign-in of what the page stored', () => {
 	forgetBrowserData();
 	expect( { ...localStorage } ).toEqual( kept );
 	expect( sessionStorage ).toHaveLength( 0 );
+} );
+
+it.each( [ 'chat-entry:1:', '📌', 'x\uffff', '\uffff', '' ] )(
+	'deletes just the chat and the keys starting with "%s" without reading all keys',
+	async ( prefix ) => {
+		const keys = [
+			'chat:1',
+			'chat:10',
+			'chat-entry:10:0',
+			'chat-entry:1;',
+			'settings',
+			'ssh-device-key',
+			'📍',
+			'y',
+			prefix,
+			prefix + '0',
+			prefix + '\uffffmore',
+		];
+		for ( const key of keys ) {
+			await kvSet( key, key );
+		}
+		expect( await kvRange( prefix ) ).toEqual(
+			keys.filter( ( key ) => key.startsWith( prefix ) ).sort()
+		);
+		await kvDelete( 'chat:1', prefix );
+		expect( getAllKeys ).not.toHaveBeenCalled();
+		expect( [ ...values.keys() ] ).toEqual(
+			keys.filter( ( key ) => key !== 'chat:1' && ! key.startsWith( prefix ) )
+		);
+	}
+);
+
+it( 'rolls back an interrupted deletion and lets the next change through', async () => {
+	await kvSet( 'chat:1', 'row' );
+	await kvSet( 'chat-entry:1:0', 'message' );
+	abortDelete = true;
+	await expect( kvDelete( 'chat:1', 'chat-entry:1:' ) ).rejects.toMatchObject( {
+		name: 'AbortError',
+	} );
+	expect( await kvGet( 'chat:1' ) ).toBe( 'row' );
+	expect( await kvGet( 'chat-entry:1:0' ) ).toBe( 'message' );
+	abortDelete = false;
+	const drop = kvDelete( 'chat:1', 'chat-entry:1:' );
+	const next = kvUpdate( 'chat:1', 'absent', ( current ) => current );
+	await drop;
+	expect( await next ).toBe( 'absent' );
+	expect( await kvGet( 'chat-entry:1:0' ) ).toBeUndefined();
 } );
 
 it( 'drops the copies of chats another browser deleted, opened here or not', async () => {

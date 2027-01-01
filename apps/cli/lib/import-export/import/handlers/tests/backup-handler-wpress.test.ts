@@ -345,7 +345,7 @@ describe( 'BackupHandlerWpress — damaged archives', () => {
 	} );
 
 	it( 'rejects an archive cut in the middle of an entry instead of hanging', async () => {
-		const content = pseudoRandomBytes( 10 * 1024 );
+		const content = pseudoRandomBytes( 1024 * 1024 + 777 );
 		writeSparseWpress( archivePath, [
 			{ name: 'cut.bin', prefix: '', size: content.length, content },
 		] );
@@ -354,7 +354,10 @@ describe( 'BackupHandlerWpress — damaged archives', () => {
 
 		await expect(
 			handler.extractFiles( { path: archivePath, type: 'wpress' }, extractDir )
-		).rejects.toMatchObject( { message: expect.stringContaining( 'truncated' ) } );
+		).rejects.toMatchObject( {
+			code: 'wpress_truncated',
+			message: expect.stringContaining( 'truncated' ),
+		} );
 	}, 10_000 );
 
 	it( 'rejects an archive cut in the middle of a header', async () => {
@@ -411,7 +414,10 @@ describe( 'BackupHandlerWpress — damaged archives', () => {
 
 		await expect(
 			handler.extractFiles( { path: archivePath, type: 'wpress' }, extractDir )
-		).rejects.toMatchObject( { message: expect.stringContaining( 'Failed to extract "clash"' ) } );
+		).rejects.toMatchObject( {
+			code: 'wpress_extract_failed',
+			message: expect.stringContaining( 'Failed to extract "clash"' ),
+		} );
 	} );
 } );
 

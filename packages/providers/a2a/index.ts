@@ -144,7 +144,8 @@ const END_STATES = [
 ];
 
 const TASK_NOT_FOUND = -32001;
-// Failed status checks in a row that end a reply.
+// Failed status checks in a row that end a reply: close to half a minute at the longest delay, so a
+// restarting site or an agent's per-minute rate limit has time to recover.
 const MAX_POLL_FAILURES = 10;
 const rpcResponse = z.object( {
 	result: z.unknown().optional(),
@@ -540,7 +541,7 @@ async function runTurn(
 		let delay = 250;
 		for (;;) {
 			await wait( delay, signal );
-			delay = Math.min( delay * 2, 2_000 );
+			delay = Math.min( delay * 2, failures ? 4_000 : 2_000 );
 			try {
 				const response = await call( 'GetTask', { id }, 'application/json' );
 				const task = taskSchema.parse( rpcResult( await response.json() ) );

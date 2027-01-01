@@ -165,9 +165,10 @@ async function removeSecrets( provider: ProviderId, keychain: Keychain | undefin
 }
 
 export async function readProviderConfig< Id extends ProviderId >(
-	provider: Id
+	provider: Id,
+	providers?: Config[ 'providers' ]
 ): Promise< ProviderConfigs[ Id ] | undefined > {
-	const stored = ( await readConfig() ).providers.configs[ provider ];
+	const stored = ( providers ?? ( await readConfig() ).providers ).configs[ provider ];
 	const id = keychainIdOf( stored );
 	return parseProviderConfig(
 		provider,

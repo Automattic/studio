@@ -40,11 +40,13 @@ function stubSite( answers: Record< string, unknown > ) {
 	const move = ( {
 		running = [ 'home-a' ],
 		paused = [],
+		once = {},
 		arriving = false,
 		send = vi.fn(),
 	}: {
 		running?: string[];
 		paused?: string[];
+		once?: Record< string, number >;
 		arriving?: boolean;
 		send?: () => Promise< never >;
 	} = {} ) =>
@@ -57,7 +59,7 @@ function stubSite( answers: Record< string, unknown > ) {
 					void ran.push( { ability: `arriving: ${ value }`, input: {} } ),
 				export: async () => {
 					ran.push( { ability: 'export', input: {} } );
-					return { bundle: { files: { 'MEMORY.md': 'Learned since' } }, running, paused };
+					return { bundle: { files: { 'MEMORY.md': 'Learned since' } }, running, paused, once };
 				},
 				holdAutomations: async () => void ran.push( { ability: 'hold', input: {} } ),
 				releaseAutomations: async () => void ran.push( { ability: 'release', input: {} } ),
@@ -126,7 +128,11 @@ it( 'brings the bot an interrupted move left there up to date, and pauses it her
 		...onSite,
 		...automations( [ 'home-a', 'home-b', null ] ),
 	} );
-	await move( { arriving: true, running: [ 'home-a' ], paused: [ 'home-b' ] } );
+	const once = { 'home-a': 1799071200 };
+	await move( { arriving: true, running: [ 'home-a' ], paused: [ 'home-b' ], once } );
+	expect( inputs( 'datamachine/update-flow' ) ).toMatchObject( [
+		{ flow_id: 4, scheduling_config: { interval: 'one_time', timestamp: once[ 'home-a' ] } },
+	] );
 	expect( inputs( 'datamachine/import-agent' ) ).toMatchObject( [ { on_conflict: 'upgrade' } ] );
 	expect( inputs( 'datamachine/write-agent-file' ) ).toMatchObject( [
 		{ agent_id: 7, filename: 'MEMORY.md', content: 'Learned since' },

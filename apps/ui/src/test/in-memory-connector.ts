@@ -319,6 +319,8 @@ export function createInMemoryConnector(
 		setSiteCheckpointsEnabled: async ( siteId, enabled ) =>
 			updateSite( siteId, { checkpointsEnabled: enabled ? undefined : false } ),
 		getCheckpoints: async ( siteId ) => state.checkpoints[ siteId ] ?? [],
+		getServerCheckpoints: async () => [],
+		restoreServerCheckpoint: async () => {},
 		createCheckpoint: async ( siteId, name ) => {
 			const checkpoint = makeCheckpoint( {
 				id: `checkpoint-${ nextId++ }`,
@@ -898,6 +900,7 @@ export function createInMemoryConnector(
 			siteActivation: true,
 			globalSkills: true,
 			checkpoints: true,
+			serverCheckpoints: true,
 			staticSiteImport: true,
 			...overrides.capabilities,
 		},

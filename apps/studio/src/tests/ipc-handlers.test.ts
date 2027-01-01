@@ -133,7 +133,7 @@ describe( 'getFileSize', () => {
 } );
 
 describe( 'openURL', () => {
-	it( 'only hands web URLs to the OS', () => {
+	it( 'only hands web URLs to the OS', async () => {
 		const openExternal = vi.fn().mockResolvedValue( undefined );
 		( shell as unknown as { openExternal: typeof openExternal } ).openExternal = openExternal;
 
@@ -145,7 +145,7 @@ describe( 'openURL', () => {
 			'smb://host/share',
 			'relative/path',
 		] ) {
-			openURL( mockIpcMainInvokeEvent, url );
+			await openURL( mockIpcMainInvokeEvent, url );
 		}
 
 		expect( openExternal.mock.calls ).toEqual( [

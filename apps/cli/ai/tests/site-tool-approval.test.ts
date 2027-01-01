@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { settleHeldChange } from 'cli/ai/site-tool-approval';
+import { runOnceApproved, settleHeldChange } from 'cli/ai/site-tool-approval';
 import type { AskUserQuestion } from '@studio/agent/core/types';
 
 const HELD = {
@@ -11,6 +11,32 @@ const HELD = {
 		apply_input: { post_id: 5 },
 	},
 };
+
+describe( 'runOnceApproved', () => {
+	it.each( [
+		[ 'Approve', false, 1, /refunded/ ],
+		[ 'Decline', false, 0, /Not approved.*Nothing changed/ ],
+		[ 'Approve', true, 0, /nobody is watching/ ],
+	] )(
+		'runs a plugin’s tool only when the user approves: %s (unattended: %s)',
+		async ( answer, unattended, runs, told ) => {
+			const askUser = vi.fn( async ( [ { question } ]: AskUserQuestion[] ) => ( {
+				[ question ]: answer,
+			} ) );
+			const run = vi.fn( async () => 'refunded' );
+			const input = { order: 12, items: [ 'bread' ], reason: 'Late' };
+			const change = { summary: 'Refund order', site: 'Bakery', input };
+			expect( await runOnceApproved( change, run, { askUser, unattended } ) ).toMatch( told );
+			expect( run ).toHaveBeenCalledTimes( runs );
+			expect( askUser.mock.calls[ 0 ][ 0 ][ 0 ] ).toMatchObject( {
+				question: 'Approve: Refund order?',
+				confirmation: {
+					details: [ 'On Bakery', 'order: 12', 'items: ["bread"]', 'reason: Late' ],
+				},
+			} );
+		}
+	);
+} );
 
 describe( 'settleHeldChange', () => {
 	it.each( [

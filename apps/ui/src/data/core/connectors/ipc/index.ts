@@ -154,6 +154,7 @@ export function createIpcConnector(): Connector {
 			interactiveTour: true,
 			globalSkills: true,
 			checkpoints: true,
+			serverCheckpoints: true,
 			staticSiteImport: true,
 		},
 
@@ -380,6 +381,12 @@ export function createIpcConnector(): Connector {
 
 		async getCheckpoints( siteId ) {
 			return unwrapIpcError( ipcApi.getCheckpoints( siteId ) ) as Promise< Checkpoint[] >;
+		},
+		async getServerCheckpoints( ...args ) {
+			return unwrapIpcError( ipcApi.getServerCheckpoints( ...args ) );
+		},
+		async restoreServerCheckpoint( ...args ) {
+			await unwrapIpcError( ipcApi.restoreServerCheckpoint( ...args ) );
 		},
 		async createCheckpoint( siteId, name ) {
 			return unwrapIpcError( ipcApi.createCheckpoint( siteId, name ) ) as Promise< Checkpoint >;
@@ -1003,8 +1010,8 @@ export function createIpcConnector(): Connector {
 		},
 
 		// External links
-		async openExternalUrl( url: string ): Promise< void > {
-			ipcApi.openURL( url );
+		async openExternalUrl( url, liveSite ): Promise< void > {
+			ipcApi.openURL( url, liveSite );
 		},
 
 		async sendFeedback( feedback ) {

@@ -696,7 +696,10 @@ describe( 'site preview controls', () => {
 		expect( within( recent ).getByText( '— example.test/about/?from=home#team' ) ).toBeVisible();
 		fireEvent.keyDown( address(), { key: 'Escape' } );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Open this page in your browser' } ) );
-		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith( redirectedUrl );
+		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
+			redirectedUrl,
+			expect.any( String )
+		);
 
 		fireEvent.change( address(), { target: { value: '/contact/' } } );
 		fireEvent.submit( address().closest( 'form' )! );
@@ -771,7 +774,10 @@ describe( 'site preview controls', () => {
 			finishLoading( runtime );
 			expect( address() ).toHaveValue( liveUrl + '/about/' );
 			await user.click( screen.getByRole( 'button', { name: 'Open this page in your browser' } ) );
-			expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith( liveUrl + '/about/' );
+			expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
+				liveUrl + '/about/',
+				site.id
+			);
 
 			if ( webview ) {
 				expect( webview.loadURL ).not.toHaveBeenCalled();
@@ -966,7 +972,8 @@ describe( 'site preview controls', () => {
 			);
 			await user.click( screen.getByRole( 'button', { name: 'Open this page in your browser' } ) );
 			expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
-				`https://example.wordpress.com${ path }`
+				`https://example.wordpress.com${ path }`,
+				expect.any( String )
 			);
 		}
 	);

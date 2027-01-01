@@ -51,7 +51,7 @@ import {
 import type { LocalSiteBot } from '@studio/common/sites/site-agents';
 import { addBotToSite } from '@studio/common/sites/remote-sites';
 import { APP_CLIENT } from '@studio/agent/core/clients';
-import { parseRemoteSite } from '@studio/providers';
+import { parseRemoteSite, type AgentClient } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
@@ -519,6 +519,7 @@ const exportSchema = z.object( {
 	} ),
 	running: z.array( z.string() ),
 	paused: z.array( z.string() ),
+	once: z.record( z.string(), z.number() ),
 	version: z.string(),
 } );
 
@@ -713,7 +714,7 @@ const nextTurnSchema = z.object( {
 	// Whether Studio's agent answers when no bot does.
 	studioFallback: z.boolean(),
 	// For an automation: whether it was due, whether what it reads couldn't be reached, and whether it's
-	// paused now because it keeps failing.
+	// paused now because it keeps failing, or because its only run did.
 	due: z.boolean().optional(),
 	unread: z.boolean().optional(),
 	paused: z.boolean().optional(),
@@ -832,6 +833,7 @@ export async function takeHomeTurn( input: {
 	channelId?: string;
 	ended?: EndedHomeTurn;
 	message?: string;
+	client?: AgentClient;
 	automation?: string;
 	mentions?: string[];
 	// The site the chat is on, which decides the bots in it.
@@ -839,13 +841,15 @@ export async function takeHomeTurn( input: {
 	// The bots of that site, which only this chat has.
 	siteBots?: { id: string; name: string; policy: Record< string, unknown > }[];
 } ): Promise< z.infer< typeof nextTurnSchema > > {
+	const { client, ...turn } = input;
 	const ask = () =>
 		withLock( 'chat.lock', async () => {
 			await assertChannelAvailable( input.channelId );
 			return nextTurnSchema.parse(
 				await askHome( {
-					...input,
+					...turn,
 					do: 'turn',
+					client_context: client && { client_name: client.name, client_label: client.label },
 					mentions: input.mentions ?? [],
 					siteBots:
 						input.siteBots?.map( ( { id, name, policy } ) => ( { id, name, policy } ) ) ?? [],

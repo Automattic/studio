@@ -460,7 +460,7 @@ function SitePreviewContent( {
 	const openExternal = live
 		? () => {
 				trackOpen( safePath, 'external' );
-				void connector.openExternalUrl( resolvePreviewUrl( siteUrl, safePath, true ) );
+				void connector.openExternalUrl( resolvePreviewUrl( siteUrl, safePath, true ), site.id );
 		  }
 		: rendered
 		? undefined

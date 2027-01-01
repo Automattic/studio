@@ -139,7 +139,12 @@ export async function runSitesAction(
 	action: string,
 	input: Record< string, string > = {}
 ) {
-	return runProviderSitesAction( getProviderServices( parseProvider( provider ) ), action, input );
+	return runProviderSitesAction(
+		getProviderServices( parseProvider( provider ) ),
+		action,
+		input,
+		APP_CLIENT
+	);
 }
 
 export async function disconnectRemoteSite(

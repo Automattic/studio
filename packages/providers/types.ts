@@ -293,6 +293,8 @@ export interface ProviderSitesInfo< Site extends RemoteSite = RemoteSite > {
 	pull: boolean;
 	// Whether a push or pull can include only part of the site.
 	selective: boolean;
+	// Whether the site can list and restore checkpoints from pushes over SSH.
+	serverCheckpoints?( site: Site ): boolean;
 	// What a push sends: the site's WordPress archive, or a static export of its pages.
 	content: 'archive' | 'static';
 	// How a new site is made: a checkout on the provider's site, which then
@@ -723,6 +725,8 @@ export interface MovingBot {
 		bundle: { files?: Record< string, string > } & Record< string, unknown >;
 		running: string[];
 		paused: string[];
+		// When those for a single run are, in seconds, by the same chats. The bundle leaves it out.
+		once: Record< string, number >;
 	} >;
 	// Pauses its automations here, before any runs on the site. Fails when they changed since the export.
 	holdAutomations(): Promise< void >;
@@ -908,6 +912,7 @@ export interface RemoteCheckpoint {
 	id: string;
 	createdAt: string;
 	contents: ( 'database' | 'plugins' | 'themes' | 'drop-in' )[];
+	savedBefore?: 'push' | 'restore';
 	// Older backups have no record of the site they belong to and cannot be restored.
 	unknownOrigin?: { path: string };
 }
@@ -990,7 +995,8 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		config: Config | undefined,
 		name: string,
 		input: Record< string, string >,
-		site?: Site
+		site?: Site,
+		client?: AgentClient
 	): Promise< unknown >;
 	// A new site to push to, for a provider that can create one.
 	create?( config: Config | undefined, site: NewSite ): Promise< Site >;
@@ -1281,6 +1287,8 @@ export interface SiteApproval {
 	changes: SiteApprovalChange[];
 	canApprove: boolean;
 	canDecline: boolean;
+	agent?: string;
+	tool?: string;
 }
 
 export type SiteApprovalAction =

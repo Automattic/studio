@@ -17,6 +17,7 @@ import {
 	checkLiveChanges,
 	getChangedDuringPushMessage,
 	LIVE_CHANGED_CODE,
+	type LiveChangesMessage,
 } from '@studio/common/lib/sync/live-changes';
 import { getPushUsersWarning, pushesDatabase } from '@studio/common/lib/sync/push-warnings';
 import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environment';
@@ -84,6 +85,15 @@ const defaultLogger = new Logger< LoggerAction >();
 type RemoteSite = ProviderSites[ SitesProviderId ];
 type Config = ProviderConfigs[ SitesProviderId ];
 
+class LiveChangesPushError extends LoggerError {
+	readonly summary: string;
+
+	constructor( { message, summary }: LiveChangesMessage ) {
+		super( message, undefined, LIVE_CHANGED_CODE );
+		this.summary = summary;
+	}
+}
+
 /**
  * Pushes the local site to a remote site on any provider. The provider's descriptor says what it
  * receives, the site's WordPress archive or a static export of its pages; reporting the progress
@@ -127,6 +137,7 @@ export async function runCommand(
 				remoteSiteId: pushed.remoteSite?.id,
 				message: error instanceof Error ? error.message : String( error ),
 				...( error instanceof LoggerError && error.code ? { code: error.code } : {} ),
+				...( error instanceof LiveChangesPushError ? { summary: error.summary } : {} ),
 			} );
 		}
 		await recordSyncPushEvent(
@@ -462,10 +473,8 @@ async function runPush(
 			}
 		} catch ( error ) {
 			if ( error instanceof LiveChangedError ) {
-				throw new LoggerError(
-					getChangedDuringPushMessage( remoteSite.name, error.changes ),
-					undefined,
-					LIVE_CHANGED_CODE
+				throw new LiveChangesPushError(
+					getChangedDuringPushMessage( remoteSite.name, error.changes )
 				);
 			}
 			throw toLoggerError( error, __( 'Push failed' ) );
@@ -550,7 +559,7 @@ async function confirmLiveChanges(
 	if ( confirmOverwrite ) {
 		return confirmOverwrite( check.message );
 	}
-	throw new LoggerError( check.message, undefined, LIVE_CHANGED_CODE );
+	throw new LiveChangesPushError( check );
 }
 
 // The provider's config. In a terminal, offers to sign in to WordPress.com, or to connect a
@@ -852,7 +861,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 			defaultLogger.reportError(
 				new LoggerError(
 					`${ error.message } ${ __(
-						'Push again with --overwrite-live-changes to replace them. Pulling instead keeps them, but replaces your local changes.'
+						'To publish anyway, run the command again with --overwrite-live-changes.'
 					) }`,
 					undefined,
 					error.code

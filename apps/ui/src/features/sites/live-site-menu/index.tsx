@@ -93,7 +93,7 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 						void navigate( { to: '/workspace/knowledge', search: { site: site.id } } );
 				  }
 				: undefined,
-		openSite: () => void connector.openExternalUrl( url ),
+		openSite: () => void connector.openExternalUrl( url, site.id ),
 		manageOnWpcom: wpcomDashboardUrl
 			? () => void connector.openExternalUrl( wpcomDashboardUrl )
 			: undefined,

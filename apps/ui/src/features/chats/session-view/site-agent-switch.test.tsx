@@ -95,27 +95,6 @@ it( 'offers a running local site’s agents, starting with Studio, and records t
 	);
 } );
 
-it( 'shows the signed-in account picture next to a message to a local site’s agent', async () => {
-	const connector = localConnector( true, async () => [ { id: 'editor', name: 'Editor' } ] );
-	connector.state.sessions.push( {
-		summary: makeSession( { id: 'chat', ownerSiteId: 'one' } ),
-		entries: [
-			promptEntry( 'Hello' ),
-			siteAgentReply( 'Hi', 'editor' ),
-			turnClosedEntry( 'success' ),
-		],
-	} );
-	await connector.setSessionSiteAgent( 'chat', { agentId: 'editor' } );
-	renderApp( { connector, path: '/sessions/chat' } );
-	const message = await screen.findByText( 'Hello' );
-	await waitFor( () =>
-		expect( message.closest( '[data-speaker="user"]' )?.querySelector( 'img' ) ).toHaveAttribute(
-			'src',
-			expect.stringContaining( 'https://www.gravatar.com/avatar/' )
-		)
-	);
-} );
-
 it.each( [
 	[ 'has none', async () => [] ],
 	[

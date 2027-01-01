@@ -3,7 +3,6 @@ import { galleryId, imageEntry } from '@/data/image-reply';
 import toolStyles from '@/features/chats/tool-link/style.module.css';
 import { mentionPattern } from '@studio/agent/protocol/bot-mention';
 import { AgentAvatar } from '@/lib/agent-avatar';
-import { Gravatar } from '@/features/account';
 import { AuthorMenu } from '@/features/chats/author-menu';
 import { chatMentionPattern } from '@/lib/chat-mention';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
@@ -169,7 +168,6 @@ export const UserTurn = memo( function UserTurn( {
 	entryId,
 	showActions,
 	authorName,
-	avatarEmail,
 	peer,
 	compactActions,
 	threadAction,
@@ -190,7 +188,6 @@ export const UserTurn = memo( function UserTurn( {
 	entryId?: string;
 	showActions: boolean;
 	authorName?: string;
-	avatarEmail?: string;
 	peer?: boolean;
 	compactActions?: boolean;
 	threadAction?: ComponentProps< typeof MessageActions >[ 'threadAction' ];
@@ -284,7 +281,6 @@ export const UserTurn = memo( function UserTurn( {
 				/>
 			) }
 			<div className={ styles.userMessageRow }>
-				{ avatarEmail && <Gravatar email={ avatarEmail } /> }
 				{ text ? (
 					<div
 						className={ styles.userText }

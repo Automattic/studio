@@ -322,7 +322,6 @@ export const Conversation = memo( function Conversation( {
 	data,
 	siteAgents,
 	showAvatars,
-	userAvatarEmail,
 	showStudioAvatar = false,
 	isRunning,
 	startedAt,
@@ -351,7 +350,6 @@ export const Conversation = memo( function Conversation( {
 	data: LoadedAiSession;
 	siteAgents?: SiteAgent[];
 	showAvatars?: boolean;
-	userAvatarEmail?: string;
 	showStudioAvatar?: boolean;
 	isRunning: boolean;
 	startedAt: number | null;
@@ -505,7 +503,6 @@ export const Conversation = memo( function Conversation( {
 								key={ item.key }
 								text={ item.text }
 								automation={ item.automation }
-								avatarEmail={ item.automation ? undefined : userAvatarEmail }
 								attachments={ item.attachments }
 								replyPreview={ item.replyPreview }
 								annotation={ item.annotation }
@@ -685,7 +682,6 @@ export const Conversation = memo( function Conversation( {
 			showAvatars,
 			siteAgents,
 			studioReplyKeys,
-			userAvatarEmail,
 		]
 	);
 	const groups: Array< {

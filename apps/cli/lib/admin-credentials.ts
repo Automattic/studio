@@ -78,8 +78,12 @@ export async function postSetAdminCredentials(
 
 // `fetch` reports every connection failure as "fetch failed" and keeps the reason in its cause.
 function withConnectionErrorCode( error: unknown ): unknown {
-	if ( error instanceof TypeError && isErrnoException( error.cause ) && error.cause.code ) {
-		return new Error( `${ error.message } (${ error.cause.code })`, { cause: error } );
+	if ( ! ( error instanceof TypeError ) ) {
+		return error;
+	}
+	const { cause } = error as { cause?: unknown };
+	if ( isErrnoException( cause ) && cause.code ) {
+		return new Error( `${ error.message } (${ cause.code })` );
 	}
 	return error;
 }

@@ -17,7 +17,7 @@ import {
 } from 'cli/lib/site-utils';
 import { sudoExec } from 'cli/lib/sudo-exec';
 import { getCliInstallKind } from 'cli/lib/update-notifier';
-import { isServerRunning, subscribeForReadyOrExit } from 'cli/lib/wordpress-server-manager';
+import { subscribeForReadyOrExit } from 'cli/lib/wordpress-server-manager';
 import { Logger } from 'cli/logger';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
@@ -98,31 +98,62 @@ describe( 'setupCustomDomain on Linux', () => {
 } );
 
 describe( 'stopProxyIfNoSitesNeedIt', () => {
-	const sites = ( otherSiteRunning: boolean ) => {
+	beforeEach( () => {
 		( isProxyProcessRunning as Mock ).mockResolvedValue( { name: 'studio-proxy', pmId: 0 } );
-		( isServerRunning as Mock ).mockResolvedValue( otherSiteRunning ? { pmId: 1 } : undefined );
 		( readConfig as Mock ).mockResolvedValue( {
 			sites: [
 				{ ...site, id: 'stopped', customDomain: 'stopped.local' },
 				{ ...site, id: 'no-domain' },
-				{ ...site, id: 'other', customDomain: 'other.local' },
+				{ ...site, id: 'first', customDomain: 'first.local' },
+				{ ...site, id: 'last', customDomain: 'last.local' },
 			],
 		} );
-	};
+	} );
 
 	it( 'stops the proxy when no other running site has a custom domain', async () => {
-		sites( false );
-
+		( listProcesses as Mock ).mockResolvedValue( [
+			{ name: 'studio-site-stopped', status: 'online' },
+			{ name: 'studio-site-no-domain', status: 'online' },
+			{ name: 'studio-site-first', status: 'stopped' },
+		] );
 		await stopProxyIfNoSitesNeedIt( 'stopped', logger );
 
 		expect( stopProxyProcess ).toHaveBeenCalled();
 	} );
 
-	it( 'keeps the proxy while another site with a custom domain runs', async () => {
-		sites( true );
+	it( 'checks all remaining domains once and keeps the proxy for an online site without a saved PID', async () => {
+		( listProcesses as Mock ).mockResolvedValue( [
+			{ name: 'studio-site-last', status: 'online', pid: 100 },
+		] );
+		await stopProxyIfNoSitesNeedIt( 'stopped', logger );
+
+		expect( listProcesses ).toHaveBeenCalledTimes( 1 );
+		expect( stopProxyProcess ).not.toHaveBeenCalled();
+	} );
+
+	it( 'leaves the proxy running when the status check fails', async () => {
+		( listProcesses as Mock ).mockRejectedValue( new Error( 'Connection closed' ) );
 
 		await stopProxyIfNoSitesNeedIt( 'stopped', logger );
 
+		expect( listProcesses ).toHaveBeenCalledTimes( 1 );
+		expect( stopProxyProcess ).not.toHaveBeenCalled();
+	} );
+
+	it( 'stops without a second process list when all domain sites were stopped', async () => {
+		await stopProxyIfNoSitesNeedIt( [ 'stopped', 'first', 'last' ], logger );
+
+		expect( listProcesses ).not.toHaveBeenCalled();
+		expect( stopProxyProcess ).toHaveBeenCalled();
+	} );
+
+	it( 'skips the site check when the proxy is offline', async () => {
+		( isProxyProcessRunning as Mock ).mockResolvedValue( undefined );
+
+		await stopProxyIfNoSitesNeedIt( 'stopped', logger );
+
+		expect( readConfig ).not.toHaveBeenCalled();
+		expect( listProcesses ).not.toHaveBeenCalled();
 		expect( stopProxyProcess ).not.toHaveBeenCalled();
 	} );
 } );

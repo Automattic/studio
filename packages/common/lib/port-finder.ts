@@ -7,7 +7,7 @@ const DEFAULT_PORT =
 
 let searchPort = DEFAULT_PORT;
 let openPort: number | null = null;
-const unavailablePorts: Array< number > = [];
+const unavailablePorts = new Set< number >();
 
 // Another app holding the port on any local address takes some of the site's requests.
 // Binds, not connects: connect/destroy socket churn crashed Node on Windows.
@@ -49,8 +49,8 @@ export async function suggestSitePort( assignedPorts: Iterable< number > ) {
 }
 
 function addUnavailablePort( port?: number ): void {
-	if ( port && ! unavailablePorts.includes( port ) ) {
-		unavailablePorts.push( port );
+	if ( port ) {
+		unavailablePorts.add( port );
 	}
 }
 
@@ -65,11 +65,8 @@ async function getOpenPort( portToStart?: number ): Promise< number > {
 		openPort = ++searchPort;
 		return port;
 	}
-	let isPortUnavailable = unavailablePorts.includes( searchPort );
-
-	while ( isPortUnavailable || ! ( await isPortFree( searchPort ) ) ) {
+	while ( unavailablePorts.has( searchPort ) || ! ( await isPortFree( searchPort ) ) ) {
 		++searchPort;
-		isPortUnavailable = unavailablePorts.includes( searchPort );
 	}
 
 	const port = searchPort;

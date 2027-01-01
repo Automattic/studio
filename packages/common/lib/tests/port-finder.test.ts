@@ -15,6 +15,20 @@ describe( 'portFinder STUDIO_BASE_PORT', () => {
 		expect( port ).toBeGreaterThanOrEqual( 9981 );
 	} );
 
+	it( 'skips repeated reservations but lets a site reclaim its own free port', async () => {
+		process.env.STUDIO_BASE_PORT = '9981';
+		vi.resetModules();
+		const { portFinder } = await import( '../port-finder' );
+		portFinder.addUnavailablePort( 9982 );
+		portFinder.addUnavailablePort( 9981 );
+		portFinder.addUnavailablePort( 9981 );
+
+		const port = await portFinder.getOpenPort();
+		expect( port ).toBeGreaterThan( 9982 );
+		expect( await portFinder.getOpenPort( port ) ).toBe( port );
+		expect( await portFinder.getOpenPort() ).toBeGreaterThan( port );
+	} );
+
 	it( 'falls back to 8881 when STUDIO_BASE_PORT is not a number', async () => {
 		process.env.STUDIO_BASE_PORT = 'not-a-number';
 		vi.resetModules();

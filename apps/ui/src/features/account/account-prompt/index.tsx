@@ -118,6 +118,7 @@ export function AccountPrompt( {
 					analytics={ context }
 					scope={ scope }
 					disabled={ busy || disabled }
+					secondary={ Boolean( leadAction ) }
 					onAuthenticateStart={ onAuthenticateStart }
 				/>
 			) }

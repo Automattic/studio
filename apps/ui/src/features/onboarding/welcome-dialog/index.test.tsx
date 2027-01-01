@@ -30,7 +30,7 @@ describe( 'Welcome dialog', () => {
 		const createSite = screen.getByRole( 'button', { name: 'Create your first site' } );
 		const logIn = screen.getByRole( 'button', { name: 'Log in or create account' } );
 		expect( createSite ).toHaveAttribute( 'data-variant', 'accent' );
-		expect( logIn ).toHaveAttribute( 'data-variant', 'accent' );
+		expect( logIn ).toHaveAttribute( 'data-variant', 'muted-ghost' );
 		expect(
 			createSite.compareDocumentPosition( logIn ) & Node.DOCUMENT_POSITION_FOLLOWING
 		).toBeTruthy();

@@ -1172,7 +1172,10 @@ describe( 'Studio workspace', () => {
 		fireEvent.contextMenu( sidebar.getByRole( 'button', { name } ) );
 		expect( await labels() ).toEqual( shared );
 		await user.click( ( await menu() ).getByRole( 'menuitem', { name: 'Open in Browser' } ) );
-		expect( connector.openExternalUrl ).toHaveBeenLastCalledWith( 'https://example.test' );
+		expect( connector.openExternalUrl ).toHaveBeenLastCalledWith(
+			'https://example.test',
+			expect.any( String )
+		);
 
 		await user.click( sidebarTrigger );
 		expect( await labels() ).toEqual( shared );

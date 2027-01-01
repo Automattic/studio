@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { inSite, shellQuote, uploadWpCli, withSsh, wpJson, type SshConnection } from './shell';
+import type { Ssh } from './script';
 import type { LiveChanges } from '../types';
 
 /*
@@ -11,7 +12,7 @@ import type { LiveChanges } from '../types';
  * auto-drafts, caches, unfinished checkouts, and the notes and logs they keep as comments. So are the
  * sitemaps Jetpack rebuilds on a schedule.
  */
-const COUNT_CHANGES = `global $wpdb;
+const CHANGES = `global $wpdb;
 $since = gmdate( 'Y-m-d H:i:s', (int) getenv( 'STUDIO_SINCE' ) );
 $count = function ( $from_where ) use ( $wpdb, $since ) {
 	$found = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $from_where", $since ) );
@@ -34,8 +35,18 @@ $changes = array(
 $table = $wpdb->prefix . 'wc_orders';
 if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) ) {
 	$changes['orders'] = max( $changes['orders'], $count( "$table WHERE date_updated_gmt >= %s AND status NOT IN ('auto-draft','wc-checkout-draft')" ) );
+}`;
+
+const MARKER = 'studio-live-changed:';
+
+// PHP that fails when the live database changed since STUDIO_SINCE, when that is set.
+export const STOP_IF_CHANGED = `if ( getenv( 'STUDIO_SINCE' ) ) {
+	${ CHANGES }
+	if ( array_sum( $changes ) ) {
+		WP_CLI::error( '${ MARKER }' . json_encode( $changes ) );
+	}
 }
-echo json_encode( $changes );`;
+`;
 
 const changesSchema = z.object( {
 	posts: z.number(),
@@ -44,6 +55,27 @@ const changesSchema = z.object( {
 	orders: z.number(),
 } );
 
+// What a script that ran `STOP_IF_CHANGED` found, when that is why it failed.
+export function changesFrom( error: unknown ): LiveChanges | undefined {
+	const message = error instanceof Error ? error.message : '';
+	const start = message.indexOf( MARKER );
+	return start === -1
+		? undefined
+		: changesSchema.safeParse( wpJson( message.slice( start + MARKER.length ) ) ).data;
+}
+
+/**
+ * `since`, a time on this computer's clock, as a Unix time on the server's. The clocks can differ.
+ * Comparing after the reply arrives errs towards an earlier time, which can only report more changes.
+ */
+export async function onServerClock( ssh: Pick< Ssh, 'run' >, since: string ): Promise< number > {
+	const serverNow = Number( ( await ssh.run( 'date +%s' ) ).trim().split( '\n' ).pop() );
+	if ( ! Number.isInteger( serverNow ) || serverNow <= 0 ) {
+		throw new Error( 'The server did not report its time.' );
+	}
+	return serverNow - Math.ceil( ( Date.now() - Date.parse( since ) ) / 1000 );
+}
+
 // What changed on the server's site after `since`, a time on this computer's clock.
 export async function fetchLiveChangesOverSsh(
 	site: SshConnection,
@@ -51,16 +83,9 @@ export async function fetchLiveChangesOverSsh(
 ): Promise< LiveChanges > {
 	return withSsh( site, async ( ssh ) => {
 		const wpCli = await uploadWpCli( ssh, site );
-		// The clocks can differ. Comparing after the reply arrives errs towards an earlier time, which
-		// can only report more changes.
-		const serverNow = Number( ( await ssh.run( 'date +%s' ) ).trim().split( '\n' ).pop() );
-		if ( ! Number.isInteger( serverNow ) || serverNow <= 0 ) {
-			throw new Error( 'The server did not report its time.' );
-		}
-		const sinceOnServer = serverNow - Math.ceil( ( Date.now() - Date.parse( since ) ) / 1000 );
 		const output = await ssh.run( `${ inSite( site, wpCli ) }
-export STUDIO_SINCE=${ sinceOnServer }
-studio_wp eval ${ shellQuote( COUNT_CHANGES ) }` );
+export STUDIO_SINCE=${ await onServerClock( ssh, since ) }
+studio_wp eval ${ shellQuote( `${ CHANGES }\necho json_encode( $changes );` ) }` );
 		return changesSchema.parse( wpJson( output ) );
 	} );
 }

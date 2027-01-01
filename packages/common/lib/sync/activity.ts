@@ -64,6 +64,8 @@ const syncActivitySchema = z.discriminatedUnion( 'kind', [
 		provider,
 		remoteSiteId,
 		message: z.string(),
+		// A short description for a notice when the full message belongs in a panel.
+		summary: z.string().optional(),
 		// Why it failed, when the command names it: `live_changed` for a push refused because
 		// the live site changed since the last sync.
 		code: z.string().optional(),

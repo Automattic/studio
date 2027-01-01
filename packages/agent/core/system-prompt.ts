@@ -87,8 +87,8 @@ export interface Automations {
 	>;
 	// What one can read first, with the settings of each.
 	sources(): Promise< { type: string }[] >;
-	// The next two times a cron expression stands for, none when it's not one, and what the source
-	// reads in words. Fails when that can't be read.
+	// The next two times a schedule stands for, or the only one, and what the source reads in words.
+	// Has none when there's no time to come. Fails when the source can't be read.
 	preview(
 		schedule: string,
 		source?: AutomationSource

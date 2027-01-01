@@ -1,7 +1,8 @@
 import { __ } from '@wordpress/i18n';
-import { RemoteSiteError } from '../errors';
+import { LiveChangedError, RemoteSiteError } from '../errors';
 import { backupManifest, pruneBackups } from './checkpoint-folders';
 import { FALLBACKS } from './fallbacks';
+import { changesFrom, onServerClock, STOP_IF_CHANGED } from './live-changes';
 import { assertCanApply, CHECK_PUSHED_CONTENT } from './preflight';
 import {
 	inSite,
@@ -219,16 +220,26 @@ function putBack(): string {
 trap put_back EXIT`;
 }
 
-function applyScript( site: SshConnection, wpCli: string, dir: string ): string {
+function applyScript(
+	site: SshConnection,
+	wpCli: string,
+	dir: string,
+	// On the server's clock: when nothing had changed on the live site.
+	unchangedAt?: number
+): string {
 	return `${ prelude( site, wpCli, dir ) }
 # From here on the live site changes, so the backup must be there to restore even if the connection
 # drops.
-${ backupManifest() }
+${ backupManifest( 'push' ) }
 content=${ shellQuote( site.contentDir ) }
 tick=$(printf '\\140')
 export STUDIO_META="$dir/site/meta.json"
 ${ putBack() }
+export STUDIO_SINCE=${ unchangedAt ?? '' }
 if [ -d "$dir/site/sql" ]; then
+	# The upload can take long: what changed meanwhile stops the push before it changes any file, and
+	# again right before the tables are swapped.
+	studio_wp eval ${ shellQuote( STOP_IF_CHANGED ) }
 	export STUDIO_SOURCE_PREFIX="$(source_prefix)"
 	studio_wp eval ${ shellQuote( DROP_STAGING ) }
 	# Older SQLite exports omit the time zone. Newer ones save it in @OLD_TIME_ZONE.
@@ -283,7 +294,7 @@ if [ -d "$dir/site/wp-content" ]; then
 	done < "$dir/site/staged"
 fi
 if [ -d "$dir/site/sql" ]; then
-	studio_wp eval ${ shellQuote( SWAP_TABLES ) }
+	studio_wp eval ${ shellQuote( STOP_IF_CHANGED + SWAP_TABLES ) }
 fi
 trap - EXIT
 # A SQLite drop-in on a site that runs on MySQL loaded nothing, but leads WP-CLI's \`db\` commands to
@@ -310,6 +321,7 @@ studio_wp cache flush`;
 export async function pushOverSsh(
 	site: SshConnection,
 	content: PushContent,
+	{ unchangedAt }: { unchangedAt?: string },
 	onStatus: ( status: PushStatus ) => void,
 	signal?: AbortSignal
 ): Promise< void > {
@@ -333,7 +345,9 @@ export async function pushOverSsh(
 		} );
 		const dir = output.trim().split( '\n' ).pop()!;
 		onStatus( { phase: 'creatingRemoteBackup' } );
+		let since: number | undefined;
 		try {
+			since = unchangedAt ? await onServerClock( ssh, unchangedAt ) : undefined;
 			assertCanApply( await ssh.run( unpackScript( site, wpCli, dir ) ) );
 			await ssh.run( backupScript( site, wpCli, dir ) );
 		} catch ( error ) {
@@ -342,7 +356,12 @@ export async function pushOverSsh(
 			throw error;
 		}
 		onStatus( { phase: 'applyingChanges' } );
-		await ssh.run( applyScript( site, wpCli, dir ) );
+		try {
+			await ssh.run( applyScript( site, wpCli, dir, since ) );
+		} catch ( error ) {
+			const changes = changesFrom( error );
+			throw changes ? new LiveChangedError( changes ) : error;
+		}
 		onStatus( { phase: 'finishing' } );
 		await ssh.run( finishScript( site, wpCli, dir ) );
 	} );

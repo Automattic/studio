@@ -13,7 +13,12 @@ import {
 	classifySyncSelection,
 } from '@studio/common/lib/sync/build-sync-event-props';
 import { SYNC_IGNORE_DEFAULTS } from '@studio/common/lib/sync/constants';
-import { checkLiveChanges, LIVE_CHANGED_CODE } from '@studio/common/lib/sync/live-changes';
+import {
+	checkLiveChanges,
+	getChangedDuringPushMessage,
+	LIVE_CHANGED_CODE,
+	type LiveChangesMessage,
+} from '@studio/common/lib/sync/live-changes';
 import { getPushUsersWarning, pushesDatabase } from '@studio/common/lib/sync/push-warnings';
 import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environment';
 import { categorizePath } from '@studio/common/lib/sync/tree-utils';
@@ -22,6 +27,7 @@ import { SyncOption } from '@studio/common/types/sync';
 import {
 	getProvider,
 	getProviderSites,
+	LiveChangedError,
 	parseRemoteSite,
 	type ProviderConfigs,
 	type ProviderSites,
@@ -79,6 +85,15 @@ const defaultLogger = new Logger< LoggerAction >();
 type RemoteSite = ProviderSites[ SitesProviderId ];
 type Config = ProviderConfigs[ SitesProviderId ];
 
+class LiveChangesPushError extends LoggerError {
+	readonly summary: string;
+
+	constructor( { message, summary }: LiveChangesMessage ) {
+		super( message, undefined, LIVE_CHANGED_CODE );
+		this.summary = summary;
+	}
+}
+
 /**
  * Pushes the local site to a remote site on any provider. The provider's descriptor says what it
  * receives, the site's WordPress archive or a static export of its pages; reporting the progress
@@ -122,6 +137,7 @@ export async function runCommand(
 				remoteSiteId: pushed.remoteSite?.id,
 				message: error instanceof Error ? error.message : String( error ),
 				...( error instanceof LoggerError && error.code ? { code: error.code } : {} ),
+				...( error instanceof LiveChangesPushError ? { summary: error.summary } : {} ),
 			} );
 		}
 		await recordSyncPushEvent(
@@ -311,19 +327,23 @@ async function runPush(
 	}
 
 	const replacesDatabase = sites.content !== 'static' && pushesDatabase( optionsToSync );
-	if (
-		replacesDatabase &&
-		! overwriteLiveChanges &&
-		! ( await confirmLiveChanges(
+	// Set when nothing had changed, so the push stops for what changes while it runs. One told to
+	// replace live changes goes on: a busy shop would never let it finish.
+	let unchangedAt: string | undefined;
+	if ( replacesDatabase && ! overwriteLiveChanges ) {
+		const checkedAt = new Date().toISOString();
+		const answer = await confirmLiveChanges(
 			provider,
 			config,
 			site.id,
 			remoteSite,
 			logger,
 			confirmOverwriteLiveChanges
-		) )
-	) {
-		return;
+		);
+		if ( ! answer ) {
+			return;
+		}
+		unchangedAt = answer === 'unchanged' ? checkedAt : undefined;
 	}
 
 	if ( sites.content !== 'static' ) {
@@ -419,6 +439,7 @@ async function runPush(
 						optionsToSync,
 						specificSelectionPaths,
 						launchAfterPush,
+						unchangedAt,
 						renewConfig: () => readFreshProviderConfig( services ),
 					},
 					( { phase, progress } ) => {
@@ -451,6 +472,11 @@ async function runPush(
 				( remoteSite as SyncSite ).launchAfterPush = false;
 			}
 		} catch ( error ) {
+			if ( error instanceof LiveChangedError ) {
+				throw new LiveChangesPushError(
+					getChangedDuringPushMessage( remoteSite.name, error.changes )
+				);
+			}
 			throw toLoggerError( error, __( 'Push failed' ) );
 		} finally {
 			process.removeListener( 'SIGINT', onSigint );
@@ -494,7 +520,8 @@ async function runPush(
  * would be lost. When something did, asks with `confirm` when given one, and otherwise refuses
  * with `LIVE_CHANGED_CODE` so the caller can ask and push again with `overwriteLiveChanges`.
  * Resolves false when the user declines. A failed check counts as a change; a site never synced
- * has nothing to compare with, so the push goes on.
+ * has nothing to compare with, so the push goes on. Resolves 'unchanged' when the live site was checked
+ * and had no changes.
  */
 async function confirmLiveChanges(
 	provider: SitesProviderId,
@@ -503,7 +530,7 @@ async function confirmLiveChanges(
 	remoteSite: RemoteSite,
 	logger: Logger< LoggerAction >,
 	confirmOverwrite: PushFlags[ 'confirmOverwriteLiveChanges' ]
-): Promise< boolean > {
+): Promise< boolean | 'unchanged' > {
 	const service = getProviderServices( provider ).sites!;
 	if ( ! service.liveChanges ) {
 		return true;
@@ -526,13 +553,13 @@ async function confirmLiveChanges(
 	}
 	if ( check.kind === 'unchanged' ) {
 		logger.reportSuccess( __( 'No changes on the live site since your last sync' ) );
-		return true;
+		return 'unchanged';
 	}
 	logger.spinner.stop();
 	if ( confirmOverwrite ) {
 		return confirmOverwrite( check.message );
 	}
-	throw new LoggerError( check.message, undefined, LIVE_CHANGED_CODE );
+	throw new LiveChangesPushError( check );
 }
 
 // The provider's config. In a terminal, offers to sign in to WordPress.com, or to connect a
@@ -834,7 +861,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 			defaultLogger.reportError(
 				new LoggerError(
 					`${ error.message } ${ __(
-						'Push again with --overwrite-live-changes to replace them. Pulling instead keeps them, but replaces your local changes.'
+						'To publish anyway, run the command again with --overwrite-live-changes.'
 					) }`,
 					undefined,
 					error.code

@@ -12,9 +12,10 @@
  *   docker run -d -p 127.0.0.1:2222:2222 -v /tmp/studio-ssh-e2e.pub:/key.pub:ro -e KIND=gateway studio-ssh-e2e-server
  *   STUDIO_SSH_E2E_KEY=/tmp/studio-ssh-e2e npm test -- --project cli --tagsFilter='e2e' ssh.e2e
  */
-import { execFileSync } from 'child_process';
+import { execFile, execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
+import { promisify } from 'util';
 import { createFauxCore, fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai';
 import { createBrowserAgent, type BrowserAgentTurnConfig } from '@studio/agent/browser';
 import { EXPORT_SQL, IMPORT_SQL } from '@studio/providers/mysql-backup';
@@ -145,6 +146,33 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 			} );
 			expect( orders() ).not.toContain( 'LiveOrder' );
 			expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
+		}
+	);
+
+	it(
+		'stops when the live site changes while the push runs, and leaves it as it was',
+		TEST,
+		async () => {
+			const plugin = 'wp-content/plugins/prod-only/prod-only.php';
+			const local = path.join( sitePath, plugin );
+			const original = fs.readFileSync( local, 'utf8' );
+			fs.writeFileSync( local, `${ original }// Edited during` );
+			// Waits for the push's upload, then publishes. No quotes, which the gateway server drops.
+			const visitor = promisify( execFile )( 'ssh', [
+				'acme',
+				'until ls $HOME/.studio-sync/push-*/pending ; do sleep 0.1 ; done ; acme-wp post create --post_title=DuringPush --post_status=publish',
+			] );
+			const stopped = await sync( 'push', 'all' );
+			await visitor;
+			expect( stopped.code ).not.toBe( 0 );
+			expect( stopped.stdout + stopped.stderr ).toContain( 'had 1 content change during the push' );
+			expect( onServer( 'acme-posts' ) ).toContain( 'DuringPush' );
+			expect( onServer( `cat /var/www/html/${ plugin }` ) ).toBe( original );
+
+			fs.writeFileSync( local, original );
+			expect( await sync( 'push', 'all', '--overwrite-live-changes' ) ).toMatchObject( {
+				code: 0,
+			} );
 		}
 	);
 
@@ -378,7 +406,9 @@ echo $wpdb->get_var( "SELECT CONCAT(created_at, ' ', local_time) FROM studio_eve
 			).toBe( 'wp-content/themes/acme-theme/style.css:2:body { color: red; }\n' );
 			await expect(
 				live.files.write( '/var/www/html/wp-config.php', '<?php' )
-			).rejects.toMatchObject( { code: 'ssh_live_core' } );
+			).rejects.toMatchObject( {
+				code: 'ssh_live_core',
+			} );
 
 			const draft = `${ live.drafts }/post.html`;
 			await live.files.write(
@@ -477,6 +507,7 @@ echo $wpdb->get_var( "SELECT CONCAT(created_at, ' ', local_time) FROM studio_eve
 		expect( list.code ).toBe( 0 );
 		const [ backup ] = JSON.parse( list.stdout );
 		expect( backup.contents ).toContain( 'database' );
+		expect( backup.savedBefore ).toBe( 'push' );
 		expect( ( await checkpoint( 'list' ) ).stdout ).toContain( `${ backup.id } ` );
 		const declined = await checkpoint( 'restore', backup.id );
 		expect( declined.code ).not.toBe( 0 );

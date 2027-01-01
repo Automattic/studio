@@ -1,6 +1,6 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
-import { NotConnectedError, RemoteSiteError } from '../../errors';
+import { LiveChangedError, NotConnectedError, RemoteSiteError } from '../../errors';
 import { isSiteConversationAction } from '../../site-conversation-actions';
 import {
 	listSshCheckpoints,
@@ -246,7 +246,8 @@ async function openCheckpointSsh( token: string, site: Parameters< typeof openPu
 					'%s has no server checkpoints: pushes to it go through Jetpack Backup. Restore one of its backups there instead.'
 				),
 				site.name
-			)
+			),
+			'no_server_checkpoints'
 		);
 	}
 	return ssh;
@@ -258,7 +259,7 @@ async function pushThroughJetpack(
 	token: string,
 	site: Pick< SyncSite, 'id' | 'name' >,
 	content: PushContent,
-	options: PushSyncOptions,
+	{ unchangedAt, ...options }: PushSyncOptions & { unchangedAt?: string },
 	onStatus: ( status: PushStatus ) => void,
 	signal?: AbortSignal
 ) {
@@ -299,6 +300,17 @@ async function pushThroughJetpack(
 	// for it to end, then start this one from the archive already uploaded.
 	for (;;) {
 		onStatus( { phase: 'creatingRemoteBackup', progress: 0 } );
+		// The upload, or another import, can take long.
+		if ( unchangedAt ) {
+			const changes = await step(
+				__( 'Failed to check the live site for changes' ),
+				'live_changes',
+				() => fetchLiveChangesSince( token, site.id, unchangedAt )
+			);
+			if ( Object.values( changes ).some( Boolean ) ) {
+				throw new LiveChangedError( changes );
+			}
+		}
 		const conflict = await step(
 			__( 'Failed to initiate import on remote site' ),
 			'remote_import',
@@ -347,10 +359,15 @@ async function pushThroughJetpack(
 }
 
 export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
-	async action( config, name, input ) {
+	async action( config, name, input, _site, client ) {
 		if ( isSiteConversationAction( name ) ) {
 			const blogId = z.coerce.number().int().positive().parse( input.site );
-			return runConversationAction( { token: requireToken( config ), blogId }, name, input );
+			return runConversationAction(
+				{ token: requireToken( config ), blogId },
+				name,
+				input,
+				client
+			);
 		}
 		if ( name !== 'plan-purchase' ) throw new Error( 'Unknown WordPress.com site action' );
 		const siteId = z.coerce.number().int().positive().parse( input.siteId );
@@ -455,7 +472,7 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 		const ssh = await openPushSsh( token, site );
 		if ( ssh ) {
 			await using connection = ssh;
-			await pushOverSsh( connection, content, onStatus, signal );
+			await pushOverSsh( connection, content, options, onStatus, signal );
 			await runSsh( connection, PURGE_EDGE_CACHE );
 		} else {
 			await pushThroughJetpack( token, site, content, options, onStatus, signal );

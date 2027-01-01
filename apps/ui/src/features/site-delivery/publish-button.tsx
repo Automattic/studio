@@ -47,6 +47,7 @@ import {
 	remoteSitesQueryKey,
 	useConnectedHostingProviders,
 } from '@/data/queries/use-remote-sites';
+import { useIsRestoringCheckpoint } from '@/data/queries/use-checkpoints';
 import { useSiteVisibility } from '@/data/queries/use-site-visibility';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { usePushSite, useSyncNoticeVisibility } from '@/data/queries/use-sync-site';
@@ -81,6 +82,7 @@ import { PreviewTransferActions } from './preview-transfer-actions';
 import { ProviderPicker, rememberPublishProvider, defaultPublishProvider } from './provider-picker';
 import { PublishedTime } from './published-time';
 import { PullPreviewDialog } from './pull-preview-dialog';
+import { ServerCheckpointsDialog } from './server-checkpoints-dialog';
 import { getShareViewTitle, shareEntryView } from './share-view';
 import { SiteAddressRow } from './site-address-row';
 import { PublishTrigger, SiteDeliveryPanel } from './site-delivery-panel';
@@ -251,6 +253,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 	const setupError = usePublishSetupError( site.id );
 	const offline = useOffline();
 	const busy = useIsSiteBusy( site );
+	const restoringCheckpoint = useIsRestoringCheckpoint( site.id );
 	const push = usePushSite();
 	const [ publishProvider, setPublishProvider ] = useState< SitesProviderId >();
 	const [ publicPreviewKey, setPublicPreviewKey ] = useState< string >();
@@ -375,6 +378,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 		target: PublishTarget;
 		hostname?: string;
 	} >();
+	const [ checkpointTarget, setCheckpointTarget ] = useState< PublishTarget >();
 	const [ pullPreview, setPullPreview ] = useState< {
 		snapshot: Snapshot;
 		name: string;
@@ -458,6 +462,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 		pullPreview ||
 		previewAction ||
 		removeTarget ||
+		checkpointTarget ||
 		previewLiveSite !== undefined ||
 		publishConfirmation ||
 		showingSpacefast
@@ -477,7 +482,8 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 		!! preparing ||
 		push.isPending ||
 		activity?.kind === 'pending';
-	const disabled = pending || offline || busy || ( ! selected && connection.loading );
+	const disabled =
+		pending || offline || busy || restoringCheckpoint || ( ! selected && connection.loading );
 	const selectedSignedOut = !! selected && ! connectedProviders.includes( selected.provider );
 	const resetClosedOptions = () => {
 		setPublicPreviewKey( undefined );
@@ -1138,6 +1144,10 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 									canPullPreview && ! showPreviewPull ? () => openPreviewPull( true ) : undefined
 								}
 								onDeletePreview={ deletePreview }
+								onServerCheckpoints={ () => {
+									close();
+									setCheckpointTarget( selected );
+								} }
 								onDisconnect={ () => {
 									close();
 									setRemoveTarget( { target: selected, hostname } );
@@ -1435,7 +1445,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					aria-description={
 						setupError ??
 						( activity?.kind === 'error'
-							? activity.message
+							? activity.summary ?? activity.message
 							: pending || selectedPending
 							? activity?.direction === 'pull'
 								? __( 'Pulling…' )
@@ -1712,6 +1722,16 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 						setPullPreview( undefined );
 						requestAnimationFrame( () => transferFocus()?.focus() );
 					} }
+				/>
+			) }
+			{ checkpointTarget?.remote && (
+				<ServerCheckpointsDialog
+					siteId={ site.id }
+					provider={ checkpointTarget.provider }
+					remote={ checkpointTarget.remote }
+					disabled={ disabled }
+					returnFocus={ trigger }
+					onClose={ () => setCheckpointTarget( undefined ) }
 				/>
 			) }
 			{ removeTarget?.target.remote && (

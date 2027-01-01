@@ -159,12 +159,9 @@ export function LiveSiteAction( {
 		( direction === 'push'
 			? selection.warning ??
 			  ( selection.blocked ? __( 'Select something to publish.' ) : undefined ) ??
-			  ( liveChanged
-					? `${ liveChanges } ${ __(
-							'Publish anyway to replace them. Pulling the live site keeps them, but replaces your local changes.'
-					  ) }`
-					: undefined )
+			  liveChanges
 			: undefined );
+	const showLiveChanges = liveChanged && message === liveChanges && ! working && ! checking;
 	const publishMessage = ! working && ! checking && ( message || selection.error ) && (
 		<p role="status" className={ confirmation ? styles.changeStatus : styles.footerStatus }>
 			{ message }
@@ -219,17 +216,22 @@ export function LiveSiteAction( {
 						<DialogDescription render={ <div /> }>
 							<p>{ __( 'The selected changes will be visible on the live site.' ) }</p>
 							{ previewWarning && <p>{ previewWarning }</p> }
+							{ showLiveChanges && publishMessage }
 							{ showDatabaseWarning && (
 								<p id={ databaseWarningId }>
-									{ __(
-										'Publishing the database replaces changes made on the live site, including new comments or orders.'
+									{ ! showLiveChanges && (
+										<>
+											{ __(
+												'Publishing the database replaces changes made on the live site, including new comments or orders.'
+											) }{ ' ' }
+										</>
 									) }
-									{ ` ${ getPushUsersWarning() }` }
+									{ getPushUsersWarning() }
 								</p>
 							) }
 						</DialogDescription>
 					</DialogHeader>
-					{ publishMessage }
+					{ ! showLiveChanges && publishMessage }
 					{ descriptor.selective && (
 						<PublishOptionsControl
 							selection={ selection }

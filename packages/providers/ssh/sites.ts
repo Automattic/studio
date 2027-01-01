@@ -171,7 +171,7 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 		get: async ( _config, id, agentId, conversationId ) =>
 			getConversation( await resolveAgentEndpoint( id, agentId, connection ), conversationId ),
 	},
-	action: async ( _config, name, input, site ) => {
+	action: async ( _config, name, input, site, client ) => {
 		if ( name === 'hosts' ) {
 			return listSshHosts();
 		}
@@ -202,7 +202,8 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 					name === 'automations' && parseSshAddress( site.id )?.site
 						? { ...input, alone: 'yes' }
 						: input,
-					( ability, abilityInput ) => runSiteAbility( ability, abilityInput, run )
+					( ability, abilityInput ) => runSiteAbility( ability, abilityInput, run ),
+					client
 				);
 		}
 		throw new Error( `SSH has no ${ name } action.` );
@@ -213,8 +214,8 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 		restore: ( _config, site, id, confirm ) =>
 			restoreSshCheckpoint( connection( site ), id, confirm ),
 	},
-	push: ( _config, site, content, _options, onStatus, signal ) =>
-		pushOverSsh( connection( site ), content, onStatus, signal ),
+	push: ( _config, site, content, options, onStatus, signal ) =>
+		pushOverSsh( connection( site ), content, options, onStatus, signal ),
 	liveChanges: ( _config, site, since ) => fetchLiveChangesOverSsh( connection( site ), since ),
 	pullArchive: ( _config, site, options, archive, onProgress, signal ) =>
 		pullOverSsh( connection( site ), options, archive, onProgress, signal ),

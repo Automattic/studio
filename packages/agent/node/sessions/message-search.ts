@@ -1,4 +1,7 @@
+import { hash } from 'node:crypto';
+import { clearTimeout, setTimeout } from 'node:timers';
 import { readNonEmptyLines } from './read-lines';
+import { fingerprint as sessionFileFingerprint } from './summary-cache';
 import { extractAiSessionIdFromFilePath } from '@studio/agent/node/sessions/file-naming';
 import {
 	listSessionFilesRecursively,
@@ -83,12 +86,47 @@ async function readHeaderId( filePath: string ): Promise< string | undefined > {
 	}
 }
 
+// Extending a query can only narrow the matches. Remember the latest misses
+// as digests so the cache holds no messages, snippets, paths or search text.
+const MAX_MISSES = 4096;
+const REFINEMENT_WINDOW_MS = 5000;
+
+interface SearchMisses {
+	queryDigest: string;
+	length: number;
+	misses: Set< string >;
+	expiresAt: number;
+	timer: NodeJS.Timeout;
+}
+
+let generation = 0;
+let lastSearch: SearchMisses | undefined;
+
+async function searchFileKey( id: string, filePath: string ) {
+	try {
+		const fingerprint = await sessionFileFingerprint( filePath );
+		return hash( 'sha256', JSON.stringify( [ id, filePath, fingerprint ] ) );
+	} catch ( error ) {
+		if ( ( error as NodeJS.ErrnoException ).code === 'ENOENT' ) return;
+		throw error;
+	}
+}
+
+function clearLastSearch() {
+	clearTimeout( lastSearch?.timer );
+	lastSearch = undefined;
+}
+
 export async function searchSessionMessages(
 	root: string,
 	query: unknown,
 	sessionIds: unknown,
 	signal?: AbortSignal
 ) {
+	// An older search must not repopulate the cache after a newer one clears it.
+	const current = ++generation;
+	const previous = lastSearch;
+	clearLastSearch();
 	const term = getMessageSearchQuery( query );
 	if ( term.length < 2 || ! Array.isArray( sessionIds ) || ! sessionIds.length ) return [];
 	signal?.throwIfAborted();
@@ -115,10 +153,41 @@ export async function searchSessionMessages(
 		const filePath = paths.get( id );
 		return filePath ? [ { id, filePath } ] : [];
 	} );
-	return searchMessagesInSessions(
+	const digest = ( text: string ) => hash( 'sha256', JSON.stringify( [ root, text ] ) );
+	const refinement =
+		previous &&
+		previous.expiresAt > performance.now() &&
+		digest( term.slice( 0, previous.length ) ) === previous.queryDigest;
+	const checked = new Map< string, string >();
+	const results = await searchMessagesInSessions(
 		term,
 		sessions,
-		( session ) => readSearchEntries( session.filePath, session.id, signal ),
+		async ( { id, filePath } ) => {
+			if ( checked.size >= MAX_MISSES ) return readSearchEntries( filePath, id, signal );
+
+			// Compare the stamp from before the original read with a fresh one
+			// at reuse, so even changes during the read invalidate the miss.
+			const key = await searchFileKey( id, filePath );
+			signal?.throwIfAborted();
+			if ( ! key ) return [];
+			const skip = refinement && previous.misses.has( key );
+			const entries = skip ? [] : await readSearchEntries( filePath, id, signal );
+			if ( skip || entries.length ) checked.set( id, key );
+			return entries;
+		},
 		signal
 	);
+	for ( const { sessionId } of results ) checked.delete( sessionId );
+	const expiresAt = refinement ? previous.expiresAt : performance.now() + REFINEMENT_WINDOW_MS;
+	const lifetime = expiresAt - performance.now();
+	if ( current === generation && checked.size && lifetime > 0 ) {
+		lastSearch = {
+			queryDigest: digest( term ),
+			length: term.length,
+			misses: new Set( checked.values() ),
+			expiresAt,
+			timer: setTimeout( clearLastSearch, lifetime ).unref(),
+		};
+	}
+	return results;
 }

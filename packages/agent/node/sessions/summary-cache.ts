@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import type { AiSessionSummary } from '@studio/agent/protocol/sessions/types';
 
-async function fingerprint( filePath: string ): Promise< string > {
+export async function fingerprint( filePath: string ): Promise< string > {
 	const { ino, size, mtimeNs, ctimeNs } = await stat( filePath, { bigint: true } );
 	return `${ ino }:${ size }:${ mtimeNs }:${ ctimeNs }`;
 }

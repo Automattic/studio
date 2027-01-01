@@ -1211,7 +1211,12 @@ function studio_take_turn( $input ) {
 		if ( $automation ) {
 			$due = studio_run_automation( $automation );
 		} else {
-			studio_run( 'agents/chat', array( 'agent' => 'studio', 'session_id' => $chat, 'message' => $input['message'], 'mentions' => $mentions( $input['mentions'] ) ) );
+			studio_run( 'agents/chat', array(
+				'agent'      => 'studio',
+				'session_id' => $chat,
+				'message'    => $input['message'],
+				'mentions'   => $mentions( $input['mentions'] ),
+			) + array_intersect_key( $input, array( 'client_context' => true ) ) );
 		}
 	}
 	return array( 'chat' => $chat, 'turn' => $turns[0] ?? null, 'studioFallback' => $studio_fallback ?? true ) + ( isset( $input['automation'] ) ? array(

@@ -858,6 +858,27 @@ it.each( [
 	}
 );
 
+it( 'sends the client context when posting to a channel', async () => {
+	reply = { body: { body: { session_id: 'main', reply: '' } } };
+	await expect(
+		wpcomSites.action!(
+			config,
+			'postChannelMessage',
+			{ site: '123', conversation: 'main', text: 'Hi', mentions: '[]' },
+			undefined,
+			{ name: 'example', label: 'Example App' }
+		)
+	).resolves.toBe( true );
+	const request = requests[ 0 ].body as { path: string; body: string };
+	expect( request.path ).toBe( '/wp-abilities/v1/abilities/agents/chat/run/' );
+	expect( JSON.parse( request.body ).input ).toEqual( {
+		session_id: 'main',
+		message: 'Hi',
+		mentions: [],
+		client_context: { client_name: 'example', client_label: 'Example App' },
+	} );
+} );
+
 it.each( [
 	[ 'agents_channel_has_children', 409, 'Delete the sub-channels first.' ],
 	[ 'agents_channel_bridged', 400, 'Delete this channel on the platform it belongs to.' ],

@@ -58,7 +58,7 @@ const api: IpcApi = {
 	getCheckpointStorage: ( siteId ) => ipcRendererInvoke( 'getCheckpointStorage', siteId ),
 	openSiteURL: ( id, relativeURL = '', { autoLogin = true } = {} ) =>
 		ipcRendererSend( 'openSiteURL', id, relativeURL, { autoLogin } ),
-	openURL: ( url ) => ipcRendererSend( 'openURL', url ),
+	openURL: ( url, liveSite ) => ipcRendererSend( 'openURL', url, liveSite ),
 	showOpenFolderDialog: ( title, defaultDialogPath, options ) =>
 		ipcRendererInvoke( 'showOpenFolderDialog', title, defaultDialogPath, options ),
 	isCATrusted: () => ipcRenderer.invoke( 'isCATrusted' ),

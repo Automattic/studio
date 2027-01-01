@@ -135,18 +135,28 @@ function keeperMain( options: KeeperOptions, load: NodeJS.Require ): void {
 		setTimeout( () => process.exit( 0 ), 1000 ).unref();
 	}
 
-	let buffer = Buffer.alloc( 0 );
+	const parts: Buffer[] = [];
+	let buffered = 0;
 	let frame: { id: number; status: number; out: number; err: number } | undefined;
 	ssh.stdout!.on( 'data', ( chunk: Buffer ) => {
-		buffer = Buffer.concat( [ buffer, chunk ] );
+		let rest = chunk;
 		for (;;) {
-			if ( ! frame ) {
-				const end = buffer.indexOf( 10 );
-				if ( end < 0 ) {
-					return;
+			// A line ends with a newline, a binary reply after exactly stdout + stderr bytes.
+			const end = frame ? frame.out + frame.err - buffered : rest.indexOf( 10 );
+			if ( end < 0 || end > rest.length ) {
+				if ( rest.length ) {
+					parts.push( rest );
+					buffered += rest.length;
 				}
-				const line = buffer.subarray( 0, end ).toString().trim();
-				buffer = buffer.subarray( end + 1 );
+				return;
+			}
+			parts.push( rest.subarray( 0, end ) );
+			const bytes = parts.length === 1 ? parts[ 0 ] : Buffer.concat( parts );
+			parts.length = 0;
+			buffered = 0;
+			rest = rest.subarray( frame ? end : end + 1 );
+			if ( ! frame ) {
+				const line = bytes.toString().trim();
 				if ( ! ready ) {
 					// What the login shell prints before the server starts.
 					if ( line === options.ready ) {
@@ -157,13 +167,10 @@ function keeperMain( options: KeeperOptions, load: NodeJS.Require ): void {
 				}
 				const [ id, status, out, err ] = line.split( /\s+/ ).map( Number );
 				frame = { id, status, out, err };
+				continue;
 			}
-			if ( buffer.length < frame.out + frame.err ) {
-				return;
-			}
-			const stdout = buffer.subarray( 0, frame.out );
-			const stderr = buffer.subarray( frame.out, frame.out + frame.err );
-			buffer = buffer.subarray( frame.out + frame.err );
+			const stdout = bytes.subarray( 0, frame.out );
+			const stderr = bytes.subarray( frame.out );
 			const request = pending.get( frame.id );
 			pending.delete( frame.id );
 			if ( request ) {
@@ -323,16 +330,17 @@ export async function connectKeeper( info: string ): Promise< Keeper | undefined
 		} );
 		socket.on( 'connect', () => socket.write( `${ token }\n` ) );
 		socket.on( 'data', ( chunk: string ) => {
-			input += chunk;
-			for ( let end = input.indexOf( '\n' ); end >= 0; end = input.indexOf( '\n' ) ) {
-				const message = JSON.parse( input.slice( 0, end ) ) as {
+			const lines = chunk.split( '\n' );
+			lines[ 0 ] = input + lines[ 0 ];
+			input = lines.pop()!;
+			for ( const line of lines ) {
+				const message = JSON.parse( line ) as {
 					ok?: true;
 					id: number;
 					exitCode: number;
 					stdout: string;
 					stderr: string;
 				};
-				input = input.slice( end + 1 );
 				if ( message.ok ) {
 					resolve( true );
 					continue;

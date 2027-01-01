@@ -28,9 +28,9 @@ const OUTPUT_TAIL_BYTES = 1024 * 1024;
 /**
  * WP-CLI invocation result.
  *
- * `stdout`/`stderr` are always in-memory streams; live output retains only a
- * bounded tail. The text getters are safe to read in any order relative to
- * `exitCode`.
+ * By default output is buffered in memory and safe to read in any order
+ * relative to `exitCode`. Live output retains only a bounded tail. With
+ * `streamStdout`, the caller must drain stdout before awaiting exit.
  *
  * The text getters consume the same underlying stream as `stdout`/`stderr` —
  * use one or the other, not both.
@@ -149,6 +149,8 @@ export type RunWpCliCommandOptions = {
 	siteUrl?: string;
 	env?: NodeJS.ProcessEnv;
 	stdio?: 'inherit' | 'pipe';
+	/** Read stdout as it arrives. The caller must drain it before awaiting exit. */
+	streamStdout?: boolean;
 	/** Stream child output to the terminal while retaining a bounded failure tail. */
 	liveOutput?: boolean;
 	/** Runs once immediately before the first live output is written. */
@@ -272,6 +274,8 @@ export async function runWpCliCommand(
 			// Non-null: the 'pipe' stdio mode always provides stdout/stderr streams.
 			options.liveOutput
 				? teeToBoundedTail( child.stdout!, process.stdout, onLiveOutput )
+				: options.streamStdout
+				? child.stdout!
 				: drainToMemory( child.stdout! ),
 			options.liveOutput
 				? teeToBoundedTail( child.stderr!, process.stderr, onLiveOutput )

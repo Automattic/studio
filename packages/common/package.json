@@ -31,7 +31,7 @@
 		"@xterm/headless": "^6.0.0",
 		"atomically": "^2.1.1",
 		"date-fns": "^4.1.0",
-		"glob": "^14.0.7",
+		"glob": "^15.0.14",
 		"ignore": "^7.0.5",
 		"postal-mime": "^4.1.4",
 		"proper-lockfile": "^4.1.2",

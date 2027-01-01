@@ -501,7 +501,7 @@ steps:
         # - https://buildkite.com/automattic/studio/builds/23244
         # - https://buildkite.com/automattic/studio/builds/24391
         # - https://buildkite.com/automattic/studio/builds/24395
-        timeout_in_minutes: 30
+        timeout_in_minutes: 35
         artifact_paths:
           - tools/metrics/artifacts/**/*.json
         plugins: [$CI_TOOLKIT_PLUGIN, $NVM_PLUGIN]

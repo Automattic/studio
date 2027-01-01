@@ -106,18 +106,23 @@ export function useTabThumbnail(
 		if ( ! surface ) return;
 		let disposed = false;
 		let timer: ReturnType< typeof setTimeout >;
-		const capture = async ( current: number, outgoing = false ) => {
-			try {
-				const image = await readThumbnail( surface, rendered );
-				if (
-					image &&
-					state.revision === current &&
-					( ! disposed || ( outgoing && surface.isConnected ) )
-				)
-					publish( path, image );
-			} catch {
-				// A guest can navigate or close while its frame is being captured.
+		const capture = async ( current: number, outgoing?: HTMLElement ) => {
+			const isCurrent = () =>
+				state.revision === current && ( ! disposed || ( outgoing && surface.isConnected ) );
+			const read = () => readThumbnail( surface, rendered ).catch( () => null );
+			let image = await read();
+			if (
+				! image &&
+				rendered &&
+				outgoing?.hasAttribute( 'data-capturing-thumbnail' ) &&
+				isCurrent()
+			) {
+				image = await read();
 			}
+			if ( ! image || ! isCurrent() ) return;
+			// Selected tabs never show their tooltip. Keep a fallback until the outgoing capture.
+			if ( rendered && ! outgoing ) stopWatching();
+			publish( path, image );
 		};
 		const schedule = () => {
 			const current = ++state.revision;
@@ -132,12 +137,15 @@ export function useTabThumbnail(
 		);
 		designFrame?.contentWindow?.addEventListener( 'scroll', schedule );
 		surface.addEventListener( 'did-finish-load', schedule, true );
-		return () => {
-			disposed = true;
+		const stopWatching = () => {
 			clearTimeout( timer );
 			observer?.disconnect();
 			designFrame?.contentWindow?.removeEventListener( 'scroll', schedule );
 			surface.removeEventListener( 'did-finish-load', schedule, true );
+		};
+		return () => {
+			disposed = true;
+			stopWatching();
 			const pane = surface.closest< HTMLElement >( '[data-active-tab]' );
 			if ( ! pane?.isConnected ) return;
 			const current = ++state.revision;
@@ -148,10 +156,11 @@ export function useTabThumbnail(
 					pane.removeAttribute( 'data-capturing-thumbnail' );
 			};
 			const timeout = setTimeout( () => {
-				if ( state.revision === current ) state.revision++;
+				// A rendered tab can finish encoding its snapshot after the pane is hidden.
+				if ( ! rendered && state.revision === current ) state.revision++;
 				release();
 			}, 1500 );
-			void capture( current, true ).finally( () => {
+			void capture( current, pane ).finally( () => {
 				clearTimeout( timeout );
 				release();
 			} );

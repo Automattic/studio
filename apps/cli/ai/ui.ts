@@ -31,6 +31,7 @@ import {
 } from '@earendil-works/pi-tui';
 import {
 	formatErrorMessage,
+	isBodylessRateLimitError,
 	isOutOfCreditsError,
 	isUsageCapError,
 } from '@studio/agent/protocol/errors';
@@ -121,6 +122,12 @@ class PromptEditor implements Component, Focusable {
 	// Studio Code acts without asking.
 	autoMode = false;
 	showBottomBar = true;
+	// The user's likely next message, shown dimmed while the prompt is empty.
+	suggestion: string | null = null;
+
+	get shownSuggestion(): string | null {
+		return this.isEmpty ? this.suggestion : null;
+	}
 
 	get focused(): boolean {
 		return this._focused;
@@ -209,7 +216,11 @@ class PromptEditor implements Component, Focusable {
 				return ' ' + bc( '─'.repeat( borderWidth ) );
 			}
 			if ( this.isEmpty && i === 1 ) {
-				return promptPrefix + CURSOR_MARKER;
+				return (
+					promptPrefix +
+					CURSOR_MARKER +
+					( this.suggestion ? theme.fg( 'dim', this.suggestion.replace( /\s+/g, ' ' ) ) : '' )
+				);
 			}
 			if ( i === 1 ) {
 				return promptPrefix + line;
@@ -227,8 +238,9 @@ class PromptEditor implements Component, Focusable {
 		if ( ! this.showBottomBar ) {
 			return result.map( ( line ) => truncateToWidth( line, width ) );
 		}
+		const emptyHints = this.suggestion ? [ __( 'tab accept' ), ...this.hints ] : this.hints;
 		const activeHints = this.isEmpty
-			? this.hints
+			? emptyHints
 			: this.hints.filter( ( h ) => h !== __( '↓ select site' ) );
 		const leftPart =
 			activeHints.length > 0
@@ -283,6 +295,8 @@ export class AiChatUI implements AiOutputAdapter {
 	private currentResponseText = '';
 	private currentMarkdown: Markdown | null = null;
 	private submitResolve: ( ( text: string ) => void ) | null = null;
+	// The suggestion the prompt waits for; a new message drops it.
+	private awaitedSuggestion: Promise< string | undefined > | null = null;
 	private loaderVisible = false;
 	private editorVisible = false;
 	private interruptCallback: ( () => void ) | null = null;
@@ -613,6 +627,22 @@ export class AiChatUI implements AiOutputAdapter {
 				// Forward remaining input (up/down/enter) to SelectList
 				this.sitePickerSelectList.handleInput( data );
 				this.renderSitePicker();
+				return { consume: true };
+			}
+			// Tab takes the suggested message into the prompt, and Escape drops it.
+			if (
+				( matchesKey( data, 'tab' ) || matchesKey( data, 'escape' ) ) &&
+				this.editorVisible &&
+				! this._inAgentTurn &&
+				! this.optionPickerSelectList &&
+				this.editor.shownSuggestion
+			) {
+				const suggestion = this.editor.shownSuggestion;
+				this.clearPromptSuggestion();
+				if ( matchesKey( data, 'tab' ) ) {
+					this.editor.setText( suggestion );
+				}
+				this.tui.requestRender();
 				return { consume: true };
 			}
 			// Backspace on an empty editor pops the most recent queued prompt.
@@ -1348,9 +1378,33 @@ export class AiChatUI implements AiOutputAdapter {
 		if ( ! this._inAgentTurn ) this.hideLoader();
 		return answers[ question ];
 	}
+	/**
+	 * Offers the user's likely next message in the empty prompt once it arrives, unless they sent
+	 * a message first.
+	 */
+	offerPromptSuggestion( suggestion: Promise< string | undefined > ): void {
+		this.awaitedSuggestion = suggestion;
+		void suggestion.then( ( text ) => {
+			if ( this.awaitedSuggestion !== suggestion ) {
+				return;
+			}
+			this.awaitedSuggestion = null;
+			if ( text && ! this._inAgentTurn && ! this.queuedPrompts.length ) {
+				this.editor.suggestion = text;
+				this.tui.requestRender();
+			}
+		} );
+	}
+
+	private clearPromptSuggestion(): void {
+		this.awaitedSuggestion = null;
+		this.editor.suggestion = null;
+	}
+
 	private async submitPrompt( text: string, steer = false ): Promise< void > {
 		const trimmed = text.trim();
 		if ( ! trimmed ) return;
+		this.clearPromptSuggestion();
 		this.editor.addToHistory( trimmed );
 		if ( this.editingQueue ) {
 			const item = this.queuedPrompts.find( ( item ) => item.id === this.editingQueue );
@@ -1692,6 +1746,7 @@ export class AiChatUI implements AiOutputAdapter {
 	 * Begin an agent turn, keeping the editor available for course corrections.
 	 */
 	beginAgentTurn(): void {
+		this.clearPromptSuggestion();
 		this.showEditor();
 		this._inAgentTurn = true;
 		this.updateHints();
@@ -2266,7 +2321,9 @@ export class AiChatUI implements AiOutputAdapter {
 				return;
 			}
 			case 'auto_retry_start': {
-				const reason = formatErrorMessage( event.errorMessage ).split( '\n' )[ 0 ].trim();
+				const reason = isBodylessRateLimitError( event.errorMessage )
+					? __( 'Too many requests, retrying shortly' )
+					: formatErrorMessage( event.errorMessage ).split( '\n' )[ 0 ].trim();
 				if ( reason ) {
 					this.showInfo( reason );
 				}

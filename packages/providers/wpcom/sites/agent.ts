@@ -7,7 +7,8 @@ import {
 	type SiteConversationAction,
 } from '../../site-conversation-actions';
 import { getJetpackBridge, jetpackBridgeInnerBody, postJetpackBridge } from './jetpack-bridge';
-import type { AiConnection, SiteAgent, SiteAgentOptions } from '../../types';
+import type { RunAbility } from '../../site-members';
+import type { AgentClient, AiConnection, SiteAgent, SiteAgentOptions } from '../../types';
 
 const accessibleAgents = z.object( {
 	data: z.object( {
@@ -64,7 +65,7 @@ export async function listSiteConversations( auth: SiteAuth, agentId: string ) {
 export async function listConversationAgents( {
 	token,
 	blogId,
-}: SiteAuth ): Promise< SiteAgent[] > {
+}: SiteAuth ): Promise< SiteAgent[] | null > {
 	const answer = accessibleAgents.safeParse(
 		jetpackBridgeInnerBody(
 			await postJetpackBridge(
@@ -76,7 +77,7 @@ export async function listConversationAgents( {
 		)
 	);
 	// A site without this has only its main agent.
-	if ( ! answer.success ) return [];
+	if ( ! answer.success ) return null;
 	return Promise.all(
 		answer.data.data.agents.map( async ( { slug, label, avatar_url: avatar } ) => ( {
 			id: slug,
@@ -98,9 +99,10 @@ export async function getSiteConversation(
 export function runConversationAction(
 	{ token, blogId }: SiteAuth,
 	action: SiteConversationAction,
-	values: Record< string, string >
+	values: Record< string, string >,
+	client?: AgentClient
 ) {
-	return runSiteConversationAction( action, values, async ( name, input ) => {
+	const run: RunAbility = async ( name, input ) => {
 		const path = `/wp-abilities/v1/abilities/${ name }/run/`;
 		// PHP drops an empty object from a query string, and WordPress reads '' as one.
 		const query =
@@ -113,5 +115,6 @@ export function runConversationAction(
 		const result = z.object( { data: z.unknown(), error: z.undefined().optional() } );
 		const error = z.object( { code: z.string() } ).safeParse( body );
 		return error.success ? { error: error.data.code } : result.safeParse( body ).data?.data ?? body;
-	} );
+	};
+	return runSiteConversationAction( action, values, run, client );
 }

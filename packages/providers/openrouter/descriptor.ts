@@ -18,6 +18,20 @@ export const OPENROUTER_AI_MODELS = [
 	{ id: 'openrouter/moonshotai/kimi-k3', label: () => 'Kimi K3' },
 ] as const satisfies readonly AiModel[];
 
+// The cheapest model of each maker. A short call beside the chat stays with the maker of the chat's
+// model, so the chat's text goes to no other company; a maker not listed here gets no such call.
+const OPENROUTER_CHEAP_MODELS = [
+	'openrouter/anthropic/claude-haiku-5.5',
+	'openrouter/openai/gpt-6-luna',
+	'openrouter/google/gemini-2.5-flash-lite',
+	'openrouter/x-ai/grok-4.3',
+	'openrouter/meta/muse-ember-1.1',
+	'openrouter/deepseek/deepseek-v4-flash',
+] as const;
+
+// `openrouter/anthropic/` of `openrouter/anthropic/claude-sonnet-5.6`.
+const makerOf = ( id: string ) => id.slice( 0, id.lastIndexOf( '/' ) + 1 );
+
 export const openrouterConnectInput = () =>
 	z.object( {
 		apiKey: z
@@ -74,6 +88,8 @@ export const openrouterProvider: Provider< OpenrouterConfig > = {
 		models: OPENROUTER_AI_MODELS,
 		defaultModel: 'openrouter/anthropic/claude-sonnet-5.6',
 		designModel: 'openrouter/anthropic/claude-opus-5.6',
+		cheapModel: ( chatModel ) =>
+			OPENROUTER_CHEAP_MODELS.find( ( id ) => makerOf( id ) === makerOf( chatModel ) ),
 		catalog: { prefixes: [ OPENROUTER_MODEL_PREFIX ] },
 	},
 };

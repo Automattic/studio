@@ -19,6 +19,7 @@ export function ConfirmDialog( {
 	description,
 	confirmLabel,
 	closeFirst = false,
+	disabled = false,
 	returnFocus,
 	onBackgroundError,
 	onConfirm,
@@ -29,6 +30,7 @@ export function ConfirmDialog( {
 	description: string;
 	confirmLabel: string;
 	closeFirst?: boolean;
+	disabled?: boolean;
 	returnFocus?: RefObject< HTMLButtonElement | null >;
 	onBackgroundError?: ( error: unknown ) => void;
 	onConfirm: () => Promise< unknown >;
@@ -45,7 +47,7 @@ export function ConfirmDialog( {
 		onClose();
 	};
 	const confirm = async () => {
-		if ( submitting.current ) return;
+		if ( disabled || submitting.current ) return;
 		submitting.current = true;
 		dismissed.current = false;
 		if ( closeFirst ) {
@@ -91,6 +93,7 @@ export function ConfirmDialog( {
 					<Button
 						variant="destructive"
 						loadingMode="replace"
+						disabled={ disabled }
 						loading={ pending }
 						onClick={ () => void confirm() }
 					>

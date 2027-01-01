@@ -63,6 +63,7 @@ import type {
 	SidebarSiteNameChange,
 } from '@studio/common/lib/user-settings/sidebar-sections';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
+import type { SpeechModelId, VoiceInputStatus } from '@studio/common/lib/voice-input-format';
 import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
 import type { WpEnvironmentType } from '@studio/common/lib/wp-environment-type';
 import type { Checkpoint } from '@studio/common/sites/checkpoints';
@@ -109,6 +110,7 @@ import type {
 	ProviderSites,
 	SiteAgent,
 	SiteLink,
+	RemoteCheckpoint,
 	SitesProviderId,
 } from '@studio/providers';
 
@@ -256,6 +258,8 @@ interface ConnectorCapabilities {
 	globalSkills: boolean;
 	// The host saves, lists and restores sites' checkpoints.
 	checkpoints?: boolean;
+	// The host lists and restores the checkpoints pushes leave on a live site's server.
+	serverCheckpoints?: boolean;
 	// The host creates a site from a static HTML folder or website URL (`createSite`'s
 	// `staticImportSource`).
 	staticSiteImport?: boolean;
@@ -315,6 +319,9 @@ export interface Connector {
 	): Promise< string >;
 	// Deletes a site `createLiveSite` made that isn't launched yet.
 	removeLiveSite?( siteId: string ): Promise< void >;
+	// Opens the way to a live site that only its server can open, and resolves the browser session to
+	// show it in, or null when any session can. Only the Desktop app has sessions.
+	openLivePreview?( siteId: string ): Promise< string | null >;
 	// Signs the preview in to a live site as its administrator, where the host frames the site:
 	// resolves the address to load in a frame once, or null when the site can't be signed in to.
 	signInLivePreview( siteId: string ): Promise< string | null >;
@@ -345,6 +352,19 @@ export interface Connector {
 	// Checkpoints: save points of a site's files and database. Gated by `capabilities.checkpoints`.
 	// The site's checkpoints, newest first.
 	getCheckpoints( siteId: string ): Promise< Checkpoint[] >;
+	// What pushes left on a connected live site's server, newest first. Gated by
+	// `capabilities.serverCheckpoints`.
+	getServerCheckpoints(
+		siteId: string,
+		provider: SitesProviderId,
+		remoteSiteId: string | number
+	): Promise< RemoteCheckpoint[] >;
+	restoreServerCheckpoint(
+		siteId: string,
+		provider: SitesProviderId,
+		remoteSiteId: string | number,
+		checkpointId: string
+	): Promise< void >;
 	// Saves a manual checkpoint now, named `name` when given.
 	createCheckpoint( siteId: string, name?: string ): Promise< Checkpoint >;
 	// Saves the site's current state as a "Before restore" checkpoint, unless its latest checkpoint
@@ -413,6 +433,15 @@ export interface Connector {
 	getFilePath( file: File, signal?: AbortSignal ): Promise< string >;
 	downloadChatImage?( url: string, signal?: AbortSignal ): Promise< Blob | 'too-large' | null >;
 	readLocalMediaFile( path: string ): Promise< LocalMediaFile >;
+
+	// Voice input in the composer, on hosts that can run a speech model. The preference
+	// `voiceInput` says whether to offer it.
+	// Both take the model chosen in Settings unless told which.
+	getVoiceInputStatus?( model?: SpeechModelId ): Promise< VoiceInputStatus >;
+	// Downloads the speech model unless the host has it already.
+	prepareVoiceInput?( model?: SpeechModelId ): Promise< void >;
+	// The text spoken in mono samples at `VOICE_INPUT_SAMPLE_RATE`. `language` is a hint.
+	transcribeVoiceInput?( samples: Float32Array, language?: string ): Promise< string >;
 
 	// A ZIP without a Blueprint returns null so Add site can offer to import it as a backup.
 	readBlueprint( source: File | string ): Promise< Blueprint | null >;
@@ -487,8 +516,11 @@ export interface Connector {
 		conversationId: string,
 		message: SiteConversationMessage
 	): Promise< void >;
-	// The site's agents that can take part in its conversations.
-	listConversationAgents( provider: SitesProviderId, id: string | number ): Promise< SiteAgent[] >;
+	// The site's agents that can take part in its conversations, or null if it cannot list them.
+	listConversationAgents(
+		provider: SitesProviderId,
+		id: string | number
+	): Promise< SiteAgent[] | null >;
 	getSiteConversation(
 		provider: SitesProviderId,
 		id: string | number,
@@ -858,8 +890,9 @@ export interface Connector {
 	// params (channel/ui_version); see `docs/design-docs/analytics-tracks.md`.
 	trackEvent( eventName: TracksEventName, props?: TracksProps, siteId?: string ): Promise< void >;
 
-	// External links
-	openExternalUrl( url: string ): Promise< void >;
+	// External links. `liveSite` is the live site the page is on: the Desktop app also opens one that
+	// only its server can.
+	openExternalUrl( url: string, liveSite?: string ): Promise< void >;
 
 	// Sends feedback about WordPress Studio to the WordPress Studio team and returns the ID the
 	// service assigned it. Needs the WordPress.com login. Absent where the host can't send it.
@@ -1116,8 +1149,16 @@ export interface UserPreferences {
 	hideFrontendAdminBar?: boolean;
 	// Save annotation notes for a combined send.
 	batchAnnotations?: boolean;
+	// Offer a next message in the composer once a reply ends.
+	promptSuggestions?: boolean;
 	// Multiplayer mode, an experimental feature. Read-only.
 	multiplayer?: boolean;
+	// Voice input in the composer, an experimental feature. Read-only.
+	voiceInput?: boolean;
+	// The microphone voice input records, by name. `null` is the system's default.
+	microphone?: string | null;
+	// The speech model voice input uses.
+	speechModel?: SpeechModelId;
 	// The experimental features the host offers in Settings, and whether each is on.
 	experimentalFeatures?: Partial< Record< ExperimentalFeatureId, boolean > >;
 	// Studio Code acts without asking, unless an action could do grave harm
@@ -1147,6 +1188,7 @@ export type WritableUserPreferences = Omit<
 	| 'locale'
 	| 'studioCliExternallyManaged'
 	| 'multiplayer'
+	| 'voiceInput'
 	| 'experimentalFeatures'
 	| 'sidebarSections'
 	| 'sidebarSiteNames'

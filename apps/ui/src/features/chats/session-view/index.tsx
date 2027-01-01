@@ -381,6 +381,8 @@ function SessionViewContent( {
 		answerQuestions,
 		removeQueuedPrompt,
 		queuePauseReason,
+		suggestedPrompt,
+		dismissSuggestedPrompt,
 		steeringAvailable,
 		resumeQueue,
 		updateQueuedPrompt,
@@ -1155,6 +1157,14 @@ function SessionViewContent( {
 							busy={ composerBusy }
 							startingChat={ !! firstSend || switchingSiteAgent }
 							followUpBehavior={ preferences?.followUpBehavior }
+							suggestion={
+								preferences?.promptSuggestions !== false &&
+								! queuedPrompts.length &&
+								! waitingForAnswer
+									? suggestedPrompt
+									: undefined
+							}
+							onDismissSuggestion={ dismissSuggestedPrompt }
 							steeringAvailable={ steeringAvailable }
 							isInterrupting={ isInterrupting }
 							model={ currentModel }

@@ -31,6 +31,7 @@ import {
 	readQuitSitesBehavior,
 	writeQuitSitesBehavior,
 } from '@studio/common/lib/user-settings/user-preferences';
+import { isVoiceInputEnabled } from '@studio/common/lib/voice-input';
 import { updateSiteMetadata } from '@studio/common/sites/metadata';
 import { closeKeptSshConnections, ownKeptSshConnections } from '@studio/providers/ssh-owner';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -61,11 +62,13 @@ import { handOffToRunningUpdateInstall } from 'src/lib/macos-update-install';
 import { setSentryWpcomUserIdMain } from 'src/lib/main-sentry-utils';
 import { maybePromptNightlySwitch, startNightlyPromptPoller } from 'src/lib/nightly-prompt';
 import { canAnnotateWebview, canAttachWebviewImage } from 'src/lib/preview-browser';
+import { limitPagePermissions } from 'src/lib/page-permissions';
 import { forwardPreviewShortcut, isPreviewFindShortcut } from 'src/lib/preview-shortcuts';
 import { parseWebUrl } from 'src/lib/shell-open-external-wrapper';
 import { getSites, stopAllServers } from 'src/lib/sites';
 import { prepareSpareWordPress } from 'src/lib/spare-wordpress';
 import { refreshSpotlightIndex, setupSpotlight } from 'src/lib/spotlight';
+import { setupSystemSpeech } from 'src/lib/system-speech';
 import { recordTracksEvent, TRACKS_EVENTS } from 'src/lib/tracks';
 import { getDefenderPromptAnswer } from 'src/lib/windows-helpers';
 import { setupLogging } from 'src/logging';
@@ -356,6 +359,7 @@ async function appBoot() {
 
 	// The WP-CLI the SSH sites provider runs on the servers it reaches, when it connects a site here.
 	process.env.STUDIO_WP_CLI_PHAR = getWpCliPharPath();
+	setupSystemSpeech();
 	// The SSH connections the chats keep between turns close when the app quits.
 	ownKeptSshConnections();
 
@@ -380,6 +384,14 @@ async function appBoot() {
 	if ( ! cannotSandbox ) {
 		app.enableSandbox();
 	}
+
+	// The app's own windows use the default session, whose permissions are set once it's ready. Every
+	// other one shows web pages, such as the browser panel.
+	app.on( 'session-created', ( created ) => {
+		if ( created !== session.defaultSession ) {
+			limitPagePermissions( created );
+		}
+	} );
 
 	// Prevent navigation to anywhere other than known locations.
 	// The site-preview `<webview>` is a separate webContents that intentionally
@@ -606,9 +618,19 @@ async function appBoot() {
 
 		// By default Electron automatically approves all permissions requests (e.g. notifications, webcam)
 		// We'll opt-in to permissions we specifically need instead.
-		session.defaultSession.setPermissionRequestHandler( ( webContents, permission, callback ) => {
-			callback( false );
-		} );
+		session.defaultSession.setPermissionRequestHandler(
+			( webContents, permission, callback, details ) => {
+				// The microphone, for voice input in the app's own window. Never the camera.
+				callback(
+					permission === 'media' &&
+						'mediaTypes' in details &&
+						details.mediaTypes?.length === 1 &&
+						details.mediaTypes[ 0 ] === 'audio' &&
+						new URL( details.requestingUrl ).origin === new URL( getCurrentRendererUrl() ).origin &&
+						isVoiceInputEnabled()
+				);
+			}
+		);
 
 		session.defaultSession.webRequest.onBeforeSendHeaders(
 			{ urls: YOUTUBE_EMBED_URL_PATTERNS },

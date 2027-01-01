@@ -4,7 +4,11 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { getVisibleToasts, runNoticeAction } from '@/data/app-messages';
 import { buildPublishCheckoutUrl } from '@/data/core/connectors/publish-checkout-url';
-import { publishTargetQueryKey, remoteSitesQueryKey } from '@/data/queries/use-remote-sites';
+import {
+	accountSitesQueryKey,
+	publishTargetQueryKey,
+	remoteSitesQueryKey,
+} from '@/data/queries/use-remote-sites';
 import {
 	SNAPSHOTS_QUERY_KEY,
 	SNAPSHOT_USAGE_QUERY_KEY,
@@ -572,6 +576,149 @@ it( 'keeps a failed disconnect open for retry and preserves the preview after su
 	expect( await screen.findByRole( 'button', { name: 'Publish somewhere else' } ) ).toBeVisible();
 } );
 
+const serverCheckpoint = {
+	id: 'push-1760000000000',
+	createdAt: '2025-10-09T08:53:20.000Z',
+	contents: [ 'database', 'plugins', 'themes' ] as const,
+	savedBefore: 'push' as const,
+};
+
+async function openServerCheckpoints( user: ReturnType< typeof setup >[ 'user' ] ) {
+	await openFirstDestination();
+	const menu = await openSiteActions( user );
+	await user.click( within( menu ).getByRole( 'menuitem', { name: 'Server checkpoints…' } ) );
+	return screen.findByRole( 'dialog', { name: `Server checkpoints for ${ live.name }` } );
+}
+
+it( 'loads server checkpoints on demand and shows the undo checkpoint after a confirmed restore', async () => {
+	const checkpoint = { ...serverCheckpoint, contents: [ ...serverCheckpoint.contents ] };
+	const { connector, user } = setup( { getServerCheckpoints: async () => [ checkpoint ] } );
+	expect( connector.getServerCheckpoints ).not.toHaveBeenCalled();
+	const dialog = await openServerCheckpoints( user );
+	expect( await within( dialog ).findByText( 'Before publish' ) ).toBeVisible();
+	expect( within( dialog ).getByRole( 'button', { name: 'Restore' } ) ).toHaveAccessibleDescription(
+		/^Before publish .*2025.* · Database, plugins,? and themes$/
+	);
+	expect( connector.getServerCheckpoints ).toHaveBeenCalledExactlyOnceWith(
+		site.id,
+		'wpcom',
+		live.id
+	);
+	await user.click( within( dialog ).getByRole( 'button', { name: 'Restore' } ) );
+	const confirmation = await screen.findByRole( 'alertdialog', {
+		name: `Restore a checkpoint on ${ live.name }?`,
+	} );
+	expect( connector.restoreServerCheckpoint ).not.toHaveBeenCalled();
+	connector.getServerCheckpoints.mockResolvedValue( [
+		{
+			id: 'push-1760000001000',
+			createdAt: '2025-10-09T08:53:21.000Z',
+			contents: [ 'database' ],
+			savedBefore: 'restore',
+		},
+		checkpoint,
+	] );
+	await user.click( within( confirmation ).getByRole( 'button', { name: 'Restore checkpoint' } ) );
+	expect( connector.restoreServerCheckpoint ).toHaveBeenCalledExactlyOnceWith(
+		site.id,
+		'wpcom',
+		live.id,
+		checkpoint.id
+	);
+	expect( await within( dialog ).findByText( 'Before restore' ) ).toBeVisible();
+	expect( within( dialog ).getAllByRole( 'button', { name: 'Restore' } )[ 1 ] ).toHaveFocus();
+} );
+
+it( 'says why checkpoints couldn’t load, without the raw error, and retries', async () => {
+	const { connector, user } = setup( {
+		getServerCheckpoints: async () => {
+			throw new Error( '[ssh_connect] Could not connect: port 22: Connection refused' );
+		},
+	} );
+	const dialog = await openServerCheckpoints( user );
+	const alert = await within( dialog ).findByRole( 'alert' );
+	expect( alert ).toHaveTextContent( 'WordPress Studio couldn’t reach the server.' );
+	expect( alert ).not.toHaveTextContent( 'port 22' );
+	connector.getServerCheckpoints.mockResolvedValue( [] );
+	await user.click( within( dialog ).getByRole( 'button', { name: 'Try again' } ) );
+	expect( await within( dialog ).findByText( 'No server checkpoints yet.' ) ).toBeVisible();
+} );
+
+it.each( [ { open: true }, { open: false } ] )(
+	'reports a failed restore where the person can see it (dialog open: $open)',
+	async ( { open } ) => {
+		let fail = ( _error: Error ) => {};
+		const { user } = setup( {
+			getServerCheckpoints: async () => [
+				{ ...serverCheckpoint, contents: [ ...serverCheckpoint.contents ] },
+			],
+			restoreServerCheckpoint: () => new Promise( ( _resolve, reject ) => ( fail = reject ) ),
+		} );
+		const dialog = await openServerCheckpoints( user );
+		await user.click( await within( dialog ).findByRole( 'button', { name: 'Restore' } ) );
+		await user.click( await screen.findByRole( 'button', { name: 'Restore checkpoint' } ) );
+		if ( ! open ) await user.click( within( dialog ).getByRole( 'button', { name: 'Close' } ) );
+		await act( async () => fail( new Error( 'mv: cannot move akismet' ) ) );
+
+		const notices = getVisibleToasts().filter( ( { intent } ) => intent === 'error' );
+		if ( open ) {
+			expect( await within( dialog ).findByRole( 'alert' ) ).toHaveTextContent(
+				/^Couldn’t restore the checkpoint$/
+			);
+			expect( notices ).toEqual( [] );
+		} else {
+			expect( notices ).toMatchObject( [
+				{ title: 'Couldn’t restore the checkpoint', description: undefined },
+			] );
+		}
+	}
+);
+
+it( 'shows an older checkpoint without offering to restore it', async () => {
+	const { user } = setup( {
+		getServerCheckpoints: async () => [
+			{ ...serverCheckpoint, contents: [ 'database' ], unknownOrigin: { path: '/backups/old' } },
+		],
+	} );
+	const dialog = await openServerCheckpoints( user );
+	expect(
+		await within( dialog ).findByText( /can’t verify which site this checkpoint belongs to/ )
+	).toBeVisible();
+	expect( within( dialog ).queryByRole( 'button', { name: 'Restore' } ) ).not.toBeInTheDocument();
+} );
+
+it( 'offers server checkpoints for a WordPress.com site but not a Pressable site', async () => {
+	const pressable = {
+		...live,
+		id: 43,
+		name: 'Pressable site',
+		url: 'https://pressable.example',
+		isPressable: true,
+	};
+	const getSites = async ( provider: string ) =>
+		provider === 'wpcom' ? [ live, pressable ] : [];
+	const { user } = setup( {
+		getRemoteSites: getSites,
+		listAccountSites: getSites,
+		getSiteVisibility: async ( _provider, id ) => ( {
+			url: id === pressable.id ? pressable.url : live.url,
+			launchStatus: 'launched',
+			visibility: 'public',
+		} ),
+	} );
+	await openShare();
+	await switchTo( 'lente.blog' );
+	const menu = await openSiteActions( user );
+	expect( within( menu ).getByRole( 'menuitem', { name: 'Server checkpoints…' } ) ).toBeVisible();
+	await user.keyboard( '{Escape}' );
+	await switchTo( 'pressable.example' );
+	expect(
+		within( await openSiteActions( user ) ).queryByRole( 'menuitem', {
+			name: 'Server checkpoints…',
+		} )
+	).not.toBeInTheDocument();
+} );
+
 it( 'renders the selected provider capabilities and retains another destination’s change dot', async () => {
 	const { user, connector } = setup();
 	await openFirstDestination();
@@ -589,6 +736,7 @@ it( 'renders the selected provider capabilities and retains another destination�
 		'Manage on WordPress.com',
 		'Manage domains',
 		'View backups',
+		'Server checkpoints…',
 		'Disconnect site…',
 	] );
 	await user.click( within( menu ).getByRole( 'menuitem', { name: 'Manage on WordPress.com' } ) );
@@ -1073,6 +1221,71 @@ it( 'reports a failed live push as a notification while keeping the panel open',
 	expect( panel ).toBeVisible();
 	expect( within( panel ).queryByRole( 'alert' ) ).not.toBeInTheDocument();
 	expect( within( panel ).getByRole( 'button', { name: 'Update' } ) ).toBeEnabled();
+} );
+async function refusePushOverLiveChanges() {
+	const rendered = setup( {
+		getRemoteSites: async ( provider ) => ( provider === 'wpcom' ? [ live ] : [] ),
+		getSnapshots: async () => [],
+		getSitePublishStatus: async () => ( { localChanged: true } ),
+	} );
+	await openFirstDestination();
+	await rendered.user.click( await screen.findByRole( 'button', { name: 'Update…' } ) );
+	await confirmPublish();
+	await waitFor( () => expect( rendered.connector.pushSite ).toHaveBeenCalledTimes( 1 ) );
+	act( () =>
+		rendered.connector.emit( 'onSyncActivity', {
+			siteId: site.id,
+			activity: {
+				kind: 'error',
+				direction: 'push',
+				provider: 'wpcom',
+				remoteSiteId: live.id,
+				code: 'live_changed',
+				message: 'Since your last sync, Live has 2 content changes.',
+			},
+		} )
+	);
+	return rendered;
+}
+it( 'offers to publish anyway when the live site changed since the last sync', async () => {
+	const { connector, user } = await refusePushOverLiveChanges();
+	await user.click( await screen.findByRole( 'button', { name: 'Publish anyway…' } ) );
+	const dialog = await screen.findByRole( 'alertdialog', { name: /^Publish to .+\?$/ } );
+	expect(
+		within( dialog ).getByText( /Since your last sync, Live has 2 content changes\./ )
+	).toBeVisible();
+	const publishAnyway = within( dialog ).getByRole( 'button', { name: 'Publish anyway' } );
+	await waitFor( () => expect( publishAnyway ).toBeEnabled() );
+	await user.click( publishAnyway );
+	await waitFor( () =>
+		expect( connector.pushSite ).toHaveBeenLastCalledWith(
+			'wpcom',
+			site.id,
+			live.id,
+			expect.objectContaining( { overwriteLiveChanges: true } )
+		)
+	);
+	expect( connector.pushSite.mock.calls[ 0 ][ 3 ] ).not.toHaveProperty( 'overwriteLiveChanges' );
+} );
+it( 'offers publishing anyway only while the selection still includes the database', async () => {
+	const { user } = await refusePushOverLiveChanges();
+	await waitFor( () =>
+		expect(
+			getVisibleToasts().find( ( notice ) => notice.id === `push-${ site.id }` )
+		).toMatchObject( { title: 'Publishing didn’t finish', action: undefined } )
+	);
+	await user.click( await screen.findByRole( 'button', { name: 'Publish anyway…' } ) );
+	const dialog = await screen.findByRole( 'alertdialog', { name: /^Publish to .+\?$/ } );
+	expect( within( dialog ).getByRole( 'button', { name: 'Publish anyway' } ) ).toBeVisible();
+	await user.click( within( dialog ).getByRole( 'button', { name: 'What to publish' } ) );
+	await user.click( await screen.findByRole( 'checkbox', { name: /Database/ } ) );
+	await user.keyboard( '{Escape}' );
+	expect(
+		await within( dialog ).findByRole( 'button', { name: 'Publish changes' } )
+	).toBeVisible();
+	expect(
+		within( dialog ).queryByRole( 'button', { name: 'Publish anyway' } )
+	).not.toBeInTheDocument();
 } );
 it( 'shows preview names in the chooser and only the domain in selected details', async () => {
 	const unnamed = { ...preview, sequence: 7, date: Date.now() - 1000 };
@@ -2859,6 +3072,52 @@ it( 'waits for WordPress.com to finish setting up the new site before connecting
 	}
 	expect( connector.connectRemoteSite ).toHaveBeenCalledOnce();
 	expect( screen.queryByRole( 'button', { name: 'Try again' } ) ).not.toBeInTheDocument();
+} );
+
+it( 'shows a readable message when the last checkout site list request is cancelled', async () => {
+	const { connector, queryClient } = setup(
+		{
+			getRemoteSites: async () => [],
+			listAccountSites: async () => [],
+			connectRemoteSite: async () => {},
+		},
+		true
+	);
+	await openFirstDestination();
+	const listed = connector.listAccountSites.mock.calls.length;
+	connector.listAccountSites.mockImplementation( () => new Promise( () => {} ) );
+	vi.useFakeTimers( { shouldAdvanceTime: true } );
+	try {
+		void queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( 'wpcom' ) } );
+		await waitFor( () =>
+			expect( connector.listAccountSites.mock.calls.length ).toBeGreaterThan( listed )
+		);
+		act( () =>
+			connector.emit( 'onSyncConnectSite', {
+				studioSiteId: site.id,
+				remoteSiteId: live.id,
+				autoOpenPush: true,
+			} )
+		);
+		await act( () => vi.advanceTimersByTimeAsync( SITE_READY_TIMEOUT_MS ) );
+		void queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( 'wpcom' ) } );
+		const panel = await screen.findByRole( 'dialog', { name: publishPanelName } );
+		const alert = await within( panel ).findByRole( 'alert' );
+		expect( alert ).toHaveTextContent( 'Couldn’t load your WordPress.com sites.' );
+		expect( alert ).not.toHaveTextContent( 'CancelledError' );
+		expect( within( alert ).getByRole( 'button', { name: 'Try again' } ) ).toBeVisible();
+		expect(
+			getVisibleToasts().find(
+				( notice ) => ! notice.leaving && notice.title === 'Couldn’t connect your new site'
+			)
+		).toMatchObject( {
+			description: 'Couldn’t load your WordPress.com sites.',
+			action: { label: 'Try again' },
+		} );
+		expect( screen.queryByText( 'CancelledError' ) ).not.toBeInTheDocument();
+	} finally {
+		vi.useRealTimers();
+	}
 } );
 
 it( 'uses the shared visibility picker with Spacefast options and saves restricted access', async () => {

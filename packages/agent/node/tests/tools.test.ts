@@ -911,6 +911,22 @@ describe( 'Studio AI MCP tools', () => {
 		}
 	);
 
+	it( 'pushes over live changes only when told to', async () => {
+		const push = getTool( 'site_push' );
+
+		await push.rawHandler( { nameOrPath: 'My Site', remoteSite: '42' } as never );
+		await push.rawHandler( {
+			nameOrPath: 'My Site',
+			remoteSite: '42',
+			overwriteLiveChanges: true,
+		} as never );
+
+		expect( vi.mocked( host.sync.push ).mock.calls.map( ( call ) => call[ 5 ] ) ).toEqual( [
+			{ overwriteLiveChanges: undefined },
+			{ overwriteLiveChanges: true },
+		] );
+	} );
+
 	it.each( [ 'push', 'pull' ] as const )(
 		'keeps the provider prefix of the remote site in a %s',
 		async ( direction ) => {

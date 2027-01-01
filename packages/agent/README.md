@@ -102,7 +102,7 @@ Before adding text for the agent:
 
 ### Controlling the app
 
-The `ui_*` tools change the Studio app that shows the chat (`host.ui.control`), and its settings (`host.ui.settings`). They are behind the `agentUiControl` experimental feature.
+The `ui_*` tools change the Studio app that shows the chat (`host.ui.control`), and its settings (`host.ui.settings`).
 
 A tool sends one `UiControlAction` (`protocol/ui-control.ts`) to the app, which runs it in `apps/ui/src/features/agent-control` and answers with what it did. The app changes its UI store with the actions its own controls dispatch, so the agent never opens a menu on the way. Settings don't go through the window: the tool saves them in the config file and the app reads them again.
 

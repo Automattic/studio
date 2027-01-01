@@ -108,6 +108,12 @@ import {
 } from '@studio/common/lib/sync/local-file-tree';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import { createUploadPath } from '@studio/common/lib/uploads';
+import {
+	getVoiceInputStatus as readVoiceInputStatus,
+	prepareVoiceInput as downloadVoiceInputModel,
+	transcribeVoiceInput as transcribeVoiceInputSamples,
+} from '@studio/common/lib/voice-input';
+import type { SpeechModelId, VoiceInputStatus } from '@studio/common/lib/voice-input-format';
 import { getStudioUserAgent } from '@studio/common/lib/user-agent';
 import { supportedEditorConfig, SupportedEditor } from '@studio/common/lib/user-settings/editor';
 import {
@@ -211,6 +217,7 @@ import {
 } from 'src/lib/php-error-recovery';
 import { getOwnedWebviewContents } from 'src/lib/preview-browser';
 import { getAiInstructionsPath } from 'src/lib/server-files-paths';
+import { openLiveSiteAddress } from 'src/modules/sync/lib/preview-session';
 import { parseWebUrl, shellOpenExternalWrapper } from 'src/lib/shell-open-external-wrapper';
 import { getSite, getSites } from 'src/lib/sites';
 import {
@@ -272,6 +279,7 @@ export {
 	getSitePublishStatus,
 	cancelSyncOperation,
 	connectLiveSite,
+	openLivePreview,
 	signInLivePreview,
 	getSiteCreationVisibility,
 	getSiteConversation,
@@ -302,6 +310,8 @@ export {
 	deleteAllCheckpoints,
 	deleteCheckpoint,
 	getCheckpoints,
+	getServerCheckpoints,
+	restoreServerCheckpoint,
 	getCheckpointStorage,
 	restoreCheckpoint,
 	setSiteCheckpointsEnabled,
@@ -1305,11 +1315,24 @@ export async function openSiteURL(
 }
 
 // Only web URLs: other schemes would launch whatever app handles them.
-export function openURL( event: IpcMainInvokeEvent, url: string ) {
+export async function openURL( event: IpcMainInvokeEvent, url: string, liveSite?: string ) {
 	const webUrl = parseWebUrl( url );
-	if ( webUrl ) {
-		void shellOpenExternalWrapper( webUrl );
+	if ( ! webUrl ) {
+		return;
 	}
+	if ( liveSite ) {
+		try {
+			await openLiveSiteAddress( liveSite );
+		} catch ( error ) {
+			await showMessageBox( event, {
+				type: 'error',
+				message: __( 'Failed to open link' ),
+				detail: error instanceof Error ? error.message : undefined,
+			} );
+			return;
+		}
+	}
+	await shellOpenExternalWrapper( webUrl );
 }
 
 export function copyText( event: IpcMainInvokeEvent, text: string ) {
@@ -1485,6 +1508,28 @@ export async function saveUploadedFile(
 	const { path } = createUploadPath( name );
 	await fsPromises.writeFile( path, Buffer.from( data ) );
 	return path;
+}
+
+export function getVoiceInputStatus(
+	_event: IpcMainInvokeEvent,
+	model?: SpeechModelId
+): Promise< VoiceInputStatus > {
+	return readVoiceInputStatus( model );
+}
+
+export function prepareVoiceInput(
+	_event: IpcMainInvokeEvent,
+	model?: SpeechModelId
+): Promise< void > {
+	return downloadVoiceInputModel( model );
+}
+
+export function transcribeVoiceInput(
+	_event: IpcMainInvokeEvent,
+	samples: ArrayBuffer,
+	language?: string
+): Promise< string > {
+	return transcribeVoiceInputSamples( new Float32Array( samples ), { language } );
 }
 
 export async function readLocalMediaFile(

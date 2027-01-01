@@ -11,21 +11,24 @@ import { isSiteConversationAction, runSiteConversationAction } from '../site-con
 import {
 	formatSshAddress,
 	isPhpCommand,
+	networkSite,
 	parseSshAddress,
 	parseSshHost,
 	sitePath,
 	sshHostInput,
 } from './address';
 import { connectAgent, listSiteAgents, resolveAgentEndpoint, runPhp } from './agent';
+import { listSshCheckpoints, restoreSshCheckpoint, validateCheckpointId } from './checkpoints';
 import { sshProvider, type SshSite } from './descriptor';
 import { openLiveSite } from './live';
+import { fetchLiveChangesOverSsh } from './live-changes';
 import { pullOverSsh } from './pull';
 import { pushOverSsh } from './push';
 import { inSite, shellQuote, uploadWpCli, withSsh, wpJson, type SshConnection } from './shell';
 import { addSshHost, listSshHosts } from './ssh-config';
 import type { ResolveFrom, SitesServices } from '../types';
 
-function connection( site: Pick< SshSite, 'id' > & Partial< SshSite > ): SshConnection {
+export function connection( site: Pick< SshSite, 'id' > & Partial< SshSite > ): SshConnection {
 	const target = parseSshAddress( site.id );
 	const php = site.php || 'php';
 	if ( ! target || ! site.contentDir || ! isPhpCommand( php ) ) {
@@ -43,6 +46,20 @@ echo json_encode( array(
 	'name' => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
 	'contentDir' => WP_CONTENT_DIR,
 	'multisite' => is_multisite(),
+	'network' => ! is_multisite() ? array() : array_map(
+		fn( $site ) => array(
+			'name' => wp_specialchars_decode( (string) get_blog_option( $site->blog_id, 'blogname' ), ENT_QUOTES ),
+			'url' => get_home_url( $site->blog_id ),
+		),
+		get_sites( array(
+			'number' => 200,
+			'site__not_in' => array( get_main_site_id() ),
+			'network_id' => get_current_network_id(),
+			'archived' => 0,
+			'deleted' => 0,
+			'spam' => 0,
+		) )
+	),
 	'agents' => $agents,
 ) );`;
 
@@ -51,6 +68,7 @@ const probeSchema = z.object( {
 	name: z.string(),
 	contentDir: z.string(),
 	multisite: z.boolean(),
+	network: z.array( z.object( { name: z.string(), url: z.string() } ) ),
 	agents: siteAgentsSchema,
 } );
 
@@ -71,8 +89,8 @@ function addressValues( id: string ): Record< string, string > {
 	if ( ! address ) {
 		return { host: id };
 	}
-	const { destination, port, path } = address;
-	return { host: port ? `${ destination }:${ port }` : destination, path };
+	const { destination, port, path, site = '' } = address;
+	return { host: port ? `${ destination }:${ port }` : destination, path, site };
 }
 
 async function resolve( from: ResolveFrom ): Promise< SshSite > {
@@ -80,10 +98,12 @@ async function resolve( from: ResolveFrom ): Promise< SshSite > {
 		host: '',
 		path: '',
 		php: '',
+		site: '',
 		...( 'id' in from ? addressValues( from.id ) : from.input ),
 	};
 	const form = parseForm( sshProvider.sites!.connect!.input(), values );
 	const server = { ...parseSshHost( form.host )!, path: sitePath( form.path ) };
+	const only = networkSite( values.site );
 	const php = form.php.trim();
 	const output = await withSsh(
 		server,
@@ -91,7 +111,9 @@ async function resolve( from: ResolveFrom ): Promise< SshSite > {
 			const site = { ...server, php: php || 'php' };
 			const wpCli = await uploadWpCli( ssh, site );
 			return ssh.run(
-				`${ inSite( site, wpCli, { loadSite: true } ) }\nstudio_wp eval ${ shellQuote( PROBE ) }`
+				`${ inSite( site, wpCli, { loadSite: true } ) }\nstudio_wp ${
+					only ? `--url=${ shellQuote( only ) } ` : ''
+				}eval ${ shellQuote( PROBE ) }`
 			);
 		},
 		{ acceptNewHostKey: true }
@@ -104,15 +126,32 @@ async function resolve( from: ResolveFrom ): Promise< SshSite > {
 		);
 	}
 	const probe = result.data;
+	// Without a network, WordPress ignores which site is asked for.
+	if ( only && ( ! probe.multisite || networkSite( probe.home ) !== only ) ) {
+		throw new RemoteSiteError(
+			sprintf(
+				// translators: 1: a site's address, such as news.example.com. 2: a folder on a server
+				__( '%1$s isn’t a site of a WordPress network in %2$s.' ),
+				only,
+				server.path
+			),
+			'ssh_probe'
+		);
+	}
 	const agents = await describeSiteAgents( probe.agents );
+	const networkSites = probe.network.flatMap( ( { name, url } ) => {
+		const address = networkSite( url );
+		return address ? [ { name: name || address, address } ] : [];
+	} );
 	return {
-		id: formatSshAddress( server ),
+		id: formatSshAddress( { ...server, site: only } ),
 		name: probe.name || new URL( probe.home ).hostname,
 		url: probe.home,
 		...( php ? { php } : {} ),
 		...( form.wpUser ? { wpUser: form.wpUser } : {} ),
 		contentDir: probe.contentDir,
 		...( probe.multisite && { multisite: true as const } ),
+		...( networkSites.length && { networkSites } ),
 		...( agents.length && {
 			agents,
 			agentCards: Object.fromEntries( probe.agents.map( ( { id, card } ) => [ id, card ] ) ),
@@ -132,7 +171,7 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 		get: async ( _config, id, agentId, conversationId ) =>
 			getConversation( await resolveAgentEndpoint( id, agentId, connection ), conversationId ),
 	},
-	action: async ( _config, name, input, site ) => {
+	action: async ( _config, name, input, site, client ) => {
 		if ( name === 'hosts' ) {
 			return listSshHosts();
 		}
@@ -157,14 +196,27 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 				runPhp( connection( site ), site.url, php, site.wpUser?.trim() ?? '' );
 			if ( isSiteInviteAction( name ) ) return runSiteInviteAction( name, input, run );
 			if ( isSiteConversationAction( name ) )
-				return runSiteConversationAction( name, input, ( ability, abilityInput ) =>
-					runSiteAbility( ability, abilityInput, run )
+				return runSiteConversationAction(
+					name,
+					// Connected by itself, so the rest of its network stays out of it.
+					name === 'automations' && parseSshAddress( site.id )?.site
+						? { ...input, alone: 'yes' }
+						: input,
+					( ability, abilityInput ) => runSiteAbility( ability, abilityInput, run ),
+					client
 				);
 		}
 		throw new Error( `SSH has no ${ name } action.` );
 	},
-	push: ( _config, site, content, _options, onStatus, signal ) =>
-		pushOverSsh( connection( site ), content, onStatus, signal ),
+	checkpoints: {
+		validateId: validateCheckpointId,
+		list: ( _config, site ) => listSshCheckpoints( connection( site ) ),
+		restore: ( _config, site, id, confirm ) =>
+			restoreSshCheckpoint( connection( site ), id, confirm ),
+	},
+	push: ( _config, site, content, options, onStatus, signal ) =>
+		pushOverSsh( connection( site ), content, options, onStatus, signal ),
+	liveChanges: ( _config, site, since ) => fetchLiveChangesOverSsh( connection( site ), since ),
 	pullArchive: ( _config, site, options, archive, onProgress, signal ) =>
 		pullOverSsh( connection( site ), options, archive, onProgress, signal ),
 	openLive: ( _config, site, options ) => openLiveSite( connection( site ), site.url, options ),

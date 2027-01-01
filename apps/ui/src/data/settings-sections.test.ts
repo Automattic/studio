@@ -10,6 +10,17 @@ describe( 'getSections', () => {
 		expect( ids ).not.toContain( 'experimental-multiplayer' );
 	} );
 
+	it( 'lists the voice settings in General only while voice input is on', () => {
+		const ids = ( voiceInput: boolean ) =>
+			getSections( 'studio', { experimentalFeatures: { voiceInput } } )
+				.find( ( section ) => section.id === 'general' )
+				?.settings.map( ( entry ) => entry.id );
+		expect( ids( true ) ).toEqual( expect.arrayContaining( [ 'microphone', 'speech-model' ] ) );
+		expect( ids( false ) ).toContain( 'experimental-voiceInput' );
+		expect( ids( false ) ).not.toContain( 'microphone' );
+		expect( ids( false ) ).not.toContain( 'speech-model' );
+	} );
+
 	it( 'leaves out the MCP section away from the computer the sites run on', () => {
 		const ids = ( localMachine: boolean ) =>
 			getSections( 'studio', { localMachine } ).map( ( section ) => section.id );

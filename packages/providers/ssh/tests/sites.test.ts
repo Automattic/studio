@@ -2,12 +2,19 @@
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { createServer, type IncomingHttpHeaders, type RequestListener } from 'node:http';
+import {
+	createServer,
+	request,
+	type IncomingHttpHeaders,
+	type IncomingMessage,
+	type RequestListener,
+} from 'node:http';
+import { type AddressInfo } from 'node:net';
 import path from 'node:path';
 import { text } from 'node:stream/consumers';
 import { normalizeContext, type AssistantMessage } from '@earendil-works/pi-ai';
 import { describe, expect, it, vi } from 'vitest';
-import { setSshAgentHost } from '../../services';
+import { openSiteAddress, setSshAgentHost, startPreviewProxy } from '../../services';
 import { sshSites } from '../sites';
 import { useFakeServer } from './fake-ssh';
 import type { SshSite } from '../descriptor';
@@ -42,11 +49,12 @@ case "$*" in
 		case "$2" in *"function_exists( 'wp_get_agents' )"*"method_exists( \\$agent, 'is_human_facing' ) && \\$agent->is_human_facing()"*) ;; *) exit 1 ;; esac
 		agents='[]'
 		home="\${FAKE_AGENT_ORIGIN:-https://acme.test}"
+		[ "$FAKE_MULTISITE" = true ] && [ -n "$FAKE_URL" ] && home="https://$FAKE_URL"
 		if [ -n "$FAKE_AGENTS" ]; then
 			# wp_get_agents() includes editor and internal; only editor is human-facing.
 			agents=$(printf '[{"id":"editor","name":"Editor","card":"%s/?rest_route=/agents-api/v1/agent/editor/agent-card.json","icon":"https://acme.test/editor.png"}]' "$home")
 		fi
-		printf '{"home":"%s","name":"Acme","contentDir":"%s/wp-content","multisite":%s,"agents":%s}\\n' "$home" "$PWD" "\${FAKE_MULTISITE:-false}" "$agents" ;;
+		printf '{"home":"%s","name":"Acme","contentDir":"%s/wp-content","multisite":%s,"network":%s,"agents":%s}\\n' "$home" "$PWD" "\${FAKE_MULTISITE:-false}" "\${FAKE_NETWORK:-[]}" "$agents" ;;
 	*) exit 1 ;;
 esac
 `;
@@ -79,13 +87,29 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 
 	it( 'connects a multisite network with its human-facing agents', async () => {
 		vi.stubEnv( 'FAKE_MULTISITE', 'true' );
+		vi.stubEnv( 'FAKE_NETWORK', '[{"name":"News","url":"https://news.acme.test/"}]' );
 		vi.stubEnv( 'FAKE_AGENTS', '1' );
 		await expect(
 			sshSites.resolve!( undefined, { input: { host: 'deploy@acme.test', path: site() } } )
 		).resolves.toMatchObject( {
 			multisite: true,
+			networkSites: [ { name: 'News', address: 'news.acme.test' } ],
 			agents: [ { id: 'editor', name: 'Editor' } ],
 		} );
+	} );
+
+	it( 'connects one site of a network by itself', async () => {
+		const input = { host: 'deploy@acme.test', path: site(), site: 'https://News.acme.test/' };
+		await expect( sshSites.resolve!( undefined, { input } ) ).rejects.toMatchObject( {
+			code: 'ssh_probe',
+		} );
+		vi.stubEnv( 'FAKE_MULTISITE', 'true' );
+		const remote = await sshSites.resolve!( undefined, { input } );
+		expect( remote ).toMatchObject( {
+			id: `deploy@acme.test:${ input.path }?site=news.acme.test`,
+			url: 'https://news.acme.test',
+		} );
+		await expect( sshSites.resolve!( undefined, { id: remote.id } ) ).resolves.toEqual( remote );
 	} );
 
 	it.each( [ false, true ] )( 'probes a site by ID (Agents API: %s)', async ( available ) => {
@@ -451,6 +475,139 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 			}
 		);
 	} );
+
+	it( 'shows a site on localhost to a browser that signs in to the proxy', async () => {
+		const seen: { url?: string; headers: IncomingHttpHeaders; body: string }[] = [];
+		const website = createServer( async ( req, res ) => {
+			seen.push( { url: req.url, headers: req.headers, body: await text( req ) } );
+			res
+				.writeHead( 302, { Location: '/wp-admin/', 'Set-Cookie': [ 'a=1', 'b=2' ] } )
+				.end( 'moved' );
+		} );
+		website.listen( 0, '127.0.0.1' );
+		await once( website, 'listening' );
+		const url = `http://127.0.0.1:${ ( website.address() as AddressInfo ).port }`;
+		const folder = site();
+		const remote = { name: 'Acme', contentDir: `${ folder }/wp-content` };
+		const id = `deploy@acme.test:${ folder }`;
+		const proxy = await startPreviewProxy( { ...remote, id, url } );
+		const visit = async ( password: string ) => {
+			const visitRequest = request( {
+				host: '127.0.0.1',
+				port: proxy!.port,
+				method: 'POST',
+				path: `${ url }/wp-login.php`,
+				headers: {
+					Host: new URL( url ).host,
+					'Proxy-Authorization': `Basic ${ Buffer.from( `studio:${ password }` ).toString(
+						'base64'
+					) }`,
+				},
+			} ).end( 'log=me' );
+			const [ response ] = ( await once( visitRequest, 'response' ) ) as [ IncomingMessage ];
+			return {
+				status: response.statusCode,
+				headers: response.headers,
+				body: await text( response ),
+			};
+		};
+		try {
+			await expect( visit( 'guess' ) ).resolves.toMatchObject( { status: 407 } );
+			expect( seen ).toEqual( [] );
+			await expect( visit( proxy!.password ) ).resolves.toMatchObject( {
+				status: 302,
+				headers: { location: '/wp-admin/', 'set-cookie': [ 'a=1', 'b=2' ] },
+				body: 'moved',
+			} );
+			expect( seen ).toMatchObject( [
+				{ url: '/wp-login.php', headers: { host: new URL( url ).host }, body: 'log=me' },
+			] );
+			expect( seen[ 0 ].headers ).not.toHaveProperty( 'proxy-authorization' );
+			expect( seen[ 0 ].headers.forwarded ).toBe( 'for=unknown' );
+			expect( readFileSync( path.join( server.dir, 'args' ), 'utf8' ) ).toContain( '-W' );
+
+			vi.stubEnv( 'FAKE_SSH_FAIL', 'Permission denied (publickey).' );
+			await expect( visit( proxy!.password ) ).resolves.toMatchObject( {
+				status: 502,
+				body: expect.stringContaining( 'didn’t accept your SSH key' ),
+			} );
+			await expect(
+				startPreviewProxy( { ...remote, id, url: 'https://acme.test' } )
+			).resolves.toBeUndefined();
+		} finally {
+			website.close();
+		}
+	} );
+
+	it(
+		'opens a site on localhost to any browser here, at its own address, while the port is free',
+		{ timeout: 15_000 },
+		async () => {
+			// Only the fake server reaches this one: it answers in place of the port the site names.
+			const website = createServer( ( req, res ) =>
+				res
+					.writeHead( 200, { 'Content-Type': 'text/plain' } )
+					.end(
+						[
+							req.headers.host,
+							req.url,
+							req.headers.forwarded,
+							req.headers[ 'x-forwarded-for' ],
+							req.headers[ 'x-studio-admin-secret' ],
+						].join()
+					)
+			);
+			website.listen( 0, '127.0.0.1' );
+			await once( website, 'listening' );
+			vi.stubEnv( 'FAKE_SSH_PORT', String( ( website.address() as AddressInfo ).port ) );
+			// On every address, which macOS lets another server take a part of.
+			const holder = createServer().listen( 0, '::' );
+			await once( holder, 'listening' );
+			const { port } = holder.address() as AddressInfo;
+			const url = `http://localhost:${ port }`;
+			const folder = site();
+			const remote = {
+				id: `deploy@acme.test:${ folder }`,
+				name: 'Acme',
+				url,
+				contentDir: `${ folder }/wp-content`,
+			};
+			try {
+				await expect( openSiteAddress( remote ) ).rejects.toThrow( `port ${ port }` );
+				holder.close();
+				await once( holder, 'close' );
+
+				await openSiteAddress( remote, 1000 );
+				await openSiteAddress( remote, 1000 );
+				// Studio on the server signs in requests from its own computer, so this one says it isn't.
+				const page = await fetch( `${ url }/hello/?a=1`, {
+					headers: { 'X-Forwarded-For': '127.0.0.1', 'X-Studio-Admin-Secret': 'here' },
+				} );
+				expect( await page.text() ).toBe( `localhost:${ port },/hello/?a=1,for=unknown,,` );
+				const rebound = request( {
+					host: '127.0.0.1',
+					port,
+					headers: { Host: 'evil.test' },
+				} ).end();
+				const [ refused ] = ( await once( rebound, 'response' ) ) as [ IncomingMessage ];
+				expect( refused.statusCode ).toBe( 403 );
+				refused.resume();
+
+				// Idle, it frees the port for a local site.
+				await vi.waitFor(
+					async () => {
+						const local = createServer().listen( port, '127.0.0.1' );
+						await once( local, 'listening' );
+						local.close();
+					},
+					{ timeout: 4000 }
+				);
+			} finally {
+				holder.close();
+				website.close();
+			}
+		}
+	);
 
 	it( 'reads the conversations the agent keeps on the site', async () => {
 		const requests: { headers: IncomingHttpHeaders; body: string }[] = [];

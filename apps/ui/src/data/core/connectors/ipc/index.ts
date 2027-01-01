@@ -18,6 +18,7 @@ import { requestStudioReferral } from '@studio/common/lib/studio-referral';
 import { SyncCancelledError } from '@studio/common/lib/sync/cancel';
 import { getFirstInstalledEditor } from '@studio/common/lib/user-settings/editor';
 import { fetchWordPressVersions } from '@studio/common/lib/wordpress-versions';
+import type { VoiceInputStatus } from '@studio/common/lib/voice-input-format';
 import { __ } from '@wordpress/i18n';
 import { buildPublishCheckoutUrl } from '../publish-checkout-url';
 import { toPortConflictError } from '@/data/core/port-conflict';
@@ -153,6 +154,7 @@ export function createIpcConnector(): Connector {
 			interactiveTour: true,
 			globalSkills: true,
 			checkpoints: true,
+			serverCheckpoints: true,
 			staticSiteImport: true,
 		},
 
@@ -322,6 +324,15 @@ export function createIpcConnector(): Connector {
 			return ( await ipcApi.readLocalMediaFile( path ) ) as LocalMediaFile;
 		},
 
+		getVoiceInputStatus: ( model ) =>
+			ipcApi.getVoiceInputStatus( model ) as Promise< VoiceInputStatus >,
+		prepareVoiceInput: ( model ) => ipcApi.prepareVoiceInput( model ) as Promise< void >,
+		transcribeVoiceInput: ( samples, language ) =>
+			ipcApi.transcribeVoiceInput(
+				new Float32Array( samples ).buffer,
+				language
+			) as Promise< string >,
+
 		async readBlueprint( source ) {
 			return unwrapIpcError< Blueprint | null >(
 				ipcApi.readBlueprint( source instanceof File ? getBlueprintFilePath( source ) : source )
@@ -370,6 +381,12 @@ export function createIpcConnector(): Connector {
 
 		async getCheckpoints( siteId ) {
 			return unwrapIpcError( ipcApi.getCheckpoints( siteId ) ) as Promise< Checkpoint[] >;
+		},
+		async getServerCheckpoints( ...args ) {
+			return unwrapIpcError( ipcApi.getServerCheckpoints( ...args ) );
+		},
+		async restoreServerCheckpoint( ...args ) {
+			await unwrapIpcError( ipcApi.restoreServerCheckpoint( ...args ) );
 		},
 		async createCheckpoint( siteId, name ) {
 			return unwrapIpcError( ipcApi.createCheckpoint( siteId, name ) ) as Promise< Checkpoint >;
@@ -976,6 +993,7 @@ export function createIpcConnector(): Connector {
 		},
 
 		connectLiveSite: ( remoteSite ) => ipcApi.connectLiveSite( remoteSite ),
+		openLivePreview: ( siteId ) => ipcApi.openLivePreview( siteId ),
 		signInLivePreview: ( siteId ) => ipcApi.signInLivePreview( siteId ),
 		prefetchBlueprintPackages( blueprint ) {
 			ipcApi.prefetchBlueprintPackages( blueprint );
@@ -992,8 +1010,8 @@ export function createIpcConnector(): Connector {
 		},
 
 		// External links
-		async openExternalUrl( url: string ): Promise< void > {
-			ipcApi.openURL( url );
+		async openExternalUrl( url, liveSite ): Promise< void > {
+			ipcApi.openURL( url, liveSite );
 		},
 
 		async sendFeedback( feedback ) {

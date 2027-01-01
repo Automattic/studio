@@ -42,6 +42,7 @@ import type { AuthAnalytics, OnboardingAnalytics } from '@studio/common/lib/auth
 import type { SiteEvent, SiteListItem, SnapshotEvent } from '@studio/common/lib/cli-events';
 import { TRACKS_EVENTS, type TracksAuthSource } from '@studio/common/lib/record-tracks-event';
 import type { SyncEvent } from '@studio/common/lib/sync/activity';
+import type { VoiceInputStatus } from '@studio/common/lib/voice-input-format';
 import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
 import type { CatalogModel } from '@studio/providers';
 
@@ -239,6 +240,7 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		interactiveTour: true,
 		globalSkills: true,
 		checkpoints: true,
+		serverCheckpoints: true,
 		staticSiteImport: true,
 	};
 
@@ -551,6 +553,21 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		async getCheckpoints( siteId ) {
 			return api< Checkpoint[] >( `/sites/${ encodeURIComponent( siteId ) }/checkpoints` );
 		},
+		async getServerCheckpoints( siteId, provider, remoteSiteId ) {
+			return api(
+				`/sites/${ encodeURIComponent( siteId ) }/remote-sites/${ provider }/${ encodeURIComponent(
+					remoteSiteId
+				) }/checkpoints`
+			);
+		},
+		async restoreServerCheckpoint( siteId, provider, remoteSiteId, checkpointId ) {
+			await api(
+				`/sites/${ encodeURIComponent( siteId ) }/remote-sites/${ provider }/${ encodeURIComponent(
+					remoteSiteId
+				) }/checkpoints/${ encodeURIComponent( checkpointId ) }/restore`,
+				{ method: 'POST' }
+			);
+		},
 		async createCheckpoint( siteId, name ) {
 			return api< Checkpoint >( `/sites/${ encodeURIComponent( siteId ) }/checkpoints`, {
 				method: 'POST',
@@ -606,6 +623,20 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			// No real filesystem path in a browser, so upload the bytes and hand
 			// back the server-side temp path the path-based operations expect.
 			return uploadFile( file, signal );
+		},
+
+		getVoiceInputStatus: ( model ) =>
+			api< VoiceInputStatus >( `/voice-input${ model ? `?model=${ model }` : '' }` ),
+		prepareVoiceInput: ( model ) =>
+			api< void >( `/voice-input/model${ model ? `?model=${ model }` : '' }`, { method: 'POST' } ),
+		async transcribeVoiceInput( samples, language ) {
+			const query = language ? `?language=${ encodeURIComponent( language ) }` : '';
+			const { text } = await api< { text: string } >( `/voice-input/transcriptions${ query }`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/octet-stream' },
+				body: new Float32Array( samples ).buffer,
+			} );
+			return text;
 		},
 		downloadChatImage,
 		async readLocalMediaFile( filePath ): Promise< LocalMediaFile > {

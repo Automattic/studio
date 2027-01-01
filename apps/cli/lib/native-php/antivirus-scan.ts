@@ -1,9 +1,13 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { readConfig } from '@studio/common/lib/config/store';
 import { getPhpBinaryPath } from 'cli/lib/dependency-management/paths';
-import { getLoadedFilesListPaths } from './site-runtime';
+import { getDefaultPhpArgs } from './config';
+import { getLoadedFilesListPaths, getPackedFilesIndexPath } from './site-runtime';
+import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 
 // The folders holding nearly every file WordPress loads to install itself and to render a
 // page, in the order it needs them. A flat folder has subfolders WordPress rarely loads.
@@ -19,9 +23,39 @@ const WORDPRESS_PHP_FOLDERS = [
 ];
 
 const PHP_PROCESSES = 8;
+const BACKGROUND_PHP_PROCESSES = 4;
 
-const OPEN_FILES_FROM_STDIN =
-	'while ( ( $file = fgets( STDIN ) ) !== false ) { $handle = @fopen( rtrim( $file ), "rb" ); if ( $handle ) { fclose( $handle ); } }';
+// Every start rewrites a few files, such as wp-config.php, and a start soon has this many scanned.
+const MAX_UNPACKED_FILES = 25;
+
+// Opens the files listed as JSON lines, and prints those that antivirus software blocks: it can't
+// open them. With a file's packed time, size and hash, also prints it if only its contents changed.
+const CHECK_FILES_FROM_STDIN = `while ( ( $line = fgets( STDIN ) ) !== false ) {
+	[ $file, $modified, $size, $hash ] = json_decode( $line, true ) + array( null, null, null, null );
+	$handle = @fopen( $file, "rb" );
+	if ( $handle ) {
+		fclose( $handle );
+		if ( null === $hash || filemtime( $file ) !== $modified || filesize( $file ) !== $size || md5_file( $file ) === $hash ) {
+			continue;
+		}
+	} elseif ( ! file_exists( $file ) ) {
+		continue;
+	}
+	echo $file, "\\n";
+}`;
+
+const PACK_SCRIPT_PATH = path.resolve(
+	import.meta.dirname,
+	// Bundled next to the CLI's php folder; two folders deeper in the source.
+	import.meta.dirname.endsWith( 'native-php' ) ? '../..' : '.',
+	'php',
+	'pack-site-files.php'
+);
+
+type PackedFilesIndex = {
+	zip: string;
+	files: Record< string, [ string, number, number, string ] >;
+};
 
 async function isPhpExcludedFromDefender(): Promise< boolean > {
 	try {
@@ -76,7 +110,7 @@ export async function listLoadedFiles( sitePath: string, listPath: string ): Pro
  */
 export async function scanWordPressFiles(
 	sitePath: string,
-	phpVersion: Parameters< typeof getPhpBinaryPath >[ 0 ],
+	phpVersion: SupportedPHPVersion,
 	signal?: AbortSignal,
 	siteId?: string
 ): Promise< void > {
@@ -84,35 +118,197 @@ export async function scanWordPressFiles(
 		return;
 	}
 
+	const lists = siteId ? getLoadedFilesListPaths( siteId ) : undefined;
 	const loadedFiles: string[] = [];
-	for ( const listPath of siteId ? Object.values( getLoadedFilesListPaths( siteId ) ) : [] ) {
+	for ( const listPath of lists ? Object.values( lists ) : [] ) {
 		loadedFiles.push( ...( await listLoadedFiles( sitePath, listPath ) ) );
+	}
+	const packed = siteId ? await readPackedFilesIndex( siteId ) : undefined;
+	if ( packed ) {
+		// The start reads the rest from the ZIP, and refreshPackedFiles() has them scanned after it.
+		const unpacked = await listFilesToPack( loadedFiles, packed );
+		await checkFiles(
+			unpacked.map( ( file ) => [ file ] ),
+			phpVersion,
+			signal
+		);
+		return;
 	}
 	const wordPressFiles: string[] = [];
 	for ( const { folder, recursive } of WORDPRESS_PHP_FOLDERS ) {
 		wordPressFiles.push( ...( await listPhpFiles( path.join( sitePath, folder ), recursive ) ) );
 	}
 	const files = [ ...new Set( [ ...loadedFiles, ...wordPressFiles ] ) ];
-	if ( signal?.aborted ) {
-		return;
+	await checkFiles(
+		files.map( ( file ) => [ file ] ),
+		phpVersion,
+		signal
+	);
+}
+
+/**
+ * Has antivirus software scan the files a site on Windows just started from its ZIP, and packs
+ * the ones the ZIP lacks for the next start; see `php/packed-files.php`.
+ *
+ * Antivirus software doesn't look inside the ZIP when PHP opens it, so a file it has learned to
+ * recognize since the ZIP was made is caught here. So is a file replaced by one with the same
+ * modified time and size, which the start can't tell from the packed one. The ZIP is then
+ * replaced, and this resolves to true: the site must restart, to stop running the packed file.
+ */
+export async function refreshPackedFiles(
+	sitePath: string,
+	phpVersion: SupportedPHPVersion,
+	siteId: string,
+	signal: AbortSignal
+): Promise< boolean > {
+	if ( await isPhpExcludedFromDefender() ) {
+		return false;
+	}
+	const indexPath = getPackedFilesIndexPath( siteId );
+	const packed = await readPackedFilesIndex( siteId );
+	let outdated: string[] = [];
+	if ( packed ) {
+		const check = ( files: string[] ) =>
+			checkFiles(
+				files.map( ( file ) => {
+					const [ , ...version ] = packed.files[ file ];
+					return [ file, ...version ];
+				} ),
+				phpVersion,
+				signal,
+				true
+			);
+		outdated = await check( Object.keys( packed.files ) );
+		if ( outdated.length ) {
+			// Another program can hold a file for a moment.
+			await setTimeout( 2000, undefined, { signal } );
+			outdated = await check( outdated );
+		}
+		if ( outdated.length ) {
+			await fs.promises.rm( indexPath, { force: true } );
+		}
 	}
 
-	const openFiles = ( paths: string[] ) =>
-		new Promise< void >( ( resolve ) => {
-			const php = spawn( getPhpBinaryPath( phpVersion ), [ '-n', '-r', OPEN_FILES_FROM_STDIN ], {
+	const files = await listLoadedFiles( sitePath, getLoadedFilesListPaths( siteId ).start );
+	if (
+		! signal.aborted &&
+		files.length &&
+		( ! packed ||
+			outdated.length ||
+			( await listFilesToPack( files, packed ) ).length > MAX_UNPACKED_FILES )
+	) {
+		await runPhp(
+			[ ...getDefaultPhpArgs( phpVersion ), PACK_SCRIPT_PATH ],
+			JSON.stringify( { site: await fs.promises.realpath( sitePath ), index: indexPath, files } ),
+			phpVersion,
+			signal,
+			true
+		);
+	}
+	return outdated.length > 0 && ! signal.aborted;
+}
+
+async function readPackedFilesIndex( siteId: string ): Promise< PackedFilesIndex | undefined > {
+	try {
+		const indexPath = getPackedFilesIndexPath( siteId );
+		const index: PackedFilesIndex = JSON.parse( await fs.promises.readFile( indexPath, 'utf8' ) );
+		await fs.promises.access( path.join( path.dirname( indexPath ), index.zip ) );
+		return index;
+	} catch {
+		// The site hasn't been packed yet, or its ZIP was deleted.
+		return undefined;
+	}
+}
+
+// The files the ZIP lacks, or has an older version of.
+async function listFilesToPack( files: string[], packed?: PackedFilesIndex ): Promise< string[] > {
+	const needed = await Promise.all(
+		[ ...new Set( files ) ].map( async ( file ) => {
+			const [ , modified, size ] = packed?.files[ file.replace( /\\/g, '/' ) ] ?? [];
+			const stat = await fs.promises.stat( file ).catch( () => undefined );
+			return stat && ( Math.floor( stat.mtimeMs / 1000 ) !== modified || stat.size !== size );
+		} )
+	);
+	return [ ...new Set( files ) ].filter( ( _file, index ) => needed[ index ] );
+}
+
+// Checks the files with several PHP processes at a time; see CHECK_FILES_FROM_STDIN.
+async function checkFiles(
+	files: ( string | number )[][],
+	phpVersion: SupportedPHPVersion,
+	signal?: AbortSignal,
+	inBackground = false
+): Promise< string[] > {
+	const processes = inBackground ? BACKGROUND_PHP_PROCESSES : PHP_PROCESSES;
+	const found = await Promise.all(
+		Array.from( { length: Math.min( processes, files.length ) }, ( _, index ) =>
+			runPhp(
+				[ '-n', '-r', CHECK_FILES_FROM_STDIN ],
+				files
+					.filter( ( _file, position ) => position % processes === index )
+					.map( ( file ) => JSON.stringify( file ) )
+					.join( '\n' ),
+				phpVersion,
 				signal,
-				stdio: [ 'pipe', 'ignore', 'ignore' ],
-				windowsHide: true,
-			} );
-			// Nothing depends on this, and a site start reports a PHP that can't run.
-			php.on( 'error', () => resolve() );
-			php.on( 'close', () => resolve() );
-			php.stdin.on( 'error', () => {} );
-			php.stdin.end( paths.join( '\n' ) );
-		} );
-	await Promise.all(
-		Array.from( { length: PHP_PROCESSES }, ( _, index ) =>
-			openFiles( files.filter( ( _file, position ) => position % PHP_PROCESSES === index ) )
+				inBackground
+			)
 		)
 	);
+	return found.join( '' ).split( '\n' ).filter( Boolean );
+}
+
+/**
+ * Deletes a site's ZIP if the last start that used it never finished, so that a ZIP PHP can't
+ * run from slows one start instead of failing them all. Resolves to whether this start uses one.
+ */
+export async function claimPackedFiles( siteId: string ): Promise< boolean > {
+	const indexPath = getPackedFilesIndexPath( siteId );
+	const claimPath = `${ indexPath }.starting`;
+	if ( fs.existsSync( claimPath ) ) {
+		await fs.promises.rm( indexPath, { force: true } );
+		await fs.promises.rm( claimPath, { force: true } );
+	}
+	if ( process.platform !== 'win32' || ! ( await readPackedFilesIndex( siteId ) ) ) {
+		return false;
+	}
+	await fs.promises.writeFile( claimPath, '' );
+	return true;
+}
+
+export async function releasePackedFiles( siteId: string ): Promise< void > {
+	await fs.promises.rm( `${ getPackedFilesIndexPath( siteId ) }.starting`, { force: true } );
+}
+
+function runPhp(
+	args: string[],
+	input: string,
+	phpVersion: SupportedPHPVersion,
+	signal?: AbortSignal,
+	inBackground = false
+): Promise< string > {
+	return new Promise( ( resolve ) => {
+		if ( signal?.aborted ) {
+			resolve( '' );
+			return;
+		}
+		const php = spawn( getPhpBinaryPath( phpVersion ), args, {
+			signal,
+			stdio: [ 'pipe', 'pipe', 'ignore' ],
+			windowsHide: true,
+		} );
+		if ( inBackground && php.pid ) {
+			try {
+				os.setPriority( php.pid, os.constants.priority.PRIORITY_BELOW_NORMAL );
+			} catch {
+				// It has already exited.
+			}
+		}
+		let output = '';
+		php.stdout.setEncoding( 'utf8' ).on( 'data', ( chunk ) => ( output += chunk ) );
+		// Nothing depends on this, and a site start reports a PHP that can't run.
+		php.on( 'error', () => resolve( '' ) );
+		php.on( 'close', () => resolve( output ) );
+		php.stdin.on( 'error', () => {} );
+		php.stdin.end( input );
+	} );
 }

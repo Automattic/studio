@@ -45,6 +45,8 @@ const api: IpcApi = {
 	setSiteFrontendAdminBar: ( siteId, hidden ) =>
 		ipcRendererInvoke( 'setSiteFrontendAdminBar', siteId, hidden ),
 	getCheckpoints: ( siteId ) => ipcRendererInvoke( 'getCheckpoints', siteId ),
+	getServerCheckpoints: ( ...args ) => ipcRendererInvoke( 'getServerCheckpoints', ...args ),
+	restoreServerCheckpoint: ( ...args ) => ipcRendererInvoke( 'restoreServerCheckpoint', ...args ),
 	setSiteCheckpointsEnabled: ( siteId, enabled ) =>
 		ipcRendererInvoke( 'setSiteCheckpointsEnabled', siteId, enabled ),
 	createCheckpoint: ( siteId, name ) => ipcRendererInvoke( 'createCheckpoint', siteId, name ),
@@ -56,7 +58,7 @@ const api: IpcApi = {
 	getCheckpointStorage: ( siteId ) => ipcRendererInvoke( 'getCheckpointStorage', siteId ),
 	openSiteURL: ( id, relativeURL = '', { autoLogin = true, user } = {} ) =>
 		ipcRendererSend( 'openSiteURL', id, relativeURL, { autoLogin, user } ),
-	openURL: ( url ) => ipcRendererSend( 'openURL', url ),
+	openURL: ( url, liveSite ) => ipcRendererSend( 'openURL', url, liveSite ),
 	showOpenFolderDialog: ( title, defaultDialogPath, options ) =>
 		ipcRendererInvoke( 'showOpenFolderDialog', title, defaultDialogPath, options ),
 	isCATrusted: () => ipcRenderer.invoke( 'isCATrusted' ),
@@ -129,6 +131,7 @@ const api: IpcApi = {
 		ipcRendererInvoke( 'getSiteConversation', provider, id, agentId, conversationId ),
 	getSiteVisibility: ( provider, id ) => ipcRendererInvoke( 'getSiteVisibility', provider, id ),
 	connectLiveSite: ( remoteSite ) => ipcRendererInvoke( 'connectLiveSite', remoteSite ),
+	openLivePreview: ( remoteSite ) => ipcRendererInvoke( 'openLivePreview', remoteSite ),
 	signInLivePreview: ( remoteSite ) => ipcRendererInvoke( 'signInLivePreview', remoteSite ),
 	setSiteVisibility: ( provider, id, value ) =>
 		ipcRendererInvoke( 'setSiteVisibility', provider, id, value ),
@@ -171,6 +174,10 @@ const api: IpcApi = {
 	saveUploadedFile: ( name, data ) => ipcRendererInvoke( 'saveUploadedFile', name, data ),
 	downloadChatImage: ( url ) => ipcRendererInvoke( 'downloadChatImage', url ),
 	readLocalMediaFile: ( path ) => ipcRendererInvoke( 'readLocalMediaFile', path ),
+	getVoiceInputStatus: ( model ) => ipcRendererInvoke( 'getVoiceInputStatus', model ),
+	prepareVoiceInput: ( model ) => ipcRendererInvoke( 'prepareVoiceInput', model ),
+	transcribeVoiceInput: ( samples, language ) =>
+		ipcRendererInvoke( 'transcribeVoiceInput', samples, language ),
 	setWebviewAnnotationEnabled: ( id, enabled, allowImageAttachment ) =>
 		ipcRendererInvoke( 'setWebviewAnnotationEnabled', id, enabled, allowImageAttachment ),
 	openWebviewDevTools: ( webContentsId ) =>

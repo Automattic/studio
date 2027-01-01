@@ -73,6 +73,14 @@ function useSettingToggles( preferences: UserPreferences | undefined ): SettingT
 				? __( 'Annotations will be sent one at a time.' )
 				: __( 'Annotations will be sent together.' )
 		),
+		'prompt-suggestions': toggle(
+			'promptSuggestions',
+			preferences.promptSuggestions ?? true,
+			preferences.promptSuggestions ?? true ? __( 'Stop suggesting your next message' ) : undefined,
+			preferences.promptSuggestions ?? true
+				? __( 'Message suggestions are off.' )
+				: __( 'Message suggestions are on.' )
+		),
 
 		'open-chat-on-site-start': toggle(
 			'openChatOnSiteStart',

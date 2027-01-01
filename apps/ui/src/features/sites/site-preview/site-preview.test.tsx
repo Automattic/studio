@@ -696,7 +696,10 @@ describe( 'site preview controls', () => {
 		expect( within( recent ).getByText( '— example.test/about/?from=home#team' ) ).toBeVisible();
 		fireEvent.keyDown( address(), { key: 'Escape' } );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Open this page in your browser' } ) );
-		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith( redirectedUrl );
+		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
+			redirectedUrl,
+			expect.any( String )
+		);
 
 		fireEvent.change( address(), { target: { value: '/contact/' } } );
 		fireEvent.submit( address().closest( 'form' )! );
@@ -771,7 +774,10 @@ describe( 'site preview controls', () => {
 			finishLoading( runtime );
 			expect( address() ).toHaveValue( liveUrl + '/about/' );
 			await user.click( screen.getByRole( 'button', { name: 'Open this page in your browser' } ) );
-			expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith( liveUrl + '/about/' );
+			expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
+				liveUrl + '/about/',
+				site.id
+			);
 
 			if ( webview ) {
 				expect( webview.loadURL ).not.toHaveBeenCalled();
@@ -841,6 +847,39 @@ describe( 'site preview controls', () => {
 		expect( page() ).toHaveAttribute( 'src', `${ liveUrl }/` );
 		expect( document.querySelector( 'webview[hidden]' ) ).not.toBeInTheDocument();
 		expect( connector.signInLivePreview ).toHaveBeenCalledExactlyOnceWith( 'wpcom:456' );
+	} );
+
+	it( 'shows a site only its server can open in the session that reaches it', async () => {
+		const liveUrl = 'http://localhost:8881';
+		const site = makeSite( {
+			id: 'ssh:me@mac:/site',
+			name: 'Other Mac',
+			liveRemote: {
+				provider: 'ssh',
+				site: {
+					id: 'me@mac:/site',
+					name: 'Other Mac',
+					url: liveUrl,
+					contentDir: '/site/wp-content',
+				},
+			},
+		} );
+		const connector = createFakeConnector();
+		connector.signInLivePreview.mockResolvedValue( `${ liveUrl }/?studio_live_sign_in=once` );
+		let opened: ( partition: string ) => void = () => undefined;
+		connector.openLivePreview = vi.fn(
+			() => new Promise< string >( ( resolve ) => ( opened = resolve ) )
+		);
+		await renderPreview( 'desktop', { liveUrl, site }, connector );
+
+		expect( connector.openLivePreview ).toHaveBeenCalledExactlyOnceWith( site.id );
+		expect( document.querySelector( 'webview' ) ).not.toBeInTheDocument();
+		opened( 'persist:site-preview-mac' );
+
+		await waitFor( () => expect( document.querySelectorAll( 'webview' ) ).toHaveLength( 2 ) );
+		for ( const webview of document.querySelectorAll( 'webview' ) ) {
+			expect( webview ).toHaveAttribute( 'partition', 'persist:site-preview-mac' );
+		}
 	} );
 
 	it( 'shows the loading state for WP Admin until a framed live site is signed in', async () => {
@@ -933,7 +972,8 @@ describe( 'site preview controls', () => {
 			);
 			await user.click( screen.getByRole( 'button', { name: 'Open this page in your browser' } ) );
 			expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
-				`https://example.wordpress.com${ path }`
+				`https://example.wordpress.com${ path }`,
+				expect.any( String )
 			);
 		}
 	);

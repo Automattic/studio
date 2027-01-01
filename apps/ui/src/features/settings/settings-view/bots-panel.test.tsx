@@ -495,6 +495,138 @@ it( 'adds a bot directly to a live site without the local fields', async () => {
 	);
 } );
 
+it( 'edits a live bot’s job and skills, and refreshes its name', async () => {
+	const agents = [
+		{ id: 'ledger', name: 'Ledger' },
+		{ id: 'helper', name: 'Helper' },
+	];
+	let refuseSave = true;
+	const runSitesAction = vi.fn( async ( _provider, action ) => {
+		if ( action === 'readBot' )
+			return {
+				job: '',
+				ownSkills: [],
+				shared: [
+					{ name: 'reports', description: 'Writes reports.', picked: false, available: true },
+				],
+			};
+		if ( action === 'updateBot' ) {
+			if ( refuseSave ) {
+				refuseSave = false;
+				throw new RemoteSiteError( 'The site didn’t complete the request.' );
+			}
+			agents[ 0 ].name = 'Bookkeeper';
+		}
+		return { success: true };
+	} );
+	const connector = createFakeConnector(
+		{ user: TEST_USER, preferences: { multiplayer: true } },
+		{
+			listAccountSites: async ( provider ) =>
+				provider === 'wpcom' ? ( [ { ...LIVE_SITE, agents: [ ...agents ] } ] as SyncSite[] ) : [],
+			listConversationAgents: async () => agents.map( ( agent ) => ( { ...agent } ) ),
+			runSitesAction,
+		}
+	);
+	renderWithProviders( <BotsPanel />, { connector } );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
+	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Edit' } ) );
+	await waitFor( () => expect( screen.getByRole( 'textbox', { name: 'Name' } ) ).toHaveFocus() );
+	type( 'Name', 'Helper' );
+	click( 'Save' );
+	expect( screen.getByText( 'Another bot has this name' ) ).toBeVisible();
+	expect( runSitesAction ).toHaveBeenCalledTimes( 1 );
+	type( 'Name', 'Bookkeeper' );
+	type( 'What should it do?', 'Track payments.' );
+	click( 'Skills None' );
+	const siteSkills = within( screen.getByRole( 'group', { name: 'The site’s skills' } ) );
+	fireEvent.click( siteSkills.getByRole( 'checkbox', { name: 'reports' } ) );
+	click( 'Add skill' );
+	type( 'Skill name', 'Check invoices' );
+	type( 'Description', 'Checks invoices.' );
+	type( 'Instructions', 'Read the ledger.' );
+	click( 'Add skill' );
+	click( 'Done' );
+	click( 'Save' );
+	expect( await screen.findByText( 'Couldn’t save bot' ) ).toBeVisible();
+	expect( screen.getByText( 'The site didn’t complete the request.' ) ).toBeVisible();
+	click( 'Save' );
+	await waitFor( () =>
+		expect( screen.getByRole( 'button', { name: 'Actions for Bookkeeper' } ) ).toHaveFocus()
+	);
+	expect( runSitesAction.mock.calls[ 2 ] ).toEqual( runSitesAction.mock.calls[ 1 ] );
+	expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
+	expect( runSitesAction ).toHaveBeenLastCalledWith( 'wpcom', 'updateBot', {
+		site: '123',
+		agent: 'ledger',
+		changes: JSON.stringify( {
+			name: 'Bookkeeper',
+			job: 'Track payments.',
+			sharedSkills: [ 'reports' ],
+			ownSkills: {
+				save: [
+					{
+						name: 'check-invoices',
+						description: 'Checks invoices.',
+						instructions: 'Read the ledger.',
+					},
+				],
+				remove: [],
+			},
+		} ),
+	} );
+} );
+
+it( 'keeps a refused live bot deletion open, then removes the bot on retry', async () => {
+	const accountAgents = [ { id: 'ledger', name: 'Ledger' } ];
+	let agents = accountAgents;
+	let refuse = ( _error: Error ) => {};
+	const runSitesAction = vi
+		.fn( async () => {
+			agents = [];
+			return { success: true };
+		} )
+		.mockImplementationOnce( () => new Promise( ( _, reject ) => ( refuse = reject ) ) );
+	const connector = createFakeConnector(
+		{ user: TEST_USER, preferences: { multiplayer: true } },
+		{
+			listAccountSites: async ( provider ) =>
+				provider === 'wpcom' ? ( [ { ...LIVE_SITE, agents: accountAgents } ] as SyncSite[] ) : [],
+			listConversationAgents: async () => agents,
+			runSitesAction,
+		}
+	);
+	renderWithProviders( <BotsPanel />, { connector } );
+	const actions = await screen.findByRole( 'button', { name: 'Actions for Ledger' } );
+	await userEvent.click( actions );
+	await userEvent.click( await screen.findByRole( 'menuitem', { name: 'Delete' } ) );
+	const confirmation = within(
+		await screen.findByRole( 'alertdialog', { name: 'Delete Ledger?' } )
+	);
+	expect( confirmation.getByText( /pauses its automations/ ) ).toBeVisible();
+	await waitFor( () =>
+		expect( confirmation.getByRole( 'button', { name: 'Cancel' } ) ).toHaveFocus()
+	);
+	const remove = confirmation.getByRole( 'button', { name: 'Delete' } );
+	await userEvent.click( remove );
+	expect( remove ).toHaveAttribute( 'aria-disabled', 'true' );
+	await userEvent.click( remove );
+	expect( runSitesAction ).toHaveBeenCalledTimes( 1 );
+	const refusal = 'Your WordPress account can’t do this on the site.';
+	refuse( new RemoteSiteError( refusal, 'site_bot_delete' ) );
+	expect( await confirmation.findByText( refusal ) ).toBeVisible();
+	expect( actions ).toBeInTheDocument();
+	await userEvent.click( remove );
+	expect( runSitesAction ).toHaveBeenCalledTimes( 2 );
+	expect( runSitesAction ).toHaveBeenLastCalledWith( 'wpcom', 'deleteBot', {
+		site: '123',
+		agent: 'ledger',
+	} );
+	await waitFor( () => expect( actions ).not.toBeInTheDocument() );
+	expect( screen.queryByRole( 'alertdialog' ) ).not.toBeInTheDocument();
+	await waitFor( () => expect( screen.getByRole( 'button', { name: 'Add bot' } ) ).toHaveFocus() );
+} );
+
 function liveBotAccessFixture( refuseRemoval = false ) {
 	const avatar = 'https://franklin.example.com/dana.png';
 	let people = [
@@ -707,7 +839,7 @@ it( 'has a live site’s bot stop asking the user, once the site takes that', as
 				throw new RemoteSiteError( refusal, 'site_approvals' );
 			mode = input.mode;
 		}
-		return { mode };
+		return { mode, source: 'agent' };
 	} );
 	const connector = createFakeConnector(
 		{ user: TEST_USER, preferences: { multiplayer: true } },
@@ -724,8 +856,10 @@ it( 'has a live site’s bot stop asking the user, once the site takes that', as
 	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Confirming changes' } ) );
 	const dialog = within( await screen.findByRole( 'dialog', { name: 'Confirming changes' } ) );
-	const select = await dialog.findByRole( 'combobox', { name: 'Confirming changes' } );
+	const select = await dialog.findByRole( 'combobox', { name: 'For you' } );
 	expect( select ).toHaveTextContent( 'Ask for approval' );
+	expect( select ).toHaveAccessibleDescription( 'This follows the bot’s setting for everyone.' );
+	expect( dialog.queryByRole( 'combobox', { name: 'For everyone else' } ) ).not.toBeInTheDocument();
 	await userEvent.click( select );
 	await userEvent.click( await screen.findByRole( 'option', { name: 'Approve for me' } ) );
 	fireEvent.click( dialog.getByRole( 'button', { name: 'Save' } ) );
@@ -738,6 +872,116 @@ it( 'has a live site’s bot stop asking the user, once the site takes that', as
 		'setApprovalMode',
 		expect.objectContaining( { agent: 'ledger', mode: 'approve' } )
 	);
+} );
+
+it.each( [
+	[ 'agent', false, [] ],
+	[ 'agent', true, [ 'approve', 'approve' ] ],
+	// Without a choice of their own, what the dialog shows for them stays.
+	[ 'default', false, [ 'ask', 'ask' ] ],
+] )(
+	'saves the bot’s setting first without repeating it on retry (source: %s, personal edit: %s)',
+	async ( source, editPersonal, personal ) => {
+		const refusal = 'Your WordPress account can’t do this on the site.';
+		let refusePersonal = true;
+		const runSitesAction = vi.fn( async ( _provider, action, input ) => {
+			if ( action === 'approvalMode' ) return { mode: 'ask', source, everyone: 'ask' };
+			if ( action === 'setApprovalMode' && ! input.scope && refusePersonal ) {
+				refusePersonal = false;
+				throw new RemoteSiteError( refusal, 'site_approvals' );
+			}
+			return { mode: input.mode };
+		} );
+		const writes = () =>
+			runSitesAction.mock.calls.filter( ( [ , name ] ) => name === 'setApprovalMode' );
+		const connector = createFakeConnector(
+			{ user: TEST_USER, preferences: { multiplayer: true } },
+			{
+				listAccountSites: async ( provider ) =>
+					provider === 'wpcom'
+						? ( [ { ...LIVE_SITE, agents: [ { id: 'ledger', name: 'Ledger' } ] } ] as SyncSite[] )
+						: [],
+				listConversationAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
+				runSitesAction,
+			}
+		);
+		renderWithProviders( <BotsPanel />, { connector } );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Confirming changes' } ) );
+		const dialog = within( await screen.findByRole( 'dialog', { name: 'Confirming changes' } ) );
+		await userEvent.click( await dialog.findByRole( 'combobox', { name: 'For everyone else' } ) );
+		await userEvent.click( await screen.findByRole( 'option', { name: 'Approve for them' } ) );
+		if ( editPersonal ) {
+			await userEvent.click( dialog.getByRole( 'combobox', { name: 'For you' } ) );
+			await userEvent.click( await screen.findByRole( 'option', { name: 'Approve for me' } ) );
+		}
+		fireEvent.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+		if ( personal.length ) {
+			expect( await dialog.findByText( refusal ) ).toBeVisible();
+			fireEvent.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+		}
+		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+		expect( writes().map( ( [ , , { mode, scope } ] ) => [ mode, scope ] ) ).toEqual( [
+			[ 'approve', 'agent' ],
+			...personal.map( ( mode ) => [ mode, undefined ] ),
+		] );
+	}
+);
+
+it( 'sets how a live site’s bot confirms one kind of change, and only repeats what failed', async () => {
+	let refuse = true;
+	const runSitesAction = vi.fn( async ( _provider, action, input ) => {
+		if ( action === 'approvalMode' )
+			return {
+				mode: 'ask',
+				source: 'person',
+				everyone: 'ask',
+				exceptions: [ { person: '2', mode: 'approve' } ],
+			};
+		if ( action === 'approvalTools' ) return [ { name: 'refund', label: 'Refund order' } ];
+		if ( action === 'organizationMembers' )
+			return { canUpdate: false, members: [ { type: 'person', id: '2', name: 'Dana' } ] };
+		if ( input.mode === 'default' && refuse ) {
+			refuse = false;
+			throw new RemoteSiteError( 'Not now.', 'site_approvals' );
+		}
+		return { mode: 'ask' };
+	} );
+	const connector = createFakeConnector(
+		{ user: TEST_USER, preferences: { multiplayer: true } },
+		{
+			listAccountSites: async ( provider ) =>
+				provider === 'wpcom'
+					? ( [ { ...LIVE_SITE, agents: [ { id: 'ledger', name: 'Ledger' } ] } ] as SyncSite[] )
+					: [],
+			listConversationAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
+			runSitesAction,
+		}
+	);
+	renderWithProviders( <BotsPanel />, { connector } );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
+	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Confirming changes' } ) );
+	const dialog = within( await screen.findByRole( 'dialog', { name: 'Confirming changes' } ) );
+	fireEvent.click( await dialog.findByRole( 'button', { name: 'Remove Dana' } ) );
+	fireEvent.click( dialog.getByRole( 'button', { name: 'Add exception' } ) );
+	const add = dialog.getByRole( 'button', { name: 'Add' } );
+	expect( add ).toBeDisabled();
+	expect( dialog.getByRole( 'combobox', { name: 'Person' } ) ).toHaveFocus();
+	await userEvent.click( dialog.getByRole( 'combobox', { name: 'Change' } ) );
+	await userEvent.click( await screen.findByRole( 'option', { name: 'Refund order' } ) );
+	fireEvent.click( add );
+	expect( dialog.getByRole( 'button', { name: 'Add exception' } ) ).toHaveFocus();
+	expect( dialog.getByRole( 'button', { name: 'Remove Refund order' } ) ).toBeVisible();
+	fireEvent.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+	expect( await dialog.findByText( 'Not now.' ) ).toBeVisible();
+	fireEvent.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	const removal = { scope: 'agent', person: '2', mode: 'default' };
+	expect(
+		runSitesAction.mock.calls
+			.filter( ( [ , name ] ) => name === 'setApprovalMode' )
+			.map( ( [ , , { site: _site, agent: _agent, ...input } ] ) => input )
+	).toEqual( [ { scope: 'agent', tool: 'refund', mode: 'ask' }, removal, removal ] );
 } );
 
 const AUTOMATION: Automation = {
@@ -812,8 +1056,8 @@ it( 'lists a live site’s automations, and pauses, edits and deletes one', asyn
 		{
 			id: '7',
 			name: 'Overdue invoices',
-			message: 'List them.',
-			step: 'step_7',
+			asks: { step: 'step_7', of: 'message' },
+			owned: true,
 			bot: 'ledger',
 			conversation: 'chat-1',
 			schedule: '0 9 * * 1,5',
@@ -825,6 +1069,7 @@ it( 'lists a live site’s automations, and pauses, edits and deletes one', asyn
 			failed: true,
 		},
 	];
+	let message = 'List them.';
 	const change = vi.fn().mockRejectedValueOnce( new RemoteSiteError( 'Your account can’t.' ) );
 	const connector = createFakeConnector(
 		{ user: TEST_USER, preferences: { multiplayer: true } },
@@ -845,11 +1090,14 @@ it( 'lists a live site’s automations, and pauses, edits and deletes one', asyn
 			listConversationAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
 			runSitesAction: async ( _provider, action, input ) => {
 				if ( input?.site === '124' ) throw new Error( 'Unreachable' );
-				if ( action === 'automations' ) return automations;
+				if ( action === 'automations' )
+					return [ { site: 'franklin.example.com', name: 'Franklin Works', automations } ];
+				if ( action === 'automationMessage' ) return { message };
 				await change( action, input );
+				message = input?.message ?? message;
 				automations =
 					action === 'editAutomation'
-						? automations.map( ( item ) => ( { ...item, message: input!.message } ) )
+						? automations
 						: input?.change === 'delete'
 						? []
 						: automations.map( ( item ) => ( {
@@ -878,6 +1126,7 @@ it( 'lists a live site’s automations, and pauses, edits and deletes one', asyn
 	await waitFor( () => expect( toggle ).not.toBeChecked() );
 	expect( change ).toHaveBeenLastCalledWith( 'changeAutomation', {
 		site: '123',
+		on: 'franklin.example.com',
 		automation: '7',
 		change: 'pause',
 	} );
@@ -890,7 +1139,7 @@ it( 'lists a live site’s automations, and pauses, edits and deletes one', asyn
 	};
 	await choose( 'Edit' );
 	const dialog = within( await screen.findByRole( 'dialog', { name: 'Edit automation' } ) );
-	const box = dialog.getByRole( 'textbox', { name: 'What should the bot do?' } );
+	const box = await dialog.findByRole( 'textbox', { name: 'What should the bot do?' } );
 	expect( box ).toHaveValue( 'List them.' );
 	expect( dialog.getByRole( 'button', { name: 'Save' } ) ).toBeDisabled();
 	await userEvent.type( box, ' Oldest first.' );
@@ -901,8 +1150,10 @@ it( 'lists a live site’s automations, and pauses, edits and deletes one', asyn
 	await waitFor( () => expect( box ).not.toBeInTheDocument() );
 	expect( change ).toHaveBeenLastCalledWith( 'editAutomation', {
 		site: '123',
+		on: 'franklin.example.com',
 		automation: '7',
 		step: 'step_7',
+		of: 'message',
 		message: 'List them. Oldest first.',
 	} );
 	await choose( 'Edit' );
@@ -914,8 +1165,8 @@ it( 'lists a live site’s automations, and pauses, edits and deletes one', asyn
 	await waitFor( () =>
 		expect( change ).toHaveBeenLastCalledWith( 'editAutomation', {
 			site: '123',
+			on: 'franklin.example.com',
 			automation: '7',
-			step: 'step_7',
 			schedule: '30 14 * * 1',
 		} )
 	);
@@ -928,6 +1179,114 @@ it( 'lists a live site’s automations, and pauses, edits and deletes one', asyn
 		within( screen.getByRole( 'alertdialog' ) ).getByRole( 'button', { name: 'Delete' } )
 	);
 	await waitFor( () => expect( toggle ).not.toBeInTheDocument() );
+} );
+
+it( 'has every automation of a network in one list, failed ones first', async () => {
+	const automation = ( id: string, name: string, values: object = {} ) => ( {
+		id,
+		name,
+		owned: false,
+		schedule: 'daily',
+		paused: false,
+		next: null,
+		last: 1,
+		running: false,
+		failed: false,
+		...values,
+	} );
+	const drafts = {
+		asks: { step: 's1', of: 'ai' },
+		source: 'Reddit',
+		destination: { name: 'WordPress', postType: 'News Wire', status: 'draft' },
+	};
+	const change = vi.fn();
+	const site = ( name: string, automations: object[], failed?: boolean ) => ( {
+		site: `${ name.toLowerCase() }.example.com`,
+		name,
+		automations,
+		failed,
+	} );
+	const connector = createFakeConnector(
+		{ user: TEST_USER, preferences: { multiplayer: true } },
+		{
+			listAccountSites: async ( provider ) =>
+				provider === 'wpcom'
+					? ( [
+							{ ...LIVE_SITE, agents: [ { id: 'ledger', name: 'Ledger' } ] },
+							// Of the same network, and connected by itself.
+							{
+								...LIVE_SITE,
+								id: 124,
+								name: 'Shop',
+								url: 'https://shop.example.com',
+								agents: [ { id: 'ledger', name: 'Ledger' } ],
+							},
+					  ] as SyncSite[] )
+					: [],
+			listConversationAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
+			runSitesAction: async ( _provider, action, input ) => {
+				if ( action === 'automationMessage' ) return { message: 'Write a post.' };
+				if ( action !== 'automations' ) {
+					change( action, input );
+					return { success: true };
+				}
+				const shop = site( 'Shop', [ automation( '1', 'Stock check' ) ] );
+				return input?.site === '124'
+					? [ shop ]
+					: [
+							site( 'Franklin', [ automation( '1', 'Overdue invoices', { bot: 'ledger' } ) ] ),
+							site( 'Events', [
+								...Array.from( { length: 60 }, ( _, index ) =>
+									automation( `${ index + 1 }`, `Venue ${ index + 1 }` )
+								),
+								automation( '99', 'Zebra Hall', { failed: true, group: 'Austin Events' } ),
+							] ),
+							site( 'Wire', [ automation( '1', 'Festival news', { owned: true, ...drafts } ) ] ),
+							site( 'Down', [], true ),
+							shop,
+					  ];
+			},
+		}
+	);
+	renderWithProviders( <AutomationsPanel />, { connector } );
+	const group = within( await screen.findByRole( 'group', { name: 'On your live sites' } ) );
+	expect( await group.findByText( '64 automations' ) ).toBeVisible();
+	expect( group.getByText( '1 failed on its last run' ) ).toBeVisible();
+	expect( group.getByText( 'Down' ) ).toBeVisible();
+	const names = ( within: typeof group ) =>
+		within.getAllByRole( 'switch' ).map( ( item ) => item.getAttribute( 'aria-label' ) );
+	expect( names( group ) ).toEqual( [
+		'Run Zebra Hall',
+		'Run Festival news',
+		'Run Overdue invoices',
+		'Run Stock check',
+		'Run Venue 1',
+	] );
+	expect( group.getByText( 'Reddit → News Wire (drafts) · Every day' ) ).toBeVisible();
+
+	await userEvent.click( group.getByRole( 'button', { name: 'View all' } ) );
+	const dialog = within( await screen.findByRole( 'dialog' ) );
+	expect( dialog.getAllByRole( 'switch' ) ).toHaveLength( 50 );
+	const search = ( value: string ) =>
+		fireEvent.change( dialog.getByRole( 'searchbox' ), { target: { value } } );
+	search( 'austin' );
+	expect( names( dialog ) ).toEqual( [ 'Run Zebra Hall' ] );
+	search( 'news wire' );
+	await userEvent.click( dialog.getByRole( 'button', { name: 'Actions for Festival news' } ) );
+	await userEvent.click( await screen.findByRole( 'menuitem', { name: 'Edit' } ) );
+	const box = await screen.findByRole( 'textbox', { name: 'What should AI do?' } );
+	await userEvent.type( box, ' Keep it short.' );
+	await userEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
+	await waitFor( () =>
+		expect( change ).toHaveBeenCalledWith( 'editAutomation', {
+			site: '123',
+			on: 'wire.example.com',
+			automation: '1',
+			step: 's1',
+			of: 'ai',
+			message: 'Write a post. Keep it short.',
+		} )
+	);
 } );
 
 it( 'moves a bot to a live site', async () => {

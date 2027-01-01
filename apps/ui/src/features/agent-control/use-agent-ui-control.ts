@@ -495,7 +495,7 @@ export function useAgentUiControl(): void {
 				const site = await siteOf( action.siteId );
 				if ( action.destination === 'browser' ) {
 					await ( isLiveSiteId( site.id ) && site.url
-						? connector.openExternalUrl( site.url )
+						? connector.openExternalUrl( site.url, site.id )
 						: connector.openSiteUrl( site.id, '/' ) );
 					return undefined;
 				}

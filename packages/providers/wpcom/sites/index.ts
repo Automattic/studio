@@ -1,7 +1,13 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
-import { NotConnectedError, RemoteSiteError } from '../../errors';
+import { LiveChangedError, NotConnectedError, RemoteSiteError } from '../../errors';
 import { isSiteConversationAction } from '../../site-conversation-actions';
+import {
+	listSshCheckpoints,
+	restoreSshCheckpoint,
+	validateCheckpointId,
+} from '../../ssh/checkpoints';
+import { fetchLiveChangesOverSsh } from '../../ssh/live-changes';
 import { pushOverSsh } from '../../ssh/push';
 import { runSsh } from '../../ssh/shell';
 import { wpcomClient } from '../api';
@@ -12,6 +18,7 @@ import {
 	fetchLatestHostingTransfer,
 	initiateHostingTransfer,
 	fetchLatestRewindId,
+	fetchLiveChangesSince,
 	fetchRemoteFileTreeContents,
 	fetchSyncableSites,
 	initiateBackup,
@@ -50,6 +57,8 @@ import type { PushContent, PushStatus, SitesServices } from '../../types';
 import type { WpcomConfig } from '../config';
 import type { ImportResponse } from './schemas';
 import type { PushSyncOptions, SyncSite } from './site';
+
+const PURGE_EDGE_CACHE = 'cd /srv/htdocs && wp edge-cache purge --domain --yes';
 
 const POLL_INTERVAL_MS = 3000;
 // Remote backups can sit on one progress value for a long time on large sites.
@@ -208,13 +217,49 @@ async function followImport(
 	);
 }
 
+// The SSH connection a push to the site goes through; undefined when it goes through Jetpack Backup.
+async function openPushSsh(
+	token: string,
+	site: Pick< SyncSite, 'id' | 'name' > & Partial< Pick< SyncSite, 'isPressable' > >
+) {
+	return site.isPressable
+		? undefined
+		: step(
+				sprintf(
+					// translators: %s: the name of a WordPress.com site
+					__( 'WordPress Studio couldn’t set up SSH access to %s.' ),
+					site.name
+				),
+				'ssh_setup',
+				() => openSiteSsh( token, site.id )
+		  );
+}
+
+// Only pushes over SSH leave checkpoints on the server.
+async function openCheckpointSsh( token: string, site: Parameters< typeof openPushSsh >[ 1 ] ) {
+	const ssh = await openPushSsh( token, site );
+	if ( ! ssh ) {
+		throw new RemoteSiteError(
+			sprintf(
+				// translators: %s: the name of a WordPress.com or Pressable site
+				__(
+					'%s has no server checkpoints: pushes to it go through Jetpack Backup. Restore one of its backups there instead.'
+				),
+				site.name
+			),
+			'no_server_checkpoints'
+		);
+	}
+	return ssh;
+}
+
 // Pressable sites, and WordPress.com plans without SSH (the eCommerce and Personal trials), import
 // the archive through Jetpack Backup.
 async function pushThroughJetpack(
 	token: string,
 	site: Pick< SyncSite, 'id' | 'name' >,
 	content: PushContent,
-	options: PushSyncOptions,
+	{ unchangedAt, ...options }: PushSyncOptions & { unchangedAt?: string },
 	onStatus: ( status: PushStatus ) => void,
 	signal?: AbortSignal
 ) {
@@ -255,6 +300,17 @@ async function pushThroughJetpack(
 	// for it to end, then start this one from the archive already uploaded.
 	for (;;) {
 		onStatus( { phase: 'creatingRemoteBackup', progress: 0 } );
+		// The upload, or another import, can take long.
+		if ( unchangedAt ) {
+			const changes = await step(
+				__( 'Failed to check the live site for changes' ),
+				'live_changes',
+				() => fetchLiveChangesSince( token, site.id, unchangedAt )
+			);
+			if ( Object.values( changes ).some( Boolean ) ) {
+				throw new LiveChangedError( changes );
+			}
+		}
 		const conflict = await step(
 			__( 'Failed to initiate import on remote site' ),
 			'remote_import',
@@ -303,10 +359,15 @@ async function pushThroughJetpack(
 }
 
 export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
-	async action( config, name, input ) {
+	async action( config, name, input, _site, client ) {
 		if ( isSiteConversationAction( name ) ) {
 			const blogId = z.coerce.number().int().positive().parse( input.site );
-			return runConversationAction( { token: requireToken( config ), blogId }, name, input );
+			return runConversationAction(
+				{ token: requireToken( config ), blogId },
+				name,
+				input,
+				client
+			);
 		}
 		if ( name !== 'plan-purchase' ) throw new Error( 'Unknown WordPress.com site action' );
 		const siteId = z.coerce.number().int().positive().parse( input.siteId );
@@ -408,21 +469,11 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 		if ( options.preview ) {
 			return updatePreview( token, site.id, content, options.preview, onStatus, signal );
 		}
-		const ssh = site.isPressable
-			? undefined
-			: await step(
-					sprintf(
-						// translators: %s: the name of a WordPress.com site
-						__( 'WordPress Studio couldn’t set up SSH access to %s.' ),
-						site.name
-					),
-					'ssh_setup',
-					() => openSiteSsh( token, site.id )
-			  );
+		const ssh = await openPushSsh( token, site );
 		if ( ssh ) {
 			await using connection = ssh;
-			await pushOverSsh( connection, content, onStatus, signal );
-			await runSsh( connection, 'cd /srv/htdocs && wp edge-cache purge --domain --yes' );
+			await pushOverSsh( connection, content, options, onStatus, signal );
+			await runSsh( connection, PURGE_EDGE_CACHE );
 		} else {
 			await pushThroughJetpack( token, site, content, options, onStatus, signal );
 		}
@@ -450,6 +501,33 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 		}
 	},
 
+	checkpoints: {
+		validateId: validateCheckpointId,
+		list: async ( config, site ) => {
+			await using connection = await openCheckpointSsh( requireToken( config ), site );
+			return await listSshCheckpoints( connection );
+		},
+		restore: async ( config, site, id, confirm ) => {
+			await using connection = await openCheckpointSsh( requireToken( config ), site );
+			const undoId = await restoreSshCheckpoint( connection, id, confirm );
+			if ( undoId ) {
+				await runSsh( connection, PURGE_EDGE_CACHE );
+			}
+			return undoId;
+		},
+	},
+	liveChanges: ( config, site, since ) =>
+		step( __( 'Failed to check the live site for changes' ), 'live_changes', async () => {
+			const token = requireToken( config );
+			const ssh = await openPushSsh( token, site );
+			if ( ! ssh ) {
+				return fetchLiveChangesSince( token, site.id, since );
+			}
+			// A site can turn off its REST API, and the API doesn't list orders.
+			await using connection = ssh;
+			// Awaited here, since leaving the function removes the connection's key.
+			return await fetchLiveChangesOverSsh( connection, since );
+		} ),
 	previews: {
 		create: ( config, content, options, onStatus, signal ) =>
 			createPreview( requireToken( config ), content, options, onStatus, signal ),

@@ -1,7 +1,7 @@
 import { isSiteApprovalAction, runSiteApprovalAction } from './site-approvals';
 import { isSiteAutomationAction, runSiteAutomationAction } from './site-automations';
 import { isSiteBotToolsAction, runSiteBotToolsAction } from './site-bot-tools';
-import { createSiteBot } from './site-bots';
+import { createSiteBot, deleteSiteBot, readSiteBot, updateSiteBot } from './site-bots';
 import { isSiteChannelAction, runSiteChannelAction } from './site-channels';
 import { uploadSiteConversationFile } from './site-file-upload';
 import {
@@ -12,6 +12,7 @@ import {
 import { isSiteMemberAction, runSiteMemberAction, type RunAbility } from './site-members';
 import { getSiteOrganization, updateSiteOrganization } from './site-organization';
 import type {
+	AgentClient,
 	SiteApprovalAction,
 	SiteAutomationAction,
 	SiteBotAction,
@@ -36,6 +37,9 @@ export type SiteConversationAction =
 export function isSiteConversationAction( name: string ): name is SiteConversationAction {
 	return (
 		name === 'createBot' ||
+		name === 'readBot' ||
+		name === 'updateBot' ||
+		name === 'deleteBot' ||
 		name === 'getOrganization' ||
 		name === 'updateOrganization' ||
 		name === 'uploadConversationFile' ||
@@ -51,16 +55,21 @@ export function isSiteConversationAction( name: string ): name is SiteConversati
 export function runSiteConversationAction(
 	action: SiteConversationAction,
 	input: Record< string, string >,
-	runAbility: RunAbility
+	runAbility: RunAbility,
+	client?: AgentClient
 ) {
 	if ( isSiteKnowledgeAction( action ) ) return runSiteKnowledgeAction( action, input, runAbility );
 	if ( action === 'getOrganization' ) return getSiteOrganization( runAbility );
 	if ( action === 'updateOrganization' ) return updateSiteOrganization( input, runAbility );
 	if ( action === 'uploadConversationFile' ) return uploadSiteConversationFile( input, runAbility );
-	if ( isSiteChannelAction( action ) ) return runSiteChannelAction( action, input, runAbility );
+	if ( isSiteChannelAction( action ) )
+		return runSiteChannelAction( action, input, runAbility, client );
 	if ( isSiteAutomationAction( action ) )
 		return runSiteAutomationAction( action, input, runAbility );
 	if ( action === 'createBot' ) return createSiteBot( input, runAbility );
+	if ( action === 'readBot' ) return readSiteBot( input, runAbility );
+	if ( action === 'updateBot' ) return updateSiteBot( input, runAbility );
+	if ( action === 'deleteBot' ) return deleteSiteBot( input, runAbility );
 	if ( isSiteBotToolsAction( action ) ) return runSiteBotToolsAction( action, input, runAbility );
 	return isSiteApprovalAction( action )
 		? runSiteApprovalAction( action, input, runAbility )

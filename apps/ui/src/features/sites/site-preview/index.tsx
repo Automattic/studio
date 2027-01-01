@@ -204,8 +204,11 @@ function SitePreviewContent( {
 	} );
 	// A live site's front end shows at once, as its visitors see it, and again signed in; WP Admin
 	// has nothing to show before that.
-	const { signingIn, signedIn, signInFrame } = useLivePreviewSignIn( site.id, live );
-	const awaitingSignIn = signingIn && activeRealm === 'admin';
+	const { opening, partition, signingIn, signedIn, signInFrame } = useLivePreviewSignIn(
+		site,
+		live
+	);
+	const awaitingSignIn = opening || ( signingIn && activeRealm === 'admin' );
 	const [ restartReveal, setRestartReveal ] = useState( false );
 	useEffect( () => {
 		if ( isRestarting ) setRestartReveal( true );
@@ -457,7 +460,7 @@ function SitePreviewContent( {
 	const openExternal = live
 		? () => {
 				trackOpen( safePath, 'external' );
-				void connector.openExternalUrl( resolvePreviewUrl( siteUrl, safePath, true ) );
+				void connector.openExternalUrl( resolvePreviewUrl( siteUrl, safePath, true ), site.id );
 		  }
 		: rendered
 		? undefined
@@ -728,6 +731,7 @@ function SitePreviewContent( {
 											key={ `${ site.id }-${ key }#${ signedIn }` }
 											url={ frameSrc }
 											followRedirects={ live }
+											partition={ partition }
 											colorScheme={ previewBrowser.colorScheme }
 											allowImageAttachment={ !! onAttachPreviewImage }
 											reloadNonce={ surface.reloadNonce }

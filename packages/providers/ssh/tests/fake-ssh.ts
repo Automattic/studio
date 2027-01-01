@@ -25,7 +25,7 @@ for arg; do
 	if [ "$previous" = -W ]; then
 		exec "$FAKE_SSH_NODE" -e '
 			const [ , host, port ] = /^(.*):(\\d+)$/.exec(process.argv[1]);
-			const remote = require("node:net").connect(Number(port), host);
+			const remote = require("node:net").connect(Number(process.env.FAKE_SSH_PORT || port), process.env.FAKE_SSH_PORT ? "127.0.0.1" : host);
 			remote.on("error", () => process.exit(255));
 			remote.on("close", () => process.stdin.destroy());
 			process.stdin.pipe(remote);
@@ -42,6 +42,14 @@ esac
 case " $* " in *' ControlMaster=yes '*) : > "$control" ;; esac
 for command; do :; done
 [ -z "$FAKE_SSH_GATEWAY" ] || command=$(printf '%s' "$command" | tr '\\n' ' ' | xargs printf '%s ')
+# Scripts Studio sends on stdin, so a test can read what would run on the server.
+case "$command" in *'exec sh -c $(cat)'*)
+	script="$FAKE_SSH_ARGS.script"
+	cat > "$script"
+	cat "$script" >> "$FAKE_SSH_ARGS.scripts"
+	exec "$FAKE_SSH_SHELL" -c "$command" < "$script"
+	;;
+esac
 exec "$FAKE_SSH_SHELL" -c "$command"
 `;
 
@@ -71,7 +79,7 @@ export const HOST_PROFILES = [
 const FAKE_PHP = `#!/bin/sh
 while [ "$1" = -d ]; do shift 2; done
 shift
-while [ "\${1#--}" != "$1" ]; do shift; done
+while [ "\${1#--}" != "$1" ]; do case "$1" in --url=*) export FAKE_URL="\${1#--url=}" ;; esac; shift; done
 for arg; do
 	case "$arg" in --allow-root | --skip-plugins | --skip-themes)
 		echo "Error: Parameter errors: unknown $arg parameter" >&2; exit 1 ;;

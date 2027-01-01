@@ -6,11 +6,13 @@ How WordPress Studio keeps unfinished work on trunk without anyone running into 
 
 ## The list
 
-Every feature that isn't on for everyone yet is an entry in `packages/common/lib/experimental-features-list.ts`, with a name, a description, an owner and an environment variable. Each is off by default and has a toggle in Settings ▸ General ▸ Experimental.
+Every feature that isn't on for everyone yet is an entry in `packages/common/lib/experimental-features-list.ts`, with a name, a description, an owner and an environment variable. Each is off by default and has a toggle in Settings ▸ General ▸ Experimental. Voice input has settings of its own, so its toggle is with them in Settings ▸ General ▸ Dictation.
 
 The toggle is saved as `preferences.experimentalFeatures` in `~/.studio/config.json`, so the app and the CLI agree. Without a saved choice, the variable turns the feature on, unless it is empty, `0` or `false`. Set it for the CLI or for the Studio app, whose CLI processes inherit it.
 
 An entry marked `internal` offers its toggle, and its Settings search entry, only to people signed in with an Automattic account, while we test it ourselves. If it is already on for someone else, they still see the toggle, so they can turn it off. This decides what WordPress Studio shows. It isn't access control.
+
+An entry with `platforms` runs only on those computers (Node's `<platform>-<arch>`, such as `win32-x64`). On the others the feature is off, whatever was chosen or set, and it has no toggle.
 
 ## Checking a feature
 

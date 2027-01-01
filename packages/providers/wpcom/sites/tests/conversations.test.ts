@@ -205,8 +205,10 @@ it( 'names the agents a site lets the user chat with', async () => {
 	await expect( wpcomSites.conversations!.agents!( config, 123 ) ).resolves.toEqual( [
 		{ id: 'ledger', name: 'Ledger' },
 	] );
-	reply = { body: { code: 404, body: { code: 'rest_no_route' } } };
+	reply = { body: { code: 200, body: { data: { agents: [] } } } };
 	await expect( wpcomSites.conversations!.agents!( config, 123 ) ).resolves.toEqual( [] );
+	reply = { body: { code: 404, body: { code: 'rest_no_route' } } };
+	await expect( wpcomSites.conversations!.agents!( config, 123 ) ).resolves.toBeNull();
 } );
 
 it( 'lists nothing for a site without the method, and fails when the site can’t be read', async () => {
@@ -855,6 +857,27 @@ it.each( [
 		expect( JSON.parse( request.body ) ).toEqual( { input } );
 	}
 );
+
+it( 'sends the client context when posting to a channel', async () => {
+	reply = { body: { body: { session_id: 'main', reply: '' } } };
+	await expect(
+		wpcomSites.action!(
+			config,
+			'postChannelMessage',
+			{ site: '123', conversation: 'main', text: 'Hi', mentions: '[]' },
+			undefined,
+			{ name: 'example', label: 'Example App' }
+		)
+	).resolves.toBe( true );
+	const request = requests[ 0 ].body as { path: string; body: string };
+	expect( request.path ).toBe( '/wp-abilities/v1/abilities/agents/chat/run/' );
+	expect( JSON.parse( request.body ).input ).toEqual( {
+		session_id: 'main',
+		message: 'Hi',
+		mentions: [],
+		client_context: { client_name: 'example', client_label: 'Example App' },
+	} );
+} );
 
 it.each( [
 	[ 'agents_channel_has_children', 409, 'Delete the sub-channels first.' ],

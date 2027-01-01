@@ -112,6 +112,73 @@ describe( 'publishFiles', () => {
 		] );
 	} );
 
+	it( 'bounds concurrent manifest reads and reads large files alone', async () => {
+		mockSpacefast( { versionId: null } );
+		let active = 0;
+		let peak = 0;
+		const inputs = Array.from( { length: 40 }, ( _, index ) => {
+			const path = String( index ).padStart( 2, '0' );
+			const size = index === 20 ? 2 * 1024 * 1024 : 1;
+			return {
+				path,
+				size,
+				async read() {
+					active++;
+					peak = Math.max( peak, active );
+					if ( index === 20 ) expect( active ).toBe( 1 );
+					await Promise.resolve();
+					if ( index === 20 ) expect( active ).toBe( 1 );
+					active--;
+					return new Uint8Array( size );
+				},
+			};
+		} );
+		await publishFiles( getApiKey, 'spc_1', inputs, () => {} );
+		expect( peak ).toBeGreaterThan( 1 );
+		expect( peak ).toBeLessThanOrEqual( 16 );
+	} );
+
+	it( 'finishes pending reads on failure and reports the first error in path order', async () => {
+		mockSpacefast();
+		const first = new Error( 'first' );
+		let finished = false;
+		const read = vi
+			.fn< PushFile[ 'read' ] >()
+			.mockImplementationOnce( async () => {
+				await Promise.resolve();
+				throw first;
+			} )
+			.mockRejectedValueOnce( new Error( 'second' ) )
+			.mockImplementationOnce( async () => {
+				await new Promise( ( resolve ) => setImmediate( resolve ) );
+				finished = true;
+				return new Uint8Array( 1 );
+			} );
+		const inputs = [
+			...files.map( ( item ) => ( { ...item, read } ) ),
+			{ path: 'video.mp4', size: 1024 * 1024, read },
+		];
+		await expect( publishFiles( getApiKey, 'spc_1', inputs, () => {} ) ).rejects.toBe( first );
+		expect( finished ).toBe( true );
+		expect( read ).toHaveBeenCalledTimes( 3 );
+		expect( calls ).toEqual( [] );
+	} );
+
+	it( 'does not start another read or publish when cancelled during a read', async () => {
+		mockSpacefast();
+		const controller = new AbortController();
+		const read = vi.fn( async () => {
+			controller.abort();
+			return new Uint8Array( 1 );
+		} );
+		const inputs = files.map( ( item ) => ( { ...item, read } ) );
+		await expect(
+			publishFiles( getApiKey, 'spc_1', inputs, () => {}, controller.signal )
+		).rejects.toBe( controller.signal.reason );
+		expect( read ).toHaveBeenCalledTimes( 1 );
+		expect( calls ).toEqual( [] );
+	} );
+
 	it( 'finishes a publish that outlasts its access token with a renewed one', async () => {
 		vi.useFakeTimers( { toFake: [ 'Date' ] } );
 		mockSpacefast();

@@ -1,4 +1,5 @@
 import { spawn } from 'child_process';
+import { createHash } from 'crypto';
 import fs from 'fs';
 import { DatabaseSync } from 'node:sqlite';
 import os from 'os';
@@ -103,6 +104,25 @@ describe( 'site versions', () => {
 		] );
 		await new Promise( ( resolve ) => writer.stdout.once( 'data', resolve ) );
 		expect( await getSiteVersion( 'one', site ) ).toBe( version );
+	} );
+
+	it( 'keeps the same hash for a large upload without reading the whole file at once', async () => {
+		const name = 'wp-content/uploads/video.mp4';
+		const content = 'x'.repeat( 2 * 1024 * 1024 ) + 'end';
+		write( name, content );
+		const file = fs.realpathSync( path.join( site, name ) );
+		using read = vi.spyOn( fs, 'readFileSync' );
+
+		const version = await getSiteVersion( 'one', site );
+		expect( read ).not.toHaveBeenCalledWith( file );
+		const hashes = JSON.parse(
+			fs.readFileSync( path.join( root, 'config', 'versions', 'one.json' ), 'utf8' )
+		);
+		expect( hashes[ name ].hash ).toBe( createHash( 'sha256' ).update( content ).digest( 'hex' ) );
+		expect( await getSiteVersion( 'one', site ) ).toBe( version );
+
+		fs.appendFileSync( file, '!' );
+		expect( await getSiteVersion( 'one', site ) ).not.toBe( version );
 	} );
 
 	it( 'keeps one file of hashes per site, however many versions it has', async () => {

@@ -92,6 +92,11 @@ const entryPrefix = ( id: string ) => `chat-entry:${ id }:`;
 const entryKey = ( id: string, seq: number ) =>
 	`${ entryPrefix( id ) }${ String( seq ).padStart( 8, '0' ) }`;
 
+// IndexedDB returns a fresh object on each read. Compare what goes over the wire.
+function sameMetadata( a: AiSessionMetadata, b: AiSessionMetadata ) {
+	return JSON.stringify( a ) === JSON.stringify( b );
+}
+
 function shortId(): string {
 	return crypto.randomUUID().replace( /-/g, '' ).slice( 0, 8 );
 }
@@ -311,8 +316,15 @@ export class LiveChats {
 	// Reads the service's list: chats made elsewhere, how far each has got, and who runs it.
 	async refresh() {
 		// Chats the service had before this asked: one it no longer lists was deleted there.
-		const sent = ( await kvRange< ChatRecord >( CHAT_PREFIX ) ).filter(
-			( { synced, remoteCount, dirty } ) => synced > 0 || remoteCount !== undefined || ! dirty
+		const sent = new Map(
+			( await kvRange< ChatRecord >( CHAT_PREFIX ) )
+				.filter(
+					( { synced, remoteCount, dirty } ) => synced > 0 || remoteCount !== undefined || ! dirty
+				)
+				.map( ( { id, metadata, dirty } ) => [
+					id,
+					dirty ? undefined : { metadata, push: this.pushes.get( id ) },
+				] )
 		);
 		const { chats } = await service< { chats: RemoteChat[] } >( 'GET', '/api/chats' );
 		const known = new Map(
@@ -330,6 +342,13 @@ export class LiveChats {
 				continue;
 			}
 			listChanged = true;
+			// A poll can predate an edit already saved here or by another tab.
+			const prior = sent.get( remote.id );
+			const keepLocal = ( current: ChatRecord ) =>
+				current.dirty ||
+				! prior ||
+				prior.push !== this.pushes.get( remote.id ) ||
+				! sameMetadata( current.metadata, prior.metadata );
 			await kvUpdate< ChatRecord | undefined >( chatKey( remote.id ), undefined, ( current ) => ( {
 				...( current ?? {
 					id: remote.id,
@@ -338,8 +357,7 @@ export class LiveChats {
 					lastEntryId: null,
 					synced: 0,
 				} ),
-				// This browser's own changes to the row win until they are sent.
-				...( current?.dirty
+				...( current && keepLocal( current )
 					? { metadata: current.metadata, site: current.site }
 					: { metadata: remote.summary.metadata, site: remote.summary.site } ),
 				lease,
@@ -355,7 +373,7 @@ export class LiveChats {
 			}
 		}
 		const listed = new Set( chats.map( ( { id } ) => id ) );
-		for ( const { id } of sent ) {
+		for ( const id of sent.keys() ) {
 			if ( ! listed.has( id ) && ! this.leases.has( id ) ) {
 				await kvDelete( chatKey( id ), entryPrefix( id ) );
 				listChanged = true;
@@ -472,7 +490,7 @@ export class LiveChats {
 		await this.update( id, ( current ) => ( {
 			...current,
 			synced: Math.max( current.synced, Math.min( remoteCount, record.entryCount ) ),
-			dirty: current.metadata === record.metadata ? false : current.dirty,
+			dirty: current.dirty && ! sameMetadata( current.metadata, record.metadata ),
 		} ) );
 	}
 

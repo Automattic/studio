@@ -19,7 +19,7 @@ function memoryIndexedDb() {
 	const transaction = () => {
 		const done = { oncomplete: undefined as undefined | ( () => void ) };
 		const store = {
-			get: ( key: string ) => request( values.get( key ) ),
+			get: ( key: string ) => request( structuredClone( values.get( key ) ) ),
 			put: ( value: unknown, key: string ) => request( values.set( key, value ) && undefined ),
 			getAll: ( range: { lower: string; upper: string } ) =>
 				request( keys( range ).map( ( key ) => values.get( key ) ) ),
@@ -235,6 +235,75 @@ it( 'drops the copies of chats another browser deleted, opened here or not', asy
 	expect( await chatIds() ).toEqual( [ 'new' ] );
 	expect( await kvRange( 'chat-entry:sent:' ) ).toEqual( [] );
 } );
+
+it( 'sends acknowledged metadata again only when it changes', async () => {
+	const live = new LiveChats( vi.fn() );
+	const { id } = await live.create();
+	await live.settledAll();
+	const post = `POST /api/chats/${ id }/entries`;
+	answers[ post ] = [ () => ( { entryCount: 1 } ), () => ( { entryCount: 2 } ) ];
+	await live.appendCustom( id, 'studio.user_prompt', { text: 'Hello', source: 'prompt' } );
+	await live.settledAll();
+	await live.updateMetadata( id, { title: 'New title' } );
+	await live.settledAll();
+	vi.mocked( fetch ).mockClear();
+	await live.appendCustom( id, 'studio.turn_closed', { status: 'success' } );
+	await live.settledAll();
+	expect( requests() ).toEqual( [ post ] );
+	expect( await kvGet( 'chat:' + id ) ).toMatchObject( { synced: 2, dirty: false } );
+} );
+
+it( 'keeps a newer edit when the first save finishes and the second fails', async () => {
+	const live = new LiveChats( vi.fn() );
+	const { id } = await live.create();
+	await live.settledAll();
+	const put = `PUT /api/chats/${ id }`;
+	let saved = () => {};
+	answers[ put ] = [
+		() => new Promise< void >( ( resolve ) => ( saved = resolve ) ),
+		() => Promise.reject( new Error( 'offline' ) ),
+	];
+	await live.updateMetadata( id, { title: 'First' } );
+	await vi.waitFor( () => expect( answers[ put ] ).toHaveLength( 1 ) );
+	await live.updateMetadata( id, { title: 'Second' } );
+	saved();
+	await live.settledAll();
+	expect( answers[ put ] ).toHaveLength( 0 );
+	expect( await kvGet( 'chat:' + id ) ).toMatchObject( {
+		metadata: { title: 'Second' },
+		dirty: true,
+	} );
+	await live.updateMetadata( id, { unread: true } );
+	await live.settledAll();
+	expect( await kvGet( 'chat:' + id ) ).toMatchObject( {
+		metadata: { title: 'Second', unread: true },
+		dirty: false,
+	} );
+} );
+
+it.each( [ 'here', 'in another tab' ] )(
+	'keeps a rename %s over an older poll and accepts later edits',
+	async ( where ) => {
+		const live = new LiveChats( vi.fn() );
+		const { id } = await live.create();
+		await live.settledAll();
+		let answer = ( _value: unknown ) => {};
+		answers[ 'GET /api/chats' ] = [ () => new Promise( ( resolve ) => ( answer = resolve ) ) ];
+		const reading = live.refresh();
+		await vi.waitFor( () => expect( requests().at( -1 ) ).toBe( 'GET /api/chats' ) );
+		const writer = where === 'here' ? live : new LiveChats( vi.fn() );
+		await writer.updateMetadata( id, { title: 'Mine' } );
+		await writer.settledAll();
+		answer( { chats: [ remoteChat( id, { entryCount: 0 } ) ] } );
+		await reading;
+		expect( ( await live.load( id ) ).summary.title ).toBe( 'Mine' );
+		chats = [
+			remoteChat( id, { entryCount: 0, summary: { ...row, metadata: { title: 'Theirs' } } } ),
+		];
+		await live.refresh();
+		expect( ( await live.load( id ) ).summary.title ).toBe( 'Theirs' );
+	}
+);
 
 it( 'lists the chats while one is being dropped', async () => {
 	const live = new LiveChats( vi.fn() );

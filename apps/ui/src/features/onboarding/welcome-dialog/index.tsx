@@ -122,14 +122,7 @@ function WelcomeFlow() {
 				actionRef.current = 'log_in';
 				setAuthenticationStarted( true );
 			} }
-			onContinue={
-				authUser
-					? () => {
-							actionRef.current = 'log_in';
-							void finish( 'authenticated_continue', 'log_in' );
-					  }
-					: undefined
-			}
+			onContinue={ authUser ? () => void finish( 'authenticated_continue' ) : undefined }
 			busy={ finishing || authLoading }
 			disabled={ savePreferences.isPending }
 			beforeActions={

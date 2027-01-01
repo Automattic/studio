@@ -159,9 +159,9 @@ describe( 'Welcome dialog', () => {
 			true,
 			expect.objectContaining( {
 				completion_path: 'authenticated_continue',
-				action: 'log_in',
 			} )
 		);
+		expect( connector.setOnboardingCompleted.mock.calls[ 0 ][ 1 ] ).not.toHaveProperty( 'action' );
 	} );
 
 	it( 'allows Create your first site while offline', async () => {

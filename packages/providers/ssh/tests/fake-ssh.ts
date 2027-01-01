@@ -25,7 +25,7 @@ for arg; do
 	if [ "$previous" = -W ]; then
 		exec "$FAKE_SSH_NODE" -e '
 			const [ , host, port ] = /^(.*):(\\d+)$/.exec(process.argv[1]);
-			const remote = require("node:net").connect(Number(port), host);
+			const remote = require("node:net").connect(Number(process.env.FAKE_SSH_PORT || port), process.env.FAKE_SSH_PORT ? "127.0.0.1" : host);
 			remote.on("error", () => process.exit(255));
 			remote.on("close", () => process.stdin.destroy());
 			process.stdin.pipe(remote);

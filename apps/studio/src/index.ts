@@ -62,6 +62,7 @@ import { handOffToRunningUpdateInstall } from 'src/lib/macos-update-install';
 import { setSentryWpcomUserIdMain } from 'src/lib/main-sentry-utils';
 import { maybePromptNightlySwitch, startNightlyPromptPoller } from 'src/lib/nightly-prompt';
 import { canAnnotateWebview, canAttachWebviewImage } from 'src/lib/preview-browser';
+import { limitPagePermissions } from 'src/lib/page-permissions';
 import { forwardPreviewShortcut, isPreviewFindShortcut } from 'src/lib/preview-shortcuts';
 import { parseWebUrl } from 'src/lib/shell-open-external-wrapper';
 import { getSites, stopAllServers } from 'src/lib/sites';
@@ -383,6 +384,14 @@ async function appBoot() {
 	if ( ! cannotSandbox ) {
 		app.enableSandbox();
 	}
+
+	// The app's own windows use the default session, whose permissions are set once it's ready. Every
+	// other one shows web pages, such as the browser panel.
+	app.on( 'session-created', ( created ) => {
+		if ( created !== session.defaultSession ) {
+			limitPagePermissions( created );
+		}
+	} );
 
 	// Prevent navigation to anywhere other than known locations.
 	// The site-preview `<webview>` is a separate webContents that intentionally

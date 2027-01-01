@@ -101,7 +101,7 @@ The check goes the way the push does. Over SSH, for SSH sites and WordPress.com 
 Pressable sites and WordPress.com plans without SSH go through the WordPress.com REST API, which filters by these times on its side. Posts and menu items take the time in UTC; the comments and media endpoints compare it with the site's local dates, so Studio sends those the site's local time, using the offset the site's time zone had then rather than today's, and the earlier reading when the clocks went back. When something changed, the push stops before exporting anything:
 
 - In a terminal, `studio push` says what changed and asks whether to overwrite it. Without a terminal it fails with the code `live_changed`; `--overwrite-live-changes` pushes anyway.
-- The Publish panel's notice says what changed, and its update button becomes **Publish anyway** while the selection still includes the database. Confirming it pushes again with `overwriteLiveChanges`.
+- The Publish panel says what changed, and its update button becomes **Publish anyway…** while the selection still includes the database. If the panel is closed when the push stops, a **Publish paused** warning offers to open it. Confirming pushes again with `overwriteLiveChanges`.
 - The Studio Code agent's `site_push` tool fails with the same message and takes `overwriteLiveChanges` once the user chooses to publish anyway.
 
 When the check finds nothing, the push checks again for what changed since, as an upload can take long: over SSH, before it changes any file and right before it swaps the tables in, and otherwise before the import starts. A change stops it with the same `live_changed` code, and leaves the live database, plugins and themes as they were.

@@ -1445,7 +1445,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					aria-description={
 						setupError ??
 						( activity?.kind === 'error'
-							? activity.message
+							? activity.summary ?? activity.message
 							: pending || selectedPending
 							? activity?.direction === 'pull'
 								? __( 'Pulling…' )

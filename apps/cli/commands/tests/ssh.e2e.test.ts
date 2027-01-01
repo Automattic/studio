@@ -165,7 +165,7 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 			const stopped = await sync( 'push', 'all' );
 			await visitor;
 			expect( stopped.code ).not.toBe( 0 );
-			expect( stopped.stdout + stopped.stderr ).toContain( 'got 1 content change' );
+			expect( stopped.stdout + stopped.stderr ).toContain( 'had 1 content change during the push' );
 			expect( onServer( 'acme-posts' ) ).toContain( 'DuringPush' );
 			expect( onServer( `cat /var/www/html/${ plugin }` ) ).toBe( original );
 
@@ -406,7 +406,9 @@ echo $wpdb->get_var( "SELECT CONCAT(created_at, ' ', local_time) FROM studio_eve
 			).toBe( 'wp-content/themes/acme-theme/style.css:2:body { color: red; }\n' );
 			await expect(
 				live.files.write( '/var/www/html/wp-config.php', '<?php' )
-			).rejects.toMatchObject( { code: 'ssh_live_core' } );
+			).rejects.toMatchObject( {
+				code: 'ssh_live_core',
+			} );
 
 			const draft = `${ live.drafts }/post.html`;
 			await live.files.write(

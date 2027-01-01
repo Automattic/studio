@@ -1010,8 +1010,8 @@ export function createIpcConnector(): Connector {
 		},
 
 		// External links
-		async openExternalUrl( url: string ): Promise< void > {
-			ipcApi.openURL( url );
+		async openExternalUrl( url, liveSite ): Promise< void > {
+			ipcApi.openURL( url, liveSite );
 		},
 
 		async sendFeedback( feedback ) {

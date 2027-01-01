@@ -6,6 +6,7 @@ import {
 	deletePreview,
 	fetchSyncableSites,
 	listPreviews,
+	runConversationAction as runWpcomConversationAction,
 	type SyncSite,
 } from '@studio/providers/wpcom/browser';
 import { sendToAgent } from '@studio/common/sites/send-to-agent';
@@ -18,7 +19,6 @@ export {
 	isSiteConversationAction,
 	listConversationAgents,
 	listSiteConversations,
-	runConversationAction,
 	setWpcomSiteVisibility as setSiteVisibility,
 } from '@studio/providers/wpcom/browser';
 import type { AccountSite } from '@studio/common/lib/remote-sites';
@@ -184,6 +184,14 @@ export async function listSidebarSites( token: string ): Promise< LiveSite[] > {
 	return listed
 		.filter( ( site ) => ! removed.includes( site.id ) )
 		.map( ( site ) => ( { ...site, inSidebar: kept.includes( site.id ) } ) );
+}
+
+export function runConversationAction(
+	auth: { token: string; blogId: number },
+	action: Parameters< typeof runWpcomConversationAction >[ 1 ],
+	input: Record< string, string >
+) {
+	return runWpcomConversationAction( auth, action, input, APP_CLIENT );
 }
 
 // Resolves once every agent that answers the message is done.

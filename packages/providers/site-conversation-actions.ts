@@ -12,6 +12,7 @@ import {
 import { isSiteMemberAction, runSiteMemberAction, type RunAbility } from './site-members';
 import { getSiteOrganization, updateSiteOrganization } from './site-organization';
 import type {
+	AgentClient,
 	SiteApprovalAction,
 	SiteAutomationAction,
 	SiteBotAction,
@@ -54,13 +55,15 @@ export function isSiteConversationAction( name: string ): name is SiteConversati
 export function runSiteConversationAction(
 	action: SiteConversationAction,
 	input: Record< string, string >,
-	runAbility: RunAbility
+	runAbility: RunAbility,
+	client?: AgentClient
 ) {
 	if ( isSiteKnowledgeAction( action ) ) return runSiteKnowledgeAction( action, input, runAbility );
 	if ( action === 'getOrganization' ) return getSiteOrganization( runAbility );
 	if ( action === 'updateOrganization' ) return updateSiteOrganization( input, runAbility );
 	if ( action === 'uploadConversationFile' ) return uploadSiteConversationFile( input, runAbility );
-	if ( isSiteChannelAction( action ) ) return runSiteChannelAction( action, input, runAbility );
+	if ( isSiteChannelAction( action ) )
+		return runSiteChannelAction( action, input, runAbility, client );
 	if ( isSiteAutomationAction( action ) )
 		return runSiteAutomationAction( action, input, runAbility );
 	if ( action === 'createBot' ) return createSiteBot( input, runAbility );

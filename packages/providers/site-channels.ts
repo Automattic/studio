@@ -6,6 +6,7 @@ import { readSiteFiles, siteFileSchema, SITE_CHAT_MAX_FILES } from './site-conve
 import { siteQuestionMetadata } from './site-questions';
 import type { RunAbility } from './site-members';
 import type {
+	AgentClient,
 	SiteChannel,
 	SiteChannelAction,
 	SiteChannels,
@@ -624,7 +625,8 @@ async function readConversation(
 export async function runSiteChannelAction(
 	action: SiteChannelAction,
 	input: Record< string, string >,
-	run: RunAbility
+	run: RunAbility,
+	client?: AgentClient
 ) {
 	switch ( action ) {
 		case 'listChannels':
@@ -690,6 +692,9 @@ export async function runSiteChannelAction(
 					session_id: conversation,
 					message: text,
 					mentions,
+					...( client && {
+						client_context: { client_name: client.name, client_label: client.label },
+					} ),
 					...( files?.length && {
 						attachments: files.map( ( { url, filename, mediaType } ) => ( {
 							uri: url,

@@ -161,7 +161,7 @@ export function CreatePanel() {
 				remote ? __( 'Create local site' ) : createsSite ? __( 'Create site' ) : undefined
 			}
 			submittingLabel={
-				remote ? __( 'Creating local site' ) : createsSite ? __( 'Creating site' ) : undefined
+				remote ? __( 'Creating local site…' ) : createsSite ? __( 'Creating site…' ) : undefined
 			}
 			onExistingChange={ setExisting }
 			onFolderChange={ adoptFolder }

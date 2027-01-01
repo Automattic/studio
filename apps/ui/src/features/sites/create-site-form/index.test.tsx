@@ -628,11 +628,8 @@ describe( 'CreateSiteForm path', () => {
 		fireEvent.change( siteName(), { target: { value: 'My site' } } );
 		expect( submitButton() ).toBeEnabled();
 		fireEvent.click( submitButton() );
-		expect( screen.getByRole( 'button', { name: 'Adding site Add site' } ) ).toHaveAttribute(
-			'aria-disabled',
-			'true'
-		);
-		expect( screen.getByRole( 'button', { name: 'Advanced' } ) ).toBeDisabled();
+		expect( submitButton() ).toHaveAttribute( 'aria-disabled', 'true' );
+		expect( screen.queryByRole( 'button', { name: 'Advanced' } ) ).not.toBeInTheDocument();
 		expect( onSubmit ).not.toHaveBeenCalled();
 		await pending.resolve( { path: '/sites/my-site', isEmpty: true, isWordPress: false } );
 		await waitFor( () =>
@@ -640,7 +637,7 @@ describe( 'CreateSiteForm path', () => {
 				expect.objectContaining( { path: '/sites/my-site' } )
 			)
 		);
-		expect( submitButton() ).toHaveAccessibleName( 'Add site' );
+		expect( screen.queryByText( 'Adding site…' ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'cancels a queued submit, and its loading state, when the form is edited', async () => {
@@ -650,14 +647,14 @@ describe( 'CreateSiteForm path', () => {
 		const { onSubmit } = await renderForm( {}, connector );
 		fireEvent.change( siteName(), { target: { value: 'My site' } } );
 		fireEvent.click( submitButton() );
-		expect( submitButton() ).toHaveAccessibleName( 'Adding site Add site' );
+		expect( screen.getByText( 'Adding site…' ) ).toHaveRole( 'status' );
 		fireEvent.change( siteName(), { target: { value: 'My other site' } } );
-		expect( submitButton() ).toHaveAccessibleName( 'Add site' );
+		expect( screen.queryByText( 'Adding site…' ) ).not.toBeInTheDocument();
 		expect( submitButton() ).toBeEnabled();
 		await pending.resolve( { path: '/sites/my-other-site', isEmpty: true, isWordPress: false } );
 		advanced();
 		await waitFor( () => expect( localPath() ).toHaveAttribute( 'title', '/sites/my-other-site' ) );
-		expect( submitButton() ).toHaveAccessibleName( 'Add site' );
+		expect( screen.queryByText( 'Adding site…' ) ).not.toBeInTheDocument();
 		expect( onSubmit ).not.toHaveBeenCalled();
 	} );
 

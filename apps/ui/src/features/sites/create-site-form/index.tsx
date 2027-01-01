@@ -103,7 +103,7 @@ export function CreateSiteForm( {
 	existingDomainNames,
 	onSubmit,
 	submitLabel = __( 'Add site' ),
-	submittingLabel = __( 'Adding site' ),
+	submittingLabel = __( 'Adding site…' ),
 	isSubmitting,
 	isSubmitDisabled,
 	isPreparingSubmit,
@@ -547,7 +547,10 @@ export function CreateSiteForm( {
 	);
 	const actions = (
 		<>
-			{ advancedTrigger }
+			{ ! isBusy && advancedTrigger }
+			<div className={ styles.progress } role="status">
+				{ isBusy ? submittingLabel : null }
+			</div>
 			{ actionsContainer && (
 				<DialogClose render={ <Button /> } disabled={ isBusy }>
 					{ __( 'Cancel' ) }
@@ -560,7 +563,6 @@ export function CreateSiteForm( {
 				disabled={ ! canStartSubmit || isQueueActive }
 				loadingMode="replace"
 				loading={ isBusy }
-				loadingAnnouncement={ submittingLabel }
 				data-testid="create-site-submit"
 			>
 				{ submitLabel }

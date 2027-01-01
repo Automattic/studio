@@ -46,6 +46,7 @@ export function BlueprintGallery( {
 		)
 		.sort( compareBlueprintOrder );
 
+	const initialLoading = isLoading && ! isFetched;
 	const unavailable = ! blueprints?.length && ( isOffline || ( isFetched && ! isSuccess ) );
 	useEffect( () => {
 		if ( ! unavailable ) return;
@@ -71,12 +72,12 @@ export function BlueprintGallery( {
 				focusSlug ? `[data-blueprint-slug="${ focusSlug }"]` : '[data-start-blank]'
 			)
 			?.focus( { preventScroll: ! focusSlug } );
-	}, [ focusSlug, isLoading ] );
+	}, [ focusSlug ] );
 
-	if ( isLoading && ! isFetched ) {
+	if ( useCase && initialLoading ) {
 		return (
 			<div className={ dialogStyles.loading }>
-				<Spinner aria-label={ __( 'Loading sites…' ) } />
+				<Spinner aria-label={ __( 'Loading Blueprints…' ) } />
 			</div>
 		);
 	}
@@ -108,6 +109,11 @@ export function BlueprintGallery( {
 						<span className={ styles.cardTitle }>{ __( 'Blank site' ) }</span>
 					</button>
 				) : null }
+				{ initialLoading && (
+					<div className={ styles.loading }>
+						<Spinner aria-label={ __( 'Loading Blueprints…' ) } />
+					</div>
+				) }
 				{ items.map( ( blueprint, index ) => (
 					<button
 						key={ blueprint.slug }

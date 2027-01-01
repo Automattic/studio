@@ -21,6 +21,15 @@
 	margin-top: var( --space-7 );
 }
 
+.progress {
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+
+.progress:not( :empty ) {
+	margin-inline-end: auto;
+}
+
 .pathRow {
 	display: flex;
 	align-items: center;

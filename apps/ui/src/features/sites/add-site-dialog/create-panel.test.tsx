@@ -128,7 +128,9 @@ describe( 'Add site › blank setup', () => {
 			expect( connector.generateProposedSitePath ).toHaveBeenCalledWith( 'My bakery' )
 		);
 		await createSite( dialog );
-		expect( within( dialog ).getByRole( 'status', { name: 'Creating site' } ) ).toBeInTheDocument();
+		const creating = within( dialog ).getByRole( 'button', { name: 'Create site' } );
+		expect( within( dialog ).getByText( 'Creating site…' ) ).toHaveRole( 'status' );
+		expect( creating ).toHaveAttribute( 'aria-busy', 'true' );
 
 		fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
 			target: { files: [ new File( [ 'Notes' ], 'notes.txt', { type: 'text/plain' } ) ] },

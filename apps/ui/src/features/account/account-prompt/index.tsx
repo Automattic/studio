@@ -88,7 +88,6 @@ export function AccountPrompt( {
 		offline && ! onContinue
 			? __( 'Connect to the internet to log in or create an account.' )
 			: description;
-	const accountIsSecondary = Boolean( leadAction );
 	const actions = (
 		<>
 			{ beforeActions }
@@ -104,7 +103,7 @@ export function AccountPrompt( {
 			) }
 			{ onContinue ? (
 				<Button
-					variant={ accountIsSecondary ? 'outline' : 'accent' }
+					variant="accent"
 					loadingMode="replace"
 					size="xl"
 					disabled={ busy || disabled }
@@ -119,7 +118,6 @@ export function AccountPrompt( {
 					analytics={ context }
 					scope={ scope }
 					disabled={ busy || disabled }
-					secondary={ accountIsSecondary }
 					onAuthenticateStart={ onAuthenticateStart }
 				/>
 			) }

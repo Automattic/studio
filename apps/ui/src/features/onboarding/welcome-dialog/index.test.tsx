@@ -30,7 +30,7 @@ describe( 'Welcome dialog', () => {
 		const createSite = screen.getByRole( 'button', { name: 'Create your first site' } );
 		const logIn = screen.getByRole( 'button', { name: 'Log in or create account' } );
 		expect( createSite ).toHaveAttribute( 'data-variant', 'accent' );
-		expect( logIn ).toHaveAttribute( 'data-variant', 'outline' );
+		expect( logIn ).toHaveAttribute( 'data-variant', 'accent' );
 		expect(
 			createSite.compareDocumentPosition( logIn ) & Node.DOCUMENT_POSITION_FOLLOWING
 		).toBeTruthy();
@@ -151,7 +151,7 @@ describe( 'Welcome dialog', () => {
 		const createSite = screen.getByRole( 'button', { name: 'Create your first site' } );
 		const continueButton = screen.getByRole( 'button', { name: 'Continue' } );
 		expect( createSite ).toHaveAttribute( 'data-variant', 'accent' );
-		expect( continueButton ).toHaveAttribute( 'data-variant', 'outline' );
+		expect( continueButton ).toHaveAttribute( 'data-variant', 'accent' );
 		fireEvent.click( continueButton );
 		await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
 		expect( connector.authenticate ).not.toHaveBeenCalled();

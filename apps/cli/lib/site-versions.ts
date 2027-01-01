@@ -126,9 +126,21 @@ async function hashDatabase( siteFolder: string ): Promise< string | null > {
 			.all() as { name: string }[];
 		for ( const { name } of tables ) {
 			hash.update( `table:${ name }\n` );
-			const rows = database.prepare(
-				`SELECT * FROM "${ name.replace( /"/g, '""' ) }" ORDER BY rowid`
-			);
+			const select = `SELECT * FROM "${ name.replace( /"/g, '""' ) }"`;
+			let rows = database.prepare( `${ select } ORDER BY rowid` );
+			// Skip large transient values before SQLite decodes them into JS strings. A plugin
+			// table ending in "options" need not have WordPress's option_name column.
+			if (
+				name.endsWith( 'options' ) &&
+				rows.columns?.().some( ( column ) => column.name === 'option_name' )
+			) {
+				rows = database.prepare(
+					`${ select }
+					WHERE typeof(option_name) != 'text'
+						OR (option_name NOT GLOB '_transient_*' AND option_name NOT GLOB '_site_transient_*')
+					ORDER BY rowid`
+				);
+			}
 			// Plugins store integers past what a JavaScript number holds, such as PHP_INT_MAX.
 			rows.setReadBigInts( true );
 			for ( const row of rows.iterate() as Iterable< Record< string, unknown > > ) {

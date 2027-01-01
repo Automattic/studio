@@ -75,6 +75,41 @@ describe( 'socket', () => {
 		expect( decoder.write( encoded.subarray( 3 ) ) ).toEqual( [ message ] );
 	} );
 
+	it( 'decodes fragmented UTF-8 even when the caller reuses its input', () => {
+		const message = { text: 'Café 🌍'.repeat( 128 ) };
+		const decoder = new SocketMessageDecoder();
+		const byte = Buffer.alloc( 1 );
+		const messages: unknown[] = [];
+
+		for ( const value of encodeTestMessage( message ) ) {
+			byte[ 0 ] = value;
+			messages.push( ...decoder.write( byte ) );
+		}
+
+		expect( messages ).toEqual( [ message ] );
+	} );
+
+	it( 'reads complete frames in order and waits for the last payload byte', () => {
+		const messages = [ { id: 1 }, '🎨', null, { id: 2 } ];
+		const data = Buffer.concat( messages.map( encodeTestMessage ) );
+		const decoder = new SocketMessageDecoder();
+
+		expect( decoder.write( data.subarray( 0, 9 ) ) ).toEqual( [] );
+		expect( decoder.write( data.subarray( 9, -1 ) ) ).toEqual( messages.slice( 0, -1 ) );
+		expect( decoder.write( Buffer.alloc( 0 ) ) ).toEqual( [] );
+		expect( decoder.write( data.subarray( -1 ) ) ).toEqual( messages.slice( -1 ) );
+	} );
+
+	it( 'discards malformed JSON while preserving the next frame', () => {
+		const decoder = new SocketMessageDecoder();
+		const invalid = Buffer.from( [ 0, 0, 0, 1, 123 ] );
+		const next = encodeTestMessage( 'next' );
+		const chunk = Buffer.concat( [ invalid, next.subarray( 0, 3 ) ] );
+
+		expect( () => decoder.write( chunk ) ).toThrow( SyntaxError );
+		expect( decoder.write( next.subarray( 3 ) ) ).toEqual( [ 'next' ] );
+	} );
+
 	it( 'sends queued messages from pusher to puller', async ( { skip } ) => {
 		if ( ! ( await canBindUnixSocket() ) ) {
 			skip( true, 'Environment does not support Unix sockets' );

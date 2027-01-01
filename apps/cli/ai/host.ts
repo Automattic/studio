@@ -1,3 +1,5 @@
+import { isExperimentalFeatureEnabled } from '@studio/common/lib/experimental-features';
+import { runBrowserSession } from 'cli/lib/browser-session';
 import path from 'path';
 import { DEFAULT_PHP_VERSION, DEFAULT_WORDPRESS_VERSION } from '@studio/common/constants';
 import { readAuthToken } from '@studio/common/lib/auth-token';
@@ -138,6 +140,8 @@ const commands = {
 export const cliAgentHost: StudioAgentHost = {
 	sitesRoot: STUDIO_SITES_ROOT,
 	imageGenerator: resolveImageGenerator,
+	browserSession: () =>
+		isExperimentalFeatureEnabled( 'testingTools' ) ? runBrowserSession : undefined,
 	openLiveSite: async ( remoteSite, options ) => {
 		const { provider, identifier } = parseRemoteSite( remoteSite );
 		return identifier

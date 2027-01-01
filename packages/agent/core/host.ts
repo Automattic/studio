@@ -257,6 +257,12 @@ export interface StudioAgentUi {
 	};
 }
 
+// Returns what the command prints, also when a step of it failed.
+export type HostBrowserSession = (
+	args: string[],
+	signal?: AbortSignal
+) => Promise< Record< string, unknown > >;
+
 export interface HostDesignModel {
 	// The provider that runs it.
 	id: string;
@@ -306,6 +312,8 @@ export interface StudioAgentHost {
 		remoteSite: string,
 		options?: LiveSiteOpenOptions
 	): Promise< LiveSiteAccess | undefined >;
+	// Runs a WP Codebox `browser-session` command, for the site_test tools; nothing while they're off.
+	browserSession?(): HostBrowserSession | undefined;
 	// Sends a feedback report to the WordPress Studio team as the signed-in user,
 	// returning the ID the service assigned it: send_feedback and the feedback skill.
 	sendFeedback?( feedback: StudioFeedback ): Promise< { feedbackId: number } >;

@@ -31,6 +31,9 @@ const BUNDLED_LATEST_WP = path.join( REAL_SERVER_FILES, 'wordpress-versions', 'l
 // The CLI also rewrites each version's php.ini there, with the link resolved so
 // the file never names this temporary directory.
 const REAL_PHP_BIN = path.join( os.homedir(), '.studio', 'php-bin' );
+// Test files run at the same time, and two CLIs that look for a free port from the same number
+// can pick the same one. Each Vitest worker looks in a range of its own.
+const WORKER_BASE_PORT = 8881 + 1000 * ( Number( process.env.VITEST_POOL_ID ?? 1 ) - 1 );
 
 export interface CliEnv {
 	root: string;
@@ -63,7 +66,7 @@ export function cliE2ePrerequisitesMet(): boolean {
  * `server-files`, like a new install, instead of sharing the real one.
  */
 export function setupCliEnv( {
-	basePort,
+	basePort = WORKER_BASE_PORT,
 	ownServerFiles = false,
 }: { basePort?: number; ownServerFiles?: boolean } = {} ): CliEnv {
 	const root = path.join( os.tmpdir(), `studio-cli-e2e-${ randomUUID() }` );

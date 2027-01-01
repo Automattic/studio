@@ -58,6 +58,13 @@ restore_cache "$FIXTURES_CACHE_KEY"
 npm run e2e:fixtures -- --require
 save_cache test-fixtures/downloads "$FIXTURES_CACHE_KEY"
 
+if [ "$PLATFORM" != "linux" ]; then
+  # Downloads while the app is packaged below. The tests need only Chromium (see the Linux
+  # test run at the end, which installs it as the user that runs the tests).
+  npx playwright install chromium > /tmp/playwright-install.log 2>&1 &
+  PLAYWRIGHT_INSTALL_PID=$!
+fi
+
 export IS_DEV_BUILD=true
 
 # Map platform names to electron-forge platform values
@@ -187,15 +194,22 @@ if [ "$PLATFORM" = "linux" ]; then
 
   exit "$test_exit"
 else
-  echo 'Installing Playwright browsers...'
-  npx playwright install
+  echo 'Waiting for Playwright Chromium...'
+  if ! wait "$PLAYWRIGHT_INSTALL_PID"; then
+    cat /tmp/playwright-install.log
+    exit 1
+  fi
 
   echo 'Running Playwright tests...'
   # Each test session runs its own daemon; it copies its logs here before
   # cleanup. They are uploaded only when the run fails.
   export STUDIO_E2E_DAEMON_LOGS_DIR=test-results/daemon-logs
+  SHARD_ARGS=()
+  if [ -n "${BUILDKITE_PARALLEL_JOB_COUNT:-}" ]; then
+    SHARD_ARGS=(--shard="$((BUILDKITE_PARALLEL_JOB + 1))/$BUILDKITE_PARALLEL_JOB_COUNT")
+  fi
   test_exit=0
-  npx playwright test || test_exit=$?
+  npx playwright test ${SHARD_ARGS[@]+"${SHARD_ARGS[@]}"} || test_exit=$?
   if [ "$test_exit" -eq 0 ]; then
     rm -rf "$STUDIO_E2E_DAEMON_LOGS_DIR"
   fi

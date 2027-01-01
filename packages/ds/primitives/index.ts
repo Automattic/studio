@@ -9,7 +9,6 @@ export * from './checkbox';
 export * from './code-block';
 export * from './collapsible';
 export * from './color-picker';
-export * from './combobox';
 export * from './command';
 export * from './dialog';
 export * from './drop-overlay';

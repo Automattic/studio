@@ -4,7 +4,6 @@ import { clsx } from 'clsx';
 
 import { createContext, forwardRef, useContext } from 'react';
 import { CheckIcon, ChevronDownIcon } from '../../icons';
-import { Button } from '../button';
 import { submenuPlacement } from '../surface/placement';
 import surface from '../surface/style.module.css';
 import styles from './style.module.css';
@@ -71,9 +70,6 @@ type PopupProps = ContextPopupProps & {
 	align?: 'start' | 'center' | 'end';
 	sideOffset?: number;
 	alignOffset?: number;
-	collisionAvoidance?: ComponentPropsWithoutRef<
-		typeof BaseMenu.Positioner
-	>[ 'collisionAvoidance' ];
 };
 
 /**
@@ -87,7 +83,6 @@ export function Popup( {
 	align = 'start',
 	sideOffset = 4,
 	alignOffset,
-	collisionAvoidance,
 	className,
 	...props
 }: PopupProps ) {
@@ -101,7 +96,6 @@ export function Popup( {
 				align={ align }
 				sideOffset={ sideOffset }
 				alignOffset={ alignOffset }
-				collisionAvoidance={ collisionAvoidance }
 				className={ styles.positioner }
 			>
 				<BaseMenu.Popup
@@ -184,18 +178,6 @@ export const Item = forwardRef< ElementRef< typeof BaseMenu.Item >, ItemProps >(
 		</BaseMenu.Item>
 	);
 } );
-
-/** A primary action at the bottom of a menu, included in arrow-key navigation. */
-export function ActionButton( props: Pick< ItemProps, 'onClick' | 'children' > ) {
-	return (
-		<BaseMenu.Item
-			nativeButton
-			render={ <Button variant="accent" /> }
-			className={ styles.actionButton }
-			{ ...props }
-		/>
-	);
-}
 
 type SubmenuTriggerProps = ComponentPropsWithoutRef< typeof BaseMenu.SubmenuTrigger >;
 

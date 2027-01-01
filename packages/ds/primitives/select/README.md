@@ -10,7 +10,6 @@ Use `Select` when someone picks one value for a field, such as Language or PHP v
 | -------------------------------------------------------- | -------------------------------------------- |
 | Pick a field value from a short list                     | `Select`                                     |
 | Run an action, or change an option inside an action menu | [Menu](../menu/README.md)                    |
-| Find or check items in a long, searchable list           | `Combobox`                                   |
 | Switch sections or a small set of always-visible scopes  | `Tabs`, including `TabsList variant="scope"` |
 
 ## Build the select

@@ -7,6 +7,5 @@
 	flex-shrink: 0;
 	padding-inline: calc( var( --sidebar-toggle-start ) + var( --control-size ) + var( --band-gap ) )
 		var( --space-3 );
-	-webkit-app-region: drag;
 	z-index: 2;
 }

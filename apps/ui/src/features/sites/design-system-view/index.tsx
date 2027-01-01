@@ -7,6 +7,7 @@ import {
 	parseDesignMd,
 	themeJsonDesign,
 	type Style,
+	titleCase,
 } from '@studio/design-md';
 import { __, sprintf } from '@wordpress/i18n';
 import { useMemo } from 'react';
@@ -14,16 +15,13 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { PanelLoadError } from '@/features/sites/panel-load-error';
 import { DesignAnnotationFrame, designTarget, type DesignAnnotationProps } from './annotations';
-import { DriftPanel } from './drift-panel';
+import { DriftBanner } from './drift-banner';
 import styles from './style.module.css';
 import type { SiteDesign } from '@/data/core';
 import type { CSSProperties } from 'react';
 
 const dimension = ( value: unknown ) =>
 	typeof value === 'number' ? `${ value }px` : value === undefined ? undefined : String( value );
-
-const titleCase = ( key: string ) =>
-	key.replace( /[-_]+/g, ' ' ).replace( /\b\w/g, ( char ) => char.toUpperCase() );
 
 function fontStyle( style: Style ): CSSProperties {
 	return {
@@ -84,7 +82,9 @@ export function DesignSystemView( {
 			return {
 				tokens,
 				sheet: designSheet( tokens ),
-				drift: siteDesign.design ? designDrift( tokens, siteDesign.themeJson ) : null,
+				drift: siteDesign.design
+					? designDrift( tokens, siteDesign.themeJson, siteDesign.savedStyles )
+					: [],
 				prose: siteDesign.design ? proseSections( siteDesign.design ) : [],
 			};
 		} catch ( error ) {
@@ -198,7 +198,6 @@ export function DesignSystemView( {
 						{ String( tokens.description ) }
 					</p>
 				) : null }
-				{ drift ? <DriftPanel siteId={ siteId } drift={ drift } /> : null }
 			</header>
 
 			<div className={ styles.sections }>
@@ -418,14 +417,17 @@ export function DesignSystemView( {
 		</div>
 	);
 	return (
-		<DesignAnnotationFrame
-			siteId={ siteId }
-			path={ siteDesign?.design ? 'DESIGN.md' : DESIGN_SYSTEM_PREVIEW_PATH }
-			fontsUrl={ fontsUrl }
-			onReadyChange={ onReadyChange }
-			{ ...inspector }
-		>
-			{ board }
-		</DesignAnnotationFrame>
+		<div className={ styles.shell }>
+			{ drift.length ? <DriftBanner siteId={ siteId } drift={ drift } /> : null }
+			<DesignAnnotationFrame
+				siteId={ siteId }
+				path={ siteDesign?.design ? 'DESIGN.md' : DESIGN_SYSTEM_PREVIEW_PATH }
+				fontsUrl={ fontsUrl }
+				onReadyChange={ onReadyChange }
+				{ ...inspector }
+			>
+				{ board }
+			</DesignAnnotationFrame>
+		</div>
 	);
 }

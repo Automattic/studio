@@ -37,8 +37,8 @@ describe( 'settings preference helpers', () => {
 			autoStartSiteOnChat: false,
 			openChatOnSiteStart: true,
 			batchAnnotations: true,
+			promptSuggestions: true,
 			hideFrontendAdminBar: false,
-			reprintPull: undefined,
 		} );
 	} );
 

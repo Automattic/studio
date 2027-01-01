@@ -10,6 +10,7 @@ const STOPPED_MESSAGE = 'The PHP worker pool stopped';
 
 type Worker = {
 	busy: boolean;
+	started?: boolean;
 	port?: number;
 	child?: ChildProcess;
 	ready?: Promise< number >;
@@ -38,7 +39,9 @@ export class PhpWorkerPool {
 		private readonly idleTimeoutMs: number,
 		private readonly spawn: ( index: number, port: number ) => ChildProcess,
 		private readonly logError: typeof console.error,
-		private readonly onCrash: ( index: number, code: number | null, signal: string | null ) => void
+		private readonly onCrash: ( index: number, code: number | null, signal: string | null ) => void,
+		// Runs before an extra worker takes requests. The site's start checks the primary itself.
+		private readonly warmUp?: ( port: number, signal: AbortSignal ) => Promise< unknown >
 	) {
 		this.workers = Array.from( { length: count }, () => ( { busy: false } ) );
 		this.surplusWorkers = this.workers.slice( 1 );
@@ -73,6 +76,10 @@ export class PhpWorkerPool {
 			} );
 			await once( child, 'spawn' );
 			await waitForListener( port, signal );
+			if ( index > 0 ) {
+				await this.warmUp?.( port, signal );
+			}
+			worker.started = true;
 			return port;
 		} catch ( error ) {
 			if ( ! this.controller.signal.aborted || worker.port !== undefined ) {
@@ -92,9 +99,11 @@ export class PhpWorkerPool {
 			return worker;
 		};
 		const candidates = primary ? this.workers.slice( 0, 1 ) : this.workers;
-		const idle =
-			candidates.find( ( worker ) => ! worker.busy && worker.ready ) ??
-			candidates.find( ( worker ) => ! worker.busy );
+		// A starting worker takes seconds on Windows; a busy warm one usually frees up sooner.
+		const idle = candidates.some( ( worker ) => worker.started )
+			? candidates.find( ( worker ) => ! worker.busy && worker.started )
+			: candidates.find( ( worker ) => ! worker.busy && worker.ready ) ??
+			  candidates.find( ( worker ) => ! worker.busy );
 		let assigned: Promise< Worker >;
 		if ( this.controller.signal.aborted ) {
 			assigned = Promise.reject( new Error( STOPPED_MESSAGE ) );
@@ -105,6 +114,7 @@ export class PhpWorkerPool {
 				waiter = { primary, assign: ( worker ) => resolve( claim( worker ) ), reject };
 				this.waiting.push( waiter );
 			} );
+			this.warmSpareWorker( candidates );
 		}
 		return {
 			ready: assigned.then( ( worker ) => this.startWorker( worker ) ),
@@ -122,6 +132,21 @@ export class PhpWorkerPool {
 				this.noteActivity();
 			},
 		};
+	}
+
+	private warmSpareWorker( candidates: Worker[] ): void {
+		const spare = candidates.find( ( worker ) => ! worker.busy && ! worker.ready );
+		if ( ! spare ) {
+			return;
+		}
+		this.startWorker( spare ).then(
+			() => {
+				if ( ! spare.busy ) {
+					this.free( spare );
+				}
+			},
+			() => {}
+		);
 	}
 
 	private free( worker: Worker ): void {
@@ -161,6 +186,7 @@ export class PhpWorkerPool {
 		worker.child = undefined;
 		worker.port = undefined;
 		worker.ready = undefined;
+		worker.started = false;
 		if ( child ) {
 			await stopPhpChild( child, STOP_TIMEOUT_MS, this.logError );
 		}

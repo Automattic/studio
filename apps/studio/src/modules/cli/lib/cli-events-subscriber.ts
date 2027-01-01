@@ -13,6 +13,7 @@ import { trackSyncActivity } from 'src/lib/active-sync-operations';
 import { captureSiteThumbnail } from 'src/lib/capture-site-thumbnail';
 import { isInErrorRecovery } from 'src/lib/php-error-recovery';
 import { forgetSite, getSites } from 'src/lib/sites';
+import { prepareSpareWordPress } from 'src/lib/spare-wordpress';
 import { refreshSpotlightIndex } from 'src/lib/spotlight';
 import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
 
@@ -38,6 +39,10 @@ const handleSiteEvent = sequential( async ( event: SiteEvent ): Promise< void > 
 		return;
 	}
 
+	if ( eventType === SITE_EVENTS.CREATED ) {
+		prepareSpareWordPress();
+	}
+
 	// This event says nothing about whether the site is running, so it must not
 	// count as a start below.
 	if ( eventType === SITE_EVENTS.OPERATIONS_CHANGED ) {
@@ -59,6 +64,8 @@ const handleSiteEvent = sequential( async ( event: SiteEvent ): Promise< void > 
 
 	if ( running && ! wasRunning ) {
 		void captureSiteThumbnail( site );
+		// Starting the site stopped any preparation.
+		prepareSpareWordPress();
 	}
 } );
 

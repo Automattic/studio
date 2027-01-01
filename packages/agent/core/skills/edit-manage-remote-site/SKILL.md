@@ -99,15 +99,11 @@ body: { "status": "publish" }
 bodyFiles: { "content": "<payload folder>/home.html" }
 ```
 
-The `bodyFiles` keys must be top-level REST body field names such as `content`, `excerpt`, or `css`, not filenames or nested paths. Do not use keys like `home.html`, `styles.css`, `content.raw`, or `styles.color.background`.
-
 Use `bodyFile` when the staged file is the complete JSON request body, especially for endpoints that expect nested JSON objects such as `POST /global-styles/{id}`:
 
 ```text
 bodyFile: "<payload folder>/global-styles.json"
 ```
-
-Do not combine `bodyFile` with `body` or `bodyFiles`.
 
 ## Workflow
 

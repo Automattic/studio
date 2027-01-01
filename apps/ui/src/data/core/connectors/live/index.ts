@@ -8,9 +8,15 @@ import {
 	createSite,
 	exportAccountData,
 	forgetBrowserData,
+	getSiteConversation,
 	getSiteVisibility,
 	keepSiteInSidebar,
 	listSidebarSites,
+	listConversationAgents,
+	isSiteConversationAction,
+	runConversationAction,
+	sendSiteConversationMessage,
+	listSiteConversations,
 	onSignInChanged,
 	readAgentInstructions,
 	readAiSettings,
@@ -236,6 +242,8 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		updateSitesSortOrder: async () => {},
 		setSiteFrontendAdminBar: async () => {},
 		getCheckpoints: async () => [],
+		getServerCheckpoints: async () => [],
+		restoreServerCheckpoint: local( 'restoreServerCheckpoint' ),
 		createCheckpoint: local( 'createCheckpoint' ),
 		restoreCheckpoint: local( 'restoreCheckpoint' ),
 		deleteCheckpoint: local( 'deleteCheckpoint' ),
@@ -246,6 +254,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		captureSitePreview: async () => null,
 		getSiteDesign: async () => null,
 		getSiteAgents: async () => [],
+		getSiteAbilities: async () => [],
 		fixSiteDesignDrift: async () => null,
 		exportFullSite: local( 'exportFullSite' ),
 		exportDatabase: local( 'exportDatabase' ),
@@ -257,7 +266,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		generateProposedSiteName: async () => __( 'My WordPress Website' ),
 		generateNumberedSiteName: async ( name ) => name,
 		selectSiteFolder: async () => null,
-		comparePaths: async ( a, b ) => a === b,
+		findSamePath: async ( paths, path ) => paths.indexOf( path ),
 		getWordPressVersions: async () => [],
 		getWpVersion: async () => '-',
 		getFilePath: async () => '',
@@ -294,6 +303,19 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			previewChanged: null,
 		} ),
 		activateRemoteSite: local( 'activateRemoteSite' ),
+		listSiteConversations: async ( _provider, id, agentId ) =>
+			listSiteConversations( { token: token(), blogId: Number( id ) }, agentId ),
+		sendSiteConversationMessage: async ( _provider, id, agentId, conversationId, message ) =>
+			sendSiteConversationMessage(
+				{ token: token(), blogId: Number( id ) },
+				agentId,
+				conversationId,
+				message
+			),
+		listConversationAgents: async ( _provider, id ) =>
+			listConversationAgents( { token: token(), blogId: Number( id ) } ),
+		getSiteConversation: async ( _provider, id, agentId, conversationId ) =>
+			getSiteConversation( { token: token(), blogId: Number( id ) }, agentId, conversationId ),
 		getSiteVisibility: ( _provider, id ) => getSiteVisibility( token(), Number( id ) ),
 		setSiteVisibility: ( _provider, id, value ) =>
 			setSiteVisibility( token(), Number( id ), value ),
@@ -308,7 +330,10 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		addRemoteSite: ( _provider, site ) => keepInSidebar( Number( site.id ), true ),
 		removeRemoteSite: ( _provider, id ) => keepInSidebar( Number( id ), false ),
 		resolveRemoteSite: local( 'resolveRemoteSite' ),
-		runSitesAction: local( 'runSitesAction' ),
+		runSitesAction: async ( _provider, action, input = {} ) =>
+			isSiteConversationAction( action )
+				? runConversationAction( { token: token(), blogId: Number( input.site ) }, action, input )
+				: local( 'runSitesAction' )(),
 		disconnectRemoteSite: local( 'disconnectRemoteSite' ),
 		getSiteCreationVisibility: async () => null,
 		createRemoteSite: local( 'createRemoteSite' ),
@@ -405,6 +430,9 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		setAgentInstructionsEnabled,
 		saveAgentInstructions,
 
+		getAboutYou: async () => null,
+		saveAboutYou: local( 'saveAboutYou' ),
+
 		getAiSettings: async () => readAiSettings(),
 		connectProvider: local( 'connectProvider' ),
 		startProviderConnect: local( 'startProviderConnect' ),
@@ -463,6 +491,15 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			};
 		},
 		updateSkill: ( _siteId, id, draft ) => saveSkill( id, draft ),
+		getOrganizationBots: async () => [],
+		saveOrganizationBot: async () => [],
+		deleteOrganizationBot: async () => [],
+		requestKnowledge: async () => {
+			throw new Error( __( 'Knowledge pages are only available on this computer.' ) );
+		},
+		getOrganizationAutomations: async () => [],
+		changeOrganizationAutomation: async () => [],
+		moveOrganizationBot: async () => [],
 		getSiteAgentFiles: async () => [],
 		setSiteAgentFileEnabled: local( 'setSiteAgentFileEnabled' ),
 		removeSiteAgentFile: local( 'removeSiteAgentFile' ),

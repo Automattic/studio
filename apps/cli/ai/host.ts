@@ -3,7 +3,6 @@ import { DEFAULT_PHP_VERSION, DEFAULT_WORDPRESS_VERSION } from '@studio/common/c
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { readConfig } from '@studio/common/lib/config/store';
 import { REPORT_ISSUE_URL } from '@studio/common/lib/docs-links';
-import { sendStudioFeedback } from '@studio/common/lib/feedback';
 import { arePathsEqual } from '@studio/common/lib/fs-utils';
 import { decodePassword } from '@studio/common/lib/passwords';
 import { getRemoteSites } from '@studio/common/lib/remote-sites';
@@ -16,36 +15,7 @@ import { listAccountSites, openLiveSite } from '@studio/common/sites/remote-site
 import { getProviderSites, parseRemoteSite, SITES_PROVIDER_IDS } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { getStudioUserAgent, resolveImageGenerator } from 'cli/ai/auth';
-import { runCommand as runSetSiteCommand } from 'cli/commands/config/set';
-import { runCommand as runDomainAddCommand } from 'cli/commands/domain/add';
-import { runCommand as runDomainCheckCommand } from 'cli/commands/domain/check';
-import {
-	listRecords as listDnsRecords,
-	updateRecords as updateDnsRecords,
-} from 'cli/commands/domain/dns';
-import { runCommand as runDomainListCommand } from 'cli/commands/domain/list';
-import { runCommand as runNameserversCommand } from 'cli/commands/domain/nameservers';
-import { runCommand as runDomainPrimaryCommand } from 'cli/commands/domain/primary';
-import { runCommand as runDomainSearchCommand } from 'cli/commands/domain/search';
-import { runCommand as runExportCommand } from 'cli/commands/export';
-import { runCommand as runImportCommand } from 'cli/commands/import';
-import { runCommand as runCreatePreviewCommand } from 'cli/commands/preview/create';
-import {
-	Mode as PreviewDeleteMode,
-	runCommand as runDeletePreviewCommand,
-} from 'cli/commands/preview/delete';
-import { runCommand as runUpdatePreviewCommand } from 'cli/commands/preview/update';
-import { runCommand as runPullCommand } from 'cli/commands/pull';
-import { runCommand as runArchivePullCommand } from 'cli/commands/pull-archive';
-import { runCommand as runPushCommand } from 'cli/commands/push';
-import { runCommand as runCreateSiteCommand } from 'cli/commands/site/create';
-import { runCommand as runDeleteSiteCommand } from 'cli/commands/site/delete';
-import { listSites } from 'cli/commands/site/list';
-import { runCommand as runStartSiteCommand } from 'cli/commands/site/start';
-import { getSiteStatus } from 'cli/commands/site/status';
-import { Mode as StopMode, runCommand as runStopSiteCommand } from 'cli/commands/site/stop';
 import { getWpComSites } from 'cli/lib/api';
-import { openBlueprintSource } from 'cli/lib/blueprint-library';
 import { findSiteByFolder, getSiteByFolder, getSiteUrl } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { pullSelectionFromSyncOptions } from 'cli/lib/pull/pull-selection';
@@ -137,6 +107,34 @@ async function withDaemon< T >( fn: () => Promise< T > ): Promise< T > {
 	}
 }
 
+// Each command is loaded when a tool first runs it: together they are most of the CLI, which
+// `studio mcp` would otherwise hold in memory for as long as an agent app is connected.
+const commands = {
+	setSite: async () => ( await import( 'cli/commands/config/set' ) ).runCommand,
+	domainAdd: async () => ( await import( 'cli/commands/domain/add' ) ).runCommand,
+	domainCheck: async () => ( await import( 'cli/commands/domain/check' ) ).runCommand,
+	domainDns: () => import( 'cli/commands/domain/dns' ),
+	domainList: async () => ( await import( 'cli/commands/domain/list' ) ).runCommand,
+	domainNameservers: async () => ( await import( 'cli/commands/domain/nameservers' ) ).runCommand,
+	domainPrimary: async () => ( await import( 'cli/commands/domain/primary' ) ).runCommand,
+	domainSearch: async () => ( await import( 'cli/commands/domain/search' ) ).runCommand,
+	export: async () => ( await import( 'cli/commands/export' ) ).runCommand,
+	import: async () => ( await import( 'cli/commands/import' ) ).runCommand,
+	previewCreate: async () => ( await import( 'cli/commands/preview/create' ) ).runCommand,
+	previewDelete: () => import( 'cli/commands/preview/delete' ),
+	previewUpdate: async () => ( await import( 'cli/commands/preview/update' ) ).runCommand,
+	pull: async () => ( await import( 'cli/commands/pull' ) ).runCommand,
+	pullArchive: async () => ( await import( 'cli/commands/pull-archive' ) ).runCommand,
+	push: async () => ( await import( 'cli/commands/push' ) ).runCommand,
+	siteCopy: async () => ( await import( 'cli/commands/site/copy' ) ).runCommand,
+	siteCreate: async () => ( await import( 'cli/commands/site/create' ) ).runCommand,
+	siteDelete: async () => ( await import( 'cli/commands/site/delete' ) ).runCommand,
+	siteList: async () => ( await import( 'cli/commands/site/list' ) ).listSites,
+	siteStart: async () => ( await import( 'cli/commands/site/start' ) ).runCommand,
+	siteStatus: async () => ( await import( 'cli/commands/site/status' ) ).getSiteStatus,
+	siteStop: () => import( 'cli/commands/site/stop' ),
+};
+
 export const cliAgentHost: StudioAgentHost = {
 	sitesRoot: STUDIO_SITES_ROOT,
 	imageGenerator: resolveImageGenerator,
@@ -153,16 +151,21 @@ export const cliAgentHost: StudioAgentHost = {
 			return site && toHostSite( site );
 		},
 		all: async () => ( await readConfig() ).sites.map( toHostSite ),
-		list: () => listSites(),
+		list: async () => ( await commands.siteList() )(),
 		status: ( site ) =>
-			withDaemon( async () => getSiteStatus( await getSiteByFolder( site.path ) ) ),
+			withDaemon( async () =>
+				( await commands.siteStatus() )( await getSiteByFolder( site.path ) )
+			),
 		create: async ( name, sitePath, onProgress, options = {} ) => {
 			const wpVersion = await resolveReleasedWpVersion(
 				coerceWpVersionOption( options.wpVersion ?? DEFAULT_WORDPRESS_VERSION )
 			);
 			await using blueprint = options.blueprint
-				? await openBlueprintSource( untildify( options.blueprint ) )
+				? await (
+						await import( 'cli/lib/blueprint-library' )
+				  ).openBlueprintSource( untildify( options.blueprint ) )
 				: undefined;
+			const runCreateSiteCommand = await commands.siteCreate();
 			await runCreateSiteCommand(
 				sitePath,
 				{
@@ -182,8 +185,8 @@ export const cliAgentHost: StudioAgentHost = {
 				new Logger( { onProgress } )
 			);
 		},
-		set: ( site, options, onProgress ) =>
-			runSetSiteCommand(
+		set: async ( site, options, onProgress ) =>
+			( await commands.setSite() )(
 				site.path,
 				{
 					name: options.name,
@@ -204,17 +207,21 @@ export const cliAgentHost: StudioAgentHost = {
 				},
 				new Logger( { onProgress } )
 			),
-		start: ( site, onProgress, signal ) =>
-			runStartSiteCommand( site.path, true, true, new Logger( { onProgress } ), signal ),
-		stop: ( site, onProgress ) =>
-			runStopSiteCommand( StopMode.STOP_SINGLE_SITE, site.path, new Logger( { onProgress } ) ),
-		delete: ( site, deleteFiles, onProgress ) =>
-			runDeleteSiteCommand( site.path, deleteFiles, new Logger( { onProgress } ) ),
+		start: async ( site, onProgress, signal ) =>
+			( await commands.siteStart() )( site.path, true, true, new Logger( { onProgress } ), signal ),
+		stop: async ( site, onProgress ) => {
+			const { Mode, runCommand } = await commands.siteStop();
+			await runCommand( Mode.STOP_SINGLE_SITE, site.path, new Logger( { onProgress } ) );
+		},
+		delete: async ( site, deleteFiles, onProgress ) =>
+			( await commands.siteDelete() )( site.path, deleteFiles, new Logger( { onProgress } ) ),
+		copy: async ( site, onProgress ) =>
+			( await commands.siteCopy() )( site.path, new Logger( { onProgress } ) ),
 		isRunning: ( site ) => withDaemon( async () => Boolean( await isServerRunning( site.id ) ) ),
-		import: ( site, file, onProgress ) =>
-			runImportCommand( site.path, file, false, false, new Logger( { onProgress } ) ),
-		export: ( site, file, mode, onProgress ) =>
-			runExportCommand( site.path, file, mode, new Logger( { onProgress } ) ),
+		import: async ( site, file, onProgress ) =>
+			( await commands.import() )( site.path, file, false, false, new Logger( { onProgress } ) ),
+		export: async ( site, file, mode, onProgress ) =>
+			( await commands.export() )( site.path, file, mode, new Logger( { onProgress } ) ),
 		wpCli: ( site, args, signal ) =>
 			withDaemon( async () => {
 				signal?.throwIfAborted();
@@ -245,41 +252,44 @@ export const cliAgentHost: StudioAgentHost = {
 		},
 		// The preview commands' events carry the agent session that made the change.
 		create: ( site, onProgress, tracks ) =>
-			withTracksProps( tracks, () =>
-				runCreatePreviewCommand( site.path, undefined, new Logger( { onProgress } ) )
+			withTracksProps( tracks, async () =>
+				( await commands.previewCreate() )( site.path, undefined, new Logger( { onProgress } ) )
 			),
 		update: ( site, hostname, overwrite, onProgress, tracks ) =>
-			withTracksProps( tracks, () =>
-				runUpdatePreviewCommand( site.path, hostname, overwrite, new Logger( { onProgress } ) )
-			),
-		delete: ( hostname, onProgress, tracks ) =>
-			withTracksProps( tracks, () =>
-				runDeletePreviewCommand(
-					PreviewDeleteMode.DELETE_SINGLE_SNAPSHOT,
+			withTracksProps( tracks, async () =>
+				( await commands.previewUpdate() )(
+					site.path,
 					hostname,
+					overwrite,
 					new Logger( { onProgress } )
 				)
 			),
+		delete: ( hostname, onProgress, tracks ) =>
+			withTracksProps( tracks, async () => {
+				const { Mode, runCommand } = await commands.previewDelete();
+				return runCommand( Mode.DELETE_SINGLE_SNAPSHOT, hostname, new Logger( { onProgress } ) );
+			} ),
 	},
 	sync: {
 		connectedSites: ( site ) => connectedRemoteSites( site, true ),
-		push: async ( site, options, remoteSite, onProgress ) =>
-			runPushCommand(
+		push: async ( site, options, remoteSite, onProgress, _signal, flags ) =>
+			( await commands.push() )(
 				site.path,
 				parseSyncOptions( options ),
 				remoteSite,
-				new Logger( { onProgress } )
+				new Logger( { onProgress } ),
+				{ overwriteLiveChanges: flags?.overwriteLiveChanges }
 			),
 		pull: async ( site, options, remoteSite, onProgress ) =>
 			usesReprintPull( remoteSite )
-				? runPullCommand(
+				? ( await commands.pull() )(
 						site.path,
 						remoteSite,
 						false,
 						pullSelectionFromSyncOptions( parseSyncOptions( options ) ),
 						onProgress
 				  )
-				: runArchivePullCommand(
+				: ( await commands.pullArchive() )(
 						site.path,
 						parseSyncOptions( options ),
 						remoteSite,
@@ -318,15 +328,16 @@ export const cliAgentHost: StudioAgentHost = {
 	},
 	// The agent names the WordPress.com site itself: `sitePath` is no site, so none is picked for it.
 	domains: {
-		search: ( query, options ) =>
-			runDomainSearchCommand( { query, ...options, sitePath: STUDIO_SITES_ROOT } ),
-		check: ( domains, remoteSite ) =>
-			runDomainCheckCommand( { domains, remoteSite, sitePath: STUDIO_SITES_ROOT } ),
+		search: async ( query, options ) =>
+			( await commands.domainSearch() )( { query, ...options, sitePath: STUDIO_SITES_ROOT } ),
+		check: async ( domains, remoteSite ) =>
+			( await commands.domainCheck() )( { domains, remoteSite, sitePath: STUDIO_SITES_ROOT } ),
 		list: async ( remoteSite ) =>
-			( await runDomainListCommand( { remoteSite, sitePath: STUDIO_SITES_ROOT } ) ).domains,
+			( await ( await commands.domainList() )( { remoteSite, sitePath: STUDIO_SITES_ROOT } ) )
+				.domains,
 		add: ( domain, options, onProgress, tracks ) =>
-			withTracksProps( tracks, () =>
-				runDomainAddCommand( {
+			withTracksProps( tracks, async () =>
+				( await commands.domainAdd() )( {
 					domain,
 					...options,
 					sitePath: STUDIO_SITES_ROOT,
@@ -338,12 +349,14 @@ export const cliAgentHost: StudioAgentHost = {
 				} )
 			),
 		setPrimary: async ( domain, remoteSite ) => {
-			await runDomainPrimaryCommand( { domain, remoteSite, sitePath: STUDIO_SITES_ROOT } );
+			await (
+				await commands.domainPrimary()
+			)( { domain, remoteSite, sitePath: STUDIO_SITES_ROOT } );
 		},
-		dns: listDnsRecords,
-		updateDns: updateDnsRecords,
-		nameservers: ( domain, set ) =>
-			runNameserversCommand(
+		dns: async ( ...args ) => ( await commands.domainDns() ).listRecords( ...args ),
+		updateDns: async ( ...args ) => ( await commands.domainDns() ).updateRecords( ...args ),
+		nameservers: async ( domain, set ) =>
+			( await commands.domainNameservers() )(
 				set === 'wpcom' ? { domain, wpcom: true } : { domain, nameservers: set }
 			),
 	},
@@ -357,6 +370,7 @@ export const cliAgentHost: StudioAgentHost = {
 				`Not logged in to WordPress.com. Ask the user to log in with \`studio auth login\`, or to share feedback at ${ REPORT_ISSUE_URL }.`
 			);
 		}
+		const { sendStudioFeedback } = await import( '@studio/common/lib/feedback' );
 		return sendStudioFeedback( feedback, {
 			accessToken: token.accessToken,
 			userAgent: getStudioUserAgent(),

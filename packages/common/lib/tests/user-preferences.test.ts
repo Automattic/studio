@@ -1,9 +1,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { getConfigPath, updateConfig, readConfig } from '@studio/common/lib/config/store';
-import { usesReprintPull } from '@studio/common/lib/sync/reprint-pull';
 import {
 	readAgentAutoMode,
 	readUserPreferences,
@@ -101,6 +100,33 @@ it( 'keeps the sidebar preferences, which default to recent chats shown and site
 		showRecentChats: false,
 		autoCollapseSites: false,
 	} );
+} );
+
+it( 'keeps the microphone for voice input, which defaults to the system’s', async () => {
+	const context = { sitesRoot: configDir };
+	const microphone = async () => ( await readUserPreferences( context ) ).microphone;
+	const save = ( name: string | null ) =>
+		writeUserPreferences( userPreferencesPatchSchema.parse( { microphone: name } ), context );
+	expect( await microphone() ).toBeNull();
+	await save( 'Studio Display Microphone' );
+	expect( await microphone() ).toBe( 'Studio Display Microphone' );
+	await save( null );
+	expect( await microphone() ).toBeNull();
+} );
+
+it( 'keeps the speech model for voice input, and uses the default for one it does not know', async () => {
+	const context = { sitesRoot: configDir };
+	const speechModel = async () => ( await readUserPreferences( context ) ).speechModel;
+	expect( await speechModel() ).toBe( 'whisper-base' );
+	await writeUserPreferences(
+		userPreferencesPatchSchema.parse( { speechModel: 'parakeet-v3' } ),
+		context
+	);
+	expect( await speechModel() ).toBe( 'parakeet-v3' );
+	await updateConfig( ( config ) => {
+		config.preferences.speechModel = 'from-a-newer-build';
+	} );
+	expect( await speechModel() ).toBe( 'whisper-base' );
 } );
 
 it( 'keeps concurrent sidebar renames independent when saving and resetting', async () => {
@@ -246,23 +272,6 @@ it( 'rejects invalid sort choices and recovers invalid stored values', async () 
 		sidebarSiteSort: 'manual',
 		sidebarChatSort: 'updated',
 	} );
-} );
-
-it( 'pulls with a Jetpack Backup unless STUDIO_ENABLE_PULL_REPRINT is set', async () => {
-	const context = { sitesRoot: configDir };
-	expect( ( await readUserPreferences( context ) ).reprintPull ).toBeUndefined();
-	expect( usesReprintPull( '123' ) ).toBe( false );
-
-	vi.stubEnv( 'STUDIO_ENABLE_PULL_REPRINT', '1' );
-	expect( ( await readUserPreferences( context ) ).reprintPull ).toBe( true );
-	expect( usesReprintPull( '123' ) ).toBe( true );
-	expect( usesReprintPull( 'spacefast:456' ) ).toBe( false );
-
-	await writeUserPreferences( userPreferencesPatchSchema.parse( { reprintPull: false } ), context );
-
-	expect( ( await readUserPreferences( context ) ).reprintPull ).toBe( false );
-	expect( usesReprintPull( '123' ) ).toBe( false );
-	vi.unstubAllEnvs();
 } );
 
 it( 'asks before Studio Code’s destructive actions until Auto is turned on, from any front end', async () => {
@@ -496,6 +505,7 @@ it( 'saves a mixed sidebar order and retains rows hidden during a drag', async (
 it.each( [
 	[ 'openChatOnSiteStart', true, false ],
 	[ 'batchAnnotations', true, false ],
+	[ 'promptSuggestions', true, false ],
 	[ 'checkpointsEnabled', true, false ],
 	[ 'defaultHostingProvider', null, 'spacefast' ],
 	[ 'followUpBehavior', 'queue', 'steer' ],

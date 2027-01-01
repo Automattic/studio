@@ -1,0 +1,45 @@
+.form {
+	display: contents;
+}
+
+.loading {
+	display: flex;
+	align-items: center;
+	gap: var( --space-2 );
+	color: var( --muted-foreground );
+}
+
+.open {
+	display: grid;
+	gap: var( --space-2 );
+	font-size: var( --text-sm );
+}
+
+.open h3 {
+	font-weight: var( --font-weight-medium );
+}
+
+.open ul {
+	display: grid;
+	gap: var( --space-2 );
+	max-height: 12rem;
+	overflow-y: auto;
+}
+
+.open li {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var( --space-2 );
+}
+
+.open li > div {
+	display: grid;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.details {
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}

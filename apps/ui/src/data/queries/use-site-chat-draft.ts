@@ -5,7 +5,7 @@ import type { QueuedPrompt } from '@/data/agent-runs/store';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { isLiveSiteId } from '@/data/queries/use-live-sites';
-import type { AiModelId } from '@/data/core';
+import type { AiModelId, SiteDetails } from '@/data/core';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { ProviderId, SiteAgent } from '@studio/providers';
 import type { SiteAgentSelection } from '@studio/agent/protocol/sessions/types';
@@ -41,14 +41,14 @@ const failedDrafts = createStoredMap<
 } );
 
 export function resolveDraftSiteAgent(
-	siteId: string | undefined,
+	site: Pick< SiteDetails, 'id' | 'agentsOnly' > | undefined,
 	agents: SiteAgent[] | undefined,
 	draft: SiteChatDraft
 ): SiteAgentSelection | undefined {
-	if ( draft.siteAgent === null ) return;
-	const isLive = isLiveSiteId( siteId );
+	if ( draft.siteAgent === null && ! site?.agentsOnly ) return;
+	const isLive = isLiveSiteId( site?.id );
 	// A stopped local site's agents may not be known; the pick still stands.
-	if ( ! isLive && ! agents ) return draft.siteAgent;
+	if ( ! isLive && ! agents ) return draft.siteAgent ?? undefined;
 	const agent =
 		agents?.find( ( item ) => item.id === draft.siteAgent?.agentId ) ??
 		( isLive ? agents?.[ 0 ] : undefined );

@@ -33,6 +33,12 @@ import {
 	getPhpMyAdminPath,
 	installBundledPhpMyAdmin,
 } from './lib/dependency-management/phpmyadmin';
+import {
+	claimPackedFiles,
+	refreshPackedFiles,
+	releasePackedFiles,
+	scanWordPressFiles,
+} from './lib/native-php/antivirus-scan';
 import { whilePreinstallingWpOrgPackages } from './lib/native-php/blueprint-preinstall';
 import { runBlueprint } from './lib/native-php/blueprints';
 import { containsPath, dropCoveredPaths } from './lib/native-php/open-basedir';
@@ -47,6 +53,7 @@ import {
 	installWordPress,
 	writeSiteUrlPrependFile,
 } from './lib/native-php/site-setup';
+import { getPackedFilesIndexPath } from './lib/native-php/site-runtime';
 import { StaticFiles } from './lib/native-php/static-files';
 import { PhpWorkerPool } from './lib/native-php/worker-pool';
 import { getSiteDatabasePath } from './lib/sqlite-collations';
@@ -69,6 +76,9 @@ let phpWorkerPool: PhpWorkerPool | null = null;
 let phpProxyServer: http.Server[] | null = null;
 let restartingPromise: Promise< void > | null = null;
 let startupAbortController: AbortController | null = null;
+let packAbortController: AbortController | null = null;
+// Whether PHP would still wait for antivirus software to scan the files the site's ZIP has.
+let needsPackedFiles = false;
 let startingPromise: Promise< void > | null = null;
 // The `start-server` message whose start is running, so its step times reach only that caller.
 let startingMessageId: string | null = null;
@@ -139,7 +149,11 @@ export async function waitForServerReady( url: string, signal?: AbortSignal ): P
 	while ( true ) {
 		signal?.throwIfAborted();
 		try {
-			const response = await fetch( url, { redirect: 'manual', signal } );
+			const response = await fetch( url, {
+				redirect: 'manual',
+				signal,
+				headers: { 'X-Studio-Start-Check': '1' },
+			} );
 			// Leaving the body unread can crash undici's parser when the server closes the
 			// connection to end the response, as the PHP dev server does.
 			await response.body?.cancel();
@@ -551,6 +565,8 @@ export async function startServer(
 	let credentialsJustInstalled = false;
 
 	try {
+		needsPackedFiles = await claimPackedFiles( config.siteId );
+		void scanWordPressFiles( config.sitePath, phpVersion, stopSignal, config.siteId );
 		stopSignal.throwIfAborted();
 
 		const blueprint = ! deferInstallCheck ? config.blueprint : undefined;
@@ -652,6 +668,8 @@ export async function startServer(
 			stopSignal.throwIfAborted();
 		}
 		phpWorkerPool?.enableIdleTimeout();
+		await releasePackedFiles( config.siteId );
+		void packSiteFiles( config, phpVersion );
 	} catch ( error ) {
 		await stopCurrentPhpServer();
 		killPhpProcess();
@@ -668,6 +686,33 @@ export async function startServer(
 		throw error;
 	} finally {
 		startupAbortController = null;
+	}
+}
+
+async function packSiteFiles(
+	config: ServerConfig,
+	phpVersion: ReturnType< typeof resolveSupportedPhpVersion >
+): Promise< void > {
+	if ( process.platform !== 'win32' ) {
+		return;
+	}
+	packAbortController = new AbortController();
+	const { signal } = packAbortController;
+	try {
+		if ( await refreshPackedFiles( config.sitePath, phpVersion, config.siteId, signal ) ) {
+			logToConsole(
+				'A file this site loaded from its ZIP was blocked or replaced; restarting PHP server'
+			);
+			restartingPromise ??= restartPhpServer().finally( () => {
+				restartingPromise = null;
+			} );
+		}
+	} catch ( error ) {
+		if ( ! signal.aborted ) {
+			errorToConsole( `Failed to pack the site's files for its next start:`, error );
+		}
+	} finally {
+		needsPackedFiles = false;
 	}
 }
 
@@ -758,8 +803,18 @@ async function doStartServer(
 						index + 1
 					}/${ workerCount } exited unexpectedly (code: ${ code }, signal: ${ signalName })`
 				);
+				if ( needsPackedFiles ) {
+					// In case loading from the ZIP crashed it.
+					fs.rmSync( getPackedFilesIndexPath( config.siteId ), { force: true } );
+				}
 				killAllLivePhpProcesses();
 				process.exit( code ?? 1 );
+			},
+			async ( port, signal ) => {
+				if ( needsPackedFiles ) {
+					// The same check has this worker load WordPress from the ZIP too.
+					await waitForServerReady( `http://127.0.0.1:${ port }/`, signal );
+				}
 			}
 		);
 		phpWorkerPool = pool;
@@ -802,6 +857,7 @@ async function stopServer(): Promise< StopServerResult > {
 	}
 
 	runningConfig = null;
+	packAbortController?.abort();
 	await stopSymlinkWatcher();
 	await restartingPromise;
 	await stopSymlinkWatcher();
@@ -879,6 +935,7 @@ async function ipcMessageHandler( packet: unknown ) {
 				const blueprintPhpVersion = resolveSupportedPhpVersion( blueprintConfig.phpVersion ?? '' );
 				const blueprint = blueprintConfig.blueprint;
 				const setUpSignal = abortController.signal;
+				void scanWordPressFiles( blueprintConfig.sitePath, blueprintPhpVersion, setUpSignal );
 				await preinstallingBlueprintPackages( blueprintConfig, blueprint, setUpSignal, async () => {
 					await ensureWpConfig(
 						blueprintConfig.sitePath,

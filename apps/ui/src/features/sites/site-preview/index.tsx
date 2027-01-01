@@ -6,7 +6,8 @@ import { __ } from '@wordpress/i18n';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { getWpcomFrameUrl, getWpcomPageUrl } from '@/data/live-preview';
-import { previewTabsKey, usePreviewTabs } from '@/data/preview-tabs';
+import { previewTabsKey } from '@/data/preview-tabs';
+import { usePreviewTabs } from '@/data/use-session-ui';
 import { useFrontendAdminBar } from '@/data/queries/use-frontend-admin-bar';
 import { useSiteDesign } from '@/data/queries/use-site-design';
 import {
@@ -18,6 +19,7 @@ import {
 import { NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
 import { useResponsivePreview, updateResponsivePreview } from '@/data/responsive-preview';
 import { useIsSiteRestarting } from '@/data/site-restarts';
+import { getTerminalId } from '@/data/terminal-state';
 import {
 	AnnotationOverlay,
 	AnnotationTools,
@@ -34,6 +36,7 @@ import {
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { DesignSystemView } from '@/features/sites/design-system-view';
 import { EmailView } from '@/features/sites/email-view';
+import { TerminalView } from '@/features/sites/terminal-view';
 import { getSiteUrl } from '@/features/sites/get-site-url';
 import { PreviewParticles } from '@/features/sites/preview-particles';
 import { SiteToolLauncher, useSiteToolActions } from '@/features/sites/site-tools';
@@ -97,6 +100,7 @@ interface SitePreviewProps {
 	// or only `noteIds`, straight away.
 	onSendAnnotations?: ( siteId: string, noteIds?: string[] ) => void;
 	onStartAnnotating?: () => boolean;
+	textOnlyAnnotations?: boolean;
 	onAttachPreviewImage?: ( siteId: string, file: File | string ) => void;
 	// Called when the user navigates within the preview (link clicks,
 	// back/forward) so the parent can keep its `path` in sync without
@@ -121,6 +125,7 @@ function SitePreviewContent( {
 	onSendAnnotations,
 	onStartAnnotating,
 	onAttachPreviewImage,
+	textOnlyAnnotations = false,
 	onPathChange,
 	collapsed = false,
 	inactive = false,
@@ -176,14 +181,19 @@ function SitePreviewContent( {
 		sendCommand,
 		jump,
 	} );
-	const siteDesign = useSiteDesign( site );
+	const siteDesign = useSiteDesign( site, {
+		showing: activeSurfaceKey === 'design' && ! inactive && ! collapsed,
+	} );
 	const onDesignReady = useCallback(
 		( inspectorReady: boolean ) => patchSurface( 'design', { inspectorReady } ),
 		[ patchSurface ]
 	);
 	const annotations = useSiteAnnotations( site.id );
 	// Surfaces Studio draws itself, with no page to load.
-	const rendered = activeSurfaceKey === 'design' || activeSurfaceKey === 'email';
+	const rendered =
+		activeSurfaceKey === 'design' ||
+		activeSurfaceKey === 'email' ||
+		activeSurfaceKey === 'terminal';
 	const { loadingStage, reveal } = useLoadingStage( {
 		siteId: site.id,
 		live,
@@ -194,8 +204,11 @@ function SitePreviewContent( {
 	} );
 	// A live site's front end shows at once, as its visitors see it, and again signed in; WP Admin
 	// has nothing to show before that.
-	const { signingIn, signedIn, signInFrame } = useLivePreviewSignIn( site.id, live );
-	const awaitingSignIn = signingIn && activeRealm === 'admin';
+	const { opening, partition, signingIn, signedIn, signInFrame } = useLivePreviewSignIn(
+		site,
+		live
+	);
+	const awaitingSignIn = opening || ( signingIn && activeRealm === 'admin' );
 	const [ restartReveal, setRestartReveal ] = useState( false );
 	useEffect( () => {
 		if ( isRestarting ) setRestartReveal( true );
@@ -218,7 +231,8 @@ function SitePreviewContent( {
 		!! activeSurface &&
 		loadedFrames[ activeSurfaceKey ] !== getFrameKey( siteUrl, activeSurface );
 	const navigating = canPreview && ! rendered && ( browserState.loading || activeFrameLoading );
-	const canAnnotateSurface = ! blank && activeSurfaceKey !== 'database';
+	const canAnnotateSurface =
+		! blank && activeSurfaceKey !== 'database' && activeSurfaceKey !== 'terminal';
 	const canAnnotate =
 		canAnnotateSurface && ( activeSurfaceKey === 'email' || !! activeSurface?.inspectorReady );
 	// A frame's inspector comes from the bridge its site prints, which a page may lack.
@@ -231,6 +245,7 @@ function SitePreviewContent( {
 		viewportRef,
 		safePath,
 		!! onThumbnail &&
+			activeSurfaceKey !== 'terminal' &&
 			canPreview &&
 			! blank &&
 			! inactive &&
@@ -371,7 +386,8 @@ function SitePreviewContent( {
 		availableSize.height,
 		setAnnotationAnchor,
 	] );
-	const pageTools = activeSurfaceKey === 'site' || activeSurfaceKey === 'design';
+	const pageTools =
+		! textOnlyAnnotations && ( activeSurfaceKey === 'site' || activeSurfaceKey === 'design' );
 	const annotationTools = useAnnotationTools( {
 		siteId: site.id,
 		enabled: canAnnotate && pageTools && ! inactive && ! collapsed,
@@ -444,7 +460,7 @@ function SitePreviewContent( {
 	const openExternal = live
 		? () => {
 				trackOpen( safePath, 'external' );
-				void connector.openExternalUrl( resolvePreviewUrl( siteUrl, safePath, true ) );
+				void connector.openExternalUrl( resolvePreviewUrl( siteUrl, safePath, true ), site.id );
 		  }
 		: rendered
 		? undefined
@@ -506,6 +522,8 @@ function SitePreviewContent( {
 			? __( 'Open a project page to annotate.' )
 			: activeSurfaceKey === 'database'
 			? __( 'Not available for Database' )
+			: activeSurfaceKey === 'terminal'
+			? __( 'Not available for Terminal' )
 			: missingFrameInspector && ! navigating
 			? __( 'This page can’t be annotated' )
 			: undefined,
@@ -559,7 +577,10 @@ function SitePreviewContent( {
 			data-browser-bar={ showBrowserBar || undefined }
 			aria-label={ __( 'Panel' ) }
 		>
-			{ showBrowserBar && ( narrow || activeSurfaceKey !== 'email' ) ? header : null }
+			{ showBrowserBar &&
+			( narrow || ( activeSurfaceKey !== 'email' && activeSurfaceKey !== 'terminal' ) )
+				? header
+				: null }
 			{ showBrowserBar && responsiveEnabled ? (
 				<ResponsiveToolbar
 					siteId={ site.id }
@@ -629,6 +650,21 @@ function SitePreviewContent( {
 									</SurfaceLayer>
 								);
 							}
+							if ( key === 'terminal' ) {
+								const terminalId = getTerminalId( surface.path );
+								return (
+									<SurfaceLayer key={ key } active={ active }>
+										{ terminalId && (
+											<TerminalView
+												key={ terminalId }
+												terminalId={ terminalId }
+												active={ active && ! collapsed && ! inactive }
+												onTitleChange={ onTitleChange }
+											/>
+										) }
+									</SurfaceLayer>
+								);
+							}
 							const frameKey = getFrameKey( siteUrl, surface );
 							const requestedUrl = resolvePreviewUrl(
 								siteUrl,
@@ -692,7 +728,9 @@ function SitePreviewContent( {
 											key={ `${ site.id }-${ key }#${ signedIn }` }
 											url={ frameSrc }
 											followRedirects={ live }
+											partition={ partition }
 											colorScheme={ previewBrowser.colorScheme }
+											allowImageAttachment={ !! onAttachPreviewImage }
 											reloadNonce={ surface.reloadNonce }
 											// phpMyAdmin isn't an annotation target, so the
 											// inspector never goes near it, nor a live site's page
@@ -710,7 +748,7 @@ function SitePreviewContent( {
 													: undefined
 											}
 											{ ...inspectorProps }
-											annotationTool={ annotationTools.tool }
+											annotationTool={ textOnlyAnnotations ? 'select' : annotationTools.tool }
 											clearSelection={ annotationTools.clearSelection }
 											browserCommand={ surface.browserCommand }
 											onBrowserStateChange={ publishBrowserState }
@@ -726,7 +764,7 @@ function SitePreviewContent( {
 										<FrameSurface
 											inspector={ key === 'site' && ! inactive }
 											{ ...inspectorProps }
-											annotationTool={ annotationTools.tool }
+											annotationTool={ textOnlyAnnotations ? 'select' : annotationTools.tool }
 											clearSelection={ annotationTools.clearSelection }
 											onOpenLinkInTab={
 												! inactive && ! collapsed && active ? onOpenLinkInTab : undefined
@@ -803,6 +841,8 @@ function SitePreviewContent( {
 					/>
 					{ ! inactive && ! blank && canAnnotateSurface ? (
 						<AnnotationOverlay
+							textOnly={ textOnlyAnnotations }
+							directSendOnly={ textOnlyAnnotations }
 							toolsRef={ annotationToolsRef }
 							siteId={ site.id }
 							anchor={ annotationAnchor }

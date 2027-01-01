@@ -13,6 +13,7 @@ import {
 } from '@studio/common/lib/sync/build-sync-event-props';
 import { formatRemoteEnvironment } from '@studio/common/lib/sync/remote-environment';
 import { PullCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
+import { parseRemoteSite } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import chalk from 'chalk';
 import { saveCheckpointBefore } from 'cli/lib/checkpoints';
@@ -310,7 +311,7 @@ async function pullSite(
 	run.siteId = site.id;
 	onSiteLoaded( site.id );
 
-	let identifier = remoteSite;
+	let { identifier } = parseRemoteSite( remoteSite );
 	let pickedConnected = false;
 	if ( ! identifier ) {
 		const connected = await connectedSites( 'wpcom', site.id );
@@ -441,7 +442,9 @@ async function pullSite(
 			} finally {
 				await disconnectFromDaemon();
 			}
-			const pulledAt = isFullPull( selection ) ? Date.now() : undefined;
+			const startedAt = Date.now();
+			const databaseSyncedAt = selection.skipDatabase ? undefined : startedAt;
+			const pulledAt = isFullPull( selection ) ? startedAt : undefined;
 			const plan = planReprintPull(
 				studioMetadata,
 				apiUrl,
@@ -558,12 +561,14 @@ async function pullSite(
 						sourceSite.wpComSite,
 						pulledAt === undefined
 							? undefined
-							: { syncedAt: pulledAt, versionId: localVersionId ?? undefined }
+							: { syncedAt: pulledAt, versionId: localVersionId ?? undefined },
+						databaseSyncedAt
 					);
 				} else {
 					await rememberRemoteSite( 'wpcom', site.id, sourceSite.wpComSite, {
 						synced: 'pull',
 						localVersionId,
+						databaseSyncedAt,
 					} );
 				}
 			} catch ( error ) {

@@ -1,0 +1,7 @@
+---
+title: "Mosaic split"
+description: "The first screen is a wall of photographs in even tiles, with the name in a plain tile at the center of them, beside a slim panel of color that rests its headline, a few links, and the button at the bottom. The tile is the unit of the whole site: pictures, words, and flat color share one tight grid."
+compositions: "The composed sections stand between the tiled walls."
+---
+Build: the hero is an `alignfull` grid, `grid-template-columns: minmax(0, 2.6fr) minmax(260px, 1fr)`, one viewport high including the header. The wall is a group with the grid layout in its markup (`"layout":{"type":"grid","columnCount":3}`), three equal rows, a 4px gap, eight image blocks with `object-fit: cover`, and the middle tile a group with a contrasting background and the name centered in it. The wall fills its column to the panel and to the foot of the screen, and the tiles take whatever proportion that gives them. The eight pictures are all different and vary in distance: the place, the hands, the things themselves up close, one texture. The panel is a flex column with `justify-content: flex-end`. Two later sections are tiled again with the same gap and other counts, such as two rows of four, and in each one or two tiles hold words or a flat color instead of a picture; a list of products or people is a natural wall. Inner pages open with a single row of tiles, their title in one of them.
+Fallback: on mobile the wall keeps three columns at a square ratio with the name in the middle, and the panel follows it.

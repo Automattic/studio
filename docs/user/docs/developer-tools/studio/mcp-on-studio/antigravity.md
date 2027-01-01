@@ -4,12 +4,12 @@ Install the WordPress Studio plugin in Google Antigravity with one `agy` command
 
 The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named `wordpress-studio`, and the WordPress Studio skills to Antigravity. It carries its own WordPress Studio CLI, so you don’t need anything else. Antigravity keeps installed plugins in a read-only folder, so the plugin unpacks its WordPress Studio CLI in the data folder Antigravity gives it, and replaces that copy when the plugin updates.
 
-**Applies to:** Google Antigravity, with its `agy` command in your terminal. The steps match WordPress Studio 2.7.0, and the WordPress Studio app is optional. The **Agents** page in WordPress Studio doesn’t list Antigravity, so you install the plugin from the terminal. You don’t need a WordPress.com account for local sites. To work on WordPress.com sites, create previews, or publish, log in to WordPress.com when the agent asks.
+**Applies to:** Google Antigravity, with its `agy` command in your terminal. The steps match WordPress Studio 2.7.0, and the WordPress Studio app is optional. The **AI apps** page in WordPress Studio doesn’t list Antigravity, so you install the plugin from the terminal. You don’t need a WordPress.com account for local sites. To work on WordPress.com sites, create previews, or publish, log in to WordPress.com when the agent asks.
 
 ## Before you start
 
 - Google Antigravity, installed and signed in, with the `agy` command in your terminal.
-- Node.js 22 or later on your `PATH`. The plugin starts its MCP server with `node`.
+- Node.js 22.15 or later on your `PATH`. The plugin starts its MCP server with `node`.
 
 ## Install the plugin
 
@@ -43,9 +43,9 @@ Replace Coffee Shop with the name of one of your sites. Previews need a WordPres
 
 ## Troubleshooting
 
-### Why isn’t Antigravity on the Agents page?
+### Why isn’t Antigravity on the AI apps page?
 
-The **Agents** page in WordPress Studio supports Claude Code, Codex, Cursor, and Grok Build. For Antigravity, run the `agy plugin install` command above.
+The **AI apps** page in WordPress Studio supports Claude Code, Codex, Cursor, and Grok Build. For Antigravity, run the `agy plugin install` command above.
 
 ### Why doesn’t Antigravity see WordPress Studio after I install the plugin?
 

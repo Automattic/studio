@@ -4,11 +4,13 @@ import {
 	isSyncCancelledError,
 	PREVIEW_SYNC_ID,
 } from '@studio/common/lib/sync/cancel';
+import { LIVE_CHANGED_CODE } from '@studio/common/lib/sync/live-changes';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { getAccountJourney, completeAccountJourney } from '@/data/account-analytics';
 import {
+	clearToast,
 	getVisibleToasts,
 	openStudioLogsAction,
 	toast,
@@ -54,6 +56,14 @@ export function useSyncNoticeVisibility( siteId: string, open: boolean, keepLive
 		const panels = openSyncPanels.get( siteId ) ?? new Map< symbol, boolean >();
 		panels.set( owner, keepLiveNotices );
 		openSyncPanels.set( siteId, panels );
+		const activity = getSyncActivity( siteId );
+		if (
+			activity?.kind === 'error' &&
+			activity.direction === 'push' &&
+			activity.code === LIVE_CHANGED_CODE
+		) {
+			clearToast( `push-${ siteId }` );
+		}
 		return () => {
 			panels.delete( owner );
 			if ( panels.size ) return;
@@ -347,7 +357,27 @@ export function useSettleSync() {
 					}
 				);
 			} else if ( settled.kind === 'error' ) {
-				if ( isPush ) {
+				if ( isPush && settled.code === LIVE_CHANGED_CODE ) {
+					if ( openSyncPanels.has( siteId ) ) {
+						clearToast( noticeId );
+					} else {
+						toast.warning( __( 'Publish paused' ), {
+							id: noticeId,
+							description: settled.summary ?? settled.message,
+							action: {
+								label: __( 'Open Publish' ),
+								onClick: () =>
+									openHeaderPanelRef.current( {
+										panel: 'publish',
+										view: 'publish',
+										siteId,
+										provider: settled.provider as SitesProviderId | undefined,
+										remoteSiteId: settled.remoteSiteId,
+									} ),
+							},
+						} );
+					}
+				} else if ( isPush ) {
 					toast.error( __( 'Publishing didn’t finish' ), {
 						id: noticeId,
 						description: settled.message,

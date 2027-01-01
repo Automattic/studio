@@ -1,4 +1,5 @@
 import type { SiteInfo } from './types';
+import type { Completer } from '@studio/agent/core/completion';
 import type { ImageGenerator } from '@studio/agent/core/image-generation';
 import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 import type { SiteListItem } from '@studio/common/lib/cli-events';
@@ -8,8 +9,14 @@ import type {
 	TracksEventName,
 	TracksProps,
 } from '@studio/common/lib/record-tracks-event';
+import type { UiControlAction, UiControlResult } from '@studio/agent/protocol/ui-control';
+import type {
+	UserPreferences,
+	UserPreferencesPatch,
+} from '@studio/common/lib/user-settings/user-preferences';
 import type { SiteFileAccess } from '@studio/common/lib/site-file-access';
 import type { WpEnvironmentType } from '@studio/common/lib/wp-environment-type';
+import type { AgentTerminals } from '@studio/common/lib/terminal/types';
 import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 import type { SiteStatus } from '@studio/common/types/site-status';
 import type { Snapshot } from '@studio/common/types/snapshot';
@@ -99,6 +106,11 @@ interface HostSites {
 		onProgress: ProgressCallback
 	): Promise< { warnings: string[] } >;
 	isRunning( site: HostSite ): Promise< boolean >;
+	// The copy is stopped.
+	copy(
+		site: HostSite,
+		onProgress: ProgressCallback
+	): Promise< Pick< HostSite, 'name' | 'path' > >;
 	import( site: HostSite, file: string, onProgress: ProgressCallback ): Promise< void >;
 	export(
 		site: HostSite,
@@ -150,12 +162,15 @@ interface HostSync {
 	// The remote sites the local site is connected to, on every provider this
 	// host publishes to.
 	connectedSites( site: HostSite ): Promise< HostRemoteSite[] >;
+	// `overwriteLiveChanges` pushes the database even though the live site changed since the
+	// last sync; without it, such a push fails and says what changed.
 	push(
 		site: HostSite,
 		options: string,
 		remoteSite: string | undefined,
 		onProgress: ProgressCallback,
-		signal?: AbortSignal
+		signal?: AbortSignal,
+		flags?: { overwriteLiveChanges?: boolean }
 	): Promise<
 		| ( Pick< SyncSite, 'name' | 'url' > &
 				Partial< Pick< SyncSite, 'isStaging' | 'environmentType' > > )
@@ -229,6 +244,24 @@ export interface StudioAgentUi {
 	showArtifact( artifact: StudioChatArtifactData ): Promise< void > | void;
 	// Reloads the site preview the app shows.
 	reloadPreview(): void;
+	// The terminals the app shows next to a site's preview, when it has them.
+	terminals?: AgentTerminals;
+	// Does something in the app as the user would, such as opening a tab or archiving a chat,
+	// and returns what the app answers: the ui_* tools.
+	control?( action: UiControlAction, signal?: AbortSignal ): Promise< UiControlResult >;
+	// The app's settings, in the config file every Studio app shares: the ui_settings tool.
+	settings?: {
+		read(): Promise< UserPreferences >;
+		// Saves the patches in order, then tells the app that shows the chat which keys changed.
+		write( patches: UserPreferencesPatch[], keys: string[] ): Promise< void >;
+	};
+}
+
+export interface HostDesignModel {
+	// The provider that runs it.
+	id: string;
+	provider: string;
+	label: string;
 }
 
 // What the app running the agent provides. The agent never imports an app:
@@ -259,6 +292,14 @@ export interface StudioAgentHost {
 	// Image generation through a connected provider that offers it, or nothing
 	// when none does: generate_images and the imagery prompt sections.
 	imageGenerator?(): Promise< ImageGenerator | undefined >;
+	// The model that designs a site: the design model of the provider the user picked from
+	// `designModels`, otherwise of the chat's.
+	completer?( provider?: string ): Promise< Completer | undefined >;
+	// The models the user can pick from to design a site, the recommended one first.
+	designModels?(): Promise< HostDesignModel[] >;
+	// The agent is another app's, whose model no tool can call: it designs a site by answering the
+	// design steps' questions itself, unless the user picks from `designModels`.
+	agentDesigns?: boolean;
 	// Opens a live site, as `<provider>:<id>`, whose provider lets the agent change it with WP-CLI
 	// and its files; nothing for another provider's. The file tools and the tools that change a site then work there.
 	openLiveSite?(

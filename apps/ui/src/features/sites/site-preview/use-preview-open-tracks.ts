@@ -7,6 +7,7 @@ export function usePreviewOpenTracks() {
 	return useCallback(
 		( path: string, browser: 'internal' | 'external' = 'internal' ) => {
 			const realm = getPreviewRealm( path );
+			if ( realm === 'terminal' ) return;
 			if ( browser === 'external' && ( realm === 'design' || realm === 'email' ) ) return;
 			try {
 				void connector

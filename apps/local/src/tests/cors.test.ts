@@ -44,3 +44,14 @@ it( 'answers a `studio ui` origin and refuses any other', async () => {
 	expect( ( await healthFrom( 'null' ) ).statusCode ).toBe( 403 );
 	expect( ( await healthFrom( 'https://evil.test' ) ).statusCode ).toBe( 403 );
 } );
+
+it( 'allows the assigned loopback port when starting on port zero', async () => {
+	for ( const origin of [ server.url, `http://127.0.0.1:${ server.port }` ] ) {
+		const response = await healthFrom( origin );
+		expect( response.statusCode ).toBe( 200 );
+		expect( response.headers[ 'access-control-allow-origin' ] ).toBe( origin );
+	}
+
+	expect( ( await healthFrom( 'http://localhost:0' ) ).statusCode ).toBe( 403 );
+	expect( ( await healthFrom( 'http://127.0.0.1:0' ) ).statusCode ).toBe( 403 );
+} );

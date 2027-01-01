@@ -5,7 +5,7 @@ The composer command tray shows actions and skills above the chat input. **Add**
 ## Writing a row
 
 - Give the title a short, sentence-case label without a period. Start actions with a verb where it reads naturally, as in **Add files**. Reuse the established name and icon when the same action appears elsewhere.
-- Show only the title for actions. Skills can include a short description of what they do, such as **Performance audit** with “Find what slows a page down.”
+- Show only the title for actions. Skills can include a short description of what they do, such as **Performance audit** with “Find what slows a page down.” When the person types the command, the row ends with its name, such as `/need-for-speed`, since the agent and the docs refer to skills by it.
 - Use words someone would type to find the command. Search matches the command name, title, and description. Check the wording against what the action actually does and the terms used on its destination screen. For product terminology and voice, see the [WordPress Studio messaging framework](https://fieldguide.automattic.com/wordpress-com-messaging-guide/wordpress-studio-messaging-framework/).
 
 ## Adding or changing a command

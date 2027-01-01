@@ -11,6 +11,7 @@ import {
 } from '@studio/agent/protocol/chat-artifacts';
 import {
 	isStudioCustomEntryOfType,
+	type StudioBotTurnData,
 	type StudioChatAttachmentSummary,
 	type StudioCustomEntry,
 } from '@studio/agent/protocol/sessions/entry-types';
@@ -50,6 +51,8 @@ type RenderItem =
 	| { kind: 'branch-origin'; key: string; sessionId: string; entryId: string }
 	| {
 			kind: 'user-text';
+			// The automation that sent it.
+			automation?: string;
 			timestamp: number | null;
 			entryId?: string;
 			reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
@@ -69,6 +72,8 @@ type RenderItem =
 			text: string;
 			messageText: string;
 			agent?: string;
+			// As the chat recorded the agent's name.
+			agentName?: string;
 			copyText?: string;
 			streaming?: boolean;
 	  }
@@ -94,7 +99,7 @@ type RenderItem =
 	| { kind: 'gallery-update'; key: string; update: GalleryUpdate; undone: string[] }
 	| { kind: 'progress'; key: string; text: string }
 	| { kind: 'checkpoint-saving'; key: string; siteId: string; first: boolean }
-	| { kind: 'error-marker'; key: string; message: string };
+	| { kind: 'error-marker'; key: string; message: string; refusedBy?: string };
 
 // A turn’s collapsible activity and elapsed time.
 export interface TurnActivity {
@@ -112,6 +117,8 @@ export type TranscriptItem = Exclude< RenderItem, { kind: 'progress' } > | TurnA
 interface PiAssistantContentBlock {
 	type: 'text' | 'toolCall' | 'thinking';
 	text?: string;
+	// Who wrote this text, when several of a site's agents answered.
+	agent?: string;
 	id?: string;
 	name?: string;
 	arguments?: Record< string, unknown >;
@@ -146,11 +153,33 @@ function isPromptEntry( entry: SessionEntry ): entry is StudioCustomEntry< 'stud
 	);
 }
 
+type Bot = NonNullable< StudioBotTurnData[ 'bot' ] >;
+
+/** The bot whose turn it is, when it isn't Studio. */
+export function getAnsweringBot( entries: SessionEntry[] ): Bot | undefined {
+	return entries
+		.filter( ( entry ) => isStudioCustomEntryOfType( entry, 'studio.bot_turn' ) )
+		.at( -1 )?.data?.bot;
+}
+
+export function getStudioReplyKeys( items: TranscriptItem[], showStudioAvatar: boolean ): string[] {
+	const replies = items.flatMap( ( item ) => {
+		const reply = ( item.kind === 'activity' ? item.items : [ item ] ).find(
+			( { kind } ) => kind === 'assistant-text'
+		);
+		return reply?.kind === 'assistant-text' ? [ reply ] : [];
+	} );
+	return showStudioAvatar || replies.some( ( { agent } ) => agent )
+		? replies.filter( ( { agent } ) => ! agent ).map( ( { key } ) => key )
+		: [];
+}
+
 function collectAssistantMessageItems(
 	items: RenderItem[],
 	entry: SessionEntry,
 	entryIndex: number,
-	resultsByToolCallId?: Map< string, NormalizedToolResult >
+	resultsByToolCallId?: Map< string, NormalizedToolResult >,
+	bot?: Bot
 ): void {
 	const message = ( entry as { message?: unknown } ).message as PiAssistantMessageLike | undefined;
 	if ( ! message || message.role !== 'assistant' || ! Array.isArray( message.content ) ) {
@@ -179,8 +208,13 @@ function collectAssistantMessageItems(
 					key: `${ entryIndex }:${ blockIndex }:text`,
 					text,
 					messageText: fullMessageText,
-					...( block === textBlocks[ 0 ] &&
-						message.provider === 'a2a' && { agent: message.agent || 'site-agent' } ),
+					agent:
+						block.agent ??
+						( block !== textBlocks[ 0 ]
+							? undefined
+							: bot?.id ??
+							  ( message.provider === 'a2a' ? message.agent || 'site-agent' : undefined ) ),
+					agentName: bot?.name,
 					copyText: block === lastTextBlock ? fullMessageText : undefined,
 					streaming: streaming || undefined,
 				} );
@@ -219,10 +253,11 @@ export function appendStreamingReply(
 	items: TranscriptItem[],
 	reply: SessionEntry,
 	entryIndex: number,
-	startedAt: number | null
+	startedAt: number | null,
+	bot?: Bot
 ): TranscriptItem[] {
 	const rendered: RenderItem[] = [];
-	collectAssistantMessageItems( rendered, reply, entryIndex );
+	collectAssistantMessageItems( rendered, reply, entryIndex, undefined, bot );
 	const replyItems = rendered.filter( ( item ) => item.kind === 'assistant-text' );
 	for ( let index = items.length - 1; index >= 0; index-- ) {
 		const item = items[ index ];
@@ -327,6 +362,8 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 	const items: RenderItem[] = [];
 	const foldedReplies = new Set< SessionEntry >();
 	const branchOrigin = getBranchOrigin( entries );
+	// Whose replies these are, when they aren't Studio's.
+	let bot: Bot | undefined;
 	for ( let entryIndex = 0; entryIndex < entries.length; entryIndex += 1 ) {
 		const entry = entries[ entryIndex ];
 		if ( entry === branchOrigin && branchOrigin.data?.sessionId && branchOrigin.data.entryId ) {
@@ -374,6 +411,7 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 			}
 			items.push( {
 				kind: 'user-text',
+				automation: data.automation?.name,
 				timestamp,
 				entryId: data.inputId ?? entry.id,
 				reply: data.reply,
@@ -386,8 +424,13 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 			continue;
 		}
 
+		if ( isStudioCustomEntryOfType( entry, 'studio.bot_turn' ) ) {
+			bot = entry.data?.bot;
+			continue;
+		}
+
 		if ( entry.type === 'message' ) {
-			collectAssistantMessageItems( items, entry, entryIndex, resultsByToolCallId );
+			collectAssistantMessageItems( items, entry, entryIndex, resultsByToolCallId, bot );
 			continue;
 		}
 
@@ -522,6 +565,7 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 					kind: 'error-marker',
 					key: `${ entryIndex }:error`,
 					message: ( data.errorMessage ?? '' ).replace( ANSI_STYLE_SEQUENCE, '' ),
+					...( data.refusedBy && { refusedBy: data.refusedBy } ),
 				} );
 			}
 			continue;

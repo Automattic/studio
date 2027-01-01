@@ -15,14 +15,17 @@ import {
 	ToolbarButton,
 } from '@studio/ds';
 import {
+	BookOpenIcon,
 	ChevronDownIcon,
 	ExternalLinkIcon,
 	GlobeIcon,
 	PencilIcon,
 	TrashIcon,
+	UsersIcon,
 } from '@studio/ds/icons';
 import { getProvider } from '@studio/providers';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -35,13 +38,15 @@ import { getEnvironmentLabel, getSiteType, siteIcons } from '@/data/site-environ
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { sitePinKey, useSidebarPreferences, useSidebarPins } from '@/data/queries/use-sidebar-pins';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
-import { useOpenNewChat } from '@/data/use-open-site';
+import { useUserPreferences } from '@/data/queries/use-user-preferences';
+import { canStartSiteChat, useOpenNewChat } from '@/data/use-open-site';
 import { CopyLinkMenuItem } from '@/features/clipboard';
 import { getRemoteSiteScreenshot, SiteCard } from '@/features/site-card';
 import { useItemShortcuts } from '@/features/sites/use-item-shortcuts';
 import { useDeleteBlockedReason } from '../site-menu';
 import { SiteNewChatMenuItem, SitePinMenuItem } from '../site-menu/shared-items';
 import styles from '../site-menu/style.module.css';
+import { SiteInvitesDialog } from '../site-invites';
 import { useSiteSectionMenu } from '../site-section-menu';
 import type { SiteDetails } from '@/data/core';
 
@@ -49,6 +54,7 @@ import type { SiteDetails } from '@/data/core';
 export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: () => void } = {} ) {
 	const connector = useConnector();
 	const openNewChat = useOpenNewChat();
+	const navigate = useNavigate();
 	const { isPinned, togglePin } = useSidebarPins();
 	const [ removing, setRemoving ] = useState< 'remove' | 'delete' >();
 	const url = site.liveRemote?.site.preview?.shareUrl ?? site.url ?? '';
@@ -62,6 +68,11 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 		remote?.provider === 'wpcom' &&
 		remote.site.preview &&
 		( connector.capabilities.localMachine || connector.removeLiveSite );
+	const [ inviting, setInviting ] = useState( false );
+	const { data: preferences } = useUserPreferences();
+	// Only a server Studio runs commands on can take invites from here.
+	const canInvite =
+		!! preferences?.multiplayer && remote?.provider === 'ssh' && !! site.agents?.length;
 	const togglePinned = () => togglePin( sitePinKey( site.id ) );
 	const [ renaming, setRenaming ] = useState( false );
 	const rename = () => setRenaming( true );
@@ -75,7 +86,14 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 			onOpen?.();
 			openNewChat( site.id );
 		},
-		openSite: () => void connector.openExternalUrl( url ),
+		knowledge:
+			preferences?.multiplayer && remote && site.agents?.length
+				? () => {
+						onOpen?.();
+						void navigate( { to: '/workspace/knowledge', search: { site: site.id } } );
+				  }
+				: undefined,
+		openSite: () => void connector.openExternalUrl( url, site.id ),
 		manageOnWpcom: wpcomDashboardUrl
 			? () => void connector.openExternalUrl( wpcomDashboardUrl )
 			: undefined,
@@ -83,6 +101,10 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 		rename,
 		renameDialog: renaming && (
 			<RenameLiveSiteDialog site={ site } onClose={ () => setRenaming( false ) } />
+		),
+		invite: canInvite ? () => setInviting( true ) : undefined,
+		inviteDialog: inviting && (
+			<SiteInvitesDialog site={ site } onClose={ () => setInviting( false ) } />
 		),
 		remove: removable ? () => setRemoving( 'remove' ) : undefined,
 		delete: deletable ? () => setRemoving( 'delete' ) : undefined,
@@ -283,7 +305,15 @@ export function LiveSiteMenuItems( {
 	const deleteBlocked = useDeleteBlockedReason( [ actions.site ], busy );
 	return (
 		<div className={ styles.items }>
-			{ showNewChat && <SiteNewChatMenuItem newChat={ actions.newChat } /> }
+			{ showNewChat && canStartSiteChat( actions.site ) && (
+				<SiteNewChatMenuItem newChat={ actions.newChat } />
+			) }
+			{ actions.knowledge && (
+				<Menu.Item onClick={ actions.knowledge }>
+					<BookOpenIcon />
+					{ __( 'Knowledge' ) }
+				</Menu.Item>
+			) }
 			<Menu.Item onClick={ actions.openSite }>
 				<ExternalLinkIcon />
 				{ __( 'Open in Browser' ) }
@@ -296,6 +326,12 @@ export function LiveSiteMenuItems( {
 			) }
 			{ ! actions.site.liveRemote?.site.preview && (
 				<CopyLinkMenuItem url={ actions.url } showCopyNotice />
+			) }
+			{ actions.invite && (
+				<Menu.Item onClick={ actions.invite }>
+					<UsersIcon />
+					{ __( 'Invite people' ) }
+				</Menu.Item>
 			) }
 			<Menu.Separator />
 			<SitePinMenuItem pinned={ actions.pinned } togglePin={ actions.togglePin } />
@@ -356,6 +392,7 @@ export function LiveSiteMenu( { site }: { site: SiteDetails } ) {
 				</Menu.Popup>
 			</Menu.Root>
 			{ sectionDialog }
+			{ actions.inviteDialog }
 			{ actions.renameDialog }
 			{ actions.removeDialog }
 		</>

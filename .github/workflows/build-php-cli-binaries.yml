@@ -226,6 +226,9 @@ jobs:
             # lacks it. This is the same URL SPC uses in config/source.json at the
             # spc_ref above — keep it in sync when bumping spc_ref.
             --custom-url="sqlite:https://www.sqlite.org/2024/sqlite-autoconf-3450200.tar.gz"
+            # Build libheif from source: the prebuilt is 1.21.2, and before 1.23.0
+            # every AVIF written with an alpha channel leaks its encoder threads.
+            --custom-url="libheif:https://github.com/strukturag/libheif/releases/download/v1.23.7/libheif-1.23.7.tar.gz"
             --ignore-cache-sources=php-src
             --prefer-pre-built
           )

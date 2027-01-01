@@ -28,13 +28,30 @@ export const publishTargetQueryKey = ( siteId: string ) => [ 'publish-target', s
 export const remotePublishTargetKey = ( provider: SitesProviderId, id: string | number ) =>
 	`${ provider }:site:${ id }`;
 
+// Sites the user can only access through channels or bots are only for Multiplayer mode.
+export async function fetchAccountSites< Id extends SitesProviderId >(
+	connector: Connector,
+	provider: Id
+) {
+	const sites = ( await connector.listAccountSites( provider ) ) as AccountSite< Id >[];
+	const { agentsOnly } = getProviderSites( provider );
+	const isHidden = ( site: AccountSite< Id > ) =>
+		!! ( ( site.agents || site.hasChannels ) && agentsOnly?.( site ) );
+	if ( ! sites.some( isHidden ) || ( await connector.getUserPreferences() ).multiplayer ) {
+		return sites;
+	}
+	return sites.map( ( site ) =>
+		isHidden( site ) ? { ...site, agents: undefined, hasChannels: undefined } : site
+	);
+}
+
 export function accountSitesQuery< Id extends SitesProviderId >(
 	connector: Connector,
 	provider: Id
 ) {
 	return {
 		queryKey: accountSitesQueryKey( provider ),
-		queryFn: async () => ( await connector.listAccountSites( provider ) ) as AccountSite< Id >[],
+		queryFn: () => fetchAccountSites( connector, provider ),
 		staleTime: 5 * 60 * 1000,
 	};
 }

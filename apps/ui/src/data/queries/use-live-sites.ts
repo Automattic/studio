@@ -36,7 +36,7 @@ export function isLiveSiteId( id: string | undefined ): boolean {
 }
 
 function toLiveSites( provider: SitesProviderId, sites: AccountSite[] | undefined ): SiteDetails[] {
-	const { live, liveIssue } = getProviderSites( provider );
+	const { live, liveIssue, agentsOnly } = getProviderSites( provider );
 	return ( sites ?? [] )
 		.filter( ( site ) => site.inSidebar !== false && live?.( site ) )
 		.map( ( site ) => ( {
@@ -55,6 +55,8 @@ function toLiveSites( provider: SitesProviderId, sites: AccountSite[] | undefine
 					? site.visibility
 					: undefined,
 			agents: site.agents,
+			hasChannels: site.hasChannels,
+			agentsOnly: agentsOnly?.( site ),
 			url: site.url,
 			path: '',
 			port: 0,
@@ -184,4 +186,11 @@ export function useSiteExists( siteId: string | undefined ): boolean | undefined
 	if ( ! remote ) return local?.some( ( site ) => site.id === siteId );
 	if ( live.data.some( ( site ) => site.id === siteId ) ) return true;
 	return live.isPending || live.isError ? undefined : false;
+}
+
+/** The live sites that have bots of their own. */
+export function useLiveBotSites(): SiteDetails[] {
+	return (
+		useWorkspaceSites()?.filter( ( { id, agents } ) => isLiveSiteId( id ) && agents?.length ) ?? []
+	);
 }

@@ -15,7 +15,9 @@
  * itself otherwise. Tagged `e2e`, which the CLI E2E Tests job runs (see docs/testing.md).
  */
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
+import * as tar from 'tar';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
 	cleanupCliEnv,
@@ -164,14 +166,11 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio import', () => {
 		env = setupCliEnv();
 	} );
 
-	// Stop everything and remove the isolated env even if a case failed, so no
-	// daemon/server/port leaks. `stop --all` also kills the isolated daemon.
 	afterAll( async () => {
 		if ( ! env ) {
 			return;
 		}
-		await runCli( [ 'site', 'stop', '--all' ], env );
-		cleanupCliEnv( env );
+		await cleanupCliEnv( env );
 		env = undefined;
 	}, 60_000 );
 
@@ -202,6 +201,166 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio import', () => {
 			}
 		);
 	}
+
+	it(
+		'switches to the table prefix of an imported database',
+		{ tags: [ 'e2e' ], timeout: 240_000 },
+		async () => {
+			if ( ! env ) {
+				throw new Error( 'CLI e2e env was not initialised' );
+			}
+
+			const source = await createStoppedSite( env, 'Prefix Source', 'prefix-source' );
+			const target = await createStoppedSite( env, 'Prefix Import', 'prefix-target' );
+			const prefixed = path.join( env.root, 'prefixed.sql' );
+			const original = path.join( env.root, 'original.sql' );
+			const plugin = path.join( env.root, 'plugin.sql' );
+			const exported = await runCli(
+				[ 'export', original, '--mode', 'db', '--path', source ],
+				env
+			);
+			expect( exported.code, exported.stderr ).toBe( 0 );
+			// Some tools write each table's DROP and CREATE on one line.
+			fs.writeFileSync(
+				prefixed,
+				fs
+					.readFileSync( original, 'utf8' )
+					.replace( /wp_/g, 'custom_' )
+					.replace( /;\s*CREATE TABLE/g, '; CREATE TABLE' )
+			);
+			fs.writeFileSync( plugin, 'CREATE TABLE `my_options` (`id` int);\n' );
+
+			const site = readConfigFile( env ).sites.find( ( entry ) => entry.path === target );
+			for ( const file of [ prefixed, plugin ] ) {
+				const imported = await runCli( [ 'import', file, '--path', target ], env );
+				expect( imported.code, imported.stderr ).toBe( 0 );
+				expect( ( await wpLines( env, target, 'config', 'get', 'table_prefix' ) ).at( -1 ) ).toBe(
+					'custom_'
+				);
+				expect( ( await wpLines( env, target, 'option', 'get', 'blogname' ) ).at( -1 ) ).toBe(
+					'Prefix Source'
+				);
+				expect( ( await wpLines( env, target, 'option', 'get', 'siteurl' ) ).at( -1 ) ).toBe(
+					`http://localhost:${ String( site?.port ) }`
+				);
+			}
+		}
+	);
+
+	it(
+		'rewrites home links and WordPress subdirectory assets when importing a database',
+		{ tags: [ 'e2e' ], timeout: 240_000 },
+		async () => {
+			if ( ! env ) {
+				throw new Error( 'CLI e2e env was not initialised' );
+			}
+
+			const source = await createStoppedSite( env, 'Subdirectory Source', 'subdirectory-source' );
+			const target = await createStoppedSite( env, 'Subdirectory Import', 'subdirectory-target' );
+			const backup = path.join( env.root, 'subdirectory.sql' );
+			const home = 'https://origin.test';
+			const external = '<a href="https://origin.test.example/about/">External</a>';
+			const escape = ( value: string ) => value.replace( /\//g, '\\/' );
+			const links = ( base: string, core: string ) =>
+				[
+					`<a href="${ base }/about/">About</a>`,
+					`<a href="${ base }/welcome/">Welcome</a>`,
+					`<img src="${ core }/wp-content/picture.png" alt="">`,
+					// Escaped and encoded URLs, as stored in block JSON and query strings.
+					`{"url":"${ escape( core ) }/wp-content/block.png"}`,
+					`<a href="/go?to=${ encodeURIComponent( core ) }%2Fwp-content%2Fa.png">Encoded</a>`,
+					// Bare URLs next to punctuation.
+					`url(${ base }) "${ base }" ${ base },`,
+					external,
+				].join( ' ' );
+			await wpLines(
+				env,
+				source,
+				'post',
+				'create',
+				'--post_title=Subdirectory URL Fixture',
+				'--post_status=publish',
+				`--post_content=${ links( home, `${ home }/w` ) }`
+			);
+			await wpLines( env, source, 'option', 'update', 'home', home );
+			await wpLines( env, source, 'option', 'update', 'siteurl', `http://origin.test/w` );
+
+			const exported = await runCli( [ 'export', backup, '--mode', 'db', '--path', source ], env );
+			expect( exported.code, exported.stderr ).toBe( 0 );
+			const imported = await runCli( [ 'import', backup, '--path', target ], env );
+			expect( imported.code, imported.stderr ).toBe( 0 );
+
+			const site = readConfigFile( env ).sites.find( ( entry ) => entry.path === target );
+			expect( site ).toBeDefined();
+			const local = `http://localhost:${ String( site?.port ) }`;
+			const rows = await wpLines(
+				env,
+				target,
+				'post',
+				'list',
+				'--name=subdirectory-url-fixture',
+				'--fields=post_content',
+				'--format=json'
+			);
+			expect( JSON.parse( rows.at( -1 ) ?? '[]' ) ).toEqual( [
+				{ post_content: links( local, local ) },
+			] );
+			for ( const option of [ 'siteurl', 'home' ] ) {
+				expect( ( await wpLines( env, target, 'option', 'get', option ) ).at( -1 ) ).toBe( local );
+			}
+		}
+	);
+
+	it(
+		'rewrites both addresses when home and siteurl differ only by protocol and www',
+		{ tags: [ 'e2e' ], timeout: 240_000 },
+		async () => {
+			if ( ! env ) {
+				throw new Error( 'CLI e2e env was not initialised' );
+			}
+
+			const source = await createStoppedSite( env, 'Www Source', 'www-source' );
+			const target = await createStoppedSite( env, 'Www Import', 'www-target' );
+			const backup = path.join( env.root, 'www.sql' );
+			const links = ( first: string, second: string ) =>
+				`<a href="${ first }/about/">About</a> <a href="${ second }/contact/">Contact</a>`;
+			await wpLines(
+				env,
+				source,
+				'post',
+				'create',
+				'--post_title=Www URL Fixture',
+				'--post_status=publish',
+				`--post_content=${ links( 'https://origin.test', 'http://www.origin.test' ) }`
+			);
+			await wpLines( env, source, 'option', 'update', 'home', 'https://www.origin.test' );
+			await wpLines( env, source, 'option', 'update', 'siteurl', 'http://origin.test' );
+
+			const exported = await runCli( [ 'export', backup, '--mode', 'db', '--path', source ], env );
+			expect( exported.code, exported.stderr ).toBe( 0 );
+			const imported = await runCli( [ 'import', backup, '--path', target ], env );
+			expect( imported.code, imported.stderr ).toBe( 0 );
+
+			const site = readConfigFile( env ).sites.find( ( entry ) => entry.path === target );
+			expect( site ).toBeDefined();
+			const local = `http://localhost:${ String( site?.port ) }`;
+			const rows = await wpLines(
+				env,
+				target,
+				'post',
+				'list',
+				'--name=www-url-fixture',
+				'--fields=post_content',
+				'--format=json'
+			);
+			expect( JSON.parse( rows.at( -1 ) ?? '[]' ) ).toEqual( [
+				{ post_content: links( local, local ) },
+			] );
+			for ( const option of [ 'siteurl', 'home' ] ) {
+				expect( ( await wpLines( env, target, 'option', 'get', option ) ).at( -1 ) ).toBe( local );
+			}
+		}
+	);
 
 	it(
 		'imports a backup over a Playground site with a randomized database path',
@@ -286,6 +445,144 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio import', () => {
 			expect(
 				( await wpLines( cliEnv, sitePath, 'option', 'get', 'blogname' ) ).at( -1 )
 			).not.toBe( FIXTURE_BLOGNAME );
+		}
+	);
+
+	it(
+		'imports a Jetpack tar that contains macOS AppleDouble and __MACOSX metadata',
+		{ tags: [ 'e2e' ], timeout: 240_000 },
+		async () => {
+			if ( ! env ) {
+				throw new Error( 'CLI e2e env was not initialised' );
+			}
+
+			const extracted = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-appledouble-' ) );
+			try {
+				await tar.extract( {
+					file: path.join( FIXTURES_DIR, 'jetpack-backup.tar.gz' ),
+					cwd: extracted,
+				} );
+				const sqlFiles = fs
+					.readdirSync( path.join( extracted, 'sql' ) )
+					.filter( ( name ) => name.endsWith( '.sql' ) );
+				expect( sqlFiles.length ).toBeGreaterThan( 0 );
+				for ( const sqlFile of sqlFiles ) {
+					fs.writeFileSync(
+						path.join( extracted, 'sql', `._${ sqlFile }` ),
+						Buffer.from( [ 0x00, 0x05, 0x16, 0x07, 0x41, 0x70, 0x70, 0x6c ] )
+					);
+				}
+				fs.writeFileSync(
+					path.join( extracted, 'wp-content', 'uploads', '._mypet-import-marker.txt' ),
+					'appledouble'
+				);
+				fs.mkdirSync( path.join( extracted, '__MACOSX', 'sql' ), { recursive: true } );
+				fs.writeFileSync(
+					path.join( extracted, '__MACOSX', 'sql', `._${ sqlFiles[ 0 ] }` ),
+					'macosx'
+				);
+
+				const archive = path.join( env.root, 'jetpack-appledouble.tar.gz' );
+				await tar.create(
+					{ file: archive, cwd: extracted, gzip: true },
+					fs.readdirSync( extracted )
+				);
+
+				const sitePath = await createStoppedSite(
+					env,
+					'AppleDouble Import E2E Site',
+					'import-appledouble'
+				);
+				const result = await runCli( [ 'import', archive, '--path', sitePath ], env );
+				expect( result.code, result.stderr ).toBe( 0 );
+				assertImportedSiteOnDisk( sitePath );
+				await assertImportedContent( env, sitePath );
+				expect(
+					fs.existsSync(
+						path.join( sitePath, 'wp-content', 'uploads', '._mypet-import-marker.txt' )
+					)
+				).toBe( false );
+			} finally {
+				fs.rmSync( extracted, { recursive: true, force: true } );
+			}
+		}
+	);
+
+	it(
+		'leaves a Before import checkpoint that restores files and database after a failed import',
+		{ tags: [ 'e2e' ], timeout: 300_000 },
+		async () => {
+			if ( ! env ) {
+				throw new Error( 'CLI e2e env was not initialised' );
+			}
+
+			const sitePath = await createStoppedSite(
+				env,
+				'Failed Import Recovery E2E Site',
+				'import-failed-recovery'
+			);
+			const marker = path.join( sitePath, 'wp-content', 'marker.txt' );
+			fs.writeFileSync( marker, 'the user’s own file' );
+			const originalBlogname = ( await wpLines( env, sitePath, 'option', 'get', 'blogname' ) ).at(
+				-1
+			);
+
+			const backupRoot = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-bad-backup-' ) );
+			try {
+				fs.mkdirSync( path.join( backupRoot, 'sql' ), { recursive: true } );
+				fs.mkdirSync( path.join( backupRoot, 'wp-content', 'themes', 'broken-theme' ), {
+					recursive: true,
+				} );
+				fs.writeFileSync(
+					path.join( backupRoot, 'sql', 'db.sql' ),
+					'THIS IS NOT VALID SQL AND SHOULD FAIL THE IMPORT;\n'
+				);
+				fs.writeFileSync(
+					path.join( backupRoot, 'wp-content', 'themes', 'broken-theme', 'style.css' ),
+					'/* Theme Name: Broken */\n'
+				);
+				const archive = path.join( env.root, 'broken-backup.tar' );
+				await tar.create( { file: archive, cwd: backupRoot }, [ 'sql', 'wp-content' ] );
+
+				const failed = await runCli( [ 'import', archive, '--path', sitePath ], env );
+				expect( failed.code ).not.toBe( 0 );
+				expect( failed.stderr ).toContain( 'Database import failed' );
+				expect( failed.stderr ).toContain(
+					'Restore the Before import checkpoint to recover its files and database.'
+				);
+
+				const listed = await runCli(
+					[ 'checkpoint', 'list', '--path', sitePath, '--format', 'json' ],
+					env
+				);
+				expect( listed.code, listed.stderr ).toBe( 0 );
+				const checkpoints = JSON.parse( listed.stdout ) as Array< {
+					id: string;
+					origin: { kind: string };
+				} >;
+				const beforeImport = checkpoints.find(
+					( checkpoint ) => checkpoint.origin.kind === 'import'
+				);
+				expect( beforeImport ).toBeDefined();
+				if ( ! beforeImport ) {
+					throw new Error( 'Before import checkpoint was not saved' );
+				}
+
+				const restored = await runCli(
+					[ 'checkpoint', 'restore', beforeImport.id, '--path', sitePath ],
+					env
+				);
+				expect( restored.code, restored.stderr ).toBe( 0 );
+				expect( fs.readFileSync( marker, 'utf8' ) ).toBe( 'the user’s own file' );
+				expect(
+					fs.existsSync( path.join( sitePath, 'wp-content', 'themes', 'broken-theme' ) )
+				).toBe( false );
+				expect( ( await wpLines( env, sitePath, 'option', 'get', 'blogname' ) ).at( -1 ) ).toBe(
+					originalBlogname
+				);
+			} finally {
+				fs.rmSync( backupRoot, { recursive: true, force: true } );
+			}
 		}
 	);
 

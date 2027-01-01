@@ -79,7 +79,7 @@ interface Props {
 	draftBeforeSearch?: string;
 	skills: SkillSlashCommand[];
 	onChange: ( value: string, endsInSkill?: boolean ) => void;
-	onPaste: ClipboardEventHandler;
+	onPaste?: ClipboardEventHandler;
 	onKeyDown: KeyboardEventHandler;
 	placeholder: string;
 	aria: AriaAttributes;

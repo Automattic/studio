@@ -12,6 +12,7 @@ import { xaiServices } from './xai/services';
 import type { ProviderConfigs, ProviderId, ProviderServices, ProviderSite } from './types';
 
 export { setSshAgentHost } from './ssh/agent';
+export { openSiteAddress, startPreviewProxy } from './ssh/preview-proxy';
 
 const SERVICES: {
 	[ Id in ProviderId ]: ProviderServices< ProviderConfigs[ Id ], ProviderSite< Id > >;

@@ -1,6 +1,7 @@
 import './platform';
 import { createBrowserAgent, undoGalleryEdit } from '@studio/agent/browser';
 import { APP_CLIENT } from '@studio/agent/core/clients';
+import { readTurnChat, suggestPrompt } from '@studio/agent/core/suggest-prompt';
 import { pendingGalleryChange } from '@studio/agent/protocol/gallery-edit';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import { collectQuestionAnswers } from '@studio/agent/protocol/agent-events';
@@ -21,7 +22,14 @@ import {
 	canUsePaidAiModels,
 	fetchStudioAssistantQuota,
 } from '@studio/common/lib/studio-assistant-quota';
-import { getProvider, parseRemoteSite, type AiModelId, type ProviderId } from '@studio/providers';
+import {
+	getCheapAiModel,
+	getDesignAiModel,
+	getProvider,
+	parseRemoteSite,
+	type AiModelId,
+	type ProviderId,
+} from '@studio/providers';
 import { createSiteAgentConnection, wpcomAi } from '@studio/providers/wpcom/browser';
 import { isUnlaunchedPreview } from '../sites';
 import { expectedError } from '../error-reporting';
@@ -334,6 +342,8 @@ export class LiveAgentRuns {
 		let errorMessage: string | undefined;
 		let galleryImportFailed = false;
 		let galleryUpdate: StudioTurnClosedData[ 'galleryUpdate' ];
+		// The user's next message, for the composer to offer once the turn is over.
+		let suggesting: Promise< string | undefined > | undefined;
 		const thinking = resolveSessionThinking( chat.entries, model );
 		// The same props as the CLI's chat events. Chats here run on WordPress.com's tiers.
 		const tracksProps = {
@@ -409,6 +419,13 @@ export class LiveAgentRuns {
 				},
 			} );
 			let promptStarted = false;
+			let turnMessages: Parameters< typeof readTurnChat >[ 0 ] = [];
+			const ai = siteAgent
+				? createSiteAgentConnection(
+						{ token: signIn.token, blogId: Number( parseRemoteSite( remoteSite! ).identifier ) },
+						{ agentId: siteAgent.agentId, sessionId, model: siteAgent.model, client: APP_CLIENT }
+				  )
+				: await wpcomAi.model( signIn, model, { sessionId } );
 			const turn = agent.runTurn( {
 				liveGalleryEdit:
 					! siteAgent && options.reply?.sessionId === sessionId
@@ -428,12 +445,12 @@ export class LiveAgentRuns {
 				images: options.images,
 				entries: chat.entries,
 				append: ( entry ) => chats.append( sessionId, entry ),
-				ai: siteAgent
-					? createSiteAgentConnection(
-							{ token: signIn.token, blogId: Number( parseRemoteSite( remoteSite! ).identifier ) },
-							{ agentId: siteAgent.agentId, sessionId, model: siteAgent.model, client: APP_CLIENT }
-					  )
-					: await wpcomAi.model( signIn, model, { sessionId } ),
+				ai,
+				designAi: await wpcomAi.model(
+					signIn,
+					getDesignAiModel( 'wpcom', getProvider( 'wpcom' ).account!.describe( signIn ) ) ?? model,
+					{ sessionId }
+				),
 				thinking,
 				activeSite,
 				userInstructions: settings.instructions,
@@ -465,6 +482,7 @@ export class LiveAgentRuns {
 							} );
 						}
 					}
+					if ( event.type === 'agent_end' ) turnMessages = event.messages;
 					this.emit( run, { type: 'message', timestamp: nowIso(), message: event as never } );
 				},
 			} );
@@ -480,6 +498,17 @@ export class LiveAgentRuns {
 			} else if ( failure !== undefined ) {
 				status = 'error';
 				errorMessage = failure || undefined;
+			} else if ( ! siteAgent && settings.promptSuggestions ) {
+				const cheapModel = getCheapAiModel( 'wpcom', model );
+				suggesting = cheapModel
+					? Promise.resolve(
+							cheapModel === model ? ai : wpcomAi.model( signIn, cheapModel, { sessionId } )
+					  )
+							.then( ( cheapAi ) =>
+								suggestPrompt( cheapAi, readTurnChat( turnMessages, 'WordPress Studio' ) )
+							)
+							.catch( () => undefined )
+					: undefined;
 			}
 		} catch ( error ) {
 			status = run.interrupted ? 'interrupted' : 'error';
@@ -512,6 +541,10 @@ export class LiveAgentRuns {
 				sessionId,
 				status: status === 'interrupted' ? 'error' : status,
 			} );
+			const suggestion = await suggesting;
+			if ( suggestion ) {
+				this.emit( run, { type: 'prompt.suggested', timestamp: nowIso(), text: suggestion } );
+			}
 			this.runs.delete( run.runId );
 			this.emit(
 				run,

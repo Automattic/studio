@@ -1,5 +1,5 @@
-import { frameInspectorPlugin } from './frame-inspector-plugin';
-import { skillDescriptionsPlugin } from './skill-descriptions-plugin';
+import { frameInspectorPlugin } from './frame-inspector-plugin.ts';
+import { skillDescriptionsPlugin } from './skill-descriptions-plugin.ts';
 import path from 'path';
 import { defineProject, mergeConfig } from 'vitest/config';
 import sharedConfig from '../../vitest.shared.ts';
@@ -12,6 +12,7 @@ export default mergeConfig(
 		plugins: [ frameInspectorPlugin(), skillDescriptionsPlugin() ],
 		test: {
 			name: 'ui',
+			environment: 'jsdom',
 			testTimeout: 20_000,
 			include: [ 'src/**/*.test.{ts,tsx}' ],
 			setupFiles: [

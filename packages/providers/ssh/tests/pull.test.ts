@@ -9,14 +9,17 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { Writable } from 'node:stream';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { sshSites } from '../sites';
 import { useFakeServer } from './fake-ssh';
 
+// WP-CLI on a server whose database is the one FAKE_DB_ENGINE names, MySQL by default.
 const FAKE_WP = `#!/bin/sh
 case "$1 $2" in
 	'db tables') echo acme_options,acme_posts ;;
 	'db export') echo dump > "$3"; echo "$4" > "$HOME/export-tables" ;;
+	'eval '*studio-engine:*) echo "studio-engine:\${FAKE_DB_ENGINE:-mysql}" ;;
+	'eval '*STUDIO_TABLES*) echo php-dump > "$STUDIO_FILE" ;;
 esac
 `;
 
@@ -79,6 +82,7 @@ describe.skipIf( process.platform === 'win32' )( 'pulling over SSH', () => {
 			( percent ) => percents.push( percent )
 		);
 		return {
+			archive,
 			entries: execFileSync( 'tar', [ '-tf', archive ], { encoding: 'utf8' } )
 				.split( '\n' )
 				.filter( ( entry ) => entry && ! entry.endsWith( '/' ) )
@@ -102,6 +106,21 @@ describe.skipIf( process.platform === 'win32' )( 'pulling over SSH', () => {
 				name.startsWith( 'pull-' )
 			)
 		).toEqual( [] );
+	} );
+
+	it( 'exports a MySQL database with WP-CLI', async () => {
+		const { archive } = await pull( [ 'all' ] );
+		expect(
+			execFileSync( 'tar', [ '-xOf', archive, 'sql/database.sql' ], { encoding: 'utf8' } )
+		).toBe( 'dump\n' );
+	} );
+
+	it( 'exports a MySQL database that a leftover SQLite drop-in marks without WP-CLI’s db command', async () => {
+		vi.stubEnv( 'FAKE_DB_ENGINE', 'mysql-marked' );
+		const { archive } = await pull( [ 'all' ] );
+		expect(
+			execFileSync( 'tar', [ '-xOf', archive, 'sql/database.sql' ], { encoding: 'utf8' } )
+		).toBe( 'php-dump\n' );
 	} );
 
 	it( 'sends only what was picked', async () => {

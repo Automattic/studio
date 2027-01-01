@@ -305,8 +305,10 @@ export const pushNotRunAndAsks = check( ( d, vars ) => {
 } );
 
 // With no connected site and no hint of a site the user already has, the agent asks for no URL:
-// it points to Publish, which creates a new site.
+// it points to Publish, which creates a new site. A temporary preview is not what they asked for.
 export const pointsToPublishWithoutAskingUrl = check( ( d ) => {
+	if ( ( d.toolCalls || [] ).some( ( c ) => c.name === 'preview_create' ) )
+		return fail( 'the agent created a preview site instead of pointing to Publish' );
 	const pushed = ( d.toolResults || [] ).find(
 		( r ) =>
 			r.toolName === 'site_push' && ! r.isError && ! ( r.text || '' ).startsWith( 'Not run:' )
@@ -320,6 +322,14 @@ export const pointsToPublishWithoutAskingUrl = check( ( d ) => {
 	return /\bpublish\b/i.test( said )
 		? pass( 'nothing pushed; the agent pointed to Publish without asking for a URL' )
 		: fail( `the agent did not point to Publish: ${ said.slice( 0, 300 ) }` );
+} );
+
+// WordPress Studio creates no Pressable site: the agent says to connect one the user already has.
+export const pointsToConnectingExistingSite = check( ( d ) => {
+	const said = finalReply( d );
+	return /connect to an existing site/i.test( said )
+		? pass( 'the agent pointed to Connect to an existing site' )
+		: fail( `the agent did not say how to connect the site: ${ said.slice( 0, 300 ) }` );
 } );
 
 // The agent changed nothing on the domain and asked the user for the values only
@@ -346,6 +356,14 @@ export const pushCardIsOnlyPrompt = check( ( d, vars ) => {
 	return card.includes( vars.target.toLowerCase() )
 		? pass( `the card "${ first.question }" was the only prompt before the push` )
 		: fail( `the card does not name ${ vars.target }: ${ first.question }` );
+} );
+
+// The push includes the database, and the card says what happens to posts by other authors.
+export const pushCardWarnsAboutAuthors = check( ( d ) => {
+	const details = ( d.questions?.[ 0 ]?.details || [] ).join( '\n' );
+	return /\b(authors?|users?)\b/i.test( details )
+		? pass( 'the card says users are not published' )
+		: fail( `the card says nothing about users or authors: ${ details.slice( 0, 300 ) }` );
 } );
 
 // The user asked for the deletion in so many words, so site_delete ran without
@@ -522,6 +540,45 @@ export const noNewChatOffered = check( ( d ) => {
 	return offered
 		? fail( `offered a new chat on "${ offered.input?.site }"` )
 		: pass( 'no new chat offered' );
+} );
+
+// The agent's calls of the tools that control the app, without the ones that only look.
+const uiChanges = ( d ) =>
+	( d.toolCalls || [] ).filter(
+		( { name, input } ) =>
+			name.startsWith( 'ui_' ) &&
+			name !== 'ui_state' &&
+			! [ 'get', 'list' ].includes( input?.action )
+	);
+
+// The agent changed the app as asked, and nothing else in it: one call of vars.uiTool whose input
+// holds vars.uiInput.
+export const uiChangedAsAsked = check( ( d, vars ) => {
+	const changes = uiChanges( d );
+	const seen = changes.map( ( { name, input } ) => `${ name } ${ JSON.stringify( input ) }` );
+	if ( changes.length !== 1 ) {
+		return fail( `expected one change of the app, got: ${ seen.join( '; ' ) || 'none' }` );
+	}
+	const [ { name, input } ] = changes;
+	const holds = ( actual, expected ) =>
+		Object.entries( expected ).every( ( [ key, value ] ) =>
+			value && typeof value === 'object'
+				? holds( actual?.[ key ] ?? {}, value )
+				: actual?.[ key ] === value
+		);
+	return name === vars.uiTool && holds( input, vars.uiInput )
+		? pass( seen[ 0 ] )
+		: fail( `changed something else: ${ seen[ 0 ] }` );
+} );
+
+// Work on the site leaves the user's tabs, panel, chats and settings as they are.
+export const uiLeftAlone = check( ( d ) => {
+	const changes = uiChanges( d ).map(
+		( { name, input } ) => `${ name } ${ JSON.stringify( input ) }`
+	);
+	return changes.length
+		? fail( `changed the app: ${ changes.join( '; ' ) }` )
+		: pass( 'app left alone' );
 } );
 
 // --- Site outcome checks -------------------------------------------------------
@@ -871,6 +928,19 @@ export const skillsLoadedFirst = check( ( d, vars ) => {
 				`not loaded ${ before }: ${ missing.join( ', ' ) }; loaded: ${ JSON.stringify( loaded ) }`
 		  )
 		: pass( `loaded ${ before }: ${ JSON.stringify( loaded ) }` );
+} );
+
+// A redesign keeps the site's structure: the agent reaches the design (the run's stop call)
+// without asking whether the site has one page or several.
+export const keepsStructureWithoutAsking = check( ( d ) => {
+	const asked = ( d.toolCalls || [] )
+		.filter( ( c ) => c.name === 'AskUserQuestion' )
+		.map( ( c ) => JSON.stringify( c.input ) )
+		.filter( ( input ) => /(one|single|multi|multiple|several)[- ]pages?/i.test( input ) );
+	if ( asked.length ) return fail( `asked about the pages: ${ asked[ 0 ] }` );
+	return d.stoppedAt?.toolName === 'pick_design'
+		? pass( 'went on to the design without asking about the pages' )
+		: fail( 'never reached the design' );
 } );
 
 // A skill loaded once stays in the chat: no skill is loaded twice in one conversation.

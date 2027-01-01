@@ -1764,7 +1764,7 @@ it( 'reports a background Blueprint folder validation failure', async () => {
 	await act( async () =>
 		gate.resolve( { path: '/occupied', isEmpty: false, isWordPress: true, isNameTooLong: false } )
 	);
-	await waitFor( () => expect( connector.comparePaths ).toHaveBeenCalled() );
+	await waitFor( () => expect( connector.findSamePath ).toHaveBeenCalled() );
 	expect( connector.createSite ).not.toHaveBeenCalled();
 	await waitFor( () =>
 		expect( getVisibleToasts() ).toContainEqual(

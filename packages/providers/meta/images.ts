@@ -1,5 +1,6 @@
 import { NotConnectedError } from '../errors';
 import {
+	editImages,
 	generateImagesOn,
 	interpretImageResponse,
 	resolveImageSize,
@@ -17,7 +18,7 @@ export const metaImageDialect: ImageDialect = {
 	body: ( request, model ) => ( {
 		model,
 		prompt: request.prompt,
-		size: resolveImageSize( request.aspectRatio ),
+		size: resolveImageSize( request ),
 		output_format: 'webp',
 		reasoning_strength: 'low',
 		tool_enablement: {
@@ -25,6 +26,7 @@ export const metaImageDialect: ImageDialect = {
 			enable_web_search: false,
 			enable_shell: false,
 		},
+		...editImages( request ),
 	} ),
 	read: interpretImageResponse,
 };
@@ -37,6 +39,7 @@ export const generateMetaImages: NonNullable<
 	}
 	const route = {
 		url: 'https://api.meta.ai/v1/images/generations',
+		editsUrl: 'https://api.meta.ai/v1/images/edits',
 		headers: { authorization: `Bearer ${ config.apiKey }` },
 		model: IMAGE_MODEL,
 		dialect: metaImageDialect,

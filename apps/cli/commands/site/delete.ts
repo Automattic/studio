@@ -15,6 +15,7 @@ import { deleteSiteCertificate } from 'cli/lib/certificate-manager';
 import { removeStore } from 'cli/lib/checkpoints';
 import { connectToDaemon, disconnectFromDaemon, emitCliEvent } from 'cli/lib/daemon-client';
 import { removeDomainFromHosts } from 'cli/lib/hosts-file';
+import { getSiteRuntimeDirectory } from 'cli/lib/native-php/site-runtime';
 import { deleteSnapshotSite } from 'cli/lib/preview-sites';
 import { withSiteOperations } from 'cli/lib/site-operations';
 import { stopProxyIfNoSitesNeedIt } from 'cli/lib/site-utils';
@@ -440,10 +441,11 @@ async function deleteSite(
 		);
 	}
 
-	// The email the site sent, its file hashes and its compiled code live in Studio's
-	// directory, not the site's.
+	// The email the site sent, its file hashes, its compiled code and the PHP files its server
+	// runs live in Studio's directory, not the site's.
 	try {
 		fs.rmSync( getSiteEmailDirectory( site.id ), { recursive: true, force: true } );
+		fs.rmSync( getSiteRuntimeDirectory( site.id ), { recursive: true, force: true } );
 		deleteSiteVersionData( site.id );
 		deleteSiteOpcache( site.id );
 	} catch ( error ) {

@@ -20,7 +20,8 @@
 				"tus-js-client",
 				"wpcom",
 				"@wp-playground/blueprints",
-				"@napi-rs/keyring"
+				"@napi-rs/keyring",
+				"transcribe-cpp"
 			]
 		},
 		"apps/cli": {
@@ -45,7 +46,8 @@
 				"@jsquash/jpeg",
 				"@jsquash/png",
 				"@jsquash/webp",
-				"@napi-rs/keyring"
+				"@napi-rs/keyring",
+				"transcribe-cpp"
 			]
 		},
 		"apps/ui": {
@@ -103,6 +105,7 @@
 		"dpkg-deb",
 		"pgrep",
 		"ssh-keyscan",
-		"ssh-keygen"
+		"ssh-keygen",
+		"php"
 	]
 }

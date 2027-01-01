@@ -5,7 +5,11 @@ import { isAutomatticianFromToken, readAuthToken } from '@studio/common/lib/auth
 import { fetchStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AI_CHAT_SLASH_COMMANDS, type SlashCommandContext } from 'cli/ai/slash-commands';
+import {
+	AI_CHAT_SLASH_COMMANDS,
+	getActiveSlashCommands,
+	type SlashCommandContext,
+} from 'cli/ai/slash-commands';
 import { runCommand as runPushCommand } from 'cli/commands/push';
 import { readTerminalNotificationsSetting } from 'cli/lib/notify';
 import { fetchSyncableSites } from 'cli/lib/sync-api';
@@ -568,6 +572,26 @@ describe( '/publish slash command', () => {
 		expect( ui.showInfo ).toHaveBeenCalledWith( 'Publish canceled.' );
 	} );
 
+	it.each( [
+		{ answer: 'Publish anyway', shown: 'showSuccess' as const },
+		{ answer: 'Cancel', shown: 'showInfo' as const },
+	] )(
+		'asks before replacing what changed live, and takes $answer',
+		async ( { answer, shown } ) => {
+			const { ctx, askUser, ui } = buildPublishCtx( ( options ) => options[ 1 ].label, 'Publish' );
+			vi.mocked( runPushCommand ).mockImplementationOnce( async ( _p, _o, _r, _l, flags ) => {
+				askUser.mockResolvedValueOnce( { 0: answer } );
+				const overwrite = await flags!.confirmOverwriteLiveChanges!( 'Acme has 1 new comment.' );
+				return overwrite ? ( sameNameSites[ 1 ] as never ) : undefined;
+			} );
+
+			await publishHandler?.( '', ctx );
+
+			expect( askUser.mock.lastCall?.[ 0 ][ 0 ].question ).toBe( 'Acme has 1 new comment.' );
+			expect( ui[ shown ] ).toHaveBeenCalledOnce();
+		}
+	);
+
 	it( 'keeps the plain name as the label when names are unique', async () => {
 		vi.mocked( fetchSyncableSites ).mockResolvedValue( [
 			{ id: 1, name: 'Acme', url: 'https://acme.example', syncSupport: 'syncable' },
@@ -581,4 +605,16 @@ describe( '/publish slash command', () => {
 		expect( pickerQuestion.options.map( ( o ) => o.label ) ).toEqual( [ 'Acme', 'Blog' ] );
 		expect( vi.mocked( runPushCommand ).mock.calls[ 0 ][ 2 ] ).toBe( '3' );
 	} );
+} );
+
+it.each( [
+	[ '', [ 'model', 'provider', 'thinking' ] ],
+	[ '1', [] ],
+] )( 'offers a chat’s own model choices only outside multiplayer mode (%j)', ( mode, expected ) => {
+	vi.stubEnv( 'STUDIO_MULTIPLAYER', mode );
+	const choices = getActiveSlashCommands().filter( ( { name } ) =>
+		[ 'model', 'provider', 'thinking' ].includes( name )
+	);
+	expect( choices.map( ( { name } ) => name ) ).toEqual( expected );
+	vi.unstubAllEnvs();
 } );

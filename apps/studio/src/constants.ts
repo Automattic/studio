@@ -26,4 +26,6 @@ export const IPC_VOID_HANDLERS = [
 	'popupAppMenu',
 	'prefetchBlueprintPackages',
 	'readyForDeeplinks',
+	'resizeTerminal',
+	'writeTerminal',
 ] as const;

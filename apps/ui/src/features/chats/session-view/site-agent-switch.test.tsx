@@ -4,7 +4,7 @@ import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fa
 import { setComposerText } from '@/test/composer-input';
 import { renderApp } from '@/test/render';
 import { assistantTextEntry, promptEntry, turnClosedEntry } from '@/test/session-entries';
-import type { SessionEntry } from '@/data/core';
+import type { SessionEntry, SyncSite, UserPreferences } from '@/data/core';
 import type { SiteAgent } from '@studio/providers';
 
 const siteId = 'wpcom:123';
@@ -47,6 +47,31 @@ it( 'offers no switch in a chat with the site’s only agent', async () => {
 	expect( picker ).toBeDisabled();
 } );
 
+it( 'chats with a live site’s bots by mention in multiplayer mode, on a site the user can’t change', async () => {
+	const connector = connectorWithAgents( [ { id: 'editor', name: 'Editor' } ], {
+		syncSupport: 'missing-permissions',
+	} );
+	const path = `/sites/${ siteId }/new`;
+	const view = renderApp( { connector, path } );
+	await waitFor( () => expect( connector.listAccountSites ).toHaveBeenCalled() );
+	await waitFor( () => expect( view.history.location.pathname ).not.toBe( path ) );
+	expect( screen.queryByText( 'Live site' ) ).not.toBeInTheDocument();
+	view.unmount();
+
+	connector.state.preferences.multiplayer = true;
+	connector.listConversationAgents.mockResolvedValue( [
+		{ id: 'editor', name: 'Editor' },
+		{ id: 'ledger', name: 'Ledger' },
+	] );
+	renderApp( { connector, path } );
+	setComposerText( await screen.findByRole( 'combobox', COMPOSER ), '@' );
+	expect( await screen.findByRole( 'option', { name: /Ledger/ } ) ).toBeVisible();
+	expect( screen.getByRole( 'option', { name: /Editor/ } ) ).toBeVisible();
+	// The site picks who answers, and on which model.
+	expect( screen.queryByRole( 'button', { name: 'Agent' } ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'button', { name: 'Model' } ) ).not.toBeInTheDocument();
+} );
+
 it( 'offers a running local site’s agents, starting with Studio, and records the one picked', async () => {
 	const connector = localConnector( true, async () => [ { id: 'editor', name: 'Editor' } ] );
 	renderApp( { connector, path: '/sites/one/new' } );
@@ -87,6 +112,25 @@ it.each( [
 	expect( screen.queryByText( 'WP-CLI failed' ) ).not.toBeInTheDocument();
 } );
 
+it( 'starts a local site’s chat without an agent or model picker in multiplayer mode', async () => {
+	const connector = localConnector( true, async () => [ { id: 'editor', name: 'Editor' } ], {
+		multiplayer: true,
+	} );
+	renderApp( { connector, path: '/sites/one/new' } );
+	const input = await screen.findByRole( 'combobox', COMPOSER );
+	await waitFor( () => expect( connector.getOrganizationBots ).toHaveBeenCalled() );
+	expect( screen.queryByRole( 'button', { name: 'Agent' } ) ).not.toBeInTheDocument();
+	// Each bot's settings say what it runs on, WordPress Studio's own agent's too when it's alone.
+	expect( screen.queryByRole( 'button', { name: 'Model' } ) ).not.toBeInTheDocument();
+	setComposerText( input, '/' );
+	expect( await screen.findAllByRole( 'option' ) ).not.toHaveLength( 0 );
+	expect( screen.queryByRole( 'option', { name: /^\/?model/i } ) ).not.toBeInTheDocument();
+	setComposerText( input, 'Hello' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+	expect( connector.setSessionSiteAgent ).not.toHaveBeenCalled();
+} );
+
 it( 'asks a local site for its agents again each time it starts', async () => {
 	const connector = localConnector( false, async () => [ { id: 'editor', name: 'Editor' } ] );
 	renderApp( { connector, path: '/sites/one/new' } );
@@ -96,6 +140,16 @@ it( 'asks a local site for its agents again each time it starts', async () => {
 	expect( await screen.findByRole( 'button', { name: 'Agent' } ) ).toBeVisible();
 	await act( () => connector.stopSite( 'one' ) );
 	await act( () => connector.startSite( 'one' ) );
+	await waitFor( () => expect( connector.getSiteAgents ).toHaveBeenCalledTimes( 2 ) );
+} );
+
+it( 'asks a running local site for its agents again when multiplayer mode is turned on', async () => {
+	const connector = localConnector( true, async () => [ { id: 'editor', name: 'Editor' } ], {
+		experimentalFeatures: { multiplayer: false },
+	} );
+	const { user } = renderApp( { connector, path: '/sites/one/new?settings=general' } );
+	await waitFor( () => expect( connector.getSiteAgents ).toHaveBeenCalledOnce() );
+	await user.click( await screen.findByRole( 'switch', { name: 'Multiplayer mode' } ) );
 	await waitFor( () => expect( connector.getSiteAgents ).toHaveBeenCalledTimes( 2 ) );
 } );
 
@@ -109,15 +163,19 @@ it( 'asks to start a stopped local site before its agent can answer', async () =
 	expect( connector.getSiteAgents ).not.toHaveBeenCalled();
 } );
 
-function localConnector( running: boolean, getSiteAgents: () => Promise< SiteAgent[] > ) {
+function localConnector(
+	running: boolean,
+	getSiteAgents: () => Promise< SiteAgent[] >,
+	preferences?: Partial< UserPreferences >
+) {
 	const sites = [
 		makeSite( { id: 'one', path: '/sites/one', running } ),
 		makeSite( { id: 'two', path: '/sites/two', running: true } ),
 	];
-	return createFakeConnector( { user: TEST_USER, sites }, { getSiteAgents } );
+	return createFakeConnector( { user: TEST_USER, sites, preferences }, { getSiteAgents } );
 }
 
-function connectorWithAgents( agents: SiteAgent[] ) {
+function connectorWithAgents( agents: SiteAgent[], overrides: Partial< SyncSite > = {} ) {
 	const timestamp = '2026-06-05T12:00:00.000Z';
 	const entries: SessionEntry[] = [
 		{
@@ -141,22 +199,26 @@ function connectorWithAgents( agents: SiteAgent[] ) {
 			sessions: [ { summary: makeSession( { id: 'chat', ownerSiteId: siteId } ), entries } ],
 		},
 		{
-			listAccountSites: async () => [
-				{
-					id: 123,
-					name: 'Live site',
-					url: 'https://example.test',
-					inSidebar: true,
-					localSiteId: '',
-					isStaging: false,
-					isPressable: false,
-					lastPullTimestamp: null,
-					lastPushTimestamp: null,
-					syncSupport: 'syncable',
-					hostingFeatures: true,
-					agents,
-				},
-			],
+			listAccountSites: async ( provider ) =>
+				provider !== 'wpcom'
+					? []
+					: [
+							{
+								id: 123,
+								name: 'Live site',
+								url: 'https://example.test',
+								inSidebar: true,
+								localSiteId: '',
+								isStaging: false,
+								isPressable: false,
+								lastPullTimestamp: null,
+								lastPushTimestamp: null,
+								syncSupport: 'syncable',
+								hostingFeatures: true,
+								agents,
+								...overrides,
+							},
+					  ],
 		}
 	);
 }

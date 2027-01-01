@@ -42,6 +42,7 @@ import type { AuthAnalytics, OnboardingAnalytics } from '@studio/common/lib/auth
 import type { SiteEvent, SiteListItem, SnapshotEvent } from '@studio/common/lib/cli-events';
 import { TRACKS_EVENTS, type TracksAuthSource } from '@studio/common/lib/record-tracks-event';
 import type { SyncEvent } from '@studio/common/lib/sync/activity';
+import type { VoiceInputStatus } from '@studio/common/lib/voice-input-format';
 import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
 import type { CatalogModel } from '@studio/providers';
 
@@ -239,6 +240,7 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		interactiveTour: true,
 		globalSkills: true,
 		checkpoints: true,
+		serverCheckpoints: true,
 		staticSiteImport: true,
 	};
 
@@ -421,6 +423,9 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		async getSiteAgents( siteId ) {
 			return api( `/sites/${ encodeURIComponent( siteId ) }/agents` );
 		},
+		async getSiteAbilities( siteId ) {
+			return api( `/sites/${ encodeURIComponent( siteId ) }/abilities` );
+		},
 		async fixSiteDesignDrift( siteId, fixes ) {
 			return api( `/sites/${ encodeURIComponent( siteId ) }/design/fixes`, {
 				method: 'POST',
@@ -497,12 +502,12 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		async trustCertificate() {
 			await api( '/certificate/trust', { method: 'POST' } );
 		},
-		async comparePaths( path1, path2 ) {
-			const { equal } = await api< { equal: boolean } >( '/paths/compare', {
+		async findSamePath( paths, path ) {
+			const { index } = await api< { index: number } >( '/paths/find-same', {
 				method: 'POST',
-				body: JSON.stringify( { path1, path2 } ),
+				body: JSON.stringify( { paths, path } ),
 			} );
-			return equal;
+			return index;
 		},
 
 		// Delete a site via the CLI; `deleteFiles` defaults to true (the CLI's
@@ -547,6 +552,21 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 
 		async getCheckpoints( siteId ) {
 			return api< Checkpoint[] >( `/sites/${ encodeURIComponent( siteId ) }/checkpoints` );
+		},
+		async getServerCheckpoints( siteId, provider, remoteSiteId ) {
+			return api(
+				`/sites/${ encodeURIComponent( siteId ) }/remote-sites/${ provider }/${ encodeURIComponent(
+					remoteSiteId
+				) }/checkpoints`
+			);
+		},
+		async restoreServerCheckpoint( siteId, provider, remoteSiteId, checkpointId ) {
+			await api(
+				`/sites/${ encodeURIComponent( siteId ) }/remote-sites/${ provider }/${ encodeURIComponent(
+					remoteSiteId
+				) }/checkpoints/${ encodeURIComponent( checkpointId ) }/restore`,
+				{ method: 'POST' }
+			);
 		},
 		async createCheckpoint( siteId, name ) {
 			return api< Checkpoint >( `/sites/${ encodeURIComponent( siteId ) }/checkpoints`, {
@@ -603,6 +623,20 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			// No real filesystem path in a browser, so upload the bytes and hand
 			// back the server-side temp path the path-based operations expect.
 			return uploadFile( file, signal );
+		},
+
+		getVoiceInputStatus: ( model ) =>
+			api< VoiceInputStatus >( `/voice-input${ model ? `?model=${ model }` : '' }` ),
+		prepareVoiceInput: ( model ) =>
+			api< void >( `/voice-input/model${ model ? `?model=${ model }` : '' }`, { method: 'POST' } ),
+		async transcribeVoiceInput( samples, language ) {
+			const query = language ? `?language=${ encodeURIComponent( language ) }` : '';
+			const { text } = await api< { text: string } >( `/voice-input/transcriptions${ query }`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/octet-stream' },
+				body: new Float32Array( samples ).buffer,
+			} );
+			return text;
 		},
 		downloadChatImage,
 		async readLocalMediaFile( filePath ): Promise< LocalMediaFile > {
@@ -711,6 +745,31 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				method: 'POST',
 				body: JSON.stringify( { step } ),
 			} );
+		},
+		async listSiteConversations( provider, id, agentId ) {
+			return api(
+				`/remote-sites/${ provider }/${ encodeURIComponent( id ) }/agents/${ encodeURIComponent(
+					agentId
+				) }/conversations`
+			);
+		},
+		async sendSiteConversationMessage( provider, id, agentId, conversationId, message ) {
+			await api(
+				`/remote-sites/${ provider }/${ encodeURIComponent( id ) }/agents/${ encodeURIComponent(
+					agentId
+				) }/conversations/${ encodeURIComponent( conversationId ) }/messages`,
+				{ method: 'POST', body: JSON.stringify( message ) }
+			);
+		},
+		async listConversationAgents( provider, id ) {
+			return api( `/remote-sites/${ provider }/${ encodeURIComponent( id ) }/conversation-agents` );
+		},
+		async getSiteConversation( provider, id, agentId, conversationId ) {
+			return api(
+				`/remote-sites/${ provider }/${ encodeURIComponent( id ) }/agents/${ encodeURIComponent(
+					agentId
+				) }/conversations/${ encodeURIComponent( conversationId ) }`
+			);
 		},
 		async getSiteVisibility( provider, id ) {
 			return api( `/remote-sites/${ provider }/${ encodeURIComponent( id ) }/visibility` );
@@ -886,10 +945,15 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				body: JSON.stringify( patch ),
 			} );
 		},
-		async createSession( siteId, remoteSite ): Promise< AiSessionSummary > {
+		async createSession(
+			siteId,
+			remoteSite,
+			channelId,
+			isChannelMain
+		): Promise< AiSessionSummary > {
 			return api< AiSessionSummary >( '/sessions', {
 				method: 'POST',
-				body: JSON.stringify( { siteId, remoteSite } ),
+				body: JSON.stringify( { siteId, remoteSite, channelId, isChannelMain } ),
 			} );
 		},
 		undoGalleryEdit( sessionId, id ) {
@@ -914,19 +978,27 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			} );
 		},
 
-		async continueSession( sessionId, prompt, options ): Promise< { runId: string } > {
-			return api< { runId: string } >( `/sessions/${ encodeURIComponent( sessionId ) }/messages`, {
-				method: 'POST',
-				body: JSON.stringify( {
-					prompt,
-					turnId: options?.turnId,
-					reply: options?.reply,
-					displayMessage: options?.displayMessage,
-					images: options?.images,
-					files: options?.files,
-					visualAnnotations: options?.visualAnnotations,
-				} ),
-			} );
+		async continueSession(
+			sessionId,
+			prompt,
+			options
+		): Promise< { runId: string; sessionId?: string } > {
+			return api< { runId: string; sessionId?: string } >(
+				`/sessions/${ encodeURIComponent( sessionId ) }/messages`,
+				{
+					method: 'POST',
+					body: JSON.stringify( {
+						prompt,
+						turnId: options?.turnId,
+						threadEntryId: options?.threadEntryId,
+						reply: options?.reply,
+						displayMessage: options?.displayMessage,
+						images: options?.images,
+						files: options?.files,
+						visualAnnotations: options?.visualAnnotations,
+					} ),
+				}
+			);
 		},
 		async getActiveAgentRuns(): Promise< ActiveAgentRun[] > {
 			return api< ActiveAgentRun[] >( '/runs/active' );
@@ -974,6 +1046,12 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			await api( `/runs/${ encodeURIComponent( runId ) }/answer`, {
 				method: 'POST',
 				body: JSON.stringify( { answers, questionRequestId } ),
+			} );
+		},
+		async answerAgentUiRequest( runId, requestId, result ) {
+			await api( `/runs/${ encodeURIComponent( runId ) }/ui-result`, {
+				method: 'POST',
+				body: JSON.stringify( { requestId, result } ),
 			} );
 		},
 		onAgentEvent( listener ) {
@@ -1045,6 +1123,14 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				method: 'POST',
 				body: JSON.stringify( { content, editSession: options.editSession } ),
 			} );
+		},
+
+		async getAboutYou() {
+			const { content } = await api< { content: string | null } >( '/about-you' );
+			return content;
+		},
+		async saveAboutYou( content ) {
+			await api( '/about-you', { method: 'PUT', body: JSON.stringify( { content } ) } );
 		},
 
 		async getAiSettings(): Promise< AiSettings > {
@@ -1235,6 +1321,26 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			);
 			return saved.id;
 		},
+		getOrganizationChannels: () => api( '/organization/channels' ),
+		changeOrganizationChannel: ( change ) =>
+			api( '/organization/channels', { method: 'PUT', body: JSON.stringify( change ) } ),
+		getOrganizationBots: () => api( '/organization/bots' ),
+		getOrganizationChatMembers: ( input ) =>
+			api( '/organization/chat-members', { method: 'POST', body: JSON.stringify( input ) } ),
+		saveOrganizationBot: ( draft ) =>
+			api( '/organization/bots', { method: 'PUT', body: JSON.stringify( draft ) } ),
+		deleteOrganizationBot: ( id ) =>
+			api( `/organization/bots/${ encodeURIComponent( id ) }`, { method: 'DELETE' } ),
+		requestKnowledge: ( request ) =>
+			api( '/organization/knowledge', { method: 'POST', body: JSON.stringify( request ) } ),
+		getOrganizationAutomations: () => api( '/organization/automations' ),
+		changeOrganizationAutomation: ( change ) =>
+			api( '/organization/automations', { method: 'PUT', body: JSON.stringify( change ) } ),
+		moveOrganizationBot: ( id, site ) =>
+			api( `/organization/bots/${ encodeURIComponent( id ) }/move`, {
+				method: 'POST',
+				body: JSON.stringify( { site } ),
+			} ),
 		async getSiteAgentFiles( siteId, kind ) {
 			return api< SiteAgentFile[] >(
 				`/sites/${ encodeURIComponent( siteId ) }/agent-files/${ kind }`

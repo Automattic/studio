@@ -474,6 +474,20 @@ describe( 'site preview', () => {
 		expect( connector.getSiteDesign ).toHaveBeenCalledTimes( 2 );
 	} );
 
+	it( 'reads the design system again each time its tab opens', async () => {
+		const connector = createFakeConnector();
+		const { update } = await renderPreview(
+			'browser',
+			{ path: DESIGN_SYSTEM_PREVIEW_PATH },
+			connector
+		);
+		await screen.findByText( 'No design system is available for this theme.' );
+		expect( connector.getSiteDesign ).toHaveBeenCalledTimes( 1 );
+		update( { path: '/' } );
+		update( { path: DESIGN_SYSTEM_PREVIEW_PATH } );
+		await waitFor( () => expect( connector.getSiteDesign ).toHaveBeenCalledTimes( 2 ) );
+	} );
+
 	it( 'tags annotations on a Global Styles board with their source', async () => {
 		const connector = createFakeConnector();
 		connector.getSiteDesign.mockResolvedValue( {
@@ -682,7 +696,10 @@ describe( 'site preview controls', () => {
 		expect( within( recent ).getByText( '— example.test/about/?from=home#team' ) ).toBeVisible();
 		fireEvent.keyDown( address(), { key: 'Escape' } );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Open this page in your browser' } ) );
-		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith( redirectedUrl );
+		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
+			redirectedUrl,
+			expect.any( String )
+		);
 
 		fireEvent.change( address(), { target: { value: '/contact/' } } );
 		fireEvent.submit( address().closest( 'form' )! );
@@ -757,7 +774,10 @@ describe( 'site preview controls', () => {
 			finishLoading( runtime );
 			expect( address() ).toHaveValue( liveUrl + '/about/' );
 			await user.click( screen.getByRole( 'button', { name: 'Open this page in your browser' } ) );
-			expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith( liveUrl + '/about/' );
+			expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
+				liveUrl + '/about/',
+				site.id
+			);
 
 			if ( webview ) {
 				expect( webview.loadURL ).not.toHaveBeenCalled();
@@ -827,6 +847,39 @@ describe( 'site preview controls', () => {
 		expect( page() ).toHaveAttribute( 'src', `${ liveUrl }/` );
 		expect( document.querySelector( 'webview[hidden]' ) ).not.toBeInTheDocument();
 		expect( connector.signInLivePreview ).toHaveBeenCalledExactlyOnceWith( 'wpcom:456' );
+	} );
+
+	it( 'shows a site only its server can open in the session that reaches it', async () => {
+		const liveUrl = 'http://localhost:8881';
+		const site = makeSite( {
+			id: 'ssh:me@mac:/site',
+			name: 'Other Mac',
+			liveRemote: {
+				provider: 'ssh',
+				site: {
+					id: 'me@mac:/site',
+					name: 'Other Mac',
+					url: liveUrl,
+					contentDir: '/site/wp-content',
+				},
+			},
+		} );
+		const connector = createFakeConnector();
+		connector.signInLivePreview.mockResolvedValue( `${ liveUrl }/?studio_live_sign_in=once` );
+		let opened: ( partition: string ) => void = () => undefined;
+		connector.openLivePreview = vi.fn(
+			() => new Promise< string >( ( resolve ) => ( opened = resolve ) )
+		);
+		await renderPreview( 'desktop', { liveUrl, site }, connector );
+
+		expect( connector.openLivePreview ).toHaveBeenCalledExactlyOnceWith( site.id );
+		expect( document.querySelector( 'webview' ) ).not.toBeInTheDocument();
+		opened( 'persist:site-preview-mac' );
+
+		await waitFor( () => expect( document.querySelectorAll( 'webview' ) ).toHaveLength( 2 ) );
+		for ( const webview of document.querySelectorAll( 'webview' ) ) {
+			expect( webview ).toHaveAttribute( 'partition', 'persist:site-preview-mac' );
+		}
 	} );
 
 	it( 'shows the loading state for WP Admin until a framed live site is signed in', async () => {
@@ -919,7 +972,8 @@ describe( 'site preview controls', () => {
 			);
 			await user.click( screen.getByRole( 'button', { name: 'Open this page in your browser' } ) );
 			expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
-				`https://example.wordpress.com${ path }`
+				`https://example.wordpress.com${ path }`,
+				expect.any( String )
 			);
 		}
 	);
@@ -1204,13 +1258,13 @@ describe( 'preview browser menu', () => {
 			'Show device toolbar',
 			'Take screenshot',
 			'Developer tools',
-			'Appearance',
+			'Site color scheme',
 			'Clear browsing data',
 		] );
 		expect(
 			within( screen.getByRole( 'menu', { name: 'Browser options' } ) ).getByRole( 'separator' )
 				.nextElementSibling
-		).toHaveTextContent( 'Appearance' );
+		).toHaveTextContent( 'Site color scheme' );
 		await user.click( screen.getByRole( 'menuitem', { name: 'Developer tools' } ) );
 		expect( openWebviewDevTools ).toHaveBeenCalledExactlyOnceWith( 42 );
 	} );
@@ -1230,7 +1284,7 @@ describe( 'preview browser menu', () => {
 		expect( connector.openSiteUrl ).toHaveBeenCalledWith( 'one', '/about/', { autoLogin: false } );
 	} );
 
-	it( 'changes the preview appearance without changing Studio preferences', async () => {
+	it( 'changes the site color scheme in the preview without changing Studio preferences', async () => {
 		const connector = createFakeConnector();
 		const { user } = await renderPreview( 'desktop', {}, connector );
 		const setWebviewColorScheme = vi.fn().mockResolvedValue( undefined );
@@ -1239,8 +1293,12 @@ describe( 'preview browser menu', () => {
 		fireEvent( preview, new Event( 'dom-ready' ) );
 		screen.getByRole( 'button', { name: 'Browser options' } ).focus();
 		await user.keyboard( '{ArrowDown}' );
-		fireEvent.click( screen.getByRole( 'menuitem', { name: 'Appearance' } ) );
-		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'Dark' } ) );
+		fireEvent.click( screen.getByRole( 'menuitem', { name: 'Site color scheme' } ) );
+		expect(
+			await screen.findByRole( 'group', { name: 'Site color scheme' } )
+		).toHaveAccessibleDescription( /if the site supports it/ );
+		expect( screen.getByRole( 'menuitemradio', { name: 'Match WordPress Studio' } ) ).toBeChecked();
+		fireEvent.click( screen.getByRole( 'menuitemradio', { name: 'Dark' } ) );
 		await waitFor( () => expect( setWebviewColorScheme ).toHaveBeenLastCalledWith( 42, 'dark' ) );
 		expect( connector.setUserPreferences ).not.toHaveBeenCalled();
 	} );
@@ -1268,7 +1326,9 @@ describe( 'preview browser menu', () => {
 		await openBrowserOptions( user );
 		expect( screen.getByRole( 'menuitem', { name: /^(Show|Hide) admin bar$/ } ) ).toBeVisible();
 		expect( screen.queryByRole( 'menuitem', { name: 'Developer tools' } ) ).not.toBeInTheDocument();
-		expect( screen.queryByRole( 'menuitem', { name: 'Appearance' } ) ).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole( 'menuitem', { name: 'Site color scheme' } )
+		).not.toBeInTheDocument();
 		expect(
 			screen.getByRole( 'button', { name: 'Open this page in your browser' } )
 		).toBeInTheDocument();

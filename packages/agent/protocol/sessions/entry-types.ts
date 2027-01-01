@@ -1,3 +1,4 @@
+import type { ThreadOrigin } from './types';
 import type { GalleryUpdate } from '../gallery-edit';
 import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 // Studio metadata rides as `studio.*` `customType` entries on top of pi's
@@ -12,6 +13,7 @@ import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visua
 
 export type StudioCustomEntryType =
 	| 'studio.site_selected'
+	| 'studio.channel_selected'
 	| 'studio.tool_progress'
 	| 'studio.checkpoint_saving'
 	| 'studio.chat_artifact'
@@ -22,7 +24,9 @@ export type StudioCustomEntryType =
 	| 'studio.user_prompt'
 	| 'studio.message_edited'
 	| 'studio.branch_origin'
-	| 'studio.site_agent';
+	| 'studio.thread_origin'
+	| 'studio.site_agent'
+	| 'studio.bot_turn';
 
 export interface StudioSiteSelectedData {
 	siteName: string;
@@ -63,6 +67,8 @@ export interface StudioTurnClosedData {
 	// Raw error text for `status: 'error'` turns, so the transcript can
 	// render an in-flow failure marker after reload. Absent on older entries.
 	errorMessage?: string;
+	// The provider that refused the key or sign-in, for the transcript to offer connecting it again.
+	refusedBy?: string;
 }
 
 // `provider` marks an explicit user pin; the CLI's per-turn records carry
@@ -102,6 +108,8 @@ export interface StudioUserPromptData {
 	reply?: ReplyReference;
 	text: string;
 	source: 'prompt' | 'ask_user' | 'steer';
+	// The automation that sent it, when nobody typed it.
+	automation?: { id: string; name: string };
 	sitePath?: string;
 	attachments?: StudioChatAttachmentSummary[];
 	visualAnnotations?: StudioVisualAnnotationSummary[];
@@ -114,8 +122,22 @@ interface StudioMessageEditedData {
 	originalEntryId: string;
 }
 
+// Who writes the replies that follow, in a chat with the organization's bots.
+export interface StudioBotTurnData {
+	// Absent for Studio's own agent.
+	bot?: { id: string; name: string };
+	// The chat in the organization's home, and its turn while that runs. A branch of this chat
+	// carries the entry too, so it says whose it is.
+	home?: {
+		sessionId: string;
+		chat: string;
+		turn?: { agent: string; runId: string; claimToken: string };
+	};
+}
+
 export interface StudioCustomEntryDataMap {
 	'studio.site_selected': StudioSiteSelectedData;
+	'studio.channel_selected': { channelId?: string; isChannelMain?: boolean };
 	'studio.tool_progress': StudioToolProgressData;
 	// While the turn saves a checkpoint of this site, its first when `first`. Only in the UI's
 	// cache, never in a session file.
@@ -128,8 +150,10 @@ export interface StudioCustomEntryDataMap {
 	'studio.user_prompt': StudioUserPromptData;
 	'studio.message_edited': StudioMessageEditedData;
 	'studio.branch_origin': { sessionId: string; entryId: string };
+	'studio.thread_origin': ThreadOrigin;
 	// The chat talks to this remote site's own agent, by its `<provider>:<id>`.
 	'studio.site_agent': { siteId: string; agentId: string; model?: string };
+	'studio.bot_turn': StudioBotTurnData;
 }
 
 export type StudioCustomEntry< T extends StudioCustomEntryType = StudioCustomEntryType > = Omit<

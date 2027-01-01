@@ -6,11 +6,13 @@ export function RelativeTime( {
 	timestamp,
 	active,
 	compact = false,
+	style = compact ? 'narrow' : 'long',
 	formatLabel,
 }: {
 	timestamp: string | number;
 	active: boolean;
 	compact?: boolean;
+	style?: Intl.RelativeTimeFormatStyle;
 	formatLabel?: ( label: string ) => string;
 } ) {
 	const locale = useUserLocale();
@@ -26,7 +28,7 @@ export function RelativeTime( {
 	const minutes = Math.max( 0, Math.floor( ( now - date.getTime() ) / 60_000 ) );
 	const formatter = new Intl.RelativeTimeFormat( locale, {
 		numeric: compact ? 'always' : 'auto',
-		style: compact ? 'narrow' : 'long',
+		style,
 	} );
 	const label =
 		minutes === 0

@@ -24,6 +24,22 @@ describe( 'the xAI image request', () => {
 		} );
 	} );
 
+	it( 'sends the pictures it paints from, on the canvas nearest to a size', () => {
+		expect(
+			body(
+				{
+					prompt: 'a section',
+					size: '1536x1024',
+					references: [ { bytes: new Uint8Array( [ 1 ] ), mediaType: 'image/png' } ],
+				},
+				'grok-imagine-image-2.0'
+			)
+		).toMatchObject( {
+			aspect_ratio: '3:2',
+			images: [ { url: 'data:image/png;base64,AQ==' } ],
+		} );
+	} );
+
 	it( 'renders with either credential, and needs one', async () => {
 		const sent: ( string | undefined )[] = [];
 		vi.stubGlobal( 'fetch', async ( _url: string, init: { headers: Record< string, string > } ) => {

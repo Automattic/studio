@@ -84,6 +84,52 @@ describe( 'JsonAdapter IPC messaging', () => {
 		send.mockRestore();
 	} );
 
+	it.each( [ 'interrupt', 'disconnect' ] )(
+		'stops waiting for an answer on %s, and asks nothing after an interrupt',
+		async ( event ) => {
+			const adapter = new JsonAdapter();
+			adapter.onInterrupt = vi.fn();
+			adapter.start();
+			const before = process.listeners( 'disconnect' );
+			const ask = () => adapter.askUser( [ { question: 'Approve?', options: [] } ] );
+			const asked = ask();
+			if ( event === 'interrupt' ) {
+				listeners[ 0 ]( { type: 'interrupt' } );
+			} else {
+				// Only the adapter's own listener: the test runner has one too.
+				process
+					.listeners( 'disconnect' )
+					.filter( ( listener ) => ! before.includes( listener ) )
+					.forEach( ( listener ) => listener() );
+			}
+			await expect( asked ).rejects.toThrow( 'Stopped before an answer.' );
+			expect( adapter.onInterrupt ).toHaveBeenCalledOnce();
+			expect( listeners ).toHaveLength( 1 );
+			expect( process.listeners( 'disconnect' ) ).toEqual( before );
+			if ( event === 'interrupt' ) {
+				await expect( ask() ).rejects.toThrow( 'Stopped before an answer.' );
+			}
+		},
+		5000
+	);
+
+	it( 'sends no events once the app is gone', () => {
+		const send = vi.spyOn( process, 'send' );
+		const connected = Object.getOwnPropertyDescriptor( process, 'connected' );
+		Object.defineProperty( process, 'connected', { value: false, configurable: true } );
+		try {
+			new JsonAdapter().showInfo( 'Working' );
+			expect( send ).not.toHaveBeenCalled();
+		} finally {
+			if ( connected ) {
+				Object.defineProperty( process, 'connected', connected );
+			} else {
+				Reflect.deleteProperty( process, 'connected' );
+			}
+			send.mockRestore();
+		}
+	} );
+
 	it( 'removes the IPC listener on stop', () => {
 		const adapter = new JsonAdapter();
 		adapter.onInterrupt = vi.fn();

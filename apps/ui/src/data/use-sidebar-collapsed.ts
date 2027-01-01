@@ -23,12 +23,11 @@ export function useToggleSidebar() {
 	return useContext( SidebarToggleContext );
 }
 
-export const SidebarHoverContext = createContext( {
-	peek: false,
-} );
+export type SidebarFlyoutState = 'closed' | 'hover' | 'open';
+export const SidebarFlyoutContext = createContext< SidebarFlyoutState >( 'closed' );
 
-export function useSidebarHover() {
-	return useContext( SidebarHoverContext );
+export function useSidebarFlyout() {
+	return useContext( SidebarFlyoutContext );
 }
 
 export const SidebarHeaderActionContext = createContext< ReactNode >( null );

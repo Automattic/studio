@@ -19,10 +19,6 @@ import { __ } from '@wordpress/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { persister } from '@/data/core/query-client';
-import {
-	useAgentInstructionsEnabled,
-	useSetAgentInstructionsEnabled,
-} from '@/data/queries/use-agent-instructions';
 import { useInstalledApps } from '@/data/queries/use-installed-apps';
 import { useResetAppearance, useResetInterface } from '@/data/queries/use-reset-interface';
 import { useSites } from '@/data/queries/use-sites';
@@ -41,13 +37,13 @@ import { SettingsHelpLink } from '../settings-help-link';
 import { AccountDataSection } from './account-data-section';
 import { AccountSection } from './account-section';
 import { ColorTintSettings } from './color-tint-settings';
-import { InstructionsEditor } from './instructions-editor';
+import { DictationSection } from './dictation-section';
+import { ExperimentalSection } from './experimental-section';
 import { UNSET, toPreferencesFormData, toPreferencesPatch } from './preferences';
 import {
 	SettingsGroup,
 	SettingsLoadState,
 	SettingsRow,
-	SettingsSectionLink,
 	SettingsSelect,
 	SettingsToggle,
 } from './rows';
@@ -228,20 +224,6 @@ function PreferencesPanel( {
 					/>
 				</SettingsRow>
 				{ connector.capabilities.checkpoints && <AutomaticCheckpointsRow /> }
-				{ connector.capabilities.localMachine && data.reprintPull !== undefined && (
-					<SettingsRow
-						title={ __( 'Pull with Reprint' ) }
-						description={ __(
-							'Pull WordPress.com sites with Reprint. Turn this off to pull from a Jetpack Backup instead.'
-						) }
-					>
-						<SettingsToggle
-							label={ __( 'Pull with Reprint' ) }
-							checked={ data.reprintPull }
-							onChange={ ( reprintPull ) => onChange( { reprintPull } ) }
-						/>
-					</SettingsRow>
-				) }
 				{ ! connector.capabilities.guest && (
 					<SettingsRow
 						title={ __( 'Help improve WordPress Studio' ) }
@@ -371,6 +353,17 @@ function PreferencesPanel( {
 						onChange={ ( batchAnnotations ) => onChange( { batchAnnotations } ) }
 					/>
 				</SettingsRow>
+				<SettingsRow
+					settingId="prompt-suggestions"
+					title={ __( 'Suggest your next message' ) }
+					description={ __( 'Press Tab in the composer to use the suggestion.' ) }
+				>
+					<SettingsToggle
+						label={ __( 'Suggest your next message' ) }
+						checked={ data.promptSuggestions }
+						onChange={ ( promptSuggestions ) => onChange( { promptSuggestions } ) }
+					/>
+				</SettingsRow>
 				{ showSiteConfirmations && (
 					<SettingsRow
 						settingId="site-confirmations"
@@ -405,6 +398,7 @@ function PreferencesPanel( {
 					</SettingsRow>
 				) }
 			</SettingsGroup>
+			{ connector.capabilities.localMachine && <DictationSection /> }
 			<SidebarSettings />
 			<SettingsGroup title={ __( 'Interface' ) }>
 				<SettingsRow
@@ -429,6 +423,7 @@ function PreferencesPanel( {
 				</SettingsRow>
 			</SettingsGroup>
 			<StudioCliSection />
+			{ connector.capabilities.localMachine && <ExperimentalSection /> }
 			<WapuuScore />
 			<SettingsGroup title={ __( 'Help' ) }>
 				<SettingsRow title={ __( 'Documentation' ) } showCopyLink={ false }>
@@ -612,39 +607,10 @@ export function AppearanceSettings() {
 	);
 }
 
-export function InstructionsSettings( { onManageSite }: { onManageSite?: () => void } ) {
-	const { data: enabled } = useAgentInstructionsEnabled();
-	const setEnabled = useSetAgentInstructionsEnabled();
-	return (
-		<div className={ styles.preferencesPanel }>
-			<SettingsGroup title={ __( 'Across all sites' ) }>
-				<SettingsRow
-					title={ __( 'Use custom instructions' ) }
-					description={ __( 'Apply your guidance to new chats across all sites.' ) }
-					additionalContent={
-						onManageSite ? (
-							<SettingsSectionLink onClick={ onManageSite }>
-								{ __( 'Manage instructions for this site' ) }
-							</SettingsSectionLink>
-						) : null
-					}
-					error={ setEnabled.error?.message }
-				>
-					<SettingsToggle
-						label={ __( 'Use custom instructions' ) }
-						checked={ enabled ?? true }
-						disabled={ enabled === undefined }
-						onChange={ ( value ) => setEnabled.mutate( value ) }
-					/>
-				</SettingsRow>
-				<InstructionsEditor />
-			</SettingsGroup>
-		</div>
-	);
-}
-
+export { InstructionsSettings } from './instructions-settings';
 export { ProvidersPanel } from './providers-panel';
 export { KeyboardPanel } from './keyboard-panel';
+export { BotsSettings } from './bots-settings';
 export { ExternalAppsPanel } from './mcp-panel';
 export { SharingPanel } from './sharing-panel';
 export { SkillsPanel } from './skills-panel';

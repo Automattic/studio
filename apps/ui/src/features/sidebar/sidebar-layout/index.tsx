@@ -7,6 +7,7 @@ import {
 	useHasOpenDialog,
 } from '@studio/ds';
 import { useMediaQuery, useScrollFade } from '@studio/ds/hooks';
+import { useParams } from '@tanstack/react-router';
 import { useResizeSettling } from '@/data/use-resize-settling';
 import { __, isRTL } from '@wordpress/i18n';
 import { clsx } from 'clsx';
@@ -32,14 +33,21 @@ import {
 import {
 	SidebarHeaderActionContext,
 	SidebarCollapsedContext,
+	SidebarFlyoutContext,
 	SidebarOpenContext,
-	SidebarHoverContext,
 	SidebarToggleContext,
+	type SidebarFlyoutState,
 } from '@/data/use-sidebar-collapsed';
+import { registerSidebar } from '@/data/sidebar-control';
 import { UserMenu } from '@/features/account';
 import { AppToasts } from '@/features/notifications';
 import { SidebarHeader } from '@/features/sidebar/sidebar-header';
 import { SiteList } from '@/features/sidebar/site-list';
+import {
+	SidebarOrganizationContext,
+	useSidebarOrganization,
+	type SidebarOrganization,
+} from '../site-list/sidebar-organization';
 import { WorkspaceNavigation } from '@/features/sidebar/workspace-navigation';
 import { useStoredFlag } from '@/lib/stored-map';
 import styles from './style.module.css';
@@ -81,11 +89,13 @@ function SidebarScroll( {
 }
 
 function SidebarContents( {
+	organization,
 	active,
 	hasMacTitleBar,
 	onSiteOpen,
 	scrollRef,
 }: {
+	organization: SidebarOrganization;
 	active: boolean;
 	hasMacTitleBar: boolean;
 	onSiteOpen?: () => void;
@@ -97,7 +107,12 @@ function SidebarContents( {
 				<Menu.CollisionPaddingContext.Provider
 					value={ hasMacTitleBar ? MAC_MENU_PADDING : undefined }
 				>
-					<SiteList sections active={ active } onSiteOpen={ onSiteOpen } />
+					<SiteList
+						sections
+						organization={ organization }
+						active={ active }
+						onSiteOpen={ onSiteOpen }
+					/>
 				</Menu.CollisionPaddingContext.Provider>
 			</SidebarScroll>
 			<div className={ styles.sidebarFooter } inert={ ! active }>
@@ -108,7 +123,7 @@ function SidebarContents( {
 }
 
 interface SidebarFlyout {
-	state: 'closed' | 'hover' | 'open';
+	state: SidebarFlyoutState;
 	instant?: boolean;
 }
 
@@ -118,6 +133,7 @@ interface SidebarLayoutProps {
 	panelOpen?: boolean;
 	chatOnly?: boolean;
 	showSidebar?: boolean;
+	sessionSiteId?: string;
 }
 export function SidebarLayout( {
 	children,
@@ -125,6 +141,7 @@ export function SidebarLayout( {
 	panelOpen = false,
 	chatOnly = false,
 	showSidebar = true,
+	sessionSiteId,
 }: SidebarLayoutProps ) {
 	const connector = useConnector();
 	const hosted = ! connector.capabilities.localMachine;
@@ -146,8 +163,20 @@ export function SidebarLayout( {
 		onCollapse: () => setCollapsed( true ),
 	} );
 	const { local, live } = useWorkspaceSiteLists();
+	const { siteId } = useParams( { strict: false } ) as { siteId?: string };
+	const organization = useSidebarOrganization( {
+		showSidebar,
+		liveSites: live.data,
+		liveSitesLoading: live.isPending || live.isError,
+		hasLocalSites: !! local.data?.length,
+		localSitesLoading: local.isLoading,
+		activeSiteId: sessionSiteId ?? siteId,
+	} );
 	const workspaceLoaded = local.isSuccess && ! live.isPending;
-	const emptyWorkspace = workspaceLoaded && ! local.data.length && ! live.data?.length;
+	// In Multiplayer, the local sidebar also starts channels without a site.
+	const canAddChannel = organization.enabled && !! connector.changeOrganizationChannel;
+	const emptyWorkspace =
+		workspaceLoaded && ! local.data.length && ! live.data?.length && ! canAddChannel;
 
 	const [ flyout, setFlyout ] = useState< SidebarFlyout >( { state: 'closed' } );
 	const [ retainFlyout, setRetainFlyout ] = useState( false );
@@ -373,6 +402,12 @@ export function SidebarLayout( {
 	const sidebarToggle = showSidebar ? toggleSidebar : undefined;
 	const headerAction = showSidebar ? <WorkspaceNavigation /> : null;
 	useEffect(
+		() =>
+			sidebarToggle &&
+			registerSidebar( { open, toggle: hasOpenDialog ? undefined : sidebarToggle } ),
+		[ open, hasOpenDialog, sidebarToggle ]
+	);
+	useEffect(
 		() => sidebarToggle && connector.onToggleSidebar( sidebarToggle ),
 		[ connector, sidebarToggle ]
 	);
@@ -382,7 +417,7 @@ export function SidebarLayout( {
 			<SidebarCollapsedContext.Provider value={ ! docked }>
 				<SidebarOpenContext.Provider value={ open }>
 					<SidebarToggleContext.Provider value={ sidebarToggle }>
-						<SidebarHoverContext.Provider value={ { peek } }>
+						<SidebarFlyoutContext.Provider value={ flyout.state }>
 							<div
 								className={ styles.root }
 								onMouseUpCapture={ ( event ) => {
@@ -503,6 +538,7 @@ export function SidebarLayout( {
 												onPointerLeave={ hoverLeave }
 											>
 												<SidebarContents
+													organization={ organization }
 													active={ sidebarFlyoutVisible }
 													hasMacTitleBar={ hasMacTitleBar }
 													onSiteOpen={ closeSidebarFlyout }
@@ -524,6 +560,7 @@ export function SidebarLayout( {
 										<aside ref={ dockedSidebarRef } className={ styles.sidebar }>
 											<SidebarHeader />
 											<SidebarContents
+												organization={ organization }
 												active={ docked }
 												hasMacTitleBar={ hasMacTitleBar }
 												scrollRef={ dockedSidebarScrollRef }
@@ -559,12 +596,14 @@ export function SidebarLayout( {
 											onDoublePress={ toggleSidebar }
 										/>
 									) : null }
-									{ children }
+									<SidebarOrganizationContext.Provider value={ organization }>
+										{ children }
+									</SidebarOrganizationContext.Provider>
 								</main>
 								{ sidebarResize.isResizing ? <ResizeOverlay /> : null }
 								<AppToasts topCenter={ chatOnly } />
 							</div>
-						</SidebarHoverContext.Provider>
+						</SidebarFlyoutContext.Provider>
 					</SidebarToggleContext.Provider>
 				</SidebarOpenContext.Provider>
 			</SidebarCollapsedContext.Provider>

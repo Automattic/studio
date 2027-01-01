@@ -10,8 +10,16 @@ export {
 	entriesToTranscriptItems,
 	type TranscriptItem,
 } from './session-view/conversation/transcript-items';
+export { ChannelBreadcrumb } from './session-view/channel-breadcrumb';
 export { SessionHeader } from './session-view/session-header';
 export { getSessionTitle } from './session-view/session-chat-actions';
+export { SiteConversationView } from './site-conversation';
+export { ChannelActions } from './site-conversation/channel-actions';
+export { ChannelDialog } from './site-conversation/channel-dialog';
+export { ThreadActions } from './site-conversation/thread-actions';
+export { MembersDialog } from './site-conversation/members';
+export { MemberName } from './member-name';
+export { MemberPicker } from './site-conversation/member-picker';
 export { SiteWorkspace } from './site-workspace';
 export { useTextContextMenu } from './use-text-context-menu';
 export { ChatPreview } from './chat-preview';

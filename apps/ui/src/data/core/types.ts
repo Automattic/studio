@@ -18,8 +18,15 @@ import type { Blueprint } from '@studio/blueprints';
 import type { AgentApp, AgentAppId } from '@studio/common/lib/agent-apps';
 import type { SiteAgentFile, SiteAgentFileKind } from '@studio/common/lib/agent-skills';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
+import type {
+	TerminalEvent,
+	TerminalInfo,
+	TerminalLook,
+	TerminalSnapshot,
+} from '@studio/common/lib/terminal/types';
 import type { AuthAnalytics, OnboardingAnalytics } from '@studio/common/lib/auth-tracks';
 import type { SiteEvent, SiteListItem, SnapshotEvent } from '@studio/common/lib/cli-events';
+import type { ExperimentalFeatureId } from '@studio/common/lib/experimental-features-list';
 import type { StudioFeedback } from '@studio/common/lib/feedback';
 import type { GlobalSkill, GlobalSkillSource } from '@studio/common/lib/global-skills';
 import type { SupportedLocale } from '@studio/common/lib/locale';
@@ -56,9 +63,25 @@ import type {
 	SidebarSiteNameChange,
 } from '@studio/common/lib/user-settings/sidebar-sections';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
+import type { SpeechModelId, VoiceInputStatus } from '@studio/common/lib/voice-input-format';
 import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
 import type { WpEnvironmentType } from '@studio/common/lib/wp-environment-type';
 import type { Checkpoint } from '@studio/common/sites/checkpoints';
+import type {
+	Automation,
+	AutomationChange,
+	ChatMemberPolicies,
+	ChatMembersInput,
+	BotChange,
+	ListedBot as OrganizationBot,
+} from '@studio/common/sites/organization-bots';
+import type { KnowledgeRequest, KnowledgeResult } from '@studio/common/sites/knowledge';
+import type { ListedSiteAbility } from '@studio/common/sites/site-abilities';
+import type {
+	OrganizationChannel,
+	OrganizationChannelChange,
+	OrganizationChannelResult,
+} from '@studio/common/sites/organization-channels';
 import type { SiteDesign } from '@studio/common/sites/site-design';
 import type { SiteEmail, SiteEmailSummary } from '@studio/common/sites/site-email';
 import type { PreviewStatus } from '@studio/common/sites/snapshots';
@@ -70,6 +93,10 @@ import type { WorkspaceLayout } from '@studio/common/types/workspace-layout';
 import type { DesignFix } from '@studio/design-md';
 import type {
 	NewSite,
+	SiteConversation,
+	SiteConversationMessage,
+	SiteConversationSummary,
+	SiteMention,
 	SiteCreationVisibility,
 	SiteActivationStep,
 	SiteActivationResult,
@@ -83,6 +110,7 @@ import type {
 	ProviderSites,
 	SiteAgent,
 	SiteLink,
+	RemoteCheckpoint,
 	SitesProviderId,
 } from '@studio/providers';
 
@@ -112,7 +140,14 @@ export type { SupportedLocale } from '@studio/common/lib/locale';
 export type { StudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 export type { StudioAssistantTopUpPricing } from '@studio/common/lib/studio-assistant-top-up-pricing';
 export type { StudioReferral } from '@studio/common/lib/studio-referral';
+export type {
+	Automation,
+	AutomationChange,
+	BotChange,
+	ListedBot as OrganizationBot,
+} from '@studio/common/sites/organization-bots';
 export type { SiteDesign } from '@studio/common/sites/site-design';
+export type { SiteConversation, SiteConversationSummary } from '@studio/providers';
 export type {
 	SiteEmail,
 	SiteEmailAddress,
@@ -129,8 +164,11 @@ export interface SiteDetails {
 	liveCreatedAt?: string;
 	liveVisibility?: 'public' | 'coming-soon' | 'private';
 	agents?: SiteAgent[];
+	hasChannels?: boolean;
 	// What the user does on the provider before the agent can work on this live site.
 	liveIssue?: { message: string; link: SiteLink };
+	// The user can access channels or bots, but can't change the site.
+	agentsOnly?: boolean;
 	wpcomDashboardUrl?: string;
 	// The provider's record of this live site, for actions taken on the provider from Studio.
 	liveRemote?: { provider: SitesProviderId; site: AccountSite };
@@ -192,6 +230,8 @@ interface ConnectorCapabilities {
 	guest?: boolean;
 	siteActivation?: boolean;
 	chatMentions?: boolean;
+	// The host leaves Cmd/Ctrl+L available instead of focusing a browser address bar.
+	selectionReplyShortcut?: boolean;
 	/** A site reorder saves its position and the Manual sort setting together. */
 	sidebarSiteReorder?: boolean;
 	sidebarSiteInsert?: boolean;
@@ -216,6 +256,8 @@ interface ConnectorCapabilities {
 	globalSkills: boolean;
 	// The host saves, lists and restores sites' checkpoints.
 	checkpoints?: boolean;
+	// The host lists and restores the checkpoints pushes leave on a live site's server.
+	serverCheckpoints?: boolean;
 	// The host creates a site from a static HTML folder or website URL (`createSite`'s
 	// `staticImportSource`).
 	staticSiteImport?: boolean;
@@ -275,6 +317,9 @@ export interface Connector {
 	): Promise< string >;
 	// Deletes a site `createLiveSite` made that isn't launched yet.
 	removeLiveSite?( siteId: string ): Promise< void >;
+	// Opens the way to a live site that only its server can open, and resolves the browser session to
+	// show it in, or null when any session can. Only the Desktop app has sessions.
+	openLivePreview?( siteId: string ): Promise< string | null >;
 	// Signs the preview in to a live site as its administrator, where the host frames the site:
 	// resolves the address to load in a frame once, or null when the site can't be signed in to.
 	signInLivePreview( siteId: string ): Promise< string | null >;
@@ -305,6 +350,19 @@ export interface Connector {
 	// Checkpoints: save points of a site's files and database. Gated by `capabilities.checkpoints`.
 	// The site's checkpoints, newest first.
 	getCheckpoints( siteId: string ): Promise< Checkpoint[] >;
+	// What pushes left on a connected live site's server, newest first. Gated by
+	// `capabilities.serverCheckpoints`.
+	getServerCheckpoints(
+		siteId: string,
+		provider: SitesProviderId,
+		remoteSiteId: string | number
+	): Promise< RemoteCheckpoint[] >;
+	restoreServerCheckpoint(
+		siteId: string,
+		provider: SitesProviderId,
+		remoteSiteId: string | number,
+		checkpointId: string
+	): Promise< void >;
 	// Saves a manual checkpoint now, named `name` when given.
 	createCheckpoint( siteId: string, name?: string ): Promise< Checkpoint >;
 	// Saves the site's current state as a "Before restore" checkpoint, unless its latest checkpoint
@@ -337,6 +395,8 @@ export interface Connector {
 	getSiteDesign( siteId: string ): Promise< SiteDesign | null >;
 	// The agents a running local site offers through Agents API.
 	getSiteAgents( siteId: string ): Promise< SiteAgent[] >;
+	// What a running local site can do through the Abilities API, for a bot to be allowed.
+	getSiteAbilities( siteId: string ): Promise< ListedSiteAbility[] >;
 	// Settles drifts between DESIGN.md and theme.json and resolves the result.
 	fixSiteDesignDrift( siteId: string, fixes: DesignFix[] ): Promise< SiteDesign | null >;
 
@@ -357,7 +417,8 @@ export interface Connector {
 		defaultPath: string,
 		options?: { allowBlueprints?: boolean; allowSiteFiles?: boolean; usePath?: boolean }
 	): Promise< SelectedSiteFolder | null >;
-	comparePaths( path1: string, path2: string ): Promise< boolean >;
+	// The index of the first of `paths` that is the same folder as `path`, or -1.
+	findSamePath( paths: string[], path: string ): Promise< number >;
 
 	getWordPressVersions(): Promise< WordPressVersion[] >;
 	// Reads the WordPress version installed at the site's path. Resolves to
@@ -370,6 +431,15 @@ export interface Connector {
 	getFilePath( file: File, signal?: AbortSignal ): Promise< string >;
 	downloadChatImage?( url: string, signal?: AbortSignal ): Promise< Blob | 'too-large' | null >;
 	readLocalMediaFile( path: string ): Promise< LocalMediaFile >;
+
+	// Voice input in the composer, on hosts that can run a speech model. The preference
+	// `voiceInput` says whether to offer it.
+	// Both take the model chosen in Settings unless told which.
+	getVoiceInputStatus?( model?: SpeechModelId ): Promise< VoiceInputStatus >;
+	// Downloads the speech model unless the host has it already.
+	prepareVoiceInput?( model?: SpeechModelId ): Promise< void >;
+	// The text spoken in mono samples at `VOICE_INPUT_SAMPLE_RATE`. `language` is a hint.
+	transcribeVoiceInput?( samples: Float32Array, language?: string ): Promise< string >;
 
 	// A ZIP without a Blueprint returns null so Add site can offer to import it as a backup.
 	readBlueprint( source: File | string ): Promise< Blueprint | null >;
@@ -430,6 +500,31 @@ export interface Connector {
 		id: string | number,
 		step: SiteActivationStep
 	): Promise< SiteActivationResult >;
+	// The conversations a live site's agent keeps on the site, newest first.
+	listSiteConversations(
+		provider: SitesProviderId,
+		id: string | number,
+		agentId: string
+	): Promise< SiteConversationSummary[] >;
+	// Resolves once every agent that answers the message is done.
+	sendSiteConversationMessage(
+		provider: SitesProviderId,
+		id: string | number,
+		agentId: string,
+		conversationId: string,
+		message: SiteConversationMessage
+	): Promise< void >;
+	// The site's agents that can take part in its conversations, or null if it cannot list them.
+	listConversationAgents(
+		provider: SitesProviderId,
+		id: string | number
+	): Promise< SiteAgent[] | null >;
+	getSiteConversation(
+		provider: SitesProviderId,
+		id: string | number,
+		agentId: string,
+		conversationId: string
+	): Promise< SiteConversation >;
 	getSiteVisibility(
 		provider: SitesProviderId,
 		id: string | number
@@ -470,7 +565,27 @@ export interface Connector {
 		provider: SitesProviderId,
 		input: Record< string, string >
 	): Promise< ProviderSites[ SitesProviderId ] >;
-	// Runs one of the provider's actions on the computer, for its connect form.
+	// Desktop alerts for mentions and finished replies.
+	notifySiteMentions?( batch: {
+		siteId: string;
+		account: number | null;
+		// The preview covers the open conversation, so its mentions alert too.
+		chatHidden: boolean;
+		mentions?: ( SiteMention & { unseen: boolean } )[];
+		threadReplies?: ( Omit< SiteMention, 'channel' > & {
+			channel: { name: string };
+			unseen: boolean;
+		} )[];
+		replies?: ( Pick<
+			SiteMention,
+			'conversationId' | 'messageId' | 'author' | 'preview' | 'createdAt'
+		> & {
+			unseen: boolean;
+		} )[];
+	} ): Promise< void >;
+	onOpenSiteConversation?(
+		listener: ( target: { siteId: string; conversationId: string } ) => void
+	): () => void;
 	runSitesAction(
 		provider: SitesProviderId,
 		action: string,
@@ -566,7 +681,12 @@ export interface Connector {
 	// Create an empty session file so it appears immediately. When `siteId`
 	// is omitted, the session is a user chat with no owner site, unless it works on
 	// `remoteSite` directly.
-	createSession( siteId?: string, remoteSite?: RemoteSessionSite ): Promise< AiSessionSummary >;
+	createSession(
+		siteId?: string,
+		remoteSite?: RemoteSessionSite,
+		channelId?: string,
+		isChannelMain?: boolean
+	): Promise< AiSessionSummary >;
 	undoGalleryEdit?( sessionId: string, id: string ): Promise< boolean >;
 	branchSession?( sessionId: string, entryId: string ): Promise< AiSessionSummary >;
 	// Absent where the backend can't keep queues: they then live only in memory.
@@ -581,13 +701,14 @@ export interface Connector {
 		prompt: string,
 		options?: {
 			turnId?: string;
+			threadEntryId?: string;
 			reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
 			displayMessage?: string;
 			images?: StudioChatImage[];
 			files?: StudioChatFileAttachment[];
 			visualAnnotations?: StudioVisualAnnotationSummary[];
 		}
-	): Promise< { runId: string } >;
+	): Promise< { runId: string; sessionId?: string } >;
 	getActiveAgentRuns(): Promise< ActiveAgentRun[] >;
 	// Persist a UI-driven model override for the session. The CLI picks this up
 	// on the next turn; the change survives reloads because it's written to the
@@ -623,7 +744,27 @@ export interface Connector {
 		answers: Record< string, string >,
 		questionRequestId?: string
 	): Promise< void >;
+	// Answers a `ui.request` agent event with what the app did. Absent where the agent has no
+	// tools that drive the app.
+	answerAgentUiRequest?(
+		runId: string,
+		requestId: string,
+		result: import('@studio/agent/protocol/ui-control').UiControlResult
+	): Promise< void >;
 	onAgentEvent( listener: ( event: AgentRunEvent ) => void ): () => void;
+
+	// The host's terminals, which it shows next to a site's preview and the agent works in. Only
+	// the desktop app has them.
+	terminals?: {
+		open( siteId: string, size?: { cols: number; rows: number } ): Promise< TerminalInfo >;
+		snapshot( id: string ): Promise< TerminalSnapshot | null >;
+		write( id: string, data: string ): void;
+		resize( id: string, cols: number, rows: number ): void;
+		close( id: string ): Promise< void >;
+		// The font and colors of the person's own terminal app, where the host can read them.
+		look(): Promise< TerminalLook | null >;
+		onEvent( listener: ( event: TerminalEvent ) => void ): () => void;
+	};
 	// Fires when a dropped event stream reconnects, so listeners can re-read what they missed.
 	onConnectionRestored?( listener: () => void ): () => void;
 
@@ -665,6 +806,11 @@ export interface Connector {
 		content: string,
 		options?: { editSession?: { previousContent: string } }
 	): Promise< void >;
+
+	// What the user's bots know about them, which bots add to. `null` until the
+	// bots are set up.
+	getAboutYou(): Promise< string | null >;
+	saveAboutYou( content: string ): Promise< void >;
 
 	// The chat provider and each provider's account. Disconnecting the selected
 	// provider falls back to WordPress.com.
@@ -742,8 +888,9 @@ export interface Connector {
 	// params (channel/ui_version); see `docs/design-docs/analytics-tracks.md`.
 	trackEvent( eventName: TracksEventName, props?: TracksProps, siteId?: string ): Promise< void >;
 
-	// External links
-	openExternalUrl( url: string ): Promise< void >;
+	// External links. `liveSite` is the live site the page is on: the Desktop app also opens one that
+	// only its server can.
+	openExternalUrl( url: string, liveSite?: string ): Promise< void >;
 
 	// Sends feedback about WordPress Studio to the WordPress Studio team and returns the ID the
 	// service assigned it. Needs the WordPress.com login. Absent where the host can't send it.
@@ -771,6 +918,24 @@ export interface Connector {
 	createSkill( siteId: string | null, draft: SkillDraft ): Promise< string >;
 	getSkill( siteId: string | null, id: string ): Promise< SkillDetails >;
 	updateSkill( siteId: string | null, id: string, draft: SkillDraft ): Promise< string >;
+
+	// The bots of the chats on this computer, Studio's own agent included.
+	getOrganizationChannels?(): Promise< OrganizationChannel[] >;
+	changeOrganizationChannel?(
+		change: OrganizationChannelChange
+	): Promise< OrganizationChannelResult >;
+	getOrganizationBots(): Promise< OrganizationBot[] >;
+	getOrganizationChatMembers?( input: ChatMembersInput ): Promise< ChatMemberPolicies >;
+	// Adds a bot, or changes the one with the draft's id. Both writes return the bots there are then.
+	saveOrganizationBot( draft: BotChange ): Promise< OrganizationBot[] >;
+	deleteOrganizationBot( id: string ): Promise< OrganizationBot[] >;
+	// The Knowledge pages that the bots on this computer share.
+	requestKnowledge( request: KnowledgeRequest ): Promise< KnowledgeResult >;
+	// What the bots do on a schedule. A change returns the automations there are then.
+	getOrganizationAutomations(): Promise< Automation[] >;
+	changeOrganizationAutomation( change: AutomationChange ): Promise< Automation[] >;
+	// Moves a bot to a live site, and resolves with the bots left once it has said hello there.
+	moveOrganizationBot( id: string, site: string ): Promise< OrganizationBot[] >;
 
 	// One site's skills and instruction files. Switching one off keeps its
 	// edits, out of the folders agents read.
@@ -982,8 +1147,18 @@ export interface UserPreferences {
 	hideFrontendAdminBar?: boolean;
 	// Save annotation notes for a combined send.
 	batchAnnotations?: boolean;
-	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup.
-	reprintPull?: boolean;
+	// Offer a next message in the composer once a reply ends.
+	promptSuggestions?: boolean;
+	// Multiplayer mode, an experimental feature. Read-only.
+	multiplayer?: boolean;
+	// Voice input in the composer, an experimental feature. Read-only.
+	voiceInput?: boolean;
+	// The microphone voice input records, by name. `null` is the system's default.
+	microphone?: string | null;
+	// The speech model voice input uses.
+	speechModel?: SpeechModelId;
+	// The experimental features the host offers in Settings, and whether each is on.
+	experimentalFeatures?: Partial< Record< ExperimentalFeatureId, boolean > >;
 	// Studio Code acts without asking, unless an action could do grave harm
 	// beyond a site. Absent when the server predates Auto.
 	agentAutoMode?: boolean;
@@ -1010,6 +1185,9 @@ export type WritableUserPreferences = Omit<
 	UserPreferences,
 	| 'locale'
 	| 'studioCliExternallyManaged'
+	| 'multiplayer'
+	| 'voiceInput'
+	| 'experimentalFeatures'
 	| 'sidebarSections'
 	| 'sidebarSiteNames'
 	| 'pinnedModelEfforts'
@@ -1018,6 +1196,7 @@ export type WritableUserPreferences = Omit<
 	locale: SupportedLocale;
 	pinnedModelChange: PinnedModelChange;
 	pinnedEffortChange: { key: string; level: Exclude< ThinkingSetting, 'default' > | null };
+	experimentalFeatureChange: { id: ExperimentalFeatureId; enabled: boolean };
 	sidebarPinToAdd: string;
 	sidebarSiteNameChange: SidebarSiteNameChange;
 	sidebarSectionChange: SidebarSectionChange;

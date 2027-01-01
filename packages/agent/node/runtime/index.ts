@@ -2,6 +2,7 @@ import '@studio/agent/node/platform';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { type AgentMessage, type AgentTool } from '@earendil-works/pi-agent-core';
 import {
 	isContextOverflow,
@@ -19,6 +20,7 @@ import {
 	createGrepTool,
 	createLsTool,
 	createReadTool,
+	createToolSearchExtension,
 	createWriteTool,
 	DefaultResourceLoader,
 	ModelRuntime,
@@ -46,21 +48,31 @@ import {
 	type PendingWork,
 } from '@studio/agent/core/pending-work';
 import { createResultNotes } from '@studio/agent/node/result-notes';
-import { createLiveFileTools } from '@studio/agent/node/runtime/live-file-tools';
+import { withBlockMarkupReview } from '@studio/agent/core/block-markup-review';
+import { createLiveFileTools, serverPath } from '@studio/agent/node/runtime/live-file-tools';
 import { findActiveSiteDesign, readSiteFacts } from '@studio/agent/node/site-facts';
 import {
 	buildSystemPrompt,
 	buildTurnContext,
+	type SiteBot,
 	type ToolPromptContribution,
 } from '@studio/agent/core/system-prompt';
+import { applyToolPolicy } from '@studio/agent/core/tool-policy';
+import { isUnpickedStudioTool } from '@studio/common/sites/bot-tools';
 import { assertToolCallAllowed } from '@studio/agent/node/tool-safety';
 import { resolveConversationTools } from '@studio/agent/node/tools';
+import { createSiteBotTools } from '@studio/agent/node/tools/site-bot-tools';
 import {
 	findLastAssistant,
 	getAgentEndTurnResult,
 	getEmptyStopContinuation,
+	getLengthStopContinuation,
+	getLengthStopError,
 	isEmptyStop,
+	isLengthStop,
 	MAX_EMPTY_STOP_CONTINUES,
+	MAX_LENGTH_STOP_CONTINUES,
+	withLengthStopError,
 } from '@studio/agent/protocol/session-events';
 import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
 import type { StudioAgentHost } from '@studio/agent/core/host';
@@ -74,6 +86,7 @@ type AgentToolAny = AgentTool< any >;
 type ProviderConfigInput = Parameters< ModelRuntime[ 'registerProvider' ] >[ 1 ];
 
 const EMPTY_STOP_CONTINUE_TYPE = 'studio.empty_stop_continue';
+const LENGTH_STOP_CONTINUE_TYPE = 'studio.length_stop_continue';
 const STUDIO_COMPACTION_SETTINGS = {
 	enabled: true,
 	reserveTokens: 16_384,
@@ -191,6 +204,8 @@ export interface StudioAgentTurnConfig {
 	// How much the model thinks; without it, Studio's default.
 	thinking?: ThinkingLevel;
 	activeSite?: SiteInfo | null;
+	// The bot that answers in Multiplayer mode.
+	bot?: SiteBot;
 	// Where the user talks to Studio Code from (`@studio/agent/core/clients`).
 	client?: AgentClient;
 	onAskUser?: AskUserHandler;
@@ -331,6 +346,7 @@ async function runAgentSessionTurn(
 	let live: LiveSiteAccess | undefined;
 	let photo: Awaited< ReturnType< typeof prepareLiveGalleryEdit > >;
 	let succeeded = false;
+	let lengthStopFailed = false;
 	const preview: PreviewState = { stale: false };
 	try {
 		const remoteSite = config.activeSite?.remoteSite;
@@ -378,11 +394,54 @@ async function runAgentSessionTurn(
 		let emptyStopContinues = 0;
 		let continueAfterEmptyStop = false;
 		let continuation = '';
+		let lengthStops = 0;
+		let lengthStopContinues = 0;
+		let continueAfterLengthStop = false;
 		const overflowEnding = createOverflowEnding( config.ai );
 		unsubscribe = session.subscribe( ( event ) => {
 			// A delivered steer can change the user's instructions mid-turn.
 			if ( event.type === 'message_start' && event.message.role === 'user' ) {
 				config.declinedActions.clear();
+			}
+			if ( event.type === 'message_end' && event.message.role === 'assistant' ) {
+				if ( ! isLengthStop( event.message ) ) {
+					lengthStops = 0;
+					lengthStopContinues = 0;
+				} else if ( ++lengthStops > MAX_LENGTH_STOP_CONTINUES ) {
+					lengthStopFailed = true;
+					void session?.abort();
+				}
+			}
+			if ( event.type === 'agent_end' && ! event.willRetry && lengthStopFailed ) {
+				succeeded = false;
+				overflowEnding
+					.handle( withLengthStopError( event, getLengthStopError() ) )
+					.forEach( ( item ) => config.onEvent( item ) );
+				return;
+			}
+			if (
+				event.type === 'agent_end' &&
+				! event.willRetry &&
+				! controller.signal.aborted &&
+				lengthStopContinues < MAX_LENGTH_STOP_CONTINUES
+			) {
+				const lastAssistant = findLastAssistant( event.messages );
+				if ( isLengthStop( lastAssistant ) ) {
+					continueAfterLengthStop = true;
+					config.onEvent( { ...event, willRetry: true } );
+					return;
+				}
+			}
+			if (
+				event.type === 'agent_end' &&
+				! event.willRetry &&
+				isLengthStop( findLastAssistant( event.messages ) )
+			) {
+				succeeded = false;
+				overflowEnding
+					.handle( withLengthStopError( event, getLengthStopError() ) )
+					.forEach( ( item ) => config.onEvent( item ) );
+				return;
 			}
 			if (
 				event.type === 'agent_end' &&
@@ -419,12 +478,28 @@ async function runAgentSessionTurn(
 				mimeType: image.mimeType,
 			} ) ),
 		} );
-		while ( continueAfterEmptyStop ) {
-			continueAfterEmptyStop = false;
+		while ( continueAfterEmptyStop || continueAfterLengthStop ) {
 			if ( controller.signal.aborted ) {
 				config.onEvent( syntheticErrorAgentEnd( 'aborted', '' ) );
 				break;
 			}
+			if ( lengthStopFailed ) {
+				break;
+			}
+			if ( continueAfterLengthStop ) {
+				continueAfterLengthStop = false;
+				lengthStopContinues++;
+				await session.sendCustomMessage(
+					{
+						customType: LENGTH_STOP_CONTINUE_TYPE,
+						content: getLengthStopContinuation(),
+						display: false,
+					},
+					{ triggerTurn: true }
+				);
+				continue;
+			}
+			continueAfterEmptyStop = false;
 			emptyStopContinues++;
 			await session.sendCustomMessage(
 				{
@@ -435,13 +510,24 @@ async function runAgentSessionTurn(
 				{ triggerTurn: true }
 			);
 		}
+		if ( lengthStopFailed ) {
+			succeeded = false;
+		}
 		overflowEnding.flush( controller.signal.aborted ).forEach( ( item ) => config.onEvent( item ) );
 		await getPendingWork( config.session ).settle();
 		if ( succeeded && ! controller.signal.aborted ) await photo?.finish();
 	} catch ( error ) {
 		const aborted = controller.signal.aborted;
-		const message = aborted ? '' : error instanceof Error ? error.message : String( error );
-		config.onEvent( syntheticErrorAgentEnd( aborted ? 'aborted' : 'error', message ) );
+		const message = lengthStopFailed
+			? getLengthStopError()
+			: aborted
+			? ''
+			: error instanceof Error
+			? error.message
+			: String( error );
+		config.onEvent(
+			syntheticErrorAgentEnd( aborted && ! lengthStopFailed ? 'aborted' : 'error', message )
+		);
 	} finally {
 		if ( preview.stale ) config.host.ui?.reloadPreview();
 		unsubscribeMedia?.();
@@ -460,20 +546,32 @@ async function createStudioAgentSession(
 ): Promise< AgentSession > {
 	const { model } = config.ai;
 	const visionEnabled = model.input.includes( 'image' );
-	const [ userInstructions, imageGenerationEnabled, designPath, userSkills, autoMode, siteFacts ] =
-		await Promise.all( [
-			readGlobalInstructions(),
-			config.host.imageGenerator?.().then( Boolean ) ?? false,
-			findActiveSiteDesign( config.activeSite ),
-			// A WordPress.com site has no folder of its own skills, only the global ones.
-			readSkillsForAgent(
-				config.activeSite && ! config.activeSite.remoteSite ? config.activeSite.path : undefined
-			),
-			readAgentAutoMode( config.session.getSessionId() ),
-			config.activeSite && ! config.activeSite.remoteSite
-				? readSiteFacts( config.activeSite.path )
-				: [],
-		] );
+	const localSite = config.activeSite?.remoteSite ? undefined : config.activeSite;
+	const [
+		userInstructions,
+		imageGenerationEnabled,
+		designPath,
+		userSkills,
+		autoMode,
+		siteFacts,
+		siteUrl,
+	] = await Promise.all( [
+		readGlobalInstructions(),
+		config.host.imageGenerator?.().then( Boolean ) ?? false,
+		findActiveSiteDesign( config.activeSite ),
+		// A WordPress.com site has no folder of its own skills, only the global ones.
+		config.bot?.skills && ! config.bot.skills.shared.length
+			? []
+			: readSkillsForAgent( localSite?.path, config.bot?.globalSkills ),
+		readAgentAutoMode( config.session.getSessionId() ),
+		localSite ? readSiteFacts( localSite.path ) : [],
+		localSite
+			? config.host.sites
+					.findByFolder( localSite.path )
+					.then( ( site ) => site?.url )
+					.catch( () => undefined )
+			: undefined,
+	] );
 
 	const tools = buildAgentTools(
 		config,
@@ -483,13 +581,19 @@ async function createStudioAgentSession(
 		autoMode,
 		live
 	);
+	const searchesTools = tools.some( isDeferred );
 	const systemPrompt = buildSystemPrompt( {
 		userInstructions,
-		tools: tools.map( toolPromptContribution ),
+		tools: [
+			...tools.filter( ( tool ) => ! isDeferred( tool ) ).map( toolPromptContribution ),
+			...( searchesTools ? [ TOOL_SEARCH ] : [] ),
+		],
 		client: config.client,
+		bot: config.bot,
 	} );
 	const turnContext = buildTurnContext( {
-		activeSite: config.activeSite,
+		sharedSkills: config.bot && ! config.bot.isStudio ? config.bot.skills?.shared ?? [] : undefined,
+		activeSite: localSite ? { ...localSite, url: siteUrl } : config.activeSite,
 		liveSite: live && { path: live.path, drafts: live.drafts },
 		designPath,
 		emailPath:
@@ -516,11 +620,13 @@ async function createStudioAgentSession(
 					estimateTextTokens(
 						systemPrompt +
 							JSON.stringify(
-								toolDefinitions.map( ( { name, description, parameters } ) => ( {
-									name,
-									description,
-									parameters,
-								} ) )
+								toolDefinitions
+									.filter( ( tool ) => ! isDeferred( tool ) )
+									.map( ( { name, description, parameters } ) => ( {
+										name,
+										description,
+										parameters,
+									} ) )
 							)
 					)
 			  )
@@ -532,6 +638,7 @@ async function createStudioAgentSession(
 		agentDir: sitesRoot,
 		settingsManager,
 		noExtensions: true,
+		extensionFactories: searchesTools ? [ createToolSearchExtension() ] : [],
 		noSkills: true,
 		noPromptTemplates: true,
 		noThemes: true,
@@ -551,7 +658,11 @@ async function createStudioAgentSession(
 		settingsManager,
 		resourceLoader,
 		customTools: toolDefinitions,
-		tools: toolDefinitions.map( ( tool ) => tool.name ),
+		tools: [
+			// pi gives the model every tool named here. A pattern only allows it, until it's found.
+			...toolDefinitions.map( ( tool ) => ( isDeferred( tool ) ? `${ tool.name }*` : tool.name ) ),
+			...( searchesTools ? [ TOOL_SEARCH.name ] : [] ),
+		],
 		sessionStartEvent: { type: 'session_start', reason: 'startup' },
 	} );
 
@@ -684,6 +795,28 @@ function createSettingsManager( compaction: typeof STUDIO_COMPACTION_SETTINGS ):
 // the AgentTool type does not carry it, hence the cast.
 type ToolPromptFields = { promptSnippet?: string };
 
+// pi's own tool, which finds the deferred ones and gives them to the model.
+const TOOL_SEARCH: ToolPromptContribution = {
+	name: 'tool_search',
+	promptSnippet: 'Find what else the site’s plugins let you do, and get the tools for it',
+};
+const isDeferred = ( tool: object ) =>
+	( tool as Pick< ToolDefinition, 'exposure' > ).exposure === 'deferred';
+
+function findUsedTools( session: SessionManager ): Set< string > {
+	return new Set(
+		session
+			.getBranch()
+			.flatMap( ( entry ) =>
+				entry.type === 'message' && entry.message.role === 'assistant'
+					? entry.message.content.flatMap( ( part ) =>
+							part.type === 'toolCall' ? part.name : []
+					  )
+					: []
+			)
+	);
+}
+
 function toolPromptContribution( tool: AgentToolAny ): ToolPromptContribution {
 	return { name: tool.name, promptSnippet: ( tool as ToolPromptFields ).promptSnippet };
 }
@@ -694,14 +827,20 @@ function filesRoot( { activeSite, host }: ResolvedStudioAgentTurnConfig ): strin
 	return activeSite && ! activeSite.remoteSite ? activeSite.path : host.sitesRoot;
 }
 
-// Where pi's file tools put a path: without a leading `@`, with `~` expanded.
+// Where pi's file tools put a path: with `~` expanded, where a `file://` URL points, or, on Windows,
+// on the drive a shell path such as `/c/Users` names.
 function resolveToolPath( root: string, file: string ): string {
-	const withoutAt = file.replace( /^@/, '' );
-	const expanded =
-		withoutAt === '~' || withoutAt.startsWith( '~/' )
-			? path.join( os.homedir(), withoutAt.slice( 1 ) )
-			: withoutAt;
-	return path.resolve( root, expanded );
+	if ( file.startsWith( 'file://' ) ) {
+		return fileURLToPath( file );
+	}
+	if ( process.platform === 'win32' ) {
+		file = file.replace(
+			/^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/([^\\]*))?$/i,
+			( _, drive: string, name = '' ) => `${ drive }:/${ name }`
+		);
+	}
+	const inHome = file === '~' || /^~[/\\]/.test( file );
+	return path.resolve( root, inHome ? path.join( os.homedir(), file.slice( 1 ) ) : file );
 }
 
 // Whether the site preview shows a page from before a change the turn made. A stale preview
@@ -732,6 +871,7 @@ function toToolDefinition(
 		parameters: tool.parameters,
 		prepareArguments: tool.prepareArguments,
 		executionMode: tool.executionMode,
+		exposure: ( tool as Pick< ToolDefinition, 'exposure' > ).exposure,
 		promptSnippet: ( tool as ToolPromptFields ).promptSnippet,
 		execute: async ( toolCallId, params, signal, onUpdate ) => {
 			await assertToolCallAllowed( tool.name, params, host, ( file ) =>
@@ -788,6 +928,7 @@ function buildAgentTools(
 	const siteId = config.activeSite?.remoteSite ?? config.activeSite?.id;
 	const conversationTools = resolveConversationTools( host, {
 		chatScope: siteId ? { siteId, sessionId: config.session.getSessionId() } : undefined,
+		bot: config.bot,
 		imageGeneration: imageGenerationEnabled,
 		visionEnabled,
 		onAskUser: config.onAskUser,
@@ -799,5 +940,37 @@ function buildAgentTools(
 		userSkills,
 		liveSite: live,
 	} ) as unknown as AgentToolAny[];
-	return [ ...conversationTools, ...piTools ];
+	// It keeps the tools it found and used earlier in the chat.
+	const used = findUsedTools( config.session );
+	const siteTools = ( config.bot ? createSiteBotTools( config.bot ) : [] ).map( ( tool ) =>
+		used.has( tool.name ) ? { ...tool, exposure: undefined } : tool
+	);
+	const studioTools: AgentToolAny[] = [
+		...conversationTools,
+		...piTools.map( ( tool ) =>
+			tool.name === 'Write' || tool.name === 'Edit'
+				? withBlockMarkupReview( tool, { host, liveSite: live }, ( file ) => {
+						const resolved = resolveToolPath( root, file );
+						return live ? serverPath( resolved ) : resolved;
+				  } )
+				: tool
+		),
+	];
+	// A policy the site wrote means the site's tool when both have one of that name.
+	const tools = [
+		...studioTools
+			.filter(
+				( { name } ) =>
+					! config.bot ||
+					config.bot.isStudio ||
+					// Its own policy is the first.
+					! isUnpickedStudioTool( name, config.bot.toolPolicies?.[ 0 ] )
+			)
+			.filter( ( { name } ) => ! siteTools.some( ( tool ) => tool.name === name ) ),
+		...siteTools,
+	];
+	return ( config.bot?.toolPolicies ?? [] ).reduce< AgentToolAny[] >(
+		( left, policy ) => applyToolPolicy( left, policy, !! config.bot?.skills ),
+		tools
+	);
 }

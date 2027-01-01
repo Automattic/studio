@@ -1,12 +1,20 @@
 import { createAssistantMessageEventStream } from '@earendil-works/pi-ai/utils/event-stream';
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
-import type { AgentClient, AiConnection } from '../types';
+import { createRpcRequest, requestHeaders, type AgentFetch, type EndpointOptions } from './request';
+import type {
+	AgentClient,
+	AiConnection,
+	Mention,
+	SiteConversationFile,
+	SiteQuestionAnswer,
+} from '../types';
 import type { AssistantMessage, TextContent, TranscriptContext } from '@earendil-works/pi-ai';
 
+export { getConversation, listConversations } from './conversations';
 export { readAgentIcon } from './icon';
 
-// The A2A version this client speaks, sent as a header with every request.
+// The A2A version this client chats in, sent as a header with every turn's requests.
 const PROTOCOL_VERSION = '1.0';
 
 const agentCard = z.object( {
@@ -31,6 +39,7 @@ export class UnsupportedAgentError extends Error {
 }
 
 interface RequestOptions extends Pick< RequestInit, 'redirect' > {
+	fetch?: AgentFetch;
 	headers?: HeadersInit;
 	signal?: AbortSignal;
 }
@@ -48,11 +57,12 @@ export async function readAgentCard( url: string | URL, options: RequestOptions 
 		signal: options.signal,
 		redirect: options.redirect,
 	};
-	let response = await fetch( cardUrl, request );
+	const send = options.fetch ?? fetch;
+	let response = await send( cardUrl, request );
 	// A custom Card URL need not end in .json.
 	if ( ! explicit && site.pathname !== '/' && response.status === 404 ) {
 		await response.body?.cancel();
-		response = await fetch( site, request );
+		response = await send( site, request );
 	}
 	if ( ! response.ok ) {
 		await response.body?.cancel();
@@ -74,20 +84,41 @@ const messageSchema = z.object( {
 	taskId: z.string().optional(),
 	parts,
 } );
+// Agents API's account of who answered, when the site routed the message among its agents.
+const metadataSchema = z
+	.object( {
+		responders: z
+			.array( z.object( { agent_slug: z.string(), reply: z.string().optional() } ) )
+			.optional()
+			.catch( undefined ),
+	} )
+	.nullish();
 const statusSchema = z.object( { state: z.string(), message: messageSchema.optional() } );
 const artifactSchema = z.object( { artifactId: z.string(), parts } );
 const taskSchema = z.object( {
 	id: z.string(),
 	contextId: z.string().optional(),
 	status: statusSchema,
+	history: z
+		.array(
+			messageSchema.extend( { messageId: z.string(), role: z.string() } ).nullable().catch( null )
+		)
+		.nullish()
+		.catch( undefined ),
 	artifacts: z.array( artifactSchema ).optional(),
+	metadata: metadataSchema,
 } );
 // Each event holds one of these.
 const streamResponse = z.object( {
 	task: taskSchema.optional(),
 	message: messageSchema.optional(),
 	statusUpdate: z
-		.object( { taskId: z.string(), contextId: z.string().optional(), status: statusSchema } )
+		.object( {
+			taskId: z.string(),
+			contextId: z.string().optional(),
+			status: statusSchema,
+			metadata: metadataSchema,
+		} )
 		.optional(),
 	artifactUpdate: z
 		.object( {
@@ -113,6 +144,9 @@ const END_STATES = [
 ];
 
 const TASK_NOT_FOUND = -32001;
+// Failed status checks in a row that end a reply: close to half a minute at the longest delay, so a
+// restarting site or an agent's per-minute rate limit has time to recover.
+const MAX_POLL_FAILURES = 10;
 const rpcResponse = z.object( {
 	result: z.unknown().optional(),
 	error: z.object( { code: z.unknown(), message: z.string() } ).optional(),
@@ -136,12 +170,6 @@ class ConnectionLostError extends Error {
 function rpcResult( payload: unknown ) {
 	const { result, error } = rpcResponse.parse( payload );
 	if ( error ) throw new RpcError( error );
-	return result;
-}
-
-function requestHeaders( headers: HeadersInit | undefined, accept: string ) {
-	const result = new Headers( headers );
-	result.set( 'Accept', accept );
 	return result;
 }
 
@@ -215,13 +243,6 @@ function messageParts( context: TranscriptContext ) {
 	} );
 }
 
-interface EndpointOptions extends Pick< RequestInit, 'redirect' > {
-	endpoint: string;
-	headers?: HeadersInit;
-	// Refresh rejected credentials without restarting an accepted turn (e.g. during polling).
-	refreshHeaders?: ( signal?: AbortSignal ) => Promise< HeadersInit >;
-}
-
 // Where a chat with an agent stands. Pass it back as options to continue it with the next message.
 export interface A2AConversation {
 	contextId: string;
@@ -233,6 +254,13 @@ type ConnectionOptions = Partial< A2AConversation > & {
 	agentId?: string;
 	model?: string;
 	client?: AgentClient;
+	// Who the message mentions, for a site that routes it among its agents. Without
+	// this, even empty, the chat has one agent and shows only the task's own reply.
+	mentions?: Mention[];
+	files?: SiteConversationFile[];
+	answer?: SiteQuestionAnswer;
+	// What was said in the chat out of the agent's sight, sent ahead of the message.
+	missed?: string;
 	// Called as each turn settles, including one that fails after the server named its context.
 	onConversation?: ( conversation: A2AConversation ) => void;
 } & ( EndpointOptions | { resolve: ( signal?: AbortSignal ) => Promise< EndpointOptions > } );
@@ -302,8 +330,11 @@ export function createA2AConnection( connection: ConnectionOptions ): AiConnecti
 					previous && text.startsWith( previous.text ) ? text.slice( previous.text.length ) : text;
 				stream.push( { type: 'text_delta', contentIndex, delta, partial: output } );
 			};
+			const credit = ( contentIndex: number, agent: string ) => {
+				Object.assign( output.content[ contentIndex ], { agent } );
+			};
 			stream.push( { type: 'start', partial: output } );
-			void runTurn( connection, context, signal, write, endBlock )
+			void runTurn( connection, context, signal, write, endBlock, credit )
 				.then( () => {
 					signal?.throwIfAborted();
 					for ( const index of openBlocks ) endBlock( index );
@@ -348,41 +379,23 @@ async function runTurn(
 	context: TranscriptContext,
 	signal: AbortSignal | undefined,
 	write: ( text: string, index: number ) => void,
-	endBlock: ( index: number ) => void
+	endBlock: ( index: number ) => void,
+	credit: ( index: number, agent: string ) => void
 ) {
 	signal?.throwIfAborted();
 	const endpoint = 'resolve' in connection ? await connection.resolve( signal ) : connection;
-	let requestAuth = endpoint.headers;
-	let refreshHeaders = endpoint.refreshHeaders;
+	const streaming = ! connection.answer && ( endpoint.streaming ?? true );
+	const { request, credentialsRejected } = createRpcRequest( endpoint, {
+		'A2A-Version': PROTOCOL_VERSION,
+		...( connection.client && { 'A2A-Extensions': CLIENT_CONTEXT_EXTENSION } ),
+	} );
 	const call = async ( method: string, params: object, accept: string, callSignal = signal ) => {
-		const body = JSON.stringify( { jsonrpc: '2.0', id: crypto.randomUUID(), method, params } );
-		const send = () => {
-			const headers = requestHeaders( requestAuth, accept );
-			headers.set( 'Content-Type', 'application/json' );
-			headers.set( 'A2A-Version', PROTOCOL_VERSION );
-			if ( connection.client ) {
-				headers.set( 'A2A-Extensions', CLIENT_CONTEXT_EXTENSION );
-			}
-			return fetch( endpoint.endpoint, {
-				method: 'POST',
-				headers,
-				body,
-				signal: callSignal,
-				redirect: endpoint.redirect,
-			} );
-		};
-		let response = await send();
-		if ( refreshHeaders && response.status === 401 ) {
-			await response.body?.cancel();
-			callSignal?.throwIfAborted();
-			requestAuth = await refreshHeaders( callSignal );
-			refreshHeaders = undefined;
-			response = await send();
-		}
+		const response = await request( method, params, accept, callSignal );
 		if ( ! response.ok ) {
 			const payload: unknown = await response.json().catch( () => undefined );
 			const parsed = rpcResponse.safeParse( payload );
 			if ( parsed.success && parsed.data.error?.message ) throw new RpcError( parsed.data.error );
+			if ( connection.answer ) throw new Error( __( 'The site didn’t accept the answer.' ) );
 			throw new Error( `A2A ${ method }: HTTP ${ response.status }` );
 		}
 		return response;
@@ -409,18 +422,32 @@ async function runTurn(
 	};
 	// An agent that edits a message, such as while it streams, sends it again under its ID.
 	const messages = new Map< string, number >();
-	const showMessage = ( message: Message | undefined ) => {
+	const showMessage = ( message: Message | undefined, historyArtifacts?: Artifact[] ) => {
 		const text = partsText( message?.parts ?? [] );
 		const id = message?.messageId;
-		const index = id === undefined ? undefined : messages.get( id );
-		if ( index !== undefined ) {
-			replies[ index ] = text;
-			write( text, index );
-		} else if ( text && ! replies.includes( text ) && text !== replies.join( '' ) ) {
-			if ( id !== undefined ) messages.set( id, replies.length );
-			replies.push( text );
-			write( text, replies.length - 1 );
+		const matching = historyArtifacts?.find( ( item ) => partsText( item.parts ) === text );
+		let index = id === undefined ? undefined : messages.get( id );
+		if ( index === undefined ) {
+			if ( ! text ) return;
+			if ( historyArtifacts ) {
+				// An artifact already shown in part can now carry the same reply as this message.
+				const artifactIndex = matching && artifacts.get( matching.artifactId );
+				const claimed = new Set( messages.values() );
+				const shown = replies.findIndex(
+					( reply, i ) => ! claimed.has( i ) && ( reply === text || i === artifactIndex )
+				);
+				index = shown === -1 ? replies.length : shown;
+			} else {
+				if ( replies.includes( text ) || text === replies.join( '' ) ) return;
+				index = replies.length;
+			}
+			if ( id !== undefined ) messages.set( id, index );
 		}
+		if ( matching && ! artifacts.has( matching.artifactId ) ) {
+			artifacts.set( matching.artifactId, index );
+		}
+		replies[ index ] = text;
+		write( text, index );
 	};
 	const finish = ( current: Status ) => {
 		const text = partsText( current.message?.parts ?? [] );
@@ -434,15 +461,22 @@ async function runTurn(
 			artifacts.size === 1 &&
 			text.startsWith( replies[ 0 ] )
 		) {
+			replies[ 0 ] = text;
 			write( text, 0 );
 		} else {
 			showMessage( current.message );
 		}
 	};
 
-	const turn: { taskId?: string; contextId?: string; paused?: boolean; events: number } = {
-		events: 0,
-	};
+	const turn: {
+		taskId?: string;
+		contextId?: string;
+		state?: string;
+		showedHistory?: boolean;
+		paused?: boolean;
+		events: number;
+		responders?: { agent_slug: string; reply?: string }[];
+	} = { events: 0 };
 	// Shows an event. Returns the task's status once it ends the turn.
 	const receive = ( {
 		task,
@@ -455,6 +489,7 @@ async function runTurn(
 		turn.taskId = task?.id ?? update?.taskId ?? turn.taskId;
 		turn.contextId = ( task ?? update )?.contextId ?? turn.contextId;
 		const current = ( task ?? statusUpdate )?.status;
+		turn.responders = ( task ?? statusUpdate )?.metadata?.responders ?? turn.responders;
 		if (
 			task &&
 			turn.events === 1 &&
@@ -472,6 +507,7 @@ async function runTurn(
 		}
 		for ( const item of task?.artifacts ?? [] ) updateArtifact( item );
 		if ( ! current ) return;
+		turn.state = current.state;
 		if ( END_STATES.includes( current.state ) ) {
 			turn.paused = PAUSED_STATES.includes( current.state );
 			return current;
@@ -500,54 +536,170 @@ async function runTurn(
 		}
 	};
 	const poll = async ( id: string ) => {
-		for ( let backoff = 250; ; backoff = Math.min( backoff * 2, 4_000 ) ) {
-			await wait( backoff, signal );
+		const seenHistory = new Map< string, string >();
+		let failures = 0;
+		let delay = 250;
+		for (;;) {
+			await wait( delay, signal );
+			delay = Math.min( delay * 2, failures ? 4_000 : 2_000 );
 			try {
 				const response = await call( 'GetTask', { id }, 'application/json' );
-				const ended = receive( { task: taskSchema.parse( rpcResult( await response.json() ) ) } );
+				const task = taskSchema.parse( rpcResult( await response.json() ) );
+				if ( task.id !== id ) throw new ConnectionLostError();
+				const { state } = turn;
+				const before = [ ...replies ];
+				for ( const message of task.history ?? [] ) {
+					if ( message?.role !== 'ROLE_AGENT' || ( message.taskId && message.taskId !== id ) ) {
+						continue;
+					}
+					const text = partsText( message.parts );
+					// An unchanged history entry can lag behind the status or artifact already shown.
+					if ( seenHistory.get( message.messageId ) === text ) continue;
+					seenHistory.set( message.messageId, text );
+					delay = 250;
+					showMessage( message, task.artifacts ?? [] );
+					turn.showedHistory ||= Boolean( text );
+				}
+				const ended = receive( { task } );
 				if ( ended ) return ended;
+				if ( turn.state !== state || replies.some( ( reply, i ) => reply !== before[ i ] ) ) {
+					delay = 250;
+				}
+				failures = 0;
 			} catch ( error ) {
+				signal?.throwIfAborted();
 				// The server keeps no record of the task, so its reply can't be recovered.
 				if ( error instanceof RpcError && error.code === TASK_NOT_FOUND ) {
 					throw new ConnectionLostError();
 				}
-				throw error;
+				if ( credentialsRejected() || ++failures === MAX_POLL_FAILURES ) throw error;
 			}
 		}
 	};
 
+	const closed = () => new Error( __( 'This question is no longer open.' ) );
 	try {
+		const answer = connection.answer;
+		let taskId = answer?.taskId ?? connection.taskId;
+		if ( answer && ! taskId ) {
+			let pageToken = '';
+			const seen = new Set< string >();
+			while ( ! seen.has( pageToken ) ) {
+				seen.add( pageToken );
+				const page = await call(
+					'ListTasks',
+					{
+						contextId: connection.contextId,
+						status: 'TASK_STATE_INPUT_REQUIRED',
+						pageToken: pageToken || undefined,
+					},
+					'application/json',
+					signal ?? AbortSignal.timeout( 30_000 )
+				);
+				const { tasks, nextPageToken } = z
+					.object( {
+						tasks: z.array( taskSchema.nullable().catch( null ) ),
+						nextPageToken: z.string().optional(),
+					} )
+					.parse( rpcResult( await page.json() ) );
+				const task = tasks.find(
+					( task ) =>
+						task &&
+						task.contextId === connection.contextId &&
+						task.status.state === 'TASK_STATE_INPUT_REQUIRED' &&
+						task.status.message?.messageId === answer.messageId
+				);
+				if ( task ) {
+					taskId = task.status.message?.taskId ?? task.id;
+					break;
+				}
+				if ( ! nextPageToken ) break;
+				pageToken = nextPageToken;
+			}
+			if ( ! taskId ) throw closed();
+		}
 		const response = await call(
-			'SendStreamingMessage',
+			streaming ? 'SendStreamingMessage' : 'SendMessage',
 			{
 				message: {
 					role: 'ROLE_USER',
 					messageId: crypto.randomUUID(),
 					contextId: connection.contextId,
-					taskId: connection.taskId,
-					parts: messageParts( context ),
-					...( connection.client && {
-						extensions: [ CLIENT_CONTEXT_EXTENSION ],
-						metadata: { [ CLIENT_CONTEXT_EXTENSION ]: { client: connection.client } },
+					taskId,
+					parts: [
+						...( connection.missed ? [ { text: connection.missed } ] : [] ),
+						...messageParts( context ).filter(
+							( part ) => ! connection.files?.length || part.text !== ''
+						),
+						...( connection.files ?? [] ).map( ( { url, mediaType, filename } ) => ( {
+							url,
+							mediaType,
+							filename,
+						} ) ),
+					],
+					...( connection.client && { extensions: [ CLIENT_CONTEXT_EXTENSION ] } ),
+					...( ( connection.client || connection.mentions?.length || answer ) && {
+						metadata: {
+							...( answer && { answer_to: answer.messageId } ),
+							...( connection.client && {
+								[ CLIENT_CONTEXT_EXTENSION ]: { client: connection.client },
+							} ),
+							...( connection.mentions?.length && { mentions: connection.mentions } ),
+						},
 					} ),
 				},
+				...( ! streaming && { configuration: { returnImmediately: true } } ),
 				...( connection.model && { metadata: { model: connection.model } } ),
 			},
-			'text/event-stream'
+			streaming ? 'text/event-stream' : 'application/json'
 		);
-		let ended = await follow( response );
+		if ( answer ) {
+			// An accepted answer queues input on the same task. The chat refreshes independently.
+			const result = z
+				.object( { task: z.object( { id: z.string() } ) } )
+				.safeParse( rpcResult( await response.json() ) );
+			if ( result.data?.task.id !== taskId ) throw new Error( __( 'Couldn’t send the message.' ) );
+			return;
+		}
+		let ended = streaming
+			? await follow( response )
+			: receive( streamResponse.parse( rpcResult( await response.json() ) ) );
 		if ( ! ended ) {
 			const { taskId } = turn;
 			if ( ! taskId ) {
 				throw new Error( __( 'The site’s agent ended the turn without a task ID.' ) );
 			}
-			ended = await resubscribe( taskId ).catch( () => {
-				signal?.throwIfAborted();
-				return undefined;
-			} );
+			if ( streaming ) {
+				ended = await resubscribe( taskId ).catch( () => {
+					signal?.throwIfAborted();
+					return undefined;
+				} );
+			}
 			ended ??= await poll( taskId );
 		}
 		finish( ended );
+		// Without history, only the first responder's reply is in the task itself.
+		( ( connection.mentions && turn.responders ) || [] )
+			.filter( ( { reply } ) => reply )
+			.forEach( ( { agent_slug, reply = '' }, index ) => {
+				if ( turn.showedHistory ) {
+					const shown = replies.lastIndexOf( reply );
+					index = shown === -1 ? replies.length : shown;
+					if ( shown === -1 ) {
+						replies.push( reply );
+						write( reply, index );
+					}
+				} else if ( index > 0 || ! replies.length ) {
+					write( reply, index );
+				}
+				credit( index, agent_slug );
+			} );
+	} catch ( error ) {
+		if ( connection.answer && error instanceof RpcError ) {
+			if ( error.code === -32004 || error.code === TASK_NOT_FOUND ) throw closed();
+			throw new Error( __( 'The site didn’t accept the answer.' ) );
+		}
+		throw error;
 	} finally {
 		if ( signal?.aborted && turn.taskId ) {
 			// The agent keeps working when the connection closes, so tell it to stop. Not every server can.

@@ -295,6 +295,12 @@
 		--button-hover-color: var( --foreground );
 	}
 
+	.button:is( [data-variant='ghost'], [data-variant='muted-ghost'] )
+		> [data-slot='kbd'][data-variant='inset'] {
+		--muted: inherit;
+		--surface: var( --muted );
+	}
+
 	.button:is( [data-variant='ghost'], [data-variant='muted-ghost'] ):is(
 			.choiceButton[data-selected],
 			:is( :hover, :active ):not( :disabled, [data-disabled] ),

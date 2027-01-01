@@ -98,6 +98,8 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 		models: WPCOM_AI_MODELS,
 		defaultModel: 'fast',
 		paidDefaultModel: 'balanced',
+		designModel: 'strong',
+		cheapModel: 'fast',
 		generatesImages: () => true,
 	},
 	sites: {
@@ -136,6 +138,7 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 		maxPushSize: 5 * 1024 * 1024 * 1024,
 		pull: true,
 		selective: true,
+		serverCheckpoints: ( site ) => ! site.isPressable,
 		content: 'archive',
 		newSite: 'checkout',
 		intro: {
@@ -160,14 +163,18 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 		// A site without a plan that supports publishing has no backups to browse.
 		hasBackups: ( site ) => ! site.pushNeedsUpgrade,
 		withDetails: withWpcomDetails,
-		// `wpcom_request` reaches WordPress.com's and Pressable's sites the account manages.
+		// `wpcom_request` reaches WordPress.com's and Pressable's sites the account manages. On another
+		// site, the account can only use its channels or the agents it can chat with.
 		live: ( site ) =>
-			site.syncSupport !== 'deleted' &&
-			site.syncSupport !== 'missing-permissions' &&
-			site.syncSupport !== 'unsupported',
+			site.syncSupport === 'missing-permissions'
+				? !! ( site.agents?.length || site.hasChannels )
+				: site.syncSupport !== 'deleted' && site.syncSupport !== 'unsupported',
+		agentsOnly: ( site ) => site.syncSupport === 'missing-permissions',
 		// The agent works on a site's server, which a WordPress.com site has with hosting features.
 		liveIssue: ( site ) =>
-			site.isPressable || site.hostingFeatures !== false
+			site.isPressable ||
+			site.hostingFeatures !== false ||
+			site.syncSupport === 'missing-permissions'
 				? undefined
 				: {
 						message: __( 'This site needs hosting features.' ),

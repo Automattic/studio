@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	AI_PROVIDER_IDS,
 	findAiModel,
+	getCheapAiModel,
 	getConnectMethod,
 	getDefaultAiModel,
 	getFormFields,
@@ -62,7 +63,7 @@ describe( 'credentials', () => {
 			openrouter: [ 'apiKey' ],
 			meta: [ 'apiKey' ],
 			'local-llm': [ 'apiKey' ],
-			spacefast: [ 'apiKey' ],
+			spacefast: [ 'apiKey', 'refreshToken' ],
 			ssh: undefined,
 		} );
 	} );
@@ -103,8 +104,43 @@ describe( 'models', () => {
 		expect( getDefaultAiModel( 'wpcom' ) ).toBe( 'fast' );
 		expect( getDefaultAiModel( 'wpcom', { canUsePaidModels: true } ) ).toBe( 'balanced' );
 		expect( getDefaultAiModel( 'anthropic', { canUsePaidModels: true } ) ).toBe(
-			'claude-sonnet-5-5'
+			'claude-sonnet-5-6'
 		);
+	} );
+
+	it( 'names the cheapest model for a call beside the chat, or none', () => {
+		expect( getCheapAiModel( 'anthropic', 'claude-opus-5-6' ) ).toBe( 'claude-haiku-5-5' );
+		expect( getCheapAiModel( 'wpcom', 'strong' ) ).toBe( 'fast' );
+		// OpenRouter routes to many companies: the call stays with the one the chat is on.
+		expect( getCheapAiModel( 'openrouter', 'openrouter/openai/gpt-6.1-terra' ) ).toBe(
+			'openrouter/openai/gpt-6-luna'
+		);
+		expect( getCheapAiModel( 'openrouter', 'openrouter/moonshotai/kimi-k3' ) ).toBeUndefined();
+		// A local server runs every model for free.
+		expect( getCheapAiModel( 'local-llm', 'local-llm/qwen' ) ).toBe( 'local-llm/qwen' );
+	} );
+
+	it( 'runs the cheapest model of every provider', async () => {
+		const config = { method: 'api-key', apiKey: 'key', token: 'key', copilotToken: 'key' } as never;
+		// A local server's is the chat's own model, which it runs already.
+		const providers = AI_PROVIDER_IDS.filter( ( id ) => ! getProvider( id ).ai!.local );
+		const chats = providers.flatMap( ( provider ) => {
+			const { models, defaultModel } = getProvider( provider ).ai!;
+			return [ defaultModel, ...models.map( ( { id } ) => id ) ].map( ( model ) => ( {
+				provider,
+				model,
+			} ) );
+		} );
+		const cheap = chats.flatMap( ( { provider, model } ) => {
+			const id = getCheapAiModel( provider, model );
+			return id ? [ { provider, id } ] : [];
+		} );
+
+		expect( new Set( cheap.map( ( { provider } ) => provider ) ) ).toEqual( new Set( providers ) );
+		for ( const { provider, id } of cheap ) {
+			const ai = await getProviderServices( provider ).ai!.model( config, id, {} );
+			expect( ai.model.id, provider ).toBe( id );
+		}
 	} );
 
 	it( 'offers enabled WordPress.com tiers while keeping other tiers runnable in existing chats', async () => {

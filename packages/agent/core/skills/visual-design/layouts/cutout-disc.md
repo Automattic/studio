@@ -1,0 +1,7 @@
+---
+title: "Cutout disc"
+description: "A photograph fills the middle of the first screen, a large plain disc floats on it, and the name is cut out of the disc so the picture shows through the letters. A slim row above and a text with the button below keep the rest of the screen quiet. The circle returns down the page as the one shape that breaks the straight lines."
+compositions: "The composed sections stand on straight lines, between the discs."
+---
+Build: the hero is one viewport high in three rows: a thin row with two or three plain facts, the photograph as a wide cover block, and a foot row with the text on the left and the button on the right. The disc is a group with `aspect-ratio: 1; height: 80%; border-radius: 50%`, centered on the photograph, in the page background color. The heading inside it takes the photograph through its letters: on a white disc, black text with the whole disc in `mix-blend-mode: screen`; on any other color, `background-clip: text` with the same photograph. Use the heaviest display weight on two tight lines, over a part of the photograph dark enough to read. Two later sections use the circle once each: a round picture as tall as its section, or a disc of color holding a price or a date that overlaps a straight photograph. Inner pages open with a lower photograph and a plain disc holding their title.
+Fallback: on mobile the disc spans 85% of the width and the photograph turns to portrait.

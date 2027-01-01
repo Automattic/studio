@@ -24,6 +24,22 @@ describe( 'the Meta image request', () => {
 			}
 		);
 	} );
+
+	it( 'sends the pictures it paints from, on the canvas nearest to a size', () => {
+		expect(
+			body(
+				{
+					prompt: 'a section',
+					size: '1024x1400',
+					references: [ { bytes: new Uint8Array( [ 1 ] ), mediaType: 'image/png' } ],
+				},
+				'muse-image-1.0'
+			)
+		).toMatchObject( {
+			size: '1024x1536',
+			images: [ { image_url: 'data:image/png;base64,AQ==' } ],
+		} );
+	} );
 } );
 
 describe( 'the Meta image response', () => {

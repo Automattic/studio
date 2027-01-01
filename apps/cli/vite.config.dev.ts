@@ -8,6 +8,7 @@ export default mergeConfig(
 	baseConfig,
 	defineConfig( {
 		build: {
+			reportCompressedSize: false,
 			lib: {
 				entry: {
 					'eval-runner': resolve( __dirname, 'ai/eval-runner-entry.ts' ),

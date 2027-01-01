@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
+import { assistantTextEntry, promptEntry, turnClosedEntry } from '@/test/session-entries';
 import styles from './style.module.css';
 
 const sites = [
@@ -55,6 +56,35 @@ afterEach( () => {
 } );
 
 describe( 'sidebar hover overlay', () => {
+	it( 'hides Add to chat while the flyout covers a selection and restores it on leave', async () => {
+		const session = makeSession( {
+			id: 'palette',
+			ownerSiteId: 'one',
+			ownerSitePath: sites[ 0 ].path,
+		} );
+		const { connector, history, open, user } = await setup( 520, [ session ] );
+		connector.state.sessions[ 0 ].entries.push(
+			promptEntry( 'Help with the palette' ),
+			assistantTextEntry( 'Try coral.' ),
+			turnClosedEntry( 'success' )
+		);
+		await act( () => history.push( '/sessions/palette' ) );
+		const message = await screen.findByText( 'Try coral.' );
+		const selection = document.getSelection()!;
+		selection.selectAllChildren( message );
+		fireEvent( document, new Event( 'selectionchange' ) );
+		const action = await screen.findByRole( 'button', { name: 'Add to chat' } );
+
+		const sidebar = await open();
+		expect( action ).not.toBeInTheDocument();
+		expect( fireEvent.keyDown( document, { key: 'l', ctrlKey: true } ) ).toBe( true );
+		await user.hover( sidebar );
+		await user.unhover( sidebar );
+		await switcherClosed();
+		expect( selection.toString() ).toBe( 'Try coral.' );
+		expect( await screen.findByRole( 'button', { name: 'Add to chat' } ) ).toBeVisible();
+	} );
+
 	it( 'omits workspace navigation from the floating sidebar', async () => {
 		const { history, open } = await setup();
 		await act( () => history.push( '/sites/two' ) );

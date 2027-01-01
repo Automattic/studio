@@ -2,7 +2,7 @@ import fs from 'fs';
 import { DatabaseSync } from 'node:sqlite';
 import os from 'os';
 import path from 'path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { replaceMysql8OnlyCollations } from '../sqlite-collations';
 
 describe( 'replaceMysql8OnlyCollations', () => {
@@ -60,6 +60,25 @@ describe( 'replaceMysql8OnlyCollations', () => {
 			] );
 		} finally {
 			result.close();
+		}
+	} );
+
+	it( 'leaves a compatible database alone while another connection holds the write lock', async () => {
+		const writer = new DatabaseSync( dbPath );
+		using error = vi.spyOn( console, 'error' ).mockImplementation( () => {} );
+		try {
+			writer.exec( `
+				CREATE TABLE _wp_sqlite_mysql_information_schema_tables ( TABLE_COLLATION TEXT );
+				INSERT INTO _wp_sqlite_mysql_information_schema_tables VALUES
+					( 'utf8mb4_unicode_ci' ), ( 'utf8mb4_bin' ), ( 'latin1_swedish_ci' );
+				BEGIN IMMEDIATE;
+			` );
+
+			await replaceMysql8OnlyCollations( sitePath );
+
+			expect( error ).not.toHaveBeenCalled();
+		} finally {
+			writer.close();
 		}
 	} );
 

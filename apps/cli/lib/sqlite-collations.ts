@@ -46,13 +46,20 @@ export async function replaceMysql8OnlyCollations( sitePath: string ): Promise< 
 				if ( ! existingTables.has( table ) ) {
 					continue;
 				}
+				// Even an UPDATE matching no rows waits for SQLite's write lock.
+				const condition = `"${ column }" LIKE 'utf8mb4\\_%0900\\_%' ESCAPE '\\'`;
+				if (
+					! database.prepare( `SELECT 1 FROM "${ table }" WHERE ${ condition } LIMIT 1` ).get()
+				) {
+					continue;
+				}
 				database.exec(
 					`UPDATE "${ table }"
 					SET "${ column }" = CASE
 						WHEN "${ column }" LIKE '%\\_bin' ESCAPE '\\' THEN 'utf8mb4_bin'
 						ELSE 'utf8mb4_unicode_ci'
 					END
-					WHERE "${ column }" LIKE 'utf8mb4\\_%0900\\_%' ESCAPE '\\'`
+					WHERE ${ condition }`
 				);
 			}
 		} finally {

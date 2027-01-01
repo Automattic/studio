@@ -1,7 +1,7 @@
-import { streamSimple as streamAnthropicMessages } from '@earendil-works/pi-ai/api/anthropic-messages';
+import { anthropicMessagesApi } from '@earendil-works/pi-ai/api/anthropic-messages.lazy';
 import { googleGenerativeAIApi } from '@earendil-works/pi-ai/api/google-generative-ai.lazy';
-import { streamSimple as streamOpenAiCompletions } from '@earendil-works/pi-ai/api/openai-completions';
-import { streamSimple as streamOpenAiResponses } from '@earendil-works/pi-ai/api/openai-responses';
+import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy';
+import { openAIResponsesApi } from '@earendil-works/pi-ai/api/openai-responses.lazy';
 import { contextOverflowStream, fitsContextWindow } from './runtime-guards/context-window';
 import { withErrorRewrite } from './runtime-guards/error-rewrite';
 import { withLeakedToolCallMarkupRemoved } from './runtime-guards/leaked-tool-call-markup';
@@ -9,8 +9,11 @@ import { stripStaleImagesFromContext } from './runtime-guards/strip-stale-images
 import type { Api, Model, SimpleStreamOptions, TranscriptContext } from '@earendil-works/pi-ai';
 import type { AiConnection } from '@studio/providers';
 
-// Loads Google's SDK only when a Gemini model runs.
+// Each loads its provider's SDK only when one of its models runs.
+const streamAnthropicMessages = anthropicMessagesApi().streamSimple;
 const streamGoogleGenerativeAi = googleGenerativeAIApi().streamSimple;
+const streamOpenAiCompletions = openAICompletionsApi().streamSimple;
+const streamOpenAiResponses = openAIResponsesApi().streamSimple;
 
 // pi's stock stream for the connection's API, with the connection's error
 // rewrite, the leaked tool-call cleanup, and stale screenshots stripped, which

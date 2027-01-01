@@ -84,13 +84,15 @@ function matchesStockThemes( themePath: string, stockPaths: string[] ): boolean 
 		if ( ! stat.isFile() ) {
 			continue;
 		}
-		const hash = hashFile( filePath );
+		let hash: string | undefined;
 		const matchesSomeCopy = stockPaths.some( ( stockPath ) => {
 			const stockFilePath = path.join( stockPath, relativePath );
 			const stockStat = fs.statSync( stockFilePath, { throwIfNoEntry: false } );
-			return (
-				stockStat?.isFile() && stockStat.size === stat.size && hashFile( stockFilePath ) === hash
-			);
+			if ( ! stockStat?.isFile() || stockStat.size !== stat.size ) {
+				return false;
+			}
+			hash ??= hashFile( filePath );
+			return hashFile( stockFilePath ) === hash;
 		} );
 		if ( ! matchesSomeCopy ) {
 			return false;

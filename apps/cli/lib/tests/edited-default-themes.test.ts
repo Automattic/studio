@@ -32,7 +32,10 @@ describe( 'findEditedDefaultThemes', () => {
 		vi.mocked( readActiveThemes ).mockResolvedValue( new Set( [ 'twentytwentyfive' ] ) );
 	} );
 
-	afterEach( () => fs.rmSync( root, { recursive: true, force: true } ) );
+	afterEach( () => {
+		vi.restoreAllMocks();
+		fs.rmSync( root, { recursive: true, force: true } );
+	} );
 
 	it( 'reports nothing for an unedited default theme', async () => {
 		writeTheme( siteTheme( 'twentytwentyfive' ), '1.5', 'stock 1.5' );
@@ -63,11 +66,27 @@ describe( 'findEditedDefaultThemes', () => {
 		expect( await findEditedDefaultThemes( site, versions ) ).toEqual( [ 'Twenty Twenty-Five' ] );
 	} );
 
-	it( 'reports a default theme with an added file', async () => {
-		writeTheme( siteTheme( 'twentytwentyfive' ), '1.5', 'stock 1.5' );
-		fs.writeFileSync( path.join( siteTheme( 'twentytwentyfive' ), 'parts', 'extra.html' ), 'x' );
+	it.each( [ 'extra.html', 'footer.html' ] )(
+		'reports %s as edited without reading it when no stock file has its size',
+		async ( name ) => {
+			writeTheme( siteTheme( 'twentytwentyfive' ), '1.5', 'stock 1.5' );
+			const file = path.join( siteTheme( 'twentytwentyfive' ), 'parts', name );
+			fs.writeFileSync( file, 'x' );
+			const read = vi.spyOn( fs, 'readFileSync' );
 
-		expect( await findEditedDefaultThemes( site, versions ) ).toEqual( [ 'Twenty Twenty-Five' ] );
+			expect( await findEditedDefaultThemes( site, versions ) ).toEqual( [ 'Twenty Twenty-Five' ] );
+			expect( read ).not.toHaveBeenCalledWith( file );
+		}
+	);
+
+	it( 'reads a local file once across same-size stock copies', async () => {
+		writeTheme( stockTheme( '7.1', 'twentytwentyfive' ), '1.5', 'stock 7.1' );
+		writeTheme( siteTheme( 'twentytwentyfive' ), '1.5', 'stock 1.5' );
+		const file = path.join( siteTheme( 'twentytwentyfive' ), 'parts', 'footer.html' );
+		const read = vi.spyOn( fs, 'readFileSync' );
+
+		expect( await findEditedDefaultThemes( site, versions ) ).toEqual( [] );
+		expect( read.mock.calls.filter( ( [ pathname ] ) => pathname === file ) ).toHaveLength( 1 );
 	} );
 
 	it( 'skips a version Studio has no stock copy of', async () => {

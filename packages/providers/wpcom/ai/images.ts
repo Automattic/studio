@@ -1,5 +1,4 @@
-import { decode, encode, imageType } from '@studio/images';
-import { toBase64 } from '../../base64';
+import { decode, encode, fromBase64, imageType, toBase64 } from '@studio/images';
 import { getAiGatewayBaseUrl } from './gateway';
 import type {
 	GenerateImageRequest,
@@ -134,7 +133,7 @@ export function interpretImageResponse( raw: string, status: number ): Uint8Arra
  * that is converted to WebP: byte magic is the source of truth.
  */
 export function decodeImage( base64: string, source: string ): Uint8Array {
-	const bytes = Uint8Array.from( atob( base64 ), ( char ) => char.charCodeAt( 0 ) );
+	const bytes = fromBase64( base64 );
 	if ( ! imageType( bytes ) ) {
 		throw new Error( `${ source } returned bytes that are neither a WebP, a PNG nor a JPEG` );
 	}

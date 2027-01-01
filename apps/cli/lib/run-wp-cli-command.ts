@@ -76,6 +76,7 @@ export function teeToBoundedTail(
 ): Readable {
 	const sink = new PassThrough();
 	let tail = Buffer.alloc( 0 );
+	let bytesWritten = 0;
 	let outputStarted = false;
 	let paused = false;
 
@@ -85,6 +86,10 @@ export function teeToBoundedTail(
 	};
 	const finish = () => {
 		cleanupDestination();
+		const oldest = bytesWritten > OUTPUT_TAIL_BYTES ? bytesWritten % OUTPUT_TAIL_BYTES : 0;
+		tail = oldest
+			? Buffer.concat( [ tail.subarray( oldest ), tail.subarray( 0, oldest ) ] )
+			: tail.subarray( 0, bytesWritten );
 		sink.end( tail );
 	};
 	const fail = ( error: Error ) => {
@@ -105,7 +110,21 @@ export function teeToBoundedTail(
 	// output out of memory.
 	source.on( 'data', ( chunk: Buffer | string ) => {
 		const data = Buffer.isBuffer( chunk ) ? chunk : Buffer.from( chunk );
-		tail = Buffer.concat( [ tail, data ] ).subarray( -OUTPUT_TAIL_BYTES );
+		// Grow on demand, then overwrite the oldest bytes in place until the pipe closes.
+		const retained = data.subarray( -OUTPUT_TAIL_BYTES );
+		const start = bytesWritten % OUTPUT_TAIL_BYTES;
+		bytesWritten += retained.length;
+		if ( tail.length < OUTPUT_TAIL_BYTES && bytesWritten > tail.length ) {
+			const capacity = Math.min( OUTPUT_TAIL_BYTES, Math.max( bytesWritten, tail.length * 2 ) );
+			const grown = Buffer.alloc( capacity );
+			tail.copy( grown, 0, 0, start );
+			tail = grown;
+		}
+		const copied = retained.copy( tail, start );
+		if ( copied < retained.length ) {
+			retained.copy( tail, 0, copied );
+		}
+
 		if ( ! outputStarted ) {
 			outputStarted = true;
 			onOutput?.();

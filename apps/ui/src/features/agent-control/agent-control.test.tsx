@@ -183,6 +183,15 @@ it( 'opens the settings on a section, and names the sections when one does not e
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 } );
 
+it( 'refuses to open the checkpoints of a MySQL site', async () => {
+	const { ask } = await setup( {}, [
+		makeSite( { id: 'one', name: 'First', running: true, phpMyAdminSupported: false } ),
+	] );
+	expect(
+		await ask( { type: 'dialogs.open', dialog: 'settings', section: 'site-checkpoints' } )
+	).toMatchObject( { ok: false } );
+} );
+
 it( 'shows the settings the agent saved in the config file', async () => {
 	const { send, connector } = await setup( { answerAgentUiRequest: undefined } );
 	const root = document.documentElement;

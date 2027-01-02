@@ -23,7 +23,9 @@ describe( 'getPreviewStatus', () => {
 		root = fs.mkdtempSync( path.join( os.tmpdir(), 'preview-status-' ) );
 		vi.stubEnv( 'DEV_CONFIG_DIR', path.join( root, 'config' ) );
 		sitePath = path.join( root, 'site' );
-		fs.mkdirSync( path.join( sitePath, 'wp-content' ), { recursive: true } );
+		fs.mkdirSync( path.join( sitePath, 'wp-content/mu-plugins/sqlite-database-integration' ), {
+			recursive: true,
+		} );
 		fs.writeFileSync( path.join( sitePath, 'wp-config.php' ), '<?php' );
 		vi.mocked( findSiteById ).mockResolvedValue( { id: 'one', path: sitePath } as ConfigSite );
 	} );

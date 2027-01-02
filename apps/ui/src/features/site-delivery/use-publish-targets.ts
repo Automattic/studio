@@ -2,7 +2,13 @@ import { isSnapshotExpired } from '@studio/common/lib/snapshots';
 import { getProviderSites, type SitesProviderId } from '@studio/providers';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { useConnector, type RemoteSiteConnection, type Snapshot } from '@/data/core';
+import {
+	useConnector,
+	type RemoteSiteConnection,
+	type SiteDetails,
+	type Snapshot,
+} from '@/data/core';
+import { isMysqlSite } from '@/data/mysql-site';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { previewStatusQuery } from '@/data/queries/use-preview-status';
@@ -33,9 +39,13 @@ export type PublishTarget = {
 	snapshot?: Snapshot;
 	remote?: RemoteSiteConnection< SitesProviderId >;
 };
-function usePublishDestinations( siteId: string, open: boolean ) {
+function usePublishDestinations( site: SiteDetails, open: boolean ) {
+	const siteId = site.id;
 	const connector = useConnector();
-	const providers = useSitesProviders( 'publish' );
+	// A static copy can't be made of a MySQL site yet.
+	const providers = useSitesProviders( 'publish' ).filter(
+		( id ) => ! isMysqlSite( site ) || getProviderSites( id ).content !== 'static'
+	);
 	const user = useAuthUser();
 	const accounts = useAiSettings();
 	const snapshots = useSnapshots( user.data?.id );
@@ -148,17 +158,18 @@ function usePublishDestinations( siteId: string, open: boolean ) {
 	};
 }
 
-export function usePublishEntryNeedsInput( siteId: string ) {
-	const { entryView, loadingTargets } = usePublishDestinations( siteId, false );
+export function usePublishEntryNeedsInput( site: SiteDetails ) {
+	const { entryView, loadingTargets } = usePublishDestinations( site, false );
 	return ! loadingTargets && entryView.kind !== 'details';
 }
 
 export function usePublishTargets(
-	siteId: string,
+	site: SiteDetails,
 	open: boolean,
 	targetKey?: string,
 	previewSiteId?: number
 ) {
+	const siteId = site.id;
 	const connector = useConnector();
 	const client = useQueryClient();
 	const {
@@ -176,7 +187,7 @@ export function usePublishTargets(
 		unavailableProviders,
 		previewsUnavailable,
 		signedOutProviders,
-	} = usePublishDestinations( siteId, open );
+	} = usePublishDestinations( site, open );
 	const connectedProviders = useConnectedHostingProviders( providers ).connected;
 	const activity = useSiteSyncActivity( siteId );
 	useEffect( () => {

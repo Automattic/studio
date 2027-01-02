@@ -57,6 +57,8 @@ describe( 'export archive completion', () => {
 		fs.mkdirSync( path.join( root, 'wp-content' ) );
 		fs.writeFileSync( path.join( root, 'wp-content', 'example.txt' ), 'Site content' );
 		fs.writeFileSync( path.join( root, 'wp-config.php' ), "<?php\n$table_prefix = 'wp_';\n" );
+		fs.mkdirSync( path.join( root, 'wp-content', 'database' ) );
+		fs.writeFileSync( path.join( root, 'wp-content', 'database', '.ht.sqlite' ), '' );
 		backupFile = path.join( root, 'backup.zip' );
 		exporter = new DefaultExporter( {
 			site: { id: 'site-1', name: 'Export fixture', path: root, port: 8881 },

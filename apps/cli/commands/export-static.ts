@@ -6,6 +6,7 @@ import { Mode as StopMode, runCommand as stopSite } from 'cli/commands/site/stop
 import { getSiteByFolder, getSiteUrl } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { isSiteRunning } from 'cli/lib/site-utils';
+import { assertRunsOnSqlite } from 'cli/lib/mysql';
 import { exportStaticSite } from 'cli/lib/static-export';
 import { onCancel } from 'cli/lib/sync-activity';
 import { Logger, LoggerError } from 'cli/logger';
@@ -25,6 +26,7 @@ export async function runCommand(
 	onStep?: ( step: StaticExportStep ) => void
 ): Promise< void > {
 	const site = await getSiteByFolder( sitePath );
+	assertRunsOnSqlite( site.path );
 
 	await connectToDaemon();
 	const wasRunning = await isSiteRunning( site.id );

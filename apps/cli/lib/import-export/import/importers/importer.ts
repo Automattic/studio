@@ -1,4 +1,5 @@
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { createInterface } from 'readline';
 import { generateBackupFilename } from '@studio/common/lib/generate-backup-filename';
@@ -16,6 +17,15 @@ import { __, sprintf } from '@wordpress/i18n';
 import { move } from 'fs-extra';
 import semver from 'semver';
 import trash from 'trash';
+import {
+	dropMysqlTables,
+	exportMysqlTables,
+	importMysqlFile,
+	isMysqlSite,
+	listMysqlTables,
+	readSiteMysqlDatabase,
+	type SiteMysqlDatabase,
+} from 'cli/lib/mysql';
 import { ensureWpConfig } from 'cli/lib/native-php/site-setup';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
@@ -64,12 +74,18 @@ export async function ensureDir( dir: string ): Promise< void > {
 
 abstract class BaseImporter extends ImportExportEventEmitter implements Importer {
 	protected meta?: MetaFileData;
+	// Read before the import replaces the site's files, for a site on the user's own MySQL server.
+	protected mysql?: SiteMysqlDatabase;
 
 	constructor( protected backup: BackupContents ) {
 		super();
 	}
 
 	abstract import( site: ConfigSite ): Promise< ImporterResult >;
+
+	protected async findDatabase( site: ConfigSite ): Promise< void > {
+		this.mysql = isMysqlSite( site.path ) ? await readSiteMysqlDatabase( site.path ) : undefined;
+	}
 
 	// Get a supported PHP version string based on a specific input string, the
 	// underlying meta.json file or the ConfigSite object.
@@ -112,6 +128,11 @@ abstract class BaseImporter extends ImportExportEventEmitter implements Importer
 			try {
 				await move( sqlFile, tmpPath );
 				await this.prepareSqlFile( tmpPath );
+
+				if ( this.mysql ) {
+					await importMysqlFile( this.mysql, tmpPath );
+					continue;
+				}
 
 				await using command = await runWpCliCommand(
 					site,
@@ -169,6 +190,9 @@ abstract class BaseImporter extends ImportExportEventEmitter implements Importer
 	}
 
 	private async listTables( site: ConfigSite ): Promise< string[] | undefined > {
+		if ( this.mysql ) {
+			return listMysqlTables( { ...this.mysql, tablePrefix: '' } );
+		}
 		await using tables = await runWpCliCommand(
 			site,
 			[
@@ -241,6 +265,7 @@ abstract class BaseBackupImporter extends BaseImporter {
 
 	async import( site: ConfigSite ): Promise< ImporterResult > {
 		try {
+			await this.findDatabase( site );
 			if ( this.shouldCleanUpBeforeImport ) {
 				await this.moveExistingWpContentToTrash( site.path );
 			}
@@ -249,7 +274,10 @@ abstract class BaseBackupImporter extends BaseImporter {
 			}
 			await this.importWpConfig( site );
 			await this.importWpContent( site );
-			if ( this.backup.sqlFiles.length ) {
+			if ( this.backup.sqlFiles.length && this.mysql ) {
+				await this.moveMysqlTablesToTrash( this.mysql );
+				await this.importDatabase( site, this.backup.sqlFiles );
+			} else if ( this.backup.sqlFiles.length ) {
 				const databaseDir = path.join( site.path, 'wp-content', 'database' );
 				const dbPath = path.join( databaseDir, '.ht.sqlite' );
 
@@ -286,6 +314,15 @@ abstract class BaseBackupImporter extends BaseImporter {
 			return;
 		}
 		await trash( dbPath );
+	}
+
+	private async moveMysqlTablesToTrash( mysql: SiteMysqlDatabase ): Promise< void > {
+		const folder = await fs.promises.mkdtemp( path.join( os.tmpdir(), 'studio-import-' ) );
+		const dump = path.join( folder, `${ mysql.name }.sql` );
+		await exportMysqlTables( mysql, dump, await listMysqlTables( mysql ) );
+		await trash( dump );
+		await fs.promises.rm( folder, { recursive: true, force: true } );
+		await dropMysqlTables( mysql );
 	}
 
 	protected async moveExistingWpContentToTrash( rootPath: string ): Promise< void > {
@@ -326,9 +363,12 @@ abstract class BaseBackupImporter extends BaseImporter {
 			await fs.promises.copyFile( wpConfigSamplePath, wpConfigPath );
 		}
 
-		await ensureWpConfig( site.path, this.resolvePhpVersion( site ), undefined, {
-			forceDefaultDatabaseName: true,
-		} );
+		await ensureWpConfig(
+			site.path,
+			this.resolvePhpVersion( site ),
+			undefined,
+			this.mysql ? { mysql: this.mysql } : { forceDefaultDatabaseName: true }
+		);
 	}
 
 	protected async importWpContent( site: ConfigSite ): Promise< void > {
@@ -494,6 +534,12 @@ export class PlaygroundImporter extends BaseBackupImporter {
 	}
 
 	async import( site: ConfigSite ): Promise< ImporterResult > {
+		if ( isMysqlSite( site.path ) ) {
+			throw new LoggerError(
+				__( 'A Playground backup holds a SQLite database, which this MySQL site can’t import.' )
+			);
+		}
+
 		this.emit( ImportEvents.IMPORT_START, 'playground' );
 		const result = await super.import( site );
 		this.emit( ImportEvents.IMPORT_COMPLETE, 'playground' );
@@ -506,6 +552,7 @@ export class SQLImporter extends BaseImporter {
 		this.emit( ImportEvents.IMPORT_START, 'sql' );
 
 		try {
+			await this.findDatabase( site );
 			await keepSqliteIntegrationUpdated( site.path );
 			await this.importDatabase( site, this.backup.sqlFiles );
 

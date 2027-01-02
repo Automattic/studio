@@ -12,6 +12,7 @@ import { __ } from '@wordpress/i18n';
 import { runCommand as runCreateCommand } from 'cli/commands/site/create';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { updateSiteUrl } from 'cli/lib/import-export/import/update-site-url';
+import { assertRunsOnSqlite } from 'cli/lib/mysql';
 import { getSiteDetails } from 'cli/lib/site-details';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
@@ -27,6 +28,7 @@ export async function runCommand(
 ): Promise< ConfigSite > {
 	return withSiteOperation( sourceFolder, 'duplicate', async () => {
 		const source = await getSiteByFolder( sourceFolder );
+		assertRunsOnSqlite( source.path );
 		const siteDirectory = await readDefaultSiteDirectory( STUDIO_SITES_ROOT );
 		const name = await generateNumberedName(
 			`${ source.name } Copy`,

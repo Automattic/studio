@@ -53,14 +53,19 @@ export abstract class SqliteIntegrationProvider {
 	 *
 	 * So: set up SQLite for a fresh site (no wp-config.php), or whenever any SQLite artifact
 	 * is still present; skip only when wp-config.php exists and every SQLite artifact is gone.
+	 * Another plugin's db.php, such as Query Monitor's, isn't one.
 	 */
-	needsSqliteSetup( sitePath: string ): boolean {
-		const wpContentPath = path.join( sitePath, 'wp-content' );
+	needsSqliteSetup(
+		sitePath: string,
+		wpContentPath: string = path.join( sitePath, 'wp-content' )
+	): boolean {
+		const dropinPath = path.join( wpContentPath, 'db.php' );
 		if ( ! fs.existsSync( path.join( sitePath, 'wp-config.php' ) ) ) {
 			return true;
 		}
 		return (
-			fs.existsSync( path.join( wpContentPath, 'db.php' ) ) ||
+			( fs.existsSync( dropinPath ) &&
+				fs.readFileSync( dropinPath, 'utf8' ).includes( 'SQLITE_DB_DROPIN_VERSION' ) ) ||
 			fs.existsSync( path.join( wpContentPath, 'database', '.ht.sqlite' ) ) ||
 			fs.existsSync( path.join( wpContentPath, 'mu-plugins', this.getSqliteDirname() ) )
 		);

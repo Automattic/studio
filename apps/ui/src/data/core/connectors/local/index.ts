@@ -462,6 +462,7 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 					adminUsername: params.adminUsername,
 					adminPassword: params.adminPassword,
 					adminEmail: params.adminEmail,
+					mysql: params.mysql,
 					skipStart: params.skipStart,
 					flowType: params.flowType,
 					staticImportSource: params.staticImportSource,

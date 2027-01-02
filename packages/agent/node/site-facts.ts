@@ -16,6 +16,15 @@ function tablePrefix( root: string ): string {
 	}
 }
 
+function runsOnMysql( root: string ): boolean {
+	const wpContent = path.join( root, 'wp-content' );
+	return (
+		existsSync( path.join( root, 'wp-config.php' ) ) &&
+		! existsSync( path.join( wpContent, 'database', '.ht.sqlite' ) ) &&
+		! existsSync( path.join( wpContent, 'mu-plugins', 'sqlite-database-integration' ) )
+	);
+}
+
 /** WP_DEFAULT_THEME, the theme WordPress falls back to (wp-includes/default-constants.php). */
 function defaultTheme( root: string ): string | undefined {
 	try {
@@ -77,6 +86,11 @@ export async function readSiteFacts( root: string ): Promise< string[] > {
 	const facts: string[] = [];
 	if ( known ) {
 		facts.push( `WordPress ${ known }.` );
+	}
+	if ( runsOnMysql( root ) ) {
+		facts.push(
+			"Runs on the user's own MySQL server, named in wp-config.php, instead of SQLite. Previews, checkpoints and phpMyAdmin don't support it yet."
+		);
 	}
 	if ( stylesheet ) {
 		const parent = template && template !== stylesheet ? template : undefined;

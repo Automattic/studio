@@ -13,6 +13,8 @@ const siteAbilitySchema = z.object( {
 	description: z.string(),
 	category: z.string(),
 	readonly: z.boolean(),
+	// It only runs the bots themselves.
+	internal: z.boolean(),
 	// A JSON Schema, or an empty list for one that takes no input.
 	input: z.unknown(),
 } );
@@ -31,6 +33,7 @@ foreach ( function_exists( 'wp_get_abilities' ) ? wp_get_abilities() : array() a
 		'description' => $ability->get_description(),
 		'category' => $category ? $category->get_label() : $ability->get_category(),
 		'readonly' => true === ( $ability->get_meta()['annotations']['readonly'] ?? null ),
+		'internal' => true === ( $ability->get_meta()['datamachine_internal'] ?? null ) || 1 === preg_match( '#^(agents|wp-coding-agents)/#', $ability->get_name() ),
 		'input' => $ability->get_input_schema(),
 	);
 }

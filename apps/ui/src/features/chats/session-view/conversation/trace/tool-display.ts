@@ -71,6 +71,7 @@ const TOOL_ICONS: Record< string, ComponentType< ComponentProps< 'svg' > > > = {
 	inspect_design: PaletteIcon,
 	validate_blocks: CodeIcon,
 	take_screenshot: FileImageIcon,
+	make_chart: FileImageIcon,
 	generate_images: FileImageIcon,
 	open_annotation_browser: SelectIcon,
 	need_for_speed: UsageGaugeIcon,

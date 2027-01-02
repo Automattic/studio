@@ -17,7 +17,8 @@ function groupImages< T >( items: T[], toImage: ( item: T ) => GalleryImage | un
 		const image = toImage( item );
 		const last = rows.at( -1 );
 		if ( ! image ) rows.push( { index, item } );
-		else if ( last && 'images' in last ) last.images.push( image );
+		else if ( last && 'images' in last && ! image.wide && ! last.images[ 0 ].wide )
+			last.images.push( image );
 		else rows.push( { index, images: [ image ] } );
 	} );
 	return rows;
@@ -49,6 +50,7 @@ export function artifactRows( widgets: StudioChatArtifactWidgetDraft[] ) {
 			image: getLocalMediaPath( widget ),
 			src: getSafeMediaUrl( widget ),
 			label,
+			wide: widget.widgetProps.layout === 'chart',
 			name: parent ? label : undefined,
 			parent,
 		};

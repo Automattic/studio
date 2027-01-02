@@ -74,7 +74,7 @@ setPlatform( {
 		readFile( path.resolve( file.startsWith( 'file://' ) ? fileURLToPath( file ) : file ) ),
 	async saveImage( host, name, bytes ) {
 		const file = path.join( await imagesDirectory( host ), name );
-		await writeFile( file, bytes );
+		await writeFile( file, bytes, { mode: 0o600 } );
 		return { path: file, fileUrl: pathToFileURL( file ).href };
 	},
 	readUserSkill: readUserSkillInstructions,

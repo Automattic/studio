@@ -53,6 +53,10 @@ const organizationBotsSchema = z.array(
 			files: z.array( botFileSchema ),
 			// On Studio's own agent, the path of the instructions every bot follows.
 			rules: z.string().optional(),
+			// On Studio's own agent, what Data Machine says every bot can ask of a chart.
+			chart: z
+				.object( { description: z.string(), parameters: z.record( z.string(), z.unknown() ) } )
+				.optional(),
 			// The skills picked for it. Studio's own agent has all of the user's without them.
 			sharedSkills: z.array( z.string() ).optional(),
 			ownSkills: z.array( botSkillSchema ).optional(),
@@ -263,7 +267,12 @@ export const botChangeSchema = z.union( [
 ] );
 export type BotChange = z.infer< typeof botChangeSchema >;
 
-const toListedBot = ( { files: _files, rules: _rules, ...bot }: OrganizationBot ): ListedBot => bot;
+const toListedBot = ( {
+	files: _files,
+	rules: _rules,
+	chart: _chart,
+	...bot
+}: OrganizationBot ): ListedBot => bot;
 
 async function runOrganizationCommand(
 	execute: ExecuteCliCommand,

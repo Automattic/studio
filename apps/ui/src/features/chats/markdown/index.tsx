@@ -1,6 +1,7 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { CodeBlock } from '@studio/ds';
 import { DesignSystemIcon } from '@studio/ds/icons';
+import { clsx } from 'clsx';
 import { __ } from '@wordpress/i18n';
 import { isValidElement, memo, useMemo } from 'react';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
@@ -51,13 +52,16 @@ function MarkdownCodeBlock( { children }: { children?: ReactNode } ) {
 	);
 }
 
+// Where Data Machine keeps the images a site's bot makes, such as charts, whose text has to be read.
+const isBotImage = ( src?: string ) => !! src?.includes( '/datamachine-files/' );
+
 const baseComponents: Components = {
 	h1: ( { children } ) => <h1 className={ styles.h1 }>{ children }</h1>,
 	h2: ( { children } ) => <h2 className={ styles.h2 }>{ children }</h2>,
 	h3: ( { children } ) => <h3 className={ styles.h3 }>{ children }</h3>,
 	h4: ( { children } ) => <h4 className={ styles.h4 }>{ children }</h4>,
 	img: ( { src, alt, title } ) => (
-		<span className={ styles.imageFrame }>
+		<span className={ clsx( styles.imageFrame, isBotImage( src ) && styles.wide ) }>
 			<img src={ src } alt={ alt } title={ title } />
 		</span>
 	),

@@ -15,6 +15,10 @@
 	border-radius: var( --radius-attachment-thumbnail );
 }
 
+.wide {
+	--chat-image-max-width: 100%;
+}
+
 .imageFrame img {
 	display: block;
 	max-width: 100%;

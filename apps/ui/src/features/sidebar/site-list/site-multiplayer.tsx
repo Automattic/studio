@@ -1,5 +1,11 @@
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuLabel } from '@studio/ds';
-import { ChevronDownIcon, ChevronRightIcon } from '@studio/ds/icons';
+import {
+	Menu,
+	SidebarMenu,
+	SidebarMenuButton,
+	SidebarMenuItem,
+	SidebarMenuLabel,
+} from '@studio/ds';
+import { ArchiveIcon, ChevronDownIcon, ChevronRightIcon } from '@studio/ds/icons';
 import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useState } from 'react';
@@ -19,6 +25,7 @@ import { ChatRow, RetryLoading } from './chat-row';
 import { isActiveSince, NativeChannelRow } from './native-channel-row';
 import { SiteConversationRow } from './site-conversation-row';
 import styles from './style.module.css';
+import { useBulkChatActions } from './use-bulk-chat-actions';
 import type { AiSessionSummary, SiteConversationSummary, SiteDetails } from '@/data/core';
 import type { SiteChannel, SiteMention } from '@studio/providers';
 
@@ -347,24 +354,47 @@ export function EarlierChats( {
 	useEffect( () => {
 		if ( selected ) setExpanded( true );
 	}, [ selected ] );
-	const working = useSiteAgentActivity( chats.map( ( chat ) => chat.id ) );
+	const chatIds = chats.map( ( chat ) => chat.id );
+	const working = useSiteAgentActivity( chatIds );
+	const { archive, archiveBlocked, archiveLabel } = useBulkChatActions( chatIds, chats );
+	const [ menuOpen, setMenuOpen ] = useState( false );
 	if ( ! chats.length && ! extra.length ) return null;
+	const heading = (
+		<SidebarMenuButton aria-expanded={ expanded } onClick={ () => setExpanded( ! expanded ) }>
+			{ expanded ? <ChevronDownIcon /> : <ChevronRightIcon /> }
+			<SidebarMenuLabel className={ working !== 'idle' ? 'studio-shimmer' : undefined }>
+				{ __( 'Earlier chats' ) }
+			</SidebarMenuLabel>
+			{ ! expanded && (
+				<AttentionMark
+					mentioned={ mentioned }
+					unread={ unread || chats.some( ( chat ) => chat.unread && chat.id !== activeSessionId ) }
+				/>
+			) }
+		</SidebarMenuButton>
+	);
 	return (
 		<SidebarMenuItem>
-			<SidebarMenuButton aria-expanded={ expanded } onClick={ () => setExpanded( ! expanded ) }>
-				{ expanded ? <ChevronDownIcon /> : <ChevronRightIcon /> }
-				<SidebarMenuLabel className={ working !== 'idle' ? 'studio-shimmer' : undefined }>
-					{ __( 'Earlier chats' ) }
-				</SidebarMenuLabel>
-				{ ! expanded && (
-					<AttentionMark
-						mentioned={ mentioned }
-						unread={
-							unread || chats.some( ( chat ) => chat.unread && chat.id !== activeSessionId )
-						}
-					/>
-				) }
-			</SidebarMenuButton>
+			{ chats.length ? (
+				<Menu.ContextMenuRoot open={ menuOpen } onOpenChange={ setMenuOpen }>
+					<Menu.ContextMenuTrigger render={ heading } />
+					<Menu.ContextPopup>
+						<Menu.Item
+							destructive
+							disabled={ archiveBlocked }
+							onClick={ () => {
+								setMenuOpen( false );
+								archive();
+							} }
+						>
+							<ArchiveIcon />
+							{ archiveLabel }
+						</Menu.Item>
+					</Menu.ContextPopup>
+				</Menu.ContextMenuRoot>
+			) : (
+				heading
+			) }
 			{ expanded && (
 				<SidebarMenu className={ styles.channelThreads }>
 					{ chats.map( ( chat ) => (

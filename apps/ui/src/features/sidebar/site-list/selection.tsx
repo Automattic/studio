@@ -5,17 +5,15 @@ import { useParams, useRouter } from '@tanstack/react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { displayShortcut, isAppleOS } from '@wordpress/keycodes';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { useSessionsBusy } from '@/data/agent-runs/use-agent-run';
-import { errorMessage, toast } from '@/data/app-messages';
-import { useSessions, useUpdateSessionMetadata } from '@/data/queries/use-sessions';
+import { useSessions } from '@/data/queries/use-sessions';
 import { chatPinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
 import { useSites } from '@/data/queries/use-sites';
 import { isLiveSiteId, useLiveSites } from '@/data/queries/use-live-sites';
 import type { SiteFilters } from '@/data/use-sidebar-view';
-import { useArchiveConfirmation, useLeaveArchivedChat } from '@/features/chats';
 import { useDeleteBlockedReason, DeleteSiteDialog, SiteSectionSubmenu } from '@/features/sites';
 import { isShortcut } from '@/lib/keyboard';
 import styles from './style.module.css';
+import { useBulkChatActions } from './use-bulk-chat-actions';
 import type {
 	KeyboardEvent,
 	MouseEvent,
@@ -297,9 +295,6 @@ export function BulkMenu( {
 	const { data: sessions } = useSessions();
 	const { data: sites } = useSites();
 	const { pins, setPins } = useSidebarPins();
-	const { mutateAsync } = useUpdateSessionMetadata();
-	const leaveArchivedChat = useLeaveArchivedChat();
-	const requestArchive = useArchiveConfirmation();
 	const keys = selection ?? [];
 	const chatIds = keys
 		.filter( ( key ) => key.startsWith( 'chat:' ) )
@@ -310,7 +305,14 @@ export function BulkMenu( {
 	const chats = ( sessions ?? [] ).filter( ( session ) => chatIds.includes( session.id ) );
 	const selectedSites = ( sites ?? [] ).filter( ( site ) => siteIds.includes( site.id ) );
 	const canDelete = selectedSites.length > 0 && siteIds.every( ( id ) => ! isLiveSiteId( id ) );
-	const archiveBlocked = useSessionsBusy( chatIds );
+	const { archive, archiveBlocked, archiveLabel, updateChats } = useBulkChatActions(
+		chatIds,
+		chats,
+		{
+			deselect: ( ids ) => deselect( ids.map( chatPinKey ) ),
+			reselect: ( ids ) => reselect( ids.map( chatPinKey ) ),
+		}
+	);
 	const deleteBlocked = useDeleteBlockedReason(
 		selectedSites,
 		selectedSites.some( ( site ) => site.operation )
@@ -327,62 +329,9 @@ export function BulkMenu( {
 		clear();
 	};
 
-	// Each chat is updated on its own, so one failure doesn't stop the rest. The
-	// rest of the selection stays, and chats that failed come back for a retry.
-	const updateChats = async ( patch: { archived?: boolean; unread?: boolean } ) => {
-		const chatKeys = chatIds.map( ( id ) => chatPinKey( id ) );
-		deselect( chatKeys );
-		const results = await Promise.allSettled(
-			chatIds.map( ( sessionId ) => mutateAsync( { sessionId, patch } ) )
-		);
-		const updated = chatIds.filter( ( _, index ) => results[ index ].status === 'fulfilled' );
-		const errors = results.flatMap( ( result ) =>
-			result.status === 'rejected' ? [ errorMessage( result.reason ) ] : []
-		);
-		reselect( chatKeys.filter( ( _, index ) => results[ index ].status === 'rejected' ) );
-		const undo =
-			patch.archived && updated.length
-				? {
-						label: __( 'Undo' ),
-						onClick: () =>
-							Promise.all(
-								updated.map( ( sessionId ) =>
-									mutateAsync( { sessionId, patch: { archived: false } } )
-								)
-							),
-				  }
-				: undefined;
-		if ( errors.length ) {
-			toast.error(
-				sprintf(
-					/* translators: 1: number of chats that failed to update, 2: total selected. */
-					_n( 'Couldn’t update the chat', 'Couldn’t update %1$d of %2$d chats', chatIds.length ),
-					errors.length,
-					chatIds.length
-				),
-				{
-					description:
-						new Set( errors ).size === 1
-							? errors[ 0 ]
-							: __( 'The affected chats are still selected. Try updating them again.' ),
-					action: undo,
-				}
-			);
-		} else if ( undo ) {
-			toast.success( _n( 'Archived chat', 'Archived chats', updated.length ), {
-				icon: 'archive',
-				action: undo,
-				durationMs: 10_000,
-			} );
-		}
-		if ( patch.archived ) {
-			leaveArchivedChat( chats.filter( ( session ) => updated.includes( session.id ) ) );
-		}
-	};
-
-	const archive = () => {
+	const confirmArchive = () => {
 		onClose();
-		requestArchive( { sessionIds: chatIds, archive: () => updateChats( { archived: true } ) } );
+		archive();
 	};
 
 	const confirmDelete = () => {
@@ -400,7 +349,7 @@ export function BulkMenu( {
 			setPinned( ! allPinned );
 		} else if ( isShortcut( native, 'a', 'shift' ) && chatIds.length && ! archiveBlocked ) {
 			event.preventDefault();
-			archive();
+			confirmArchive();
 		} else if ( isShortcut( native, 'Backspace' ) && canDelete && ! deleteBlocked ) {
 			event.preventDefault();
 			confirmDelete();
@@ -461,13 +410,9 @@ export function BulkMenu( {
 			<Menu.Separator />
 			{ chatIds.length > 0 ? (
 				<Menu.Group>
-					<Menu.Item destructive disabled={ archiveBlocked } onClick={ archive }>
+					<Menu.Item destructive disabled={ archiveBlocked } onClick={ confirmArchive }>
 						<ArchiveIcon />
-						{ sprintf(
-							/* translators: %d: number of selected chats. */
-							_n( 'Archive %d chat', 'Archive %d chats', chatIds.length ),
-							chatIds.length
-						) }
+						{ archiveLabel }
 						<Menu.Shortcut>{ displayShortcut.primaryShift( 'a' ) }</Menu.Shortcut>
 					</Menu.Item>
 				</Menu.Group>

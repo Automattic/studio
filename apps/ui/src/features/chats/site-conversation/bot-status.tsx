@@ -99,7 +99,7 @@ function WaitActions( {
 			{ ! accepted && (
 				<span data-control-size="compact" className={ styles.waitButtons }>
 					<Button
-						variant="neutral"
+						variant="muted"
 						loading={ pending === 'wake_now' }
 						disabled={ !! pending }
 						onClick={ () => void act( 'wake_now' ) }
@@ -147,10 +147,17 @@ export function BotStatusLine( {
 	const { needsYou, working, waiting, offline } = statusGroups( status );
 	const list = new Intl.ListFormat( locale );
 	const names = ( ids: string[] ) => list.format( ids.map( name ) );
-	const entries: { key: string; text: string; announcement?: string; wait?: SiteBotWait }[] = [];
+	const entries: {
+		key: string;
+		text: string;
+		icon: typeof Activity;
+		announcement?: string;
+		wait?: SiteBotWait;
+	}[] = [];
 	if ( needsYou.length )
 		entries.push( {
 			key: 'needs',
+			icon: statusIcons.needsYou,
 			text: sprintf(
 				/* translators: %s: bot names. */
 				_n( '%s needs you', '%s need you', needsYou.length ),
@@ -199,6 +206,7 @@ export function BotStatusLine( {
 		} );
 		entries.push( {
 			key: 'working',
+			icon: statusIcons.working,
 			text: [ workingText, ...activity, nextText ].filter( Boolean ).join( ' · ' ),
 			announcement: workingText,
 		} );
@@ -213,6 +221,7 @@ export function BotStatusLine( {
 		);
 		entries.push( {
 			key: `wait:${ agent }`,
+			icon: statusIcons.waiting,
 			text: wait.reason ? `${ text } · ${ wait.reason }` : text,
 			announcement: text,
 			wait,
@@ -221,6 +230,7 @@ export function BotStatusLine( {
 	if ( offline.length )
 		entries.push( {
 			key: 'offline',
+			icon: statusIcons.offline,
 			text: sprintf(
 				/* translators: %s: bot names. */
 				_n(
@@ -246,10 +256,10 @@ export function BotStatusLine( {
 			</VisuallyHidden>
 			{ entries.length > 0 && (
 				<div className={ styles.botStatus } role="group" aria-label={ __( 'Bot status' ) }>
-					{ entries.map( ( { key, text, wait }, index ) => (
-						<span className={ styles.botStatusEntry } key={ key }>
-							{ index > 0 && <span aria-hidden="true"> · </span> }
-							<span>{ text }</span>
+					{ entries.map( ( { key, text, icon: Icon, wait } ) => (
+						<div className={ styles.botStatusEntry } key={ key }>
+							<Icon aria-hidden="true" />
+							<span className={ styles.botStatusText }>{ text }</span>
 							{ wait && requestWait && canChat?.( wait.agent ) && (
 								<WaitActions
 									key={ wait.wait_id }
@@ -258,7 +268,7 @@ export function BotStatusLine( {
 									request={ requestWait }
 								/>
 							) }
-						</span>
+						</div>
 					) ) }
 				</div>
 			) }

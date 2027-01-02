@@ -28,7 +28,8 @@ export function useBotChatStatus(
 				  } ) ) as BotChatStatus | null ),
 		enabled,
 		refetchInterval: ( { state } ) =>
-			active || state.data?.waitingAgents !== undefined || state.data?.activity !== undefined
+			// Each read of a local site starts WP-CLI, so an idle chat isn't read again on a timer.
+			active || state.data?.waitingAgents?.length || state.data?.activity?.length
 				? 5_000
 				: false,
 		staleTime: 5_000,

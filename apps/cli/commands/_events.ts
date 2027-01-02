@@ -19,7 +19,6 @@ import {
 	AuthEvent,
 } from '@studio/common/lib/cli-events';
 import { readConfig } from '@studio/common/lib/config/store';
-import { isEmptyDir } from '@studio/common/lib/fs-utils';
 import { sequential } from '@studio/common/lib/sequential';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __ } from '@wordpress/i18n';
@@ -33,6 +32,7 @@ import {
 	mcpEventsSocketPath,
 } from 'cli/lib/daemon-client';
 import { getSiteDetails } from 'cli/lib/site-details';
+import { isSiteFolderDeleted } from 'cli/lib/site-folder';
 import { isSiteRunning } from 'cli/lib/site-utils';
 import { SocketServer } from 'cli/lib/socket';
 import { SITE_PROCESS_PREFIX } from 'cli/lib/wordpress-server-manager';
@@ -64,7 +64,7 @@ const emitSiteEvent = sequential(
 async function emitAllSitesStatus(): Promise< void > {
 	const cliConfig = await readConfig();
 	for ( const site of cliConfig.sites ) {
-		if ( site.path && ( await isEmptyDir( site.path ).catch( () => true ) ) ) {
+		if ( site.path && ( await isSiteFolderDeleted( site.path ) ) ) {
 			await removeSiteFromConfig( site.id );
 			await emitSiteEvent( SITE_EVENTS.DELETED, site.id );
 			continue;

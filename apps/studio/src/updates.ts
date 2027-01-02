@@ -215,6 +215,20 @@ export function setupUpdates( { onUpdateReady }: { onUpdateReady?: () => void } 
 			return;
 		}
 
+		// Electron's message when Update.exe isn't next to the app's folder, as in a copy of the app
+		// that the installer didn't set up.
+		if ( process.platform === 'win32' && err.message === 'Can not find Squirrel' ) {
+			console.warn( 'Update.exe is missing, so this copy of the app cannot update itself' );
+			lastError = {
+				reason: 'generic',
+				detail: __(
+					'This copy of WordPress Studio can’t update itself. Download the latest installer and run it to get updates.'
+				),
+			};
+			emitAppUpdateStatus();
+			return;
+		}
+
 		lastError = { reason: 'generic' };
 		emitAppUpdateStatus();
 

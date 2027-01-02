@@ -1,6 +1,5 @@
 import { Button, VisuallyHidden } from '@studio/ds';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { Activity, CircleHelp, Clock, Unplug } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import styles from './style.module.css';
 import type { SiteBotWait, SiteBotWaitAction, SiteConversationStatus } from '@studio/providers';
@@ -22,28 +21,6 @@ function statusGroups( status: SiteConversationStatus ) {
 		waiting: take( status.waitingAgents?.map( ( { agent } ) => agent ) ),
 		offline: take( status.offlineAgents ),
 	};
-}
-
-const statusIcons = { needsYou: CircleHelp, working: Activity, waiting: Clock, offline: Unplug };
-
-export function BotStatusIcon( { status }: { status: SiteConversationStatus } ) {
-	const groups = statusGroups( status );
-	const state = ( Object.keys( groups ) as ( keyof typeof groups )[] ).find(
-		( key ) => groups[ key ].length
-	);
-	if ( ! state ) return null;
-	const Icon = statusIcons[ state ];
-	const label = {
-		needsYou: __( 'A bot needs you' ),
-		working: __( 'A bot is working' ),
-		waiting: __( 'A bot is waiting' ),
-		offline: __( 'A bot is offline' ),
-	}[ state ];
-	return (
-		<Icon data-icon="inline-end" role="img" aria-label={ label }>
-			<title>{ label }</title>
-		</Icon>
-	);
 }
 
 export function workingBotsLabel( names: string[], list: Intl.ListFormat ) {
@@ -206,14 +183,12 @@ export function BotStatusLine( {
 	const entries: {
 		key: string;
 		text: string;
-		icon: typeof Activity;
 		announcement?: string;
 		wait?: SiteBotWait;
 	}[] = [];
 	if ( needsYou.length )
 		entries.push( {
 			key: 'needs',
-			icon: statusIcons.needsYou,
 			text: sprintf(
 				/* translators: %s: bot names. */
 				_n( '%s needs you', '%s need you', needsYou.length ),
@@ -262,7 +237,6 @@ export function BotStatusLine( {
 		if ( text )
 			entries.push( {
 				key: 'working',
-				icon: statusIcons.working,
 				text,
 				announcement: workingShown ? nextText : workingText,
 			} );
@@ -277,7 +251,6 @@ export function BotStatusLine( {
 		);
 		entries.push( {
 			key: `wait:${ agent }`,
-			icon: statusIcons.waiting,
 			text: wait.reason ? `${ text } · ${ wait.reason }` : text,
 			announcement: text,
 			wait,
@@ -286,7 +259,6 @@ export function BotStatusLine( {
 	if ( offline.length )
 		entries.push( {
 			key: 'offline',
-			icon: statusIcons.offline,
 			text: sprintf(
 				/* translators: %s: bot names. */
 				_n(
@@ -313,21 +285,18 @@ export function BotStatusLine( {
 			</VisuallyHidden>
 			{ entries.length > 0 && (
 				<div className={ styles.botStatus } role="group" aria-label={ __( 'Bot status' ) }>
-					{ entries.map( ( { key, text, icon: Icon, wait } ) => (
+					{ entries.map( ( { key, text, wait } ) => (
 						<div className={ styles.botStatusEntry } key={ key }>
-							<Icon aria-hidden="true" />
-							<div className={ styles.botStatusBody }>
-								<span className={ styles.botStatusText }>{ text }</span>
-								{ wait && requestWait && canChat?.( wait.agent ) && (
-									<WaitActions
-										key={ wait.wait_id }
-										wait={ wait }
-										name={ name( wait.agent ) }
-										request={ requestWait }
-										onLeave={ onLeave }
-									/>
-								) }
-							</div>
+							<span className={ styles.botStatusText }>{ text }</span>
+							{ wait && requestWait && canChat?.( wait.agent ) && (
+								<WaitActions
+									key={ wait.wait_id }
+									wait={ wait }
+									name={ name( wait.agent ) }
+									request={ requestWait }
+									onLeave={ onLeave }
+								/>
+							) }
 						</div>
 					) ) }
 				</div>

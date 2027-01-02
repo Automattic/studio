@@ -5,6 +5,7 @@ import { SessionManager } from '@earendil-works/pi-coding-agent';
 import { getProviderServices } from '@studio/providers/services';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { createAgent } from '@studio/agent/node/agent';
+import { createMakeChartTool } from '@studio/agent/core/tools/make-chart';
 import { createFakeHost } from '../../tests/fake-host';
 import type { SiteBot } from '@studio/agent/core/system-prompt';
 
@@ -60,6 +61,7 @@ it( 'shows a home chart, respects tool policies, and defers to a site’s make_c
 	} );
 	const chart = { labels: [ 'April', 'May' ], series: [ { values: [ 6, 8 ] } ], title: 'Visits' };
 	const requested: string[][] = [];
+	const offered: { function: { name: string } }[] = [];
 	vi.spyOn( globalThis, 'fetch' ).mockImplementation( async ( input, init ) => {
 		if ( ! String( input ).endsWith( '/chat/completions' ) ) {
 			return Response.json( { data: [ { id: 'tiny' } ] } );
@@ -69,6 +71,7 @@ it( 'shows a home chart, respects tool policies, and defers to a site’s make_c
 			( tool: { function: { name: string } } ) => tool.function.name
 		);
 		requested.push( names );
+		offered.push( ...( tools ?? [] ) );
 		return sse(
 			names.includes( 'make_chart' ) &&
 				! messages.some( ( message: { role: string } ) => message.role === 'tool' )
@@ -106,9 +109,25 @@ it( 'shows a home chart, respects tool policies, and defers to a site’s make_c
 			bot,
 			onEvent: () => {},
 		} ).result;
-	const home = { name: 'Ledger', files: [], renderChart };
+	const parameters = {
+		type: 'object',
+		required: [ 'labels', 'series' ],
+		properties: { labels: { type: 'array' }, series: { type: 'array' }, title: { type: 'string' } },
+	};
+	const home = {
+		name: 'Ledger',
+		files: [],
+		charts: {
+			described: { description: 'Draws a chart.', parameters },
+			describe: vi.fn(),
+			render: renderChart,
+		},
+	};
 	await ask( home );
 	expect( renderChart ).toHaveBeenCalledExactlyOnceWith( chart );
+	expect( offered.find( ( tool ) => tool.function.name === 'make_chart' ) ).toMatchObject( {
+		function: { description: expect.stringContaining( 'Draws a chart.' ), parameters },
+	} );
 	expect( showArtifact ).toHaveBeenCalledOnce();
 	const [ widget ] = showArtifact.mock.calls[ 0 ][ 0 ].widgets;
 	expect( widget ).toMatchObject( {
@@ -122,6 +141,15 @@ it( 'shows a home chart, respects tool policies, and defers to a site’s make_c
 	} );
 	const { path: file } = widget.widgetProps.source as { path: string };
 	expect( fs.readFileSync( file ) ).toEqual( bytes );
+
+	// Before it's set up, it says what it takes when asked, and that sets it up.
+	const describe = vi.fn( async () => ( { description: 'Draws a chart.', parameters } ) );
+	const learn = createMakeChartTool( { describe, render: renderChart } );
+	const learned = await learn.handler( {}, { host, onProgress: () => {} } );
+	expect( learned.content ).toEqual( [
+		{ type: 'text', text: expect.stringContaining( JSON.stringify( parameters ) ) },
+	] );
+	expect( renderChart ).toHaveBeenCalledOnce();
 
 	const restricted = requested.length;
 	await ask( { ...home, toolPolicies: [ { mode: 'allow', tools: [ 'Read' ] } ] } );

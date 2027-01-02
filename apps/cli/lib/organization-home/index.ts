@@ -66,7 +66,7 @@ import { ExpectedLoggerError, PlainLoggerError } from 'cli/lib/logger-error';
 import { Logger } from 'cli/logger';
 import { getMentions } from '@studio/agent/protocol/bot-mention';
 import { HOME_HEADER, HOME_MU_PLUGIN } from './php';
-import type { ChartInput } from '@studio/agent/core/tools/make-chart';
+import type { ChartMaker } from '@studio/agent/core/tools/make-chart';
 import type {
 	Automations,
 	Knowledge,
@@ -606,7 +606,24 @@ export async function saveHomeBotSkill( id: string, skill: BotSkill ): Promise< 
 	await askForBots( { id, skill, do: 'save-skill' } );
 }
 
-export async function renderHomeChart( chart: ChartInput ): Promise< Uint8Array > {
+/** Makes charts on the home, as the Data Machine there describes them. */
+export async function getHomeChartMaker(): Promise< ChartMaker > {
+	const read = async () =>
+		( await readOrganizationBots() ).find( ( { id } ) => id === STUDIO_BOT.id )?.chart;
+	return {
+		described: await read(),
+		describe: async () => {
+			assertMultiplayerEnabled();
+			await ensureOrganizationHome( new Logger() );
+			const chart = await read();
+			if ( ! chart ) throw new Error( 'This Data Machine doesn’t make charts.' );
+			return chart;
+		},
+		render: renderHomeChart,
+	};
+}
+
+async function renderHomeChart( chart: Record< string, unknown > ): Promise< Uint8Array > {
 	assertMultiplayerEnabled();
 	await ensureOrganizationHome( new Logger() );
 	const { file_paths: files } = z

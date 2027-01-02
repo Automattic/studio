@@ -487,11 +487,11 @@ it( 'opens a directly shared thread without its channel and moves it when the ch
 it.each( [
 	{
 		access: { canUpdate: true, canDelete: true, viewer: 'user:5' },
-		items: [ 'Channel settings', 'Leave channel', 'Delete channel' ],
+		items: [ 'Channel settings', 'Bots in this channel', 'Leave channel', 'Delete channel' ],
 	},
 	{
 		access: { canUpdate: false, canDelete: false },
-		items: [ 'No channel actions available' ],
+		items: [ 'Bots in this channel' ],
 	},
 ] )(
 	'opens the channel menu without asking when the site already said $access',
@@ -1358,6 +1358,117 @@ it.each( [ 'unsupported', 'single', 'multiple' ] )(
 	}
 );
 
+it.each( [ 'editable', 'read-only', 'replies only' ] )(
+	'opens channel bots without a main chat (%s)',
+	async ( mode ) => {
+		const { connector, user, history } = setup( { path: '/sites/wpcom%3A123' } );
+		const canUpdate = mode !== 'read-only';
+		const editBot = mode === 'editable';
+		const kitchen = {
+			id: '42',
+			name: 'Kitchen',
+			mainConversationId: null,
+			threads: [],
+			botReplies: null,
+			effectiveBotReplies: 'existing-only',
+			access: { canUpdate, canDelete: false },
+		} as const;
+		const bot = {
+			type: 'bot',
+			id: 'baker',
+			name: 'Baker',
+			policy: { respond: 'mention' },
+			overrides: {},
+		};
+		let failReplies = editBot;
+		connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
+			if ( action === 'listChannels' ) return channelList( [ kitchen ] );
+			if ( action === 'members' )
+				return { canUpdate: editBot, members: [ bot, { type: 'person', id: '5', name: 'Dana' } ] };
+			if ( action === 'readBot' ) throw new Error( 'No access' );
+			if ( action === 'updateMember' ) {
+				bot.policy = bot.overrides = JSON.parse( input!.policy );
+				return { success: true };
+			}
+			if ( action === 'updateChannel' ) {
+				if ( failReplies ) throw new Error( 'Could not save' );
+				return { ...kitchen, botReplies: 'none' };
+			}
+			return null;
+		} );
+		const trigger = await screen.findByRole( 'button', { name: 'Channel actions for Kitchen' } );
+		await user.click( trigger );
+		await user.click( screen.getByRole( 'menuitem', { name: 'Bots in this channel' } ) );
+		const dialog = within( await screen.findByRole( 'dialog', { name: 'Bots in this channel' } ) );
+		await user.click( await dialog.findByRole( 'button', { name: /^Baker/ } ) );
+		expect( dialog.queryByText( 'Dana' ) ).not.toBeInTheDocument();
+		expect( dialog.queryByRole( 'tablist' ) ).not.toBeInTheDocument();
+		const replies = dialog.getByRole( 'combobox', { name: 'Where bots answer' } );
+		expect( replies ).toHaveTextContent( 'Site default (Only in threads people start)' );
+		if ( editBot ) {
+			await user.click( dialog.getByRole( 'combobox', { name: 'When Baker answers' } ) );
+			await user.click( screen.getByRole( 'option', { name: 'Every message' } ) );
+		} else {
+			expect( dialog.getByText( 'When mentioned' ) ).toBeVisible();
+			expect(
+				dialog.queryByRole( 'combobox', { name: 'When Baker answers' } )
+			).not.toBeInTheDocument();
+		}
+		if ( canUpdate ) {
+			await user.click( replies );
+			expect( screen.getAllByRole( 'option' ).map( ( option ) => option.textContent ) ).toEqual( [
+				'Site default (Only in threads people start)',
+				'In a new thread',
+				'In the channel',
+				'Only in threads people start',
+			] );
+			await user.click( screen.getByRole( 'option', { name: 'In the channel' } ) );
+			await user.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+			if ( editBot ) {
+				expect( await dialog.findByRole( 'alert' ) ).toHaveTextContent(
+					'Couldn’t save where bots answerCould not save'
+				);
+				expect( replies ).toHaveTextContent( 'In the channel' );
+				failReplies = false;
+				await user.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+				const updates = connector.runSitesAction.mock.calls.filter(
+					( [ , action ] ) => action === 'updateMember'
+				);
+				expect( updates ).toHaveLength( 1 );
+				expect( updates[ 0 ][ 2 ] ).toEqual( {
+					site: '123',
+					channel: '42',
+					bot: 'baker',
+					policy: expect.any( String ),
+				} );
+				expect( bot.policy.respond ).toBe( 'always' );
+			}
+			expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'updateChannel', {
+				site: '123',
+				channel: '42',
+				threads: 'none',
+			} );
+		} else {
+			expect( replies ).toBeDisabled();
+			expect(
+				dialog.queryByRole( 'button', { name: /^Edit bot|^Save$/ } )
+			).not.toBeInTheDocument();
+			await user.keyboard( '{Escape}' );
+		}
+		await waitFor( () =>
+			expect(
+				screen.queryByRole( 'dialog', { name: 'Bots in this channel' } )
+			).not.toBeInTheDocument()
+		);
+		expect( trigger ).toHaveFocus();
+		expect( history.location.pathname ).toBe( '/sites/wpcom%3A123' );
+		expect( connector.runSitesAction.mock.calls.map( ( [ , action ] ) => action ) ).not.toContain(
+			'openChannel'
+		);
+		expect( connector.createSession ).not.toHaveBeenCalled();
+	}
+);
+
 it.each( [ 'sidebar denied', 'sidebar allowed', 'header allowed' ] )(
 	'checks channel settings access on demand (%s)',
 	async ( scenario ) => {
@@ -1421,7 +1532,7 @@ it.each( [ 'sidebar denied', 'sidebar allowed', 'header allowed' ] )(
 		await user.keyboard( '{Enter}' );
 		if ( ! allowed ) {
 			expect(
-				await screen.findByRole( 'menuitem', { name: 'No channel actions available' } )
+				await screen.findByRole( 'menuitem', { name: 'Bots in this channel' } )
 			).toBeVisible();
 			expect(
 				screen.queryByRole( 'menuitem', { name: 'Channel settings' } )
@@ -1434,16 +1545,15 @@ it.each( [ 'sidebar denied', 'sidebar allowed', 'header allowed' ] )(
 			expect( dialog.queryByRole( 'combobox', { name: 'Linked site' } ) ).not.toBeInTheDocument();
 			await user.keyboard( '{Escape}' );
 			await waitFor( () => expect( button ).toHaveFocus() );
+			await user.click( button );
+			await user.click( await screen.findByRole( 'menuitem', { name: 'Bots in this channel' } ) );
+			const bots = within( await screen.findByRole( 'dialog', { name: 'Bots in this channel' } ) );
+			expect( await bots.findByText( 'There are no bots in this channel.' ) ).toBeVisible();
 			return;
 		}
-		await user.click( dialog.getByRole( 'combobox', { name: 'Where bots answer' } ) );
-		expect( screen.getAllByRole( 'option' ).map( ( option ) => option.textContent ) ).toEqual( [
-			'Site default (Only in threads people start)',
-			'In a new thread',
-			'In the channel',
-			'Only in threads people start',
-		] );
-		await user.click( screen.getByRole( 'option', { name: /^Site default/ } ) );
+		expect(
+			dialog.queryByRole( 'combobox', { name: 'Where bots answer' } )
+		).not.toBeInTheDocument();
 		const name = dialog.getByRole( 'textbox', { name: 'Channel name' } );
 		await user.clear( name );
 		await user.type( name, 'Pantry' );
@@ -1464,7 +1574,6 @@ it.each( [ 'sidebar denied', 'sidebar allowed', 'header allowed' ] )(
 			site: '123',
 			channel: '42',
 			name: 'Pantry',
-			threads: 'null',
 		} );
 	}
 );

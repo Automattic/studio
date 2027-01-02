@@ -139,7 +139,7 @@ export function resolveConversationTools(
 			...( [
 				...( bot?.saveMemory ? [ createSaveMemoryTool( bot.saveMemory ) ] : [] ),
 				...( bot?.knowledge ? createKnowledgeTools( bot.knowledge ) : [] ),
-				...( bot?.renderChart ? [ createMakeChartTool( bot.renderChart ) ] : [] ),
+				...( bot?.charts ? [ createMakeChartTool( bot.charts ) ] : [] ),
 				...( bot?.automations
 					? createAutomationTools(
 							bot.automations,

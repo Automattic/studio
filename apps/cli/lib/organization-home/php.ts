@@ -79,9 +79,16 @@ function studio_set_home_user() {
 	wp_set_current_user( (int) ( $admins[0] ?? 0 ) );
 }
 
+// What a bot can ask of a chart, in Data Machine's own words. Studio decides where the image goes.
+function studio_describe_chart() {
+	$ability = wp_get_ability( 'datamachine/render-chart' );
+	$schema  = $ability->get_input_schema();
+	unset( $schema['properties']['output'], $schema['properties']['width'] );
+	return array( 'description' => $ability->get_description(), 'parameters' => $schema );
+}
+
 function studio_render_chart( $chart ) {
 	studio_set_home_user();
-	unset( $chart['width'] );
 	return studio_run( 'datamachine/render-chart', array( 'output' => 'private' ) + $chart );
 }
 
@@ -337,7 +344,7 @@ function studio_list_bots() {
 	}
 	$config = studio_read_config( $studio['agent_id'] );
 	$skills = $config['datamachine_subagent']['skill_policy']['allowed'] ?? null;
-	$listed[] = array( 'id' => 'studio', 'name' => 'WordPress Studio', 'files' => studio_list_files( $studio['agent_id'] ), 'rules' => studio_get_rules_path() )
+	$listed[] = array( 'id' => 'studio', 'name' => 'WordPress Studio', 'files' => studio_list_files( $studio['agent_id'] ), 'rules' => studio_get_rules_path(), 'chart' => studio_describe_chart() )
 		+ studio_read_bot_model( $config )
 		+ ( is_array( $skills ) ? array( 'sharedSkills' => $skills ) : array() )
 		+ studio_read_answers( $policies['agent:studio'] )

@@ -136,9 +136,9 @@ import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { notifyTerminal } from 'cli/lib/notify';
 import {
 	getBotAutomations,
+	getHomeChartMaker,
 	getHomeKnowledge,
 	readBotFiles,
-	renderHomeChart,
 	saveHomeBotMemory,
 	saveHomeBotSkill,
 	isHomeReady,
@@ -1418,7 +1418,7 @@ export async function runCommand( options: {
 			}
 			const agentId = runs?.agentId;
 			if ( isMultiplayerEnabled() && ! agentId && ! siteBot && ! siteAgentOptions ) {
-				bot.renderChart = renderHomeChart;
+				bot.charts = await getHomeChartMaker();
 			}
 			// What others wrote started this one, so the user’s choice isn’t theirs to use.
 			const approvesForUser = async () =>

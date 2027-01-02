@@ -1,51 +1,50 @@
 import { __ } from '@wordpress/i18n';
-import { Type, type Static } from 'typebox';
 import { platform } from '@studio/agent/core/platform';
-import { defineTool, LOCAL_CHANGE } from './define-tool';
+import { LOCAL_CHANGE, type StudioToolDefinition } from './define-tool';
 import { textResult } from './utils';
 
-const chartInput = Type.Object( {
-	labels: Type.Array( Type.String(), { description: 'Category labels in plotting order.' } ),
-	series: Type.Array(
-		Type.Object( {
-			label: Type.Optional( Type.String() ),
-			values: Type.Array(
-				Type.Union( [
-					Type.Number(),
-					Type.Null(),
-					Type.Object( { value: Type.Number(), estimated: Type.Literal( true ) } ),
-				] ),
-				{ description: 'One value per label. Use null for a gap.' }
-			),
-		} ),
-		{ description: 'Up to five series.' }
-	),
-	type: Type.Optional( Type.Enum( [ 'bar', 'line' ] ) ),
-	stacked: Type.Optional( Type.Boolean( { description: 'Stack bars instead of grouping them.' } ) ),
-	title: Type.Optional( Type.String() ),
-	subtitle: Type.Optional( Type.String() ),
-	note: Type.Optional( Type.String() ),
-	value_format: Type.Optional(
-		Type.Enum( [ 'number', 'currency', 'percent', 'compact' ], {
-			description: 'Percent takes fractions: 0.25 becomes 25%.',
-		} )
-	),
-	currency: Type.Optional( Type.String( { description: 'Currency prefix, e.g. $ or €.' } ) ),
-	table: Type.Optional(
-		Type.Boolean( { description: 'Include a table with all labels and values.' } )
-	),
-	theme: Type.Optional( Type.Enum( [ 'dark', 'light' ] ) ),
-} );
+interface ChartDescription {
+	description: string;
+	// A JSON Schema.
+	parameters: Record< string, unknown >;
+}
 
-export type ChartInput = Static< typeof chartInput >;
-export type RenderChart = ( input: ChartInput ) => Promise< Uint8Array >;
+/** What draws the charts. It says itself what it takes, so a newer one offers more on its own. */
+export interface ChartMaker {
+	// Not known until it's set up, which the first chart does.
+	described?: ChartDescription;
+	describe(): Promise< ChartDescription >;
+	// Resolves with a PNG.
+	render( input: Record< string, unknown > ): Promise< Uint8Array >;
+}
 
-export function createMakeChartTool( render: RenderChart ) {
-	return defineTool(
-		'make_chart',
-		'Make a bar or line chart from numbers you actually have. Use a line chart for more than 100 labels or 200 bars (up to 400 labels).',
-		chartInput.properties,
-		async ( input, { host, onProgress } ) => {
+/** Shows a chart in the chat and nowhere else. */
+export function createMakeChartTool( {
+	described,
+	describe,
+	render,
+}: ChartMaker ): StudioToolDefinition {
+	return {
+		name: 'make_chart',
+		label: 'make_chart',
+		title: () => __( 'Make a chart' ),
+		description: described
+			? `${ described.description } Use numbers you actually have.`
+			: 'Draw a bar or line chart from numbers you actually have. Call it without parameters first: it answers with the ones it takes.',
+		parameters: ( described?.parameters ?? {
+			type: 'object',
+			properties: {},
+		} ) as unknown as StudioToolDefinition[ 'parameters' ],
+		annotations: LOCAL_CHANGE,
+		async handler( input: Record< string, unknown >, { host, onProgress } ) {
+			if ( ! described && ! Object.keys( input ).length ) {
+				const { parameters } = await describe();
+				return textResult(
+					`Call make_chart again with parameters that fit this JSON Schema: ${ JSON.stringify(
+						parameters
+					) }`
+				);
+			}
 			const bytes = await render( input );
 			const name = `chart-${ crypto.randomUUID() }.png`;
 			const { path, fileUrl } = await platform().saveImage( host, name, bytes );
@@ -66,7 +65,7 @@ export function createMakeChartTool( render: RenderChart ) {
 							url: fileUrl,
 							mediaKind: 'image',
 							layout: 'chart',
-							alt: input.title?.trim() || __( 'Chart' ),
+							alt: ( typeof input.title === 'string' && input.title.trim() ) || __( 'Chart' ),
 							mediaId: null,
 							source: { type: 'local', path, name, mimeType: 'image/png' },
 						},
@@ -74,6 +73,5 @@ export function createMakeChartTool( render: RenderChart ) {
 				],
 			};
 		},
-		{ annotations: LOCAL_CHANGE, title: () => __( 'Make a chart' ) }
-	);
+	};
 }

@@ -243,22 +243,8 @@
 
 .botStatusEntry {
 	display: flex;
-	gap: var( --space-2 );
-}
-
-/* As tall as the first line, which the buttons share when they fit beside it. */
-.botStatusEntry > svg {
-	flex: none;
-	width: 14px;
-	height: var( --status-row );
-}
-
-.botStatusBody {
-	display: flex;
-	flex: 1;
 	flex-wrap: wrap;
 	column-gap: var( --space-2 );
-	min-width: 0;
 	align-items: flex-start;
 }
 

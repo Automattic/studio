@@ -1,6 +1,5 @@
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import {
-	Badge,
 	SidebarIconButton,
 	Menu,
 	NotificationDot,
@@ -11,13 +10,7 @@ import {
 	Spinner,
 	VisuallyHidden,
 } from '@studio/ds';
-import {
-	ArchiveIcon,
-	ChatIcon,
-	EllipsisVerticalIcon,
-	GlobeIcon,
-	TriangleAlertIcon,
-} from '@studio/ds/icons';
+import { ArchiveIcon, ChatIcon, EllipsisVerticalIcon, GlobeIcon } from '@studio/ds/icons';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { useId, useState } from 'react';
@@ -28,6 +21,7 @@ import { useSites } from '@/data/queries/use-sites';
 import { useRevealSiteChat } from '@/data/use-open-site';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { ChatActionsMenuItems, useChatActions, getSessionTitle } from '@/features/chats';
+import { NeedsInputBadge } from './needs-input-badge';
 import { BulkMenu, useIsBulkTarget, useRowPressed, useSelectableRow } from './selection';
 import styles from './style.module.css';
 import type { AiSessionSummary } from '@/data/core';
@@ -160,15 +154,7 @@ export function ChatRow( {
 									/>
 								) : null }
 								{ needsInput ? (
-									<Badge
-										className={ styles.needsInputBadge }
-										size="icon"
-										variant="accent"
-										role="status"
-										aria-label={ __( 'WordPress Studio needs an answer.' ) }
-									>
-										<TriangleAlertIcon />
-									</Badge>
+									<NeedsInputBadge label={ __( 'WordPress Studio needs an answer.' ) } />
 								) : null }
 							</SidebarMenuButton>
 							{ needsInput || isPreview ? null : (

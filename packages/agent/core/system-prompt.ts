@@ -4,7 +4,7 @@ import { formatActiveSite } from './site-selection';
 import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { findLiveSkill, loadSkills } from './skills';
 import { AGENT_INTRO, STRUCTURED_CHANGES, WORKING_CADENCE } from './studio-agent-instructions';
-import type { RenderChart } from './tools/make-chart';
+import type { ChartMaker } from './tools/make-chart';
 import type { BotSkill, BotSkills } from '@studio/common/sites/bot-skills';
 import type { SiteInfo } from './types';
 
@@ -127,8 +127,8 @@ export interface SiteBot {
 	// What it shares with the organization's other bots.
 	knowledge?: Knowledge;
 	automations?: Automations;
-	// Draws a chart on the organization's WordPress, for a bot that isn't a site's own.
-	renderChart?: RenderChart;
+	// Makes charts on the organization's WordPress, for a bot that isn't a site's own.
+	charts?: ChartMaker;
 	// What limits its tools (tool-policy.ts): its own policy, and those of the bots that called it in.
 	// It has only what each of them allows.
 	toolPolicies?: unknown[];

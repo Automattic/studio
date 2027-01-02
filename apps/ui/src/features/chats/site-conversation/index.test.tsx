@@ -3292,9 +3292,16 @@ it.each( [
 		reloads: 1,
 		legacy: true,
 	},
+	{
+		scenario: 'a shell run while the panel is closed',
+		initial: 'running',
+		tool: 'bash',
+		reloads: 1,
+		closed: true,
+	},
 ] )(
 	'reloads the site preview $reloads time(s) for $scenario',
-	async ( { initial, tool, reloads, legacy } ) => {
+	async ( { initial, tool, reloads, legacy, closed } ) => {
 		vi.spyOn( navigator, 'userAgent', 'get' ).mockReturnValue( 'Electron/38.0.0' );
 		const { connector } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
 		const [ step ] = botSteps( 0, 1 );
@@ -3327,6 +3334,7 @@ it.each( [
 			reload,
 		} );
 		fireEvent( webview, new Event( 'dom-ready' ) );
+		if ( closed ) fireEvent.click( screen.getByRole( 'button', { name: 'Hide panel' } ) );
 		await pass( 5_100 );
 		expect( reload ).not.toHaveBeenCalled();
 
@@ -3347,6 +3355,8 @@ it.each( [
 		expect( reload ).toHaveBeenCalledTimes( reloads );
 		await pass( 5_100 );
 		expect( reload ).toHaveBeenCalledTimes( reloads );
+		// Reloading a closed panel keeps it closed.
+		if ( closed ) expect( screen.getByRole( 'button', { name: 'Show panel' } ) ).toBeVisible();
 	}
 );
 

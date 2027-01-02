@@ -75,8 +75,8 @@ export function useReloadPreviewAfterBotRun(
 			if ( active.has( id ) ) continue;
 			changed.current.delete( id );
 			finished.current.add( id );
-			const current = preview?.current();
-			if ( current?.siteId === siteId && current.open ) preview?.reload();
+			// A closed panel keeps its page loaded, so it reloads too, and stays closed.
+			if ( preview?.current().siteId === siteId ) preview.reload();
 		}
 	}, [ conversation, preview, refreshingOnOpen, siteId, steps ] );
 }

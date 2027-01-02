@@ -11,6 +11,7 @@ export function BrowserAccountAction( {
 	scope,
 	disabled,
 	compact,
+	secondary,
 	trackExposure,
 	onAuthenticateStart,
 }: {
@@ -19,6 +20,7 @@ export function BrowserAccountAction( {
 	scope?: string;
 	disabled?: boolean;
 	compact?: boolean;
+	secondary?: boolean;
 	trackExposure?: boolean;
 	onAuthenticateStart?: () => void;
 } ) {
@@ -32,8 +34,8 @@ export function BrowserAccountAction( {
 		<div className={ clsx( styles.accountActions, compact && styles.compactActions ) }>
 			{ account.error && <FieldError>{ account.error.message }</FieldError> }
 			<Button
-				variant={ compact ? 'outline' : 'accent' }
-				size={ compact ? undefined : 'xl' }
+				variant={ compact ? 'outline' : secondary ? 'muted-ghost' : 'accent' }
+				size={ compact || secondary ? undefined : 'xl' }
 				ref={ promptRef }
 				disabled={ disabled || !! account.offlineMessage }
 				onClick={ () => {

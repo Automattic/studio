@@ -16,9 +16,30 @@ async function firstLaunch( { signedIn = false, overrides = {} as Partial< Conne
 	return view;
 }
 
+function welcomeButtons() {
+	return within(
+		screen.getByRole( 'dialog', { name: 'Welcome to WordPress Studio' } )
+	).getAllByRole( 'button' );
+}
+
 afterEach( () => vi.restoreAllMocks() );
 
 describe( 'Welcome dialog', () => {
+	it( 'leads with Create your first site and keeps Log in or create account second', async () => {
+		await firstLaunch();
+		const createSite = screen.getByRole( 'button', { name: 'Create your first site' } );
+		const logIn = screen.getByRole( 'button', { name: 'Log in or create account' } );
+		expect( createSite ).toHaveAttribute( 'data-variant', 'accent' );
+		expect( logIn ).toHaveAttribute( 'data-variant', 'muted-ghost' );
+		expect(
+			createSite.compareDocumentPosition( logIn ) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		expect( screen.queryByRole( 'button', { name: 'Not now' } ) ).not.toBeInTheDocument();
+		expect( welcomeButtons().map( ( button ) => button.textContent ) ).toEqual(
+			expect.arrayContaining( [ 'Create your first site', 'Log in or create account' ] )
+		);
+	} );
+
 	it( 'disables the account action while saving usage preferences', async () => {
 		const { connector } = await firstLaunch( {
 			overrides: { setUserPreferences: () => new Promise( () => {} ) },
@@ -31,38 +52,51 @@ describe( 'Welcome dialog', () => {
 		expect( button ).not.toHaveAttribute( 'aria-busy', 'true' );
 	} );
 
-	it( 'shows the terms above the account action', async () => {
+	it( 'shows the terms above the welcome actions', async () => {
 		await firstLaunch();
 		const terms = screen.getByText( /By continuing with WordPress.com, you agree to our/ );
-		const continueButton = screen.getByRole( 'button', { name: 'Log in or create account' } );
+		const createSite = screen.getByRole( 'button', { name: 'Create your first site' } );
 		expect( terms ).toBeVisible();
 		expect(
-			terms.compareDocumentPosition( continueButton ) & Node.DOCUMENT_POSITION_FOLLOWING
+			terms.compareDocumentPosition( createSite ) & Node.DOCUMENT_POSITION_FOLLOWING
 		).toBeTruthy();
 	} );
 
-	it.each( [ 'Close', 'Not now' ] )(
-		'continues without authentication using %s',
-		async ( dismissLabel ) => {
-			const { connector, history } = await firstLaunch();
-			expect(
-				screen.getByRole( 'checkbox', {
-					name: "Share usage statistics. When you're logged in to WordPress.com, stats are linked to your account.",
-				} )
-			).toBeVisible();
-			fireEvent.click( screen.getByRole( 'button', { name: dismissLabel } ) );
-			await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
-			expect( connector.authenticate ).not.toHaveBeenCalled();
-			expect( connector.setOnboardingCompleted ).toHaveBeenCalledExactlyOnceWith(
-				true,
-				expect.any( Object )
-			);
-			expect( connector.updateTourProgress ).not.toHaveBeenCalled();
-			expect( history.location.search ).toContain( 'addSite=create' );
-			fireEvent.click( screen.getByRole( 'button', { name: 'Close Add a WordPress' } ) );
-			expect( await screen.findByRole( 'button', { name: 'Start here' } ) ).toBeVisible();
-		}
-	);
+	it( 'opens Add site from Create your first site without authenticating', async () => {
+		const { connector, history } = await firstLaunch();
+		expect(
+			screen.getByRole( 'checkbox', {
+				name: "Share usage statistics. When you're logged in to WordPress.com, stats are linked to your account.",
+			} )
+		).toBeVisible();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Create your first site' } ) );
+		await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
+		expect( connector.authenticate ).not.toHaveBeenCalled();
+		expect( connector.setOnboardingCompleted ).toHaveBeenCalledExactlyOnceWith(
+			true,
+			expect.objectContaining( {
+				completion_path: 'continue_without_account',
+				action: 'create_site',
+			} )
+		);
+		expect( connector.updateTourProgress ).not.toHaveBeenCalled();
+		expect( history.location.search ).toContain( 'addSite=create' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Close Add a WordPress' } ) );
+		expect( await screen.findByRole( 'button', { name: 'Start here' } ) ).toBeVisible();
+	} );
+
+	it( 'continues without authentication using Close', async () => {
+		const { connector, history } = await firstLaunch();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Close' } ) );
+		await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
+		expect( connector.authenticate ).not.toHaveBeenCalled();
+		expect( connector.setOnboardingCompleted ).toHaveBeenCalledExactlyOnceWith(
+			true,
+			expect.objectContaining( { completion_path: 'dismissed' } )
+		);
+		expect( connector.setOnboardingCompleted.mock.calls[ 0 ][ 1 ] ).not.toHaveProperty( 'action' );
+		expect( history.location.search ).toContain( 'addSite=create' );
+	} );
 
 	it( 'opens WordPress.com directly and completes after confirmed authentication', async () => {
 		const { connector } = await firstLaunch();
@@ -75,7 +109,10 @@ describe( 'Welcome dialog', () => {
 		);
 		expect( connector.setOnboardingCompleted ).toHaveBeenCalledExactlyOnceWith(
 			true,
-			expect.any( Object )
+			expect.objectContaining( {
+				completion_path: 'authenticated_continue',
+				action: 'log_in',
+			} )
 		);
 	} );
 	it( 'completes onboarding on Escape', async () => {
@@ -86,7 +123,7 @@ describe( 'Welcome dialog', () => {
 		await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
 		expect( connector.setOnboardingCompleted ).toHaveBeenCalledExactlyOnceWith(
 			true,
-			expect.any( Object )
+			expect.objectContaining( { completion_path: 'dismissed' } )
 		);
 	} );
 
@@ -111,16 +148,27 @@ describe( 'Welcome dialog', () => {
 
 	it( 'continues without OAuth when already signed in', async () => {
 		const { connector } = await firstLaunch( { signedIn: true } );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Continue' } ) );
+		const createSite = screen.getByRole( 'button', { name: 'Create your first site' } );
+		const continueButton = screen.getByRole( 'button', { name: 'Continue' } );
+		expect( createSite ).toHaveAttribute( 'data-variant', 'accent' );
+		expect( continueButton ).toHaveAttribute( 'data-variant', 'accent' );
+		fireEvent.click( continueButton );
 		await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
 		expect( connector.authenticate ).not.toHaveBeenCalled();
+		expect( connector.setOnboardingCompleted ).toHaveBeenCalledExactlyOnceWith(
+			true,
+			expect.objectContaining( {
+				completion_path: 'authenticated_continue',
+			} )
+		);
+		expect( connector.setOnboardingCompleted.mock.calls[ 0 ][ 1 ] ).not.toHaveProperty( 'action' );
 	} );
 
-	it( 'allows Not now while offline', async () => {
+	it( 'allows Create your first site while offline', async () => {
 		vi.spyOn( navigator, 'onLine', 'get' ).mockReturnValue( false );
 		await firstLaunch();
 		expect( screen.getByRole( 'button', { name: 'Log in or create account' } ) ).toBeDisabled();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Not now' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Create your first site' } ) );
 		await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
 	} );
 

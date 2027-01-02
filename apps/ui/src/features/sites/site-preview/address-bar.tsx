@@ -19,6 +19,7 @@ import {
 	WordPressIcon,
 } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
+import { UserRoundIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { getSiteType, siteIcons } from '@/data/site-environment';
 import { getTerminalId } from '@/data/terminal-state';
@@ -46,7 +47,14 @@ function resolveSitePath( path: string, siteUrl: string ): URL {
 	);
 }
 
-export type PreviewRealm = 'frontend' | 'admin' | 'database' | 'email' | 'design' | 'terminal';
+export type PreviewRealm =
+	| 'frontend'
+	| 'admin'
+	| 'staff'
+	| 'database'
+	| 'email'
+	| 'design'
+	| 'terminal';
 
 export function isWordPressAuthPath( path: string ): boolean {
 	if ( path.startsWith( 'http' ) ) path = getHistoryEntryPath( path );
@@ -86,7 +94,7 @@ export function getPreviewRealm( path: string ): PreviewRealm {
 	}
 	const target = getPagePath( path );
 	if ( isAdminPath( target ) ) {
-		return 'admin';
+		return /^\/studio-auto-login\?(?:.*&)?user=[^&]/.test( path ) ? 'staff' : 'admin';
 	}
 	if ( /^\/phpmyadmin(?:[/?#]|$)/.test( target ) ) {
 		return 'database';
@@ -100,6 +108,7 @@ type TrackedRealm = Exclude< PreviewRealm, 'terminal' >;
 const REALM_OPEN_EVENTS: Record< TrackedRealm, TracksEventName > = {
 	frontend: TRACKS_EVENTS.SITE_OPEN_IN_BROWSER,
 	admin: TRACKS_EVENTS.SITE_OPEN_WP_ADMIN,
+	staff: TRACKS_EVENTS.SITE_OPEN_WP_ADMIN,
 	database: TRACKS_EVENTS.SITE_OPEN_PHPMYADMIN,
 	email: TRACKS_EVENTS.SITE_OPEN_EMAIL,
 	design: TRACKS_EVENTS.SITE_OPEN_DESIGN_SYSTEM,
@@ -109,13 +118,14 @@ export function getRealmOpenEvent( realm: TrackedRealm ): TracksEventName {
 	return REALM_OPEN_EVENTS[ realm ];
 }
 
-export function getRealmNavigationPath( path: string, siteUrl: string ): string {
+export function getRealmNavigationPath( path: string, siteUrl: string, user?: string ): string {
 	if ( ! isAdminPath( path ) ) {
 		return path;
 	}
 	try {
 		const redirectTo = resolveSitePath( path, siteUrl ).toString();
-		return `/studio-auto-login?redirect_to=${ encodeURIComponent( redirectTo ) }`;
+		const login = `/studio-auto-login?redirect_to=${ encodeURIComponent( redirectTo ) }`;
+		return user ? `${ login }&user=${ encodeURIComponent( user ) }` : login;
 	} catch {
 		return path;
 	}
@@ -371,6 +381,7 @@ export function PreviewAddressBar( {
 	const realmIcons: Record< PreviewRealm, ComponentType< { className?: string } > > = {
 		frontend: GlobeIcon,
 		admin: WordPressIcon,
+		staff: UserRoundIcon,
 		database: DatabaseIcon,
 		email: PaperPlaneIcon,
 		design: DesignSystemIcon,

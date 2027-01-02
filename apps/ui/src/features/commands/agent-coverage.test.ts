@@ -40,6 +40,7 @@ const COMMANDS: Record< string, AgentRoute > = {
 	'site-settings': { ui: 'dialogs.open' },
 	'rename-site': { tool: 'site_set' },
 	admin: { ui: 'tabs.open' },
+	'staff-admin': { ui: 'tabs.open' },
 	database: { ui: 'tabs.open' },
 	email: { ui: 'tabs.open' },
 	reload: { ui: 'tabs.browser' },

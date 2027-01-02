@@ -80,7 +80,7 @@ const createUiTabsTool = ( terminals: boolean ) =>
 	defineTool(
 		'ui_tabs',
 		'Opens, closes, focuses, navigates and renames the tabs of the panel beside the chat, as the user would. The tabs are those of the site on screen: you can’t show another site, because that would take the user out of this chat. The user watches the app change, so use it when they ask to see or arrange something, not as a step of other work. ' +
-			'"open" adds a tab: `kind` picks the site (frontend), WP Admin (admin), the database, the email log (email) or the design system (design), and `path` a page of the site, such as "/about/" or "/wp-admin/plugins.php". It opens the panel. A stopped site has no tabs: start it with site_start first. ' +
+			'"open" adds a tab: `kind` picks the site (frontend), WP Admin (admin), WP Admin as the Staff account of a site with a curated admin (staff), the database, the email log (email) or the design system (design), and `path` a page of the site, such as "/about/" or "/wp-admin/plugins.php". It opens the panel. A stopped site has no tabs: start it with site_start first. ' +
 			( terminals
 				? '`kind` "terminal" opens a terminal tab instead, with a shell in the site’s folder for the user to type in; ui_state gives its `terminalId`. To run a command yourself, use terminal_run. '
 				: '' ) +

@@ -43,6 +43,9 @@ export const STUDIO_TOOL_CHOICES = {
 			'publish_page',
 		],
 	},
+	curateAdmin: {
+		tools: [ 'inspect_wp_admin', 'install_curated_admin', 'verify_curated_admin' ],
+	},
 	createSites: { tools: [ 'site_create', 'site_copy' ] },
 	runSites: { tools: [ 'site_set', 'site_start', 'site_stop' ] },
 	deleteSites: { tools: [ 'site_delete' ] },

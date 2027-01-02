@@ -53,6 +53,7 @@ import type { AiSessionSummary, SiteDetails, UserPreferences } from '@/data/core
 const KIND_PATHS: Record< UiTabKind, string > = {
 	frontend: '/',
 	admin: '/wp-admin/',
+	staff: '/wp-admin/',
 	database: DATABASE_HOME_PATH,
 	email: EMAIL_PREVIEW_PATH,
 	design: DESIGN_SYSTEM_PREVIEW_PATH,
@@ -208,7 +209,16 @@ export function useAgentUiControl(): void {
 			if ( realm === 'database' && site.phpMyAdminSupported === false ) {
 				throw new Error( 'This site has no database tab.' );
 			}
-			return live ? path : getRealmNavigationPath( path, getSiteUrl( site ) );
+			if ( kind === 'staff' && ( live || ! site.staffAdmin ) ) {
+				throw new Error( 'This site has no Staff account.' );
+			}
+			return live
+				? path
+				: getRealmNavigationPath(
+						path,
+						getSiteUrl( site ),
+						kind === 'staff' ? site.staffAdmin : undefined
+				  );
 		};
 		const tabsOf = ( site: SiteDetails ) =>
 			ui.getState().tabs[ tabsKey( site ) ] ?? initialWorkspace( tabsKey( site ) );

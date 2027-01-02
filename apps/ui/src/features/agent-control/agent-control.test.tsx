@@ -100,6 +100,23 @@ it( 'opens, focuses and closes tabs for the agent, and tells it which tabs are o
 	expect( await screen.findByRole( 'button', { name: 'Show panel' } ) ).toBeVisible();
 } );
 
+it.each( [
+	[
+		'staff',
+		{
+			data: {
+				tabs: expect.arrayContaining( [
+					expect.objectContaining( { kind: 'staff', path: '/wp-admin/' } ),
+				] ),
+			},
+		},
+	],
+	[ undefined, { ok: false, error: expect.stringContaining( 'no Staff account' ) } ],
+] )( 'opens WP Admin as the Staff account of a site (%s)', async ( staffAdmin, answer ) => {
+	const { ask } = await setup( {}, [ makeSite( { id: 'one', running: true, staffAdmin } ) ] );
+	expect( await ask( { type: 'tabs.open', kind: 'staff' } ) ).toMatchObject( answer );
+} );
+
 it( 'opens a terminal tab for the agent, names its terminal, and ends it with the tab', async () => {
 	const terminals = {
 		open: vi.fn().mockResolvedValue( {

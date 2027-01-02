@@ -154,6 +154,7 @@ const getChoiceLabels = (): Record< Choice[ 'id' ], string > => ( {
 	searchChats: __( 'Search a site’s other chats' ),
 	findDomains: __( 'Look up domains' ),
 	designPages: __( 'Design and build pages' ),
+	curateAdmin: __( 'Curate wp-admin' ),
 	createSites: __( 'Create and duplicate sites' ),
 	runSites: __( 'Start, stop and set up sites' ),
 	deleteSites: __( 'Delete sites' ),

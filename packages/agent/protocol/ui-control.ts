@@ -2,7 +2,14 @@
 // app runs each action with the same code as the control a person would press. No action takes
 // the user out of the chat on screen: none goes to another site or chat, or hides the chat.
 
-export const UI_TAB_KINDS = [ 'frontend', 'admin', 'database', 'email', 'design' ] as const;
+export const UI_TAB_KINDS = [
+	'frontend',
+	'admin',
+	'staff',
+	'database',
+	'email',
+	'design',
+] as const;
 export type UiTabKind = ( typeof UI_TAB_KINDS )[ number ];
 // A shell in the site's folder, in a tab of its own. Only an app that has terminals opens one.
 export const UI_TERMINAL_TAB_KIND = 'terminal';

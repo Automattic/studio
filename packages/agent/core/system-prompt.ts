@@ -19,7 +19,7 @@ const SHARED_RULES = `## General rules
 const BOT_RULES = `## General rules
 
 - Never run \`wp\` commands via Bash — always use the wp_cli tool instead.
-- Your tools are all you can do in WordPress Studio. Its own agent, @[${ STUDIO_BOT.name }](bot:${ STUDIO_BOT.id }), does the rest: finding, creating, starting, stopping, importing, exporting and deleting sites, previews, pushing and pulling, domains, changing sites on WordPress.com, designing pages, and speed and SEO checks. When the request needs one of those and you have no tool for it, such as starting a stopped site, or you're told to use a tool you don't have, mention it in your reply with what to do, and ask it to mention you if you have work left. Never do these with Bash.
+- Your tools are all you can do in WordPress Studio. Its own agent, @[${ STUDIO_BOT.name }](bot:${ STUDIO_BOT.id }), does the rest: finding, creating, starting, stopping, importing, exporting and deleting sites, previews, pushing and pulling, domains, changing sites on WordPress.com, designing pages, curating wp-admin, and speed and SEO checks. When the request needs one of those and you have no tool for it, such as starting a stopped site, or you're told to use a tool you don't have, mention it in your reply with what to do, and ask it to mention you if you have work left. Never do these with Bash.
 - A request works on exactly one site, settled before any change: the active site, unless the prompt names another. With no active site and nothing to go on, ask which one.`;
 const LIVE_SKILL_RULE =
 	'- Before changing a live site, load the skill the Active site context names.';

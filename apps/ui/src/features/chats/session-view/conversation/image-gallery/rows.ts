@@ -3,6 +3,7 @@ import {
 	getMediaAltText,
 	getNewChatOffer,
 	getSafeMediaUrl,
+	isAdminLinkWidget,
 	type StudioChatArtifactWidgetDraft,
 } from '@studio/agent/protocol/chat-artifacts';
 import { __ } from '@wordpress/i18n';
@@ -38,7 +39,7 @@ export function attachmentRows( attachments: StudioChatAttachmentSummary[] ) {
 
 export function artifactRows( widgets: StudioChatArtifactWidgetDraft[] ) {
 	return groupImages( widgets, ( widget ) => {
-		if ( getNewChatOffer( widget ) ) return;
+		if ( getNewChatOffer( widget ) || isAdminLinkWidget( widget ) ) return;
 		const label = getMediaAltText( widget, __( 'Image' ) );
 		const { galleryParent, galleryTurn } = widget.widgetProps;
 		const parent =

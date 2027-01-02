@@ -36,6 +36,8 @@ import { copySiteTool } from './copy-site';
 import { deleteSiteTool } from './delete-site';
 import { exportSiteTool } from './export-site';
 import { importSiteTool } from './import-site';
+import { inspectWpAdminTool } from './inspect-wp-admin';
+import { installCuratedAdminTool } from './install-curated-admin';
 import { installTaxonomyScriptsTool } from './install-taxonomy-scripts';
 import { listConnectedRemoteSitesTool } from './list-connected-remote-sites';
 import { listPreviewsTool } from './list-previews';
@@ -50,6 +52,7 @@ import { startSiteTool } from './start-site';
 import { stopSiteTool } from './stop-site';
 import { createStudioInstructionsTool, type HostSkills } from './studio-instructions';
 import { updatePreviewTool } from './update-preview';
+import { createVerifyCuratedAdminTool, verifyCuratedAdminTool } from './verify-curated-admin';
 import type {
 	AnyStudioAgentTool,
 	StudioToolDefinition,
@@ -60,7 +63,10 @@ import type { SiteBot } from '@studio/agent/core/system-prompt';
 export { withChatArtifactEmission, type StudioToolsOptions } from '@studio/agent/core/tools';
 
 // The tools as defined for `host`.
-export function studioToolDefinitions( host: StudioAgentHost ): StudioToolDefinition[] {
+export function studioToolDefinitions(
+	host: StudioAgentHost,
+	{ visionEnabled }: Pick< StudioToolsOptions, 'visionEnabled' > = {}
+): StudioToolDefinition[] {
 	return [
 		createSiteTool,
 		listSitesTool,
@@ -82,6 +88,11 @@ export function studioToolDefinitions( host: StudioAgentHost ): StudioToolDefini
 		inspectDesignTool,
 		generateImagesTool,
 		installTaxonomyScriptsTool,
+		inspectWpAdminTool,
+		installCuratedAdminTool,
+		visionEnabled === false
+			? createVerifyCuratedAdminTool( { visionEnabled: false } )
+			: verifyCuratedAdminTool,
 		auditPerformanceTool,
 		auditSeoTool,
 		listConnectedRemoteSitesTool,
@@ -104,7 +115,7 @@ export function resolveStudioTools(
 	host: StudioAgentHost,
 	options: StudioToolsOptions = {}
 ): AnyStudioAgentTool[] {
-	return bindStudioTools( studioToolDefinitions( host ), host, options );
+	return bindStudioTools( studioToolDefinitions( host, options ), host, options );
 }
 
 // The tools of a conversation with the model, with save_skill for the create-skill skill.
@@ -120,7 +131,7 @@ export function resolveConversationTools(
 	}
 ): AnyStudioAgentTool[] {
 	const botSkills = bot && ! bot.isStudio ? bot.skills ?? { shared: [], own: [] } : undefined;
-	return bindConversationTools( studioToolDefinitions( host ), host, {
+	return bindConversationTools( studioToolDefinitions( host, options ), host, {
 		...options,
 		botSkills,
 		chatTools: [

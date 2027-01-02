@@ -6,6 +6,7 @@ import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attach
 import { BranchMarker } from './branch-marker';
 import {
 	getNewChatOffer,
+	isAdminLinkWidget,
 	type NewChatOffer,
 	type StudioChatArtifactWidgetDraft,
 } from '@studio/agent/protocol/chat-artifacts';
@@ -22,7 +23,9 @@ import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { Button, VisuallyHidden } from '@studio/ds';
 import { normalizeProviderId } from '@studio/providers';
 import { replaceEqualDeep } from '@tanstack/react-query';
+import { WordPressIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
+import { UserRoundIcon } from 'lucide-react';
 import { Fragment, memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getSubmittedInputIds } from '@/data/agent-runs/store';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
@@ -30,6 +33,7 @@ import { getProviderSettingId } from '@/data/settings-sections';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
+import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
 import { GalleryEditActivity, GalleryEditStatus } from './image-gallery/edit-status';
 import { ImageGallery } from './image-gallery';
 import { AgentQuestionBatch } from '@/features/chats/session-view/conversation/agent-question';
@@ -84,10 +88,35 @@ const ChatArtifact = memo( function ChatArtifact( {
 			return <ImageGallery key={ sourceId } sourceId={ sourceId } images={ row.images } />;
 		}
 		const offer = getNewChatOffer( row.item );
-		return offer && <NewChatOfferCard key={ row.index } offer={ offer } onStart={ onStartChat } />;
+		if ( offer ) {
+			return <NewChatOfferCard key={ row.index } offer={ offer } onStart={ onStartChat } />;
+		}
+		return (
+			isAdminLinkWidget( row.item ) && <AdminLinkArtifact key={ row.index } widget={ row.item } />
+		);
 	} );
 	return <div className={ styles.mediaArtifacts }>{ rows }</div>;
 } );
+
+// The agent curated wp-admin and checked it. Opens as the Staff account when
+// there is one, and as wp-admin itself when it's curated for everyone.
+function AdminLinkArtifact( { widget }: { widget: StudioChatArtifactWidgetDraft } ) {
+	const preview = useOptionalSessionPreviewUI();
+	const isStaff = Boolean( widget.widgetProps.user );
+	return (
+		<div className={ styles.adminLinkArtifact }>
+			<span>{ isStaff ? __( 'The staff admin is ready.' ) : __( 'wp-admin is ready.' ) }</span>
+			<Button onClick={ () => preview?.navigate( String( widget.widgetProps.path ) ) }>
+				{ isStaff ? (
+					<UserRoundIcon data-icon="inline-start" />
+				) : (
+					<WordPressIcon data-icon="inline-start" />
+				) }
+				{ isStaff ? __( 'Open staff admin' ) : __( 'Open wp-admin' ) }
+			</Button>
+		</div>
+	);
+}
 
 // Opens the connection of the provider that refused the turn, which a bot's own model may set.
 function RefusedProviderAction( { provider }: { provider: ProviderId } ) {

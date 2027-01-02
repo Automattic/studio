@@ -97,6 +97,7 @@ export function makeSite( overrides: Partial< SiteDetails > = {} ): SiteDetails 
 		port: 9010,
 		phpVersion: '8.3',
 		running: false,
+		fileAccess: 'all-files',
 		...overrides,
 	};
 }

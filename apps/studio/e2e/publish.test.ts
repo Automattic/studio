@@ -21,6 +21,7 @@ test.describe( 'Publish', () => {
 		port: 8881,
 		url: 'http://localhost:8881',
 		phpVersion: '8.4',
+		fileAccess: 'all-files',
 	};
 
 	test.beforeAll( async () => {

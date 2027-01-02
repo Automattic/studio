@@ -346,6 +346,8 @@ export const Conversation = memo( function Conversation( {
 	sendingPrompt,
 	onQuestionReply,
 	onStartChat,
+	beforeMessage,
+	trailingSteps,
 }: {
 	data: LoadedAiSession;
 	siteAgents?: SiteAgent[];
@@ -379,6 +381,8 @@ export const Conversation = memo( function Conversation( {
 		action: 'draft' | 'send'
 	) => void;
 	onStartChat?: ( offer: NewChatOffer ) => Promise< void >;
+	beforeMessage?: ( entryId: string ) => ReactNode;
+	trailingSteps?: ReactNode;
 } ) {
 	const [ compactActions, setCompactActions ] = useState( false );
 	const measureConversation = useCallback( ( node: HTMLDivElement | null ) => {
@@ -488,8 +492,8 @@ export const Conversation = memo( function Conversation( {
 								onOpen={ onOpenChat ? () => onOpenChat( item.sessionId ) : undefined }
 							/>
 						);
-					case 'user-text':
-						return (
+					case 'user-text': {
+						const turn = (
 							<UserTurn
 								onOpenChat={ onOpenChat }
 								entryId={ item.entryId }
@@ -510,12 +514,22 @@ export const Conversation = memo( function Conversation( {
 								{ ...joined }
 							/>
 						);
+						const steps = item.entryId && beforeMessage?.( item.entryId );
+						return steps ? (
+							<Fragment key={ item.key }>
+								{ steps }
+								{ turn }
+							</Fragment>
+						) : (
+							turn
+						);
+					}
 					case 'assistant-text': {
 						const byStudio = studioReplyKeys.includes( item.key );
 						const agent = byStudio
 							? STUDIO_BOT
 							: siteAgents?.find( ( { id } ) => id === item.agent );
-						return (
+						const reply = (
 							<AssistantText
 								key={ item.key }
 								checkpoint={ isRunning ? undefined : item.checkpoint }
@@ -545,6 +559,15 @@ export const Conversation = memo( function Conversation( {
 								streaming={ item.streaming }
 								{ ...joined }
 							/>
+						);
+						const steps = item.copyText && item.entryId && beforeMessage?.( item.entryId );
+						return steps ? (
+							<Fragment key={ item.key }>
+								{ steps }
+								{ reply }
+							</Fragment>
+						) : (
+							reply
 						);
 					}
 					case 'tool-use':
@@ -659,6 +682,7 @@ export const Conversation = memo( function Conversation( {
 			activeBatches,
 			questionRequestId,
 			branchTitle,
+			beforeMessage,
 			compactActions,
 			isRunning,
 			onAnswerQuestion,
@@ -741,6 +765,7 @@ export const Conversation = memo( function Conversation( {
 						</div>
 					</Fragment>
 				) ) }
+				{ trailingSteps }
 				{ showSendingPrompt ? (
 					<SendingPrompt
 						onOpenChat={ onOpenChat }

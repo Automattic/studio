@@ -236,6 +236,26 @@ describe( 'AI runCommand — Desktop (JSON mode) provider default', () => {
 		);
 	} );
 
+	it( 'stops a turn that was stopped before its agent started', async () => {
+		( resolveInitialAiProvider as Mock ).mockResolvedValue( 'wpcom' );
+		const interrupt = vi.fn();
+		vi.mocked( runStudioAgentTurn ).mockReturnValueOnce( {
+			result: new Promise( ( resolve ) => interrupt.mockImplementation( resolve ) ),
+			interrupt,
+			hasTool: () => true,
+			steer: vi.fn(),
+		} );
+		const adapter = new JsonAdapter();
+		const begin = adapter.beginAgentTurn.bind( adapter );
+		adapter.beginAgentTurn = ( ...args ) => {
+			begin( ...args );
+			queueMicrotask( () => adapter.onInterrupt?.() );
+		};
+		await runCommand( { adapter, initialMessage: 'Build a site' } );
+
+		expect( interrupt ).toHaveBeenCalledOnce();
+	} );
+
 	it( 'acknowledges a correction only after the runtime consumes and records it', async () => {
 		( resolveInitialAiProvider as Mock ).mockResolvedValue( 'wpcom' );
 		const adapter = new JsonAdapter();

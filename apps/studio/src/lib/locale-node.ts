@@ -7,7 +7,7 @@ import {
 	SupportedLocale,
 	supportedLocales,
 } from '@studio/common/lib/locale';
-import { getLocaleData } from '@studio/common/lib/locale-data';
+import { getLocaleDataAsync } from '@studio/common/lib/locale-data-async';
 import { defaultI18n } from '@wordpress/i18n';
 
 export function getSupportedLocale() {
@@ -51,6 +51,6 @@ export function setMacAppLanguage( locale: string ) {
 	}
 }
 
-export function loadLocaleData( locale: string ) {
-	defaultI18n.resetLocaleData( getLocaleData( locale )?.messages );
+export async function loadLocaleData( locale: string ) {
+	defaultI18n.resetLocaleData( ( await getLocaleDataAsync( locale ) )?.messages );
 }

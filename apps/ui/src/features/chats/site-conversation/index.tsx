@@ -1,6 +1,7 @@
 import { ThreadOrigin } from '../threads/thread-origin';
 import { getMentions, mentionPattern, writeMention } from '@studio/agent/protocol/bot-mention';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
+import { DEFAULT_BOT_STEP_MODE } from '@studio/common/lib/user-settings/preferences';
 import { Button, ToolbarButton, VisuallyHidden } from '@studio/ds';
 import {
 	ChevronRightIcon,
@@ -17,6 +18,7 @@ import {
 	useEffect,
 	useEffectEvent,
 	useLayoutEffect,
+	useMemo,
 	useRef,
 	useState,
 	type ComponentProps,
@@ -63,11 +65,7 @@ import {
 	truncateText,
 } from '@/features/annotations';
 import type { ComposerAttachment } from '@/data/use-composer-attachments';
-import {
-	AssistantText,
-	MessageAttachments,
-	UserTurn,
-} from '@/features/chats/session-view/conversation/message';
+import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
 import conversationStyles from '@/features/chats/session-view/conversation/style.module.css';
 import { StartingActivity } from '@/features/chats/session-view/conversation/trace';
 import { SessionFrame } from '@/features/chats/session-view/session-frame';
@@ -84,6 +82,10 @@ import {
 	type ThreadTarget,
 } from '@/features/composer';
 import { ApprovalCard } from './approval-card';
+import { BotStatusLine } from './bot-status';
+import { BotStepPicker } from './bot-step-picker';
+import { BotSteps, groupBotSteps } from './bot-steps';
+import { useRequestChatWait, useWaitBotAccess } from '@/data/queries/use-site-waits';
 import { SiteQuestion } from './question';
 import { ChannelActions } from './channel-actions';
 import { ChannelThreads } from './channel-threads';
@@ -300,27 +302,6 @@ const getMessageTop = ( scrollNode: HTMLElement | null, id: string ) =>
 		.find( ( node ) => node.dataset.messageId === id )
 		?.getBoundingClientRect().top;
 
-function describeActivity( working: string[], next: string[], locale: string ) {
-	if ( ! working.length ) return;
-	const list = new Intl.ListFormat( locale );
-	const now = sprintf(
-		/* translators: %s: The names of the bots writing an answer, such as "Ada and Max". */
-		_n( '%s is working', '%s are working', working.length ),
-		list.format( working )
-	);
-	if ( ! next.length ) return now;
-	return sprintf(
-		/* translators: %1$s: Who is working, such as "Ada is working". %2$s: Who comes after, such as "Max is next". */
-		__( '%1$s · %2$s' ),
-		now,
-		sprintf(
-			/* translators: %s: The names of the bots that answer after the ones working now. */
-			_n( '%s is next', '%s are next', next.length ),
-			list.format( next )
-		)
-	);
-}
-
 function EarlierMessages( {
 	site,
 	conversationId,
@@ -328,6 +309,7 @@ function EarlierMessages( {
 	firstId,
 	scrollNode,
 	reveal,
+	few,
 }: {
 	site: SiteDetails;
 	conversationId: string;
@@ -335,6 +317,8 @@ function EarlierMessages( {
 	firstId?: string;
 	scrollNode: HTMLElement | null;
 	reveal?: string;
+	// Bots' steps can fill a page, leaving hardly any messages to read.
+	few: boolean;
 } ) {
 	const load = useLoadEarlierMessages( site, conversationId );
 	const [ loading, setLoading ] = useState( false );
@@ -409,6 +393,15 @@ function EarlierMessages( {
 		attemptedReveal.current = { id: reveal, before: earlier, pages: pages + 1 };
 		void loadForReveal();
 	}, [ reveal, earlier, loading ] );
+	const filled = useRef< { before: number; pages: number } >( null );
+	useEffect( () => {
+		const pages = filled.current?.pages ?? 0;
+		// A chat can have thousands of steps, so the button loads the rest.
+		if ( ! few || reveal || ! earlier || loading || pages === 3 ) return;
+		if ( filled.current?.before === earlier ) return;
+		filled.current = { before: earlier, pages: pages + 1 };
+		void loadForReveal();
+	}, [ few, reveal, earlier, loading ] );
 	const status = (
 		<VisuallyHidden role="status">
 			{ loaded ? __( 'Earlier messages loaded' ) : null }
@@ -501,10 +494,11 @@ export function SiteConversationView( {
 	);
 	const agents = useConversationAgents( site );
 	const findMissingAgents = useFindMissingAgents( site );
-	const locale = useUserLocale() ?? 'en';
+	const locale = useUserLocale() ?? navigator.language;
 	const members = useSiteConversationMembers( site, conversationId, !! data );
 	const people = members?.filter( ( member ) => member.type === 'person' );
-	const multiplayer = useUserPreferences().data?.multiplayer;
+	const { data: preferences } = useUserPreferences();
+	const { multiplayer, botStepMode = DEFAULT_BOT_STEP_MODE } = preferences ?? {};
 	const sharedTranscript = !! multiplayer && !! ( data?.channelId || isChannel || isThread );
 	const identifyPeople = sharedTranscript && data?.viewer !== undefined;
 	const membersByKey = new Map( members?.map( ( member ) => [ memberKey( member ), member ] ) );
@@ -544,8 +538,6 @@ export function SiteConversationView( {
 		const agent = type === 'bot' ? findAgent( id ) : undefined;
 		return agent && { name: agent.name, avatar: agent.icon };
 	};
-	const agentNames = ( ids: string[] = [] ) =>
-		ids.map( ( id ) => findAuthor( 'bot', id )?.name || id );
 	const answers = new Map(
 		data?.messages.flatMap( ( message ) =>
 			message.role === 'user' && message.answerTo
@@ -560,29 +552,32 @@ export function SiteConversationView( {
 				! answers.has( message.id ) &&
 				message.id !== data.origin?.message.id
 		) ?? [];
-	const waiting = new Set( openQuestions.map( ( message ) => message.agent || data?.agentId ) );
-	const activity =
-		describeActivity(
-			agentNames(
-				data?.activeAgents?.filter( ( id ) => ! waiting.has( id ) && ! waiting.has( undefined ) )
-			),
-			agentNames( data?.nextAgents ),
-			locale
-		) ?? ( sending.length && ! waiting.size ? __( 'Working' ) : undefined );
+	const requestWait = useRequestChatWait( site, conversationId, refetch );
+	const isOwnMessage = ( { authorId }: Message ) =>
+		!! authorId && data?.viewer === `user:${ authorId }`;
 	const messageName = ( message: Message ) => {
 		const person = message.role === 'user';
 		const member = findAuthor(
 			person ? 'person' : 'bot',
 			person ? message.authorId : message.agent
 		);
-		const own = !! message.authorId && data?.viewer === `user:${ message.authorId }`;
+		const own = isOwnMessage( message );
 		return person
 			? message.author || member?.name || ( own ? __( 'You' ) : __( 'Unknown person' ) )
 			: message.author || member?.name || message.agent || __( 'Bot' );
 	};
 	const origin = multiplayer && isThread ? data?.origin : undefined;
 	// The message a thread started from shows above it.
-	const shown = data?.messages.filter( ( row ) => row.id !== origin?.message.id ) ?? [];
+	const shown =
+		data?.messages.filter( ( row ) => ! row.step && row.id !== origin?.message.id ) ?? [];
+	const steps = useMemo(
+		() => groupBotSteps( multiplayer ? data?.messages ?? [] : [], data ?? {} ),
+		[ data, multiplayer ]
+	);
+	const renderSteps = ( after: string ) =>
+		steps.standalone
+			.get( after )
+			?.map( ( group ) => <BotSteps key={ group.id } group={ group } mode={ botStepMode } /> );
 	// A thread already links to the channel it's in.
 	const sentFromElsewhere = ( { sentFrom }: Message ) =>
 		multiplayer &&
@@ -603,8 +598,8 @@ export function SiteConversationView( {
 	const linkedId = multiplayer && hash.startsWith( 'message-' ) ? hash.slice( 8 ) : undefined;
 	const linkedMessage =
 		linkedRun || linkedId
-			? data?.messages.find( ( { id, runId } ) =>
-					linkedRun ? runId === linkedRun : id === linkedId
+			? data?.messages.find(
+					( { id, runId, step } ) => ! step && ( linkedRun ? runId === linkedRun : id === linkedId )
 			  )?.id
 			: undefined;
 	const [ unansweredRun, setUnansweredRun ] = useState< string >();
@@ -625,6 +620,54 @@ export function SiteConversationView( {
 	const [ pendingAnswer, setPendingAnswer ] = useState< string >();
 	const [ acceptedAnswer, setAcceptedAnswer ] = useState< string >();
 	const answerKey = ( id: string ) => `${ draftKey }/${ id }`;
+	const modernStatus =
+		data?.waitingAgents !== undefined ||
+		data?.activity !== undefined ||
+		data?.offlineAgents !== undefined ||
+		data?.needsYouAgents !== undefined;
+	const needsYouAgents = [
+		...( data?.needsYouAgents ?? [] ),
+		...openQuestions
+			.filter( ( { id } ) => acceptedAnswer !== answerKey( id ) )
+			.map( ( message ) => message.agent || data?.agentId || '' ),
+		...( approvals ?? [] )
+			.filter( ( approval ) => approval.canApprove || approval.canDecline )
+			.map( ( approval ) => approval.agent || data?.agentId || '' ),
+	];
+	// A direct channel's bot always answers, and so does the bot of a chat outside channels.
+	const directBotChat = channel?.direct
+		? !! members?.some( ( member ) => member.type === 'bot' && member.canChat !== false )
+		: !! data?.agentId && ! ( data.channelId || data.isMain || isChannel || isThread );
+	const sendingToBot = sending.some(
+		( { mentions } ) =>
+			data?.activeAgents === undefined ||
+			directBotChat ||
+			mentions.some( ( { type, id } ) => {
+				if ( type !== 'agent' ) return false;
+				const member = membersByKey.get( `agent:${ id }` );
+				return member?.type === 'bot'
+					? member.canChat !== false
+					: agents?.some( ( agent ) => agent.id === id );
+			} )
+	);
+	const privateWaitAccess = useWaitBotAccess(
+		! data?.channelId && ! isError ? site : undefined,
+		( data?.waitingAgents ?? [] ).flatMap( ( { agent } ) => {
+			const member = membersByKey.get( `agent:${ agent }` );
+			return member?.type === 'bot' && member.canChat !== undefined ? [] : [ agent ];
+		} )
+	);
+	const canControlWait = ( agent: string ) => {
+		const member = membersByKey.get( `agent:${ agent }` );
+		return (
+			! isError &&
+			! paused &&
+			( data?.viewer === undefined || !! data.viewer?.startsWith( 'user:' ) ) &&
+			( member?.type === 'bot' && member.canChat !== undefined
+				? member.canChat
+				: privateWaitAccess.has( agent ) )
+		);
+	};
 	const answerAgent = ( message: Message ) =>
 		data && 'fromChannel' in data ? message.agent || data.agentId : data?.agentId || message.agent;
 	const canAnswer = ( message: Message ) => {
@@ -982,6 +1025,7 @@ export function SiteConversationView( {
 					joined={ !! joinedThread }
 				/>
 			) }
+			{ ( steps.byReply.size > 0 || steps.standalone.size > 0 ) && <BotStepPicker /> }
 			{ data && site ? <MembersButton>{ renderMembers }</MembersButton> : null }
 		</div>
 	);
@@ -1006,6 +1050,25 @@ export function SiteConversationView( {
 						className={ clsx( sessionStyles.column, sessionStyles.composerColumn ) }
 						inert={ answering }
 					>
+						<BotStatusLine
+							key={ draftKey }
+							status={
+								modernStatus && ( multiplayer || ! data.channelId )
+									? { ...data, needsYouAgents }
+									: {
+											activeAgents: data.activeAgents?.filter(
+												( id ) => ! needsYouAgents.includes( id ) && ! needsYouAgents.includes( '' )
+											),
+											nextAgents: data.nextAgents,
+									  }
+							}
+							name={ ( id ) => findAuthor( 'bot', id )?.name || id || __( 'A bot' ) }
+							locale={ locale }
+							sending={ sendingToBot && ! needsYouAgents.length }
+							canChat={ canControlWait }
+							requestWait={ requestWait }
+							onLeave={ () => composer.current?.focus() }
+						/>
 						<Composer
 							ref={ composer }
 							siteFiles
@@ -1097,7 +1160,9 @@ export function SiteConversationView( {
 							{ origin && (
 								<>
 									<ThreadOrigin
+										own={ identifyPeople && isOwnMessage( origin.message ) }
 										text={ origin.message.text }
+										files={ origin.message.files }
 										author={ {
 											type: origin.message.role === 'user' ? 'person' : 'bot',
 											id:
@@ -1115,9 +1180,7 @@ export function SiteConversationView( {
 										above={
 											site && originSentFrom && <SentFrom site={ site } from={ originSentFrom } />
 										}
-									>
-										<MessageAttachments files={ origin.message.files } />
-									</ThreadOrigin>
+									/>
 									<div className={ threadStyles.replyDivider }>
 										{ replyCountLabel( origin.replyCount ) }
 									</div>
@@ -1132,11 +1195,14 @@ export function SiteConversationView( {
 									firstId={ shown[ 0 ]?.id }
 									scrollNode={ scrollNode }
 									reveal={ linkedMessage ? undefined : target }
+									few={ shown.length < 10 && data.messages.some( ( { step } ) => step ) }
 								/>
 							) }
+							{ renderSteps( '' ) }
+							{ origin && renderSteps( origin.message.id ) }
 							{ groupMessages( shown, identifyPeople ).map( ( [ first, ...rest ] ) => {
 								const person = first.role === 'user';
-								const own = !! first.authorId && data.viewer === `user:${ first.authorId }`;
+								const own = isOwnMessage( first );
 								const peer = person && identifyPeople && ! own;
 								const bot = ! person && sharedTranscript;
 								const member = membersByKey.get(
@@ -1183,6 +1249,9 @@ export function SiteConversationView( {
 											return (
 												<Fragment key={ id }>
 													{ site && sentFrom && <SentFrom site={ site } from={ sentFrom } /> }
+													{ steps.byReply.has( id ) && (
+														<BotSteps group={ steps.byReply.get( id )! } mode={ botStepMode } />
+													) }
 													{ role === 'user' ? (
 														<UserTurn
 															entryId={ id }
@@ -1250,6 +1319,7 @@ export function SiteConversationView( {
 															findAuthor={ findAuthor }
 														/>
 													) }
+													{ renderSteps( id ) }
 												</Fragment>
 											);
 										} ) }
@@ -1273,7 +1343,6 @@ export function SiteConversationView( {
 										/>
 									</div>
 								) ) }
-							{ activity && <StartingActivity label={ activity } /> }
 						</div>
 					</AuthorActionsContext>
 				</div>

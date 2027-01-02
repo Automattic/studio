@@ -1,4 +1,4 @@
-// Loads one translation catalog on demand in the CLI and the renderer.
+// Loads one translation catalog on demand, so no process holds the other languages in memory.
 import { DEFAULT_LOCALE, isSupportedLocale, type SupportedLocale } from './locale';
 import type { localeDataDictionary } from '@studio/common/translations';
 

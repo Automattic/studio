@@ -95,7 +95,7 @@ export async function setUserPreferences(
 		nativeTheme.themeSource = parsed.colorScheme ?? DEFAULT_COLOR_SCHEME;
 	}
 	if ( parsed.locale ) {
-		loadLocaleData( parsed.locale );
+		await loadLocaleData( parsed.locale );
 		setMacAppLanguage( parsed.locale );
 		void refreshSpotlightIndex();
 	}
@@ -107,7 +107,7 @@ export async function applyAgentSettingsChange( keys: string[] ): Promise< void 
 	nativeTheme.themeSource = preferences.colorScheme;
 	if ( keys.includes( 'locale' ) ) {
 		const locale = await getUserLocaleWithFallback();
-		loadLocaleData( locale );
+		await loadLocaleData( locale );
 		setMacAppLanguage( locale );
 		void refreshSpotlightIndex();
 	}

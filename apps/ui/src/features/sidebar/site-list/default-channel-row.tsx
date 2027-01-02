@@ -1,11 +1,13 @@
 import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
+import { useConnector, type SiteDetails, type AiSessionSummary } from '@/data/core';
+import { ChannelActions } from '@/features/chats';
+import { errorMessage, toast } from '@/data/app-messages';
 import { SidebarIconButton, SidebarMenu, SidebarMenuLabel } from '@studio/ds';
 import { SquarePenIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { ChatRow } from './chat-row';
 import { ChannelRow } from './native-channel-row';
 import styles from './style.module.css';
-import type { AiSessionSummary } from '@/data/core';
 
 function DefaultChannelLabel( { name, sessionIds }: { name: string; sessionIds: string[] } ) {
 	const activity = useSiteAgentActivity( sessionIds );
@@ -18,7 +20,7 @@ function DefaultChannelLabel( { name, sessionIds }: { name: string; sessionIds: 
 
 export function DefaultChannelRow( {
 	name,
-	inSite,
+	site,
 	main,
 	threads,
 	activeId,
@@ -29,19 +31,21 @@ export function DefaultChannelRow( {
 	onOpen,
 }: {
 	name: string;
-	inSite: boolean;
+	site?: SiteDetails;
 	main?: AiSessionSummary;
 	threads: AiSessionSummary[];
 	activeId?: string;
 	expanded: boolean;
 	onToggle: () => void;
 	onSelect: () => Promise< void >;
-	onNewThread: () => void;
+	onNewThread: () => Promise< void >;
 	onOpen?: () => void;
 } ) {
 	const active = !! main && main.id === activeId;
+	const connector = useConnector();
+	const hasBotSettings = ! site?.liveRemote && !! connector.getOrganizationChatMembers;
 	return (
-		<SidebarMenu className={ inSite ? styles.siteConversations : undefined } data-reorder-exclude>
+		<SidebarMenu className={ site ? styles.siteConversations : undefined } data-reorder-exclude>
 			<ChannelRow
 				name={ name }
 				active={ active }
@@ -66,11 +70,21 @@ export function DefaultChannelRow( {
 				isThreadUnread={ ( thread ) => !! thread.unread }
 				onSelect={ onSelect }
 				actions={
-					<SidebarIconButton
-						icon={ <SquarePenIcon /> }
-						label={ __( 'New thread' ) }
-						onClick={ onNewThread }
-					/>
+					hasBotSettings ? (
+						<ChannelActions local={ { general: true, site, name, newThread: onNewThread } } />
+					) : (
+						<SidebarIconButton
+							icon={ <SquarePenIcon /> }
+							label={ __( 'New thread' ) }
+							onClick={ () =>
+								void onNewThread().catch( ( error ) =>
+									toast.error( __( 'Couldn’t start a thread' ), {
+										description: errorMessage( error ),
+									} )
+								)
+							}
+						/>
+					)
 				}
 				renderThread={ ( thread ) => (
 					<ChatRow

@@ -18,14 +18,7 @@ export function ChannelActions(
 	props:
 		| Parameters< typeof LiveChannelActions >[ 0 ]
 		| {
-				local: {
-					id: string;
-					name: string;
-					rename: ( name: string ) => Promise< void >;
-					remove: () => Promise< void >;
-					newThread: () => Promise< void >;
-					sessionIds: string[];
-				};
+				local: Parameters< typeof LocalChannelActions >[ 0 ];
 		  }
 ) {
 	return 'local' in props ? (
@@ -35,22 +28,23 @@ export function ChannelActions(
 	);
 }
 
-function LocalChannelActions( {
-	id,
-	name,
-	rename,
-	remove,
-	newThread,
-	sessionIds,
-}: {
-	id: string;
-	name: string;
-	rename: ( name: string ) => Promise< void >;
-	remove: () => Promise< void >;
-	newThread: () => Promise< void >;
-	sessionIds: string[];
-} ) {
-	const busy = useSessionsBusy( sessionIds );
+function LocalChannelActions(
+	props: {
+		name: string;
+		newThread: () => Promise< void >;
+	} & (
+		| {
+				id: string;
+				rename: ( name: string ) => Promise< void >;
+				remove: () => Promise< void >;
+				sessionIds: string[];
+		  }
+		| { general: true; site?: SiteDetails }
+	)
+) {
+	const { name, newThread } = props;
+	const custom = 'id' in props ? props : undefined;
+	const busy = useSessionsBusy( custom?.sessionIds ?? [] );
 	const trigger = useRef< HTMLButtonElement >( null );
 	const [ action, setAction ] = useState< 'bots' | 'rename' | 'delete' >();
 	const connector = useConnector();
@@ -83,30 +77,36 @@ function LocalChannelActions( {
 							{ __( 'Bots in this channel' ) }
 						</Menu.Item>
 					) }
-					<Menu.Item onClick={ () => setAction( 'rename' ) }>{ __( 'Rename channel' ) }</Menu.Item>
-					<Menu.Separator />
-					<Menu.Item destructive disabled={ busy } onClick={ () => setAction( 'delete' ) }>
-						<TrashIcon />
-						{ __( 'Delete channel' ) }
-					</Menu.Item>
+					{ custom && (
+						<>
+							<Menu.Item onClick={ () => setAction( 'rename' ) }>
+								{ __( 'Rename channel' ) }
+							</Menu.Item>
+							<Menu.Separator />
+							<Menu.Item destructive disabled={ busy } onClick={ () => setAction( 'delete' ) }>
+								<TrashIcon />
+								{ __( 'Delete channel' ) }
+							</Menu.Item>
+						</>
+					) }
 				</Menu.Popup>
 			</Menu.Root>
 			{ action === 'bots' && (
 				<LocalChannelBots
-					id={ id }
+					{ ...( 'id' in props ? { id: props.id } : { general: true as const, site: props.site } ) }
 					name={ name }
 					returnFocus={ trigger }
 					onClose={ () => setAction( undefined ) }
 				/>
 			) }
-			{ action === 'rename' && (
+			{ action === 'rename' && custom && (
 				<ChannelDialog
-					local={ { name, save: rename } }
+					local={ { name, save: custom.rename } }
 					returnFocus={ trigger }
 					onClose={ () => setAction( undefined ) }
 				/>
 			) }
-			{ action === 'delete' && (
+			{ action === 'delete' && custom && (
 				<ConfirmDialog
 					open
 					title={ sprintf( __( 'Delete %s?' ), name ) }
@@ -121,7 +121,7 @@ function LocalChannelActions( {
 							description: errorMessage( error ),
 						} )
 					}
-					onConfirm={ remove }
+					onConfirm={ custom.remove }
 				/>
 			) }
 		</>

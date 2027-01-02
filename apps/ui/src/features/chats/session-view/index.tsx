@@ -6,7 +6,7 @@ import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getMentions, writeMention } from '@studio/agent/protocol/bot-mention';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { AI_PROVIDER_IDS, findAiModel } from '@studio/providers';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
 	getEffectiveSessionProvider,
 	offersSessionModel,
@@ -64,7 +64,11 @@ import {
 	useSessions,
 	useSetSessionThinking,
 } from '@/data/queries/use-sessions';
-import { useOrganizationChannels } from '@/data/queries/use-organization-channels';
+import {
+	defaultChannelName,
+	isDefaultChannelChat,
+	useOrganizationChannels,
+} from '@/data/queries/use-organization-channels';
 import { useOrganizationBots } from '@/data/queries/use-organization-bots';
 import { getSiteBotId, isBotOnSite, listBotModels, STUDIO_BOT } from '@studio/common/sites/bots';
 import { useUserLocale } from '@/data/queries/use-user-locale';
@@ -235,8 +239,21 @@ function SessionViewContent( {
 	const { data: preferences } = useUserPreferences();
 	const multiplayer = !! preferences?.multiplayer;
 	const channelId = multiplayer ? sessionSummary?.channelId : undefined;
-	const { data: channels } = useOrganizationChannels( !! channelId );
+	const general =
+		multiplayer &&
+		connector.capabilities.localMachine &&
+		effectiveEnvironment === 'local' &&
+		! isLiveSiteId( sessionSummary?.ownerSiteId ) &&
+		! recordedSiteAgent &&
+		!! sessionSummary &&
+		isDefaultChannelChat( sessionSummary, sites, ownerSite?.id );
+	const { data: channels } = useOrganizationChannels( !! channelId || ( general && ! ownerSite ) );
 	const channel = channels?.find( ( { id } ) => id === channelId );
+	const channelName = sessionSummary?.isChannelMain
+		? general
+			? defaultChannelName( ownerSite ? undefined : channels )
+			: channel?.name
+		: undefined;
 	const deletedChannel = !! channelId && !! channels && ! channel;
 	// With multiplayer on, a new chat on this computer is with the organization's bots. One started
 	// with a site's own agent stays with that site's agents.
@@ -251,8 +268,12 @@ function SessionViewContent( {
 	// The bots to mention: WordPress Studio's own agent is one once there's another.
 	const homeBots = useMemo( () => {
 		if ( ! inOrganization ) return undefined;
-		return channelId ? listedBots ?? [ STUDIO_BOT ] : listedBots?.length === 1 ? [] : listedBots;
-	}, [ channelId, inOrganization, listedBots ] );
+		return channelId || general
+			? listedBots ?? [ STUDIO_BOT ]
+			: listedBots?.length === 1
+			? []
+			: listedBots;
+	}, [ channelId, general, inOrganization, listedBots ] );
 	// The bots that live on the site take part in its chats too, once the home can say when.
 	const organizationBots = useMemo( ():
 		| Array< OrganizationBot & { siteName?: string } >
@@ -674,6 +695,7 @@ function SessionViewContent( {
 		connector.getOrganizationChatMembers &&
 		mentionedBots &&
 		( channelId ||
+			general ||
 			mentionedBots.some(
 				// The bots of a stopped site can't say when they answer.
 				( bot ) => bot.id !== STUDIO_BOT.id && ( ! bot.siteName || ownerSite?.running )
@@ -1052,13 +1074,17 @@ function SessionViewContent( {
 
 	const renderMembers = ( close: () => void, member?: string ) => (
 		<LocalMembersDialog
-			session={ sessionId ?? draft.sessionId }
+			{ ...( general && sessionSummary?.isChannelMain
+				? { general: true as const }
+				: {
+						session: sessionId ?? draft.sessionId,
+						onCreate: ( id: string ) => updateDraft( { sessionId: id } ),
+				  } ) }
 			site={ ownerSite?.id }
 			bots={ mentionedBots ?? [] }
-			channelName={ sessionSummary?.isChannelMain ? channel?.name : undefined }
-			thread={ !! channelId && ! sessionSummary?.isChannelMain }
+			channelName={ channelName }
+			thread={ ( !! channelId || general ) && ! sessionSummary?.isChannelMain }
 			member={ member }
-			onCreate={ ( id ) => updateDraft( { sessionId: id } ) }
 			onClose={ close }
 		/>
 	);

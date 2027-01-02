@@ -1,8 +1,9 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
+import { getSiteBotId } from '@studio/common/sites/bots';
 import { setComposerText } from '@/test/composer-input';
 import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fake-connector';
-import { renderApp } from '@/test/render';
+import { mockNarrowWorkspace, renderApp } from '@/test/render';
 import { assistantTextEntry, promptEntry, turnClosedEntry } from '@/test/session-entries';
 
 it.each( [ true, false ] )(
@@ -140,6 +141,76 @@ it( 'saves bots from the sidebar without creating the local channel’s main cha
 		'Never'
 	);
 } );
+
+it.each( [ undefined, 'one' ] )(
+	'shares General’s sidebar settings with Members (%s)',
+	async ( site ) => {
+		if ( site ) mockNarrowWorkspace();
+		const id = site ? getSiteBotId( site, 'helper' ) : 'helper';
+		let overrides = {};
+		const connector = createFakeConnector(
+			{
+				user: TEST_USER,
+				sites: [ makeSite( { id: 'one', name: 'My site', running: true } ) ],
+				preferences: { multiplayer: true },
+			},
+			{
+				getOrganizationChannels: async () => [ { id: '2', name: 'General' } ],
+				changeOrganizationChannel: async () => ( { channels: [] } ),
+				getOrganizationBots: async () => ( site ? [] : [ { id, name: 'Helper' } ] ),
+				getSiteAgents: async () => [ { id: 'helper', name: 'Helper' } ],
+				getOrganizationChatMembers: async ( input ) => {
+					if ( input.general && input.site === site && input.changes )
+						overrides = input.changes[ id ] ?? {};
+					return {
+						[ id ]: {
+							policy: {
+								respond: 'mention',
+								...( input.general && input.site === site && overrides ),
+							},
+							overrides,
+							policySource: {},
+						},
+					};
+				},
+			}
+		);
+		const { user, history } = renderApp( { connector, path: '/workspace/sites' } );
+		const name = site ? 'General' : 'General (default)';
+		const sidebar = within(
+			await screen.findByRole( 'group', { name: site ? 'Sites' : 'Channels' } )
+		);
+		if ( site )
+			await user.click( await sidebar.findByRole( 'button', { name: 'Chats for My site' } ) );
+		const location = history.location.pathname;
+		const menu = await sidebar.findByRole( 'button', { name: `Channel actions for ${ name }` } );
+		act( () => menu.focus() );
+		await user.keyboard( '{Enter}' );
+		expect(
+			( await screen.findAllByRole( 'menuitem' ) ).map( ( item ) => item.textContent )
+		).toEqual( [ 'New thread', 'Bots in this channel' ] );
+		await user.click( screen.getByRole( 'menuitem', { name: 'Bots in this channel' } ) );
+		const dialog = within( await screen.findByRole( 'dialog', { name: 'Bots in this channel' } ) );
+		await user.click( await dialog.findByRole( 'button', { name: /^Helper/ } ) );
+		await user.click( dialog.getByRole( 'combobox', { name: 'When Helper answers' } ) );
+		await user.click( await screen.findByRole( 'option', { name: 'Never' } ) );
+		await user.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+		await waitFor( () => expect( menu ).toHaveFocus() );
+		expect( history.location.pathname ).toBe( location );
+		expect( connector.createSession ).not.toHaveBeenCalled();
+
+		await user.click( sidebar.getByRole( 'button', { name } ) );
+		await user.click( await screen.findByRole( 'button', { name: 'Members' } ) );
+		const members = await screen.findByRole( 'dialog', { name: 'Members' } );
+		expect( members ).toHaveAccessibleDescription(
+			`These settings apply to #${ name } and its threads.`
+		);
+		await user.click( await within( members ).findByRole( 'button', { name: /^Helper/ } ) );
+		expect(
+			within( members ).getByRole( 'combobox', { name: 'When Helper answers' } )
+		).toHaveTextContent( 'Never' );
+	}
+);
 
 it( 'adds the first channel, reopens its main chat after reload, and lists only sent threads', async () => {
 	const channels: { id: string; name: string }[] = [];

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
-import { listHydratedAiSessions } from '@studio/agent/node/sessions/manage';
-import { loadAiSession } from '@studio/agent/node/sessions/store';
+import { loadHydratedAiSession } from '@studio/agent/node/sessions/manage';
+import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { isBotToolAccess } from '@studio/common/sites/bot-tools';
 import { readSiteBots } from '@studio/common/sites/site-agents';
@@ -24,6 +24,7 @@ import {
 	changeHomeChannel,
 	deleteHomeBot,
 	ensureOrganizationHome,
+	findHomeChannelMain,
 	getHomeChatMembers,
 	listOrganizationBots,
 	moveHomeBot,
@@ -188,27 +189,46 @@ export const registerMembersCommand = ( yargs: StudioArgv ) =>
 		handler: async ( { input } ) => {
 			try {
 				const request = chatMembersInputSchema.parse( JSON.parse( input ) );
-				// The main chat may still hold overrides from before channel-wide policies.
-				const sessionId = request.channel
-					? ( await listHydratedAiSessions( getSessionsDirectory() ) ).find(
-							( chat ) =>
-								! chat.archived && chat.isChannelMain && chat.channelId === request.channel
-					  )?.id
+				const channelRequest = !! ( request.channel || request.general );
+				const sessionId = channelRequest
+					? await findHomeChannelMain( request.channel, request.site )
 					: request.session;
-				const session = sessionId && ( await loadAiSession( getSessionsDirectory(), sessionId ) );
+				const session =
+					sessionId && ( await loadHydratedAiSession( getSessionsDirectory(), sessionId ) );
 				const home = session
 					? session.entries
 							.filter( ( entry ) => isStudioCustomEntryOfType( entry, 'studio.bot_turn' ) )
 							.reverse()
 							.find( ( entry ) => entry.data?.home?.sessionId === sessionId )?.data?.home
 					: undefined;
-				if ( request.changes && ! session && ! request.channel ) {
+				if ( request.changes && ! session && ! channelRequest ) {
 					throw new Error( __( 'A chat is required to save changes.' ) );
 				}
 				const channelId = request.channel ?? ( session ? session.summary.channelId : undefined );
+				const owner = session ? session.summary.ownerSiteId : request.site;
+				const localOwner = owner ? await readSite( owner ) : undefined;
+				const general =
+					! channelId &&
+					( request.general ||
+						( session &&
+							( ! owner ||
+								localOwner ||
+								( ! session.summary.isChannelMain && ! owner.includes( ':' ) ) ) &&
+							( ! owner || ! getSessionSiteAgent( session.entries, owner ) ) ) )
+						? true
+						: undefined;
 				const channelScope =
-					!! request.channel || !! ( channelId && session && session.summary.isChannelMain );
-				const site = channelId ? undefined : request.site;
+					channelRequest ||
+					!! ( ( channelId || general ) && session && session.summary.isChannelMain );
+				const generalSite = general ? localOwner?.id : undefined;
+				if ( request.general && request.site && ! localOwner ) {
+					throw new Error( __( 'This site is no longer available.' ) );
+				}
+				const site = channelId ? undefined : general ? generalSite : request.site;
+				const mainSession =
+					general && ! channelScope
+						? await findHomeChannelMain( undefined, generalSite )
+						: sessionId;
 				const siteBots =
 					site && ( await readSite( site ) ) && ( await isServerRunning( site ) )
 						? await readSiteBots( site )
@@ -219,6 +239,9 @@ export const registerMembersCommand = ( yargs: StudioArgv ) =>
 						session: sessionId,
 						channelId,
 						channelScope,
+						general,
+						generalSite,
+						mainSession,
 						site,
 						chat: home?.chat,
 						siteBots,

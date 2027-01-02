@@ -13,6 +13,7 @@ import { createPassword } from '@studio/common/lib/passwords';
 import { getRemoteSites, getSavedRemoteSites } from '@studio/common/lib/remote-sites';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
 import { listAiSessions } from '@studio/agent/node/sessions/store';
+import { listHydratedAiSessions } from '@studio/agent/node/sessions/manage';
 import { updateConfig } from '@studio/common/lib/config/store';
 import type { BotSkill } from '@studio/common/sites/bot-skills';
 import {
@@ -781,18 +782,34 @@ async function assertChannelAvailable( id?: string ) {
 	}
 }
 
+export async function findHomeChannelMain( channelId?: string, site?: string ) {
+	return ( await listHydratedAiSessions( getSessionsDirectory() ) ).find(
+		( chat ) =>
+			! chat.archived &&
+			chat.isChannelMain &&
+			chat.channelId === channelId &&
+			( channelId || chat.ownerSiteId === site )
+	)?.id;
+}
+
+type GeneralPolicyScope = { general?: true; generalSite?: string; mainSession?: string };
+
 export async function getHomeChatMembers(
-	input: ChatMembersInput & {
-		chat?: string;
-		channelId?: string;
-		// Whether changes are for the whole channel, and not one of its threads.
-		channelScope?: boolean;
-		siteBots: LocalSiteBot[];
-	}
+	input: ChatMembersInput &
+		GeneralPolicyScope & {
+			chat?: string;
+			channelId?: string;
+			// Whether changes are for the whole channel, and not one of its threads.
+			channelScope?: boolean;
+			siteBots: LocalSiteBot[];
+		}
 ): Promise< ChatMemberPolicies > {
 	assertMultiplayerEnabled();
 	const siteBots = input.siteBots.map( ( { id, policy } ) => ( { id, policy } ) );
 	if ( input.changes ) {
+		await ensureOrganizationHome( new Logger() );
+	} else if ( input.general && ( await isOrganizationListed() ) ) {
+		// An update must not hide policies saved with the previous home plugin.
 		await ensureOrganizationHome( new Logger() );
 	} else if ( ! ( await isHomeReady() ) ) {
 		const bots = await readOrganizationBots();
@@ -828,28 +845,30 @@ export async function getHomeChatMembers(
 		await assertChannelAvailable( input.channelId );
 		return chatMemberPoliciesSchema.parse( await askHome( { ...input, siteBots, do: 'members' } ) );
 	};
-	return input.changes || input.channelId ? withLock( 'chat.lock', run ) : run();
+	return input.changes || input.channelId || input.general ? withLock( 'chat.lock', run ) : run();
 }
 
 /**
  * Ends a turn, sends a message, or both, and resolves with the chat and whose turn is next. With an
  * automation, it runs that if it's due, or counts how its turn ended.
  */
-export async function takeHomeTurn( input: {
-	chat?: string;
-	session?: string;
-	channelId?: string;
-	origin?: import('@studio/agent/protocol/sessions/types').ThreadOrigin;
-	ended?: EndedHomeTurn;
-	message?: string;
-	client?: AgentClient;
-	automation?: string;
-	mentions?: ReturnType< typeof getMentions >;
-	// The site the chat is on, which decides the bots in it.
-	site?: string;
-	// The bots of that site, which only this chat has.
-	siteBots?: { id: string; name: string; policy: Record< string, unknown > }[];
-} ): Promise< z.infer< typeof nextTurnSchema > > {
+export async function takeHomeTurn(
+	input: GeneralPolicyScope & {
+		chat?: string;
+		session?: string;
+		channelId?: string;
+		origin?: import('@studio/agent/protocol/sessions/types').ThreadOrigin;
+		ended?: EndedHomeTurn;
+		message?: string;
+		client?: AgentClient;
+		automation?: string;
+		mentions?: ReturnType< typeof getMentions >;
+		// The site the chat is on, which decides the bots in it.
+		site?: string;
+		// The bots of that site, which only this chat has.
+		siteBots?: { id: string; name: string; policy: Record< string, unknown > }[];
+	}
+): Promise< z.infer< typeof nextTurnSchema > > {
 	const { client, ...turn } = input;
 	const ask = () =>
 		withLock( 'chat.lock', async () => {

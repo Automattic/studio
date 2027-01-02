@@ -170,8 +170,9 @@ function studio_sync_channel( $bots, $local_channel = '' ) {
 			studio_run( 'agents/update-member', array( 'scope' => $scope, 'member' => $member, 'operation' => 'set', 'policy' => $policy ) );
 		}
 		$policies[ $member ] = $policy + ( $policies[ $member ] ?? array() );
+		$overrides[ $member ] = $policy;
 	}
-	return array( 'id' => $channel, 'policies' => $defaults ? $defaults + $policies : $policies );
+	return array( 'id' => $channel, 'policies' => $defaults ? $defaults + $policies : $policies, 'overrides' => $overrides );
 }
 
 // The sites whose chats a bot is in, by its slug. A bot in every chat isn't listed.
@@ -823,10 +824,38 @@ function studio_home_chat( $input, $channel = '' ) {
 	return $chat;
 }
 
+function studio_channel_policy_key( $input ) {
+	if ( ! empty( $input['channelId'] ) ) {
+		return 'studio_channel_policy_' . $input['channelId'];
+	}
+	if ( ! empty( $input['general'] ) ) {
+		return 'studio_channel_policy_general' . ( isset( $input['generalSite'] ) ? '_site_' . $input['generalSite'] : '' );
+	}
+	return '';
+}
+
+function studio_channel_overrides( $input, $key, $main_chat = '' ) {
+	// A main chat may still hold the settings from before its channel had its own.
+	$saved = get_option( $key, null );
+	if ( null !== $saved ) {
+		return $saved;
+	}
+	$main_chat = $main_chat ?: studio_home_chat( array( 'session' => $input['mainSession'] ?? '' ) );
+	return $main_chat ? get_option( 'studio_chat_policy_' . $main_chat, array() ) : array();
+}
+
+function studio_apply_channel_overrides( $overrides, $inherited ) {
+	foreach ( $inherited as $id => $policy ) {
+		$overrides[ $id ] = ( $overrides[ $id ] ?? array() ) + $policy;
+	}
+	return $overrides;
+}
+
 function studio_chat_members( $input ) {
 	$bots = studio_get_bots();
 	$policies = studio_chat_policies( $bots, $input['site'] ?? '', $input['siteBots'] );
 	$local_channel = $input['channelId'] ?? '';
+	$general = ! empty( $input['general'] );
 	$channel = $local_channel ?: (string) get_option( 'studio_channel', '' );
 	if ( isset( $input['changes'] ) ) {
 		foreach ( array_keys( $input['changes'] ) as $id ) {
@@ -835,15 +864,20 @@ function studio_chat_members( $input ) {
 			}
 		}
 	}
-	$channel_scope = $local_channel && ! empty( $input['channelScope'] );
-	if ( $local_channel || isset( $input['changes'] ) ) {
-		$channel = studio_sync_channel( $bots, $local_channel )['id'];
+	$channel_key = studio_channel_policy_key( $input );
+	$channel_scope = $channel_key && ! empty( $input['channelScope'] );
+	$defaults = array();
+	if ( $channel || isset( $input['changes'] ) ) {
+		$synced = studio_sync_channel( $bots, $local_channel );
+		$channel = $synced['id'];
+		// Use sparse defaults for General, so a change to "respond" can also change the implicit start mode.
+		$defaults = $general ? $synced['overrides'] : $synced['policies'];
 	}
 	$chat = studio_home_chat( $input, isset( $input['changes'] ) && ! $channel_scope ? $channel : '' );
-	$channel_key = 'studio_channel_policy_' . $local_channel;
-	$chat_overrides = $chat ? get_option( 'studio_chat_policy_' . $chat, array() ) : array();
 	$key = $channel_scope ? $channel_key : 'studio_chat_policy_' . $chat;
-	$overrides = $channel_scope ? get_option( $key, $chat_overrides ) : $chat_overrides;
+	$overrides = $channel_scope
+		? studio_channel_overrides( $input, $key, $chat )
+		: ( $chat ? get_option( $key, array() ) : array() );
 	if ( isset( $input['changes'] ) ) {
 		foreach ( $input['changes'] as $id => $policy ) {
 			if ( null === $policy ) {
@@ -857,8 +891,8 @@ function studio_chat_members( $input ) {
 			delete_option( 'studio_chat_policy_' . $chat );
 		}
 	}
-	$defaults = $channel ? studio_sync_channel( $bots, $local_channel )['policies'] : array();
-	$inherited = $local_channel && ! $channel_scope ? get_option( $channel_key, array() ) : array();
+	$inherited = $channel_key && ! $channel_scope ? studio_channel_overrides( $input, $channel_key ) : array();
+	$effective = studio_apply_channel_overrides( $overrides, $inherited );
 	$explicit = get_option( 'studio_explicit_bot_defaults', array() );
 	$defaults_at_home = AgentsAPI\\Core\\Database\\Chat\\WP_Agent_Conversation_Member_Store::site_policy();
 	$members = array();
@@ -869,12 +903,18 @@ function studio_chat_members( $input ) {
 		$local = $overrides[ $id ] ?? array();
 		$member = 'agent:' . $id;
 		$starter = 'studio' === $id ? array( 'respond' => 'always' ) : array();
+		$override = $effective[ $id ] ?? array();
 		if ( 'studio' === $id && $local_channel && empty( $explicit[ $id ] ) ) {
 			// Only Studio's Members list knows this one: see $studio_fallback.
 			$base += array( 'respond' => 'fallback', 'continue' => 'addressed' );
 		}
-		$policy = $local + ( $inherited[ $id ] ?? array() ) + $base + ( $defaults[ $member ] ?? array() ) + $starter + $defaults_at_home;
-		$members[ $id ] = array( 'policy' => (object) $policy, 'overrides' => (object) $local, 'policySource' => (object) array_fill_keys( array_keys( $local ), $channel_scope ? 'channel' : 'session' ) );
+		if ( $general && 'mention' === ( $override['respond'] ?? '' ) ) {
+			$override += array( 'continue' => 'addressed' );
+		}
+		$policy = $override + $base + ( $defaults[ $member ] ?? array() ) + $starter + $defaults_at_home;
+		$sources = array_fill_keys( array_keys( $local ), $channel_scope ? 'channel' : 'session' )
+			+ array_fill_keys( array_keys( $inherited[ $id ] ?? array() ), 'channel' );
+		$members[ $id ] = array( 'policy' => (object) $policy, 'overrides' => (object) $local, 'policySource' => (object) $sources );
 	}
 	return (object) $members;
 }
@@ -1231,25 +1271,40 @@ function studio_take_turn( $input ) {
 		studio_continue_run( $automation['flow_id'] );
 	}
 	if ( isset( $input['message'] ) || ( $automation && ! $ended ) ) {
-		$channel = studio_sync_channel( $bots, $input['channelId'] ?? '' )['id'];
+		$synced = studio_sync_channel( $bots, $input['channelId'] ?? '' );
+		$channel = $synced['id'];
 		// An automation has a chat of its own here, where bots follow what's set in the one it writes in.
 		$chat = $automation ? $automation['sends']['session_id'] : studio_home_chat( $input, $channel );
 		$set_in = $automation ? studio_home_chat( array( 'session' => $automation['scheduling_config']['studio']['chat'] ) ) : $chat;
 		$policies = studio_chat_policies( $bots, $input['site'] ?? '', $input['siteBots'] ?? array() );
 		$overrides = get_option( 'studio_chat_policy_' . $set_in, array() );
+		$channel_key = studio_channel_policy_key( $input );
+		if ( ! empty( $input['general'] ) ) {
+			$main = ! empty( $input['mainSession'] ) &&
+				$input['mainSession'] === ( $input['session'] ?? $automation['scheduling_config']['studio']['chat'] ?? '' );
+			$inherited = studio_channel_overrides( $input, $channel_key, $main ? $set_in : '' );
+			$overrides = studio_apply_channel_overrides( $main ? array() : $overrides, $inherited );
+		}
 		foreach ( $overrides as &$policy ) {
 			if ( 'mention' === ( $policy['respond'] ?? '' ) && ! isset( $policy['continue'] ) ) {
 				$policy['continue'] = 'addressed';
 			}
 		}
 		unset( $policy );
-		$explicit = get_option( 'studio_explicit_bot_defaults', array() );
 		if ( ! empty( $input['channelId'] ) ) {
-			foreach ( get_option( 'studio_channel_policy_' . $input['channelId'], array() ) as $id => $policy ) {
-				$overrides[ $id ] = ( $overrides[ $id ] ?? array() ) + $policy;
-			}
+			$overrides = studio_apply_channel_overrides( $overrides, get_option( $channel_key, array() ) );
 		}
+		$explicit = get_option( 'studio_explicit_bot_defaults', array() );
 		$studio_fallback = empty( $explicit['studio'] ) && ( empty( $input['channelId'] ) ? empty( $overrides['studio'] ) : ! isset( $overrides['studio']['respond'] ) );
+		if ( ! empty( $input['general'] ) ) {
+			// Use the same sparse everywhere policies as Members, before the router fills defaults.
+			foreach ( $policies as $id => &$base ) {
+				if ( null !== $base ) {
+					$base += $synced['overrides'][ 'agent:' . $id ] ?? array();
+				}
+			}
+			unset( $base );
+		}
 		if ( ! empty( $input['channelId'] ) ) {
 			if ( ! empty( $explicit['studio'] ) ) {
 				$policies['studio'] = studio_sync_channel( $bots )['policies']['agent:studio'] ?? array();

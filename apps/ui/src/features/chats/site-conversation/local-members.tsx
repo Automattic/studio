@@ -10,6 +10,7 @@ export function LocalMembersDialog( {
 	session,
 	site,
 	channel,
+	general,
 	bots,
 	botsError,
 	onCreate,
@@ -23,15 +24,16 @@ export function LocalMembersDialog( {
 	bots?: OrganizationBot[];
 	botsError?: Error | null;
 } & (
-		| { channel: string; onCreate?: never }
-		| { channel?: never; onCreate: ( id: string ) => void }
+		| { channel: string; general?: never; onCreate?: never }
+		| { channel?: never; general: true; onCreate?: never }
+		| { channel?: never; general?: never; onCreate: ( id: string ) => void }
 	) ) {
 	const connector = useConnector();
 	const { data: user } = useAuthUser();
 	const queryClient = useQueryClient();
-	const input = channel ? { channel } : { session, site };
+	const input = channel ? { channel } : general ? { general, site } : { session, site };
 	const { data: policies, error } = useQuery( {
-		queryKey: [ 'organization-chat-members', ...( channel ? [ input ] : [ session, site ] ) ],
+		queryKey: [ 'organization-chat-members', input ],
 		queryFn: () => connector.getOrganizationChatMembers!( input ),
 		gcTime: 0,
 		retry: false,
@@ -62,8 +64,8 @@ export function LocalMembersDialog( {
 					},
 			} }
 			onSave={ async ( changes, onSaved ) => {
-				if ( channel ) {
-					await connector.getOrganizationChatMembers!( { channel, changes } );
+				if ( channel || general ) {
+					await connector.getOrganizationChatMembers!( { ...input, changes } );
 					Object.keys( changes ).forEach( ( bot ) => onSaved?.( bot ) );
 					void queryClient.invalidateQueries( { queryKey: [ 'organization-chat-members' ] } );
 					return;
@@ -75,7 +77,7 @@ export function LocalMembersDialog( {
 				}
 				await connector.getOrganizationChatMembers!( { session: id, site, changes } );
 				void queryClient.invalidateQueries( {
-					queryKey: [ 'organization-chat-members', id, site ],
+					queryKey: [ 'organization-chat-members' ],
 				} );
 			} }
 		/>

@@ -344,9 +344,7 @@ function BotFormDialog( {
 											name: wanted,
 											job,
 											icon,
-											...model.choice,
-											tools: tools.tools,
-											...skillChanges,
+											...( ! bot?.app && { ...model.choice, tools: tools.tools, ...skillChanges } ),
 											sites: allSites ? undefined : chosenSites,
 										},
 										{ onSuccess: onClose }
@@ -445,9 +443,13 @@ function BotFormDialog( {
 								</FieldDescription>
 							) : (
 								<>
-									{ model.field }
-									{ tools.field }
-									{ skillsField }
+									{ ! bot?.app && (
+										<>
+											{ model.field }
+											{ tools.field }
+											{ skillsField }
+										</>
+									) }
 									<Field
 										role="group"
 										aria-labelledby={ `${ id }-sites` }
@@ -1060,7 +1062,7 @@ export function BotsPanel() {
 				) }
 				{ bot.id !== STUDIO_BOT.id && (
 					<>
-						{ botHosts.length > 0 && (
+						{ ! bot.app && botHosts.length > 0 && (
 							<Menu.Item onClick={ () => setDialog( { bot, action: 'move' } ) }>
 								<GlobeIcon />
 								{ __( 'Move to a live site' ) }

@@ -7,6 +7,7 @@ import { isFileLocked, lockFileAsync, unlockFileAsync } from '@studio/common/lib
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
 import { BOT_TOOL_ACCESS } from '@studio/common/sites/bot-tools';
+import { BOT_APP_IDS } from '@studio/common/lib/agent-apps';
 import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { __ } from '@wordpress/i18n';
 import { knowledgeRequestSchema, knowledgeResultSchema, type KnowledgeRequest } from './knowledge';
@@ -32,6 +33,7 @@ const organizationBotsSchema = z.array(
 	z
 		.object( {
 			id: z.string(),
+			app: z.enum( BOT_APP_IDS ).optional(),
 			name: z.string(),
 			icon: z.string().optional(),
 			// What it's there to do, in the words of whoever added it.
@@ -190,6 +192,7 @@ export async function saveOrganizationBots( listed: unknown ): Promise< Organiza
 export type ListedBot = Pick<
 	OrganizationBot,
 	| 'id'
+	| 'app'
 	| 'name'
 	| 'icon'
 	| 'job'
@@ -256,6 +259,7 @@ const studioDraftSchema = botModelSchema.extend( {
 	sharedSkills: sharedSkillsSchema,
 } );
 export const botChangeSchema = z.union( [
+	z.object( { app: z.enum( BOT_APP_IDS ) } ),
 	z.object( { id: z.string(), responsePolicy: chatPolicySchema.nullable() } ),
 	botAnswersSchema,
 	botDraftSchema,

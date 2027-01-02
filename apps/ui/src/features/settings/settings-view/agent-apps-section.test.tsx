@@ -9,22 +9,28 @@ async function setup( {
 	connected = [],
 	missing,
 	updates = {},
+	multiplayer = false,
+	commands = [],
 }: {
 	connected?: AgentAppId[];
 	missing?: AgentAppId;
+	multiplayer?: boolean;
+	commands?: AgentApp[ 'botApp' ][];
 	updates?: Partial< Record< AgentAppId, AgentApp[ 'updateStatus' ] > >;
 } = {} ) {
-	const connector = createFakeConnector();
+	const connector = createFakeConnector( { preferences: { multiplayer } } );
 	const plugins = new Set( connected );
 	connector.getAgentApps.mockImplementation( async () => [
 		{
 			id: 'claude-code',
+			botApp: commands.includes( 'claude-code' ) ? 'claude-code' : undefined,
 			installed: missing !== 'claude-code',
 			connected: plugins.has( 'claude-code' ),
 			updateStatus: updates[ 'claude-code' ],
 		},
 		{
 			id: 'codex',
+			botApp: commands.includes( 'codex' ) ? 'codex' : undefined,
 			installed: missing !== 'codex',
 			connected: plugins.has( 'codex' ),
 			updateStatus: updates.codex,
@@ -52,6 +58,40 @@ async function setup( {
 }
 
 describe( 'Agent apps setting', () => {
+	it.each( [
+		[ 'claude-code', 'Claude Code', 'Claude Code' ],
+		[ 'codex', 'ChatGPT', 'Codex' ],
+	] as const )(
+		'adds %s as a bot without changing the plugin action',
+		async ( app, label, name ) => {
+			const { connector, row } = await setup( { multiplayer: true, commands: [ app ] } );
+			connector.saveOrganizationBot.mockResolvedValue( [ { id: app, name, app } ] );
+			const settings = await row( label );
+			const plugin = settings.getByRole( 'button', {
+				name: app === 'codex' ? 'View plugin' : 'Add to Claude Code',
+			} );
+			fireEvent.click( settings.getByRole( 'button', { name: `Add ${ name } as bot` } ) );
+			expect( await settings.findByText( 'Bot' ) ).toBeVisible();
+			expect( connector.saveOrganizationBot ).toHaveBeenCalledWith( { app } );
+			expect( plugin ).toBeEnabled();
+			expect( screen.queryByRole( 'button', { name: /Add .* as bot/ } ) ).not.toBeInTheDocument();
+		}
+	);
+
+	it.each( [ false, true ] )(
+		'hides bot actions when multiplayer or the command is missing',
+		async ( multiplayer ) => {
+			const { row } = await setup( {
+				multiplayer,
+				commands: multiplayer ? [] : [ 'claude-code', 'codex' ],
+			} );
+			for ( const name of [ 'Claude Code', 'ChatGPT' ] ) {
+				expect(
+					( await row( name ) ).queryByRole( 'button', { name: /Add .* as bot/ } )
+				).not.toBeInTheDocument();
+			}
+		}
+	);
 	it( 'installs the plugin in an app and shows it connected', async () => {
 		const { connector, row } = await setup();
 		const grok = await row( 'Grok Build' );

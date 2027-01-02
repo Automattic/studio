@@ -46,6 +46,9 @@
 				"@jsquash/jpeg",
 				"@jsquash/png",
 				"@jsquash/webp",
+				// Copied as standalone processes by the CLI build.
+				"@agentclientprotocol/claude-agent-acp",
+				"@agentclientprotocol/codex-acp",
 				"@napi-rs/keyring",
 				"transcribe-cpp"
 			]

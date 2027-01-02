@@ -19,6 +19,7 @@ import {
 	killPhpProcessTree,
 	reapPhpTreeOnInterrupt,
 } from './native-php/php-process';
+import { maybeImportSqliteDatabase } from './sqlite-db-import';
 import { getWpCliOpcacheArgs, getWpCliPhpIniArgs } from './wp-cli-php-ini';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
@@ -211,6 +212,11 @@ export async function runWpCliCommand(
 	args: string[],
 	options: RunWpCliCommandOptions = {}
 ): Promise< DisposableWpCliResponse | DisposableExitCode > {
+	const sqliteImport = await maybeImportSqliteDatabase( site, args );
+	if ( sqliteImport ) {
+		return completeSqliteDbImport( sqliteImport, options );
+	}
+
 	const phpVersion = resolveSupportedPhpVersion( options.phpVersion ?? DEFAULT_PHP_VERSION );
 	await ensurePhpBinaryAvailable( phpVersion );
 	await writeStudioMuPlugins( site.path, site.isWpAutoUpdating, site.id );
@@ -277,6 +283,45 @@ export async function runWpCliCommand(
 				? teeToBoundedTail( child.stderr!, process.stderr, onLiveOutput )
 				: drainToMemory( child.stderr! ),
 			exitCode
+		),
+		[ Symbol.dispose ]: dispose,
+	};
+}
+
+function completeSqliteDbImport(
+	result: { exitCode: number; stdout: string; stderr: string },
+	options: RunWpCliCommandOptions
+): DisposableWpCliResponse | DisposableExitCode {
+	const dispose = () => {};
+
+	if ( options.stdio === 'inherit' ) {
+		if ( result.stdout ) {
+			process.stdout.write( result.stdout );
+		}
+		if ( result.stderr ) {
+			process.stderr.write( result.stderr );
+		}
+		return {
+			exitCode: Promise.resolve( result.exitCode ),
+			[ Symbol.dispose ]: dispose,
+		};
+	}
+
+	if ( options.liveOutput ) {
+		options.onLiveOutput?.();
+		if ( result.stdout ) {
+			process.stdout.write( result.stdout );
+		}
+		if ( result.stderr ) {
+			process.stderr.write( result.stderr );
+		}
+	}
+
+	return {
+		response: new WpCliResponse(
+			Readable.from( result.stdout ),
+			Readable.from( result.stderr ),
+			Promise.resolve( result.exitCode )
 		),
 		[ Symbol.dispose ]: dispose,
 	};

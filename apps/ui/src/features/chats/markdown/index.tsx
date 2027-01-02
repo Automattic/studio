@@ -52,15 +52,8 @@ function MarkdownCodeBlock( { children }: { children?: ReactNode } ) {
 	);
 }
 
-// Data Machine serves charts from its shared files repository, so use the
-// alt text its make_chart tool supplies to distinguish charts from other PNGs there.
-function isDataMachineChart( src?: string, alt?: string ) {
-	return (
-		!! src &&
-		/\/datamachine-files\/[^?#]+\.png(?:[?#]|$)/i.test( src ) &&
-		/\b(?:bar|line) chart of .+ by category$/.test( alt ?? '' )
-	);
-}
+// Where Data Machine keeps the images a site's bot makes, such as charts, whose text has to be read.
+const isBotImage = ( src?: string ) => !! src?.includes( '/datamachine-files/' );
 
 const baseComponents: Components = {
 	h1: ( { children } ) => <h1 className={ styles.h1 }>{ children }</h1>,
@@ -68,7 +61,7 @@ const baseComponents: Components = {
 	h3: ( { children } ) => <h3 className={ styles.h3 }>{ children }</h3>,
 	h4: ( { children } ) => <h4 className={ styles.h4 }>{ children }</h4>,
 	img: ( { src, alt, title } ) => (
-		<span className={ clsx( styles.imageFrame, isDataMachineChart( src, alt ) && styles.chart ) }>
+		<span className={ clsx( styles.imageFrame, isBotImage( src ) && styles.wide ) }>
 			<img src={ src } alt={ alt } title={ title } />
 		</span>
 	),

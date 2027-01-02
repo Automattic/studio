@@ -24,15 +24,16 @@ function renderMarkdown( markdown: string ) {
 }
 
 describe( 'Markdown', () => {
-	it( 'widens the chart image from a site bot without widening its other images', async () => {
-		const files = 'https://example.com/wp-content/uploads/datamachine-files/standalone/files';
-		const chart = 'Visits: bar chart of April visits by category';
-		renderMarkdown( `![${ chart }](<${ files }/visits.png>)\n\n![Photo](<${ files }/photo.png>)` );
-		expect( ( await screen.findByRole( 'img', { name: chart } ) ).parentElement ).toHaveClass(
-			styles.chart
+	it( 'widens an image a site bot made and no other', async () => {
+		const uploads = 'https://example.com/wp-content/uploads';
+		renderMarkdown(
+			`![Visits](<${ uploads }/datamachine-files/standalone/files/visits.png>)\n\n![Photo](<${ uploads }/2026/05/photo.png>)`
+		);
+		expect( ( await screen.findByRole( 'img', { name: 'Visits' } ) ).parentElement ).toHaveClass(
+			styles.wide
 		);
 		expect( screen.getByRole( 'img', { name: 'Photo' } ).parentElement ).not.toHaveClass(
-			styles.chart
+			styles.wide
 		);
 	} );
 

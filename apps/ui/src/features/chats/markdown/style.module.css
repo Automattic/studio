@@ -15,9 +15,8 @@
 	border-radius: var( --radius-attachment-thumbnail );
 }
 
-.chart {
+.wide {
 	--chat-image-max-width: 100%;
-	--chat-image-max-height: none;
 }
 
 .imageFrame img {

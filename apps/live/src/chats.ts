@@ -2,7 +2,7 @@ import { fromBase64, toBase64 } from '@studio/agent/browser';
 import { summarizeAiSessionEntries } from '@studio/agent/protocol/sessions/summarize-entries';
 import { expectedError } from './error-reporting';
 import { service, ServiceError } from './service';
-import { kvDelete, kvGet, kvRange, kvSet, kvUpdate } from './store';
+import { kvDelete, kvGet, kvRange, kvSet, kvUpdate, kvUpdateWithEntries } from './store';
 import type {
 	StudioCustomEntryDataMap,
 	StudioCustomEntryType,
@@ -507,20 +507,24 @@ export class LiveChats {
 				count++;
 			}
 			more = page.more && count > record.entryCount;
-			// The entries go in with the row: a chat deleted meanwhile has none, and gets none.
-			await this.update( id, async ( current ) => {
-				for ( const [ index, entry ] of entries.entries() ) {
-					await kvSet( entryKey( id, record.entryCount + index ), entry );
+			await kvUpdateWithEntries< ChatRecord >(
+				chatKey( id ),
+				entries.map( ( entry, index ) => [ entryKey( id, record.entryCount + index ), entry ] ),
+				( current ) => {
+					// A concurrent download may have advanced this chat, or it may be gone.
+					if ( current?.entryCount !== record.entryCount ) {
+						return undefined;
+					}
+					return {
+						...current,
+						entryCount: count,
+						lastEntryId: entries.at( -1 )?.id ?? current.lastEntryId,
+						synced: Math.max( current.synced, count ),
+						remoteCount: page.entryCount,
+						summary: undefined,
+					};
 				}
-				return {
-					...current,
-					entryCount: count,
-					lastEntryId: entries.at( -1 )?.id ?? record.lastEntryId,
-					synced: Math.max( current.synced, count ),
-					remoteCount: page.entryCount,
-					summary: undefined,
-				};
-			} );
+			);
 		}
 	}
 }

@@ -2043,6 +2043,7 @@ it( 'hides provider settings while visibility loads and after it succeeds', asyn
 		await screen.findByRole( 'combobox', { name: 'Who can view' } )
 	).toHaveAccessibleDescription( 'Checking access…' );
 	await actions.click( screen.getByRole( 'combobox', { name: 'Who can view' } ) );
+	expect( await screen.findByRole( 'listbox' ) ).toBeVisible();
 	expect(
 		screen.queryByRole( 'option', { name: 'Manage on WordPress.com' } )
 	).not.toBeInTheDocument();

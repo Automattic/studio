@@ -100,3 +100,37 @@ export function kvUpdate< T >(
 		return value;
 	} );
 }
+
+// A synchronous update and its related writes commit together, or none do.
+export function kvUpdateWithEntries< T >(
+	key: string,
+	entries: [ string, unknown ][],
+	update: ( current: T | undefined ) => T | undefined
+): Promise< void > {
+	return enqueue( key, async () => {
+		const db = await openDb();
+		await new Promise< void >( ( resolve, reject ) => {
+			const transaction = db.transaction( STORE, 'readwrite' );
+			const store = transaction.objectStore( STORE );
+			const read = store.get( key );
+			read.onsuccess = () => {
+				try {
+					const value = update( read.result );
+					if ( value === undefined ) {
+						return;
+					}
+					for ( const [ other, entry ] of entries ) {
+						store.put( entry, other );
+					}
+					store.put( value, key );
+				} catch ( error ) {
+					transaction.abort();
+					reject( error );
+				}
+			};
+			transaction.oncomplete = () => resolve();
+			transaction.onabort = () =>
+				reject( transaction.error ?? new DOMException( 'Update aborted', 'AbortError' ) );
+		} );
+	} );
+}

@@ -1026,6 +1026,7 @@ export function SiteConversationView( {
 							sending={ !! sending.length && ! needsYouAgents.length }
 							canChat={ canControlWait }
 							requestWait={ requestWait }
+							onLeave={ () => composer.current?.focus() }
 						/>
 						<Composer
 							ref={ composer }

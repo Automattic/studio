@@ -26,7 +26,7 @@ it( 'orders and combines bot states without announcing activity label changes', 
 	const { rerender } = render( view( status ) );
 	const line = screen.getByRole( 'group', { name: 'Bot status' } );
 	expect( line ).toHaveTextContent(
-		/Ada needs you.*Franklin is working · Reading <b>code<\/b>.*Scout will check back.*Reviewing <b>five<\/b> fixes.*Max is offline\. Your message is saved\./
+		/Ada needs you.*Franklin is working · Reading <b>code<\/b>.*Scout will check back.*Reviewing <b>five<\/b> fixes.*Max is offline\. Messages are saved\./
 	);
 	const announcement = screen.getByRole( 'status' ).textContent;
 	expect( announcement ).not.toContain( 'Reading' );
@@ -65,10 +65,47 @@ it( 'only offers authorized actions, locks both in flight and retries with the s
 	fireEvent.click( cancel );
 	expect( request ).toHaveBeenCalledTimes( 1 );
 	await act( async () => first.reject( new Error( 'Unavailable' ) ) );
-	expect( within( group ).getByRole( 'status' ) ).toHaveTextContent( 'Try again' );
+	expect( within( group ).getByRole( 'status' ) ).toHaveTextContent( 'Couldn’t send the request' );
 	await act( async () => fireEvent.click( check ) );
 	expect( request ).toHaveBeenLastCalledWith( wait, 'wake_now', request.mock.calls[ 0 ][ 2 ] );
 	expect( within( group ).getByRole( 'status' ) ).toHaveTextContent( 'Check requested' );
+} );
+
+it( 'keeps the focus and lets a person cancel after asking for a check, and ask again later', async () => {
+	vi.useFakeTimers( { shouldAdvanceTime: true } );
+	try {
+		const request = vi.fn().mockResolvedValue( 'accepted' );
+		const onLeave = vi.fn();
+		const view = ( status: SiteConversationStatus ) => (
+			<BotStatusLine
+				status={ status }
+				name={ name }
+				locale="en"
+				canChat={ () => true }
+				requestWait={ request }
+				onLeave={ onLeave }
+			/>
+		);
+		const { rerender } = render( view( { waitingAgents: [ wait ] } ) );
+		const group = screen.getByRole( 'group', { name: 'Scout' } );
+		const check = within( group ).getByRole( 'button', { name: 'Check now' } );
+		check.focus();
+		await act( async () => fireEvent.click( check ) );
+		await act( async () => vi.advanceTimersByTimeAsync( 50 ) );
+		expect( within( group ).getByRole( 'status' ) ).toHaveFocus();
+		expect( within( group ).getByRole( 'button', { name: 'Cancel' } ) ).toBeEnabled();
+		await act( async () => vi.advanceTimersByTimeAsync( 30_000 ) );
+		await act( async () =>
+			fireEvent.click( within( group ).getByRole( 'button', { name: 'Check now' } ) )
+		);
+		expect( request.mock.calls[ 1 ][ 2 ] ).not.toBe( request.mock.calls[ 0 ][ 2 ] );
+		await act( async () => vi.advanceTimersByTimeAsync( 50 ) );
+		rerender( view( {} ) );
+		await act( async () => vi.advanceTimersByTimeAsync( 50 ) );
+		expect( onLeave ).toHaveBeenCalled();
+	} finally {
+		vi.useRealTimers();
+	}
 } );
 
 it( 'removes the controls without an error if the wait is already gone', async () => {
@@ -85,7 +122,7 @@ it( 'removes the controls without an error if the wait is already gone', async (
 	await act( async () => fireEvent.click( screen.getByRole( 'button', { name: 'Cancel' } ) ) );
 	expect( request ).toHaveBeenCalledWith( wait, 'cancel', expect.any( String ) );
 	expect( screen.queryByRole( 'button' ) ).not.toBeInTheDocument();
-	expect( screen.queryByText( /try again/i ) ).not.toBeInTheDocument();
+	expect( screen.queryByText( /couldn’t send/i ) ).not.toBeInTheDocument();
 } );
 
 it( 'displays a date only on a different local day and uses the highest sidebar state', () => {

@@ -83,6 +83,7 @@ const statuses: [ string, SiteConversationStatus ][] = [
 		'One-time reminder',
 		{ waitingAgents: [ { ...wait, reason: 'Remind me to send the draft' } ] },
 	],
+	[ 'Waiting, requests fail', { waitingAgents: [ { ...wait, wait_id: 'fails' } ] } ],
 	[ 'Idle', {} ],
 	[ 'Needs you', { needsYouAgents: [ 'Franklin' ] } ],
 	[ 'Offline', { offlineAgents: [ 'Franklin' ] } ],
@@ -112,7 +113,10 @@ renderPlayground(
 						name={ ( id ) => id }
 						locale="en"
 						canChat={ () => true }
-						requestWait={ async () => 'accepted' }
+						requestWait={ async ( { wait_id: id } ) => {
+							if ( id === 'fails' ) throw new Error();
+							return 'accepted';
+						} }
 					/>
 					<Composer
 						busy={ false }

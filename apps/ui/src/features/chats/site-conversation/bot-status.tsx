@@ -1,7 +1,7 @@
 import { Button, VisuallyHidden } from '@studio/ds';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Activity, CircleHelp, Clock, Unplug } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import styles from './style.module.css';
 import type { SiteBotWait, SiteBotWaitAction, SiteConversationStatus } from '@studio/providers';
 
@@ -58,24 +58,56 @@ type RequestWait = (
 	requestId: string
 ) => Promise< 'accepted' | 'gone' >;
 
+// How long a request can go without changing the wait before it can be sent again.
+const RETRY_MS = 30_000;
+
 function WaitActions( {
 	wait,
 	name,
 	request,
+	onLeave,
 }: {
 	wait: SiteBotWait;
 	name: string;
 	request: RequestWait;
+	// Takes the focus when it was in here and the wait is over.
+	onLeave?: () => void;
 } ) {
+	const root = useRef< HTMLSpanElement >( null );
+	const message = useRef< HTMLSpanElement >( null );
 	const ids = useRef< Partial< Record< SiteBotWaitAction, string > > >( {} );
 	const locked = useRef( false );
+	const leave = useRef( onLeave );
 	const [ pending, setPending ] = useState< SiteBotWaitAction >();
 	const [ accepted, setAccepted ] = useState< SiteBotWaitAction >();
 	const [ failed, setFailed ] = useState( false );
 	const [ gone, setGone ] = useState( false );
-	const act = async ( action: SiteBotWaitAction ) => {
+	useLayoutEffect( () => {
+		leave.current = onLeave;
+	} );
+	useLayoutEffect( () => {
+		const node = root.current;
+		return () => {
+			if ( node?.contains( document.activeElement ) ) queueMicrotask( () => leave.current?.() );
+		};
+	}, [] );
+	useEffect( () => {
+		if ( ! accepted ) return;
+		const timer = setTimeout( () => {
+			ids.current = {};
+			setAccepted( undefined );
+		}, RETRY_MS );
+		return () => clearTimeout( timer );
+	}, [ accepted ] );
+	const act = async ( action: SiteBotWaitAction, button: HTMLElement ) => {
 		if ( locked.current ) return;
 		locked.current = true;
+		const focused = root.current?.contains( document.activeElement );
+		// A disabled or removed button drops the focus. Leave it alone if the person moved on.
+		const focus = ( move: () => void ) =>
+			requestAnimationFrame( () => {
+				if ( focused && document.activeElement === document.body ) move();
+			} );
 		setFailed( false );
 		setPending( action );
 		try {
@@ -84,47 +116,55 @@ function WaitActions( {
 				action,
 				( ids.current[ action ] ??= crypto.randomUUID() )
 			);
-			if ( result === 'accepted' ) setAccepted( action );
-			else setGone( true );
+			if ( result === 'accepted' ) {
+				setAccepted( action );
+				focus( () => message.current?.focus() );
+			} else {
+				setGone( true );
+				focus( () => leave.current?.() );
+			}
 		} catch {
 			setFailed( true );
-			locked.current = false;
+			focus( () => button.focus() );
 		} finally {
+			locked.current = false;
 			setPending( undefined );
 		}
 	};
 	if ( gone ) return null;
 	return (
-		<span className={ styles.waitActions } role="group" aria-label={ name }>
-			{ ! accepted && (
-				<span data-control-size="compact" className={ styles.waitButtons }>
-					<Button
-						variant="muted"
-						loading={ pending === 'wake_now' }
-						disabled={ !! pending }
-						onClick={ () => void act( 'wake_now' ) }
-					>
-						{ __( 'Check now' ) }
-					</Button>
-					<Button
-						variant="muted"
-						loading={ pending === 'cancel' }
-						disabled={ !! pending }
-						onClick={ () => void act( 'cancel' ) }
-					>
-						{ __( 'Cancel' ) }
-					</Button>
-				</span>
-			) }
-			<span role="status">
+		<span ref={ root } className={ styles.waitActions } role="group" aria-label={ name }>
+			<span ref={ message } role="status" tabIndex={ -1 } className={ styles.waitMessage }>
 				{ failed
-					? __( 'Couldn’t send the request. Try again.' )
+					? __( 'Couldn’t send the request' )
 					: accepted === 'cancel'
 					? __( 'Cancel requested' )
 					: accepted
 					? __( 'Check requested' )
 					: null }
 			</span>
+			{ accepted !== 'cancel' && (
+				<span data-control-size="compact" className={ styles.waitButtons }>
+					{ ! accepted && (
+						<Button
+							variant="muted"
+							loading={ pending === 'wake_now' }
+							disabled={ !! pending }
+							onClick={ ( event ) => void act( 'wake_now', event.currentTarget ) }
+						>
+							{ __( 'Check now' ) }
+						</Button>
+					) }
+					<Button
+						variant="muted"
+						loading={ pending === 'cancel' }
+						disabled={ !! pending }
+						onClick={ ( event ) => void act( 'cancel', event.currentTarget ) }
+					>
+						{ __( 'Cancel' ) }
+					</Button>
+				</span>
+			) }
 		</span>
 	);
 }
@@ -136,6 +176,8 @@ export function BotStatusLine( {
 	sending,
 	requestWait,
 	canChat,
+	workingShown,
+	onLeave,
 }: {
 	status: SiteConversationStatus;
 	name: ( id: string ) => string;
@@ -143,6 +185,9 @@ export function BotStatusLine( {
 	sending?: boolean;
 	requestWait?: RequestWait;
 	canChat?: ( agent: string ) => boolean;
+	// The chat already says who is working, so only add what they are doing.
+	workingShown?: boolean;
+	onLeave?: () => void;
 } ) {
 	const { needsYou, working, waiting, offline } = statusGroups( status );
 	const list = new Intl.ListFormat( locale );
@@ -204,12 +249,16 @@ export function BotStatusLine( {
 						),
 				  ];
 		} );
-		entries.push( {
-			key: 'working',
-			icon: statusIcons.working,
-			text: [ workingText, ...activity, nextText ].filter( Boolean ).join( ' · ' ),
-			announcement: workingText,
-		} );
+		const text = [ workingShown ? '' : workingText, ...activity, nextText ]
+			.filter( Boolean )
+			.join( ' · ' );
+		if ( text )
+			entries.push( {
+				key: 'working',
+				icon: statusIcons.working,
+				text,
+				announcement: workingShown ? nextText : workingText,
+			} );
 	}
 	for ( const agent of waiting ) {
 		const wait = status.waitingAgents!.find( ( row ) => row.agent === agent )!;
@@ -234,8 +283,8 @@ export function BotStatusLine( {
 			text: sprintf(
 				/* translators: %s: bot names. */
 				_n(
-					'%s is offline. Your message is saved.',
-					'%s are offline. Your message is saved.',
+					'%s is offline. Messages are saved.',
+					'%s are offline. Messages are saved.',
 					offline.length
 				),
 				names( offline )
@@ -243,6 +292,7 @@ export function BotStatusLine( {
 		} );
 	const announcement = entries
 		.map( ( { text, announcement } ) => announcement ?? text )
+		.filter( Boolean )
 		.join( ' · ' );
 	return (
 		<>
@@ -259,15 +309,18 @@ export function BotStatusLine( {
 					{ entries.map( ( { key, text, icon: Icon, wait } ) => (
 						<div className={ styles.botStatusEntry } key={ key }>
 							<Icon aria-hidden="true" />
-							<span className={ styles.botStatusText }>{ text }</span>
-							{ wait && requestWait && canChat?.( wait.agent ) && (
-								<WaitActions
-									key={ wait.wait_id }
-									wait={ wait }
-									name={ name( wait.agent ) }
-									request={ requestWait }
-								/>
-							) }
+							<div className={ styles.botStatusBody }>
+								<span className={ styles.botStatusText }>{ text }</span>
+								{ wait && requestWait && canChat?.( wait.agent ) && (
+									<WaitActions
+										key={ wait.wait_id }
+										wait={ wait }
+										name={ name( wait.agent ) }
+										request={ requestWait }
+										onLeave={ onLeave }
+									/>
+								) }
+							</div>
 						</div>
 					) ) }
 				</div>

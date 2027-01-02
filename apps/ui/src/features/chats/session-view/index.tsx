@@ -1113,7 +1113,8 @@ function SessionViewContent( {
 											? [ recordedSiteAgent.agentId ]
 											: botStatus.data.needsYouAgents,
 									} }
-									sending={ isRunning && ! isInterrupting }
+									workingShown
+									onLeave={ () => composerRef.current?.focus() }
 									name={ ( id ) =>
 										siteMembers?.find( ( agent ) => agent.id === id )?.name || id || __( 'A bot' )
 									}

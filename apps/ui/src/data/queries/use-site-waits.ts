@@ -27,11 +27,13 @@ export function useBotChatStatus(
 						agent: agent!,
 				  } ) ) as BotChatStatus | null ),
 		enabled,
-		refetchInterval: ( { state } ) =>
-			// Each read of a local site starts WP-CLI, so an idle chat isn't read again on a timer.
-			active || state.data?.waitingAgents?.length || state.data?.activity?.length
-				? 5_000
-				: false,
+		// Each read of a local site starts WP-CLI, so only read often while something can change.
+		refetchInterval: ( { state: { data } } ) => {
+			if ( active || data?.activeAgents?.length || data?.activity?.length ) return 5_000;
+			if ( ! data?.waitingAgents?.length ) return false;
+			const next = Math.min( ...data.waitingAgents.map( ( wait ) => Date.parse( wait.wake_at ) ) );
+			return Math.min( Math.max( next - Date.now(), 5_000 ), 60_000 );
+		},
 		staleTime: 5_000,
 		retry: false,
 		meta: { persist: false },
@@ -106,6 +108,8 @@ export function useRequestChatWait(
 			}
 		}
 		void refresh();
+		if ( result === 'accepted' )
+			for ( const delay of [ 3_000, 10_000, 25_000 ] ) setTimeout( () => void refresh(), delay );
 		for ( const kind of [ 'channels', 'list' ] ) {
 			void client.invalidateQueries( {
 				queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id, kind ],

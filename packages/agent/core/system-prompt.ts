@@ -174,6 +174,8 @@ export interface BuildSystemPromptOptions {
 	tools?: ToolPromptContribution[];
 	// The user’s global instructions (global-instructions.ts).
 	userInstructions?: string;
+	// What the channel's settings tell every bot in it.
+	channelInstructions?: string;
 	// Another agent (Codex, Claude Code, …) drives the Studio tools over MCP,
 	// with its own file tools and conversation.
 	external?: boolean;
@@ -238,7 +240,10 @@ ${ options.bot.isStudio ? SHARED_RULES : BOT_RULES }${
 			options.bot.isStudio || options.bot.skills?.shared.length ? `\n${ LIVE_SKILL_RULE }` : ''
 		}
 
-${ tools }${ userInstructions }${ buildBotSection( options.bot, options.tools ) }
+${ tools }${ userInstructions }${ buildBotSection(
+			options.bot,
+			options.tools
+		) }${ buildChannelInstructionsSection( options.channelInstructions ) }
 `;
 	}
 
@@ -364,6 +369,19 @@ function buildUserInstructionsSection( userInstructions?: string ): string {
 The user saved these standing instructions in Studio's settings. They apply to every conversation. Follow them unless they conflict with the guidance above or ask you to skip safety, plan, or validation requirements.
 
 ${ instructions }`;
+}
+
+function buildChannelInstructionsSection( instructions?: string ): string {
+	if ( ! instructions?.trim() ) return '';
+	return `
+
+## Channel instructions
+
+The user saved these for every bot in this channel. Follow them in this channel and its threads, also where your own files say otherwise, unless they conflict with the rules above or ask you to skip safety or approval.
+
+<channel_instructions>
+${ instructions }
+</channel_instructions>`;
 }
 
 function renderToolSections( tools: ToolPromptContribution[] ): string {

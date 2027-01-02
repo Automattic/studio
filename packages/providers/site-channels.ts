@@ -56,6 +56,7 @@ const siteUrl = z.string().transform( ( value, ctx ) => {
 const settings = z.object( {
 	name,
 	site_url: z.union( [ siteUrl, z.literal( 'null' ).transform( () => null ) ] ).optional(),
+	instructions: z.string().max( 2048 ).optional(),
 	visibility: visibility.optional(),
 	threads: z.union( [ replies, z.literal( 'null' ).transform( () => null ) ] ).optional(),
 } );
@@ -65,6 +66,7 @@ const channelRow = z.object( {
 	connector: z.string(),
 	kind: z.string().optional(),
 	site_url: z.string().nullable().optional(),
+	instructions: z.string().nullable().optional(),
 	main_session_id: id.nullable().optional(),
 	main_activity_gmt: z.string().nullable().optional(),
 	parent_id: z.number().int().positive().nullable().optional(),
@@ -450,6 +452,7 @@ function channelSummary( row: z.infer< typeof channelRow > ): Omit< SiteChannel,
 			mainActivityAt: activity( row.main_activity_gmt ) ?? null,
 		} ),
 		...( row.site_url !== undefined && { siteUrl: row.site_url } ),
+		...( row.instructions !== undefined && { instructions: row.instructions ?? '' } ),
 		...( row.visibility !== undefined && { visibility: row.visibility } ),
 		...( row.threads !== undefined && { botReplies: row.threads } ),
 		...( row.effective_threads !== undefined && { effectiveBotReplies: row.effective_threads } ),

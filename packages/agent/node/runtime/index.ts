@@ -208,6 +208,8 @@ export interface StudioAgentTurnConfig {
 	bot?: SiteBot;
 	// Where the user talks to Studio Code from (`@studio/agent/core/clients`).
 	client?: AgentClient;
+	// The instructions of the channel this chat is in.
+	channelInstructions?: string;
 	onAskUser?: AskUserHandler;
 	// Shows AskUserQuestion's questions in the chat, which ends the turn; see `ConversationToolsOptions`.
 	onShowQuestions?: ShowQuestionsHandler;
@@ -590,6 +592,7 @@ async function createStudioAgentSession(
 		],
 		client: config.client,
 		bot: config.bot,
+		channelInstructions: config.channelInstructions,
 	} );
 	const turnContext = buildTurnContext( {
 		sharedSkills: config.bot && ! config.bot.isStudio ? config.bot.skills?.shared ?? [] : undefined,

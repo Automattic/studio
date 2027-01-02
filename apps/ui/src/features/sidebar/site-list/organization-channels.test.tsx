@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { setComposerText } from '@/test/composer-input';
 import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
@@ -249,4 +249,30 @@ it( 'opens a channel’s chat at once, and deletes it while another channel is b
 	expect( await screen.findByText( 'This channel was deleted' ) ).toBeInTheDocument();
 	expect( screen.queryByRole( 'button', { name: 'Message actions' } ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'button', { name: 'Reply in thread' } ) ).not.toBeInTheDocument();
+} );
+
+it( 'changes a channel’s instructions for bots', async () => {
+	const channel = { id: '2', name: 'Planning', instructions: 'Be brief.' };
+	const changeOrganizationChannel = vi.fn( async () => ( { channels: [ channel ] } ) );
+	const connector = createFakeConnector(
+		{ user: TEST_USER, preferences: { multiplayer: true } },
+		{ getOrganizationChannels: async () => [ channel ], changeOrganizationChannel }
+	);
+	const { user } = renderApp( { connector, path: '/workspace/sites' } );
+	await user.click( await screen.findByRole( 'button', { name: 'Channel actions for Planning' } ) );
+	await user.click( await screen.findByRole( 'menuitem', { name: 'Channel settings' } ) );
+	const dialog = within( await screen.findByRole( 'dialog', { name: 'Channel settings' } ) );
+	const field = dialog.getByRole( 'textbox', { name: 'Instructions for bots' } );
+	expect( field ).toHaveValue( 'Be brief.' );
+	await user.clear( field );
+	await user.type( field, 'Answer in French.' );
+	await user.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+	await waitFor( () =>
+		expect( changeOrganizationChannel ).toHaveBeenCalledWith( {
+			action: 'update',
+			id: '2',
+			name: 'Planning',
+			instructions: 'Answer in French.',
+		} )
+	);
 } );

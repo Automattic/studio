@@ -575,6 +575,8 @@ export interface SiteChannelSettings {
 	visibility: 'members' | 'site';
 	botReplies: SiteChannelBotReplies | null;
 	siteUrl?: string | null;
+	// What every bot in the channel is told.
+	instructions?: string;
 }
 
 export interface SiteChannelAccess {
@@ -591,6 +593,8 @@ export interface SiteChannel {
 	botReplies?: SiteChannelSettings[ 'botReplies' ];
 	effectiveBotReplies?: SiteChannelBotReplies | null;
 	siteUrl?: SiteChannelSettings[ 'siteUrl' ];
+	// Older sites don't have them.
+	instructions?: string;
 	parentId?: string | null;
 	// Between two members, which can't change.
 	direct?: boolean;

@@ -1061,6 +1061,57 @@ describe( 'sidebar site list', () => {
 		}
 	);
 
+	it( 'shows working and needs-you threads without marking waiting threads', async () => {
+		const updatedAt = ago( 0 );
+		const activeAgents = [ 'helper' ];
+		const { user } = await setup( {
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			methods: {
+				...liveCopy( 'North Studio', true, [ { id: 'helper', name: 'Site helper' } ] ),
+				runSitesAction: async ( _provider, action ) =>
+					action === 'listChannels'
+						? {
+								channels: [
+									{
+										id: '42',
+										name: 'Kitchen',
+										threads: [
+											{ id: 'working', title: 'Prep', updatedAt, activeAgents },
+											{
+												id: 'needs',
+												title: 'Menu',
+												updatedAt,
+												activeAgents,
+												needsYouAgents: [ 'scout' ],
+											},
+											{
+												id: 'waiting',
+												title: 'Delivery',
+												updatedAt,
+												waitingAgents: [ { agent: 'helper', wait_id: 'wait', wake_at: ago( -1 ) } ],
+											},
+										],
+									},
+								],
+								addedThreads: [],
+						  }
+						: null,
+			},
+		} );
+		await user.click( await siteButton( 'North Studio' ) );
+		await user.click( await screen.findByRole( 'button', { name: 'Threads for Kitchen' } ) );
+		const threads = within( screen.getByRole( 'group', { name: 'Kitchen threads' } ) );
+		const working = within( threads.getByRole( 'button', { name: /^Working… Prep/ } ) );
+		expect( working.getByText( 'Prep' ) ).toHaveClass( 'studio-shimmer' );
+		const needs = within( threads.getByRole( 'button', { name: /^Menu/ } ) );
+		expect( needs.getByRole( 'status', { name: 'A bot needs you' } ) ).toBeVisible();
+		expect( needs.getByText( 'Menu' ) ).not.toHaveClass( 'studio-shimmer' );
+		const waiting = within( threads.getByRole( 'button', { name: 'Delivery' } ) );
+		expect( waiting.getByText( 'Delivery' ) ).not.toHaveClass( 'studio-shimmer' );
+		expect( waiting.queryByRole( 'status' ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'nests a channel and its threads only inside the site they belong to', async () => {
 		const { user, history } = await setup( {
 			user: TEST_USER,

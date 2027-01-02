@@ -13,7 +13,6 @@ export {
 export { ChannelBreadcrumb } from './session-view/channel-breadcrumb';
 export { SessionHeader } from './session-view/session-header';
 export { getSessionTitle } from './session-view/session-chat-actions';
-export { BotStatusIcon } from './site-conversation/bot-status';
 export { SiteConversationView } from './site-conversation';
 export { ChannelActions } from './site-conversation/channel-actions';
 export { ChannelDialog } from './site-conversation/channel-dialog';

@@ -31,6 +31,11 @@
 		max-width: var( --available-width );
 	}
 
+	/* As tall as the area and the hue slider, so the popup doesn't change size. */
+	.loading {
+		height: calc( 172px + var( --space-1_5 ) * 3 );
+	}
+
 	.area {
 		composes: imageOutline from '../../theme/recipes.module.css';
 		position: relative;

@@ -2836,19 +2836,38 @@ it( 'sends a message that mentions a bot, and shows who answers', async () => {
 it.each( [
 	{ chat: 'channel', mention: 'person', reportsActivity: true, immediate: false },
 	{ chat: 'thread', mention: 'nobody', reportsActivity: true, immediate: false },
-	{ chat: 'channel', mention: 'bot', reportsActivity: true, immediate: true },
+	{ chat: 'channel', mention: 'bot', reportsActivity: true, immediate: true, checkArrival: true },
+	{
+		chat: 'channel',
+		mention: 'bot',
+		reportsActivity: true,
+		immediate: false,
+		perMessage: true,
+		checkArrival: true,
+	},
 	{ chat: 'channel', mention: 'blocked bot', reportsActivity: true, immediate: false },
-	{ chat: 'channel', mention: 'nobody', reportsActivity: false, immediate: true },
+	{
+		chat: 'channel',
+		mention: 'nobody',
+		reportsActivity: false,
+		immediate: true,
+		checkArrival: true,
+	},
 	{ chat: 'conversation', mention: 'nobody', reportsActivity: true, immediate: true },
 	{ chat: 'channel', mention: 'nobody', reportsActivity: true, immediate: true, direct: true },
 ] )(
-	'shows Working immediately: $immediate (in a $chat, mentioning $mention, reports activity: $reportsActivity)',
-	async ( { chat, mention, reportsActivity, immediate, direct } ) => {
+	'shows Working immediately: $immediate (in a $chat, mentioning $mention, reports activity: $reportsActivity, per-message: $perMessage)',
+	async ( { chat, mention, reportsActivity, immediate, direct, perMessage, checkArrival } ) => {
 		const conversation = chat === 'conversation';
 		const thread = chat === 'thread';
 		const id = conversation ? 'u1-abc' : thread ? 'lunch' : 'main';
 		const { connector, user } = setup( { path: `/sites/wpcom:123/conversations/${ id }` } );
 		let activeAgents: string[] = [];
+		let threadAgents: string[] = [];
+		let arrived = false;
+		const posted = deferred< void >();
+		const name = mention === 'person' ? 'Dana' : mention.endsWith( 'bot' ) ? 'Franklin' : '';
+		const text = name ? `Hello @${ name }` : 'Hello everyone';
 		const status = () => ( reportsActivity ? { activeAgents } : {} );
 		if ( conversation ) {
 			connector.getSiteConversation.mockResolvedValue( { id, messages: [], ...status() } );
@@ -2865,13 +2884,38 @@ it.each( [
 									id: '42',
 									name: 'Kitchen',
 									direct,
+									...( perMessage && { effectiveBotReplies: 'per-message' } ),
 									mainConversationId: 'main',
 									threads: [ lunch() ],
 								},
 						  ]
 				);
 			if ( action === 'readChannelConversation' )
-				return { id, channelId: '42', isMain: ! thread, messages: [], ...status() };
+				return {
+					id,
+					channelId: '42',
+					isMain: ! thread,
+					messages: arrived
+						? [
+								{
+									id: 'sent',
+									role: 'user',
+									text,
+									author: 'Sam',
+									...( perMessage && {
+										thread: {
+											...lunch(),
+											messageCount: 2,
+											activeAgents: threadAgents,
+											lastMessage: { role: 'user', author: 'Sam', preview: 'Let’s plan lunch' },
+										},
+									} ),
+								},
+						  ]
+						: [],
+					...status(),
+				};
+			if ( action === 'postChannelMessage' ) return posted.promise;
 			if ( action === 'members' )
 				return {
 					canUpdate: false,
@@ -2884,14 +2928,12 @@ it.each( [
 							policy: {},
 							canChat: mention !== 'blocked bot',
 						},
+						{ type: 'bot', id: 'ada', name: 'Ada' },
 					],
 				};
 			return null;
 		} );
-		const posted = deferred< void >();
 		connector.sendSiteConversationMessage.mockReturnValue( posted.promise );
-		const name = mention === 'person' ? 'Dana' : mention.endsWith( 'bot' ) ? 'Franklin' : '';
-		const text = name ? `Hello @${ name }` : 'Hello everyone';
 		saveComposerDraft( `site-conversation:wpcom:123/${ id }`, {
 			text: name ? `Hello @[${ name }](${ name === 'Dana' ? 'user:5' : 'bot:franklin' })` : text,
 			attachments: [],
@@ -2901,15 +2943,50 @@ it.each( [
 		await user.keyboard( '{Enter}' );
 		expect( await screen.findByText( text ) ).toBeVisible();
 		if ( mention === 'blocked bot' ) await screen.findByText( 'Franklin can’t answer you' );
+		const botStatus = { name: 'Bot status' };
 		if ( immediate ) {
 			expect( screen.getByText( 'Working' ) ).toBeVisible();
 		} else {
-			expect( screen.queryByRole( 'group', { name: 'Bot status' } ) ).not.toBeInTheDocument();
+			expect( screen.queryByRole( 'group', botStatus ) ).not.toBeInTheDocument();
+		}
+		if ( checkArrival ) {
+			arrived = true;
+			threadAgents = [ 'franklin' ];
+			await pass( 2_000 );
+			expect( await screen.findByText( 'Sam' ) ).toBeVisible();
+			if ( reportsActivity ) {
+				expect( screen.queryByRole( 'group', botStatus ) ).not.toBeInTheDocument();
+			} else {
+				expect( screen.getByText( 'Working' ) ).toBeVisible();
+			}
+			if ( perMessage ) {
+				const link = await screen.findByRole( 'link', {
+					name: /Lunch plans.*Franklin is working/,
+				} );
+				expect( within( link ).getByText( 'Franklin is working' ) ).toBeVisible();
+				threadAgents = [ 'franklin', 'ada' ];
+				await pass( 5_000 );
+				expect( link ).toHaveAccessibleName( /Lunch plans.*Franklin and Ada are working/ );
+				threadAgents = [];
+				await pass( 5_000 );
+				expect( link ).toHaveAccessibleName( /Lunch plans.*1 reply.*Sam: Let’s plan lunch/ );
+				expect( link ).not.toHaveAccessibleName( /working/ );
+				expect( screen.queryByRole( 'group', botStatus ) ).not.toBeInTheDocument();
+			}
+		}
+		if ( reportsActivity && ( ! immediate || checkArrival ) ) {
 			activeAgents = [ 'franklin' ];
 			await pass( 2_000 );
-			expect( await screen.findByText( 'Franklin is working' ) ).toBeVisible();
+			const statusLine = await screen.findByRole( 'group', botStatus );
+			expect( within( statusLine ).getByText( 'Franklin is working' ) ).toBeVisible();
+			if ( checkArrival ) {
+				activeAgents = [];
+				await pass( 2_000 );
+				expect( screen.queryByRole( 'group', botStatus ) ).not.toBeInTheDocument();
+			}
 		}
-		posted.resolve();
+		await act( async () => posted.resolve() );
+		if ( ! reportsActivity ) expect( screen.queryByText( 'Working' ) ).not.toBeInTheDocument();
 	}
 );
 

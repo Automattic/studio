@@ -103,6 +103,7 @@
 		"Xvfb",
 		"ditto",
 		"dpkg-deb",
+		"footprint",
 		"pgrep",
 		"ssh-keyscan",
 		"ssh-keygen",

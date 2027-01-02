@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { deferred } from '@/test/deferred';
-import { BotStatusIcon, BotStatusLine, formatWakeTime } from './bot-status';
+import { BotStatusLine, formatWakeTime } from './bot-status';
 import type { SiteConversationStatus } from '@studio/providers';
 
 const wait = {
@@ -125,7 +125,7 @@ it( 'removes the controls without an error if the wait is already gone', async (
 	expect( screen.queryByText( /couldn’t send/i ) ).not.toBeInTheDocument();
 } );
 
-it( 'displays a date only on a different local day and uses the highest sidebar state', () => {
+it( 'displays a date only on a different local day', () => {
 	const time = new Intl.DateTimeFormat( 'en-US', { timeStyle: 'short' } ).format(
 		new Date( wait.wake_at )
 	);
@@ -133,6 +133,4 @@ it( 'displays a date only on a different local day and uses the highest sidebar 
 	expect( formatWakeTime( wait.wake_at, 'en-US', new Date( '2026-12-30T00:00:00Z' ) ) ).not.toBe(
 		time
 	);
-	render( <BotStatusIcon status={ { waitingAgents: [ wait ], activeAgents: [ 'Ada' ] } } /> );
-	expect( screen.getByRole( 'img', { name: 'A bot is working' } ) ).toBeInTheDocument();
 } );

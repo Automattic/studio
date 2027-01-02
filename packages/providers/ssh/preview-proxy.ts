@@ -4,8 +4,8 @@ import http from 'node:http';
 import { pipeline } from 'node:stream';
 import { __, sprintf } from '@wordpress/i18n';
 import { RemoteSiteError } from '../errors';
-import { isLoopbackHost } from '../site-agent';
-import { forwardSsh, openSsh } from './shell';
+import { isLoopbackHost } from '../loopback';
+import { forwardSsh, keepSsh } from './shell';
 import { connection } from './sites';
 import type { SshSite } from './descriptor';
 import type { AddressInfo } from 'node:net';
@@ -50,10 +50,7 @@ function siteForward( site: SshSite ) {
 	}
 	const target = connection( site );
 	const connect = async () => {
-		// Requests share one connection, opened again once it closes. Windows' OpenSSH can't share.
-		if ( process.platform !== 'win32' ) {
-			await ( await openSsh( target, { keep: true } ) ).close();
-		}
+		await keepSsh( target );
 		return forwardSsh( target, `${ hostname }:${ port || 80 }` );
 	};
 	const forward = async (

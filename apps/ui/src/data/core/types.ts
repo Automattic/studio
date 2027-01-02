@@ -591,6 +591,9 @@ export interface Connector {
 		action: string,
 		input?: Record< string, string >
 	): Promise< unknown >;
+	// The address the app itself answers with a file on a live site, read over the connection to the
+	// site. Missing where the host has no such connection.
+	siteFileUrl?( provider: SitesProviderId, siteId: string, url: string ): string;
 	disconnectRemoteSite(
 		provider: SitesProviderId,
 		localSiteId: string,

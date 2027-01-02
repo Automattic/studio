@@ -1,16 +1,19 @@
 import { attachmentRows } from '../image-gallery/rows';
+import { useConnector, type SiteDetails } from '@/data/core';
+import { useSiteAddress } from '@/data/queries/use-site-file';
 import { galleryId, imageEntry } from '@/data/image-reply';
 import toolStyles from '@/features/chats/tool-link/style.module.css';
 import { mentionPattern } from '@studio/agent/protocol/bot-mention';
 import { AgentAvatar } from '@/lib/agent-avatar';
 import { AuthorMenu } from '@/features/chats/author-menu';
+import { SiteImage, useServerLink } from '@/features/chats/site-files';
 import { chatMentionPattern } from '@/lib/chat-mention';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { AttachmentChip, AttachmentChipTrigger } from '@studio/ds';
 import { MessageSquareTextIcon, AttachmentIcon, ClockIcon, CodeIcon } from '@studio/ds/icons';
 import { isSiteFileUrl, type SiteConversationFile } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
-import { memo, useState, type ComponentProps, type ReactNode } from 'react';
+import { memo, type ComponentProps, type ReactNode } from 'react';
 import { MessageActions, type MessageMenuProps } from './message-menu';
 import { Markdown } from '@/features/chats/markdown';
 import { ImageGallery } from '../image-gallery';
@@ -126,18 +129,41 @@ function ReferenceChip( {
 	);
 }
 
-// The file's link stays below, so an image this computer can't load isn't an error.
-function FileImage( { url, label }: { url: string; label: string } ) {
-	const [ failed, setFailed ] = useState( false );
-	return failed ? null : (
-		<img
-			className={ styles.fileImage }
-			src={ url }
-			alt={ label }
-			loading="lazy"
-			decoding="async"
-			referrerPolicy="no-referrer"
-			onError={ () => setFailed( true ) }
+function FileChip( {
+	url,
+	filename,
+	mediaType,
+	...props
+}: SiteConversationFile & ComponentProps< typeof AttachmentChip > ) {
+	return (
+		<AttachmentChip
+			render={ <a href={ url } target="_blank" rel="noopener noreferrer" /> }
+			className={ styles.userAttachment }
+			title={ filename }
+			{ ...props }
+		>
+			<AttachmentIcon kind="file" mimeType={ mediaType } />
+			<span className={ styles.userAttachmentName }>{ filename }</span>
+		</AttachmentChip>
+	);
+}
+
+function ServerFileChip( { site, file }: { site: SiteDetails; file: SiteConversationFile } ) {
+	return <FileChip { ...file } { ...useServerLink( site, file.url, file.filename ) } />;
+}
+
+function SiteFileChip( file: SiteConversationFile ) {
+	const connector = useConnector();
+	const { serverSite } = useSiteAddress( file.url );
+	if ( serverSite ) return <ServerFileChip site={ serverSite } file={ file } />;
+	return (
+		<FileChip
+			{ ...file }
+			// The Desktop app drops plain `target="_blank"` navigations.
+			onClick={ ( event ) => {
+				event.preventDefault();
+				void connector.openExternalUrl( file.url );
+			} }
 		/>
 	);
 }
@@ -147,17 +173,20 @@ export function MessageAttachments( { files }: { files?: SiteConversationFile[] 
 	if ( ! safe?.length ) return null;
 	return (
 		<ul className={ styles.userAttachments } aria-label={ __( 'Attachments' ) }>
-			{ safe.map( ( { url, filename, mediaType }, index ) => (
+			{ safe.map( ( file, index ) => (
 				<li key={ index }>
-					{ mediaType.startsWith( 'image/' ) && <FileImage url={ url } label={ filename } /> }
-					<AttachmentChip
-						render={ <a href={ url } target="_blank" rel="noopener noreferrer" /> }
-						className={ styles.userAttachment }
-						title={ filename }
-					>
-						<AttachmentIcon kind="file" mimeType={ mediaType } />
-						<span className={ styles.userAttachmentName }>{ filename }</span>
-					</AttachmentChip>
+					{ /* The file's link stays below, so an image that can't load isn't an error. */ }
+					{ file.mediaType.startsWith( 'image/' ) && (
+						<SiteImage
+							className={ styles.fileImage }
+							src={ file.url }
+							alt={ file.filename }
+							loading="lazy"
+							decoding="async"
+							referrerPolicy="no-referrer"
+						/>
+					) }
+					<SiteFileChip { ...file } />
 				</li>
 			) ) }
 		</ul>

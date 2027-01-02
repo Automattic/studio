@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import { RemoteSiteError } from './errors';
+import { isLoopbackHost } from './loopback';
 import { createA2AConnection, readAgentCard, readAgentIcon, UnsupportedAgentError } from './a2a';
 import type { AgentFetch, EndpointOptions } from './a2a/request';
 import type { AiConnection, SiteAgent, SiteAgentOptions } from './types';
@@ -97,10 +98,6 @@ export interface SiteAgentAccess {
 	// Runs PHP on the site with STUDIO_WP_USER set. Returns the JSON it printed, or undefined when
 	// it failed or printed none.
 	runPhp( php: string, wpUser: string, signal?: AbortSignal ): Promise< unknown >;
-}
-
-export function isLoopbackHost( hostname: string ): boolean {
-	return [ 'localhost', '127.0.0.1', '[::1]' ].includes( hostname );
 }
 
 function readStored( stored: string | undefined ): SiteAgentCredentials | undefined {

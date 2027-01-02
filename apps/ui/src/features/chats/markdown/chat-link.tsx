@@ -1,11 +1,13 @@
 import { useConnector } from '@/data/core';
 import { isLiveSiteId, useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { useIsSiteBusy, useSites } from '@/data/queries/use-sites';
+import { useSiteAddress } from '@/data/queries/use-site-file';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
+import { isModifiedClick, useServerLink } from '@/features/chats/site-files';
 import { getSiteUrl, useSiteToolActions } from '@/features/sites';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
-import type { MouseEvent, ReactNode } from 'react';
+import type { ComponentProps, MouseEvent, ReactNode } from 'react';
 
 // The path and query of `href` when it points at `site`, else null.
 export function sitePathForUrl( site: SiteDetails, href: string ): string | null {
@@ -28,27 +30,23 @@ export function sitePathForUrl( site: SiteDetails, href: string ): string | null
 	return matches ? `${ url.pathname }${ url.search }${ url.hash }` : null;
 }
 
-function isModifiedClick( event: MouseEvent ) {
-	return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+// The name of an uploaded file, or undefined for a page.
+function uploadedFilename( path: string ) {
+	const name = /\/uploads\/(?:.*\/)?([^/]+\.\w+)$/.exec( path )?.[ 1 ];
+	try {
+		return name && decodeURIComponent( name );
+	} catch {
+		return name;
+	}
 }
 
 function Anchor( {
 	href,
 	children,
-	onClick,
-}: {
-	href?: string;
-	children: ReactNode;
-	onClick: ( event: MouseEvent< HTMLAnchorElement > ) => void;
-} ) {
+	...props
+}: Omit< ComponentProps< 'a' >, 'className' | 'target' | 'rel' > ) {
 	return (
-		<a
-			className={ styles.a }
-			href={ href }
-			onClick={ onClick }
-			target="_blank"
-			rel="noreferrer noopener"
-		>
+		<a className={ styles.a } href={ href } target="_blank" rel="noreferrer noopener" { ...props }>
 			{ children }
 		</a>
 	);
@@ -88,6 +86,23 @@ function SiteLink( {
 	);
 }
 
+function ServerLink( {
+	site,
+	href,
+	children,
+}: {
+	site: SiteDetails;
+	href: string;
+	children: ReactNode;
+} ) {
+	const link = useServerLink( site, href, uploadedFilename( new URL( href ).pathname ) );
+	return (
+		<Anchor href={ href } { ...link }>
+			{ children }
+		</Anchor>
+	);
+}
+
 type ChatLinkProps = { href?: string; children: ReactNode };
 
 // Links to the previewed site open in the preview while it is open; other
@@ -104,8 +119,14 @@ export function ChatLink( props: ChatLinkProps ) {
 
 // Apart, so links in a local site's chat don't wait for the account's sites.
 function LiveSiteChatLink( { siteId, ...props }: ChatLinkProps & { siteId?: string | null } ) {
-	return (
-		<ResolvedLink { ...props } site={ useWorkspaceSites()?.find( ( { id } ) => id === siteId ) } />
+	const site = useWorkspaceSites()?.find( ( { id } ) => id === siteId );
+	const { serverSite } = useSiteAddress( props.href );
+	return props.href && serverSite ? (
+		<ServerLink site={ serverSite } href={ props.href }>
+			{ props.children }
+		</ServerLink>
+	) : (
+		<ResolvedLink { ...props } site={ site } />
 	);
 }
 

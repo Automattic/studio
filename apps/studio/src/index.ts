@@ -16,7 +16,12 @@ import fs from 'fs';
 import path from 'path';
 import * as Sentry from '@sentry/electron/main';
 import { moveAiSessionsToStudioDir } from '@studio/agent/node/sessions/root-migration';
-import { PANEL_SPLIT_MIN_WIDTH, PROTOCOL_PREFIX, SENTRY_DSN } from '@studio/common/constants';
+import {
+	PANEL_SPLIT_MIN_WIDTH,
+	PROTOCOL_PREFIX,
+	SENTRY_DSN,
+	SITE_FILE_SCHEME,
+} from '@studio/common/constants';
 import { getCurrentUserId } from '@studio/common/lib/auth-token';
 import { ConfigTooNewError, getConfigPath, readConfig } from '@studio/common/lib/config/store';
 import { refreshAgentPlugins } from '@studio/common/lib/connect-agent-app';
@@ -86,6 +91,7 @@ import { stopCliCommands } from 'src/modules/cli/lib/execute-command';
 import { autoInstallLinuxCliIfNeeded } from 'src/modules/cli/lib/linux-installation-manager';
 import { autoInstallMacOSCliIfNeeded } from 'src/modules/cli/lib/macos-installation-manager';
 import { autoInstallWindowsCliIfNeeded } from 'src/modules/cli/lib/windows-installation-manager';
+import { handleSiteFiles, registerSiteFileScheme } from 'src/modules/sync/lib/site-file-protocol';
 import { closeAllTerminals } from 'src/modules/terminal/terminals';
 import { getBundledNodeBinaryPath, getCliPath, getWpCliPharPath } from 'src/storage/paths';
 import { setupMenu } from 'src/menu';
@@ -292,6 +298,8 @@ if ( ! process.env.IS_DEV_BUILD ) {
 suppressPunycodeWarning();
 
 const isInInstaller = require( 'electron-squirrel-startup' );
+
+registerSiteFileScheme();
 
 const gotTheLock = app.requestSingleInstanceLock();
 
@@ -641,6 +649,8 @@ async function appBoot() {
 			}
 		);
 
+		handleSiteFiles();
+
 		session.defaultSession.webRequest.onHeadersReceived( ( details, callback ) => {
 			// Only set a custom CSP header the main window UI. For other pages (like login) we should
 			// use the CSP provided by the server, which is more likely to be up-to-date and complete.
@@ -654,7 +664,7 @@ async function appBoot() {
 				"script-src-attr 'none'",
 				// The email view's frame inherits this policy, and the email a site
 				// sends loads images from the site: a localhost port or a custom domain.
-				"img-src 'self' https://*.gravatar.com https://*.wp.com https://blueprintlibrary.wordpress.com https://blueprintslibraryv2.wpcomstaging.com http://localhost:* http://*.local https://*.local data:",
+				`img-src 'self' https://*.gravatar.com https://*.wp.com https://blueprintlibrary.wordpress.com https://blueprintslibraryv2.wpcomstaging.com http://localhost:* http://*.local https://*.local data: ${ SITE_FILE_SCHEME }:`,
 				"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", // unsafe-inline: components inject their styles at runtime
 				// The agentic UI's design system view loads DESIGN.md fonts.
 				"font-src 'self' https://fonts.gstatic.com",
@@ -668,11 +678,11 @@ async function appBoot() {
 				'frame-src http: https:',
 			];
 			const prodPolicies = [
-				"connect-src 'self' https://public-api.wordpress.com https://api.wordpress.org",
+				`connect-src 'self' https://public-api.wordpress.com https://api.wordpress.org ${ SITE_FILE_SCHEME }:`,
 			];
 			const devPolicies = [
 				// react-devtools uses localhost
-				"connect-src 'self' https://public-api.wordpress.com https://api.wordpress.org ws://localhost:*",
+				`connect-src 'self' https://public-api.wordpress.com https://api.wordpress.org ws://localhost:* ${ SITE_FILE_SCHEME }:`,
 			];
 			const policies = [
 				...basePolicies,

@@ -36,6 +36,7 @@ export {
 	SITE_CHAT_MAX_FILE_BYTES,
 	isSiteFileUrl,
 } from './site-conversation-files';
+export { isLoopbackHost } from './loopback';
 export { getSecretFields } from './secret';
 export type * from './types';
 export { ALL_SITE_AGENTS } from './types';

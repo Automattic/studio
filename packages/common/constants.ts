@@ -23,6 +23,9 @@ export const DEMO_SITE_EXPIRATION_DAYS = 7;
 // OAuth constants
 export const PROTOCOL_PREFIX = 'wp-studio';
 
+// Where the Desktop app answers its own window with files from live sites.
+export const SITE_FILE_SCHEME = 'studio-site-file';
+
 // Lockfile constants
 export const SESSIONS_MIGRATION_LOCKFILE_NAME = 'sessions-migration.lock';
 export const LOCKFILE_WAIT_TIME = 30_000;

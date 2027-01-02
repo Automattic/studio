@@ -802,6 +802,8 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				body: JSON.stringify( site ),
 			} );
 		},
+		siteFileUrl: ( provider, site, url ) =>
+			`${ base }/remote-sites/${ provider }/file?${ new URLSearchParams( { site, url } ) }`,
 		async runSitesAction( provider, action, input = {} ) {
 			return api( `/remote-sites/${ provider }/actions/${ action }`, {
 				method: 'POST',

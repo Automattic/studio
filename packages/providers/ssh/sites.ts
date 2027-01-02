@@ -6,6 +6,8 @@ import { RemoteSiteError } from '../errors';
 import { runSiteAbility } from '../site-abilities';
 import { isSiteInviteAction, runSiteInviteAction } from '../site-invites';
 import { isSiteApprovalAction } from '../site-approvals';
+import { isLoopbackHost } from '../loopback';
+import { openSiteFile } from '../site-file-read';
 import { runAgentRestAbility } from '../site-file-upload';
 import { isSiteConversationAction, runSiteConversationAction } from '../site-conversation-actions';
 import {
@@ -17,14 +19,23 @@ import {
 	sitePath,
 	sshHostInput,
 } from './address';
-import { connectAgent, listSiteAgents, resolveAgentEndpoint, runPhp } from './agent';
+import { agentForward } from './agent-forward';
+import { connectAgent, findSshSite, listSiteAgents, resolveAgentEndpoint, runPhp } from './agent';
 import { listSshCheckpoints, restoreSshCheckpoint, validateCheckpointId } from './checkpoints';
 import { sshProvider, type SshSite } from './descriptor';
 import { openLiveSite } from './live';
 import { fetchLiveChangesOverSsh } from './live-changes';
 import { pullOverSsh } from './pull';
 import { pushOverSsh } from './push';
-import { inSite, shellQuote, uploadWpCli, withSsh, wpJson, type SshConnection } from './shell';
+import {
+	inSite,
+	keepSsh,
+	shellQuote,
+	uploadWpCli,
+	withSsh,
+	wpJson,
+	type SshConnection,
+} from './shell';
 import { addSshHost, listSshHosts } from './ssh-config';
 import type { ResolveFrom, SitesServices } from '../types';
 
@@ -159,9 +170,27 @@ async function resolve( from: ResolveFrom ): Promise< SshSite > {
 	};
 }
 
+// A loopback address is the server's own, so its files come through SSH.
+async function openFile( id: string, url: string ) {
+	const site = await findSshSite( id );
+	const { hostname, origin, protocol } = new URL( site.url );
+	if ( ! isLoopbackHost( hostname ) ) {
+		return openSiteFile( url, origin );
+	}
+	const target = connection( site );
+	return openSiteFile( url, origin, async ( address, init ) => {
+		if ( protocol !== 'http:' ) throw new Error( 'SSH forwards only plain HTTP.' );
+		await keepSsh( target );
+		// So Studio on the server doesn't sign the request in as one from its own computer.
+		const headers = { Forwarded: 'for=unknown' };
+		return agentForward( target, origin )( address, { ...init, headers } );
+	} );
+}
+
 export const sshSites: SitesServices< undefined, SshSite > = {
 	// The connections are the sites: the user connects each one.
 	list: async () => [],
+	openFile: ( _config, id, url ) => openFile( id, url ),
 	resolve: ( _config, from ) => resolve( from ),
 	agent: ( _config, id, options ) => connectAgent( id, options, connection ),
 	conversations: {

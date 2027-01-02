@@ -1205,6 +1205,14 @@ function studio_take_turn( $input ) {
 	$ended = $input['ended'] ?? null;
 	if ( $ended ) {
 		$claim = static fn( $turn ) => array( 'run_id' => $turn['runId'], 'claim_token' => $turn['claimToken'] );
+		$waiting = get_option( 'studio_started_turns_' . $chat, array() );
+		// One the reply mentions too gets a turn for that, in which it sees both messages.
+		foreach ( $waiting as $index => $turn ) {
+			if ( in_array( $turn['agent'], $ended['mentions'] ?? array(), true ) ) {
+				wp_get_ability( 'agents/set-chat-run-status' )->execute( $claim( $turn ) + array( 'status' => 'cancelled' ) );
+				unset( $waiting[ $index ] );
+			}
+		}
 		if ( ! empty( $ended['reply'] ) ) {
 			studio_run( 'agents/append-chat-run-messages', $claim( $ended['turn'] ) + array(
 				'messages' => array( array( 'role' => 'assistant', 'content' => $ended['reply'], 'metadata' => array( 'mentions' => $mentions( $ended['mentions'] ) ) ) ),
@@ -1217,7 +1225,7 @@ function studio_take_turn( $input ) {
 			// Its lease may have ended it already, when Studio quit during the turn.
 			wp_get_ability( 'agents/set-chat-run-status' )->execute( $status );
 		}
-		$turns = array_merge( get_option( 'studio_started_turns_' . $chat, array() ), $turns );
+		$turns = array_merge( $waiting, $turns );
 		if ( 'completed' !== $ended['status'] ) {
 			// Whatever stopped this turn stops those waiting behind it.
 			$cancel();

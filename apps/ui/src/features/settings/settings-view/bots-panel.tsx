@@ -157,7 +157,13 @@ function SetupProgress( { bots, saving }: { bots: OrganizationBot[]; saving: boo
 const useDialogUpdate = ( failure: string ) =>
 	useUpdateOrganizationBots( { onError: useFailureNotice( failure ) } );
 
-function StudioBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () => void } ) {
+type BotDialogFocus = Pick< ComponentProps< typeof DialogContent >, 'finalFocus' >;
+
+function StudioBotDialog( {
+	bot,
+	onClose,
+	finalFocus,
+}: { bot: OrganizationBot; onClose: () => void } & BotDialogFocus ) {
 	const failure = __( 'Couldn’t save bot' );
 	const save = useDialogUpdate( failure );
 	const { choice, field } = useBotModelField( bot, save.isPending );
@@ -176,7 +182,7 @@ function StudioBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () 
 				else onClose();
 			} }
 		>
-			<DialogContent layout="compact">
+			<DialogContent layout="compact" finalFocus={ finalFocus }>
 				{ skills.picker || (
 					<>
 						<DialogHeader>
@@ -247,12 +253,13 @@ function BotFormDialog( {
 	bot,
 	bots,
 	onClose,
+	finalFocus,
 }: {
 	// The bot to change; a new one without it.
 	bot?: OrganizationBot;
 	bots: OrganizationBot[];
 	onClose: () => void;
-} ) {
+} & BotDialogFocus ) {
 	const id = useId();
 	const failure = __( 'Couldn’t save bot' );
 	const save = useDialogUpdate( failure );
@@ -313,7 +320,7 @@ function BotFormDialog( {
 				else onClose();
 			} }
 		>
-			<DialogContent layout="compact">
+			<DialogContent layout="compact" finalFocus={ finalFocus }>
 				{ skillPicker || (
 					<>
 						<DialogHeader>
@@ -520,14 +527,18 @@ function BotFormDialog( {
 }
 
 /** Changes a bot from outside the Bots screen. */
-export function EditBotDialog( { id, onClose }: { id: string; onClose: () => void } ) {
+export function EditBotDialog( {
+	id,
+	onClose,
+	finalFocus,
+}: { id: string; onClose: () => void } & BotDialogFocus ) {
 	const { data } = useOrganizationBots( { enabled: true } );
 	const bot = data?.find( ( candidate ) => candidate.id === id );
 	if ( ! bot ) return null;
 	return bot.id === STUDIO_BOT.id ? (
-		<StudioBotDialog bot={ bot } onClose={ onClose } />
+		<StudioBotDialog bot={ bot } onClose={ onClose } finalFocus={ finalFocus } />
 	) : (
-		<BotFormDialog bot={ bot } bots={ data ?? [] } onClose={ onClose } />
+		<BotFormDialog bot={ bot } bots={ data ?? [] } onClose={ onClose } finalFocus={ finalFocus } />
 	);
 }
 

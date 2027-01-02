@@ -119,7 +119,7 @@ import {
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { StoppedSitePreview } from '@/features/sites';
 import type { QueuedPrompt } from '@/data/agent-runs/store';
-import type { SiteBotPolicy } from '@studio/providers';
+import { LocalMembersDialog } from '@/features/chats/site-conversation/local-members';
 import type { AiModelId, OrganizationBot } from '@/data/core';
 import { pendingPreviewChat } from '../pending-preview-chat';
 import { Conversation, PendingTurn } from './conversation';
@@ -130,7 +130,7 @@ import { useGalleryComposer } from './conversation/image-gallery/composer-contex
 import { SessionFrame } from './session-frame';
 import { SessionHeader } from './session-header';
 import { AuthorActionsContext, type GetAuthorActions } from '../author-menu';
-import { MembersButton, MembersDialog } from '../site-conversation/members';
+import { MembersButton } from '../site-conversation/members';
 import { BotStepPicker } from '../site-conversation/bot-step-picker';
 import { BotSteps, groupBotSteps, type BotRunSteps } from '../site-conversation/bot-steps';
 import { entriesToRenderItems } from './conversation/transcript-items';
@@ -198,77 +198,6 @@ function ComposerActivity( {
 const EditBotDialog = lazy( async () => ( {
 	default: ( await import( '@/features/settings' ) ).EditBotDialog,
 } ) );
-
-function LocalMembersDialog( {
-	session,
-	site,
-	bots,
-	channelName,
-	thread,
-	member,
-	onCreate,
-	onClose,
-}: {
-	session?: string;
-	site?: string;
-	bots: OrganizationBot[];
-	channelName?: string;
-	thread?: boolean;
-	member?: string;
-	onCreate: ( id: string ) => void;
-	onClose: () => void;
-} ) {
-	const connector = useConnector();
-	const { data: user } = useAuthUser();
-	const queryClient = useQueryClient();
-	const queryKey = [ 'organization-chat-members', session, site ];
-	const { data: policies, error } = useQuery( {
-		queryKey,
-		queryFn: () => connector.getOrganizationChatMembers!( { session, site } ),
-		gcTime: 0,
-		retry: false,
-		refetchOnWindowFocus: false,
-		meta: { persist: false },
-	} );
-	return (
-		<MembersDialog
-			local
-			channelName={ channelName }
-			thread={ thread }
-			member={ member }
-			members={ {
-				error,
-				data: policies && {
-					canUpdate: true,
-					members: [
-						{
-							type: 'person',
-							id: String( user?.id ?? 'local' ),
-							name: user?.displayName || __( 'You' ),
-						},
-						...bots.flatMap( ( { id, name, icon } ) =>
-							policies[ id ]
-								? [ { type: 'bot' as const, id, name, avatar: icon, ...policies[ id ] } ]
-								: []
-						),
-					],
-				},
-			} }
-			onSave={ async ( changes: Record< string, SiteBotPolicy | null > ) => {
-				let id = session;
-				if ( ! id ) {
-					id = ( await connector.createSession( site ) ).id;
-					onCreate( id );
-				}
-				await connector.getOrganizationChatMembers!( { session: id, site, changes } );
-				void queryClient.invalidateQueries( {
-					queryKey: [ 'organization-chat-members', id, site ],
-				} );
-			} }
-			onClose={ onClose }
-		/>
-	);
-}
 
 function SessionViewContent( {
 	messageId,

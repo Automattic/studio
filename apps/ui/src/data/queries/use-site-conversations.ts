@@ -1224,7 +1224,7 @@ function withEarlierMessages(
 	shown: SiteConversation | undefined
 ): SiteConversation {
 	const start = shown?.messages.findIndex( ( { id } ) => id === latest.messages[ 0 ]?.id ) ?? -1;
-	if ( ! shown || start < 0 ) return latest;
+	if ( ! shown || start < 0 || shown.viewer !== latest.viewer ) return latest;
 	return {
 		...latest,
 		earlier: shown.earlier,
@@ -1402,7 +1402,7 @@ export function useSendToSiteConversation(
 				const thread = await read();
 				const own = findSent( thread, message, known );
 				// What came after the reply is still unread.
-				if ( own && own === thread.messages.at( -1 ) )
+				if ( own && own === thread.messages.filter( ( row ) => ! row.step ).at( -1 ) )
 					markSeen( site.id, threadId, thread.updatedAt ?? '' );
 				return !! own;
 			};

@@ -4,6 +4,7 @@ import { RemoteSiteError } from '../errors';
 import { readSiteFiles } from '../site-conversation-files';
 import { agentActivity, agentIds, waitingAgents } from '../site-conversation-status';
 import { siteQuestionMetadata } from '../site-questions';
+import { readToolStep } from '../site-tool-steps';
 import { createRpcRequest, type EndpointOptions } from './request';
 import type { SiteConversation, SiteConversationSummary } from '../types';
 
@@ -14,7 +15,14 @@ const message = z.object( {
 	role: z.enum( [ 'user', 'agent' ] ),
 	parts: z.array( z.looseObject( { kind: text, text } ) ),
 	metadata: z
-		.object( { author: text, agent: text, author_id: text, ...siteQuestionMetadata } )
+		.object( {
+			author: text,
+			agent: text,
+			author_id: text,
+			createdAt: text,
+			_agents_chat_run_id: text,
+			...siteQuestionMetadata,
+		} )
 		.nullish()
 		.catch( undefined ),
 } );
@@ -207,6 +215,21 @@ export async function getConversation(
 		messages: ( task.history ?? [] )
 			.filter( ( entry ) => entry !== null )
 			.flatMap( ( { messageId, taskId, role, parts, metadata } ) => {
+				const runId =
+					metadata?._agents_chat_run_id || ( taskId !== contextId ? taskId : undefined );
+				const agent = metadata?.agent || endpoint.agentId;
+				const steps = parts.flatMap( ( part ) => {
+					const step =
+						part.kind === 'data' &&
+						readToolStep( part.data, {
+							id: messageId,
+							runId,
+							agent,
+							createdAt: metadata?.createdAt ?? undefined,
+						} );
+					return step ? [ step ] : [];
+				} );
+				if ( steps.length ) return steps;
 				const text = parts.map( ( part ) => part.text ?? '' ).join( '' );
 				const files = readSiteFiles( parts );
 				const question = role === 'agent' ? metadata?.input_required : undefined;
@@ -226,6 +249,8 @@ export async function getConversation(
 								...( metadata?.author_id && { authorId: metadata.author_id } ),
 								author: metadata?.author || undefined,
 								agent: metadata?.agent || undefined,
+								...( runId && { runId } ),
+								...( metadata?.createdAt && { createdAt: metadata.createdAt } ),
 							},
 					  ]
 					: [];

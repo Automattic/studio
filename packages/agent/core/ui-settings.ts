@@ -88,6 +88,7 @@ type SettingKey = keyof typeof SETTINGS;
 // Every other preference the app saves, with why the agent can't change it. A new preference
 // fails the typecheck until it is in one of these two lists.
 const NOT_AGENT_SETTINGS = {
+	botStepMode: 'the reader chooses how much bot activity to see',
 	experimentalFeatureChange: 'use experimental.<id>',
 	pinnedModelChange: 'the user picks their favorite models',
 	pinnedEffortChange: 'the user picks their favorite models',

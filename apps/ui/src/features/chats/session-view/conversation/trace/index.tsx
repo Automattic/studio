@@ -35,27 +35,50 @@ export const ToolUseRow = memo( function ToolUseRow( {
 	input,
 	result,
 	isRunning,
+	siteStep,
 }: {
 	name: string;
 	input?: Record< string, unknown >;
 	result?: NormalizedToolResult;
 	isRunning: boolean;
+	siteStep?: { label: string; withheld: boolean; input?: unknown };
 } ) {
-	const display = getToolDisplay( name, input );
+	const display = getToolDisplay( name, siteStep ? undefined : input );
+	const [ toggledOpen, setToggledOpen ] = useState< boolean | null >( null );
+	const expanded = toggledOpen ?? ( ! siteStep && result?.isError === true );
+	const withheld = siteStep?.withheld;
+	const inputText = siteStep
+		? expanded && ! withheld && siteStep.input != null
+			? typeof siteStep.input === 'string'
+				? siteStep.input
+				: JSON.stringify( siteStep.input, null, 2 )
+			: ''
+		: display.inputText;
 	const { Icon } = display;
-	const resultText = result?.text?.trim() ?? '';
+	const resultText = ! withheld ? result?.text?.trim() ?? '' : '';
 	// A skill's result is its instructions, which are for the agent: the row shows what the
 	// skill is. An error is still shown.
-	const hasOutput = resultText.length > 0 && ( name !== 'Skill' || result?.isError === true );
-	const hasInput = display.inputText.length > 0;
+	const hasOutput =
+		resultText.length > 0 && ( siteStep || name !== 'Skill' || result?.isError === true );
+	const hasInput = siteStep ? ! withheld && siteStep.input != null : inputText.length > 0;
 	const hasDiff = Boolean( result?.diff );
 	const skill = result?.skill;
 	const hasExpandableDetails = hasInput || hasOutput || hasDiff || !! skill;
-	const [ toggledOpen, setToggledOpen ] = useState< boolean | null >( null );
-	const expanded = toggledOpen ?? result?.isError === true;
 	const running = isRunning && ! result;
+	const label =
+		siteStep?.label ??
+		( display.detail ? `${ display.label } ${ display.detail }` : display.label );
+	const state =
+		siteStep &&
+		( result?.isError
+			? __( 'Failed' )
+			: running
+			? __( 'Running' )
+			: ! result
+			? __( 'No result' )
+			: undefined );
 	const line = (
-		<TraceLine status={ running ? 'running' : undefined }>
+		<TraceLine status={ running ? 'running' : siteStep && result?.isError ? 'error' : undefined }>
 			<TraceIcon className={ styles.toolIcon }>
 				{ result?.isError ? (
 					<CircleAlertIcon />
@@ -67,9 +90,13 @@ export const ToolUseRow = memo( function ToolUseRow( {
 					<CircleStopIcon />
 				) }
 			</TraceIcon>
-			<TraceTitle className={ clsx( running && 'studio-shimmer' ) }>
-				{ display.detail ? `${ display.label } ${ display.detail }` : display.label }
+			<TraceTitle
+				className={ clsx( running && ! siteStep && 'studio-shimmer' ) }
+				title={ siteStep ? label : undefined }
+			>
+				{ label }
 			</TraceTitle>
+			{ state && <span className={ styles.toolState }>{ state }</span> }
 		</TraceLine>
 	);
 
@@ -85,23 +112,31 @@ export const ToolUseRow = memo( function ToolUseRow( {
 				line
 			) }
 			<TraceCollapsibleContent className={ styles.toolDetails }>
-				{ hasInput ? (
-					<CodeBlock
-						variant="plain"
-						code={ display.inputText }
-						language={ name === 'wp_cli' || name === 'Bash' ? 'shell' : 'json' }
-					/>
-				) : null }
-				{ skill ? (
-					<p className={ styles.toolSkill }>
-						<span className={ styles.toolSkillName }>{ getSkillTitle( skill.name ) }</span>
-						{ skill.description }
-					</p>
-				) : null }
-				{ hasOutput ? <pre className={ styles.toolOutput }>{ resultText }</pre> : null }
-				{ hasDiff ? (
-					<CodeBlock variant="plain" code={ result!.diff!.replace( /\n$/, '' ) } language="diff" />
-				) : null }
+				{ expanded && (
+					<>
+						{ hasInput ? (
+							<CodeBlock
+								variant="plain"
+								code={ inputText }
+								language={ name === 'wp_cli' || name === 'Bash' ? 'shell' : 'json' }
+							/>
+						) : null }
+						{ skill ? (
+							<p className={ styles.toolSkill }>
+								<span className={ styles.toolSkillName }>{ getSkillTitle( skill.name ) }</span>
+								{ skill.description }
+							</p>
+						) : null }
+						{ hasOutput ? <pre className={ styles.toolOutput }>{ resultText }</pre> : null }
+						{ hasDiff ? (
+							<CodeBlock
+								variant="plain"
+								code={ result!.diff!.replace( /\n$/, '' ) }
+								language="diff"
+							/>
+						) : null }
+					</>
+				) }
 			</TraceCollapsibleContent>
 		</TraceCollapsible>
 	);

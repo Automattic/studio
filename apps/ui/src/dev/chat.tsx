@@ -241,22 +241,17 @@ renderPlayground(
 	) : showRouting ? (
 		<>
 			<BotAnswerSamples />
-			{ [ true, false ].map( ( addressed ) => (
-				<section key={ String( addressed ) } className={ styles.section }>
-					<h2 className={ styles.sectionTitle }>
-						{ addressed ? 'Continuing with a bot' : 'No bot asked' }
-					</h2>
-					<Composer
-						busy={ false }
-						autoFocus={ false }
-						model={ getDefaultAiModel( DEFAULT_PROVIDER_ID ) }
-						recipients={ addressed ? () => [ 'Ledger' ] : undefined }
-						noBotAsked={ ! addressed }
-						onSend={ async () => {} }
-						onInterrupt={ async () => {} }
-					/>
-				</section>
-			) ) }
+			<section className={ styles.section }>
+				<h2 className={ styles.sectionTitle }>No bot asked</h2>
+				<Composer
+					busy={ false }
+					autoFocus={ false }
+					model={ getDefaultAiModel( DEFAULT_PROVIDER_ID ) }
+					noBotAsked
+					onSend={ async () => {} }
+					onInterrupt={ async () => {} }
+				/>
+			</section>
 		</>
 	) : showStatuses ? (
 		statuses.map( ( [ title, status ] ) => (

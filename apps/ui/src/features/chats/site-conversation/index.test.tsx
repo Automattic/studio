@@ -1234,7 +1234,7 @@ it( 'lets a site member without a bot open a channel and post a message mentioni
 
 const mainPath = '/sites/wpcom:123/conversations/main';
 
-it( 'shows the last addressed bot and reports an unanswered send without Working', async () => {
+it( 'reports an unanswered send without Working', async () => {
 	const { connector, user } = setup( { path: mainPath, hasAgents: false, hasChannels: true } );
 	connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
 		if ( action === 'listChannels' )
@@ -1273,8 +1273,6 @@ it( 'shows the last addressed bot and reports an unanswered send without Working
 		return null;
 	} );
 	const input = await screen.findByRole( 'combobox', { name: 'Message this channel' } );
-	expect( await screen.findByText( 'To Franklin' ) ).toBeVisible();
-	expect( screen.queryByText( /To .*Ledger/ ) ).not.toBeInTheDocument();
 	await user.type( input, 'And this?{Enter}' );
 	expect(
 		await screen.findByText( 'No bot was asked to answer. Mention a bot to get a reply.' )

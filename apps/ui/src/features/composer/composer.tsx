@@ -188,7 +188,6 @@ interface ComposerProps {
 	// Why the chat can't send right now; a send attempt shakes it.
 	notice?: ComposerNotice;
 	fallbackNotice?: ComposerNotice & { role?: 'alert' | 'status' };
-	recipients?: ( text: string, thread?: ThreadTarget ) => string[];
 	noBotAsked?: boolean;
 	queue?: ReactNode;
 	resumeQueueAction?: ResumeQueueAction;
@@ -253,7 +252,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		onThinkingChange,
 		notice: blockingNotice,
 		fallbackNotice,
-		recipients,
 		noBotAsked,
 		queue,
 		resumeQueueAction,
@@ -627,8 +625,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		[ value, bots, people ]
 	);
 
-	const recipientNames = ! draftEdit.editing && recipients?.( message, thread );
-
 	const finishDraftEdit = useCallback(
 		( save: boolean ) => {
 			const original = draftEdit.finish( save ? { text: message, attachments, reply } : undefined );
@@ -918,17 +914,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				onBlur={ closeSheetOnFocusOut }
 				data-tray-open={ sheet.open || undefined }
 			>
-				{ ( recipients || noBotAsked ) && (
+				{ noBotAsked !== undefined && (
 					<div role="status" className={ styles.replyStatus }>
 						{ noBotAsked && ! value
 							? __( 'No bot was asked to answer. Mention a bot to get a reply.' )
-							: recipientNames && recipientNames.length > 0
-							? sprintf(
-									/* translators: %s: names of the recipients. */ __( 'To %s' ),
-									new Intl.ListFormat( document.documentElement.lang || undefined ).format( [
-										...new Set( recipientNames ),
-									] )
-							  )
 							: null }
 					</div>
 				) }

@@ -222,7 +222,9 @@ test.describe( 'Memory and CPU Metrics', () => {
 
 	// eslint-disable-next-line no-empty-pattern
 	test( 'measure the memory and CPU of Studio at rest and at work', async ( {}, testInfo ) => {
-		test.setTimeout( BROWSER_INSTALL_TIMEOUT_MS + SITE_TIMEOUT_MS + TOOL_TIMEOUT_MS * SCREENSHOTS );
+		test.setTimeout(
+			20 * 60_000 + BROWSER_INSTALL_TIMEOUT_MS + SITE_TIMEOUT_MS + TOOL_TIMEOUT_MS * SCREENSHOTS
+		);
 
 		const buildPath = findLatestBuild( path.resolve( __dirname, '../../../apps/studio/out' ) );
 		const app = parseElectronApp( buildPath );
@@ -255,6 +257,69 @@ test.describe( 'Memory and CPU Metrics', () => {
 		// What a new user leaves open: no sites yet, and the Add site dialog over the welcome screen.
 		await settle();
 		const cpuNoSites = await measureIdleCpu( list );
+		const breakdown = async ( label: string ) => {
+			const types = new Map(
+				await session.electronApp.evaluate( ( { app: a } ) =>
+					a
+						.getAppMetrics()
+						.map( ( m ) => [ m.pid, `${ m.type } ${ m.name ?? '' }` ] as [ number, string ] )
+				)
+			);
+			const main = await session.electronApp.evaluate( () => {
+				const v8 = process.getBuiltinModule( 'v8' );
+				const c = v8.getHeapCodeStatistics();
+				return {
+					...process.memoryUsage(),
+					code: c.bytecode_and_metadata_size + c.code_and_metadata_size,
+					scripts: c.external_script_source_size,
+				};
+			} );
+			console.log(
+				`PROBE ## ${ label } main heap ${ JSON.stringify(
+					Object.fromEntries(
+						Object.entries( main ).map( ( [ k, v ] ) => [ k, Math.round( v / BYTES_PER_MB ) ] )
+					)
+				) }`
+			);
+			let sum = 0;
+			for ( const { pid, bytes, part } of list().sort( ( x, y ) => y.bytes - x.bytes ) ) {
+				let out = '';
+				try {
+					out = execFileSync( 'footprint', [ '-p', String( pid ) ], {
+						encoding: 'utf8',
+						stdio: [ 'ignore', 'pipe', 'ignore' ],
+					} );
+				} catch ( e ) {
+					out = String( ( e as { stdout?: string } ).stdout ?? '' );
+				}
+				const m = out.match( /Footprint: ([\d.]+) (KB|MB|GB)/ );
+				const fp = m ? Number( m[ 1 ] ) * { KB: 1 / 1024, MB: 1, GB: 1024 }[ m[ 2 ] as 'KB' ] : 0;
+				sum += fp;
+				const cats = out
+					.split( '\n' )
+					.filter( ( l ) => /^\s*[\d.]+ (MB|GB)/.test( l ) )
+					.slice( 0, 7 )
+					.map( ( l ) => {
+						const c = l.trim().split( /\s{2,}/ );
+						return `${ c[ c.length - 1 ] }=${ c[ 0 ] }`;
+					} );
+				const cmd = execFileSync( 'ps', [ '-o', 'args=', '-p', String( pid ) ], {
+					encoding: 'utf8',
+				} )
+					.trim()
+					.split( ' ' )
+					.map( ( x ) => x.split( '/' ).pop() )
+					.slice( 0, 4 )
+					.join( ' ' );
+				console.log(
+					`PROBE ${ part } | ${ types.get( pid ) ?? cmd } | rss ${ megabytes(
+						bytes
+					) } | real ${ fp.toFixed( 0 ) } MB | ${ cats.join( ', ' ) }`
+				);
+			}
+			console.log( `PROBE total real ${ sum.toFixed( 0 ) } MB` );
+		};
+		await breakdown( 'no sites' );
 
 		let peak: Usage = { total: 0, parts: {} };
 		const sampler = setInterval( () => {
@@ -312,6 +377,7 @@ test.describe( 'Memory and CPU Metrics', () => {
 			if ( ! idle.parts.browser || ! idle.parts.app ) {
 				throw new Error( `Found no app or no browser process: ${ describe( idle, megabytes ) }` );
 			}
+			await breakdown( 'just created' );
 			const cpuIdle = await measureIdleCpu( list );
 
 			console.log( `Memory at rest: ${ describe( idle, megabytes ) }` );
@@ -319,6 +385,8 @@ test.describe( 'Memory and CPU Metrics', () => {
 			console.log( `CPU per minute with no sites: ${ describe( cpuNoSites, cpuTime ) }` );
 			console.log( `CPU per minute at rest: ${ describe( cpuIdle, cpuTime ) }` );
 
+			await new Promise( ( resolve ) => setTimeout( resolve, 11 * 60_000 ) );
+			await breakdown( 'after 11 idle minutes' );
 			await testInfo.attach( 'results', {
 				body: JSON.stringify( {
 					memoryIdle: idle.total,

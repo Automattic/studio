@@ -92,6 +92,10 @@ function writeTimestampedLines( target: WriteStream, content: string ) {
 	} );
 }
 
+// Each running site keeps one of these processes. V8 would let its space for new objects grow to
+// 16 MB per half, which an idle site holds on to. 4 MB serves pages as fast.
+const MANAGED_PROCESS_NODE_FLAGS = [ '--max-semi-space-size=4' ];
+
 export class ProcessManagerDaemon {
 	private readonly controlServer = new SocketServer(
 		PROCESS_MANAGER_CONTROL_SOCKET_PATH,
@@ -246,7 +250,7 @@ export class ProcessManagerDaemon {
 		const { stdoutLogPath, stderrLogPath } = getProcessLogPaths( processName );
 		const stdoutStream = createWriteStream( stdoutLogPath, { flags: 'a' } );
 		const stderrStream = createWriteStream( stderrLogPath, { flags: 'a' } );
-		const child = spawn( process.execPath, [ scriptPath, ...args ], {
+		const child = spawn( process.execPath, [ ...MANAGED_PROCESS_NODE_FLAGS, scriptPath, ...args ], {
 			// Trimmed at the spawn rather than in the client, so every request is covered whichever
 			// process sent it.
 			env: withoutOversizedEnvValues( env ),

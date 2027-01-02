@@ -57,7 +57,7 @@ export function createSiteAgentConnection(
 }
 
 export async function listSiteConversations( auth: SiteAuth, agentId: string ) {
-	return listConversations( agentEndpoint( auth, agentId ) );
+	return listConversations( { ...agentEndpoint( auth, agentId ), agentId } );
 }
 
 // The agents on the site that the user can chat with, under the ids its conversations use. The site
@@ -92,7 +92,7 @@ export async function getSiteConversation(
 	agentId: string,
 	conversationId: string
 ) {
-	return getConversation( agentEndpoint( auth, agentId ), conversationId );
+	return getConversation( { ...agentEndpoint( auth, agentId ), agentId }, conversationId );
 }
 
 // Who is in one of the site's conversations and when each bot answers, or what a bot asks to do there.

@@ -64,6 +64,35 @@ describe( 'setting link labels', () => {
 		expect( resolveSettingsLink( 'future-setting' ) ).toBe( 'general' );
 	} );
 
+	it( 'saves the bot step preference from General settings', async () => {
+		const { connector, user } = renderApp( {
+			connector: createFakeConnector( {
+				sites: [ makeSite( { id: 'one' } ) ],
+				preferences: { multiplayer: true },
+			} ),
+			path: '/sites/one',
+		} );
+		await screen.findByRole( 'group', { name: 'Sites' } );
+		act( () => connector.emit( 'onOpenSettings', { settingId: 'bot-steps' } ) );
+		const picker = await screen.findByRole( 'combobox', { name: 'Show bot steps' } );
+		expect( picker ).toHaveTextContent( 'Summary' );
+		await user.click( picker );
+		await user.click( await screen.findByRole( 'option', { name: 'Never' } ) );
+		await waitFor( () => expect( connector.state.preferences.botStepMode ).toBe( 'never' ) );
+	} );
+
+	it( 'hides the bot step preference outside multiplayer mode', async () => {
+		const { connector } = renderApp( {
+			connector: createFakeConnector( { sites: [ makeSite( { id: 'one' } ) ] } ),
+			path: '/sites/one',
+		} );
+		await screen.findByRole( 'group', { name: 'Sites' } );
+		act( () => connector.emit( 'onOpenSettings', { settingId: 'confirm-chat-archive' } ) );
+		await screen.findByRole( 'dialog' );
+		expect( await screen.findByRole( 'group', { name: 'Chat' } ) ).toBeVisible();
+		expect( screen.queryByRole( 'combobox', { name: 'Show bot steps' } ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'uses stable IDs for revealing controls', async () => {
 		const { connector } = renderApp( {
 			connector: createFakeConnector( { sites: [ makeSite( { id: 'one' } ) ] } ),

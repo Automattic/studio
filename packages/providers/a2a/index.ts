@@ -99,6 +99,12 @@ const taskSchema = z.object( {
 	id: z.string(),
 	contextId: z.string().optional(),
 	status: statusSchema,
+	history: z
+		.array(
+			messageSchema.extend( { messageId: z.string(), role: z.string() } ).nullable().catch( null )
+		)
+		.nullish()
+		.catch( undefined ),
 	artifacts: z.array( artifactSchema ).optional(),
 	metadata: metadataSchema,
 } );
@@ -138,8 +144,8 @@ const END_STATES = [
 ];
 
 const TASK_NOT_FOUND = -32001;
-// Failed status checks in a row that end a reply: over half a minute at the longest delay, so an
-// agent's per-minute rate limit has time to clear.
+// Failed status checks in a row that end a reply: close to half a minute at the longest delay, so a
+// restarting site or an agent's per-minute rate limit has time to recover.
 const MAX_POLL_FAILURES = 10;
 const rpcResponse = z.object( {
 	result: z.unknown().optional(),
@@ -416,18 +422,32 @@ async function runTurn(
 	};
 	// An agent that edits a message, such as while it streams, sends it again under its ID.
 	const messages = new Map< string, number >();
-	const showMessage = ( message: Message | undefined ) => {
+	const showMessage = ( message: Message | undefined, historyArtifacts?: Artifact[] ) => {
 		const text = partsText( message?.parts ?? [] );
 		const id = message?.messageId;
-		const index = id === undefined ? undefined : messages.get( id );
-		if ( index !== undefined ) {
-			replies[ index ] = text;
-			write( text, index );
-		} else if ( text && ! replies.includes( text ) && text !== replies.join( '' ) ) {
-			if ( id !== undefined ) messages.set( id, replies.length );
-			replies.push( text );
-			write( text, replies.length - 1 );
+		const matching = historyArtifacts?.find( ( item ) => partsText( item.parts ) === text );
+		let index = id === undefined ? undefined : messages.get( id );
+		if ( index === undefined ) {
+			if ( ! text ) return;
+			if ( historyArtifacts ) {
+				// An artifact already shown in part can now carry the same reply as this message.
+				const artifactIndex = matching && artifacts.get( matching.artifactId );
+				const claimed = new Set( messages.values() );
+				const shown = replies.findIndex(
+					( reply, i ) => ! claimed.has( i ) && ( reply === text || i === artifactIndex )
+				);
+				index = shown === -1 ? replies.length : shown;
+			} else {
+				if ( replies.includes( text ) || text === replies.join( '' ) ) return;
+				index = replies.length;
+			}
+			if ( id !== undefined ) messages.set( id, index );
 		}
+		if ( matching && ! artifacts.has( matching.artifactId ) ) {
+			artifacts.set( matching.artifactId, index );
+		}
+		replies[ index ] = text;
+		write( text, index );
 	};
 	const finish = ( current: Status ) => {
 		const text = partsText( current.message?.parts ?? [] );
@@ -441,6 +461,7 @@ async function runTurn(
 			artifacts.size === 1 &&
 			text.startsWith( replies[ 0 ] )
 		) {
+			replies[ 0 ] = text;
 			write( text, 0 );
 		} else {
 			showMessage( current.message );
@@ -450,6 +471,8 @@ async function runTurn(
 	const turn: {
 		taskId?: string;
 		contextId?: string;
+		state?: string;
+		showedHistory?: boolean;
 		paused?: boolean;
 		events: number;
 		responders?: { agent_slug: string; reply?: string }[];
@@ -484,6 +507,7 @@ async function runTurn(
 		}
 		for ( const item of task?.artifacts ?? [] ) updateArtifact( item );
 		if ( ! current ) return;
+		turn.state = current.state;
 		if ( END_STATES.includes( current.state ) ) {
 			turn.paused = PAUSED_STATES.includes( current.state );
 			return current;
@@ -512,13 +536,35 @@ async function runTurn(
 		}
 	};
 	const poll = async ( id: string ) => {
+		const seenHistory = new Map< string, string >();
 		let failures = 0;
-		for ( let backoff = 250; ; backoff = Math.min( backoff * 2, 4_000 ) ) {
-			await wait( backoff, signal );
+		let delay = 250;
+		for (;;) {
+			await wait( delay, signal );
+			delay = Math.min( delay * 2, failures ? 4_000 : 2_000 );
 			try {
 				const response = await call( 'GetTask', { id }, 'application/json' );
-				const ended = receive( { task: taskSchema.parse( rpcResult( await response.json() ) ) } );
+				const task = taskSchema.parse( rpcResult( await response.json() ) );
+				if ( task.id !== id ) throw new ConnectionLostError();
+				const { state } = turn;
+				const before = [ ...replies ];
+				for ( const message of task.history ?? [] ) {
+					if ( message?.role !== 'ROLE_AGENT' || ( message.taskId && message.taskId !== id ) ) {
+						continue;
+					}
+					const text = partsText( message.parts );
+					// An unchanged history entry can lag behind the status or artifact already shown.
+					if ( seenHistory.get( message.messageId ) === text ) continue;
+					seenHistory.set( message.messageId, text );
+					delay = 250;
+					showMessage( message, task.artifacts ?? [] );
+					turn.showedHistory ||= Boolean( text );
+				}
+				const ended = receive( { task } );
 				if ( ended ) return ended;
+				if ( turn.state !== state || replies.some( ( reply, i ) => reply !== before[ i ] ) ) {
+					delay = 250;
+				}
 				failures = 0;
 			} catch ( error ) {
 				signal?.throwIfAborted();
@@ -632,11 +678,20 @@ async function runTurn(
 			ended ??= await poll( taskId );
 		}
 		finish( ended );
-		// The task carries the first reply; the others come only with who wrote them.
+		// Without history, only the first responder's reply is in the task itself.
 		( ( connection.mentions && turn.responders ) || [] )
 			.filter( ( { reply } ) => reply )
 			.forEach( ( { agent_slug, reply = '' }, index ) => {
-				if ( index > 0 || ! replies.length ) write( reply, index );
+				if ( turn.showedHistory ) {
+					const shown = replies.lastIndexOf( reply );
+					index = shown === -1 ? replies.length : shown;
+					if ( shown === -1 ) {
+						replies.push( reply );
+						write( reply, index );
+					}
+				} else if ( index > 0 || ! replies.length ) {
+					write( reply, index );
+				}
 				credit( index, agent_slug );
 			} );
 	} catch ( error ) {

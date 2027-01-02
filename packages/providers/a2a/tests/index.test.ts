@@ -216,6 +216,8 @@ describe( 'createA2AConnection', () => {
 		text?: string;
 		error?: string;
 		deltas?: string[];
+		blocks?: string[];
+		delays?: number[];
 	} >( [
 		{
 			name: 'streams artifact chunks',
@@ -309,6 +311,46 @@ describe( 'createA2AConnection', () => {
 			],
 			methods: [ 'SubscribeToTask', 'GetTask', 'GetTask' ],
 			text: 'Recovered reply',
+		},
+		{
+			name: 'polls task history in order and backs off only while it is unchanged',
+			answers: [
+				{ frames: [ { result: { task: task( 'SUBMITTED' ) } } ] },
+				refused,
+				poll( task( 'SUBMITTED' ) ),
+				...Array< Answer >( 5 ).fill( poll( task( 'WORKING' ) ) ),
+				poll( {
+					...task( 'WORKING' ),
+					history: [
+						{ ...message( 'Prompt', 'user' ), role: 'ROLE_USER' },
+						{ ...message( 'Older turn', 'old' ), taskId: 'old-task' },
+						message( 'First' ),
+						message( 'Second', 'msg-2' ),
+					],
+					status: { ...status( 'WORKING' ), message: message( 'Second', 'msg-2' ) },
+				} ),
+				poll( {
+					...task( 'WORKING' ),
+					history: [ message( 'First' ), message( 'Second', 'msg-2' ) ],
+				} ),
+				poll( {
+					...task( 'WORKING' ),
+					history: [ message( 'Edited' ), message( 'Second', 'msg-2' ) ],
+				} ),
+				poll( {
+					...task( 'COMPLETED', 'Done' ),
+					history: [
+						message( 'Edited' ),
+						message( 'Second', 'msg-2' ),
+						message( 'Done', 'msg-3' ),
+					],
+					status: { ...status( 'COMPLETED' ), message: message( 'Done', 'msg-3' ) },
+				} ),
+			],
+			methods: [ 'SubscribeToTask', ...Array< string >( 10 ).fill( 'GetTask' ) ],
+			blocks: [ 'Edited', 'Second', 'Done' ],
+			deltas: [ 'First', 'Second', 'Edited', 'Done' ],
+			delays: [ 250, 500, 250, 500, 1_000, 2_000, 2_000, 250, 500, 250 ],
 		},
 		{
 			name: 'says the connection was lost when the server has no record of the task',
@@ -421,7 +463,8 @@ describe( 'createA2AConnection', () => {
 			methods: [ 'GetTask' ],
 			error: 'Forbidden',
 		},
-	] )( '$name', async ( { answers, streaming, methods = [], text, error, deltas } ) => {
+	] )( '$name', async ( scenario ) => {
+		const { answers, streaming, methods = [], text, error, deltas, blocks, delays } = scenario;
 		// Only the client's own delays: fetch sets timers here too.
 		const backoffs = [ 250, 500, 1_000, 2_000, 4_000 ];
 		const { setTimeout } = globalThis;
@@ -478,9 +521,18 @@ describe( 'createA2AConnection', () => {
 				const output = await stream.result();
 				expect( output.stopReason ).toBe( error ? 'error' : 'stop' );
 				expect( output.errorMessage ).toBe( error );
-				if ( text ) expect( output.content ).toEqual( [ { type: 'text', text } ] );
+				if ( text || blocks ) {
+					expect( output.content ).toEqual(
+						( blocks ?? [ text ] ).map( ( text ) => ( { type: 'text', text } ) )
+					);
+				}
 			}
 		);
+		if ( delays ) {
+			expect(
+				timers.mock.calls.map( ( [ , ms ] ) => ms ).filter( ( ms ) => backoffs.includes( ms ?? 0 ) )
+			).toEqual( delays );
+		}
 		const request = ( method: string, params: object ) => ( {
 			version: '1.0',
 			accept: [ 'SendMessage', 'GetTask' ].includes( method )

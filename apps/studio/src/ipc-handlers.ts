@@ -68,7 +68,7 @@ import {
 import { SITE_EVENTS, type SiteListItem } from '@studio/common/lib/cli-events';
 import { CliCommandError } from '@studio/common/lib/cli-process';
 import { downloadImage } from '@studio/common/lib/download-image';
-import { sendStudioFeedback, type StudioFeedback } from '@studio/common/lib/feedback';
+import type { StudioFeedback } from '@studio/common/lib/feedback';
 import {
 	calculateDirectorySizeForArchive,
 	isWordPressDirectory,
@@ -1919,6 +1919,7 @@ export async function sendFeedback( _event: IpcMainInvokeEvent, feedback: Studio
 	if ( ! token?.accessToken ) {
 		throw new Error( 'Log in to WordPress.com to send feedback.' );
 	}
+	const { sendStudioFeedback } = await import( '@studio/common/lib/feedback' );
 	return sendStudioFeedback( feedback, {
 		accessToken: token.accessToken,
 		userAgent: getStudioUserAgent( app.getVersion() ),

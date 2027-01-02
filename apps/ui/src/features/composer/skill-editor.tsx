@@ -93,6 +93,8 @@ function replaceEditorText(
 	annotations: Annotation< unknown >[]
 ) {
 	const text = editor.state.doc.toString();
+	// CodeMirror counts CRLF as one character; diff and select in document offsets.
+	value = editor.state.toText( value ).toString();
 	let start = 0;
 	while ( start < text.length && start < value.length && text[ start ] === value[ start ] ) {
 		start++;
@@ -119,7 +121,12 @@ export function SkillEditor( { ref, ...props }: Props ) {
 	const [ widgets, setWidgets ] = useState( () => new Map< HTMLElement, SkillSlashCommand >() );
 
 	function setSelectionRange( start: number, end: number ) {
-		if ( view.current ) view.current.dispatch( { selection: { anchor: start, head: end } } );
+		const editor = view.current;
+		if ( ! editor ) return;
+		const length = editor.state.doc.length;
+		editor.dispatch( {
+			selection: { anchor: Math.min( start, length ), head: Math.min( end, length ) },
+		} );
 	}
 	useImperativeHandle(
 		ref,

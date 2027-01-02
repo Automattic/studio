@@ -239,43 +239,6 @@ it( 'sets when a running site’s bot answers in a new local chat', async () => 
 	} );
 } );
 
-it( 'shows only the last addressed bot in the local channel composer', async () => {
-	const ledger = { id: 'ledger', name: 'Ledger' };
-	const connector = createFakeConnector(
-		{
-			user: TEST_USER,
-			preferences: { multiplayer: true },
-			sessions: [
-				{
-					summary: makeSession( { id: 'main', channelId: '2', isChannelMain: true } ),
-					entries: [
-						promptEntry( '@[Ledger](bot:ledger) Can you check this?' ),
-						turnClosedEntry( 'success' ),
-					],
-				},
-			],
-		},
-		{
-			getOrganizationChannels: async () => [ { id: '2', name: 'Planning' } ],
-			getOrganizationBots: async () => [ STUDIO_BOT, ledger ],
-			getOrganizationChatMembers: async () =>
-				Object.fromEntries(
-					[ STUDIO_BOT, ledger ].map( ( bot ) => [
-						bot.id,
-						{
-							policy: { respond: 'mention', continue: 'addressed' },
-							overrides: {},
-							policySource: {},
-						},
-					] )
-				),
-		}
-	);
-	renderApp( { connector, path: '/sessions/main' } );
-	expect( await screen.findByText( 'To Ledger' ) ).toBeVisible();
-	expect( screen.queryByText( /To .*WordPress Studio/ ) ).not.toBeInTheDocument();
-} );
-
 it( 'mentions WordPress Studio in a channel, and changes how it answers there', async () => {
 	const connector = createFakeConnector(
 		{

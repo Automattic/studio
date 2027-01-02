@@ -1132,7 +1132,6 @@ export function SiteConversationView( {
 						<Composer
 							ref={ composer }
 							noBotAsked={ unanswered?.key === draftKey }
-							recipients={ getRecipients }
 							siteFiles
 							fallbackNotice={
 								fileError?.key === draftKey

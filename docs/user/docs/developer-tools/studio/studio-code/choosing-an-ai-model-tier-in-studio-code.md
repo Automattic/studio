@@ -16,7 +16,7 @@ All three tiers use [AI credits](https://wordpress.studio/docs/studio-code/ai-cr
 | Balanced | Work that benefits from more careful reasoning, without the cost of the top tier | Yes, after your first purchase |
 | Strong | Complex, high-stakes, or architecture-level work | Yes, after your first purchase |
 
-Fast reads text only. It can’t look at images you attach or at screenshots of your site. Use Balanced or Strong when the agent needs to see the page.
+Fast reads text only. It can’t look at images you attach or at screenshots of your site. Use Balanced or Strong when the agent needs to see the page. If you attach an image while Fast is selected, the composer says Fast needs Balanced or Strong and offers **Add credits** until your first purchase unlocks those tiers.
 
 The models behind each tier change as newer models come out. For example, WordPress Studio 1.23 moved Balanced and Strong to newer models. You don’t need to change anything when this happens, because you choose by tier.
 

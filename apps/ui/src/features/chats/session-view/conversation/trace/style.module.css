@@ -2,6 +2,10 @@
 	overflow-wrap: break-word;
 }
 
+.toolState {
+	flex: none;
+}
+
 .toolIcon svg {
 	width: var( --space-3_5 );
 	height: var( --space-3_5 );

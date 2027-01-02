@@ -587,7 +587,7 @@ export interface Connector {
 		listener: ( target: { siteId: string; conversationId: string } ) => void
 	): () => void;
 	runSitesAction(
-		provider: SitesProviderId,
+		provider: SitesProviderId | 'local',
 		action: string,
 		input?: Record< string, string >
 	): Promise< unknown >;
@@ -1139,6 +1139,7 @@ export interface UserPreferences {
 	// Absent when the host predates the archive confirmation preference.
 	followUpBehavior?: 'queue' | 'steer';
 	confirmChatArchive?: boolean;
+	botStepMode?: import('@studio/common/lib/user-settings/preferences').BotStepMode;
 	// Opening a site's chats in the sidebar folds the others.
 	autoCollapseSites?: boolean;
 	// Start a stopped local site when a chat message is sent to it.

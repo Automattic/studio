@@ -105,6 +105,7 @@
 		"dpkg-deb",
 		"pgrep",
 		"ssh-keyscan",
-		"ssh-keygen"
+		"ssh-keygen",
+		"php"
 	]
 }

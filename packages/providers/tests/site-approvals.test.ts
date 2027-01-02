@@ -18,10 +18,11 @@ it( 'lists the conversation’s requests with what each would change', async () 
 		actions: [
 			request( 'elsewhere', { session_id: 'c2' } ),
 			request( 'email', {
+				summary: 'Email a receipt: send_to ana@acme.test',
 				preview: { to: 'someone else' },
 				apply_input: {
 					ability: 'shop/email',
-					input: { to: 'ana@acme.test', copies: [ 'dana@acme.test' ] },
+					input: { send_to: 'ana@acme.test', copies: [ 'dana@acme.test' ] },
 				},
 				allowed_decisions: [],
 			} ),
@@ -46,10 +47,10 @@ it( 'lists the conversation’s requests with what each would change', async () 
 			},
 			{
 				id: 'email',
-				summary: 'Request email',
+				summary: 'Email a receipt',
 				changes: [
-					{ label: 'to', after: 'ana@acme.test' },
-					{ label: 'copies', after: '[\n  "dana@acme.test"\n]' },
+					{ label: 'Send to', after: 'ana@acme.test' },
+					{ label: 'Copies', after: '[\n  "dana@acme.test"\n]' },
 				],
 				canApprove: false,
 				canDecline: false,

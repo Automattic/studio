@@ -15,6 +15,7 @@ import {
 	isSiteConversationUnread,
 	useSiteConversationIntent,
 } from '@/data/queries/use-site-conversations';
+import { BotStatusIcon } from '@/features/chats';
 import type { SiteConversationSummary } from '@/data/core';
 
 export function SiteConversationRow( {
@@ -61,6 +62,7 @@ export function SiteConversationRow( {
 				{ conversation.title ||
 					( thread ? __( 'Untitled thread' ) : __( 'Untitled conversation' ) ) }
 			</SidebarMenuLabel>
+			<BotStatusIcon status={ conversation } />
 			{ ! viewed && mentioned ? (
 				<Badge variant="accent" size="count" role="img" aria-label={ __( 'You were mentioned' ) }>
 					@

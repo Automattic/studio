@@ -1,6 +1,5 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { SessionManager } from '@earendil-works/pi-coding-agent';
 import {
 	readSessionMetadata,
 	deleteSessionMetadata,
@@ -17,6 +16,8 @@ export async function branchSession( root: string, sessionId: string, entryId: s
 	const source = await loadAiSession( root, sessionId );
 	const boundary = getCompletedTurnBoundary( source.entries, entryId );
 	if ( ! boundary ) throw new Error( 'Choose a completed turn to branch from.' );
+	// Loaded here: reading chats, as the chat search tool does, doesn't need pi.
+	const { SessionManager } = await import( '@earendil-works/pi-coding-agent' );
 	const manager = SessionManager.open(
 		source.summary.filePath,
 		path.dirname( source.summary.filePath )

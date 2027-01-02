@@ -2412,6 +2412,49 @@ function setupThreads( {
 	return { ...app, run, channels };
 }
 
+it( 'renames a thread from the header menu without waiting for membership', async () => {
+	const { connector, run, user } = setupThreads( { path: threadPath, joined: true } );
+	const members = deferred< SiteMembers >();
+	const refusal = 'Your WordPress account can’t do this on the site.';
+	let refused = true;
+	connector.runSitesAction.mockImplementation( async ( provider, action, input ) => {
+		if ( action === 'members' ) return members.promise;
+		if ( action === 'renameThread' ) {
+			if ( refused ) throw new Error( refusal );
+			return { id: 'lunch', title: 'Lunch menu' };
+		}
+		const result = await run( provider, action, input );
+		return action === 'readChannelConversation' ? { ...result, viewer: 'user:5' } : result;
+	} );
+	const header = within( await screen.findByRole( 'banner' ) );
+	const trigger = await header.findByRole( 'button', { name: 'Thread actions' } );
+	await user.click( trigger );
+	expect( await screen.findByRole( 'menuitem', { name: /Checking access…/ } ) ).toBeVisible();
+	await user.click( screen.getByRole( 'menuitem', { name: 'Rename' } ) );
+	const dialog = within( await screen.findByRole( 'dialog', { name: 'Rename thread' } ) );
+	const input = dialog.getByRole( 'textbox', { name: 'Thread name' } );
+	const save = dialog.getByRole( 'button', { name: 'Save' } );
+	expect( input ).toHaveValue( 'Lunch plans' );
+	await user.clear( input );
+	expect( save ).toBeDisabled();
+	await user.type( input, '  Lunch menu  ' );
+	await user.click( save );
+	expect( await dialog.findByRole( 'alert' ) ).toHaveTextContent( refusal );
+	expect( input ).toHaveValue( '  Lunch menu  ' );
+	refused = false;
+	await user.click( save );
+	expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'renameThread', {
+		site: '123',
+		conversation: 'lunch',
+		title: 'Lunch menu',
+	} );
+	expect( await header.findByText( 'Lunch menu' ) ).toBeVisible();
+	expect(
+		await screen.findByRole( 'button', { name: 'Lunch menu', current: 'page' } )
+	).toBeVisible();
+	await waitFor( () => expect( trigger ).toHaveFocus() );
+} );
+
 it( 'shares one header and keeps the preview mounted between channels', async () => {
 	const { connector, user, run, channels } = setupThreads( { joined: true } );
 	connector.runSitesAction.mockImplementation( async ( provider, action, input ) => {
@@ -2639,6 +2682,8 @@ it.each( [
 			trigger.focus();
 			await user.keyboard( '{Enter}' );
 			const leave = await screen.findByRole( 'menuitem', { name: 'Leave thread' } );
+			expect( screen.getByRole( 'menuitem', { name: 'Rename' } ) ).toHaveFocus();
+			await user.keyboard( '{ArrowDown}' );
 			expect( leave ).toHaveFocus();
 			await user.keyboard( '{Enter}' );
 		} else {

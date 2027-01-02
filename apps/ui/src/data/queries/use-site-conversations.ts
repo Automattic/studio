@@ -9,7 +9,9 @@ import {
 	useQueries,
 	useQuery,
 	useQueryClient,
+	type InfiniteData,
 	type QueryClient,
+	type QueryFilters,
 	type UseQueryResult,
 } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
@@ -648,6 +650,75 @@ export function useLeaveThread( site: SiteDetails, id: string, channelId: string
 			forgetConversations( client, site.id, ids );
 		},
 	} );
+}
+
+export function useRenameThread( site: SiteDetails, id: string, channelId: string ) {
+	const client = useQueryClient();
+	const run = useChannelAction();
+	return async ( title: string ) => {
+		const saved = ( await run( site, 'renameThread', {
+			conversation: id,
+			title,
+		} ) ) as SiteConversationSummary;
+		const rename = < T extends SiteConversationSummary >( row: T ): T =>
+			row.id === id ? { ...row, title: saved.title } : row;
+		const key = channelsKey( site.id );
+		const pages = threadPagesKey( site.id, channelId );
+		const scope = [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id ];
+		const list = { queryKey: [ ...scope, 'list' ] };
+		const conversation = conversationKey( site.id, id );
+		const parentId =
+			client.getQueryData< SiteConversation >( conversation )?.origin?.conversationId ??
+			client
+				.getQueryData< SiteChannels | null >( key )
+				?.channels.find( ( row ) => row.id === channelId )?.mainConversationId;
+		const conversations: QueryFilters = {
+			queryKey: [ ...scope, 'conversation' ],
+			predicate: ( { queryKey, state } ) =>
+				queryKey[ 3 ] === id ||
+				queryKey[ 3 ] === parentId ||
+				!! ( state.data as SiteConversation | undefined )?.messages.some(
+					( row ) => row.thread?.id === id
+				),
+		};
+		await Promise.all( [
+			client.cancelQueries( { queryKey: key, exact: true } ),
+			client.cancelQueries( list ),
+			client.cancelQueries( { queryKey: pages, exact: true } ),
+			client.cancelQueries( conversations ),
+		] );
+		client.setQueryData< SiteChannels | null >(
+			key,
+			( data ) =>
+				data && {
+					...data,
+					channels: data.channels.map( ( row ) => ( {
+						...row,
+						threads: row.threads.map( rename ),
+					} ) ),
+					addedThreads: data.addedThreads.map( rename ),
+				}
+		);
+		client.setQueriesData< ListedConversation[] >( list, ( rows ) => rows?.map( rename ) );
+		client.setQueryData< InfiniteData< SiteChannelThreadsPage > >(
+			pages,
+			( data ) =>
+				data && {
+					...data,
+					pages: data.pages.map( ( page ) => ( { ...page, threads: page.threads.map( rename ) } ) ),
+				}
+		);
+		client.setQueriesData< SiteConversation >(
+			conversations,
+			( data ) =>
+				data && {
+					...rename( data ),
+					messages: data.messages.map( ( row ) =>
+						row.thread?.id === id ? { ...row, thread: rename( row.thread ) } : row
+					),
+				}
+		);
+	};
 }
 
 export function useSaveChannel() {

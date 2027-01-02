@@ -1022,6 +1022,14 @@ it.each( [
 		},
 		output: { id: 'thread', messageCount: 1, updatedAt: '2026-12-22T21:30:18Z' },
 	},
+	{
+		action: 'renameThread',
+		ability: 'update-conversation-session-title',
+		values: { conversation: 'thread', title: '  Lunch menu  ' },
+		input: { session_id: 'thread', title: 'Lunch menu' },
+		result: { session: { session_id: 'thread', title: 'Lunch Menu' } },
+		output: { id: 'thread', title: 'Lunch Menu' },
+	},
 ] )(
 	'maps $action to the site’s POST ability',
 	async ( { action, ability, values, input, result, output } ) => {

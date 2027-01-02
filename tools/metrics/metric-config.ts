@@ -15,10 +15,23 @@ const NAVIGATION_THRESHOLD_MS = 10;
 // Site creation from a Blueprint downloads plugins, so its time moves with the network.
 const BLUEPRINT_THRESHOLD_MS = 1000;
 
+// An open app always does a little work. 1% of a core is 600 ms a minute.
+const CPU_THRESHOLD_MS = 1200;
+
 const METRIC_CONFIG: Record< string, MetricConfig > = {
 	appSizeMac: { label: 'App Size (Mac)', format: sizeFormatter, threshold: BYTES_PER_MB },
 	memoryIdle: { label: 'Memory (Idle)', format: sizeFormatter, threshold: 50 * BYTES_PER_MB },
 	memoryPeak: { label: 'Memory (Peak)', format: sizeFormatter, threshold: 50 * BYTES_PER_MB },
+	cpuIdle: {
+		label: 'CPU per minute (Idle)',
+		format: timeFormatter,
+		threshold: CPU_THRESHOLD_MS,
+	},
+	cpuNoSites: {
+		label: 'CPU per minute (Idle, no sites)',
+		format: timeFormatter,
+		threshold: CPU_THRESHOLD_MS,
+	},
 	siteNavigationFeedback: {
 		label: 'Switching sites (first response)',
 		format: timeFormatter,

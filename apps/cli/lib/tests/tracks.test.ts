@@ -1,5 +1,6 @@
 import { isTestEnvironment } from '@studio/common/lib/analytics-environment';
 import { isAutomatticianFromToken } from '@studio/common/lib/auth-token';
+import { getActivationTracksProps } from '@studio/common/lib/first-launch';
 import { identifyTracksEvent, isAnalyticsOptedOut } from '@studio/common/lib/install';
 import { __recordTracksEvent, TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { vi } from 'vitest';
@@ -10,6 +11,9 @@ vi.mock( '@studio/common/lib/record-tracks-event', async ( importActual ) => {
 	return { ...actual, __recordTracksEvent: vi.fn() };
 } );
 vi.mock( '@studio/common/lib/install' );
+vi.mock( '@studio/common/lib/first-launch', () => ( {
+	getActivationTracksProps: vi.fn( async () => ( {} ) ),
+} ) );
 vi.mock( '@studio/common/lib/analytics-environment', async ( importActual ) => ( {
 	...( await importActual< typeof import('@studio/common/lib/analytics-environment') >() ),
 	isTestEnvironment: vi.fn(),
@@ -18,6 +22,7 @@ vi.mock( '@studio/common/lib/auth-token' );
 
 const mockRecord = vi.mocked( __recordTracksEvent );
 const mockIdentify = vi.mocked( identifyTracksEvent );
+const mockActivationProps = vi.mocked( getActivationTracksProps );
 const mockOptedOut = vi.mocked( isAnalyticsOptedOut );
 const mockIsA11n = vi.mocked( isAutomatticianFromToken );
 const mockIsTestEnvironment = vi.mocked( isTestEnvironment );
@@ -32,6 +37,7 @@ beforeEach( () => {
 		identity: { type: 'anon', id: 'install-uuid' },
 		props,
 	} ) );
+	mockActivationProps.mockResolvedValue( {} );
 	mockIsA11n.mockResolvedValue( false );
 	mockOptedOut.mockResolvedValue( false );
 	mockIsTestEnvironment.mockReturnValue( false );
@@ -216,6 +222,45 @@ describe( 'recordTracksEvent', () => {
 			expect( mockRecord.mock.calls[ 0 ][ 2 ] ).toMatchObject( expected );
 		}
 	);
+} );
+
+it( 'adds the first-launch bucket to activation events and never the install id once signed in', async () => {
+	mockActivationProps.mockImplementation( async ( event ) =>
+		event === TRACKS_EVENTS.PREVIEW_SITE_CREATE ||
+		event === TRACKS_EVENTS.SYNC_PUSH ||
+		event === TRACKS_EVENTS.SITE_EXPORT
+			? {
+					days_since_first_launch_bucket: '1-7',
+			  }
+			: {}
+	);
+	mockIdentify.mockImplementation( async ( props ) => ( {
+		identity: { type: 'wpcom:user_id', id: '12345' },
+		props: { ...props, site_id: 'account-scoped' },
+	} ) );
+
+	await recordTracksEvent( TRACKS_EVENTS.PREVIEW_SITE_CREATE, {
+		success: true,
+		site_id: 'site-uuid',
+	} );
+	await recordTracksEvent( TRACKS_EVENTS.SYNC_PUSH, { success: true, site_id: 'site-uuid' } );
+	await recordTracksEvent( TRACKS_EVENTS.SITE_EXPORT, { success: true, site_id: 'site-uuid' } );
+	await recordTracksEvent( TRACKS_EVENTS.SITE_START );
+
+	expect( mockActivationProps ).toHaveBeenCalledWith( TRACKS_EVENTS.PREVIEW_SITE_CREATE );
+	expect( mockActivationProps ).toHaveBeenCalledWith( TRACKS_EVENTS.SYNC_PUSH );
+	expect( mockActivationProps ).toHaveBeenCalledWith( TRACKS_EVENTS.SITE_EXPORT );
+	for ( const call of mockRecord.mock.calls.slice( 0, 3 ) ) {
+		expect( call[ 1 ] ).toEqual( { type: 'wpcom:user_id', id: '12345' } );
+		expect( call[ 2 ] ).toMatchObject( {
+			days_since_first_launch_bucket: '1-7',
+		} );
+		expect( JSON.stringify( call ) ).not.toContain( 'install-uuid' );
+		expect( call[ 2 ] ).not.toHaveProperty( 'firstLaunchAt' );
+		expect( call[ 2 ] ).not.toHaveProperty( 'analyticsId' );
+		expect( call[ 2 ] ).not.toHaveProperty( 'within_7d_of_first_launch' );
+	}
+	expect( mockRecord.mock.calls[ 3 ][ 2 ] ).not.toHaveProperty( 'days_since_first_launch_bucket' );
 } );
 
 it( 'sends the identity and props the identity resolver returns', async () => {

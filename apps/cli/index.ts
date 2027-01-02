@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { getOrCreateFirstLaunchAt } from '@studio/common/lib/first-launch';
 import { suppressPunycodeWarning } from '@studio/common/lib/suppress-punycode-warning';
 import { ownKeptSshConnections } from '@studio/providers/ssh-owner';
 import { __, sprintf } from '@wordpress/i18n';
@@ -49,6 +50,8 @@ export async function main() {
 		console.error( configError );
 		process.exit( 1 );
 	}
+
+	await getOrCreateFirstLaunchAt().catch( () => undefined );
 
 	await setupTosNotice();
 	await setupUsageNotice();

@@ -10,7 +10,7 @@ import type {
 	SiteMembers,
 } from '@studio/providers';
 
-const membersKey = ( siteId: string | undefined, conversation: string, channel?: string ) => [
+const membersKey = ( siteId: string | undefined, conversation?: string, channel?: string ) => [
 	...SITE_CONVERSATIONS_QUERY_KEY,
 	siteId,
 	'members',
@@ -105,10 +105,11 @@ export function useSiteBotAccess( site: SiteDetails, agent: string ) {
 /**
  * The people and bots in a conversation a live site keeps, and when each bot answers. `channel` is
  * the one whose main conversation this is, and `parentChannel` the one this is a thread of.
+ * A channel can also be read and updated before it has a conversation.
  */
 export function useSiteMembers(
 	site: SiteDetails,
-	conversation: string,
+	conversation?: string,
 	channel?: string,
 	parentChannel?: string,
 	viewer?: string | null
@@ -118,7 +119,7 @@ export function useSiteMembers(
 	const queryKey = membersKey( site.id, conversation, channel );
 	const run = ( action: SiteMemberAction, input: Record< string, string > = {} ) =>
 		memberAction( action, {
-			conversation,
+			...( conversation && { conversation } ),
 			...( channel && { channel } ),
 			...input,
 		} );
@@ -128,7 +129,7 @@ export function useSiteMembers(
 		queryFn: async () => {
 			const data = ( await run( 'members' ) ) as SiteMembers;
 			// The composer reads who can talk to each bot from its own copy.
-			if ( channel ) {
+			if ( channel && conversation ) {
 				void queryClient.invalidateQueries( {
 					queryKey: membersKey( site.id, conversation ),
 					exact: true,
@@ -205,10 +206,14 @@ export function useSiteMembers(
 		if ( visible ) await refresh();
 		return visible;
 	};
-	const save = async ( policies: Record< string, SiteBotPolicy | null > ) => {
+	const save = async (
+		policies: Record< string, SiteBotPolicy | null >,
+		onSaved?: ( bot: string ) => void
+	) => {
 		try {
 			for ( const [ bot, policy ] of Object.entries( policies ) ) {
 				await run( 'updateMember', { bot, policy: JSON.stringify( policy ) } );
+				onSaved?.( bot );
 			}
 		} finally {
 			void queryClient.invalidateQueries( {

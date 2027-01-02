@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,15 +16,23 @@ import {
 	getSessionsDirectory,
 } from '@studio/common/lib/well-known-paths';
 import { getOrganizationChannels } from '@studio/common/sites/organization-channels';
-import { readAutomations, saveAutomations } from '@studio/common/sites/organization-bots';
+import {
+	readAutomations,
+	saveAutomations,
+	saveOrganizationBots,
+} from '@studio/common/sites/organization-bots';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import yargs from 'yargs';
+import { registerMembersCommand } from 'cli/commands/ai/organization';
 import { Logger } from 'cli/logger';
 import { changeHomeChannel, getHomeChatMembers, PLUGINS } from './index';
+import { HOME_MU_PLUGIN } from './php';
 
 vi.unmock( 'proper-lockfile' );
 vi.mock( '@studio/common/lib/download-file', () => ( { downloadFile: vi.fn() } ) );
 vi.mock( 'cli/lib/daemon-client', () => ( {
 	connectToDaemon: vi.fn(),
+	disconnectFromDaemon: vi.fn(),
 	stopProcess: vi.fn(),
 	isProcessRunning: vi.fn().mockResolvedValue( true ),
 } ) );
@@ -82,6 +91,57 @@ it( 'says in Members that WordPress Studio answers in a channel when no other bo
 		( await getHomeChatMembers( { channelId, siteBots: [] } ) ).studio.policy.respond;
 	expect( await studioIn( '2' ) ).toBe( 'fallback' );
 	expect( await studioIn() ).toBe( 'always' );
+} );
+
+it( 'saves channel members without creating a chat and only looks up the channel main', async () => {
+	const home = getOrganizationDirectory();
+	await fs.mkdir( home, { recursive: true } );
+	await saveOrganizationBots( [] );
+	await fs.writeFile(
+		path.join( home, 'channels.json' ),
+		JSON.stringify( [ { id: '2', name: 'Planning' } ] )
+	);
+	const setup = createHash( 'sha256' )
+		.update( JSON.stringify( [ PLUGINS, HOME_MU_PLUGIN ] ) )
+		.digest( 'hex' );
+	await fs.writeFile( path.join( home, 'ready.json' ), JSON.stringify( { setup } ) );
+	await fs.writeFile(
+		path.join( home, 'server.json' ),
+		JSON.stringify( { port: 12345, secret: 'test' } )
+	);
+	const requests: Record< string, unknown >[] = [];
+	vi.stubGlobal(
+		'fetch',
+		vi.fn( async ( _url: string, request: RequestInit ) => {
+			requests.push( JSON.parse( String( request.body ) ) );
+			return Response.json( { result: {} }, { headers: { 'X-Studio-Organization': '1' } } );
+		} )
+	);
+	const run = ( input: object ) =>
+		registerMembersCommand( yargs( [] ).option( 'path', { type: 'string', default: directory } ) )
+			.exitProcess( false )
+			.parseAsync( [ 'organization-members', '--input', JSON.stringify( input ) ] );
+	const root = getSessionsDirectory();
+	const changes = { studio: { respond: 'never' } };
+	await run( { channel: '2', changes } );
+	expect( requests[ 0 ] ).toMatchObject( {
+		do: 'members',
+		channelId: '2',
+		channelScope: true,
+		changes,
+	} );
+	expect( requests[ 0 ] ).not.toHaveProperty( 'session' );
+	expect( await listHydratedAiSessions( root ) ).toEqual( [] );
+	const main = await createHydratedAiSession( root, { channelId: '2', isChannelMain: true } );
+	await createAiSession( root, { channelId: '2' } );
+	await createAiSession( root, { channelId: '3', isChannelMain: true } );
+	await run( { channel: '2' } );
+	expect( requests[ 1 ] ).toMatchObject( {
+		do: 'members',
+		channelId: '2',
+		channelScope: true,
+		session: main.id,
+	} );
 } );
 
 it( 'reuses the main chat and archives only the deleted channel’s chats with their messages', async () => {

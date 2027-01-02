@@ -1,3 +1,6 @@
+import { isExperimentalFeatureEnabled } from '@studio/common/lib/experimental-features';
+import { runBrowserSession } from 'cli/lib/browser-session';
+import { generateSiteCertificate, getSiteCertificatePath } from 'cli/lib/certificate-manager';
 import path from 'path';
 import { DEFAULT_PHP_VERSION, DEFAULT_WORDPRESS_VERSION } from '@studio/common/constants';
 import { readAuthToken } from '@studio/common/lib/auth-token';
@@ -138,6 +141,8 @@ const commands = {
 export const cliAgentHost: StudioAgentHost = {
 	sitesRoot: STUDIO_SITES_ROOT,
 	imageGenerator: resolveImageGenerator,
+	browserSession: () =>
+		isExperimentalFeatureEnabled( 'testingTools' ) ? runBrowserSession : undefined,
 	openLiveSite: async ( remoteSite, options ) => {
 		const { provider, identifier } = parseRemoteSite( remoteSite );
 		return identifier
@@ -146,6 +151,15 @@ export const cliAgentHost: StudioAgentHost = {
 	},
 	sites: {
 		resolve: async ( nameOrPath ) => toHostSite( await resolveSite( nameOrPath ) ),
+		certificate: async ( { path: folder } ) => {
+			const { customDomain, enableHttps } = await getSiteByFolder( folder );
+			if ( ! customDomain || ! enableHttps ) {
+				return undefined;
+			}
+			// The site got it when it started; this only makes one that has since gone missing.
+			await generateSiteCertificate( customDomain );
+			return getSiteCertificatePath( customDomain );
+		},
 		findByFolder: async ( folder ) => {
 			const site = await findSiteByFolder( folder );
 			return site && toHostSite( site );

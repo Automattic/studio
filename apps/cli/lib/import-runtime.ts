@@ -31,6 +31,7 @@ export type CaptureCli = {
 };
 
 const DATA_LIBERATION_REPO = 'Automattic/data-liberation-agent';
+const WP_CODEBOX_REPO = 'Automattic/wp-codebox';
 const STATIC_SITE_IMPORTER_REPO = 'Automattic/static-site-importer';
 const STATIC_SITE_IMPORTER_ASSET = 'static-site-importer-html-site-import.zip';
 const RELEASE_CACHE_MS = 5 * 60 * 1000;
@@ -315,26 +316,31 @@ function removeOlderVersions( directory: string, installed: string ): void {
 	}
 }
 
-/** The newest Data Liberation release package. */
-function resolveCaptureEngineAsset(): Promise< ReleaseAsset > {
-	return resolveLatestReleaseAsset(
-		DATA_LIBERATION_REPO,
-		( name, version ) => name === `data-liberation-${ version }.tgz`
-	);
-}
-
 /**
- * Install (once per version) the newest Data Liberation release and return its CLI;
- * installing one removes the versions before the previous one.
+ * Install (once per version) the npm package the newest release of `repo` attaches as
+ * `<name>-<version>.tgz`, next to Studio's Playwright, and return its `bin`; installing one
+ * removes the versions before the previous one.
  */
-export async function installCaptureCli(): Promise< CaptureCli > {
-	const asset = await resolveCaptureEngineAsset();
-	const engineRoot = path.join( runtimeDirectory(), 'data-liberation', asset.version );
-	const bin = path.join( engineRoot, 'dist', 'cli.js' );
-	const isCompleteEngine = ( directory: string ) =>
-		fs.existsSync( path.join( directory, 'dist', 'cli.js' ) );
-	if ( ! isCompleteEngine( engineRoot ) ) {
-		const staging = `${ engineRoot }.staging-${ uniqueSuffix() }`;
+async function installReleasePackage( {
+	repo,
+	name,
+	bin,
+	label,
+}: {
+	repo: string;
+	name: string;
+	// The package's entry point, as path segments.
+	bin: string[];
+	label: string;
+} ): Promise< { asset: ReleaseAsset; bin: string } > {
+	const asset = await resolveLatestReleaseAsset(
+		repo,
+		( candidate, version ) => candidate === `${ name }-${ version }.tgz`
+	);
+	const root = path.join( runtimeDirectory(), name, asset.version );
+	const isComplete = ( directory: string ) => fs.existsSync( path.join( directory, ...bin ) );
+	if ( ! isComplete( root ) ) {
+		const staging = `${ root }.staging-${ uniqueSuffix() }`;
 		fs.mkdirSync( staging, { recursive: true } );
 		const archive = path.join( staging, asset.name );
 		try {
@@ -346,20 +352,42 @@ export async function installCaptureCli(): Promise< CaptureCli > {
 			) as { version?: string };
 			if ( manifest.version !== asset.version ) {
 				throw new Error(
-					`Data Liberation package is ${ manifest.version }, expected ${ asset.version }.`
+					`${ label } package is ${ manifest.version }, expected ${ asset.version }.`
 				);
 			}
-			if ( ! isCompleteEngine( staging ) ) {
-				throw new Error( 'Data Liberation release is missing its CLI.' );
+			if ( ! isComplete( staging ) ) {
+				throw new Error( `${ label } release is missing its CLI.` );
 			}
-			publishStagedInstall( staging, engineRoot, isCompleteEngine );
+			publishStagedInstall( staging, root, isComplete );
 		} finally {
 			fs.rmSync( staging, { recursive: true, force: true } );
 		}
-		removeOlderVersions( path.dirname( engineRoot ), asset.version );
+		removeOlderVersions( path.dirname( root ), asset.version );
 	}
-	linkPlaywright( engineRoot );
+	linkPlaywright( root );
+	return { asset, bin: path.join( root, ...bin ) };
+}
+
+/** The newest Data Liberation release's CLI. */
+export async function installCaptureCli(): Promise< CaptureCli > {
+	const { asset, bin } = await installReleasePackage( {
+		repo: DATA_LIBERATION_REPO,
+		name: 'data-liberation',
+		bin: [ 'dist', 'cli.js' ],
+		label: 'Data Liberation',
+	} );
 	return { version: asset.version, packageUrl: asset.url, bin };
+}
+
+/** The newest WP Codebox release's browser sessions, which the testing tools drive a site with. */
+export async function installBrowserSessionCli(): Promise< string > {
+	const { bin } = await installReleasePackage( {
+		repo: WP_CODEBOX_REPO,
+		name: 'wp-codebox-browser-session',
+		bin: [ 'dist', 'cli.mjs' ],
+		label: 'WP Codebox browser-session',
+	} );
+	return bin;
 }
 
 /**

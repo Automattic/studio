@@ -28,6 +28,7 @@ import { createAutomationTools } from '@studio/agent/node/tools/automations';
 import { createKnowledgeTools } from '@studio/agent/node/tools/knowledge';
 import { createSaveMemoryTool } from '@studio/agent/node/tools/save-memory';
 import { createSaveBotSkillTool, saveSkillTool } from '@studio/agent/node/tools/save-skill';
+import { createSiteTestTools } from '@studio/agent/node/tools/site-test';
 import { createTerminalTools } from '@studio/agent/node/tools/terminal';
 import { createPreviewTool } from './create-preview';
 import { createSiteTool } from './create-site';
@@ -107,6 +108,14 @@ export function resolveStudioTools(
 	return bindStudioTools( studioToolDefinitions( host ), host, options );
 }
 
+function siteTestTools(
+	host: StudioAgentHost,
+	options: { visionEnabled?: boolean } = {}
+): StudioToolDefinition[] {
+	const run = host.browserSession?.();
+	return run ? createSiteTestTools( run, options ) : [];
+}
+
 // The tools of a conversation with the model, with save_skill for the create-skill skill.
 export function resolveConversationTools(
 	host: StudioAgentHost,
@@ -135,6 +144,8 @@ export function resolveConversationTools(
 						autoMode: options.autoMode === true,
 				  } )
 				: [] ),
+			// The browser opens sites on this computer, so a live site has none.
+			...( options.liveSite ? [] : siteTestTools( host, options ) ),
 			...( [
 				...( bot?.saveMemory ? [ createSaveMemoryTool( bot.saveMemory ) ] : [] ),
 				...( bot?.knowledge ? createKnowledgeTools( bot.knowledge ) : [] ),
@@ -176,6 +187,7 @@ export function resolveExternalTools(
 	const tools = [
 		...resolveStudioTools( host, options ),
 		bindTool( validateBlocksTool, host ),
+		...siteTestTools( host ).map( ( tool ) => bindTool( tool, host ) ),
 		bindTool(
 			createPresentDesignOptionsTool( {
 				imageLink: options.imageLink,

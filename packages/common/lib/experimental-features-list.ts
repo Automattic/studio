@@ -10,6 +10,7 @@ export const EXPERIMENTAL_FEATURE_IDS = [
 	'multiplayer',
 	'reprintPull',
 	'terminal',
+	'testingTools',
 	'voiceInput',
 ] as const;
 
@@ -52,6 +53,15 @@ export const EXPERIMENTAL_FEATURES: Record< ExperimentalFeatureId, ExperimentalF
 		owner: 'senadir',
 		envVar: 'STUDIO_TERMINAL',
 		internal: true,
+	},
+	testingTools: {
+		name: () => __( 'Testing tools' ),
+		description: () =>
+			__(
+				'Let agents click through your local sites in a hidden browser, to test them and find what makes them slow.'
+			),
+		owner: 'chubes4',
+		envVar: 'STUDIO_TESTING_TOOLS',
 	},
 	voiceInput: {
 		name: () => __( 'Voice input' ),

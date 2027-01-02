@@ -84,6 +84,9 @@ interface HostSiteSetOptions extends Omit< HostSiteCreateOptions, 'blueprint' > 
 interface HostSites {
 	resolve( nameOrPath: string ): Promise< HostSite >;
 	findByFolder( folder: string ): Promise< HostSite | undefined >;
+	// The file with the certificate an HTTPS site serves. It is from Studio's own authority, which the
+	// computer may not trust.
+	certificate?( site: HostSite ): Promise< string | undefined >;
 	all(): Promise< HostSite[] >;
 	list(): Promise< Omit< SiteListItem, 'adminPassword' >[] >;
 	status( site: HostSite ): Promise< SiteStatus >;
@@ -257,6 +260,12 @@ export interface StudioAgentUi {
 	};
 }
 
+// Returns what the command prints, also when a step of it failed.
+export type HostBrowserSession = (
+	args: string[],
+	signal?: AbortSignal
+) => Promise< Record< string, unknown > >;
+
 export interface HostDesignModel {
 	// The provider that runs it.
 	id: string;
@@ -306,6 +315,8 @@ export interface StudioAgentHost {
 		remoteSite: string,
 		options?: LiveSiteOpenOptions
 	): Promise< LiveSiteAccess | undefined >;
+	// Runs a WP Codebox `browser-session` command, for the site_test tools; nothing while they're off.
+	browserSession?(): HostBrowserSession | undefined;
 	// Sends a feedback report to the WordPress Studio team as the signed-in user,
 	// returning the ID the service assigned it: send_feedback and the feedback skill.
 	sendFeedback?( feedback: StudioFeedback ): Promise< { feedbackId: number } >;

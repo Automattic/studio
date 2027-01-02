@@ -32,9 +32,6 @@ import {
 	SIDEBAR_SITE_SORTS,
 	SIDEBAR_CHAT_SORTS,
 	INTERFACE_PREFERENCE_DEFAULTS,
-	BOT_STEP_MODES,
-	DEFAULT_BOT_STEP_MODE,
-	type BotStepMode,
 	QUIT_SITES_BEHAVIORS,
 	SUPPORTED_COLOR_SCHEMES,
 	type ColorScheme,
@@ -97,7 +94,6 @@ export interface UserPreferences extends ColorTint {
 	previewToolbar: PreviewToolbarAction[];
 	showRecentChats: boolean;
 	confirmChatArchive: boolean;
-	botStepMode: BotStepMode;
 	// Opening a site's chats in the sidebar folds the others.
 	autoCollapseSites: boolean;
 	// Start a stopped local site when a chat message is sent to it.
@@ -183,7 +179,6 @@ export const userPreferencesPatchSchema = z.object( {
 	sidebarChatOrder: sidebarChatOrderSchema.nullish(),
 	showRecentChats: z.boolean().nullish(),
 	confirmChatArchive: z.boolean().nullish(),
-	botStepMode: z.enum( BOT_STEP_MODES ).nullish(),
 	autoCollapseSites: z.boolean().nullish(),
 	autoStartSiteOnChat: z.boolean().nullish(),
 	openChatOnSiteStart: z.boolean().nullish(),
@@ -231,7 +226,6 @@ const STORED_KEYS = [
 	[ 'sidebarChatOrder', 'sidebarChatOrder' ],
 	[ 'showRecentChats', 'showRecentChats' ],
 	[ 'confirmChatArchive', 'confirmChatArchive' ],
-	[ 'botStepMode', 'botStepMode' ],
 	[ 'autoCollapseSites', 'autoCollapseSites' ],
 	[ 'autoStartSiteOnChat', 'autoStartSiteOnChat' ],
 	[ 'openChatOnSiteStart', 'openChatOnSiteStart' ],
@@ -343,10 +337,6 @@ export async function readUserPreferences( {
 		sidebarChatSort,
 		showRecentChats: z.boolean().catch( showRecentChats ).parse( config.showRecentChats ),
 		confirmChatArchive: config.confirmChatArchive !== false,
-		botStepMode: z
-			.enum( BOT_STEP_MODES )
-			.catch( DEFAULT_BOT_STEP_MODE )
-			.parse( config.botStepMode ),
 		autoCollapseSites: z.boolean().catch( autoCollapseSites ).parse( config.autoCollapseSites ),
 		autoStartSiteOnChat: z
 			.boolean()

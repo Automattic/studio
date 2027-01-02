@@ -38,7 +38,6 @@ describe( 'settings preference helpers', () => {
 			openChatOnSiteStart: true,
 			batchAnnotations: true,
 			promptSuggestions: true,
-			botStepMode: 'summary',
 			hideFrontendAdminBar: false,
 		} );
 	} );

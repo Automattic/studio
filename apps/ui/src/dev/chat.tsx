@@ -3,9 +3,7 @@ import '@studio/ds/theme/base.css';
 import '@/index.css';
 import { useState } from 'react';
 import { Conversation } from '@/features/chats/session-view/conversation';
-import { BotStepPicker } from '@/features/chats/site-conversation/bot-step-picker';
 import { BotSteps, groupBotSteps } from '@/features/chats/site-conversation/bot-steps';
-import { botStepOptions } from '@/data/bot-step-preference';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
 import { BotStatusLine } from '@/features/chats/site-conversation/bot-status';
 import { BotAnswers, effectiveAnswers } from '@/features/chats/site-conversation/bot-answers';
@@ -159,25 +157,17 @@ function BotStepSample() {
 		],
 		{ activity: [ { agent: 'Baker Bot', run_id: 'active', label: 'Checking links' } ] }
 	);
-	const before = new URLSearchParams( location.search ).has( 'before' );
 	return (
-		<>
-			{ ! before && <BotStepPicker /> }
-			{ ( before ? botStepOptions().slice( 0, 1 ) : botStepOptions() ).map(
-				( { value, label } ) => (
-					<section key={ value } className={ styles.section }>
-						<h2 className={ styles.sectionTitle }>{ before ? 'Baker Bot' : label }</h2>
-						<UserTurn showActions={ false } text="Is the new menu live?" />
-						{ ! before && <BotSteps group={ byReply.get( 'reply' )! } mode={ value } /> }
-						<AssistantText
-							text="The new menu is live. I couldn’t check the draft page."
-							messageText="The new menu is live. I couldn’t check the draft page."
-						/>
-						{ ! before && <BotSteps group={ standalone.get( 'reply' )![ 0 ] } mode={ value } /> }
-					</section>
-				)
-			) }
-		</>
+		<section className={ styles.section }>
+			<h2 className={ styles.sectionTitle }>Baker Bot</h2>
+			<UserTurn showActions={ false } text="Is the new menu live?" />
+			<BotSteps group={ byReply.get( 'reply' )! } />
+			<AssistantText
+				text="The new menu is live. I couldn’t check the draft page."
+				messageText="The new menu is live. I couldn’t check the draft page."
+			/>
+			<BotSteps group={ standalone.get( 'reply' )![ 0 ] } />
+		</section>
 	);
 }
 

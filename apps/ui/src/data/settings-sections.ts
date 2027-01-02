@@ -322,10 +322,6 @@ function getStudioSections(
 						__( 'Approve for me' ),
 					],
 				},
-				{
-					...setting( 'navigate', __( 'Show bot steps' ), '', 'bot-steps' ),
-					aliases: [ __( 'Tool calls' ), __( 'Bot activity' ) ],
-				},
 				setting( 'navigate', __( 'Confirm before archiving chats' ), '', 'confirm-chat-archive' ),
 				{
 					...setting(
@@ -939,7 +935,7 @@ export function getSections(
 	const shown = ( id = '' ) =>
 		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) &&
 		( globalSkills || id !== 'skills' ) &&
-		( bots || ( id !== 'bots' && id !== 'automations' && id !== 'bot-steps' ) ) &&
+		( bots || ( id !== 'bots' && id !== 'automations' ) ) &&
 		( checkpoints || ! CHECKPOINT_IDS.has( id ) ) &&
 		( followUpPreference || id !== 'follow-up-behavior' ) &&
 		( chatArchivePreference || id !== 'confirm-chat-archive' );

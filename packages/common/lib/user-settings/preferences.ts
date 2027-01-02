@@ -10,10 +10,6 @@ export const DEFAULT_COLOR_SCHEME: ColorScheme = 'system';
 
 export const DEFAULT_HIDE_FRONTEND_ADMIN_BAR = false;
 
-export const BOT_STEP_MODES = [ 'never', 'summary', 'always' ] as const;
-export type BotStepMode = ( typeof BOT_STEP_MODES )[ number ];
-export const DEFAULT_BOT_STEP_MODE = 'summary' satisfies BotStepMode;
-
 export const PREVIEW_TOOLBAR_ACTIONS = [
 	'annotate',
 	'admin-bar',

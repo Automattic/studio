@@ -692,10 +692,22 @@ export interface SiteQuestionAnswer {
 	taskId?: string;
 }
 
+export interface SiteToolStep {
+	kind: 'call' | 'result';
+	callId?: string;
+	name?: string;
+	label?: string;
+	success?: boolean;
+	withheld?: boolean;
+	input?: unknown;
+	output?: string;
+}
+
 interface SiteTranscriptMessage {
 	id: string;
 	role: 'user' | 'assistant';
 	text: string;
+	mentions?: Mention[];
 	files?: SiteConversationFile[];
 	// The name and WordPress user ID of the person who wrote it.
 	author?: string;
@@ -704,6 +716,8 @@ interface SiteTranscriptMessage {
 	agent?: string;
 	// The turn a bot wrote it in.
 	runId?: string;
+	createdAt?: string;
+	step?: SiteToolStep;
 	// The conversation and turn a bot was in when it sent this one. Only for people who can read that one.
 	sentFrom?: { conversationId: string; runId?: string };
 	// What bots sent to other conversations from here, in the turn that wrote this message, or after it
@@ -1258,6 +1272,7 @@ export type SiteMember = {
 			// What applies in the conversation, and the part of it set there. The rest is inherited.
 			policy: SiteBotPolicy;
 			overrides: SiteBotPolicy;
+			policySource?: Record< string, string >;
 	  }
 );
 
@@ -1280,6 +1295,7 @@ export interface SiteBotAccess {
 export type SiteMemberAction =
 	| 'members'
 	| 'organizationMembers'
+	| 'updateSiteBotDefault'
 	| 'updateMember'
 	| 'addMember'
 	| 'removeMember'

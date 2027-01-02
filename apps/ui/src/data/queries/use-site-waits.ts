@@ -2,30 +2,62 @@ import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useConnector } from '@/data/core';
 import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
-import type { SiteDetails } from '@/data/core';
+import type { SiteConversation, SiteDetails } from '@/data/core';
 import type { SiteBotWait, SiteBotWaitAction, SiteConversationStatus } from '@studio/providers';
 
-type BotChatStatus = SiteConversationStatus & { canChatAgents?: string[] };
+type BotChatStatus = SiteConversationStatus & {
+	canChatAgents?: string[];
+	// How many messages the chat had, for where the next read starts.
+	messageCount?: number;
+	messages?: SiteConversation[ 'messages' ];
+};
 
 export function useBotChatStatus(
 	site: SiteDetails | undefined,
 	conversation?: string,
 	agent?: string,
-	active = false
+	active = false,
+	steps = false
 ) {
 	const connector = useConnector();
 	const remote = site?.liveRemote;
 	const enabled = !! ( site?.running && conversation && agent );
+	const client = useQueryClient();
+	const queryKey = [
+		...SITE_CONVERSATIONS_QUERY_KEY,
+		site?.id,
+		'botStatus',
+		conversation,
+		agent,
+		steps,
+	];
 	const query = useQuery( {
-		queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site?.id, 'botStatus', conversation, agent ],
-		queryFn: async (): Promise< BotChatStatus | null > =>
-			remote
-				? connector.getSiteConversation( remote.provider, remote.site.id, agent!, conversation! )
-				: ( ( await connector.runSitesAction( 'local', 'readBotChatStatus', {
-						site: site!.id,
-						conversation: conversation!,
-						agent: agent!,
-				  } ) ) as BotChatStatus | null ),
+		queryKey,
+		queryFn: async (): Promise< BotChatStatus | null > => {
+			if ( remote ) {
+				return connector.getSiteConversation(
+					remote.provider,
+					remote.site.id,
+					agent!,
+					conversation!
+				);
+			}
+			const previous = client.getQueryData< BotChatStatus | null >( queryKey );
+			const next = ( await connector.runSitesAction( 'local', 'readBotChatStatus', {
+				site: site!.id,
+				conversation: conversation!,
+				agent: agent!,
+				...( steps && { steps: 'true', known: String( previous?.messageCount ?? 0 ) } ),
+			} ) ) as BotChatStatus | null;
+			// Later reads only have the latest messages, so keep the ones from before them.
+			const first = next?.messages?.[ 0 ]?.id;
+			const older = previous?.messages?.findIndex( ( { id } ) => id === first ) ?? -1;
+			if ( ! next?.messages || older < 1 ) return next;
+			return {
+				...next,
+				messages: [ ...previous!.messages!.slice( 0, older ), ...next.messages ],
+			};
+		},
 		enabled,
 		// Each read of a local site starts WP-CLI, so only read often while something can change.
 		refetchInterval: ( { state: { data } } ) => {

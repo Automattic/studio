@@ -94,7 +94,7 @@ async function openLibraryBlueprint(
 	return inTempDir( async ( tempDir ) => {
 		const filePath = path.join( tempDir, 'blueprint.json' );
 		await fs.promises.writeFile( filePath, JSON.stringify( entry.blueprint ) );
-		return { blueprint: validateBlueprint( entry.blueprint ), path: filePath };
+		return { blueprint: await validateBlueprint( entry.blueprint ), path: filePath };
 	} );
 }
 
@@ -191,7 +191,7 @@ async function openUrl( url: string, options: OpenBlueprintOptions ): Promise< O
 	return inTempDir( async ( tempDir ) => {
 		const filePath = path.join( tempDir, 'blueprint.json' );
 		await fs.promises.writeFile( filePath, contents );
-		return { blueprint: parseBlueprint( contents.toString( 'utf8' ) ), path: filePath };
+		return { blueprint: await parseBlueprint( contents.toString( 'utf8' ) ), path: filePath };
 	} );
 }
 
@@ -207,7 +207,7 @@ async function openPath( filePath: string, blueprintOnly?: boolean ): Promise< O
 		return openZip( filePath, blueprintOnly );
 	}
 	return {
-		blueprint: parseBlueprint( await file.readFile( 'utf8' ) ),
+		blueprint: await parseBlueprint( await file.readFile( 'utf8' ) ),
 		path: filePath,
 		...noCleanup,
 	};
@@ -215,7 +215,7 @@ async function openPath( filePath: string, blueprintOnly?: boolean ): Promise< O
 
 async function openFile( filePath: string ): Promise< OpenedBlueprint > {
 	const contents = await fs.promises.readFile( filePath, 'utf8' );
-	return { blueprint: parseBlueprint( contents ), path: filePath, ...noCleanup };
+	return { blueprint: await parseBlueprint( contents ), path: filePath, ...noCleanup };
 }
 
 function openZip(
@@ -237,7 +237,7 @@ function isZip( contents: Buffer ): boolean {
 	return contents.subarray( 0, 2 ).toString( 'latin1' ) === 'PK';
 }
 
-function parseBlueprint( contents: string ): Blueprint {
+async function parseBlueprint( contents: string ): Promise< Blueprint > {
 	let data: unknown;
 	try {
 		data = JSON.parse( contents );

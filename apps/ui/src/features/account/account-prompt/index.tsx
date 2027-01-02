@@ -36,6 +36,7 @@ export function AccountPrompt( {
 	onContinue,
 	onSkip,
 	secondaryLabel,
+	leadAction,
 	busy,
 	disabled,
 	flush,
@@ -55,6 +56,7 @@ export function AccountPrompt( {
 	onContinue?: () => void;
 	onSkip?: () => void;
 	secondaryLabel?: string;
+	leadAction?: { label: string; onClick: () => void };
 	busy?: boolean;
 	disabled?: boolean;
 	/** Drops the offsets that space it inside a dialog, for a container that spaces it already. */
@@ -89,6 +91,16 @@ export function AccountPrompt( {
 	const actions = (
 		<>
 			{ beforeActions }
+			{ leadAction && (
+				<Button
+					variant="accent"
+					size="xl"
+					disabled={ busy || disabled }
+					onClick={ leadAction.onClick }
+				>
+					{ leadAction.label }
+				</Button>
+			) }
 			{ onContinue ? (
 				<Button
 					variant="accent"
@@ -106,10 +118,11 @@ export function AccountPrompt( {
 					analytics={ context }
 					scope={ scope }
 					disabled={ busy || disabled }
+					secondary={ Boolean( leadAction ) }
 					onAuthenticateStart={ onAuthenticateStart }
 				/>
 			) }
-			{ onSkip && (
+			{ onSkip && ! leadAction && (
 				<Button variant="muted-ghost" disabled={ busy || disabled } onClick={ onSkip }>
 					{ secondaryLabel ?? __( 'Not now' ) }
 				</Button>

@@ -17,6 +17,7 @@ const memberListSchema = z.object( {
 			avatar_url: z.string().optional(),
 			policy: policySchema.optional(),
 			overrides: policySchema.optional(),
+			policy_source: z.record( z.string(), z.string() ).optional(),
 			inherited: z.boolean().optional(),
 			can_chat: z.boolean().optional(),
 		} )
@@ -24,7 +25,10 @@ const memberListSchema = z.object( {
 } );
 
 const membersSchema = memberListSchema.extend( { can_update: z.boolean() } );
-const organizationPageSchema = memberListSchema.extend( { has_more: z.boolean() } );
+const organizationPageSchema = memberListSchema.extend( {
+	has_more: z.boolean(),
+	can_update: z.boolean().optional(),
+} );
 
 const conversation = z.string().min( 1 );
 // A channel's own settings, or those of one conversation.
@@ -56,6 +60,7 @@ const accessInput = agentInput.extend( {
 const ACTIONS: readonly string[] = [
 	'members',
 	'organizationMembers',
+	'updateSiteBotDefault',
 	'updateMember',
 	'addMember',
 	'removeMember',
@@ -122,7 +127,7 @@ async function grantAgentAccess(
 		: runAbility( 'agents/grant-agent-access', { agent, user_id, role: 'operator' } );
 }
 
-function runAction(
+async function runAction(
 	action: Exclude< SiteMemberAction, 'organizationMembers' | 'listAgentUsers' >,
 	input: Record< string, string >,
 	runAbility: RunAbility
@@ -136,6 +141,20 @@ function runAction(
 	if ( action === 'revokeAgentAccess' ) {
 		return runAbility( 'agents/revoke-agent-access', accessInput.parse( input ) );
 	}
+	if ( action === 'updateSiteBotDefault' ) {
+		const { bot, policy } = updateInput.parse( input );
+		const scope = { type: 'site' };
+		const listed = organizationPageSchema.safeParse(
+			await runAbility( 'agents/list-members', { scope } )
+		);
+		if ( ! listed.data?.can_update ) return { error: 'ability_invalid_permissions' };
+		return runAbility( 'agents/update-member', {
+			scope,
+			member: `agent:${ bot }`,
+			operation: policy === null ? 'remove' : 'set',
+			...( policy !== null && { policy } ),
+		} );
+	}
 	if ( action !== 'updateMember' ) {
 		return runAbility( 'agents/update-member', {
 			scope: scopeOf( input ),
@@ -144,8 +163,15 @@ function runAction(
 		} );
 	}
 	const { bot, policy } = updateInput.parse( input );
+	const scope = scopeOf( input );
+	if ( policy?.continue === 'addressed' ) {
+		const listed = membersSchema.safeParse( await runAbility( 'agents/list-members', { scope } ) );
+		if ( ! listed.data?.members.some( ( member ) => member.policy_source !== undefined ) ) {
+			return { error: 'outdated_agents_api' };
+		}
+	}
 	return runAbility( 'agents/update-member', {
-		scope: scopeOf( input ),
+		scope,
 		member: `agent:${ bot }`,
 		operation: 'set',
 		...( policy !== null && { policy } ),
@@ -196,6 +222,7 @@ function toMember( {
 	avatar_url: avatar,
 	policy,
 	overrides,
+	policy_source: policySource,
 	inherited,
 	can_chat: canChat,
 }: z.infer< typeof memberListSchema >[ 'members' ][ number ] ): SiteMembers[ 'members' ][ number ] {
@@ -208,6 +235,7 @@ function toMember( {
 				avatar,
 				policy: policy ?? {},
 				overrides: overrides ?? {},
+				...( policySource && { policySource } ),
 				inherited,
 				...( canChat !== undefined && { canChat } ),
 		  }
@@ -247,7 +275,7 @@ async function listOrganizationMembers( runAbility: RunAbility ): Promise< SiteM
 			);
 		}
 		members.push( ...page.data.members.map( toMember ) );
-		if ( ! page.data.has_more ) return { members, canUpdate: false };
+		if ( ! page.data.has_more ) return { members, canUpdate: page.data.can_update === true };
 		if ( ! page.data.members.length ) {
 			throw new RemoteSiteError( failureMessage( undefined ), 'site_members' );
 		}

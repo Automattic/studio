@@ -1,6 +1,7 @@
 import { ThreadOrigin } from '../threads/thread-origin';
 import { getMentions, mentionPattern, writeMention } from '@studio/agent/protocol/bot-mention';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
+import { DEFAULT_BOT_STEP_MODE } from '@studio/common/lib/user-settings/preferences';
 import { Button, ToolbarButton, VisuallyHidden } from '@studio/ds';
 import {
 	ChevronRightIcon,
@@ -17,6 +18,7 @@ import {
 	useEffect,
 	useEffectEvent,
 	useLayoutEffect,
+	useMemo,
 	useRef,
 	useState,
 	type ComponentProps,
@@ -63,11 +65,7 @@ import {
 	truncateText,
 } from '@/features/annotations';
 import type { ComposerAttachment } from '@/data/use-composer-attachments';
-import {
-	AssistantText,
-	MessageAttachments,
-	UserTurn,
-} from '@/features/chats/session-view/conversation/message';
+import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
 import conversationStyles from '@/features/chats/session-view/conversation/style.module.css';
 import { StartingActivity } from '@/features/chats/session-view/conversation/trace';
 import { SessionFrame } from '@/features/chats/session-view/session-frame';
@@ -84,7 +82,10 @@ import {
 	type ThreadTarget,
 } from '@/features/composer';
 import { ApprovalCard } from './approval-card';
-import { BotStatusLine } from './bot-status';
+import { BotStatusLine, workingBotsLabel } from './bot-status';
+import { BotStepPicker } from './bot-step-picker';
+import { BotSteps, groupBotSteps } from './bot-steps';
+import { replyRecipients, shouldShowNoBotAsked } from './reply-recipients';
 import { useRequestChatWait, useWaitBotAccess } from '@/data/queries/use-site-waits';
 import { SiteQuestion } from './question';
 import { ChannelActions } from './channel-actions';
@@ -102,6 +103,7 @@ function SiteMembersDialog( {
 	site,
 	conversationId,
 	channelId,
+	channelName,
 	threadOf,
 	agentId,
 	viewer,
@@ -112,6 +114,7 @@ function SiteMembersDialog( {
 	site: SiteDetails;
 	conversationId: string;
 	channelId?: string;
+	channelName?: string;
 	threadOf?: string;
 	agentId?: string;
 	viewer?: string | null;
@@ -130,6 +133,8 @@ function SiteMembersDialog( {
 	return (
 		<MembersDialog
 			members={ members }
+			channelName={ channelName }
+			thread={ !! threadOf }
 			showBotAccess={ showBotAccess }
 			member={ member }
 			onSave={ save }
@@ -170,12 +175,21 @@ function ThreadLink( {
 	thread,
 	leading,
 	findAuthor,
+	locale,
 }: {
 	siteId: string;
 	leading: boolean;
 	thread: NonNullable< Message[ 'thread' ] >;
 	findAuthor: ComponentProps< typeof ThreadDetails >[ 'findAuthor' ];
+	locale: string;
 } ) {
+	const working = [ ...new Set( thread.activeAgents ) ];
+	const workingLabel = working.length
+		? workingBotsLabel(
+				working.map( ( id ) => findAuthor( 'bot', id )?.name || id ),
+				new Intl.ListFormat( locale )
+		  )
+		: undefined;
 	return (
 		<Link
 			className={ threadStyles.threadLink }
@@ -184,7 +198,12 @@ function ThreadLink( {
 			to="/sites/$siteId/conversations/$conversationId"
 			params={ { siteId, conversationId: thread.id } }
 		>
-			<ThreadDetails thread={ thread } fromMessage findAuthor={ findAuthor } />
+			<ThreadDetails
+				thread={ thread }
+				fromMessage
+				findAuthor={ findAuthor }
+				workingLabel={ workingLabel }
+			/>
 		</Link>
 	);
 }
@@ -309,6 +328,7 @@ function EarlierMessages( {
 	firstId,
 	scrollNode,
 	reveal,
+	few,
 }: {
 	site: SiteDetails;
 	conversationId: string;
@@ -316,6 +336,8 @@ function EarlierMessages( {
 	firstId?: string;
 	scrollNode: HTMLElement | null;
 	reveal?: string;
+	// Bots' steps can fill a page, leaving hardly any messages to read.
+	few: boolean;
 } ) {
 	const load = useLoadEarlierMessages( site, conversationId );
 	const [ loading, setLoading ] = useState( false );
@@ -390,6 +412,15 @@ function EarlierMessages( {
 		attemptedReveal.current = { id: reveal, before: earlier, pages: pages + 1 };
 		void loadForReveal();
 	}, [ reveal, earlier, loading ] );
+	const filled = useRef< { before: number; pages: number } >( null );
+	useEffect( () => {
+		const pages = filled.current?.pages ?? 0;
+		// A chat can have thousands of steps, so the button loads the rest.
+		if ( ! few || reveal || ! earlier || loading || pages === 3 ) return;
+		if ( filled.current?.before === earlier ) return;
+		filled.current = { before: earlier, pages: pages + 1 };
+		void loadForReveal();
+	}, [ few, reveal, earlier, loading ] );
 	const status = (
 		<VisuallyHidden role="status">
 			{ loaded ? __( 'Earlier messages loaded' ) : null }
@@ -484,8 +515,19 @@ export function SiteConversationView( {
 	const findMissingAgents = useFindMissingAgents( site );
 	const locale = useUserLocale() ?? navigator.language;
 	const members = useSiteConversationMembers( site, conversationId, !! data );
+	const reportsPolicies =
+		!! ( data && 'fromChannel' in data ) &&
+		!! members?.some( ( member ) => member.type === 'bot' && member.policySource !== undefined );
 	const people = members?.filter( ( member ) => member.type === 'person' );
-	const multiplayer = useUserPreferences().data?.multiplayer;
+	const getRecipients = ( text: string, thread?: { id: string } ) =>
+		replyRecipients(
+			text,
+			members,
+			data,
+			thread && data?.messages.find( ( message ) => message.id === thread.id )
+		);
+	const { data: preferences } = useUserPreferences();
+	const { multiplayer, botStepMode = DEFAULT_BOT_STEP_MODE } = preferences ?? {};
 	const sharedTranscript = !! multiplayer && !! ( data?.channelId || isChannel || isThread );
 	const identifyPeople = sharedTranscript && data?.viewer !== undefined;
 	const membersByKey = new Map( members?.map( ( member ) => [ memberKey( member ), member ] ) );
@@ -540,20 +582,31 @@ export function SiteConversationView( {
 				message.id !== data.origin?.message.id
 		) ?? [];
 	const requestWait = useRequestChatWait( site, conversationId, refetch );
+	const isOwnMessage = ( { authorId }: Message ) =>
+		!! authorId && data?.viewer === `user:${ authorId }`;
 	const messageName = ( message: Message ) => {
 		const person = message.role === 'user';
 		const member = findAuthor(
 			person ? 'person' : 'bot',
 			person ? message.authorId : message.agent
 		);
-		const own = !! message.authorId && data?.viewer === `user:${ message.authorId }`;
+		const own = isOwnMessage( message );
 		return person
 			? message.author || member?.name || ( own ? __( 'You' ) : __( 'Unknown person' ) )
 			: message.author || member?.name || message.agent || __( 'Bot' );
 	};
 	const origin = multiplayer && isThread ? data?.origin : undefined;
 	// The message a thread started from shows above it.
-	const shown = data?.messages.filter( ( row ) => row.id !== origin?.message.id ) ?? [];
+	const shown =
+		data?.messages.filter( ( row ) => ! row.step && row.id !== origin?.message.id ) ?? [];
+	const steps = useMemo(
+		() => groupBotSteps( multiplayer ? data?.messages ?? [] : [], data ?? {} ),
+		[ data, multiplayer ]
+	);
+	const renderSteps = ( after: string ) =>
+		steps.standalone
+			.get( after )
+			?.map( ( group ) => <BotSteps key={ group.id } group={ group } mode={ botStepMode } /> );
 	// A thread already links to the channel it's in.
 	const sentFromElsewhere = ( { sentFrom }: Message ) =>
 		multiplayer &&
@@ -574,8 +627,8 @@ export function SiteConversationView( {
 	const linkedId = multiplayer && hash.startsWith( 'message-' ) ? hash.slice( 8 ) : undefined;
 	const linkedMessage =
 		linkedRun || linkedId
-			? data?.messages.find( ( { id, runId } ) =>
-					linkedRun ? runId === linkedRun : id === linkedId
+			? data?.messages.find(
+					( { id, runId, step } ) => ! step && ( linkedRun ? runId === linkedRun : id === linkedId )
 			  )?.id
 			: undefined;
 	const [ unansweredRun, setUnansweredRun ] = useState< string >();
@@ -591,6 +644,8 @@ export function SiteConversationView( {
 		loaded: ! paused,
 	} );
 	const draftKey = `site-conversation:${ siteId }/${ conversationId }`;
+	const [ unanswered, setUnanswered ] = useState< { key: string; id: string } >();
+	const latestSend = useRef< string | undefined >( undefined );
 	const [ fileError, setFileError ] = useState< { key: string; message: string } >();
 	const answerInFlight = useRef( false );
 	const [ pendingAnswer, setPendingAnswer ] = useState< string >();
@@ -610,6 +665,25 @@ export function SiteConversationView( {
 			.filter( ( approval ) => approval.canApprove || approval.canDecline )
 			.map( ( approval ) => approval.agent || data?.agentId || '' ),
 	];
+	// A direct channel's bot always answers, and so does the bot of a chat outside channels.
+	const directBotChat = channel?.direct
+		? !! members?.some( ( member ) => member.type === 'bot' && member.canChat !== false )
+		: !! data?.agentId && ! ( data.channelId || data.isMain || isChannel || isThread );
+	const repliesInThread = isChannel && channel?.effectiveBotReplies === 'per-message';
+	const sendingToBot = sending.some( ( { arrived, mentions } ) => {
+		if ( data?.activeAgents === undefined ) return true;
+		if ( arrived || repliesInThread ) return false;
+		return (
+			directBotChat ||
+			mentions.some( ( { type, id } ) => {
+				if ( type !== 'agent' ) return false;
+				const member = membersByKey.get( `agent:${ id }` );
+				return member?.type === 'bot'
+					? member.canChat !== false
+					: agents?.some( ( agent ) => agent.id === id );
+			} )
+		);
+	} );
 	const privateWaitAccess = useWaitBotAccess(
 		! data?.channelId && ! isError ? site : undefined,
 		( data?.waitingAgents ?? [] ).flatMap( ( { agent } ) => {
@@ -744,13 +818,33 @@ export function SiteConversationView( {
 			} );
 		}
 		const message = { text: prompt.replace( mentionPattern, '@$1' ), mentions };
+		// The site says at once that nobody will answer, but only ends this request after the answers.
+		const postDirectly =
+			reportsPolicies &&
+			! members?.some(
+				( member ) => member.type === 'bot' && member.policy.respond === 'always'
+			) &&
+			! getRecipients( prompt, thread ).length;
 		const id = crypto.randomUUID();
+		latestSend.current = id;
+		setUnanswered( undefined );
+		const report = ( responders: string[] | undefined, history: Message[] ) => {
+			if (
+				latestSend.current === id &&
+				shouldShowNoBotAsked( responders, members, mentions, history, data?.viewer )
+			)
+				setUnanswered( { key: draftKey, id } );
+		};
 		const post = async () => {
 			const files = attachments?.length ? await uploadFiles( attachments ) : undefined;
 			const turn = files ? { ...message, files } : message;
 			if ( ! thread ) {
 				prepareSend( id );
-				await send( id, turn, onNoteArrived );
+				const responders = await send( id, turn, onNoteArrived, postDirectly );
+				report( responders, [
+					...( data?.origin ? [ data.origin.message ] : [] ),
+					...( data?.messages ?? [] ),
+				] );
 				onNoteArrived?.();
 				return;
 			}
@@ -764,8 +858,13 @@ export function SiteConversationView( {
 				known?.sourceId === thread.id ? known.threadId : undefined
 			);
 			replyingThread.current = { sourceId: thread.id, threadId };
-			await sendThreadReply( threadId, turn, ( error ) =>
-				toast.error( __( 'No answer from the site' ), { description: getErrorMessage( error ) } )
+			await sendThreadReply(
+				threadId,
+				turn,
+				( error ) =>
+					toast.error( __( 'No answer from the site' ), { description: getErrorMessage( error ) } ),
+				report,
+				postDirectly
 			);
 		};
 		return post().catch( ( error: unknown ) => {
@@ -920,6 +1019,7 @@ export function SiteConversationView( {
 				site={ site }
 				conversationId={ conversationId }
 				channelId={ mainChannelId }
+				channelName={ mainChannelId ? channelName : undefined }
 				threadOf={ mainChannelId ? undefined : data.channelId }
 				viewer={ data.viewer }
 				agentId={ data.agentId }
@@ -985,6 +1085,7 @@ export function SiteConversationView( {
 					joined={ !! joinedThread }
 				/>
 			) }
+			{ ( steps.byReply.size > 0 || steps.standalone.size > 0 ) && <BotStepPicker /> }
 			{ data && site ? <MembersButton>{ renderMembers }</MembersButton> : null }
 		</div>
 	);
@@ -1023,13 +1124,14 @@ export function SiteConversationView( {
 							}
 							name={ ( id ) => findAuthor( 'bot', id )?.name || id || __( 'A bot' ) }
 							locale={ locale }
-							sending={ !! sending.length && ! needsYouAgents.length }
+							sending={ sendingToBot && ! needsYouAgents.length }
 							canChat={ canControlWait }
 							requestWait={ requestWait }
 							onLeave={ () => composer.current?.focus() }
 						/>
 						<Composer
 							ref={ composer }
+							noBotAsked={ unanswered?.key === draftKey }
 							siteFiles
 							fallbackNotice={
 								fileError?.key === draftKey
@@ -1119,7 +1221,9 @@ export function SiteConversationView( {
 							{ origin && (
 								<>
 									<ThreadOrigin
+										own={ identifyPeople && isOwnMessage( origin.message ) }
 										text={ origin.message.text }
+										files={ origin.message.files }
 										author={ {
 											type: origin.message.role === 'user' ? 'person' : 'bot',
 											id:
@@ -1137,9 +1241,7 @@ export function SiteConversationView( {
 										above={
 											site && originSentFrom && <SentFrom site={ site } from={ originSentFrom } />
 										}
-									>
-										<MessageAttachments files={ origin.message.files } />
-									</ThreadOrigin>
+									/>
 									<div className={ threadStyles.replyDivider }>
 										{ replyCountLabel( origin.replyCount ) }
 									</div>
@@ -1154,11 +1256,14 @@ export function SiteConversationView( {
 									firstId={ shown[ 0 ]?.id }
 									scrollNode={ scrollNode }
 									reveal={ linkedMessage ? undefined : target }
+									few={ shown.length < 10 && data.messages.some( ( { step } ) => step ) }
 								/>
 							) }
+							{ renderSteps( '' ) }
+							{ origin && renderSteps( origin.message.id ) }
 							{ groupMessages( shown, identifyPeople ).map( ( [ first, ...rest ] ) => {
 								const person = first.role === 'user';
-								const own = !! first.authorId && data.viewer === `user:${ first.authorId }`;
+								const own = isOwnMessage( first );
 								const peer = person && identifyPeople && ! own;
 								const bot = ! person && sharedTranscript;
 								const member = membersByKey.get(
@@ -1205,6 +1310,9 @@ export function SiteConversationView( {
 											return (
 												<Fragment key={ id }>
 													{ site && sentFrom && <SentFrom site={ site } from={ sentFrom } /> }
+													{ steps.byReply.has( id ) && (
+														<BotSteps group={ steps.byReply.get( id )! } mode={ botStepMode } />
+													) }
 													{ role === 'user' ? (
 														<UserTurn
 															entryId={ id }
@@ -1270,8 +1378,10 @@ export function SiteConversationView( {
 															thread={ thread }
 															leading={ peer || bot }
 															findAuthor={ findAuthor }
+															locale={ locale }
 														/>
 													) }
+													{ renderSteps( id ) }
 												</Fragment>
 											);
 										} ) }

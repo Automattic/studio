@@ -3,10 +3,15 @@ import '@studio/ds/theme/base.css';
 import '@/index.css';
 import { useState } from 'react';
 import { Conversation } from '@/features/chats/session-view/conversation';
+import { BotStepPicker } from '@/features/chats/site-conversation/bot-step-picker';
+import { BotSteps, groupBotSteps } from '@/features/chats/site-conversation/bot-steps';
+import { botStepOptions } from '@/data/bot-step-preference';
+import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
 import { BotStatusLine } from '@/features/chats/site-conversation/bot-status';
+import { BotAnswers, effectiveAnswers } from '@/features/chats/site-conversation/bot-answers';
 import { Composer } from '@/features/composer';
 import { DEFAULT_PROVIDER_ID, getDefaultAiModel } from '@studio/providers';
-import type { SiteConversationStatus } from '@studio/providers';
+import type { SiteBotPolicy, SiteConversationStatus } from '@studio/providers';
 import { chatSamples, sampleImage, type ChatSample } from './chat-samples';
 import { renderPlayground } from './playground';
 import styles from './style.module.css';
@@ -97,37 +102,183 @@ const statuses: [ string, SiteConversationStatus ][] = [
 		},
 	],
 ];
-const showStatuses = new URLSearchParams( location.search ).has( 'bot-status' );
+function BotStepSample() {
+	const earlier = new Date( startedAt - 32_000 ).toISOString();
+	const { byReply, standalone } = groupBotSteps(
+		[
+			{
+				id: 'c1',
+				runId: 'review',
+				role: 'assistant',
+				text: '',
+				createdAt: earlier,
+				step: {
+					kind: 'call',
+					callId: 'one',
+					label: 'Reading a file',
+					name: 'read',
+					input: { menu: 'primary' },
+				},
+			},
+			{
+				id: 'r1',
+				runId: 'review',
+				role: 'assistant',
+				text: '',
+				step: { kind: 'result', callId: 'one', output: 'Home, Menu, Reservations', success: true },
+			},
+			{
+				id: 'r2',
+				runId: 'review',
+				role: 'assistant',
+				text: '',
+				step: {
+					kind: 'result',
+					callId: 'two',
+					label: 'Running a command',
+					name: 'bash',
+					success: false,
+					withheld: true,
+				},
+			},
+			{
+				id: 'reply',
+				runId: 'review',
+				role: 'assistant',
+				text: 'The new menu is live. I couldn’t check the draft page.',
+				createdAt: new Date( startedAt ).toISOString(),
+			},
+			{
+				id: 'c3',
+				runId: 'active',
+				role: 'assistant',
+				text: '',
+				createdAt: new Date( startedAt ).toISOString(),
+				step: { kind: 'call', callId: 'three', label: 'Searching files', name: 'grep' },
+			},
+		],
+		{ activity: [ { agent: 'Baker Bot', run_id: 'active', label: 'Checking links' } ] }
+	);
+	const before = new URLSearchParams( location.search ).has( 'before' );
+	return (
+		<>
+			{ ! before && <BotStepPicker /> }
+			{ ( before ? botStepOptions().slice( 0, 1 ) : botStepOptions() ).map(
+				( { value, label } ) => (
+					<section key={ value } className={ styles.section }>
+						<h2 className={ styles.sectionTitle }>{ before ? 'Baker Bot' : label }</h2>
+						<UserTurn showActions={ false } text="Is the new menu live?" />
+						{ ! before && <BotSteps group={ byReply.get( 'reply' )! } mode={ value } /> }
+						<AssistantText
+							text="The new menu is live. I couldn’t check the draft page."
+							messageText="The new menu is live. I couldn’t check the draft page."
+						/>
+						{ ! before && <BotSteps group={ standalone.get( 'reply' )![ 0 ] } mode={ value } /> }
+					</section>
+				)
+			) }
+		</>
+	);
+}
+
+const answerSamples: [ string, SiteBotPolicy, { inherits?: boolean }? ][] = [
+	[
+		'In a channel that follows everywhere',
+		{ respond: 'mention', continue: 'addressed' },
+		{ inherits: true },
+	],
+	[ 'When mentioned', { respond: 'mention', continue: 'addressed' } ],
+	[ 'A mention in every message', { respond: 'mention' } ],
+	[ 'When it fits a rule', { respond: 'always', criteria: 'Questions about the menu' } ],
+	[ 'Custom', { respond: 'always', start: 'command' } ],
+];
+
+function BotAnswerSamples() {
+	const [ changed, setChanged ] = useState< Record< string, SiteBotPolicy | undefined > >( {} );
+	return answerSamples.map( ( [ title, policy, { inherits } = {} ] ) => (
+		<section key={ title } className={ styles.section }>
+			<h2 className={ styles.sectionTitle }>{ title }</h2>
+			<BotAnswers
+				bot={ {
+					type: 'bot',
+					id: 'franklin',
+					name: 'Franklin',
+					policy,
+					overrides: {},
+					policySource: {},
+				} }
+				members={ [] }
+				answers={ changed[ title ] ?? effectiveAnswers( policy ) }
+				local={ false }
+				readOnly={ false }
+				disabled={ false }
+				reset={ false }
+				inherits={ inherits }
+				unchanged={ ! changed[ title ] }
+				onReset={ () => setChanged( { ...changed, [ title ]: undefined } ) }
+				onChange={ ( answers ) => setChanged( { ...changed, [ title ]: answers } ) }
+			/>
+		</section>
+	) );
+}
+
+const params = new URLSearchParams( location.search );
+const showSteps = params.has( 'bot-steps' );
+const showStatuses = params.has( 'bot-status' );
+const showRouting = params.has( 'bot-routing' );
 renderPlayground(
-	showStatuses
+	showSteps
+		? 'Site bot steps'
+		: showRouting
+		? 'When a bot answers'
+		: showStatuses
 		? 'Bot status beside the composer'
 		: decisions
 		? 'Questions and approvals'
 		: 'Chat transcript',
-	showStatuses
-		? statuses.map( ( [ title, status ] ) => (
-				<section key={ title } className={ styles.section }>
-					<h2 className={ styles.sectionTitle }>{ title }</h2>
-					<BotStatusLine
-						status={ status }
-						name={ ( id ) => id }
-						locale="en"
-						canChat={ () => true }
-						requestWait={ async ( { wait_id: id } ) => {
-							if ( id === 'fails' ) throw new Error();
-							return 'accepted';
-						} }
-					/>
-					<Composer
-						busy={ false }
-						autoFocus={ false }
-						model={ getDefaultAiModel( DEFAULT_PROVIDER_ID ) }
-						onSend={ async () => {} }
-						onInterrupt={ async () => {} }
-					/>
-				</section>
-		  ) )
-		: samples.map( ( sample ) => <Sample key={ sample.title } sample={ sample } /> ),
+	showSteps ? (
+		<BotStepSample />
+	) : showRouting ? (
+		<>
+			<BotAnswerSamples />
+			<section className={ styles.section }>
+				<h2 className={ styles.sectionTitle }>No bot asked</h2>
+				<Composer
+					busy={ false }
+					autoFocus={ false }
+					model={ getDefaultAiModel( DEFAULT_PROVIDER_ID ) }
+					noBotAsked
+					onSend={ async () => {} }
+					onInterrupt={ async () => {} }
+				/>
+			</section>
+		</>
+	) : showStatuses ? (
+		statuses.map( ( [ title, status ] ) => (
+			<section key={ title } className={ styles.section }>
+				<h2 className={ styles.sectionTitle }>{ title }</h2>
+				<BotStatusLine
+					status={ status }
+					name={ ( id ) => id }
+					locale="en"
+					canChat={ () => true }
+					requestWait={ async ( { wait_id: id } ) => {
+						if ( id === 'fails' ) throw new Error();
+						return 'accepted';
+					} }
+				/>
+				<Composer
+					busy={ false }
+					autoFocus={ false }
+					model={ getDefaultAiModel( DEFAULT_PROVIDER_ID ) }
+					onSend={ async () => {} }
+					onInterrupt={ async () => {} }
+				/>
+			</section>
+		) )
+	) : (
+		samples.map( ( sample ) => <Sample key={ sample.title } sample={ sample } /> )
+	),
 	{
 		readLocalMediaFile: async ( path ) => ( {
 			name: path,

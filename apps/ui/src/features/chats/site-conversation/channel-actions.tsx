@@ -3,10 +3,12 @@ import { EllipsisVerticalIcon, TrashIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState } from 'react';
 import { useSessionsBusy } from '@/data/agent-runs/use-agent-run';
+import { useConnector } from '@/data/core';
 import { errorMessage, toast } from '@/data/app-messages';
 import { useCheckChannelAccess, useRemoveChannel } from '@/data/queries/use-site-conversations';
 import { ConfirmDialog } from '@/features/dialogs';
 import { ChannelDialog } from './channel-dialog';
+import { LiveChannelBots, LocalChannelBots } from './channel-bots';
 import { useForgetSiteChats } from './use-forget-site-chats';
 import { useLazyActionsMenu } from './use-lazy-actions-menu';
 import type { SiteDetails } from '@/data/core';
@@ -17,6 +19,7 @@ export function ChannelActions(
 		| Parameters< typeof LiveChannelActions >[ 0 ]
 		| {
 				local: {
+					id: string;
 					name: string;
 					rename: ( name: string ) => Promise< void >;
 					remove: () => Promise< void >;
@@ -33,12 +36,14 @@ export function ChannelActions(
 }
 
 function LocalChannelActions( {
+	id,
 	name,
 	rename,
 	remove,
 	newThread,
 	sessionIds,
 }: {
+	id: string;
 	name: string;
 	rename: ( name: string ) => Promise< void >;
 	remove: () => Promise< void >;
@@ -47,7 +52,8 @@ function LocalChannelActions( {
 } ) {
 	const busy = useSessionsBusy( sessionIds );
 	const trigger = useRef< HTMLButtonElement >( null );
-	const [ action, setAction ] = useState< 'rename' | 'delete' >();
+	const [ action, setAction ] = useState< 'bots' | 'rename' | 'delete' >();
+	const connector = useConnector();
 	return (
 		<>
 			<Menu.Root modal={ false }>
@@ -72,13 +78,27 @@ function LocalChannelActions( {
 					>
 						{ __( 'New thread' ) }
 					</Menu.Item>
+					{ connector.getOrganizationChatMembers && (
+						<Menu.Item onClick={ () => setAction( 'bots' ) }>
+							{ __( 'Bots in this channel' ) }
+						</Menu.Item>
+					) }
 					<Menu.Item onClick={ () => setAction( 'rename' ) }>{ __( 'Rename channel' ) }</Menu.Item>
+					<Menu.Separator />
 					<Menu.Item destructive disabled={ busy } onClick={ () => setAction( 'delete' ) }>
 						<TrashIcon />
 						{ __( 'Delete channel' ) }
 					</Menu.Item>
 				</Menu.Popup>
 			</Menu.Root>
+			{ action === 'bots' && (
+				<LocalChannelBots
+					id={ id }
+					name={ name }
+					returnFocus={ trigger }
+					onClose={ () => setAction( undefined ) }
+				/>
+			) }
 			{ action === 'rename' && (
 				<ChannelDialog
 					local={ { name, save: rename } }
@@ -120,6 +140,7 @@ function LiveChannelActions( {
 	const check = useCheckChannelAccess();
 	const trigger = useRef< HTMLButtonElement >( null );
 	const [ editing, setEditing ] = useState( false );
+	const [ botsOpen, setBotsOpen ] = useState( false );
 	const [ deleting, setDeleting ] = useState( false );
 	const remove = useRemoveChannel( site, channel );
 	const forgetChats = useForgetSiteChats( site.id );
@@ -158,6 +179,9 @@ function LiveChannelActions( {
 					{ access?.canUpdate && (
 						<Menu.Item onClick={ () => setEditing( true ) }>{ __( 'Channel settings' ) }</Menu.Item>
 					) }
+					<Menu.Item onClick={ () => setBotsOpen( true ) }>
+						{ __( 'Bots in this channel' ) }
+					</Menu.Item>
 					{ viewer && (
 						<Menu.Item disabled={ remove.pending } onClick={ () => setLeaving( viewer ) }>
 							{ __( 'Leave channel' ) }
@@ -165,7 +189,7 @@ function LiveChannelActions( {
 					) }
 					{ access?.canDelete && (
 						<>
-							{ ( access.canUpdate || viewer ) && <Menu.Separator /> }
+							<Menu.Separator />
 							<Menu.Item
 								destructive
 								disabled={ remove.pending }
@@ -176,15 +200,11 @@ function LiveChannelActions( {
 							</Menu.Item>
 						</>
 					) }
-					{ ! access?.canUpdate && ! access?.canDelete && ! viewer && (
+					{ ! access && (
 						<Menu.Item disabled>
 							{ checking && <Spinner /> }
 							<span role="status">
-								{ checking
-									? __( 'Checking access…' )
-									: access
-									? __( 'No channel actions available' )
-									: __( 'Couldn’t check access' ) }
+								{ checking ? __( 'Checking access…' ) : __( 'Couldn’t check access' ) }
 							</span>
 						</Menu.Item>
 					) }
@@ -236,6 +256,15 @@ function LiveChannelActions( {
 						} )
 					}
 					onConfirm={ () => remove.remove( forgetChats ) }
+				/>
+			) }
+			{ botsOpen && (
+				<LiveChannelBots
+					site={ site }
+					channel={ channel }
+					canUpdate={ access?.canUpdate === true }
+					returnFocus={ trigger }
+					onClose={ () => setBotsOpen( false ) }
 				/>
 			) }
 			{ editing && (

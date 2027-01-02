@@ -38,12 +38,16 @@ import { listPolicyTools } from '@studio/common/sites/bot-tools';
 import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { __, sprintf } from '@wordpress/i18n';
 import { useId, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { errorMessage, knownErrorDescription, toast } from '@/data/app-messages';
 import {
 	useOrganizationBots,
 	useIsUpdatingOrganizationBots,
 	useUpdateOrganizationBots,
 } from '@/data/queries/use-organization-bots';
+import { useSiteMemberAction, useSiteOrganizationMembers } from '@/data/queries/use-site-members';
+import { SITE_CONVERSATIONS_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
+import { MembersDialog, botAnswerPresets, effectiveAnswers, presetFor } from '@/features/chats';
 import { getSiteConfirmationSettingLabel } from '@/data/site-confirmations';
 import { isLiveSiteId, useLiveBotSites, useWorkspaceSites } from '@/data/queries/use-live-sites';
 import {
@@ -153,7 +157,13 @@ function SetupProgress( { bots, saving }: { bots: OrganizationBot[]; saving: boo
 const useDialogUpdate = ( failure: string ) =>
 	useUpdateOrganizationBots( { onError: useFailureNotice( failure ) } );
 
-function StudioBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () => void } ) {
+type BotDialogFocus = Pick< ComponentProps< typeof DialogContent >, 'finalFocus' >;
+
+function StudioBotDialog( {
+	bot,
+	onClose,
+	finalFocus,
+}: { bot: OrganizationBot; onClose: () => void } & BotDialogFocus ) {
 	const failure = __( 'Couldn’t save bot' );
 	const save = useDialogUpdate( failure );
 	const { choice, field } = useBotModelField( bot, save.isPending );
@@ -172,7 +182,7 @@ function StudioBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () 
 				else onClose();
 			} }
 		>
-			<DialogContent layout="compact">
+			<DialogContent layout="compact" finalFocus={ finalFocus }>
 				{ skills.picker || (
 					<>
 						<DialogHeader>
@@ -243,12 +253,13 @@ function BotFormDialog( {
 	bot,
 	bots,
 	onClose,
+	finalFocus,
 }: {
 	// The bot to change; a new one without it.
 	bot?: OrganizationBot;
 	bots: OrganizationBot[];
 	onClose: () => void;
-} ) {
+} & BotDialogFocus ) {
 	const id = useId();
 	const failure = __( 'Couldn’t save bot' );
 	const save = useDialogUpdate( failure );
@@ -309,7 +320,7 @@ function BotFormDialog( {
 				else onClose();
 			} }
 		>
-			<DialogContent layout="compact">
+			<DialogContent layout="compact" finalFocus={ finalFocus }>
 				{ skillPicker || (
 					<>
 						<DialogHeader>
@@ -516,14 +527,18 @@ function BotFormDialog( {
 }
 
 /** Changes a bot from outside the Bots screen. */
-export function EditBotDialog( { id, onClose }: { id: string; onClose: () => void } ) {
+export function EditBotDialog( {
+	id,
+	onClose,
+	finalFocus,
+}: { id: string; onClose: () => void } & BotDialogFocus ) {
 	const { data } = useOrganizationBots( { enabled: true } );
 	const bot = data?.find( ( candidate ) => candidate.id === id );
 	if ( ! bot ) return null;
 	return bot.id === STUDIO_BOT.id ? (
-		<StudioBotDialog bot={ bot } onClose={ onClose } />
+		<StudioBotDialog bot={ bot } onClose={ onClose } finalFocus={ finalFocus } />
 	) : (
-		<BotFormDialog bot={ bot } bots={ data ?? [] } onClose={ onClose } />
+		<BotFormDialog bot={ bot } bots={ data ?? [] } onClose={ onClose } finalFocus={ finalFocus } />
 	);
 }
 
@@ -829,8 +844,15 @@ function SiteBotRows( {
 	site: SiteDetails;
 	fallbackFocus: RefObject< HTMLButtonElement | null >;
 } ) {
+	const roster = useSiteOrganizationMembers( site );
 	return useConversationAgents( site )?.map( ( bot ) => (
-		<SiteBotRow key={ bot.id } site={ site } bot={ bot } fallbackFocus={ fallbackFocus } />
+		<SiteBotRow
+			key={ bot.id }
+			site={ site }
+			bot={ bot }
+			fallbackFocus={ fallbackFocus }
+			roster={ roster.data }
+		/>
 	) );
 }
 
@@ -838,13 +860,22 @@ function SiteBotRow( {
 	site,
 	bot,
 	fallbackFocus,
+	roster,
 }: {
 	site: SiteDetails;
 	bot: { id: string; name: string; icon?: string };
 	fallbackFocus: RefObject< HTMLButtonElement | null >;
+	roster?: import('@studio/providers').SiteMembers;
 } ) {
 	const trigger = useRef< HTMLButtonElement >( null );
-	const [ open, setOpen ] = useState< 'edit' | 'access' | 'tools' | 'confirmations' | 'delete' >();
+	const [ open, setOpen ] = useState<
+		'edit' | 'access' | 'tools' | 'confirmations' | 'delete' | 'answers'
+	>();
+	const run = useSiteMemberAction( site );
+	const client = useQueryClient();
+	const defaults = roster?.canUpdate
+		? roster.members.find( ( member ) => member.type === 'bot' && member.id === bot.id )
+		: undefined;
 	const dialog = { site, bot, returnFocus: trigger, onClose: () => setOpen( undefined ) };
 	return (
 		<SettingsRow
@@ -872,6 +903,12 @@ function SiteBotRow( {
 						<PencilIcon />
 						{ __( 'Edit' ) }
 					</Menu.Item>
+					{ defaults?.type === 'bot' && (
+						<Menu.Item onClick={ () => setOpen( 'answers' ) }>
+							<SlidersHorizontalIcon />
+							{ __( 'When the bot answers…' ) }
+						</Menu.Item>
+					) }
 					<Menu.Item onClick={ () => setOpen( 'access' ) }>
 						<UsersIcon />
 						{ __( 'Who can chat' ) }
@@ -892,6 +929,26 @@ function SiteBotRow( {
 				</Menu.Popup>
 			</Menu.Root>
 			{ open === 'edit' && <LiveBotEditDialog { ...dialog } /> }
+			{ open === 'answers' && defaults?.type === 'bot' && (
+				<MembersDialog
+					everywhere
+					member={ `agent:${ bot.id }` }
+					returnFocus={ trigger }
+					onClose={ () => setOpen( undefined ) }
+					members={ {
+						data: { canUpdate: true, members: [ { ...defaults, policy: defaults.overrides } ] },
+					} }
+					onSave={ async ( changes ) => {
+						await run( 'updateSiteBotDefault', {
+							bot: bot.id,
+							policy: JSON.stringify( changes[ bot.id ] ),
+						} );
+						void client.invalidateQueries( {
+							queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id ],
+						} );
+					} }
+				/>
+			) }
 			{ open === 'access' && <BotAccessDialog { ...dialog } /> }
 			{ open === 'tools' && <LiveBotToolsDialog { ...dialog } /> }
 			{ open === 'confirmations' && <LiveBotConfirmationsDialog { ...dialog } /> }
@@ -912,7 +969,7 @@ export function BotsPanel() {
 	const botHosts = workspaceSites?.filter( canTakeBots ) ?? [];
 	const [ dialog, setDialog ] = useState< {
 		bot?: OrganizationBot;
-		action?: 'delete' | 'rule' | 'move';
+		action?: 'delete' | 'rule' | 'move' | 'answers';
 	} | null >( null );
 	// A dialog shows its own progress until it's closed.
 	const isSavingClosed = isUpdating && ! answers.isPending && ! dialog;
@@ -931,46 +988,50 @@ export function BotsPanel() {
 			: __( 'Not on any site' );
 	};
 	// Which messages a bot answers when they mention no one.
-	const renderAnswers = ( bot: OrganizationBot ) => (
-		<>
-			{ bot.answers === 'rule' && (
-				<IconButton
-					icon={ <PencilIcon /> }
+	const renderAnswers = ( bot: OrganizationBot ) => {
+		const answer = bot.responsePolicy
+			? presetFor( effectiveAnswers( bot.responsePolicy ) )
+			: bot.answers;
+		return (
+			<>
+				{ answer === 'rule' && (
+					<IconButton
+						icon={ <PencilIcon /> }
+						label={ sprintf(
+							/* translators: %s: a bot's name. */
+							__( 'Change which messages %s answers' ),
+							bot.name
+						) }
+						disabled={ isUpdating }
+						onClick={ () => setDialog( { bot, action: bot.responsePolicy ? 'answers' : 'rule' } ) }
+					/>
+				) }
+				<SettingsSelect
 					label={ sprintf(
 						/* translators: %s: a bot's name. */
-						__( 'Change which messages %s answers' ),
+						__( 'When %s answers' ),
 						bot.name
 					) }
+					value={
+						( answers.isPending && answersChange?.id === bot.id
+							? answersChange.answers
+							: answer ) ?? null
+					}
+					options={ [
+						...( answer === 'custom' ? [ { value: answer, label: __( 'Custom' ) } ] : [] ),
+						...botAnswerPresets(),
+					] }
+					placeholder={ __( 'When mentioned' ) }
 					disabled={ isUpdating }
-					onClick={ () => setDialog( { bot, action: 'rule' } ) }
+					onChange={ ( value ) => {
+						if ( value === 'rule' ) setDialog( { bot, action: 'rule' } );
+						else if ( value === 'always' || value === 'mention' || value === 'never' )
+							answers.mutate( { id: bot.id, answers: value } );
+					} }
 				/>
-			) }
-			<SettingsSelect
-				label={ sprintf(
-					/* translators: %s: a bot's name. */
-					__( 'When %s answers' ),
-					bot.name
-				) }
-				value={
-					( answers.isPending && answersChange?.id === bot.id
-						? answersChange.answers
-						: bot.answers ) ?? null
-				}
-				options={ [
-					{ value: 'mention', label: __( 'When mentioned' ) },
-					{ value: 'rule', label: __( 'When it fits a rule' ) },
-					{ value: 'always', label: __( 'Every message' ) },
-				] }
-				// Someone can turn a bot off in its WordPress.
-				placeholder={ __( 'Never' ) }
-				disabled={ isUpdating }
-				onChange={ ( value ) => {
-					if ( value === 'rule' ) setDialog( { bot, action: 'rule' } );
-					else if ( value !== 'never' ) answers.mutate( { id: bot.id, answers: value } );
-				} }
-			/>
-		</>
-	);
+			</>
+		);
+	};
 	const renderActions = ( bot: OrganizationBot ) => (
 		<Menu.Root>
 			<Menu.Trigger
@@ -991,6 +1052,12 @@ export function BotsPanel() {
 					<PencilIcon />
 					{ __( 'Edit' ) }
 				</Menu.Item>
+				{ bot.responsePolicy && (
+					<Menu.Item onClick={ () => setDialog( { bot, action: 'answers' } ) }>
+						<SlidersHorizontalIcon />
+						{ __( 'When the bot answers…' ) }
+					</Menu.Item>
+				) }
 				{ bot.id !== STUDIO_BOT.id && (
 					<>
 						{ botHosts.length > 0 && (
@@ -1016,7 +1083,9 @@ export function BotsPanel() {
 		<div className={ styles.preferencesPanel }>
 			<SettingsGroup
 				title={ __( 'Your bots' ) }
-				description={ __( 'Mention a bot in a local site’s chat and only that bot answers.' ) }
+				description={ __(
+					'These settings apply everywhere on this computer unless a channel or thread has its own.'
+				) }
 			>
 				<SettingsRow
 					title={ STUDIO_BOT.name }
@@ -1027,8 +1096,7 @@ export function BotsPanel() {
 				>
 					{ studio && (
 						<>
-							{ /* Alone, it answers every message. */ }
-							{ bots.length > 0 && renderAnswers( studio ) }
+							{ ( studio.responsePolicy || bots.length > 0 ) && renderAnswers( studio ) }
 							{ renderActions( studio ) }
 						</>
 					) }
@@ -1095,7 +1163,31 @@ export function BotsPanel() {
 					) ) }
 				</SettingsGroup>
 			) }
-			{ dialog?.bot && dialog.action === 'delete' ? (
+			{ dialog?.bot && dialog.action === 'answers' ? (
+				<MembersDialog
+					local
+					everywhere
+					member={ `agent:${ dialog.bot.id }` }
+					onClose={ close }
+					members={ {
+						data: {
+							canUpdate: true,
+							members: ( data ?? [] ).map( ( bot ) => ( {
+								type: 'bot' as const,
+								id: bot.id,
+								name: bot.name,
+								avatar: bot.icon,
+								policy: bot.responsePolicy ?? {},
+								overrides: bot.responsePolicy ?? {},
+							} ) ),
+						},
+					} }
+					onSave={ async ( changes ) => {
+						for ( const [ id, responsePolicy ] of Object.entries( changes ) )
+							await answers.mutateAsync( { id, responsePolicy } );
+					} }
+				/>
+			) : dialog?.bot && dialog.action === 'delete' ? (
 				<LocalBotDeleteDialog bot={ dialog.bot } onClose={ close } />
 			) : dialog?.bot && dialog.action === 'move' ? (
 				<MoveBotDialog bot={ dialog.bot } sites={ botHosts } onClose={ close } />

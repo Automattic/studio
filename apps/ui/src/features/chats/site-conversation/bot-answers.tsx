@@ -27,15 +27,15 @@ type Option = { value: string; label: string };
 // Only WordPress Studio in a local channel has this setup, until another is saved.
 const fallbackPreset = () => ( {
 	value: 'fallback',
-	label: __( 'Answers when no other bot does' ),
+	label: __( 'When no other bot does' ),
 } );
 
-const presets = () =>
+export const botAnswerPresets = () =>
 	[
-		{ value: 'always', label: __( 'Answers everything' ) },
-		{ value: 'rule', label: __( 'Answers when it fits a rule' ) },
-		{ value: 'mention', label: __( 'Answers when mentioned' ) },
-		{ value: 'never', label: __( 'Never answers' ) },
+		{ value: 'mention', label: __( 'When mentioned' ) },
+		{ value: 'always', label: __( 'Every message' ) },
+		{ value: 'rule', label: __( 'When it fits a rule' ) },
+		{ value: 'never', label: __( 'Never' ) },
 	] satisfies { value: Preset; label: string }[];
 
 export function effectiveAnswers( policy: SiteBotPolicy ): SiteBotPolicy {
@@ -53,7 +53,8 @@ export function effectiveAnswers( policy: SiteBotPolicy ): SiteBotPolicy {
 	return { ...rest, respond, criteria, start, continue: following, join, other, agents, who };
 }
 
-function presetFor( answers: SiteBotPolicy ): Preset | 'custom' {
+/** The named choice these answers match. */
+export function presetFor( answers: SiteBotPolicy ): Preset | 'custom' {
 	const { respond, start, continue: following, criteria } = answers;
 	if ( respond === 'never' || respond === 'fallback' ) return respond;
 	if ( respond === 'always' && start === 'message' ) {
@@ -63,7 +64,8 @@ function presetFor( answers: SiteBotPolicy ): Preset | 'custom' {
 	if (
 		respond === 'mention' &&
 		start === 'mention' &&
-		following === 'eligible' &&
+		// Until it's changed, a bot needs a mention in every message.
+		( following === 'addressed' || following === 'eligible' ) &&
 		criteria === ''
 	) {
 		return 'mention';
@@ -81,18 +83,18 @@ export function isRuleDraft( answers: SiteBotPolicy ) {
 	);
 }
 
-function choosePreset( preset: Preset, answers: SiteBotPolicy ): SiteBotPolicy {
-	if ( preset === 'never' ) return { ...answers, respond: 'never' };
+function choosePreset( preset: Preset, answers: SiteBotPolicy, addressed: boolean ): SiteBotPolicy {
 	return {
 		...answers,
 		respond: preset === 'rule' ? 'always' : preset,
 		start: preset === 'mention' || preset === 'fallback' ? 'mention' : 'message',
-		continue: preset === 'rule' ? 'judge' : 'eligible',
+		continue:
+			preset === 'rule' ? 'judge' : preset === 'mention' && addressed ? 'addressed' : 'eligible',
 		criteria: preset === 'rule' && typeof answers.criteria === 'string' ? answers.criteria : '',
 	};
 }
 
-function optionsFor( local: boolean ) {
+function optionsFor( local: boolean, addressed: boolean ) {
 	return [
 		{
 			field: 'respond',
@@ -122,6 +124,9 @@ function optionsFor( local: boolean ) {
 			field: 'continue',
 			label: __( 'Later messages in the chat' ),
 			options: [
+				...( addressed
+					? [ { value: 'addressed', label: __( 'Keep answering after a mention' ) } ]
+					: [] ),
 				{ value: 'eligible', label: __( 'Answer any of them' ) },
 				{ value: 'starter', label: __( 'Answer whoever started the chat' ) },
 				{ value: 'participants', label: __( 'Answer people or bots who already spoke' ) },
@@ -176,6 +181,7 @@ function AnswerChoice( {
 	readOnly,
 	disabled,
 	showLabel = true,
+	description,
 }: {
 	label: string;
 	value: unknown;
@@ -184,6 +190,7 @@ function AnswerChoice( {
 	readOnly: boolean;
 	disabled: boolean;
 	showLabel?: boolean;
+	description?: string;
 } ) {
 	const id = useId();
 	const selected = options.find( ( option ) => option.value === value );
@@ -193,6 +200,7 @@ function AnswerChoice( {
 			<div className={ styles.bot }>
 				{ showLabel && <span>{ label }</span> }
 				<span className={ styles.details }>{ selected?.label ?? __( 'Custom' ) }</span>
+				{ description && <span className={ styles.details }>{ description }</span> }
 			</div>
 		);
 	}
@@ -207,7 +215,12 @@ function AnswerChoice( {
 					if ( next && next !== 'custom' ) onChange( next );
 				} }
 			>
-				<SelectTrigger id={ id } fullWidth aria-label={ showLabel ? undefined : label }>
+				<SelectTrigger
+					id={ id }
+					fullWidth
+					aria-label={ showLabel ? undefined : label }
+					aria-describedby={ description ? `${ id }-help` : undefined }
+				>
 					<SelectValue />
 				</SelectTrigger>
 				<SelectContent>
@@ -222,6 +235,7 @@ function AnswerChoice( {
 					) ) }
 				</SelectContent>
 			</Select>
+			{ description && <FieldDescription id={ `${ id }-help` }>{ description }</FieldDescription> }
 		</Field>
 	);
 }
@@ -349,6 +363,9 @@ export function BotAnswers( {
 	readOnly,
 	disabled,
 	reset,
+	inherits = false,
+	unchanged = false,
+	everywhere = false,
 	draftRule,
 	editingRule,
 	onReset,
@@ -361,40 +378,95 @@ export function BotAnswers( {
 	readOnly: boolean;
 	disabled: boolean;
 	reset: boolean;
+	inherits?: boolean;
+	unchanged?: boolean;
+	everywhere?: boolean;
 	onReset: () => void;
 	draftRule?: string;
 	editingRule?: boolean;
-	onChange: ( answers: SiteBotPolicy, edit?: { ruleText?: string; editingRule?: boolean } ) => void;
+	onChange: (
+		answers: SiteBotPolicy,
+		edit?: { ruleText?: string; editingRule?: boolean; preset?: boolean }
+	) => void;
 } ) {
 	const id = useId();
 	const [ more, setMore ] = useState( false );
+	const addressed = everywhere || bot.policySource !== undefined;
 	const preset = editingRule && isRuleDraft( answers ) ? 'rule' : presetFor( answers );
+	const same =
+		reset ||
+		( inherits &&
+			unchanged &&
+			! Object.keys( bot.overrides ).length &&
+			! Object.values( bot.policySource ?? {} ).includes( 'channel' ) );
 	const rule = typeof answers.criteria === 'string' ? answers.criteria : '';
 	const flags = { readOnly, disabled };
 	const canFallBack = bot.policy.respond === 'fallback';
+	const description = reset
+		? undefined
+		: same
+		? sprintf(
+				/* translators: %s: when the bot answers, such as “When mentioned”. */
+				__( 'Everywhere: %s' ),
+				[ fallbackPreset(), ...botAnswerPresets() ].find( ( { value } ) => value === preset )
+					?.label ?? __( 'Custom' )
+		  )
+		: preset !== 'mention' || ! addressed
+		? undefined
+		: answers.continue === 'addressed'
+		? __(
+				'After you mention a bot, it keeps answering your replies until you mention someone else.'
+		  )
+		: __( 'Every message needs a mention.' );
 	return (
 		<FieldGroup>
+			{ ( ! reset || inherits ) && (
+				<AnswerChoice
+					label={ sprintf( /* translators: %s: bot name. */ __( 'When %s answers' ), bot.name ) }
+					value={ inherits && same ? 'inherit' : preset }
+					options={ [
+						...( inherits ? [ { value: 'inherit', label: __( 'Same as everywhere' ) } ] : [] ),
+						...( canFallBack ? [ fallbackPreset() ] : [] ),
+						...botAnswerPresets(),
+					] }
+					showLabel={ false }
+					description={ description }
+					{ ...flags }
+					onChange={ ( next ) => {
+						if ( next === 'inherit' ) return onReset();
+						onChange(
+							choosePreset(
+								next as Preset,
+								next === 'rule' && draftRule !== undefined
+									? { ...answers, criteria: draftRule }
+									: answers,
+								addressed
+							),
+							{ editingRule: next === 'rule', preset: true }
+						);
+					} }
+				/>
+			) }
 			{ ! reset && (
 				<>
-					<AnswerChoice
-						label={ sprintf( /* translators: %s: bot name. */ __( 'When %s answers' ), bot.name ) }
-						value={ preset }
-						options={ canFallBack ? [ fallbackPreset(), ...presets() ] : presets() }
-						showLabel={ false }
-						{ ...flags }
-						onChange={ ( next ) =>
-							onChange(
-								choosePreset(
-									next as Preset,
-									next === 'rule' && draftRule !== undefined
-										? { ...answers, criteria: draftRule }
-										: answers
-								),
-								{ editingRule: next === 'rule' }
-							)
-						}
-					/>
-					{ preset === 'rule' &&
+					{ ! same &&
+						! readOnly &&
+						preset === 'mention' &&
+						addressed &&
+						answers.continue !== 'addressed' && (
+							<div>
+								<Button
+									disabled={ disabled }
+									onClick={ () =>
+										onChange( choosePreset( 'mention', answers, true ), { preset: true } )
+									}
+								>
+									{ __( 'Answer replies too' ) }
+								</Button>
+							</div>
+						) }
+					{ ! same &&
+						preset === 'rule' &&
 						( readOnly ? (
 							<span className={ styles.details }>{ rule }</span>
 						) : (
@@ -434,7 +506,7 @@ export function BotAnswers( {
 						aria-controls={ id }
 						onClick={ () => setMore( ! more ) }
 					>
-						{ __( 'More options' ) }
+						{ __( 'Advanced' ) }
 						<ChevronDownIcon className={ styles.chevron } />
 					</Button>
 					<CollapsiblePanel id={ id } open={ more }>
@@ -453,7 +525,7 @@ export function BotAnswers( {
 								{ ...flags }
 								onChange={ ( who ) => onChange( { ...answers, who } ) }
 							/>
-							{ optionsFor( local ).map( ( { field, label, options } ) => (
+							{ optionsFor( local, addressed ).map( ( { field, label, options } ) => (
 								<AnswerChoice
 									key={ field }
 									label={ label }
@@ -476,7 +548,7 @@ export function BotAnswers( {
 					</CollapsiblePanel>
 				</>
 			) }
-			{ ! readOnly && Object.keys( bot.overrides ).length > 0 && (
+			{ ! inherits && ! readOnly && Object.keys( bot.overrides ).length > 0 && (
 				<div>
 					{ reset && (
 						<p className={ styles.details }>

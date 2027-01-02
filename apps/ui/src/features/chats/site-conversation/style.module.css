@@ -1,3 +1,7 @@
+.botSteps {
+	padding-inline: var( --space-message-inline );
+}
+
 .breadcrumb {
 	display: flex;
 	align-items: center;

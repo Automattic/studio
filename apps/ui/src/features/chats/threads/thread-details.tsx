@@ -28,6 +28,7 @@ export function ThreadDetails( {
 	joined,
 	findAuthor,
 	descriptionId,
+	workingLabel,
 }: {
 	thread: Pick<
 		SiteThreadSummary,
@@ -38,6 +39,7 @@ export function ThreadDetails( {
 	joined?: boolean;
 	findAuthor: FindAuthor;
 	descriptionId?: string;
+	workingLabel?: string;
 } ) {
 	const title = thread.title || __( 'Untitled thread' );
 	const count = replyCountLabel(
@@ -99,12 +101,16 @@ export function ThreadDetails( {
 					</span>
 				) }
 			</span>
-			{ ( last || time ) && (
+			{ ( workingLabel || last || time ) && (
 				<span
 					className={ styles.threadActivity }
 					id={ descriptionId && `${ descriptionId }-activity` }
 				>
-					{ last && (
+					{ workingLabel ? (
+						<span className={ styles.threadPreview } data-working title={ workingLabel } dir="auto">
+							{ workingLabel }
+						</span>
+					) : last ? (
 						<span className={ styles.threadPreview } dir="auto">
 							{ sprintf(
 								/* translators: %s: name of the person or bot whose message follows. */
@@ -119,7 +125,7 @@ export function ThreadDetails( {
 								{ last.preview }
 							</ReactMarkdown>
 						</span>
-					) }
+					) : null }
 					{ time && (
 						<bdi>
 							<RelativeTime timestamp={ time } active compact style="short" />

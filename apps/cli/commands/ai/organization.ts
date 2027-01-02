@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
+import { listHydratedAiSessions } from '@studio/agent/node/sessions/manage';
 import { loadAiSession } from '@studio/agent/node/sessions/store';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { isBotToolAccess } from '@studio/common/sites/bot-tools';
@@ -187,25 +188,41 @@ export const registerMembersCommand = ( yargs: StudioArgv ) =>
 		handler: async ( { input } ) => {
 			try {
 				const request = chatMembersInputSchema.parse( JSON.parse( input ) );
-				const session =
-					request.session && ( await loadAiSession( getSessionsDirectory(), request.session ) );
+				// The main chat may still hold overrides from before channel-wide policies.
+				const sessionId = request.channel
+					? ( await listHydratedAiSessions( getSessionsDirectory() ) ).find(
+							( chat ) =>
+								! chat.archived && chat.isChannelMain && chat.channelId === request.channel
+					  )?.id
+					: request.session;
+				const session = sessionId && ( await loadAiSession( getSessionsDirectory(), sessionId ) );
 				const home = session
 					? session.entries
 							.filter( ( entry ) => isStudioCustomEntryOfType( entry, 'studio.bot_turn' ) )
 							.reverse()
-							.find( ( entry ) => entry.data?.home?.sessionId === request.session )?.data?.home
+							.find( ( entry ) => entry.data?.home?.sessionId === sessionId )?.data?.home
 					: undefined;
-				if ( request.changes && ! session ) {
+				if ( request.changes && ! session && ! request.channel ) {
 					throw new Error( __( 'A chat is required to save changes.' ) );
 				}
-				const channelId = session ? session.summary.channelId : undefined;
+				const channelId = request.channel ?? ( session ? session.summary.channelId : undefined );
+				const channelScope =
+					!! request.channel || !! ( channelId && session && session.summary.isChannelMain );
 				const site = channelId ? undefined : request.site;
 				const siteBots =
 					site && ( await readSite( site ) ) && ( await isServerRunning( site ) )
 						? await readSiteBots( site )
 						: [];
 				logger.reportResult(
-					await getHomeChatMembers( { ...request, channelId, site, chat: home?.chat, siteBots } )
+					await getHomeChatMembers( {
+						...request,
+						session: sessionId,
+						channelId,
+						channelScope,
+						site,
+						chat: home?.chat,
+						siteBots,
+					} )
 				);
 			} catch ( error ) {
 				logger.reportError( new LoggerError( __( 'Failed to load or save chat members' ), error ) );

@@ -1371,6 +1371,60 @@ describe( 'sidebar site list', () => {
 		expect( within( header ).getByLabelText( 'You were mentioned' ) ).toBeVisible();
 	} );
 
+	it.each( [ 'main', 'first', 'sixth' ] )(
+		'shimmers the local channel for %s only when its activity is not shown on a thread row',
+		async ( working ) => {
+			const main = chat( 'main', ago( 0 ) );
+			main.summary.isChannelMain = true;
+			const { connector, user } = await setup( {
+				preferences: { multiplayer: true },
+				sessions: [
+					main,
+					...[ 'first', 'second', 'third', 'fourth', 'fifth', 'sixth' ].map( ( id, index ) =>
+						chat( id, ago( index + 1 ) )
+					),
+				],
+			} );
+			const site = within( await siteRow( 'My site' ) );
+			await user.click( site.getByRole( 'button', { name: 'My site' } ) );
+			const channel = await site.findByRole( 'button', { name: 'General' } );
+			const label = within( channel ).getByText( 'General' );
+			const toggle = site.getByRole( 'button', { name: 'Threads for General' } );
+			// Opening the site opens its chat, which expands the channel.
+			await waitFor( () => expect( toggle ).toHaveAttribute( 'aria-expanded', 'true' ) );
+			await user.click( toggle );
+			act( () =>
+				connector.emit( 'onAgentEvent', {
+					sessionId: working,
+					runId: 'working-run',
+					event: { type: 'run.started', timestamp: ago( 0 ) },
+				} )
+			);
+			expect( label ).toHaveClass( 'studio-shimmer' );
+			await user.click( toggle );
+			const threads = within( site.getByRole( 'group', { name: 'General threads' } ) );
+			if ( working === 'sixth' ) {
+				expect(
+					threads.queryByRole( 'button', { name: /Prompt of sixth/ } )
+				).not.toBeInTheDocument();
+				expect( label ).toHaveClass( 'studio-shimmer' );
+				await user.click( threads.getByRole( 'button', { name: 'Show more' } ) );
+			}
+			if ( working === 'main' ) {
+				expect( label ).toHaveClass( 'studio-shimmer' );
+			} else {
+				expect(
+					within(
+						threads.getByRole( 'button', { name: `Working… Prompt of ${ working }` } )
+					).getByText( `Prompt of ${ working }` )
+				).toHaveClass( 'studio-shimmer' );
+				expect( label ).not.toHaveClass( 'studio-shimmer' );
+			}
+			await user.click( toggle );
+			expect( label ).toHaveClass( 'studio-shimmer' );
+		}
+	);
+
 	it( 'shows unread and waiting marks on chats and their folded site', async () => {
 		const unread = chat( 'unread', ago( 0 ) );
 		unread.summary.unread = true;

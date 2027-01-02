@@ -1,9 +1,11 @@
 import { Button } from '@studio/ds';
+import { getSiteBotId } from '@studio/common/sites/bots';
 import { __ } from '@wordpress/i18n';
 import { lazy, Suspense, useRef, useState, type RefObject } from 'react';
 import { useOrganizationBots } from '@/data/queries/use-organization-bots';
 import { useEditSiteBot, useSaveChannel } from '@/data/queries/use-site-conversations';
 import { useSiteMembers } from '@/data/queries/use-site-members';
+import { useSiteAgents } from '@/data/queries/use-site-agents';
 import { BotRepliesField } from './channel-dialog';
 import { LocalMembersDialog } from './local-members';
 import { MembersDialog } from './members';
@@ -71,21 +73,31 @@ export function LiveChannelBots( {
 	);
 }
 
-export function LocalChannelBots( {
-	id,
-	name,
-	...dialog
-}: DialogProps & { id: string; name: string } ) {
+export function LocalChannelBots(
+	props: DialogProps & { name: string } & ( { id: string } | { general: true; site?: SiteDetails } )
+) {
+	const { name, returnFocus, onClose } = props;
+	const site = 'general' in props ? props.site : undefined;
 	const bots = useOrganizationBots( { enabled: true } );
+	const siteAgents = useSiteAgents( site );
+	const siteBots = site?.running
+		? siteAgents?.map( ( agent ) => ( {
+				...agent,
+				id: getSiteBotId( site.id, agent.id ),
+		  } ) )
+		: [];
 	return (
 		<LocalMembersDialog
-			{ ...dialog }
+			returnFocus={ returnFocus }
+			onClose={ onClose }
 			botsOnly
-			channel={ id }
+			{ ...( 'id' in props ? { channel: props.id } : { general: true as const, site: site?.id } ) }
 			channelName={ name }
-			bots={ bots.data }
+			bots={ bots.data && [ ...bots.data, ...( siteBots ?? [] ) ] }
 			botsError={ bots.error }
-			renderBotSettings={ ( bot ) => <BotSettings id={ bot.id } /> }
+			renderBotSettings={ ( bot ) =>
+				bots.data?.some( ( { id } ) => id === bot.id ) ? <BotSettings id={ bot.id } /> : null
+			}
 		/>
 	);
 }

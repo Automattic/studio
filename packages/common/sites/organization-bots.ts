@@ -276,23 +276,27 @@ async function runOrganizationCommand(
 	return bots.map( toListedBot );
 }
 
-export const chatMembersInputSchema = z.object( {
-	session: z.string().uuid().optional(),
-	channel: z
-		.string()
-		.regex( /^[1-9]\d*$/ )
-		.optional(),
-	site: z.string().min( 1 ).optional(),
-	changes: z
-		.record( z.string().regex( /^[a-z0-9_-]{1,185}$/ ), chatPolicySchema.nullable() )
-		.refine( ( changes ) =>
-			Object.values( changes ).every(
-				( policy ) => typeof policy?.criteria !== 'string' || policy.criteria.length <= 1000
+export const chatMembersInputSchema = z
+	.object( {
+		session: z.string().uuid().optional(),
+		// Select General by site, or the computer's General when no site is given.
+		general: z.literal( true ).optional(),
+		channel: z
+			.string()
+			.regex( /^[1-9]\d*$/ )
+			.optional(),
+		site: z.string().min( 1 ).optional(),
+		changes: z
+			.record( z.string().regex( /^[a-z0-9_-]{1,185}$/ ), chatPolicySchema.nullable() )
+			.refine( ( changes ) =>
+				Object.values( changes ).every(
+					( policy ) => typeof policy?.criteria !== 'string' || policy.criteria.length <= 1000
+				)
 			)
-		)
-		.refine( ( changes ) => Object.keys( changes ).length > 0 )
-		.optional(),
-} );
+			.refine( ( changes ) => Object.keys( changes ).length > 0 )
+			.optional(),
+	} )
+	.refine( ( { session, channel, general } ) => ! general || ( ! session && ! channel ) );
 export type ChatMembersInput = z.infer< typeof chatMembersInputSchema >;
 
 export const chatMemberPoliciesSchema = z.record(

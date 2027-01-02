@@ -114,6 +114,7 @@ vi.mock( '@studio/agent/core/judge-message', () => ( { judgeMessage: vi.fn() } )
 vi.mock( 'cli/lib/organization-home', () => ( {
 	readBotFiles: vi.fn( async ( { name, files } ) => ( { name, files: [ ...files ] } ) ),
 	isHomeReady: vi.fn( async () => true ),
+	findHomeChannelMain: vi.fn( async () => undefined ),
 	prepareHome: vi.fn( async () => {} ),
 	saveHomeBotSkill: vi.fn(),
 	takeHomeTurn: vi.fn(),
@@ -928,6 +929,11 @@ describe( 'AI runCommand — group chat', () => {
 			provider: 'anthropic',
 			model: 'claude-sonnet-5-6',
 		} );
+		( takeHomeTurn as Mock ).mockResolvedValue( {
+			chat: 'home-chat',
+			turn: null,
+			studioFallback: true,
+		} );
 		for ( const [ bots, model ] of [
 			[ [], 'fast' ],
 			[ [ { ...studio, model: '', fallback } ], 'balanced' ],
@@ -945,7 +951,10 @@ describe( 'AI runCommand — group chat', () => {
 			} );
 		}
 		( resolveResumeSessionContext as Mock ).mockReturnValue( {} );
-		expect( takeHomeTurn ).not.toHaveBeenCalled();
+		// Before the home exists, WordPress Studio still answers directly. Once it exists,
+		// even with no other bots, General can override its fallback.
+		expect( takeHomeTurn ).toHaveBeenCalledTimes( 2 );
+		expect( takeHomeTurn ).toHaveBeenCalledWith( expect.objectContaining( { general: true } ) );
 
 		const soul = { filename: 'SOUL.md', layer: 'agent', content: 'Keep answers brief.' };
 		( readOrganizationBots as Mock ).mockResolvedValue( [

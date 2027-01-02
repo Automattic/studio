@@ -59,6 +59,7 @@ import {
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
+import { readSessionMetadata } from '@studio/common/lib/session-metadata';
 import {
 	canUsePaidAiModels,
 	fetchStudioAssistantQuota,
@@ -80,6 +81,7 @@ import {
 } from '@studio/common/sites/organization-bots';
 import { readOrganizationChannels } from '@studio/common/sites/organization-channels';
 import { readSiteBots, type LocalSiteBot } from '@studio/common/sites/site-agents';
+import { readSite } from '@studio/common/sites/site-path';
 import {
 	AI_PROVIDER_IDS,
 	DEFAULT_PROVIDER_ID,
@@ -141,6 +143,7 @@ import {
 	saveHomeBotMemory,
 	saveHomeBotSkill,
 	isHomeReady,
+	findHomeChannelMain,
 	prepareHome,
 	takeHomeTurn,
 	type EndedHomeTurn,
@@ -873,12 +876,12 @@ export async function runCommand( options: {
 			.getEntries()
 			.filter( ( entry ) => isStudioCustomEntryOfType( entry, 'studio.bot_turn' ) )
 			.at( -1 )?.data;
-		const channelId = isMultiplayerEnabled()
+		const channel = isMultiplayerEnabled()
 			? sm
 					.getEntries()
 					.find( ( entry ) => isStudioCustomEntryOfType( entry, 'studio.channel_selected' ) )?.data
-					?.channelId
 			: undefined;
+		const channelId = channel?.channelId;
 		if ( channelId ) ui.activeSite = null;
 		const site = ui.activeSite;
 		// A chat with a site's own agent stays with that site's agents.
@@ -916,7 +919,14 @@ export async function runCommand( options: {
 		if ( automation && ! withStudio ) {
 			throw new Error( __( 'Multiplayer mode is off.' ) );
 		}
-		if ( ! channelId && ! automation && ! bots.length && ! siteBots.length ) {
+		const general = inOrganization && ! channelId;
+		if (
+			! channelId &&
+			! automation &&
+			! bots.length &&
+			! siteBots.length &&
+			! ( general && listed.length )
+		) {
 			if ( lastTurn?.bot ) await setTurn( {} );
 			return runTurn();
 		}
@@ -979,9 +989,31 @@ export async function runCommand( options: {
 					return await saveMessage( 'interrupted' );
 				}
 			}
+			const placement = general ? ( await readSessionMetadata( sessionId ) )?.placement : undefined;
+			const owner = placement?.kind === 'site' ? placement.siteId : undefined;
+			const generalSite = owner ? ( await readSite( owner ) )?.id : undefined;
+			const generalPolicy =
+				general &&
+				placement?.kind !== 'remote' &&
+				( ! channel?.isChannelMain || ! owner || generalSite )
+					? {
+							general: true as const,
+							generalSite,
+							mainSession: channel?.isChannelMain
+								? sessionId
+								: await findHomeChannelMain( undefined, generalSite ),
+					  }
+					: {};
 			const taking = automation
-				? takeHomeTurn( { automation: automation.id, channelId, site: site?.id, siteBots } )
+				? takeHomeTurn( {
+						...generalPolicy,
+						automation: automation.id,
+						channelId,
+						site: site?.id,
+						siteBots,
+				  } )
 				: takeHomeTurn( {
+						...generalPolicy,
 						chat: known?.chat,
 						session: sessionId,
 						channelId,

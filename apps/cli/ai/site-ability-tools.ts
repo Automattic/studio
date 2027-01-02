@@ -8,10 +8,6 @@ import type { SiteAbility } from '@studio/common/sites/site-abilities';
 // As many characters as every provider takes in a tool's name.
 const MAX_NAME = 64;
 
-// What runs the bots themselves. They have tools of their own for that, and hundreds of these would
-// crowd out the site's plugins in a search.
-const BOT_PLUMBING = /^(agents|datamachine)\//;
-
 /** The abilities a policy allows by name. */
 export function listPolicyAbilities( toolPolicy: unknown ): string[] {
 	const policy = parseToolPolicy( toolPolicy );
@@ -88,11 +84,12 @@ function toParameters( input: unknown ): { parameters: Record< string, unknown >
 
 /**
  * The site's abilities as tools, and what runs each. The bot has those named from the start, and
- * searches for the others: a site can have hundreds. Its policy still decides which it may use.
+ * searches for the others: a site can have hundreds. Those that only run the bots themselves stay
+ * out of the search. Its policy still decides which it may use.
  */
 export function createAbilityTools( abilities: SiteAbility[], names: string[] ) {
 	const chosen = abilities
-		.filter( ( { name } ) => names.includes( name ) || ! BOT_PLUMBING.test( name ) )
+		.filter( ( { name, internal } ) => names.includes( name ) || ! internal )
 		.map( ( ability ) => ( { ability, ...toParameters( ability.input ) } ) );
 	const tools: SiteBotTool[] = chosen.map(
 		( { ability: { name, label, description, readonly }, parameters } ) => ( {

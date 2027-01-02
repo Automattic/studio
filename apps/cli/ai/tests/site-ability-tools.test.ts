@@ -13,6 +13,7 @@ const ability = ( name: string, input: unknown = [], readonly = false ) => ( {
 	description: name,
 	category: 'Events',
 	readonly,
+	internal: name.startsWith( 'agents/' ),
 	input,
 } );
 
@@ -69,7 +70,8 @@ it( 'leaves the abilities a policy doesn’t name for the bot to search', () => 
 			[
 				ability( 'shop/list-orders', [], true ),
 				ability( 'shop/refund-order' ),
-				ability( 'datamachine/run-flow' ),
+				ability( 'datamachine/email-save-draft' ),
+				ability( 'agents/chat' ),
 			],
 			listPolicyAbilities( toolPolicy )
 		);
@@ -88,13 +90,12 @@ it( 'leaves the abilities a policy doesn’t name for the bot to search', () => 
 	expect( offer() ).toEqual( [
 		[ 'shop/list-orders', 'deferred' ],
 		[ 'shop/refund-order', 'deferred' ],
+		[ 'datamachine/email-save-draft', 'deferred' ],
 	] );
 	expect( offer( allow( [], [ 'studio-own', 'studio-read' ] ) ) ).toEqual( [
 		[ 'shop/list-orders', 'deferred' ],
 	] );
-	expect( offer( allow( [ 'datamachine/run-flow' ] ) ) ).toEqual( [
-		[ 'datamachine/run-flow', undefined ],
-	] );
+	expect( offer( allow( [ 'agents/chat' ] ) ) ).toEqual( [ [ 'agents/chat', undefined ] ] );
 	expect( offer( allow( [], [ 'studio-own' ] ) ) ).toEqual( [] );
 	expect(
 		[ undefined, allow( [], [ 'studio-read' ] ), allow( [ 'shop/list-orders' ] ) ].map(

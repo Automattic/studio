@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import module from 'node:module';
 import path from 'node:path';
+import v8 from 'node:v8';
 import { hideDirectoryOnWindows } from '@studio/common/lib/hide-dir-windows';
 import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
 import { reportCommandFailure, setupErrorReporting } from './lib/error-reporting';
@@ -20,11 +21,20 @@ async function isNodeTooOld() {
 	return true;
 }
 
+// Commands that stay open for as long as an app does, and are idle for most of it.
+const LONG_RUNNING_COMMANDS = [ 'mcp', '_events' ];
+
 async function bootstrap() {
 	// Before anything else loads: the CLI's chunks use syntax older Node versions can't parse.
 	if ( await isNodeTooOld() ) {
 		process.exit( 1 );
 		return;
+	}
+
+	if ( LONG_RUNNING_COMMANDS.includes( process.argv[ 2 ] ) ) {
+		// V8 grows its space for new objects while the chunks load and never uses most of it again.
+		// Agent apps start `studio mcp` themselves, so this can't be a flag on the command line.
+		v8.setFlagsFromString( '--semi-space-growth-factor=1' );
 	}
 
 	if ( module.enableCompileCache && ! process.env.NODE_DISABLE_COMPILE_CACHE ) {

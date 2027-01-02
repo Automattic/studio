@@ -904,11 +904,11 @@ function studio_chat_members( $input ) {
 		$member = 'agent:' . $id;
 		$starter = 'studio' === $id ? array( 'respond' => 'always' ) : array();
 		$override = $effective[ $id ] ?? array();
-		if ( 'studio' === $id && $channel_key && empty( $explicit[ $id ] ) && ( ! $general || ! isset( $override['respond'] ) ) ) {
+		if ( 'studio' === $id && $local_channel && empty( $explicit[ $id ] ) ) {
 			// Only Studio's Members list knows this one: see $studio_fallback.
 			$base += array( 'respond' => 'fallback', 'continue' => 'addressed' );
 		}
-		if ( $general && in_array( $override['respond'] ?? '', array( 'mention', 'fallback' ), true ) ) {
+		if ( $general && 'mention' === ( $override['respond'] ?? '' ) ) {
 			$override += array( 'continue' => 'addressed' );
 		}
 		$policy = $override + $base + ( $defaults[ $member ] ?? array() ) + $starter + $defaults_at_home;
@@ -1295,15 +1295,8 @@ function studio_take_turn( $input ) {
 			$overrides = studio_apply_channel_overrides( $overrides, get_option( $channel_key, array() ) );
 		}
 		$explicit = get_option( 'studio_explicit_bot_defaults', array() );
-		$studio_fallback = empty( $explicit['studio'] ) && ( $channel_key ? ! isset( $overrides['studio']['respond'] ) : empty( $overrides['studio'] ) );
+		$studio_fallback = empty( $explicit['studio'] ) && ( empty( $input['channelId'] ) ? empty( $overrides['studio'] ) : ! isset( $overrides['studio']['respond'] ) );
 		if ( ! empty( $input['general'] ) ) {
-			if ( 'fallback' === ( $overrides['studio']['respond'] ?? '' ) ) {
-				$studio_fallback = true;
-			}
-			if ( $studio_fallback ) {
-				$overrides['studio']['respond'] = 'mention';
-				$policies['studio'] = array( 'continue' => 'addressed' );
-			}
 			// Use the same sparse everywhere policies as Members, before the router fills defaults.
 			foreach ( $policies as $id => &$base ) {
 				if ( null !== $base ) {

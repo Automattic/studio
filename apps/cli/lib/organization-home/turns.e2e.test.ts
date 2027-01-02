@@ -132,7 +132,7 @@ describe( 'turns in the organization’s home', { tags: [ 'e2e' ] }, () => {
 			[ 'always', 'always', false ],
 			true,
 			[ 'never', 'never', false ],
-			[ 'fallback', 'mention', true ],
+			[ 'always', null, true ],
 			'never',
 			'never',
 			false,

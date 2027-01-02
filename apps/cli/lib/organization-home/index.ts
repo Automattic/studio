@@ -823,7 +823,7 @@ export async function getHomeChatMembers(
 						{
 							policy: {
 								respond:
-									( input.channelId || input.general ) && id === STUDIO_BOT.id
+									input.channelId && id === STUDIO_BOT.id
 										? 'fallback'
 										: answers === 'rule'
 										? 'always'

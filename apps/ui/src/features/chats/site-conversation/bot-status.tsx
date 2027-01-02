@@ -43,6 +43,14 @@ export function BotStatusIcon( { status }: { status: SiteConversationStatus } ) 
 	);
 }
 
+export function workingBotsLabel( names: string[], list: Intl.ListFormat ) {
+	return sprintf(
+		/* translators: %s: bot names. */
+		_n( '%s is working', '%s are working', names.length ),
+		list.format( names )
+	);
+}
+
 export function formatWakeTime( wakeAt: string, locale: string, now = new Date() ) {
 	const date = new Date( wakeAt );
 	const day = new Intl.DateTimeFormat( locale, { dateStyle: 'short' } );
@@ -210,11 +218,7 @@ export function BotStatusLine( {
 			),
 		} );
 	const workingText = working.length
-		? sprintf(
-				/* translators: %s: bot names. */
-				_n( '%s is working', '%s are working', working.length ),
-				names( working )
-		  )
+		? workingBotsLabel( working.map( name ), list )
 		: sending && ! ( needsYou.length || waiting.length || offline.length )
 		? __( 'Working' )
 		: '';

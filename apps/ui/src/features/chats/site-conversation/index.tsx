@@ -82,7 +82,7 @@ import {
 	type ThreadTarget,
 } from '@/features/composer';
 import { ApprovalCard } from './approval-card';
-import { BotStatusLine } from './bot-status';
+import { BotStatusLine, workingBotsLabel } from './bot-status';
 import { BotStepPicker } from './bot-step-picker';
 import { BotSteps, groupBotSteps } from './bot-steps';
 import { useRequestChatWait, useWaitBotAccess } from '@/data/queries/use-site-waits';
@@ -170,12 +170,21 @@ function ThreadLink( {
 	thread,
 	leading,
 	findAuthor,
+	locale,
 }: {
 	siteId: string;
 	leading: boolean;
 	thread: NonNullable< Message[ 'thread' ] >;
 	findAuthor: ComponentProps< typeof ThreadDetails >[ 'findAuthor' ];
+	locale: string;
 } ) {
+	const working = [ ...new Set( thread.activeAgents ) ];
+	const workingLabel = working.length
+		? workingBotsLabel(
+				working.map( ( id ) => findAuthor( 'bot', id )?.name || id ),
+				new Intl.ListFormat( locale )
+		  )
+		: undefined;
 	return (
 		<Link
 			className={ threadStyles.threadLink }
@@ -184,7 +193,12 @@ function ThreadLink( {
 			to="/sites/$siteId/conversations/$conversationId"
 			params={ { siteId, conversationId: thread.id } }
 		>
-			<ThreadDetails thread={ thread } fromMessage findAuthor={ findAuthor } />
+			<ThreadDetails
+				thread={ thread }
+				fromMessage
+				findAuthor={ findAuthor }
+				workingLabel={ workingLabel }
+			/>
 		</Link>
 	);
 }
@@ -638,9 +652,11 @@ export function SiteConversationView( {
 	const directBotChat = channel?.direct
 		? !! members?.some( ( member ) => member.type === 'bot' && member.canChat !== false )
 		: !! data?.agentId && ! ( data.channelId || data.isMain || isChannel || isThread );
-	const sendingToBot = sending.some(
-		( { mentions } ) =>
-			data?.activeAgents === undefined ||
+	const repliesInThread = isChannel && channel?.effectiveBotReplies === 'per-message';
+	const sendingToBot = sending.some( ( { arrived, mentions } ) => {
+		if ( data?.activeAgents === undefined ) return true;
+		if ( arrived || repliesInThread ) return false;
+		return (
 			directBotChat ||
 			mentions.some( ( { type, id } ) => {
 				if ( type !== 'agent' ) return false;
@@ -649,7 +665,8 @@ export function SiteConversationView( {
 					? member.canChat !== false
 					: agents?.some( ( agent ) => agent.id === id );
 			} )
-	);
+		);
+	} );
 	const privateWaitAccess = useWaitBotAccess(
 		! data?.channelId && ! isError ? site : undefined,
 		( data?.waitingAgents ?? [] ).flatMap( ( { agent } ) => {
@@ -1317,6 +1334,7 @@ export function SiteConversationView( {
 															thread={ thread }
 															leading={ peer || bot }
 															findAuthor={ findAuthor }
+															locale={ locale }
 														/>
 													) }
 													{ renderSteps( id ) }

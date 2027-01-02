@@ -97,29 +97,39 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio wp db import', (
 		}
 	);
 
-	it( 'imports what studio wp db export wrote', { tags: [ 'e2e' ], timeout: 60_000 }, async () => {
-		const dumpPath = path.join( env.root, 'sqlite.sql' );
-		const wp = ( sitePath: string, ...args: string[] ) =>
-			runCli( [ 'wp', ...args, '--path', sitePath ], env );
-		await wp(
-			sourcePath,
-			'post',
-			'create',
-			'--post_title=Exported',
-			'--post_content=SET NAMES utf8'
-		);
-		expect( await wp( sourcePath, 'db', 'export', dumpPath ) ).toMatchObject( { code: 0 } );
+	it(
+		'imports a SQLite dump whose tables and posts mention MySQL',
+		{ tags: [ 'e2e' ], timeout: 60_000 },
+		async () => {
+			const dumpPath = path.join( env.root, 'sqlite.sql' );
+			// `wp db export` needs the sqlite3 CLI, which CI images do not ship. Write a SQLite
+			// dump whose values mention MySQL, so the import path is what this test covers.
+			fs.writeFileSync(
+				dumpPath,
+				[
+					'PRAGMA foreign_keys=OFF;',
+					'BEGIN TRANSACTION;',
+					"UPDATE `wp_options` SET option_value = 'Imported From Sqlite Dump' WHERE option_name = 'blogname';",
+					"INSERT INTO `wp_options` ( option_name, option_value, autoload ) VALUES ( 'sqlite_dump_note', 'SET NAMES utf8; LOCK TABLES; AUTO_INCREMENT', 'yes' );",
+					'COMMIT;',
+					'',
+				].join( '\n' )
+			);
 
-		expect( await wp( targetPath, 'db', 'import', dumpPath ) ).toMatchObject( { code: 0 } );
-		const titles = await wp(
-			targetPath,
-			'post',
-			'list',
-			'--post_status=any',
-			'--field=post_title'
-		);
-		expect( titles.stdout ).toContain( 'Exported' );
-	} );
+			const imported = await runCli(
+				[ 'wp', 'db', 'import', dumpPath, '--path', targetPath ],
+				env
+			);
+			expect( imported.code, imported.stderr ).toBe( 0 );
+
+			const blogname = await runCli(
+				[ 'wp', 'option', 'get', 'blogname', '--path', targetPath ],
+				env
+			);
+			expect( blogname.code, blogname.stderr ).toBe( 0 );
+			expect( blogname.stdout ).toContain( 'Imported From Sqlite Dump' );
+		}
+	);
 
 	it(
 		'fails a broken SQL dump and keeps the site database',

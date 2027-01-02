@@ -21,6 +21,11 @@ const CPU_THRESHOLD_MS = 1200;
 const METRIC_CONFIG: Record< string, MetricConfig > = {
 	appSizeMac: { label: 'App Size (Mac)', format: sizeFormatter, threshold: BYTES_PER_MB },
 	memoryIdle: { label: 'Memory (Idle)', format: sizeFormatter, threshold: 50 * BYTES_PER_MB },
+	memoryIdleReal: {
+		label: 'Real memory (Idle)',
+		format: sizeFormatter,
+		threshold: 30 * BYTES_PER_MB,
+	},
 	memoryPeak: { label: 'Memory (Peak)', format: sizeFormatter, threshold: 50 * BYTES_PER_MB },
 	cpuIdle: {
 		label: 'CPU per minute (Idle)',

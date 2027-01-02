@@ -189,6 +189,27 @@ function sumByPart(
 // use, and is higher than it.
 const memoryOf = ( processes: StudioProcess[] ) => sumByPart( processes, ( { bytes } ) => bytes );
 
+/**
+ * The memory a process takes up itself, in bytes: what the system would get back if it quit, plus
+ * its share of pages on Linux. Unlike resident memory, it counts no page for every process.
+ */
+function realMemory( pid: number ): number {
+	try {
+		if ( process.platform === 'linux' ) {
+			const rollup = fs.readFileSync( `/proc/${ pid }/smaps_rollup`, 'utf8' );
+			return Number( rollup.match( /^Pss:\s+(\d+) kB/m )?.[ 1 ] ?? 0 ) * 1024;
+		}
+		const output = execFileSync( 'footprint', [ '-p', String( pid ), '-f', 'bytes' ], {
+			encoding: 'utf8',
+			stdio: [ 'ignore', 'pipe', 'ignore' ],
+		} );
+		return Number( output.match( /Footprint: (\d+) B/ )?.[ 1 ] ?? 0 );
+	} catch {
+		// The process left after it was listed.
+		return 0;
+	}
+}
+
 /** The CPU time, in ms per minute, that Studio takes while nobody uses it. */
 async function measureIdleCpu( list: () => StudioProcess[] ): Promise< Usage > {
 	const before = new Map( list().map( ( { pid, cpuMs } ) => [ pid, cpuMs ] ) );
@@ -313,8 +334,15 @@ test.describe( 'Memory and CPU Metrics', () => {
 				throw new Error( `Found no app or no browser process: ${ describe( idle, megabytes ) }` );
 			}
 			const cpuIdle = await measureIdleCpu( list );
+			const idleReal = sumByPart( list(), ( { pid } ) => realMemory( pid ) );
+			if ( ! idleReal.parts.app ) {
+				throw new Error(
+					`Could not read the app's real memory: ${ describe( idleReal, megabytes ) }`
+				);
+			}
 
 			console.log( `Memory at rest: ${ describe( idle, megabytes ) }` );
+			console.log( `Real memory at rest: ${ describe( idleReal, megabytes ) }` );
 			console.log( `Memory at peak: ${ describe( peak, megabytes ) }` );
 			console.log( `CPU per minute with no sites: ${ describe( cpuNoSites, cpuTime ) }` );
 			console.log( `CPU per minute at rest: ${ describe( cpuIdle, cpuTime ) }` );
@@ -323,6 +351,7 @@ test.describe( 'Memory and CPU Metrics', () => {
 				body: JSON.stringify( {
 					memoryIdle: idle.total,
 					memoryPeak: peak.total,
+					memoryIdleReal: idleReal.total,
 					cpuIdle: cpuIdle.total,
 					cpuNoSites: cpuNoSites.total,
 				} ),

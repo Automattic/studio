@@ -38,6 +38,7 @@ Two suites measure something other than time:
 
 - **appSizeMac**: The size of the packaged app, in bytes
 - **memoryIdle** and **memoryPeak**: The memory of everything Studio runs, in bytes.
+- **memoryIdleReal**: The same processes at rest, without counting the memory they share once for each, in bytes. This is close to what Activity Monitor shows, and what Studio really takes from the computer.
 
 ## Comparing Performance Between Commits
 

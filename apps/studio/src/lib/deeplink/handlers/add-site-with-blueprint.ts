@@ -60,7 +60,7 @@ export async function handleAddSiteWithBlueprint( urlObject: URL ): Promise< voi
 				source,
 			} );
 		} else {
-			const blueprint = validateBlueprint(
+			const blueprint = await validateBlueprint(
 				JSON.parse( Buffer.from( blueprintBase64 ?? '', 'base64' ).toString( 'utf-8' ) )
 			);
 			await sendIpcEventToRenderer( 'add-site-with-blueprint', { blueprint } );

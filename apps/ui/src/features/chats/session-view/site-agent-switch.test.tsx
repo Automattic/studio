@@ -38,6 +38,34 @@ it( 'switches agents in an existing site chat and restores the saved selection o
 	expect( screen.getByText( 'retired-agent' ) ).toBeVisible();
 } );
 
+it( 'shows a bot’s steps where they happened when no reply matches them', async () => {
+	const connector = connectorWithAgents( [ { id: 'editor', name: 'Editor' } ] );
+	connector.state.preferences.multiplayer = true;
+	const { entries } = connector.state.sessions[ 0 ];
+	entries.forEach( ( entry, index ) => {
+		entry.timestamp = `2026-06-05T12:0${ index }:00.000Z`;
+	} );
+	connector.getSiteConversation.mockResolvedValue( {
+		id: 'chat',
+		messages: [
+			{
+				id: 'step',
+				runId: 'stopped',
+				role: 'assistant',
+				text: '',
+				createdAt: '2026-06-05T12:03:30.000Z',
+				step: { kind: 'call', callId: 'one', label: 'Read the draft' },
+			},
+		],
+	} );
+	renderApp( { connector, path: '/sessions/chat' } );
+	const steps = await screen.findByRole( 'button', { name: /1 step$/ } );
+	const follows = ( node: HTMLElement, other: HTMLElement ) =>
+		!! ( other.compareDocumentPosition( node ) & Node.DOCUMENT_POSITION_FOLLOWING );
+	expect( follows( steps, screen.getByText( 'Draft ready.' ) ) ).toBe( true );
+	expect( follows( screen.getByText( 'Review the draft' ), steps ) ).toBe( true );
+} );
+
 it( 'offers no switch in a chat with the site’s only agent', async () => {
 	const connector = connectorWithAgents( [ { id: 'editor', name: 'Editor' } ] );
 	renderApp( { connector, path: '/sessions/chat' } );

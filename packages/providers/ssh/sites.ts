@@ -167,9 +167,15 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 	conversations: {
 		agents: ( _config, id ) => listSiteAgents( id, connection ),
 		list: async ( _config, id, agentId ) =>
-			listConversations( await resolveAgentEndpoint( id, agentId, connection ) ),
+			listConversations( {
+				...( await resolveAgentEndpoint( id, agentId, connection ) ),
+				agentId,
+			} ),
 		get: async ( _config, id, agentId, conversationId ) =>
-			getConversation( await resolveAgentEndpoint( id, agentId, connection ), conversationId ),
+			getConversation(
+				{ ...( await resolveAgentEndpoint( id, agentId, connection ) ), agentId },
+				conversationId
+			),
 	},
 	action: async ( _config, name, input, site, client ) => {
 		if ( name === 'hosts' ) {

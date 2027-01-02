@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { normalizeChannelSiteUrl } from './channel-site-url';
 import { RemoteSiteError, siteAbilityError } from './errors';
 import { readSiteFiles, siteFileSchema, SITE_CHAT_MAX_FILES } from './site-conversation-files';
+import { agentActivity, agentIds, waitingAgents } from './site-conversation-status';
 import { siteQuestionMetadata } from './site-questions';
+import { readToolStep, transcriptTime } from './site-tool-steps';
 import type { RunAbility } from './site-members';
 import type {
 	AgentClient,
@@ -25,6 +27,12 @@ const conversationInput = readInput.extend( {
 const threadsInput = channelInput.extend( {
 	offset: z.string().regex( /^\d+$/ ).transform( Number ).pipe( cursor ).optional(),
 } );
+const mentionsSchema = z.array(
+	z.object( {
+		type: z.enum( [ 'user', 'agent' ] ),
+		id: z.union( [ id, z.number().int() ] ).transform( String ),
+	} )
+);
 const postInput = readInput.extend( {
 	text: z.string().trim(),
 	files: z
@@ -33,13 +41,7 @@ const postInput = readInput.extend( {
 			z.array( siteFileSchema ).max( SITE_CHAT_MAX_FILES ).parse( JSON.parse( value ) )
 		)
 		.optional(),
-	mentions: z
-		.string()
-		.transform( ( value ) =>
-			z
-				.array( z.object( { type: z.enum( [ 'user', 'agent' ] ), id } ) )
-				.parse( JSON.parse( value ) )
-		),
+	mentions: z.string().transform( ( value ) => mentionsSchema.parse( JSON.parse( value ) ) ),
 } );
 const joinedInput = readInput.extend( { joined: z.enum( [ 'true', 'false' ] ) } );
 const visibility = z.enum( [ 'members', 'site' ] );
@@ -84,6 +86,12 @@ const channelsOutput = z.object( {
 	next_cursor: cursor.nullable(),
 } );
 const session = z.object( {
+	active_agents: agentIds,
+	next_agents: agentIds,
+	waiting_agents: waitingAgents,
+	offline_agents: agentIds,
+	needs_you_agents: agentIds,
+	activity: agentActivity,
 	session_id: id,
 	title: z.string(),
 	last_activity_at: z.string().nullish(),
@@ -107,8 +115,6 @@ const threadSummary = session.extend( {
 		.nullish()
 		.catch( undefined ),
 	participants: z.array( authorMetadata ).nullish().catch( undefined ),
-	active_agents: z.array( id ).optional().catch( undefined ),
-	next_agents: z.array( id ).optional().catch( undefined ),
 } );
 const threadsOutput = z.object( {
 	sessions: z.array(
@@ -156,8 +162,6 @@ const sessionOutput = z.object( {
 	session: session.extend( {
 		is_main: z.boolean().optional(),
 		viewer: z.string().nullable().optional(),
-		active_agents: z.array( id ).optional(),
-		next_agents: z.array( id ).optional(),
 		parent_session_id: id.nullish(),
 		origin_item_id: id.nullish(),
 		owner_type: z.string(),
@@ -172,10 +176,16 @@ const message = z.object( {
 	id,
 	role: z.enum( [ 'user', 'assistant' ] ),
 	content: z.string().nullish(),
+	created_at: z.string().nullish().catch( undefined ),
 	attachments: z.array( z.unknown() ).optional().catch( undefined ),
 	metadata: z
 		.object( {
-			author_id: z.string().optional().catch( undefined ),
+			author_id: z
+				.union( [ id, z.number().int() ] )
+				.transform( String )
+				.optional()
+				.catch( undefined ),
+			mentions: mentionsSchema.optional().catch( undefined ),
 			author_display_name: z.string().nullish().catch( undefined ),
 			agent_slug: z.string().nullish().catch( undefined ),
 			_agents_chat_run_id: z.string().min( 1 ).optional().catch( undefined ),
@@ -279,13 +289,88 @@ function parse< T >( schema: z.ZodType< T >, output: unknown ): T {
 	return result.success ? result.data : fail( output );
 }
 
-function activity( value: string | null | undefined ) {
-	// The table store returns WordPress GMT timestamps without an offset.
-	return value?.replace( /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)$/, '$1T$2Z' ) || undefined;
+const activity = transcriptTime;
+
+function botStatus( row: z.infer< typeof session > ) {
+	return {
+		...( row.active_agents !== undefined && { activeAgents: row.active_agents } ),
+		...( row.next_agents !== undefined && { nextAgents: row.next_agents } ),
+		...( row.waiting_agents !== undefined && { waitingAgents: row.waiting_agents } ),
+		...( row.activity !== undefined && { activity: row.activity } ),
+		...( row.offline_agents !== undefined && { offlineAgents: row.offline_agents } ),
+		...( row.needs_you_agents !== undefined && { needsYouAgents: row.needs_you_agents } ),
+	};
+}
+
+export async function readBotChatStatus( input: Record< string, string >, run: RunAbility ) {
+	// `steps` reads the latest messages too. `known` is how many there were last time.
+	const { conversation, agent, steps, known } = readInput
+		.extend( {
+			agent: id,
+			steps: z.literal( 'true' ).optional(),
+			known: z.coerce.number().int().min( 0 ).catch( 0 ),
+		} )
+		.parse( input );
+	const schema = z.object( {
+		session: session.extend( {
+			messages: z.array( z.unknown() ).optional(),
+			message_count: cursor.optional(),
+			next_cursor: cursor.nullish(),
+		} ),
+	} );
+	const read = async ( cursor?: number ) =>
+		schema.safeParse(
+			await run( 'agents/get-conversation-session', {
+				session_id: conversation,
+				agent,
+				limit: steps ? limit : 1,
+				...( cursor && { cursor } ),
+			} )
+		).data?.session;
+	// Each read can start WP-CLI, so leave room for new messages instead of reading twice.
+	const first = await read( steps && Math.max( 0, known - limit / 2 ) );
+	const start =
+		steps && first?.next_cursor ? Math.max( 0, ( first.message_count ?? 0 ) - limit ) : 0;
+	const row = start ? await read( start ) : first;
+	if ( ! row || row.session_id !== conversation ) return null;
+	const canChatAgents = await Promise.all(
+		( row.waiting_agents ?? [] ).map( async ( { agent } ) =>
+			z
+				.object( { can_chat: z.literal( true ) } )
+				.safeParse( await run( 'agents/can-access-agent', { agent } ).catch( () => null ) ).success
+				? agent
+				: undefined
+		)
+	);
+	return {
+		...botStatus( row ),
+		messageCount: row.message_count,
+		messages: ! steps
+			? undefined
+			: row.messages?.flatMap( ( value ): SiteConversation[ 'messages' ] => {
+					const step = readToolStep( value, { agent } );
+					if ( step ) return [ step ];
+					const reply = message.safeParse( value ).data;
+					return reply
+						? [
+								{
+									id: reply.id,
+									role: reply.role,
+									text: reply.content ?? '',
+									agent: reply.metadata?.agent_slug || agent,
+									runId: reply.metadata?._agents_chat_run_id,
+									createdAt: transcriptTime( reply.created_at ),
+								},
+						  ]
+						: [];
+			  } ),
+		canChatAgents: canChatAgents.filter( ( id ) => id !== undefined ),
+	};
 }
 
 function summary( row: z.infer< typeof session > ) {
 	return {
+		...botStatus( row ),
 		id: row.session_id,
 		title: row.title.trim() || undefined,
 		updatedAt: activity( row.last_activity_at ),
@@ -311,7 +396,7 @@ function threadDetails( row: z.infer< typeof threadSummary > ) {
 		...( finished && {
 			finishedReply: {
 				messageId: last.message_id!,
-				createdAt: details.updatedAt!,
+				createdAt: activity( last.created_gmt ) ?? details.updatedAt!,
 				preview: last.preview,
 				author: last.author.author_display_name ?? undefined,
 				agentId: last.author.agent_slug ?? undefined,
@@ -528,6 +613,8 @@ async function readConversation(
 		parse( sessionOutput, await request( cursor, count ) ).session;
 	const parseMessages = ( page: Awaited< ReturnType< typeof read > > ) => {
 		const messages: SiteConversation[ 'messages' ] = page.messages.flatMap( ( value ) => {
+			const step = readToolStep( value, { agent: page.agent_slug || undefined } );
+			if ( step ) return [ step ];
 			const parsed = message.safeParse( value );
 			if ( ! parsed.success ) return [];
 			const { id, role, content, metadata, thread, attachments } = parsed.data;
@@ -555,8 +642,10 @@ async function readConversation(
 					...( answerTo && { answerTo } ),
 					author: metadata?.author_display_name ?? undefined,
 					authorId: metadata?.author_id,
+					...( metadata?.mentions && { mentions: metadata.mentions } ),
 					agent: metadata?.agent_slug || page.agent_slug || undefined,
 					...( taskId && { runId: taskId } ),
+					...( parsed.data.created_at && { createdAt: transcriptTime( parsed.data.created_at ) } ),
 					sentFrom: metadata?.origin && {
 						conversationId: metadata.origin.session_id,
 						...( metadata.origin.run_id && { runId: metadata.origin.run_id } ),
@@ -570,10 +659,11 @@ async function readConversation(
 			const record = sentRecord.safeParse( value ).data;
 			if ( ! record ) return;
 			const { session_id, message_id, run_id, agent } = record.metadata.sent;
-			const before = order.slice( 0, index );
+			const before = new Set( order.slice( 0, index ) );
+			const visible = messages.filter( ( row ) => ! row.step );
 			const row =
-				messages.filter( ( { runId } ) => runId === run_id ).at( -1 ) ??
-				messages.filter( ( message ) => before.includes( message.id ) ).at( -1 );
+				visible.filter( ( { runId } ) => runId === run_id ).at( -1 ) ??
+				visible.filter( ( message ) => before.has( message.id ) ).at( -1 );
 			if ( ! row ) return;
 			( row.sentTo ??= [] ).push( {
 				id: record.id,
@@ -607,8 +697,6 @@ async function readConversation(
 		channelId: page.owner_key,
 		isMain: page.is_main,
 		viewer: page.viewer,
-		activeAgents: page.active_agents,
-		nextAgents: page.next_agents,
 		...( start && { earlier: start } ),
 		...( originMessage &&
 			page.parent_session_id && {
@@ -686,8 +774,15 @@ export async function runSiteChannelAction(
 				.parse( input );
 			// Naming no bot leaves it to the site: membership lets the person post, and bots they can't
 			// talk to stay quiet.
-			parse(
-				z.object( { session_id: id } ),
+			const posted = parse(
+				z.object( {
+					session_id: id,
+					queued: z.boolean().optional(),
+					responders: z
+						.array( z.object( { agent_slug: id } ) )
+						.optional()
+						.catch( undefined ),
+				} ),
 				await run( 'agents/chat', {
 					session_id: conversation,
 					message: text,
@@ -704,7 +799,9 @@ export async function runSiteChannelAction(
 					} ),
 				} )
 			);
-			return true;
+			return ! posted.queued && posted.responders
+				? { responders: posted.responders.map( ( row ) => row.agent_slug ) }
+				: true;
 		}
 		case 'readChannelConversation': {
 			const { conversation, before } = conversationInput.parse( input );

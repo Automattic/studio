@@ -106,7 +106,8 @@ function NoSitesContent() {
 	return (
 		<Empty className={ styles.workspace }>
 			<div className={ styles.dots } aria-hidden="true">
-				<PreviewParticles active />
+				{ /* The Add site dialog covers and blurs the dots, so moving them only costs CPU. */ }
+				<PreviewParticles active={ ! addSite } />
 			</div>
 			<StudioIcon />
 			<EmptyHeader>

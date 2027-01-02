@@ -156,7 +156,8 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	translate: 0 0.625px;
 }
 
-.chatNeedsInput {
+/* Rows with actions already reserve trailing space in the sidebar primitive. */
+.chatNeedsInput:last-child {
 	padding-inline-end: var( --sidebar-row-action-inset );
 }
 

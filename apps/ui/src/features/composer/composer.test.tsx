@@ -249,6 +249,13 @@ describe( 'Chat composer', () => {
 		expect( skillEditor().state.doc.toString() ).toBe( '/create-skill Lookbook post' );
 	} );
 
+	it( 'puts the cursor at the end of a handed-off draft with Windows line endings', async () => {
+		const { input } = await setup();
+		act( () => pendingComposerDraftSlot.set( { draftKey: 'test', text: 'First\r\nSecond' } ) );
+		expect( composerText( input ) ).toBe( 'First\nSecond' );
+		expect( composerEditor( input ).state.selection.main.head ).toBe( 'First\nSecond'.length );
+	} );
+
 	it( 'pastes files into the composer above the text without replacing the draft', async () => {
 		const { input } = await setup();
 		setComposerText( input, 'Keep this prompt' );

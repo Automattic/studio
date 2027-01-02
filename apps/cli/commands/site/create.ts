@@ -253,7 +253,7 @@ export async function runCommand(
 
 		if ( options.blueprint ) {
 			try {
-				blueprint = validateBlueprint( options.blueprint.contents );
+				blueprint = await validateBlueprint( options.blueprint.contents );
 			} catch ( error ) {
 				throw new LoggerError( ( error as Error ).message );
 			}

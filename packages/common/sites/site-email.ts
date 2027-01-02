@@ -9,7 +9,7 @@
  */
 import { mkdir, readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import PostalMime, { type Address } from 'postal-mime';
+import type { Address } from 'postal-mime';
 import { getSiteEmailDirectory, resolveEmailEntry } from './site-email-path';
 
 export interface SiteEmailAddress {
@@ -70,6 +70,12 @@ async function getSavedDate( filePath: string, header: string | undefined ): Pro
 	return ( await stat( filePath ) ).mtime.toISOString();
 }
 
+// The parser loads with the first saved email: most sites never send one.
+async function parseEmail( source: Buffer ) {
+	const { default: PostalMime } = await import( 'postal-mime' );
+	return PostalMime.parse( source, { attachmentEncoding: 'arraybuffer' } );
+}
+
 async function readSummary( directory: string, id: string ): Promise< SiteEmailSummary | null > {
 	const filePath = path.join( directory, id );
 	try {
@@ -78,7 +84,7 @@ async function readSummary( directory: string, id: string ): Promise< SiteEmailS
 		const headerEnd = [ source.indexOf( '\r\n\r\n' ), source.indexOf( '\n\n' ) ]
 			.filter( ( index ) => index !== -1 )
 			.reduce( ( first, index ) => Math.min( first, index ), source.length );
-		const email = await PostalMime.parse(
+		const email = await parseEmail(
 			Buffer.concat( [ source.subarray( 0, headerEnd ), Buffer.from( '\r\n\r\n' ) ] )
 		);
 		return {
@@ -124,7 +130,7 @@ export async function readSiteEmail(
 	} catch {
 		return null;
 	}
-	const email = await PostalMime.parse( source, { attachmentEncoding: 'arraybuffer' } );
+	const email = await parseEmail( source );
 	return {
 		id: emailId,
 		subject: email.subject ?? '',

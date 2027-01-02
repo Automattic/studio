@@ -1,3 +1,4 @@
+import { hasLocalResponder, lastMessageHadNoBot } from './local-responders';
 import { getFinishedThreadMessage } from '@studio/agent/protocol/sessions/thread';
 import { LocalThreadOrigin, LocalThreadRow, threadAuthorName } from './local-threads';
 import { gallerySubmission, pendingGalleryEdit } from './conversation/image-gallery/versions';
@@ -66,6 +67,13 @@ import {
 import { useOrganizationChannels } from '@/data/queries/use-organization-channels';
 import { useOrganizationBots } from '@/data/queries/use-organization-bots';
 import { getSiteBotId, isBotOnSite, listBotModels, STUDIO_BOT } from '@studio/common/sites/bots';
+import { useUserLocale } from '@/data/queries/use-user-locale';
+import {
+	useBotChatStatus,
+	useRequestChatWait,
+	useWaitBotAccess,
+} from '@/data/queries/use-site-waits';
+import { BotStatusLine } from '@/features/chats/site-conversation/bot-status';
 import { useSiteAgents } from '@/data/queries/use-site-agents';
 import { resolveDraftSiteAgent, useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useConversationAgents } from '@/data/queries/use-site-conversations';
@@ -106,7 +114,7 @@ import {
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { StoppedSitePreview } from '@/features/sites';
 import type { QueuedPrompt } from '@/data/agent-runs/store';
-import type { SiteBotPolicy } from '@studio/providers';
+import { LocalMembersDialog } from '@/features/chats/site-conversation/local-members';
 import type { AiModelId, OrganizationBot } from '@/data/core';
 import { pendingPreviewChat } from '../pending-preview-chat';
 import { Conversation, PendingTurn } from './conversation';
@@ -117,7 +125,9 @@ import { useGalleryComposer } from './conversation/image-gallery/composer-contex
 import { SessionFrame } from './session-frame';
 import { SessionHeader } from './session-header';
 import { AuthorActionsContext, type GetAuthorActions } from '../author-menu';
-import { MembersButton, MembersDialog } from '../site-conversation/members';
+import { MembersButton } from '../site-conversation/members';
+import { BotSteps, groupBotSteps, type BotRunSteps } from '../site-conversation/bot-steps';
+import { entriesToRenderItems } from './conversation/transcript-items';
 import { SelectionReply } from './selection-reply';
 import { ChannelBreadcrumb } from './channel-breadcrumb';
 import styles from './style.module.css';
@@ -182,71 +192,6 @@ function ComposerActivity( {
 const EditBotDialog = lazy( async () => ( {
 	default: ( await import( '@/features/settings' ) ).EditBotDialog,
 } ) );
-
-function LocalMembersDialog( {
-	session,
-	site,
-	bots,
-	member,
-	onCreate,
-	onClose,
-}: {
-	session?: string;
-	site?: string;
-	bots: OrganizationBot[];
-	member?: string;
-	onCreate: ( id: string ) => void;
-	onClose: () => void;
-} ) {
-	const connector = useConnector();
-	const { data: user } = useAuthUser();
-	const queryClient = useQueryClient();
-	const queryKey = [ 'organization-chat-members', session, site ];
-	const { data: policies, error } = useQuery( {
-		queryKey,
-		queryFn: () => connector.getOrganizationChatMembers!( { session, site } ),
-		gcTime: 0,
-		retry: false,
-		refetchOnWindowFocus: false,
-		meta: { persist: false },
-	} );
-	return (
-		<MembersDialog
-			local
-			member={ member }
-			members={ {
-				error,
-				data: policies && {
-					canUpdate: true,
-					members: [
-						{
-							type: 'person',
-							id: String( user?.id ?? 'local' ),
-							name: user?.displayName || __( 'You' ),
-						},
-						...bots.flatMap( ( { id, name, icon } ) =>
-							policies[ id ]
-								? [ { type: 'bot' as const, id, name, avatar: icon, ...policies[ id ] } ]
-								: []
-						),
-					],
-				},
-			} }
-			onSave={ async ( changes: Record< string, SiteBotPolicy | null > ) => {
-				let id = session;
-				if ( ! id ) {
-					id = ( await connector.createSession( site ) ).id;
-					onCreate( id );
-				}
-				await connector.getOrganizationChatMembers!( { session: id, site, changes } );
-				void queryClient.invalidateQueries( {
-					queryKey: [ 'organization-chat-members', id, site ],
-				} );
-			} }
-			onClose={ onClose }
-		/>
-	);
-}
 
 function SessionViewContent( {
 	messageId,
@@ -461,6 +406,68 @@ function SessionViewContent( {
 		[ pendingQuestions ]
 	);
 	const waitingForAnswer = pendingQuestions.length > 0;
+	const botStatus = useBotChatStatus(
+		ownerSite,
+		sessionId,
+		recordedSiteAgent?.agentId,
+		isRunning,
+		!! multiplayer
+	);
+	const requestWait = useRequestChatWait( ownerSite, sessionId, botStatus.refetch );
+	const botTranscript = botStatus.data?.messages;
+	const botSteps = useMemo( () => {
+		if ( ! multiplayer || ! botTranscript?.some( ( row ) => row.step ) ) return;
+		const grouped = groupBotSteps( botTranscript, botStatus.data ?? {} );
+		const byEntry = new Map< string, BotRunSteps[] >();
+		const items = entriesToRenderItems( data?.entries ?? [], sessionId ).flatMap( ( item ) =>
+			( item.kind === 'user-text' || ( item.kind === 'assistant-text' && item.copyText ) ) &&
+			item.entryId
+				? [ { ...item, entryId: item.entryId } ]
+				: []
+		);
+		// The saved A2A reply and the site's copy use different message IDs.
+		const entriesByText = new Map< string, string[] >();
+		for ( const item of items ) {
+			if ( item.kind !== 'assistant-text' ) continue;
+			const text = item.copyText!.trim();
+			const matches = entriesByText.get( text ) ?? [];
+			matches.push( item.entryId );
+			entriesByText.set( text, matches );
+		}
+		const trailing: BotRunSteps[] = [];
+		const place = ( group: BotRunSteps, entryId?: string ) => {
+			// Steps without a matching reply go where they happened.
+			const before =
+				entryId ??
+				( group.running
+					? undefined
+					: items.find( ( { timestamp } ) => ( timestamp ?? 0 ) >= group.lastStepAt )?.entryId );
+			if ( before ) byEntry.set( before, [ group, ...( byEntry.get( before ) ?? [] ) ] );
+			else trailing.unshift( group );
+		};
+		for ( const group of [ ...grouped.standalone.values() ].flat().reverse() ) place( group );
+		for ( let i = botTranscript.length - 1; i >= 0; i-- ) {
+			const row = botTranscript[ i ];
+			if ( row.step || row.role !== 'assistant' ) continue;
+			const entryId = entriesByText.get( row.text.trim() )?.pop();
+			const group = grouped.byReply.get( row.id );
+			if ( group ) place( group, entryId );
+		}
+		return { byEntry, trailing };
+	}, [ multiplayer, botTranscript, botStatus.data, data?.entries, sessionId ] );
+	const beforeMessage = useCallback(
+		( id: string ) => {
+			return botSteps?.byEntry
+				.get( id )
+				?.map( ( group ) => <BotSteps key={ group.id } group={ group } /> );
+		},
+		[ botSteps ]
+	);
+	const waitAccess = useWaitBotAccess(
+		ownerSite,
+		botStatus.data?.waitingAgents?.map( ( wait ) => wait.agent ) ?? []
+	);
+	const locale = useUserLocale() ?? navigator.language;
 	const composerBusy = hasActiveRun || waitingForAnswer;
 	const firstSend = ! sessionId ? draft.firstSend : undefined;
 	const failed = ! sessionId ? draft.failedPrompts : undefined;
@@ -618,8 +625,8 @@ function SessionViewContent( {
 		[ sessionId ]
 	);
 	const scrollContent = useMemo(
-		() => [ data, sendingPrompt, firstSend, queuedPrompts ],
-		[ data, sendingPrompt, firstSend, queuedPrompts ]
+		() => [ data, sendingPrompt, firstSend, queuedPrompts, botSteps ],
+		[ data, sendingPrompt, firstSend, queuedPrompts, botSteps ]
 	);
 	const {
 		isScrolledAway,
@@ -1048,6 +1055,8 @@ function SessionViewContent( {
 			session={ sessionId ?? draft.sessionId }
 			site={ ownerSite?.id }
 			bots={ mentionedBots ?? [] }
+			channelName={ sessionSummary?.isChannelMain ? channel?.name : undefined }
+			thread={ !! channelId && ! sessionSummary?.isChannelMain }
 			member={ member }
 			onCreate={ ( id ) => updateDraft( { sessionId: id } ) }
 			onClose={ close }
@@ -1088,8 +1097,35 @@ function SessionViewContent( {
 				) : (
 					<div inert={ !! incoming } className={ clsx( styles.column, styles.composerColumn ) }>
 						{ gallery ? createPortal( activity, gallery.node ) : activity }
+						{ recordedSiteAgent &&
+							ownerSite?.running &&
+							botStatus.data?.waitingAgents !== undefined && (
+								<BotStatusLine
+									key={ sessionId }
+									status={ {
+										...botStatus.data,
+										needsYouAgents: waitingForAnswer
+											? [ recordedSiteAgent.agentId ]
+											: botStatus.data.needsYouAgents,
+									} }
+									workingShown
+									onLeave={ () => composerRef.current?.focus() }
+									name={ ( id ) =>
+										siteMembers?.find( ( agent ) => agent.id === id )?.name || id || __( 'A bot' )
+									}
+									locale={ locale }
+									requestWait={ requestWait }
+									canChat={ ( id ) =>
+										! botStatus.isError &&
+										( ownerSite.liveRemote
+											? waitAccess.has( id )
+											: !! botStatus.data?.canChatAgents?.includes( id ) )
+									}
+								/>
+							) }
 						<Composer
 							ref={ composerRef }
+							noBotAsked={ !! channelId && ! composerBusy && lastMessageHadNoBot( data?.entries ) }
 							contextImage={ gallery?.image }
 							confirmationCommand={ confirmationCommand }
 							savingConfirmations={ savingConfirmations }
@@ -1267,6 +1303,7 @@ function SessionViewContent( {
 				{ incoming ? (
 					<PendingTurn
 						prompt={ incoming.prompt }
+						showStarting={ ! channelId }
 						{ ...toComposerSendAttachments( incoming.attachments ?? [] ) }
 					/>
 				) : firstSend ? (
@@ -1274,6 +1311,10 @@ function SessionViewContent( {
 				) : data ? (
 					<AuthorActionsContext value={ multiplayer ? getAuthorActions : undefined }>
 						<Conversation
+							beforeMessage={ botSteps ? beforeMessage : undefined }
+							trailingSteps={ botSteps?.trailing.map( ( group ) => (
+								<BotSteps key={ group.id } group={ group } />
+							) ) }
 							origin={
 								multiplayer &&
 								data.summary.threadOrigin && (
@@ -1286,7 +1327,7 @@ function SessionViewContent( {
 							siteAgents={ repliers }
 							showAvatars={ multiplayer }
 							showStudioAvatar={ inOrganization }
-							isRunning={ isRunning }
+							isRunning={ isRunning && ( ! channelId || hasLocalResponder( data.entries ) ) }
 							startedAt={ startedAt }
 							pendingQuestions={ pendingQuestionTexts }
 							pendingAnswers={ pendingAnswers }

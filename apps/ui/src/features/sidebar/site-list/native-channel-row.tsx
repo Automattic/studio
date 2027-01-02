@@ -147,7 +147,7 @@ export function ChannelRow< Thread extends { id: string; updatedAt?: string } >(
 	mentionedIds = [],
 	since,
 	includeOlder = false,
-	working,
+	renderLabel,
 	unread,
 	isThreadUnread,
 	onSelect,
@@ -167,7 +167,7 @@ export function ChannelRow< Thread extends { id: string; updatedAt?: string } >(
 	mentionedIds?: string[];
 	since: number;
 	includeOlder?: boolean;
-	working?: boolean;
+	renderLabel?: ( visibleThreads: Thread[] ) => ReactNode;
 	unread?: boolean;
 	isThreadUnread?: ( thread: Thread ) => boolean;
 	onSelect: () => Promise< void >;
@@ -217,9 +217,11 @@ export function ChannelRow< Thread extends { id: string; updatedAt?: string } >(
 					} }
 				>
 					<HashIcon />
-					<SidebarMenuLabel className={ working ? 'studio-shimmer' : undefined }>
-						{ name }
-					</SidebarMenuLabel>
+					{ renderLabel ? (
+						renderLabel( expanded ? visible : [] )
+					) : (
+						<SidebarMenuLabel>{ name }</SidebarMenuLabel>
+					) }
 					{ mentioned ? (
 						<Badge
 							variant="accent"

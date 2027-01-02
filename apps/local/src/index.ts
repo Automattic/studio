@@ -259,6 +259,7 @@ import {
 	readSiteEmail,
 } from '@studio/common/sites/site-email';
 import { readSiteAbilities } from '@studio/common/sites/site-abilities';
+import { runLocalBotChatAction } from '@studio/common/sites/local-bot-chat';
 import { readSiteAgents } from '@studio/common/sites/site-agents';
 import { siteStyles } from '@studio/common/sites/site-identity';
 import { sshAgentHost } from '@studio/common/lib/ssh-agent-host';
@@ -284,7 +285,12 @@ import {
 	type CatalogModel,
 	type SitesProviderId,
 } from '@studio/providers';
-import { getProviderServices, setSshAgentHost } from '@studio/providers/services';
+import {
+	getProviderServices,
+	runSiteAbility,
+	runSiteConversationAction,
+	setSshAgentHost,
+} from '@studio/providers/services';
 import { getSignInUrl } from '@studio/providers/wpcom';
 import { getSignInCallbackPage } from '@studio/common/lib/wpcom-sign-in-page';
 import express from 'express';
@@ -2449,6 +2455,18 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post(
 		'/remote-sites/:provider/actions/:action',
 		asyncHandler( async ( req: Request, res: Response ) => {
+			if ( req.params.provider === 'local' ) {
+				res.json(
+					await runLocalBotChatAction(
+						execute,
+						req.params.action,
+						req.body,
+						runSiteConversationAction,
+						runSiteAbility
+					)
+				);
+				return;
+			}
 			const provider = readSitesProvider( req, res );
 			if ( provider ) {
 				res.json(

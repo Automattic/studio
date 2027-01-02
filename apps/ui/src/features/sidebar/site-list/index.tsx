@@ -1077,6 +1077,7 @@ export function SiteList( {
 							actions={
 								<ChannelActions
 									local={ {
+										id: channel.id,
 										name: channel.name,
 										sessionIds: chats.map( ( session ) => session.id ),
 										newThread: () => openLocalChat( channel.id, false ),

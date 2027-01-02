@@ -209,7 +209,7 @@ it( 'sets when a running site’s bot answers in a new local chat', async () => 
 	expect( dialog.queryByRole( 'combobox' ) ).not.toBeInTheDocument();
 	expect( connector.createSession ).not.toHaveBeenCalled();
 	await user.click( dialog.getByRole( 'button', { name: 'Ledger Bot' } ) );
-	await user.click( dialog.getByRole( 'button', { name: 'More options' } ) );
+	await user.click( dialog.getByRole( 'button', { name: 'Advanced' } ) );
 	expect( dialog.queryByText( 'Other messages it doesn’t answer' ) ).not.toBeInTheDocument();
 	await user.click( dialog.getByRole( 'combobox', { name: 'First message in the chat' } ) );
 	expect( await screen.findByRole( 'option', { name: 'Answer when mentioned' } ) ).toBeVisible();
@@ -220,14 +220,22 @@ it( 'sets when a running site’s bot answers in a new local chat', async () => 
 	await user.click( dialog.getByRole( 'combobox', { name: 'Messages from other bots' } ) );
 	await user.click( await screen.findByRole( 'option', { name: 'Never answer them' } ) );
 	await user.click( dialog.getByRole( 'combobox', { name: 'When Ledger answers' } ) );
-	await user.click( await screen.findByRole( 'option', { name: 'Never answers' } ) );
+	await user.click( await screen.findByRole( 'option', { name: 'Never' } ) );
 	await user.click( dialog.getByRole( 'button', { name: 'Save' } ) );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	const { id } = await vi.mocked( connector.createSession ).mock.results[ 0 ].value;
 	expect( connector.getOrganizationChatMembers ).toHaveBeenCalledWith( {
 		session: id,
 		site: 'local',
-		changes: { 'local-ledger': { respond: 'never', agents: 'never' } },
+		changes: {
+			'local-ledger': {
+				respond: 'never',
+				agents: 'never',
+				continue: 'eligible',
+				criteria: '',
+				start: 'message',
+			},
+		},
 	} );
 } );
 
@@ -260,9 +268,9 @@ it( 'mentions WordPress Studio in a channel, and changes how it answers there', 
 	const dialog = within( await screen.findByRole( 'dialog', { name: 'Members' } ) );
 	await user.click( await dialog.findByRole( 'button', { name: 'WordPress Studio Bot' } ) );
 	const answers = dialog.getByRole( 'combobox', { name: 'When WordPress Studio answers' } );
-	expect( answers ).toHaveTextContent( 'Answers when no other bot does' );
+	expect( answers ).toHaveTextContent( 'When no other bot does' );
 	await user.click( answers );
-	await user.click( await screen.findByRole( 'option', { name: 'Answers everything' } ) );
+	await user.click( await screen.findByRole( 'option', { name: 'Every message' } ) );
 	await user.click( dialog.getByRole( 'button', { name: 'Save' } ) );
 	await waitFor( () =>
 		expect( connector.getOrganizationChatMembers ).toHaveBeenCalledWith(

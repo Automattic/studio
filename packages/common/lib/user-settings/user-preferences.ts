@@ -34,6 +34,13 @@ import {
 	INTERFACE_PREFERENCE_DEFAULTS,
 	QUIT_SITES_BEHAVIORS,
 	SUPPORTED_COLOR_SCHEMES,
+	type ColorScheme,
+	type ColorTint,
+	type PreviewToolbarAction,
+	type QuitSitesBehavior,
+	type SidebarPinnedSort,
+	type SidebarSiteSort,
+	type SidebarChatSort,
 } from '@studio/common/lib/user-settings/preferences';
 import { DEFAULT_TERMINAL, SUPPORTED_TERMINALS } from '@studio/common/lib/user-settings/terminal';
 import { SUPPORTED_BROWSERS, type SupportedBrowser } from './browser';
@@ -51,15 +58,6 @@ import {
 } from './sidebar-sections';
 import type { TracksEventName, TracksProps } from '@studio/common/lib/record-tracks-event';
 import type { SupportedEditor } from '@studio/common/lib/user-settings/editor';
-import type {
-	ColorScheme,
-	ColorTint,
-	PreviewToolbarAction,
-	QuitSitesBehavior,
-	SidebarPinnedSort,
-	SidebarSiteSort,
-	SidebarChatSort,
-} from '@studio/common/lib/user-settings/preferences';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
 
 /**

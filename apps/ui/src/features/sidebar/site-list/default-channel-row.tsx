@@ -1,11 +1,20 @@
 import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
-import { SidebarIconButton, SidebarMenu } from '@studio/ds';
+import { SidebarIconButton, SidebarMenu, SidebarMenuLabel } from '@studio/ds';
 import { SquarePenIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { ChatRow } from './chat-row';
 import { ChannelRow } from './native-channel-row';
 import styles from './style.module.css';
 import type { AiSessionSummary } from '@/data/core';
+
+function DefaultChannelLabel( { name, sessionIds }: { name: string; sessionIds: string[] } ) {
+	const activity = useSiteAgentActivity( sessionIds );
+	return (
+		<SidebarMenuLabel className={ activity !== 'idle' ? 'studio-shimmer' : undefined }>
+			{ name }
+		</SidebarMenuLabel>
+	);
+}
 
 export function DefaultChannelRow( {
 	name,
@@ -31,10 +40,6 @@ export function DefaultChannelRow( {
 	onOpen?: () => void;
 } ) {
 	const active = !! main && main.id === activeId;
-	const activity = useSiteAgentActivity( [
-		...( main ? [ main.id ] : [] ),
-		...threads.map( ( chat ) => chat.id ),
-	] );
 	return (
 		<SidebarMenu className={ inSite ? styles.siteConversations : undefined } data-reorder-exclude>
 			<ChannelRow
@@ -46,7 +51,17 @@ export function DefaultChannelRow( {
 				onToggle={ onToggle }
 				since={ 0 }
 				includeOlder
-				working={ activity !== 'idle' }
+				renderLabel={ ( visible ) => (
+					<DefaultChannelLabel
+						name={ name }
+						sessionIds={ [
+							...( main ? [ main.id ] : [] ),
+							...threads
+								.filter( ( thread ) => ! visible.includes( thread ) )
+								.map( ( { id } ) => id ),
+						] }
+					/>
+				) }
 				unread={ main?.unread && ! active }
 				isThreadUnread={ ( thread ) => !! thread.unread }
 				onSelect={ onSelect }

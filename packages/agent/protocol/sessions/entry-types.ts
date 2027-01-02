@@ -62,6 +62,7 @@ type StudioTurnStatus = 'success' | 'error' | 'max_turns' | 'interrupted';
 
 export interface StudioTurnClosedData {
 	status: StudioTurnStatus;
+	noBotAsked?: boolean;
 	galleryImportFailed?: boolean;
 	galleryUpdate?: GalleryUpdate & { siteId: string };
 	// Raw error text for `status: 'error'` turns, so the transcript can

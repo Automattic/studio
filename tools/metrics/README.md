@@ -32,6 +32,8 @@ The performance tests simulate key user workflows and measure the time they take
 - **settingsNavigation**: How long Settings takes to show another section after a click on it, in the same workspace
 - **chatStreaming**: While an agent's replies arrive in the open chat, how long the window is busy with each update, in a workspace of 80 stopped sites with a chat each
 
+- **cpuIdle** and **cpuNoSites**: The CPU time everything Studio runs takes in a minute while nobody uses it, with one site running and with no sites yet. 600 ms is 1% of one core. On Linux `ps` counts whole seconds, so a quiet app reads as 0 there.
+
 Two suites measure something other than time:
 
 - **appSizeMac**: The size of the packaged app, in bytes

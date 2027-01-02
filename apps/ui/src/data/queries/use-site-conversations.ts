@@ -1224,7 +1224,7 @@ function withEarlierMessages(
 	shown: SiteConversation | undefined
 ): SiteConversation {
 	const start = shown?.messages.findIndex( ( { id } ) => id === latest.messages[ 0 ]?.id ) ?? -1;
-	if ( ! shown || start < 0 ) return latest;
+	if ( ! shown || start < 0 || shown.viewer !== latest.viewer ) return latest;
 	return {
 		...latest,
 		earlier: shown.earlier,
@@ -1258,10 +1258,8 @@ export function useLoadEarlierMessages( site: SiteDetails, conversationId: strin
 	};
 }
 
-export interface SendingMessage {
+export interface SendingMessage extends SiteConversationMessage {
 	id: string;
-	text: string;
-	files?: SiteConversationFile[];
 	// Whether the conversation has it, so only the answers are still to come.
 	arrived: boolean;
 }
@@ -1283,13 +1281,21 @@ async function postSiteMessage(
 			message
 		);
 	} else {
-		await connector.runSitesAction( provider, 'postChannelMessage', {
+		const result = await connector.runSitesAction( provider, 'postChannelMessage', {
 			site: String( site.id ),
 			conversation,
 			text: message.text,
 			mentions: JSON.stringify( message.mentions ),
 			...( message.files?.length && { files: JSON.stringify( message.files ) } ),
 		} );
+		if (
+			result &&
+			typeof result === 'object' &&
+			'responders' in result &&
+			Array.isArray( result.responders )
+		) {
+			return result.responders as string[];
+		}
 	}
 }
 
@@ -1326,8 +1332,7 @@ export function useSendToSiteConversation(
 		sending: sending.map(
 			( { id, message, known } ): SendingMessage => ( {
 				id,
-				text: message.text,
-				files: message.files,
+				...message,
 				arrived: !! findSent( data, message, known ),
 			} )
 		),
@@ -1369,7 +1374,12 @@ export function useSendToSiteConversation(
 		async sendThreadReply(
 			threadId: string,
 			message: SiteConversationMessage,
-			onUnanswered: ( cause: unknown ) => void
+			onUnanswered: ( cause: unknown ) => void,
+			onRouted?: (
+				responders: string[] | undefined,
+				history: SiteConversation[ 'messages' ]
+			) => void,
+			postDirectly = false
 		) {
 			if ( ! remote || ! data ) throw new Error( 'Missing channel conversation' );
 			const { provider } = remote;
@@ -1392,17 +1402,29 @@ export function useSendToSiteConversation(
 					void client.invalidateQueries( { queryKey: threadPagesKey( site.id, data.channelId ) } );
 				}
 			};
-			const known = new Set( ( await read() ).messages.map( ( { id } ) => id ) );
+			const before = await read();
+			const known = new Set( before.messages.map( ( { id } ) => id ) );
 			let settled = false;
-			const posting = postSiteMessage( connector, remote, threadId, message, data.agentId ).finally(
-				() => ( settled = true )
-			);
+			const posting = postSiteMessage(
+				connector,
+				remote,
+				threadId,
+				message,
+				postDirectly ? undefined : data.agentId
+			)
+				.then( ( responders ) => {
+					onRouted?.( responders, [
+						...( before.origin ? [ before.origin.message ] : [] ),
+						...before.messages,
+					] );
+				} )
+				.finally( () => ( settled = true ) );
 			posting.catch( () => undefined );
 			const checkArrived = async () => {
 				const thread = await read();
 				const own = findSent( thread, message, known );
 				// What came after the reply is still unread.
-				if ( own && own === thread.messages.at( -1 ) )
+				if ( own && own === thread.messages.filter( ( row ) => ! row.step ).at( -1 ) )
 					markSeen( site.id, threadId, thread.updatedAt ?? '' );
 				return !! own;
 			};
@@ -1443,15 +1465,27 @@ export function useSendToSiteConversation(
 		},
 		// Resolves when the answers are done, and calls `onArrived` as soon as the conversation has the
 		// message. Rejects with whether the conversation has it anyway.
-		async send( id: string, message: SiteConversationMessage, onArrived?: () => void ) {
+		async send(
+			id: string,
+			message: SiteConversationMessage,
+			onArrived?: () => void,
+			postDirectly = false
+		) {
 			if ( ! remote || ! data ) return;
 			const known = new Set( data.messages.map( ( { id } ) => id ) );
 			setSending( ( current ) => [ ...current, { id, message, known, onArrived } ] );
 			try {
-				await postSiteMessage( connector, remote, data.id, message, data.agentId );
+				const responders = await postSiteMessage(
+					connector,
+					remote,
+					data.id,
+					message,
+					postDirectly ? undefined : data.agentId
+				);
 				await refetch();
 				// Posting in a thread joins it.
 				void client.invalidateQueries( { queryKey: channelsKey( site.id ), exact: true } );
+				return responders;
 			} catch ( cause ) {
 				const { data: latest } = await refetch();
 				throw new SendError( cause, !! findSent( latest, message, known ), async () => {

@@ -64,6 +64,7 @@ import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { getProcessName, setUpSite, startHiddenServer } from 'cli/lib/wordpress-server-manager';
 import { ExpectedLoggerError, PlainLoggerError } from 'cli/lib/logger-error';
 import { Logger } from 'cli/logger';
+import { getMentions } from '@studio/agent/protocol/bot-mention';
 import { HOME_HEADER, HOME_MU_PLUGIN } from './php';
 import type {
 	Automations,
@@ -78,8 +79,8 @@ import type {
 export const PLUGINS = [
 	{
 		slug: 'data-machine',
-		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.287.0/data-machine.zip',
-		sha256: 'c07bb20fa5542f84374a5df45d8fbb263f23d5cc96b499d47378720b7a9bac14',
+		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.324.0/data-machine.zip',
+		sha256: '623267af2c8c276e1d691d251c50da3006d86a70fefd0a41a764a0e90c5eca97',
 	},
 	{
 		slug: 'intelligence',
@@ -781,7 +782,13 @@ async function assertChannelAvailable( id?: string ) {
 }
 
 export async function getHomeChatMembers(
-	input: ChatMembersInput & { chat?: string; channelId?: string; siteBots: LocalSiteBot[] }
+	input: ChatMembersInput & {
+		chat?: string;
+		channelId?: string;
+		// Whether changes are for the whole channel, and not one of its threads.
+		channelScope?: boolean;
+		siteBots: LocalSiteBot[];
+	}
 ): Promise< ChatMemberPolicies > {
 	assertMultiplayerEnabled();
 	const siteBots = input.siteBots.map( ( { id, policy } ) => ( { id, policy } ) );
@@ -794,7 +801,7 @@ export async function getHomeChatMembers(
 			Object.fromEntries( [
 				...bots
 					.filter( ( bot ) => isBotOnSite( bot, input.site ) )
-					.map( ( { id, answers, rule } ) => [
+					.map( ( { id, answers, rule, responsePolicy } ) => [
 						id,
 						{
 							policy: {
@@ -805,6 +812,7 @@ export async function getHomeChatMembers(
 										? 'always'
 										: answers ?? ( id === STUDIO_BOT.id ? 'always' : 'mention' ),
 								criteria: rule,
+								...responsePolicy,
 							},
 							overrides: {},
 						},
@@ -831,11 +839,12 @@ export async function takeHomeTurn( input: {
 	chat?: string;
 	session?: string;
 	channelId?: string;
+	origin?: import('@studio/agent/protocol/sessions/types').ThreadOrigin;
 	ended?: EndedHomeTurn;
 	message?: string;
 	client?: AgentClient;
 	automation?: string;
-	mentions?: string[];
+	mentions?: ReturnType< typeof getMentions >;
 	// The site the chat is on, which decides the bots in it.
 	site?: string;
 	// The bots of that site, which only this chat has.
@@ -851,6 +860,7 @@ export async function takeHomeTurn( input: {
 					do: 'turn',
 					client_context: client && { client_name: client.name, client_label: client.label },
 					mentions: input.mentions ?? [],
+					originMentions: input.origin && getMentions( input.origin.text ),
 					siteBots:
 						input.siteBots?.map( ( { id, name, policy } ) => ( { id, name, policy } ) ) ?? [],
 					ended: input.ended && { ...input.ended, mentions: input.ended.mentions ?? [] },

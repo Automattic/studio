@@ -924,7 +924,8 @@ export async function runCommand( options: {
 		// Nobody replied: the message stays in the chat, as when a reply is stopped.
 		const saveMessage = async (
 			status: 'interrupted' | 'success' | 'error',
-			errorMessage?: string
+			errorMessage?: string,
+			noBotAsked?: boolean
 		): Promise< AgentTurnResult > => {
 			const turnId = z.string().uuid().safeParse( requestedTurnId ).data ?? crypto.randomUUID();
 			await appendPrompt( {
@@ -941,6 +942,7 @@ export async function runCommand( options: {
 				appendStudioEntry( s, 'studio.turn_closed', {
 					status,
 					...( errorMessage && { errorMessage } ),
+					...( noBotAsked && { noBotAsked } ),
 				} )
 			);
 			return { status, sessionId, turnId };
@@ -983,16 +985,21 @@ export async function runCommand( options: {
 						chat: known?.chat,
 						session: sessionId,
 						channelId,
+						...( channelId &&
+							! known?.chat && {
+								origin: getThreadOrigin( ( await ensureSession() ).getEntries() ),
+							} ),
 						// Studio quit during that turn, and the chat waits for it.
 						ended: known?.turn && { turn: known.turn, status: 'cancelled' },
 						message: displayMessage,
 						client,
-						mentions: getMentions( prompt )
-							.map( ( { id } ) => id )
-							.filter(
-								( id ) =>
-									! channelId || id === STUDIO_BOT.id || bots.some( ( bot ) => bot.id === id )
-							),
+						mentions: getMentions( prompt ).filter(
+							( { type, id } ) =>
+								type === 'user' ||
+								! channelId ||
+								id === STUDIO_BOT.id ||
+								bots.some( ( bot ) => bot.id === id )
+						),
 						site: site?.id,
 						siteBots,
 				  } );
@@ -1223,8 +1230,26 @@ export async function runCommand( options: {
 			if ( stop.signal.aborted ) return await saveMessage( 'interrupted' );
 			await setTurn( { home: { ...home, turn: unended } } );
 			if ( channelId && unended ) return await failInChannel();
-			// Everyone, Studio included, is set not to answer this message.
-			if ( ! studioFallback ) return await saveMessage( 'success' );
+			const mentions = getMentions( prompt );
+			const history = channelId
+				? sm
+						.getEntries()
+						.flatMap( ( entry ) =>
+							isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) &&
+							entry.data?.source === 'prompt' &&
+							! entry.data.automation
+								? [ getMentions( entry.data.text ) ]
+								: []
+						)
+				: [];
+			const origin = channelId ? getThreadOrigin( sm.getEntries() ) : undefined;
+			if ( origin?.author.type === 'person' ) history.unshift( getMentions( origin.text ) );
+			const addressed = mentions.length || history.some( ( previous ) => previous.length );
+			const involvesPeople = [ ...history, mentions ].some( ( previous ) =>
+				previous.some( ( mention ) => mention.type === 'user' )
+			);
+			if ( ! studioFallback || ( channelId && addressed ) )
+				return await saveMessage( 'success', undefined, !! channelId && ! involvesPeople );
 			ui.showInfo( __( 'No bot is set to answer this message, so WordPress Studio does.' ) );
 			return runTurn();
 		}
@@ -1463,6 +1488,11 @@ export async function runCommand( options: {
 		}
 
 		ui.beginAgentTurn( sessionId );
+		// The turn shows as running from here, but the agent starts only once its checkpoint is saved.
+		let stoppedEarly = false;
+		ui.onInterrupt = () => {
+			stoppedEarly = true;
+		};
 
 		// The active site rides to the runtime, which states it in the system
 		// prompt. Remote (WordPress.com) sites only have a URL and site ID; local
@@ -1719,6 +1749,7 @@ export async function runCommand( options: {
 		ui.onInterrupt = () => {
 			void agentQuery.interrupt();
 		};
+		if ( stoppedEarly ) void agentQuery.interrupt();
 
 		const consumeAgentTurnResult = agentQuery.result.catch( ( error ) => {
 			turnState.status = 'error';

@@ -301,7 +301,10 @@ export function useSettleSync() {
 					void queryClient.invalidateQueries( { queryKey } );
 				}
 				if ( settled.kind === 'success' ) {
-					toast.success( __( 'Import finished' ), { id: noticeId } );
+					( settled.warning ? toast.warning : toast.success )( __( 'Import finished' ), {
+						id: noticeId,
+						description: settled.warning,
+					} );
 				} else if ( settled.kind === 'error' ) {
 					toast.error( __( "Import didn't complete" ), {
 						id: noticeId,

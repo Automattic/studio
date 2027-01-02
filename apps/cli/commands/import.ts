@@ -124,6 +124,9 @@ function forwardImportEvents(
 	emitter.on( ImporterEvents.IMPORT_COMPLETE, ( importerType ) => {
 		send( [ ImporterEvents.IMPORT_COMPLETE, importerType ] );
 	} );
+	emitter.on( ImporterEvents.IMPORT_WARNING, ( warningMessage ) => {
+		send( [ ImporterEvents.IMPORT_WARNING, warningMessage ] );
+	} );
 	emitter.on( ImporterEvents.IMPORT_ERROR, ( error ) => {
 		send( [ ImporterEvents.IMPORT_ERROR, error ] );
 	} );
@@ -263,6 +266,10 @@ export function handleImportEvents(
 		logger.reportSuccess( __( 'Site imported successfully' ) );
 	} );
 
+	emitter.on( ImporterEvents.IMPORT_WARNING, ( warningMessage ) => {
+		logger.reportWarning( warningMessage );
+	} );
+
 	// No IMPORT_ERROR handler: every emitter rethrows the original error right after emitting, and
 	// that error carries the failure `code` for analytics — a wrap here would discard it.
 }
@@ -296,6 +303,7 @@ async function importBackup(
 	let importError: unknown;
 	let restartSiteError: unknown;
 	let importerType: ImporterType | undefined;
+	let importWarning: string | undefined;
 	let siteChanged = false;
 	let recoveryCheckpointSaved = false;
 
@@ -350,6 +358,9 @@ async function importBackup(
 			importerType = type;
 			siteChanged = true;
 		} );
+		importer.on( ImporterEvents.IMPORT_WARNING, ( warningMessage ) => {
+			importWarning = warningMessage;
+		} );
 		if ( process.send ) {
 			forwardImportEvents( importer, sendIpcEvent );
 		} else {
@@ -397,7 +408,7 @@ async function importBackup(
 		await reportSyncActivity(
 			site.id,
 			importError === undefined
-				? { kind: 'success', direction: 'import' }
+				? { kind: 'success', direction: 'import', warning: importWarning }
 				: {
 						kind: 'error',
 						direction: 'import',

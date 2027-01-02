@@ -3303,7 +3303,7 @@ it( 'keeps an open summary open when the bot replies', async () => {
 	expect( screen.getAllByText( 'Read a file' ) ).toHaveLength( 2 );
 } );
 
-it( 'changes bot step visibility for earlier replies without hiding failures or approvals', async () => {
+it( 'keeps bot steps, and which of them failed, behind a summary that counts the failures', async () => {
 	const { connector, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
 	const step = (
 		id: string,
@@ -3365,12 +3365,15 @@ it( 'changes bot step visibility for earlier replies without hiding failures or 
 			  ]
 			: null
 	);
-	const summary = await screen.findByRole( 'button', { name: 'Worked for 4m 42s · 2 steps' } );
+	const summary = await screen.findByRole( 'button', {
+		name: 'Worked for 4m 42s · 2 steps · 1 failed',
+	} );
 	expect(
 		summary.compareDocumentPosition( screen.getByText( 'The menu is live.' ) ) &
 			Node.DOCUMENT_POSITION_FOLLOWING
 	).toBeTruthy();
 	expect( screen.queryByText( '<b>Check menu</b>' ) ).not.toBeInTheDocument();
+	expect( screen.queryByText( 'Failed' ) ).not.toBeInTheDocument();
 	summary.focus();
 	await user.keyboard( '{Enter}' );
 	expect( summary ).toHaveAttribute( 'aria-expanded', 'true' );
@@ -3382,17 +3385,11 @@ it( 'changes bot step visibility for earlier replies without hiding failures or 
 		screen.getByText( 'Only the person who asked and site admins can see the details.' )
 	).toBeVisible();
 	expect( screen.queryByText( 'never show' ) ).not.toBeInTheDocument();
-	const choose = async ( name: string ) => {
-		await user.click( screen.getByRole( 'button', { name: 'Show bot steps' } ) );
-		await user.click( await screen.findByRole( 'menuitemradio', { name } ) );
-	};
-	await choose( 'Never' );
-	await waitFor( () => expect( summary ).not.toBeInTheDocument() );
-	expect( screen.queryByText( '<b>Check menu</b>' ) ).not.toBeInTheDocument();
 	expect( screen.getByText( 'Failed' ) ).toBeVisible();
 	expect( screen.getByRole( 'button', { name: 'Approve' } ) ).toBeVisible();
-	await choose( 'Always' );
-	expect( await screen.findByRole( 'button', { name: '<b>Check menu</b>' } ) ).toBeVisible();
+	for ( const other of screen.getAllByRole( 'button', { name: /1 step$/ } ) ) {
+		await user.click( other );
+	}
 	expect( screen.getByText( 'Running' ) ).toBeVisible();
 	expect( screen.getByText( 'No result' ) ).toBeVisible();
 	connector.getSiteConversation.mockResolvedValue( { ...conversation, activity: [] } );

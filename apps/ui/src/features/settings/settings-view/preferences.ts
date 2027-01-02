@@ -1,8 +1,6 @@
 import { isSupportedLocale } from '@studio/common/lib/locale';
 import {
 	DEFAULT_HIDE_FRONTEND_ADMIN_BAR,
-	DEFAULT_BOT_STEP_MODE,
-	type BotStepMode,
 	INTERFACE_PREFERENCE_DEFAULTS,
 } from '@studio/common/lib/user-settings/preferences';
 import type {
@@ -34,7 +32,6 @@ export interface PreferencesFormData {
 	agentAutoMode?: boolean;
 	followUpBehavior?: 'queue' | 'steer';
 	confirmChatArchive?: boolean;
-	botStepMode: BotStepMode;
 	openChatOnSiteStart: boolean;
 	hideFrontendAdminBar: boolean;
 	batchAnnotations: boolean;
@@ -64,7 +61,6 @@ export function toPreferencesFormData( prefs: UserPreferences ): PreferencesForm
 			prefs.autoStartSiteOnChat ?? INTERFACE_PREFERENCE_DEFAULTS.autoStartSiteOnChat,
 		agentAutoMode: prefs.agentAutoMode,
 		confirmChatArchive: prefs.confirmChatArchive,
-		botStepMode: prefs.botStepMode ?? DEFAULT_BOT_STEP_MODE,
 		followUpBehavior: prefs.followUpBehavior,
 		openChatOnSiteStart:
 			prefs.openChatOnSiteStart ?? INTERFACE_PREFERENCE_DEFAULTS.openChatOnSiteStart,

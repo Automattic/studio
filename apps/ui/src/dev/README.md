@@ -9,7 +9,7 @@ npm -w @studio/ui run playground
 It opens http://localhost:5300, which links to each page:
 
 - `/chat.html`: the chat transcript in every state: Markdown, tool calls with results, diffs and errors, a running turn, streaming, pending and answered questions, the image picker, screenshots, annotations and the error markers. Samples are in `chat-samples.ts`. Use `/chat.html?bot-status=1` to review composer status for working, waiting, needs you, offline, or several bots in both themes. Use `/chat.html?bot-routing=1` to review the settings for when a bot answers, and the notice when no bot was asked.
-- `/chat.html?bot-steps=1`: a site bot’s completed and running steps, including a failed step whose details are withheld. Try all three visibility settings, or add `&before=1` to compare the answers-only layout before this feature.
+- `/chat.html?bot-steps=1`: a site bot’s completed and running steps, including a failed step whose details are withheld.
 - `/animation.html`: the preview loading animation, active, still, easing and the selection wave.
 
 Each page shows light and dark side by side, or one scheme from the header. To add a page, add `<name>.html` next to `index.html`, an entry here that imports the theme CSS first and calls `renderPlayground`, a link in `playground.html`, and the entry to `knip.json`.

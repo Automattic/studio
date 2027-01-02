@@ -8,11 +8,10 @@ import {
 	TraceTitle,
 } from '@studio/ds';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { Fragment, memo, useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { formatElapsed, ToolUseRow } from '../session-view/conversation/trace';
 import styles from './style.module.css';
 import type { SiteConversation, SiteConversationStatus, SiteToolStep } from '@studio/providers';
-import type { BotStepMode } from '@studio/common/lib/user-settings/preferences';
 
 type Message = SiteConversation[ 'messages' ][ number ];
 type StepMessage = Message & { step: SiteToolStep };
@@ -100,13 +99,7 @@ export function groupBotSteps( messages: Message[], status: SiteConversationStat
 // A summary moves to the reply when it arrives, which mounts it again.
 const openRuns = new Set< string >();
 
-export const BotSteps = memo( function BotSteps( {
-	group,
-	mode,
-}: {
-	group: BotRunSteps;
-	mode: BotStepMode;
-} ) {
+export const BotSteps = memo( function BotSteps( { group }: { group: BotRunSteps } ) {
 	const { id, rows, running } = group;
 	const [ open, setOpen ] = useState( () => openRuns.has( id ) );
 	const changeOpen = ( next: boolean ) => {
@@ -114,72 +107,71 @@ export const BotSteps = memo( function BotSteps( {
 		else openRuns.delete( id );
 		setOpen( next );
 	};
-	const showSummary = mode === 'summary';
 	const [ now, setNow ] = useState( Date.now );
 	useEffect( () => {
-		if ( ! running || ! showSummary ) return;
+		if ( ! running ) return;
 		const update = () => setNow( Date.now() );
 		update();
 		const timer = window.setInterval( update, 1000 );
 		return () => window.clearInterval( timer );
-	}, [ running, showSummary ] );
+	}, [ running ] );
 	const end = running ? now : group.endedAt;
 	const seconds = Math.max( 0, Math.floor( ( end - group.startedAt ) / 1000 ) );
 	const count = sprintf(
 		/* translators: %d: number of steps. */ _n( '%d step', '%d steps', rows.length ),
 		rows.length
 	);
-	const heading = Number.isFinite( seconds )
-		? sprintf(
-				/* translators: %1$s: elapsed time, %2$s: number of steps. */
-				running ? __( 'Working for %1$s · %2$s' ) : __( 'Worked for %1$s · %2$s' ),
-				formatElapsed( seconds ),
-				count
-		  )
-		: count;
-	const failures =
-		mode === 'always' || ( showSummary && open )
-			? []
-			: rows.filter( ( { result } ) => result?.success === false );
-	if ( ! showSummary && mode !== 'always' && ! failures.length ) return null;
-	const withheld = ( visible: typeof rows ) =>
-		visible.some( ( { call, result } ) => call?.withheld || result?.withheld ) && (
-			<TraceDetails>
-				{ __( 'Only the person who asked and site admins can see the details.' ) }
-			</TraceDetails>
-		);
-	const renderRows = ( visible: typeof rows ) => [
-		...visible.map( ( { id, call, result } ) => (
-			<ToolUseRow
-				key={ id }
-				// Bots name their tools in lowercase, such as `bash`.
-				name={ ( call?.name ?? result?.name ?? '' ).replace( /^[a-z]/, ( letter ) =>
-					letter.toUpperCase()
-				) }
-				isRunning={ running }
-				result={ result && { text: result.output ?? '', isError: result.success === false } }
-				siteStep={ {
-					label: call?.label ?? result?.label ?? __( 'Tool step' ),
-					withheld: !! ( call?.withheld || result?.withheld ),
-					input: call?.input,
-				} }
-			/>
-		) ),
-		<Fragment key="withheld">{ withheld( visible ) }</Fragment>,
-	];
+	const failed = rows.filter( ( { result } ) => result?.success === false ).length;
+	const heading = [
+		Number.isFinite( seconds )
+			? sprintf(
+					/* translators: %1$s: elapsed time, %2$s: number of steps. */
+					running ? __( 'Working for %1$s · %2$s' ) : __( 'Worked for %1$s · %2$s' ),
+					formatElapsed( seconds ),
+					count
+			  )
+			: count,
+		failed > 0 &&
+			sprintf(
+				/* translators: %d: number of failed steps. */ _n( '%d failed', '%d failed', failed ),
+				failed
+			),
+	]
+		.filter( Boolean )
+		.join( ' · ' );
+	const withheld = rows.some( ( { call, result } ) => call?.withheld || result?.withheld );
 	return (
 		<Trace className={ styles.botSteps }>
-			{ showSummary && (
-				<TraceCollapsible open={ open } onOpenChange={ changeOpen }>
-					<TraceCollapsibleTrigger>
-						<TraceLine>
-							<TraceTitle>{ heading }</TraceTitle>
-						</TraceLine>
-					</TraceCollapsibleTrigger>
-					<TraceCollapsibleContent>{ renderRows( rows ) }</TraceCollapsibleContent>
-				</TraceCollapsible>
-			) }
-			{ renderRows( mode === 'always' ? rows : failures ) }
+			<TraceCollapsible open={ open } onOpenChange={ changeOpen }>
+				<TraceCollapsibleTrigger>
+					<TraceLine>
+						<TraceTitle>{ heading }</TraceTitle>
+					</TraceLine>
+				</TraceCollapsibleTrigger>
+				<TraceCollapsibleContent>
+					{ rows.map( ( { id, call, result } ) => (
+						<ToolUseRow
+							key={ id }
+							// Bots name their tools in lowercase, such as `bash`.
+							name={ ( call?.name ?? result?.name ?? '' ).replace( /^[a-z]/, ( letter ) =>
+								letter.toUpperCase()
+							) }
+							isRunning={ running }
+							result={ result && { text: result.output ?? '', isError: result.success === false } }
+							siteStep={ {
+								label: call?.label ?? result?.label ?? __( 'Tool step' ),
+								withheld: !! ( call?.withheld || result?.withheld ),
+								input: call?.input,
+							} }
+						/>
+					) ) }
+					{ withheld && (
+						<TraceDetails>
+							{ __( 'Only the person who asked and site admins can see the details.' ) }
+						</TraceDetails>
+					) }
+				</TraceCollapsibleContent>
+			</TraceCollapsible>
 		</Trace>
 	);
 } );

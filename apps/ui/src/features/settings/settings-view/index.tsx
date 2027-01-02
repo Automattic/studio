@@ -19,7 +19,6 @@ import { __ } from '@wordpress/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { persister } from '@/data/core/query-client';
-import { botStepLabel, botStepOptions } from '@/data/bot-step-preference';
 import { useInstalledApps } from '@/data/queries/use-installed-apps';
 import { useResetAppearance, useResetInterface } from '@/data/queries/use-reset-interface';
 import { useSites } from '@/data/queries/use-sites';
@@ -195,7 +194,6 @@ function PreferencesPanel( {
 	onResetInterface: () => void;
 } ) {
 	const connector = useConnector();
-	const multiplayer = useUserPreferences().data?.multiplayer;
 	const locale = useUserLocale();
 	const confirmationLabel = getSiteConfirmationSettingLabel();
 	const labels = getAppSettingLabels();
@@ -327,16 +325,6 @@ function PreferencesPanel( {
 			</SettingsGroup>
 
 			<SettingsGroup title={ __( 'Chat' ) }>
-				{ multiplayer && (
-					<SettingsRow settingId="bot-steps" title={ botStepLabel() }>
-						<SettingsSelect
-							label={ botStepLabel() }
-							value={ data.botStepMode }
-							options={ botStepOptions() }
-							onChange={ ( botStepMode ) => onChange( { botStepMode } ) }
-						/>
-					</SettingsRow>
-				) }
 				{ data.followUpBehavior !== undefined && (
 					<SettingsRow
 						settingId="follow-up-behavior"

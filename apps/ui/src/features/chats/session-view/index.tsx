@@ -3,7 +3,6 @@ import { getFinishedThreadMessage } from '@studio/agent/protocol/sessions/thread
 import { LocalThreadOrigin, LocalThreadRow, threadAuthorName } from './local-threads';
 import { gallerySubmission, pendingGalleryEdit } from './conversation/image-gallery/versions';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
-import { DEFAULT_BOT_STEP_MODE } from '@studio/common/lib/user-settings/preferences';
 import { getMentions, writeMention } from '@studio/agent/protocol/bot-mention';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { AI_PROVIDER_IDS, findAiModel } from '@studio/providers';
@@ -127,7 +126,6 @@ import { SessionFrame } from './session-frame';
 import { SessionHeader } from './session-header';
 import { AuthorActionsContext, type GetAuthorActions } from '../author-menu';
 import { MembersButton } from '../site-conversation/members';
-import { BotStepPicker } from '../site-conversation/bot-step-picker';
 import { BotSteps, groupBotSteps, type BotRunSteps } from '../site-conversation/bot-steps';
 import { entriesToRenderItems } from './conversation/transcript-items';
 import { SelectionReply } from './selection-reply';
@@ -457,14 +455,13 @@ function SessionViewContent( {
 		}
 		return { byEntry, trailing };
 	}, [ multiplayer, botTranscript, botStatus.data, data?.entries, sessionId ] );
-	const stepMode = preferences?.botStepMode ?? DEFAULT_BOT_STEP_MODE;
 	const beforeMessage = useCallback(
 		( id: string ) => {
 			return botSteps?.byEntry
 				.get( id )
-				?.map( ( group ) => <BotSteps key={ group.id } group={ group } mode={ stepMode } /> );
+				?.map( ( group ) => <BotSteps key={ group.id } group={ group } /> );
 		},
-		[ botSteps, stepMode ]
+		[ botSteps ]
 	);
 	const waitAccess = useWaitBotAccess(
 		ownerSite,
@@ -1066,12 +1063,6 @@ function SessionViewContent( {
 		/>
 	);
 	const membersButton = showsMembers && <MembersButton>{ renderMembers }</MembersButton>;
-	const headerActions = (
-		<>
-			{ botSteps && <BotStepPicker /> }
-			{ membersButton }
-		</>
-	);
 
 	return (
 		<SessionFrame
@@ -1081,8 +1072,8 @@ function SessionViewContent( {
 			rootRef={ setFrameNode }
 			header={
 				hideHeader ? (
-					headerEndTarget && ( membersButton || botSteps ) ? (
-						createPortal( headerActions, headerEndTarget )
+					headerEndTarget && membersButton ? (
+						createPortal( membersButton, headerEndTarget )
 					) : null
 				) : (
 					<SessionHeader
@@ -1091,7 +1082,7 @@ function SessionViewContent( {
 						siteName={ data?.summary.ownerSiteName }
 						site={ ownerSite }
 						live={ isLiveSiteId( sessionSummary?.ownerSiteId ) }
-						end={ headerActions }
+						end={ membersButton }
 					/>
 				)
 			}
@@ -1322,7 +1313,7 @@ function SessionViewContent( {
 						<Conversation
 							beforeMessage={ botSteps ? beforeMessage : undefined }
 							trailingSteps={ botSteps?.trailing.map( ( group ) => (
-								<BotSteps key={ group.id } group={ group } mode={ stepMode } />
+								<BotSteps key={ group.id } group={ group } />
 							) ) }
 							origin={
 								multiplayer &&

@@ -1,7 +1,6 @@
 import { ThreadOrigin } from '../threads/thread-origin';
 import { getMentions, mentionPattern, writeMention } from '@studio/agent/protocol/bot-mention';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
-import { DEFAULT_BOT_STEP_MODE } from '@studio/common/lib/user-settings/preferences';
 import { Button, ToolbarButton, VisuallyHidden } from '@studio/ds';
 import {
 	ChevronRightIcon,
@@ -83,7 +82,6 @@ import {
 } from '@/features/composer';
 import { ApprovalCard } from './approval-card';
 import { BotStatusLine, workingBotsLabel } from './bot-status';
-import { BotStepPicker } from './bot-step-picker';
 import { BotSteps, groupBotSteps } from './bot-steps';
 import { replyRecipients, shouldShowNoBotAsked } from './reply-recipients';
 import { useRequestChatWait, useWaitBotAccess } from '@/data/queries/use-site-waits';
@@ -527,7 +525,7 @@ export function SiteConversationView( {
 			thread && data?.messages.find( ( message ) => message.id === thread.id )
 		);
 	const { data: preferences } = useUserPreferences();
-	const { multiplayer, botStepMode = DEFAULT_BOT_STEP_MODE } = preferences ?? {};
+	const multiplayer = preferences?.multiplayer;
 	const sharedTranscript = !! multiplayer && !! ( data?.channelId || isChannel || isThread );
 	const identifyPeople = sharedTranscript && data?.viewer !== undefined;
 	const membersByKey = new Map( members?.map( ( member ) => [ memberKey( member ), member ] ) );
@@ -606,7 +604,7 @@ export function SiteConversationView( {
 	const renderSteps = ( after: string ) =>
 		steps.standalone
 			.get( after )
-			?.map( ( group ) => <BotSteps key={ group.id } group={ group } mode={ botStepMode } /> );
+			?.map( ( group ) => <BotSteps key={ group.id } group={ group } /> );
 	// A thread already links to the channel it's in.
 	const sentFromElsewhere = ( { sentFrom }: Message ) =>
 		multiplayer &&
@@ -1085,7 +1083,6 @@ export function SiteConversationView( {
 					joined={ !! joinedThread }
 				/>
 			) }
-			{ ( steps.byReply.size > 0 || steps.standalone.size > 0 ) && <BotStepPicker /> }
 			{ data && site ? <MembersButton>{ renderMembers }</MembersButton> : null }
 		</div>
 	);
@@ -1311,7 +1308,7 @@ export function SiteConversationView( {
 												<Fragment key={ id }>
 													{ site && sentFrom && <SentFrom site={ site } from={ sentFrom } /> }
 													{ steps.byReply.has( id ) && (
-														<BotSteps group={ steps.byReply.get( id )! } mode={ botStepMode } />
+														<BotSteps group={ steps.byReply.get( id )! } />
 													) }
 													{ role === 'user' ? (
 														<UserTurn

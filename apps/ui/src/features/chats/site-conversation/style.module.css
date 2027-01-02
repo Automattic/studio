@@ -1,3 +1,7 @@
+.botSteps {
+	padding-inline: var( --space-message-inline );
+}
+
 .breadcrumb {
 	display: flex;
 	align-items: center;
@@ -218,6 +222,76 @@
 
 .changes ins {
 	text-decoration: none;
+}
+
+.approveActions {
+	display: grid;
+	grid-template-columns: minmax( 0, 1fr ) auto;
+	align-items: center;
+	gap: var( --space-control-gap );
+}
+
+.botStatus {
+	--status-row: var( --space-6 );
+	display: flex;
+	flex-direction: column;
+	margin-block-end: var( --space-1 );
+	padding-inline: var( --space-2 );
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+
+.botStatusEntry {
+	display: flex;
+	gap: var( --space-2 );
+}
+
+/* As tall as the first line, which the buttons share when they fit beside it. */
+.botStatusEntry > svg {
+	flex: none;
+	width: 14px;
+	height: var( --status-row );
+}
+
+.botStatusBody {
+	display: flex;
+	flex: 1;
+	flex-wrap: wrap;
+	column-gap: var( --space-2 );
+	min-width: 0;
+	align-items: flex-start;
+}
+
+.botStatusText {
+	flex: 1 1 12rem;
+	min-width: 0;
+	padding-block: calc( ( var( --status-row ) - 1lh ) / 2 );
+	overflow-wrap: anywhere;
+}
+
+.waitActions {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	min-height: var( --status-row );
+}
+
+.waitMessage:not( :empty ) {
+	margin-inline-end: var( --space-2 );
+}
+
+.waitMessage:focus {
+	outline: none;
+}
+
+.waitMessage:focus-visible {
+	border-radius: var( --radius-sm );
+	box-shadow: 0 0 0 var( --focus-width ) var( --ring );
+}
+
+.waitButtons {
+	display: inline-flex;
+	gap: 2px;
 }
 
 .earlier {

@@ -35,7 +35,6 @@ import { isVoiceInputEnabled } from '@studio/common/lib/voice-input';
 import { updateSiteMetadata } from '@studio/common/sites/metadata';
 import { closeKeptSshConnections, ownKeptSshConnections } from '@studio/providers/ssh-owner';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { installExtension, REACT_DEVELOPER_TOOLS } from 'electron-devtools-installer';
 import { IPC_VOID_HANDLERS } from 'src/constants';
 import * as ipcHandlers from 'src/ipc-handlers';
 import { markAppQuitting } from 'src/ipc-utils';
@@ -62,6 +61,7 @@ import { handOffToRunningUpdateInstall } from 'src/lib/macos-update-install';
 import { setSentryWpcomUserIdMain } from 'src/lib/main-sentry-utils';
 import { maybePromptNightlySwitch, startNightlyPromptPoller } from 'src/lib/nightly-prompt';
 import { canAnnotateWebview, canAttachWebviewImage } from 'src/lib/preview-browser';
+import { limitPagePermissions } from 'src/lib/page-permissions';
 import { forwardPreviewShortcut, isPreviewFindShortcut } from 'src/lib/preview-shortcuts';
 import { parseWebUrl } from 'src/lib/shell-open-external-wrapper';
 import { getSites, stopAllServers } from 'src/lib/sites';
@@ -384,6 +384,14 @@ async function appBoot() {
 		app.enableSandbox();
 	}
 
+	// The app's own windows use the default session, whose permissions are set once it's ready. Every
+	// other one shows web pages, such as the browser panel.
+	app.on( 'session-created', ( created ) => {
+		if ( created !== session.defaultSession ) {
+			limitPagePermissions( created );
+		}
+	} );
+
 	// Prevent navigation to anywhere other than known locations.
 	// The site-preview `<webview>` is a separate webContents that intentionally
 	// loads local WordPress pages — it's identified by `getType() === 'webview'`
@@ -580,13 +588,16 @@ async function appBoot() {
 	app.on( 'ready', async () => {
 		const savedLocale = await getSavedLocale();
 		const locale = savedLocale ?? getSupportedLocale();
-		loadLocaleData( locale );
+		await loadLocaleData( locale );
 		// The locale may have been changed outside the app (e.g. from `studio ui`).
 		if ( savedLocale ) {
 			setMacAppLanguage( savedLocale );
 		}
 		if ( process.env.NODE_ENV === 'development' ) {
 			try {
+				const { installExtension, REACT_DEVELOPER_TOOLS } = await import(
+					'electron-devtools-installer'
+				);
 				await installExtension( REACT_DEVELOPER_TOOLS );
 				await launchExtensionBackgroundWorkers();
 			} catch ( error ) {

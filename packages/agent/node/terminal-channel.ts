@@ -41,12 +41,14 @@ export function isTerminalRequest( message: unknown ): message is TerminalReques
 	);
 }
 
-// The app's side: runs a request and gives the response to send back.
+// The app's side: runs a request and gives the response to send back. The first request loads the
+// terminals.
 export async function answerTerminalRequest(
-	terminals: AgentTerminals,
+	getTerminals: () => Promise< AgentTerminals >,
 	request: TerminalRequest
 ): Promise< TerminalResponse > {
 	try {
+		const terminals = await getTerminals();
 		const call = terminals[ request.method ] as ( params: unknown ) => Promise< unknown >;
 		return { type: 'terminal.response', id: request.id, result: await call( request.params ) };
 	} catch ( error ) {

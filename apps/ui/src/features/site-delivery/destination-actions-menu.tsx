@@ -3,6 +3,7 @@ import {
 	DownloadIcon,
 	EllipsisVerticalIcon,
 	ExternalLinkIcon,
+	FlagIcon,
 	TrashIcon,
 	UnlinkIcon,
 } from '@studio/ds/icons';
@@ -105,6 +106,7 @@ export function DestinationActionsMenu( {
 	triggerRef,
 	onPullPreview,
 	onDeletePreview,
+	onServerCheckpoints,
 	onDisconnect,
 }: {
 	selected: PublishTarget;
@@ -115,6 +117,7 @@ export function DestinationActionsMenu( {
 	triggerRef: Ref< HTMLButtonElement >;
 	onPullPreview?: () => void;
 	onDeletePreview: ( snapshot: Snapshot ) => void;
+	onServerCheckpoints: () => void;
 	onDisconnect: () => void;
 } ) {
 	const connector = useConnector();
@@ -131,6 +134,14 @@ export function DestinationActionsMenu( {
 			{ remote ? (
 				<>
 					<HostedSiteMenuItems provider={ selected.provider } site={ remote } url={ url } />
+					{ connector.capabilities.serverCheckpoints &&
+						getProviderSites( selected.provider ).serverCheckpoints?.( remote ) && (
+							<PublishMenuItem
+								icon={ <FlagIcon /> }
+								label={ __( 'Server checkpoints…' ) }
+								onClick={ onServerCheckpoints }
+							/>
+						) }
 					<Menu.Separator />
 					<PublishMenuItem
 						icon={ <UnlinkIcon /> }

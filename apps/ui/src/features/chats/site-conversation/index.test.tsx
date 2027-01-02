@@ -152,6 +152,40 @@ it.each( [ true, false ] )(
 	}
 );
 
+it( 'opens a link to the site in a message through the site’s own connection', async () => {
+	const { connector, user } = setup();
+	connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+		if ( action === 'listChannels' )
+			return channelList( [
+				{ id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] },
+			] );
+		if ( action === 'readChannelConversation' )
+			return {
+				id: 'main',
+				channelId: '42',
+				isMain: true,
+				updatedAt: FIRST,
+				messages: [
+					{
+						id: 'a',
+						role: 'assistant',
+						text: '[Menu](https://example.test/menu/) and [docs](https://wordpress.org/)',
+						author: 'Baker Bot',
+					},
+				],
+			};
+		return null;
+	} );
+	await user.click( await row( /^Kitchen$/ ) );
+	fireEvent.click( await screen.findByRole( 'link', { name: 'Menu' } ), { metaKey: true } );
+	expect( connector.openExternalUrl ).toHaveBeenLastCalledWith(
+		'https://example.test/menu/',
+		'wpcom:123'
+	);
+	await user.click( screen.getByRole( 'link', { name: 'docs' } ) );
+	expect( connector.openExternalUrl ).toHaveBeenLastCalledWith( 'https://wordpress.org/' );
+} );
+
 it.each( [ 'main', 'thread', 'older', 'added' ] )(
 	'shows a new mention for %s and clears it when opened',
 	async ( target ) => {
@@ -1200,6 +1234,52 @@ it( 'lets a site member without a bot open a channel and post a message mentioni
 
 const mainPath = '/sites/wpcom:123/conversations/main';
 
+it( 'reports an unanswered send without Working', async () => {
+	const { connector, user } = setup( { path: mainPath, hasAgents: false, hasChannels: true } );
+	connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+		if ( action === 'listChannels' )
+			return channelList( [
+				{ id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] },
+			] );
+		if ( action === 'readChannelConversation' )
+			return {
+				id: 'main',
+				isMain: true,
+				channelId: '42',
+				viewer: 'user:5',
+				messages: [
+					{
+						id: 'prior',
+						role: 'user',
+						text: '@Franklin check this',
+						authorId: '5',
+						mentions: [ { type: 'agent', id: 'franklin' } ],
+					},
+				],
+			};
+		if ( action === 'members' )
+			return {
+				canUpdate: false,
+				members: [ 'Franklin', 'Ledger' ].map( ( name ) => ( {
+					type: 'bot',
+					id: name.toLowerCase(),
+					name,
+					overrides: {},
+					policySource: {},
+					policy: { respond: 'mention', continue: 'addressed' },
+				} ) ),
+			};
+		if ( action === 'postChannelMessage' ) return { responders: [] };
+		return null;
+	} );
+	const input = await screen.findByRole( 'combobox', { name: 'Message this channel' } );
+	await user.type( input, 'And this?{Enter}' );
+	expect(
+		await screen.findByText( 'No bot was asked to answer. Mention a bot to get a reply.' )
+	).toBeVisible();
+	expect( screen.queryByText( /working/i ) ).not.toBeInTheDocument();
+} );
+
 it.each( [ 'unsupported', 'single', 'multiple' ] )(
 	'offers channel creation for %s supported sites',
 	async ( scenario ) => {
@@ -1831,6 +1911,42 @@ it( 'keeps a thread read after your own reply and marks it unread when a bot ans
 	answerAsBot();
 	await pass( 30_100 );
 	expect( await row( /^Lunch plans Unread$/ ) ).toBeVisible();
+} );
+
+it.each( [
+	{ viewer: 'user:5', peer: false },
+	{ viewer: 'user:7', peer: true },
+	{ viewer: undefined, peer: true },
+] )( 'renders the thread origin for viewer $viewer', async ( { viewer, peer } ) => {
+	const { connector, run } = setupThreads( { path: threadPath, joined: true } );
+	const source = {
+		...messages[ 0 ],
+		author: 'Dana',
+		authorId: '5',
+		files: [
+			{ url: 'https://example.com/menu.pdf', filename: 'menu.pdf', mediaType: 'application/pdf' },
+		],
+	};
+	connector.runSitesAction.mockImplementation( async ( provider, action, input ) => {
+		const result = await run( provider, action, input );
+		if ( action !== 'readChannelConversation' || input?.conversation !== 'lunch' ) return result;
+		return {
+			...result,
+			viewer,
+			origin: { conversationId: 'main', message: source, replyCount: 0 },
+			messages: [ source ],
+		};
+	} );
+	const origin = await screen.findByRole( 'group', { name: 'Dana' } );
+	expect( within( origin ).getByText( source.text ) ).toBeVisible();
+	if ( peer ) {
+		expect( origin ).toHaveAttribute( 'data-peer' );
+		expect( screen.getByText( 'Dana' ) ).toBeVisible();
+	} else {
+		expect( origin ).not.toHaveAttribute( 'data-peer' );
+		expect( within( origin ).getByRole( 'link', { name: 'menu.pdf' } ) ).toBeVisible();
+		expect( screen.queryByText( 'Dana' ) ).not.toBeInTheDocument();
+	}
 } );
 
 it.each( [
@@ -2715,6 +2831,163 @@ it( 'sends a message that mentions a bot, and shows who answers', async () => {
 	await waitFor( () => expect( screen.queryByText( 'Working' ) ).not.toBeInTheDocument() );
 } );
 
+it.each( [
+	{ chat: 'channel', mention: 'person', reportsActivity: true, immediate: false },
+	{ chat: 'thread', mention: 'nobody', reportsActivity: true, immediate: false },
+	{ chat: 'channel', mention: 'bot', reportsActivity: true, immediate: true, checkArrival: true },
+	{
+		chat: 'channel',
+		mention: 'bot',
+		reportsActivity: true,
+		immediate: false,
+		perMessage: true,
+		checkArrival: true,
+	},
+	{ chat: 'channel', mention: 'blocked bot', reportsActivity: true, immediate: false },
+	{
+		chat: 'channel',
+		mention: 'nobody',
+		reportsActivity: false,
+		immediate: true,
+		checkArrival: true,
+	},
+	{ chat: 'conversation', mention: 'nobody', reportsActivity: true, immediate: true },
+	{ chat: 'channel', mention: 'nobody', reportsActivity: true, immediate: true, direct: true },
+] )(
+	'shows Working immediately: $immediate (in a $chat, mentioning $mention, reports activity: $reportsActivity, per-message: $perMessage)',
+	async ( { chat, mention, reportsActivity, immediate, direct, perMessage, checkArrival } ) => {
+		const conversation = chat === 'conversation';
+		const thread = chat === 'thread';
+		const id = conversation ? 'u1-abc' : thread ? 'lunch' : 'main';
+		const { connector, user } = setup( { path: `/sites/wpcom:123/conversations/${ id }` } );
+		let activeAgents: string[] = [];
+		let threadAgents: string[] = [];
+		let arrived = false;
+		const posted = deferred< void >();
+		const name = mention === 'person' ? 'Dana' : mention.endsWith( 'bot' ) ? 'Franklin' : '';
+		const text = name ? `Hello @${ name }` : 'Hello everyone';
+		const status = () => ( reportsActivity ? { activeAgents } : {} );
+		if ( conversation ) {
+			connector.getSiteConversation.mockResolvedValue( { id, messages: [], ...status() } );
+		} else {
+			connector.getSiteConversation.mockRejectedValue( new Error( 'Not found' ) );
+		}
+		connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+			if ( action === 'listChannels' )
+				return channelList(
+					conversation
+						? []
+						: [
+								{
+									id: '42',
+									name: 'Kitchen',
+									direct,
+									...( perMessage && { effectiveBotReplies: 'per-message' } ),
+									mainConversationId: 'main',
+									threads: [ lunch() ],
+								},
+						  ]
+				);
+			if ( action === 'readChannelConversation' )
+				return {
+					id,
+					channelId: '42',
+					isMain: ! thread,
+					messages: arrived
+						? [
+								{
+									id: 'sent',
+									role: 'user',
+									text,
+									author: 'Sam',
+									...( perMessage && {
+										thread: {
+											...lunch(),
+											messageCount: 2,
+											activeAgents: threadAgents,
+											lastMessage: { role: 'user', author: 'Sam', preview: 'Let’s plan lunch' },
+										},
+									} ),
+								},
+						  ]
+						: [],
+					...status(),
+				};
+			if ( action === 'postChannelMessage' ) return posted.promise;
+			if ( action === 'members' )
+				return {
+					canUpdate: false,
+					members: [
+						{ type: 'person', id: '5', name: 'Dana' },
+						{
+							type: 'bot',
+							id: 'franklin',
+							name: 'Franklin',
+							policy: {},
+							canChat: mention !== 'blocked bot',
+						},
+						{ type: 'bot', id: 'ada', name: 'Ada' },
+					],
+				};
+			return null;
+		} );
+		connector.sendSiteConversationMessage.mockReturnValue( posted.promise );
+		saveComposerDraft( `site-conversation:wpcom:123/${ id }`, {
+			text: name ? `Hello @[${ name }](${ name === 'Dana' ? 'user:5' : 'bot:franklin' })` : text,
+			attachments: [],
+		} );
+		const composer = await screen.findByRole( 'combobox', { name: `Message this ${ chat }` } );
+		await user.click( composer );
+		await user.keyboard( '{Enter}' );
+		expect( await screen.findByText( text ) ).toBeVisible();
+		if ( mention === 'blocked bot' ) await screen.findByText( 'Franklin can’t answer you' );
+		const botStatus = { name: 'Bot status' };
+		if ( immediate ) {
+			expect( screen.getByText( 'Working' ) ).toBeVisible();
+		} else {
+			expect( screen.queryByRole( 'group', botStatus ) ).not.toBeInTheDocument();
+		}
+		if ( checkArrival ) {
+			arrived = true;
+			threadAgents = [ 'franklin' ];
+			await pass( 2_000 );
+			expect( await screen.findByText( 'Sam' ) ).toBeVisible();
+			if ( reportsActivity ) {
+				expect( screen.queryByRole( 'group', botStatus ) ).not.toBeInTheDocument();
+			} else {
+				expect( screen.getByText( 'Working' ) ).toBeVisible();
+			}
+			if ( perMessage ) {
+				const link = await screen.findByRole( 'link', {
+					name: /Lunch plans.*Franklin is working/,
+				} );
+				expect( within( link ).getByText( 'Franklin is working' ) ).toBeVisible();
+				threadAgents = [ 'franklin', 'ada' ];
+				await pass( 5_000 );
+				expect( link ).toHaveAccessibleName( /Lunch plans.*Franklin and Ada are working/ );
+				threadAgents = [];
+				await pass( 5_000 );
+				expect( link ).toHaveAccessibleName( /Lunch plans.*1 reply.*Sam: Let’s plan lunch/ );
+				expect( link ).not.toHaveAccessibleName( /working/ );
+				expect( screen.queryByRole( 'group', botStatus ) ).not.toBeInTheDocument();
+			}
+		}
+		if ( reportsActivity && ( ! immediate || checkArrival ) ) {
+			activeAgents = [ 'franklin' ];
+			await pass( 2_000 );
+			const statusLine = await screen.findByRole( 'group', botStatus );
+			expect( within( statusLine ).getByText( 'Franklin is working' ) ).toBeVisible();
+			if ( checkArrival ) {
+				activeAgents = [];
+				await pass( 2_000 );
+				expect( screen.queryByRole( 'group', botStatus ) ).not.toBeInTheDocument();
+			}
+		}
+		await act( async () => posted.resolve() );
+		if ( ! reportsActivity ) expect( screen.queryByText( 'Working' ) ).not.toBeInTheDocument();
+	}
+);
+
 it( 'shows everyone in a conversation which bots are working and which come after', async () => {
 	const { connector } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
 	const read = connector.getSiteConversation.getMockImplementation()!;
@@ -2876,6 +3149,168 @@ it( 'keeps both messages when two fail together', async () => {
 	expect( await screen.findByText( other ) ).toBeVisible();
 	expect( connector.sendSiteConversationMessage ).toHaveBeenCalledTimes( 2 );
 	await waitFor( () => expect( retry ).not.toBeInTheDocument() );
+} );
+
+it( 'stops filling the page with earlier messages after a few tries', async () => {
+	const { connector } = setup( { path: mainPath, hasAgents: false, hasChannels: true } );
+	let reads = 0;
+	connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
+		if ( action !== 'readChannelConversation' ) return null;
+		const end = Number( input?.before ?? 5000 );
+		if ( input?.before ) reads++;
+		return {
+			id: 'main',
+			channelId: '42',
+			earlier: end - 100,
+			messages: botSteps( end - 100, 100 ),
+		};
+	} );
+	await screen.findByRole( 'button', { name: /^\d+ steps$/ } );
+	await pass( 3_000 );
+	expect( reads ).toBe( 3 );
+	expect( screen.getByRole( 'button', { name: 'Load earlier messages' } ) ).toBeVisible();
+} );
+
+it( 'keeps an open summary open when the bot replies', async () => {
+	const { connector, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+	const working: SiteConversation = {
+		id: 'u1-abc',
+		activity: [ { run_id: 'long', agent: 'site-agent', label: 'Checking' } ],
+		messages: [ messages[ 0 ], ...botSteps( 0, 2 ) ],
+	};
+	connector.getSiteConversation.mockResolvedValue( working );
+	await user.click( await screen.findByRole( 'button', { name: '2 steps' } ) );
+	expect( screen.getAllByText( 'Read a file' ) ).toHaveLength( 2 );
+	connector.getSiteConversation.mockResolvedValue( {
+		...working,
+		activity: [],
+		messages: [
+			...working.messages,
+			{ id: 'done', runId: 'long', role: 'assistant', text: 'All done.' },
+		],
+	} );
+	await pass( 5_100 );
+	expect( await screen.findByText( 'All done.' ) ).toBeVisible();
+	expect( screen.getAllByText( 'Read a file' ) ).toHaveLength( 2 );
+} );
+
+it( 'changes bot step visibility for earlier replies without hiding failures or approvals', async () => {
+	const { connector, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+	const step = (
+		id: string,
+		runId: string,
+		step: NonNullable< SiteConversation[ 'messages' ][ number ][ 'step' ] >
+	) => ( {
+		id,
+		runId,
+		role: 'assistant' as const,
+		text: '',
+		step,
+		createdAt: FIRST,
+	} );
+	const conversation: SiteConversation = {
+		id: 'u1-abc',
+		activity: [ { run_id: 'active', agent: 'site-agent', label: 'Checking' } ],
+		messages: [
+			step( 'c1', 'first', {
+				kind: 'call',
+				callId: '1',
+				label: '<b>Check menu</b>',
+				input: { command: 'private command' },
+			} ),
+			step( 'r1', 'first', {
+				kind: 'result',
+				callId: '1',
+				success: true,
+				output: 'private output',
+			} ),
+			step( 'c2', 'first', {
+				kind: 'call',
+				callId: '2',
+				label: 'Check draft',
+				input: 'never show',
+			} ),
+			step( 'r2', 'first', { kind: 'result', callId: '2', withheld: true, success: false } ),
+			{
+				id: 'reply',
+				runId: 'first',
+				role: 'assistant',
+				text: 'The menu is live.',
+				createdAt: LATER,
+			},
+			step( 'c3', 'active', { kind: 'call', callId: '1', label: 'Read specials' } ),
+			step( 'c4', 'old', { kind: 'call', callId: '1', label: 'Find specials' } ),
+		],
+	};
+	connector.getSiteConversation.mockResolvedValue( conversation );
+	connector.runSitesAction.mockImplementation( async ( _provider, action ) =>
+		action === 'approvals'
+			? [
+					{
+						id: 'approval',
+						summary: 'Publish the menu?',
+						canApprove: true,
+						canDecline: true,
+						changes: [],
+					},
+			  ]
+			: null
+	);
+	const summary = await screen.findByRole( 'button', { name: 'Worked for 4m 42s · 2 steps' } );
+	expect(
+		summary.compareDocumentPosition( screen.getByText( 'The menu is live.' ) ) &
+			Node.DOCUMENT_POSITION_FOLLOWING
+	).toBeTruthy();
+	expect( screen.queryByText( '<b>Check menu</b>' ) ).not.toBeInTheDocument();
+	summary.focus();
+	await user.keyboard( '{Enter}' );
+	expect( summary ).toHaveAttribute( 'aria-expanded', 'true' );
+	const detail = screen.getByRole( 'button', { name: '<b>Check menu</b>' } );
+	expect( screen.queryByText( 'private output' ) ).not.toBeInTheDocument();
+	await user.click( detail );
+	expect( screen.getByText( 'private output' ) ).toBeVisible();
+	expect(
+		screen.getByText( 'Only the person who asked and site admins can see the details.' )
+	).toBeVisible();
+	expect( screen.queryByText( 'never show' ) ).not.toBeInTheDocument();
+	const choose = async ( name: string ) => {
+		await user.click( screen.getByRole( 'button', { name: 'Show bot steps' } ) );
+		await user.click( await screen.findByRole( 'menuitemradio', { name } ) );
+	};
+	await choose( 'Never' );
+	await waitFor( () => expect( summary ).not.toBeInTheDocument() );
+	expect( screen.queryByText( '<b>Check menu</b>' ) ).not.toBeInTheDocument();
+	expect( screen.getByText( 'Failed' ) ).toBeVisible();
+	expect( screen.getByRole( 'button', { name: 'Approve' } ) ).toBeVisible();
+	await choose( 'Always' );
+	expect( await screen.findByRole( 'button', { name: '<b>Check menu</b>' } ) ).toBeVisible();
+	expect( screen.getByText( 'Running' ) ).toBeVisible();
+	expect( screen.getByText( 'No result' ) ).toBeVisible();
+	connector.getSiteConversation.mockResolvedValue( { ...conversation, activity: [] } );
+	await pass( 5_100 );
+	await waitFor( () => expect( screen.queryByText( 'Running' ) ).not.toBeInTheDocument() );
+	expect( screen.getAllByText( 'No result' ) ).toHaveLength( 2 );
+} );
+
+const botSteps = ( from: number, count: number ): SiteConversation[ 'messages' ] =>
+	Array.from( { length: count }, ( _, index ) => ( {
+		id: `step-${ from + index }`,
+		runId: 'long',
+		role: 'assistant',
+		text: '',
+		step: { kind: 'call', callId: `${ from + index }`, label: 'Read a file' },
+	} ) );
+
+it( 'loads what came before when bot steps fill the page', async () => {
+	const { connector } = setup( { path: mainPath, hasAgents: false, hasChannels: true } );
+	connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
+		if ( action !== 'readChannelConversation' ) return null;
+		return input?.before
+			? { id: 'main', channelId: '42', messages: [ messages[ 0 ], ...botSteps( 0, 5 ) ] }
+			: { id: 'main', channelId: '42', earlier: 6, messages: botSteps( 5, 100 ) };
+	} );
+	expect( await screen.findByText( messages[ 0 ].text ) ).toBeVisible();
+	expect( await screen.findByRole( 'button', { name: '105 steps' } ) ).toBeVisible();
 } );
 
 const siteQuestion = {

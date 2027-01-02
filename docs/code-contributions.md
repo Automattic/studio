@@ -27,7 +27,7 @@ npm install
 
 WordPress Studio uses npm workspaces. Run installs from the repo root (this also runs the nested CLI install required for packaging).
 
-Postinstall reuses current server files in `wp-files` and caches the original downloads across checkouts. Set `STUDIO_DOWNLOAD_CACHE_DIR` to override the per-user cache directory, or `STUDIO_FORCE_DOWNLOAD=1` to download and rebuild the files without using the cache.
+Postinstall reuses current server files in `wp-files` and caches server file downloads and PHP packages across checkouts. Set `STUDIO_DOWNLOAD_CACHE_DIR` to override the per-user cache directory or `STUDIO_FORCE_DOWNLOAD=1` to bypass the cache and rebuild the server files. An already installed PHP package in `php-bin` is still reused.
 
 ### Running the App
 

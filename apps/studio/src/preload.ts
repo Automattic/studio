@@ -45,6 +45,8 @@ const api: IpcApi = {
 	setSiteFrontendAdminBar: ( siteId, hidden ) =>
 		ipcRendererInvoke( 'setSiteFrontendAdminBar', siteId, hidden ),
 	getCheckpoints: ( siteId ) => ipcRendererInvoke( 'getCheckpoints', siteId ),
+	getServerCheckpoints: ( ...args ) => ipcRendererInvoke( 'getServerCheckpoints', ...args ),
+	restoreServerCheckpoint: ( ...args ) => ipcRendererInvoke( 'restoreServerCheckpoint', ...args ),
 	setSiteCheckpointsEnabled: ( siteId, enabled ) =>
 		ipcRendererInvoke( 'setSiteCheckpointsEnabled', siteId, enabled ),
 	createCheckpoint: ( siteId, name ) => ipcRendererInvoke( 'createCheckpoint', siteId, name ),
@@ -56,7 +58,7 @@ const api: IpcApi = {
 	getCheckpointStorage: ( siteId ) => ipcRendererInvoke( 'getCheckpointStorage', siteId ),
 	openSiteURL: ( id, relativeURL = '', { autoLogin = true } = {} ) =>
 		ipcRendererSend( 'openSiteURL', id, relativeURL, { autoLogin } ),
-	openURL: ( url ) => ipcRendererSend( 'openURL', url ),
+	openURL: ( url, liveSite ) => ipcRendererSend( 'openURL', url, liveSite ),
 	showOpenFolderDialog: ( title, defaultDialogPath, options ) =>
 		ipcRendererInvoke( 'showOpenFolderDialog', title, defaultDialogPath, options ),
 	isCATrusted: () => ipcRenderer.invoke( 'isCATrusted' ),

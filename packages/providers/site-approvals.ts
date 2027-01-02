@@ -28,13 +28,21 @@ const requestSchema = z.object( {
 	preview: z.unknown(),
 	apply_input: z.unknown(),
 	allowed_decisions: z.array( z.string() ).default( [] ),
+	agent: z.string().trim().min( 1 ).optional().catch( undefined ),
+	metadata: z
+		.object( { tool: z.string().trim().min( 1 ) } )
+		.optional()
+		.catch( undefined ),
 } );
 
 const listInput = z.object( { conversation: z.string().min( 1 ) } );
 const resolveInput = z.object( {
 	approval: z.string().min( 1 ),
 	decision: z.enum( [ 'accepted', 'rejected' ] ),
+	agent: z.string().min( 1 ).optional(),
+	tool: z.string().min( 1 ).optional(),
 } );
+const agentSlugSchema = z.object( { agent: z.object( { agent_slug: z.string().min( 1 ) } ) } );
 
 const modeSchema = z.object( { mode: z.enum( [ 'ask', 'approve' ] ) } );
 const modeInput = z.object( { agent: z.string().min( 1 ) } );
@@ -84,6 +92,28 @@ function additionLabel( input: unknown ): string {
 		: __( 'Add' );
 }
 
+// A tool of another plugin runs an ability with its own input.
+const abilityInput = z.strictObject( {
+	ability: z.string(),
+	input: z.record( z.string(), z.unknown() ),
+} );
+
+// "Discount type" for `discount_type`.
+function settingLabel( name: string ): string {
+	const words = name.replace( /[_-]+/g, ' ' ).trim();
+	return words.charAt( 0 ).toUpperCase() + words.slice( 1 );
+}
+
+// The site's summary of such a tool repeats its settings, shortened, after what it does:
+// "Create coupon: code spring10, amount 10". They are listed in full below it.
+function readSummary( summary: string, input: unknown ): string {
+	const ability = abilityInput.safeParse( input );
+	const starts = Object.keys( ability.data?.input ?? {} )
+		.map( ( name ) => summary.indexOf( `: ${ name } ` ) )
+		.filter( ( start ) => start > 0 );
+	return starts.length ? summary.slice( 0, Math.min( ...starts ) ) : summary;
+}
+
 // The texts a change replaces, or everything the action runs with when it doesn't replace text.
 function readChanges( preview: unknown, input: unknown ): SiteApprovalChange[] {
 	const items = z.object( { items: z.array( changeSchema ).min( 1 ) } ).safeParse( preview );
@@ -98,15 +128,12 @@ function readChanges( preview: unknown, input: unknown ): SiteApprovalChange[] {
 	}
 	const text = ( value: unknown ) =>
 		typeof value === 'string' ? value : JSON.stringify( value, null, 2 );
-	// A tool of another plugin runs an ability with its own input. The summary says which.
-	const ability = z
-		.strictObject( { ability: z.string(), input: z.record( z.string(), z.unknown() ) } )
-		.safeParse( input );
+	const ability = abilityInput.safeParse( input );
 	const values = z
 		.record( z.string(), z.unknown() )
 		.safeParse( ability.success ? ability.data.input : input );
-	return Object.entries( values.data ?? {} ).map( ( [ label, value ] ) => ( {
-		label,
+	return Object.entries( values.data ?? {} ).map( ( [ name, value ] ) => ( {
+		label: ability.success ? settingLabel( name ) : name,
 		after: text( value ),
 	} ) );
 }
@@ -122,7 +149,11 @@ export function readHeldChange(
 		return undefined;
 	}
 	const { action_id, summary, preview, apply_input } = held.data.payload;
-	return { id: action_id, summary, changes: readChanges( preview, apply_input ) };
+	return {
+		id: action_id,
+		summary: readSummary( summary, apply_input ),
+		changes: readChanges( preview, apply_input ),
+	};
 }
 
 function failureMessage( code: string | undefined ): string {
@@ -145,11 +176,20 @@ function failureMessage( code: string | undefined ): string {
 	}
 }
 
+async function saveApprovalMode( input: object, runAbility: RunAbility ) {
+	const output = await runAbility( 'agents/set-approval-mode', input );
+	const saved = modeSchema.safeParse( output );
+	if ( saved.success ) return saved.data;
+	throw new RemoteSiteError( failureMessage( siteAbilityError( output ) ), 'site_approvals' );
+}
+
 export async function runSiteApprovalAction(
 	action: SiteApprovalAction,
 	input: Record< string, string >,
 	runAbility: RunAbility
-): Promise< SiteApproval[] | SiteApprovalTool[] | { success: true } | SiteApprovalModes > {
+): Promise<
+	SiteApproval[] | SiteApprovalTool[] | { success: true; choiceError?: string } | SiteApprovalModes
+> {
 	if ( action === 'approvalMode' ) {
 		const { agent } = modeInput.parse( input );
 		const output = await runAbility( 'agents/get-approval-mode', { agent } );
@@ -189,10 +229,7 @@ export async function runSiteApprovalAction(
 		throw new RemoteSiteError( failureMessage( code ), 'site_approvals' );
 	}
 	if ( action === 'setApprovalMode' ) {
-		const output = await runAbility( 'agents/set-approval-mode', setModeInput.parse( input ) );
-		const saved = modeSchema.safeParse( output );
-		if ( saved.success ) return saved.data;
-		throw new RemoteSiteError( failureMessage( siteAbilityError( output ) ), 'site_approvals' );
+		return saveApprovalMode( setModeInput.parse( input ), runAbility );
 	}
 	if ( action === 'approvalTools' ) {
 		const { agent } = modeInput.parse( input );
@@ -209,15 +246,27 @@ export async function runSiteApprovalAction(
 			.map( ( { name, label } ) => ( { name, label } ) );
 	}
 	if ( action === 'resolveApproval' ) {
-		const { approval, decision } = resolveInput.parse( input );
+		const { approval, decision, agent, tool } = resolveInput.parse( input );
 		const output = await runAbility( 'agents/resolve-pending-action', {
 			action_id: approval,
 			decision,
 		} );
-		if ( z.object( { action_id: z.literal( approval ) } ).safeParse( output ).success ) {
-			return { success: true };
+		const error = siteAbilityError( output );
+		if ( error || ! z.object( { action_id: z.literal( approval ) } ).safeParse( output ).success ) {
+			throw new RemoteSiteError( failureMessage( error ), 'site_approvals' );
 		}
-		throw new RemoteSiteError( failureMessage( siteAbilityError( output ) ), 'site_approvals' );
+		if ( decision === 'accepted' && agent ) {
+			try {
+				await saveApprovalMode( { mode: 'approve', agent, ...( tool && { tool } ) }, runAbility );
+			} catch ( error ) {
+				return {
+					success: true,
+					choiceError:
+						error instanceof Error && error.message ? error.message : failureMessage( undefined ),
+				};
+			}
+		}
+		return { success: true };
 	}
 	const { conversation } = listInput.parse( input );
 	const output = await runAbility( 'agents/list-pending-actions', {
@@ -227,18 +276,41 @@ export async function runSiteApprovalAction(
 	if ( ! listed.success ) {
 		throw new RemoteSiteError( failureMessage( siteAbilityError( output ) ), 'site_approvals' );
 	}
-	return (
+	const slugs = new Map< number, Promise< string | undefined > >();
+	const agentSlug = async ( agent: string | undefined ) => {
+		if ( ! agent?.startsWith( 'agent:' ) ) return agent;
+		const agentId = /^agent:(\d+)$/.exec( agent );
+		if ( ! agentId ) return undefined;
+		const id = Number( agentId[ 1 ] );
+		if ( ! Number.isSafeInteger( id ) || id < 1 ) return undefined;
+		if ( ! slugs.has( id ) ) {
+			slugs.set(
+				id,
+				runAbility( 'datamachine/get-agent', { agent_id: id } )
+					.then( ( output ) => agentSlugSchema.safeParse( output ).data?.agent.agent_slug )
+					// Older sites or accounts without bot access can still take a decision.
+					.catch( () => undefined )
+			);
+		}
+		return slugs.get( id );
+	};
+	return Promise.all(
 		listed.data.actions
-			// Versions that don't know conversations return every request.
+			// Versions that don't know conversations return every request. The site lists newest first.
 			.filter( ( request ) => request.session_id === conversation )
-			.map( ( request ) => ( {
-				id: request.action_id,
-				summary: request.summary,
-				changes: readChanges( request.preview, request.apply_input ),
-				canApprove: request.allowed_decisions.includes( 'accepted' ),
-				canDecline: request.allowed_decisions.includes( 'rejected' ),
-			} ) )
-			// The site lists the newest first.
 			.reverse()
+			.map( async ( request ) => {
+				const agent = await agentSlug( request.agent );
+				const tool = request.metadata?.tool;
+				return {
+					id: request.action_id,
+					summary: readSummary( request.summary, request.apply_input ),
+					changes: readChanges( request.preview, request.apply_input ),
+					canApprove: request.allowed_decisions.includes( 'accepted' ),
+					canDecline: request.allowed_decisions.includes( 'rejected' ),
+					...( agent && { agent } ),
+					...( tool && { tool } ),
+				};
+			} )
 	);
 }

@@ -293,6 +293,8 @@ export interface ProviderSitesInfo< Site extends RemoteSite = RemoteSite > {
 	pull: boolean;
 	// Whether a push or pull can include only part of the site.
 	selective: boolean;
+	// Whether the site can list and restore checkpoints from pushes over SSH.
+	serverCheckpoints?( site: Site ): boolean;
 	// What a push sends: the site's WordPress archive, or a static export of its pages.
 	content: 'archive' | 'static';
 	// How a new site is made: a checkout on the provider's site, which then
@@ -536,9 +538,28 @@ export interface SiteAgent {
 	defaultModel?: string;
 }
 
+export interface SiteBotWait {
+	agent: string;
+	wait_id: string;
+	wake_at: string;
+	reason?: string | null;
+}
+
+export type SiteBotWaitAction = 'wake_now' | 'cancel';
+
+export interface SiteConversationStatus {
+	// Older sites omit these fields.
+	activeAgents?: string[];
+	nextAgents?: string[];
+	waitingAgents?: SiteBotWait[];
+	activity?: { agent: string; run_id: string; label: string }[];
+	offlineAgents?: string[];
+	needsYouAgents?: string[];
+}
+
 // A conversation a site's agent keeps on the site. The id is also the id of the Studio chat it
 // belongs to, if it started in one.
-export interface SiteConversationSummary {
+export interface SiteConversationSummary extends SiteConversationStatus {
 	id: string;
 	title?: string;
 	// When its latest message was written.
@@ -640,7 +661,7 @@ export type SiteChannelAction =
 	| 'listChannelThreads'
 	| 'setThreadJoined';
 
-export interface SiteConversation {
+export interface SiteConversation extends SiteConversationStatus {
 	id: string;
 	title?: string;
 	updatedAt?: string;
@@ -648,10 +669,6 @@ export interface SiteConversation {
 	isMain?: boolean;
 	// Older sites omit the reader's identity; null means there is no identified reader.
 	viewer?: string | null;
-	// The ids of the agents working on an answer now, and of those whose turn comes after.
-	// Older sites omit both.
-	activeAgents?: string[];
-	nextAgents?: string[];
 	// How many messages came before these, when the site has more.
 	earlier?: number;
 	origin?: {
@@ -683,10 +700,22 @@ export interface SiteQuestionAnswer {
 	taskId?: string;
 }
 
+export interface SiteToolStep {
+	kind: 'call' | 'result';
+	callId?: string;
+	name?: string;
+	label?: string;
+	success?: boolean;
+	withheld?: boolean;
+	input?: unknown;
+	output?: string;
+}
+
 interface SiteTranscriptMessage {
 	id: string;
 	role: 'user' | 'assistant';
 	text: string;
+	mentions?: Mention[];
 	files?: SiteConversationFile[];
 	// The name and WordPress user ID of the person who wrote it.
 	author?: string;
@@ -695,6 +724,8 @@ interface SiteTranscriptMessage {
 	agent?: string;
 	// The turn a bot wrote it in.
 	runId?: string;
+	createdAt?: string;
+	step?: SiteToolStep;
 	// The conversation and turn a bot was in when it sent this one. Only for people who can read that one.
 	sentFrom?: { conversationId: string; runId?: string };
 	// What bots sent to other conversations from here, in the turn that wrote this message, or after it
@@ -731,6 +762,8 @@ export interface MovingBot {
 		bundle: { files?: Record< string, string > } & Record< string, unknown >;
 		running: string[];
 		paused: string[];
+		// When those for a single run are, in seconds, by the same chats. The bundle leaves it out.
+		once: Record< string, number >;
 	} >;
 	// Pauses its automations here, before any runs on the site. Fails when they changed since the export.
 	holdAutomations(): Promise< void >;
@@ -916,6 +949,7 @@ export interface RemoteCheckpoint {
 	id: string;
 	createdAt: string;
 	contents: ( 'database' | 'plugins' | 'themes' | 'drop-in' )[];
+	savedBefore?: 'push' | 'restore';
 	// Older backups have no record of the site they belong to and cannot be restored.
 	unknownOrigin?: { path: string };
 }
@@ -998,7 +1032,8 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		config: Config | undefined,
 		name: string,
 		input: Record< string, string >,
-		site?: Site
+		site?: Site,
+		client?: AgentClient
 	): Promise< unknown >;
 	// A new site to push to, for a provider that can create one.
 	create?( config: Config | undefined, site: NewSite ): Promise< Site >;
@@ -1245,6 +1280,7 @@ export type SiteMember = {
 			// What applies in the conversation, and the part of it set there. The rest is inherited.
 			policy: SiteBotPolicy;
 			overrides: SiteBotPolicy;
+			policySource?: Record< string, string >;
 	  }
 );
 
@@ -1267,6 +1303,7 @@ export interface SiteBotAccess {
 export type SiteMemberAction =
 	| 'members'
 	| 'organizationMembers'
+	| 'updateSiteBotDefault'
 	| 'updateMember'
 	| 'addMember'
 	| 'removeMember'
@@ -1289,6 +1326,8 @@ export interface SiteApproval {
 	changes: SiteApprovalChange[];
 	canApprove: boolean;
 	canDecline: boolean;
+	agent?: string;
+	tool?: string;
 }
 
 export type SiteApprovalAction =

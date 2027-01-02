@@ -167,11 +167,17 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 	conversations: {
 		agents: ( _config, id ) => listSiteAgents( id, connection ),
 		list: async ( _config, id, agentId ) =>
-			listConversations( await resolveAgentEndpoint( id, agentId, connection ) ),
+			listConversations( {
+				...( await resolveAgentEndpoint( id, agentId, connection ) ),
+				agentId,
+			} ),
 		get: async ( _config, id, agentId, conversationId ) =>
-			getConversation( await resolveAgentEndpoint( id, agentId, connection ), conversationId ),
+			getConversation(
+				{ ...( await resolveAgentEndpoint( id, agentId, connection ) ), agentId },
+				conversationId
+			),
 	},
-	action: async ( _config, name, input, site ) => {
+	action: async ( _config, name, input, site, client ) => {
 		if ( name === 'hosts' ) {
 			return listSshHosts();
 		}
@@ -202,7 +208,8 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 					name === 'automations' && parseSshAddress( site.id )?.site
 						? { ...input, alone: 'yes' }
 						: input,
-					( ability, abilityInput ) => runSiteAbility( ability, abilityInput, run )
+					( ability, abilityInput ) => runSiteAbility( ability, abilityInput, run ),
+					client
 				);
 		}
 		throw new Error( `SSH has no ${ name } action.` );

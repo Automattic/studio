@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import {
 	createServer,
 	request,
@@ -14,7 +14,7 @@ import path from 'node:path';
 import { text } from 'node:stream/consumers';
 import { normalizeContext, type AssistantMessage } from '@earendil-works/pi-ai';
 import { describe, expect, it, vi } from 'vitest';
-import { setSshAgentHost, startPreviewProxy } from '../../services';
+import { openSiteAddress, setSshAgentHost, startPreviewProxy } from '../../services';
 import { sshSites } from '../sites';
 import { useFakeServer } from './fake-ssh';
 import type { SshSite } from '../descriptor';
@@ -84,6 +84,30 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 			'StrictHostKeyChecking=accept-new'
 		);
 	} );
+
+	it.skipIf( process.getuid?.() === 0 )(
+		'finds a Cloudways site using private_html when the SSH home is read-only',
+		async () => {
+			const home = site();
+			const root = path.join( home, 'public_html' );
+			const privateFolder = path.join( home, 'private_html' );
+			mkdirSync( root );
+			mkdirSync( privateFolder );
+			vi.stubEnv( 'HOME', home );
+			chmodSync( home, 0o555 );
+			try {
+				await expect(
+					sshSites.resolve!( undefined, { input: { host: 'deploy@acme.test', path: root } } )
+				).resolves.toMatchObject( { name: 'Acme' } );
+				expect( readdirSync( path.join( privateFolder, '.studio-sync' ) ) ).toEqual( [
+					expect.stringMatching( /^wp-cli-[0-9a-f]{12}\.phar$/ ),
+				] );
+				expect( existsSync( path.join( root, '.studio-sync' ) ) ).toBe( false );
+			} finally {
+				chmodSync( home, 0o755 );
+			}
+		}
+	);
 
 	it( 'connects a multisite network with its human-facing agents', async () => {
 		vi.stubEnv( 'FAKE_MULTISITE', 'true' );
@@ -523,6 +547,7 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 				{ url: '/wp-login.php', headers: { host: new URL( url ).host }, body: 'log=me' },
 			] );
 			expect( seen[ 0 ].headers ).not.toHaveProperty( 'proxy-authorization' );
+			expect( seen[ 0 ].headers.forwarded ).toBe( 'for=unknown' );
 			expect( readFileSync( path.join( server.dir, 'args' ), 'utf8' ) ).toContain( '-W' );
 
 			vi.stubEnv( 'FAKE_SSH_FAIL', 'Permission denied (publickey).' );
@@ -537,6 +562,78 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 			website.close();
 		}
 	} );
+
+	it(
+		'opens a site on localhost to any browser here, at its own address, while the port is free',
+		{ timeout: 15_000 },
+		async () => {
+			// Only the fake server reaches this one: it answers in place of the port the site names.
+			// Slower than the address stays open unused, which a page still loading must not count as.
+			const website = createServer( async ( req, res ) => {
+				await new Promise( ( resolve ) => setTimeout( resolve, 1500 ) );
+				res
+					.writeHead( 200, { 'Content-Type': 'text/plain' } )
+					.end(
+						[
+							req.headers.host,
+							req.url,
+							req.headers.forwarded,
+							req.headers[ 'x-forwarded-for' ],
+							req.headers[ 'x-studio-admin-secret' ],
+						].join()
+					);
+			} );
+			website.listen( 0, '127.0.0.1' );
+			await once( website, 'listening' );
+			vi.stubEnv( 'FAKE_SSH_PORT', String( ( website.address() as AddressInfo ).port ) );
+			// On every address, which macOS lets another server take a part of.
+			const holder = createServer().listen( 0, '::' );
+			await once( holder, 'listening' );
+			const { port } = holder.address() as AddressInfo;
+			const url = `http://localhost:${ port }`;
+			const folder = site();
+			const remote = {
+				id: `deploy@acme.test:${ folder }`,
+				name: 'Acme',
+				url,
+				contentDir: `${ folder }/wp-content`,
+			};
+			try {
+				await expect( openSiteAddress( remote ) ).rejects.toThrow( `port ${ port }` );
+				holder.close();
+				await once( holder, 'close' );
+
+				await openSiteAddress( remote, 1000 );
+				await openSiteAddress( remote, 1000 );
+				// Studio on the server signs in requests from its own computer, so this one says it isn't.
+				const page = await fetch( `${ url }/hello/?a=1`, {
+					headers: { 'X-Forwarded-For': '127.0.0.1', 'X-Studio-Admin-Secret': 'here' },
+				} );
+				expect( await page.text() ).toBe( `localhost:${ port },/hello/?a=1,for=unknown,,` );
+				const rebound = request( {
+					host: '127.0.0.1',
+					port,
+					headers: { Host: 'evil.test' },
+				} ).end();
+				const [ refused ] = ( await once( rebound, 'response' ) ) as [ IncomingMessage ];
+				expect( refused.statusCode ).toBe( 403 );
+				refused.resume();
+
+				// Idle, it frees the port for a local site.
+				await vi.waitFor(
+					async () => {
+						const local = createServer().listen( port, '127.0.0.1' );
+						await once( local, 'listening' );
+						local.close();
+					},
+					{ timeout: 4000 }
+				);
+			} finally {
+				holder.close();
+				website.close();
+			}
+		}
+	);
 
 	it( 'reads the conversations the agent keeps on the site', async () => {
 		const requests: { headers: IncomingHttpHeaders; body: string }[] = [];

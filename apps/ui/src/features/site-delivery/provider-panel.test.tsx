@@ -1,4 +1,5 @@
 import { SNAPSHOT_EVENTS } from '@studio/common/lib/cli-events';
+import { LIVE_CHANGED_CODE } from '@studio/common/lib/sync/live-changes';
 import { getProvider } from '@studio/providers';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
@@ -576,6 +577,149 @@ it( 'keeps a failed disconnect open for retry and preserves the preview after su
 	expect( await screen.findByRole( 'button', { name: 'Publish somewhere else' } ) ).toBeVisible();
 } );
 
+const serverCheckpoint = {
+	id: 'push-1760000000000',
+	createdAt: '2025-10-09T08:53:20.000Z',
+	contents: [ 'database', 'plugins', 'themes' ] as const,
+	savedBefore: 'push' as const,
+};
+
+async function openServerCheckpoints( user: ReturnType< typeof setup >[ 'user' ] ) {
+	await openFirstDestination();
+	const menu = await openSiteActions( user );
+	await user.click( within( menu ).getByRole( 'menuitem', { name: 'Server checkpoints…' } ) );
+	return screen.findByRole( 'dialog', { name: `Server checkpoints for ${ live.name }` } );
+}
+
+it( 'loads server checkpoints on demand and shows the undo checkpoint after a confirmed restore', async () => {
+	const checkpoint = { ...serverCheckpoint, contents: [ ...serverCheckpoint.contents ] };
+	const { connector, user } = setup( { getServerCheckpoints: async () => [ checkpoint ] } );
+	expect( connector.getServerCheckpoints ).not.toHaveBeenCalled();
+	const dialog = await openServerCheckpoints( user );
+	expect( await within( dialog ).findByText( 'Before publish' ) ).toBeVisible();
+	expect( within( dialog ).getByRole( 'button', { name: 'Restore' } ) ).toHaveAccessibleDescription(
+		/^Before publish .*2025.* · Database, plugins,? and themes$/
+	);
+	expect( connector.getServerCheckpoints ).toHaveBeenCalledExactlyOnceWith(
+		site.id,
+		'wpcom',
+		live.id
+	);
+	await user.click( within( dialog ).getByRole( 'button', { name: 'Restore' } ) );
+	const confirmation = await screen.findByRole( 'alertdialog', {
+		name: `Restore a checkpoint on ${ live.name }?`,
+	} );
+	expect( connector.restoreServerCheckpoint ).not.toHaveBeenCalled();
+	connector.getServerCheckpoints.mockResolvedValue( [
+		{
+			id: 'push-1760000001000',
+			createdAt: '2025-10-09T08:53:21.000Z',
+			contents: [ 'database' ],
+			savedBefore: 'restore',
+		},
+		checkpoint,
+	] );
+	await user.click( within( confirmation ).getByRole( 'button', { name: 'Restore checkpoint' } ) );
+	expect( connector.restoreServerCheckpoint ).toHaveBeenCalledExactlyOnceWith(
+		site.id,
+		'wpcom',
+		live.id,
+		checkpoint.id
+	);
+	expect( await within( dialog ).findByText( 'Before restore' ) ).toBeVisible();
+	expect( within( dialog ).getAllByRole( 'button', { name: 'Restore' } )[ 1 ] ).toHaveFocus();
+} );
+
+it( 'says why checkpoints couldn’t load, without the raw error, and retries', async () => {
+	const { connector, user } = setup( {
+		getServerCheckpoints: async () => {
+			throw new Error( '[ssh_connect] Could not connect: port 22: Connection refused' );
+		},
+	} );
+	const dialog = await openServerCheckpoints( user );
+	const alert = await within( dialog ).findByRole( 'alert' );
+	expect( alert ).toHaveTextContent( 'WordPress Studio couldn’t reach the server.' );
+	expect( alert ).not.toHaveTextContent( 'port 22' );
+	connector.getServerCheckpoints.mockResolvedValue( [] );
+	await user.click( within( dialog ).getByRole( 'button', { name: 'Try again' } ) );
+	expect( await within( dialog ).findByText( 'No server checkpoints yet.' ) ).toBeVisible();
+} );
+
+it.each( [ { open: true }, { open: false } ] )(
+	'reports a failed restore where the person can see it (dialog open: $open)',
+	async ( { open } ) => {
+		let fail = ( _error: Error ) => {};
+		const { user } = setup( {
+			getServerCheckpoints: async () => [
+				{ ...serverCheckpoint, contents: [ ...serverCheckpoint.contents ] },
+			],
+			restoreServerCheckpoint: () => new Promise( ( _resolve, reject ) => ( fail = reject ) ),
+		} );
+		const dialog = await openServerCheckpoints( user );
+		await user.click( await within( dialog ).findByRole( 'button', { name: 'Restore' } ) );
+		await user.click( await screen.findByRole( 'button', { name: 'Restore checkpoint' } ) );
+		if ( ! open ) await user.click( within( dialog ).getByRole( 'button', { name: 'Close' } ) );
+		await act( async () => fail( new Error( 'mv: cannot move akismet' ) ) );
+
+		const notices = getVisibleToasts().filter( ( { intent } ) => intent === 'error' );
+		if ( open ) {
+			expect( await within( dialog ).findByRole( 'alert' ) ).toHaveTextContent(
+				/^Couldn’t restore the checkpoint$/
+			);
+			expect( notices ).toEqual( [] );
+		} else {
+			expect( notices ).toMatchObject( [
+				{ title: 'Couldn’t restore the checkpoint', description: undefined },
+			] );
+		}
+	}
+);
+
+it( 'shows an older checkpoint without offering to restore it', async () => {
+	const { user } = setup( {
+		getServerCheckpoints: async () => [
+			{ ...serverCheckpoint, contents: [ 'database' ], unknownOrigin: { path: '/backups/old' } },
+		],
+	} );
+	const dialog = await openServerCheckpoints( user );
+	expect(
+		await within( dialog ).findByText( /can’t verify which site this checkpoint belongs to/ )
+	).toBeVisible();
+	expect( within( dialog ).queryByRole( 'button', { name: 'Restore' } ) ).not.toBeInTheDocument();
+} );
+
+it( 'offers server checkpoints for a WordPress.com site but not a Pressable site', async () => {
+	const pressable = {
+		...live,
+		id: 43,
+		name: 'Pressable site',
+		url: 'https://pressable.example',
+		isPressable: true,
+	};
+	const getSites = async ( provider: string ) =>
+		provider === 'wpcom' ? [ live, pressable ] : [];
+	const { user } = setup( {
+		getRemoteSites: getSites,
+		listAccountSites: getSites,
+		getSiteVisibility: async ( _provider, id ) => ( {
+			url: id === pressable.id ? pressable.url : live.url,
+			launchStatus: 'launched',
+			visibility: 'public',
+		} ),
+	} );
+	await openShare();
+	await switchTo( 'lente.blog' );
+	const menu = await openSiteActions( user );
+	expect( within( menu ).getByRole( 'menuitem', { name: 'Server checkpoints…' } ) ).toBeVisible();
+	await user.keyboard( '{Escape}' );
+	await switchTo( 'pressable.example' );
+	expect(
+		within( await openSiteActions( user ) ).queryByRole( 'menuitem', {
+			name: 'Server checkpoints…',
+		} )
+	).not.toBeInTheDocument();
+} );
+
 it( 'renders the selected provider capabilities and retains another destination’s change dot', async () => {
 	const { user, connector } = setup();
 	await openFirstDestination();
@@ -593,6 +737,7 @@ it( 'renders the selected provider capabilities and retains another destination�
 		'Manage on WordPress.com',
 		'Manage domains',
 		'View backups',
+		'Server checkpoints…',
 		'Disconnect site…',
 	] );
 	await user.click( within( menu ).getByRole( 'menuitem', { name: 'Manage on WordPress.com' } ) );
@@ -626,7 +771,9 @@ it( 'renders the selected provider capabilities and retains another destination�
 	expect(
 		within( screen.getByRole( 'group', { name: 'Published site actions' } ) ).queryByRole(
 			'button',
-			{ name: 'Copy link' }
+			{
+				name: 'Copy link',
+			}
 		)
 	).not.toBeInTheDocument();
 	const spacefastMenu = await openSiteActions( user );
@@ -1078,16 +1225,30 @@ it( 'reports a failed live push as a notification while keeping the panel open',
 	expect( within( panel ).queryByRole( 'alert' ) ).not.toBeInTheDocument();
 	expect( within( panel ).getByRole( 'button', { name: 'Update' } ) ).toBeEnabled();
 } );
-async function refusePushOverLiveChanges() {
-	const rendered = setup( {
-		getRemoteSites: async ( provider ) => ( provider === 'wpcom' ? [ live ] : [] ),
-		getSnapshots: async () => [],
-		getSitePublishStatus: async () => ( { localChanged: true } ),
-	} );
+const liveChangesSummary = 'Since your last sync, Live has 2 content changes.';
+const liveChangesMessage = `${ liveChangesSummary } Publishing replaces the live database, so anything new there would be lost. Pulling keeps it, but replaces your local database.`;
+const activePushNotice = () =>
+	getVisibleToasts().find( ( notice ) => notice.id === `push-${ site.id }` && ! notice.leaving );
+
+async function refusePushOverLiveChanges( closePanel = false ) {
+	const rendered = setup(
+		{
+			getRemoteSites: async ( provider ) => ( provider === 'wpcom' ? [ live ] : [] ),
+			getSnapshots: async () => [],
+			getSitePublishStatus: async () => ( { localChanged: true } ),
+		},
+		true
+	);
 	await openFirstDestination();
 	await rendered.user.click( await screen.findByRole( 'button', { name: 'Update…' } ) );
 	await confirmPublish();
 	await waitFor( () => expect( rendered.connector.pushSite ).toHaveBeenCalledTimes( 1 ) );
+	const panel = await screen.findByRole( 'dialog', { name: publishPanelName } );
+	expect( activePushNotice() ).toMatchObject( { processing: true } );
+	if ( closePanel ) {
+		await rendered.user.keyboard( '{Escape}' );
+		await waitFor( () => expect( panel ).not.toBeInTheDocument() );
+	}
 	act( () =>
 		rendered.connector.emit( 'onSyncActivity', {
 			siteId: site.id,
@@ -1096,20 +1257,47 @@ async function refusePushOverLiveChanges() {
 				direction: 'push',
 				provider: 'wpcom',
 				remoteSiteId: live.id,
-				code: 'live_changed',
-				message: 'Since your last sync, Live has 2 content changes.',
+				code: LIVE_CHANGED_CODE,
+				summary: liveChangesSummary,
+				message: liveChangesMessage,
 			},
 		} )
 	);
 	return rendered;
 }
-it( 'offers to publish anyway when the live site changed since the last sync', async () => {
+it( 'shows the live changes once in the open Publish panel without a notice', async () => {
+	await refusePushOverLiveChanges();
+	const panel = await screen.findByRole( 'dialog', { name: publishPanelName } );
+	expect( await within( panel ).findByRole( 'button', { name: 'Publish anyway…' } ) ).toBeVisible();
+	expect( within( panel ).getByText( liveChangesMessage ) ).toBeVisible();
+	expect( activePushNotice() ).toBeUndefined();
+} );
+
+it( 'shows a warning that opens Publish when the panel was closed', async () => {
+	const { user } = await refusePushOverLiveChanges( true );
+	expect( activePushNotice() ).toMatchObject( {
+		intent: 'warning',
+		title: 'Publish paused',
+		description: liveChangesSummary,
+	} );
+	expect( activePushNotice()?.processing ).toBeFalsy();
+	await user.click( await screen.findByRole( 'button', { name: 'Open Publish' } ) );
+	const panel = await screen.findByRole( 'dialog', { name: publishPanelName } );
+	expect( await within( panel ).findByRole( 'button', { name: 'Publish anyway…' } ) ).toBeVisible();
+	expect( within( panel ).getByText( liveChangesMessage ) ).toBeVisible();
+	expect( activePushNotice() ).toBeUndefined();
+} );
+
+it( 'confirms publishing over live changes without repeating the general database warning', async () => {
 	const { connector, user } = await refusePushOverLiveChanges();
 	await user.click( await screen.findByRole( 'button', { name: 'Publish anyway…' } ) );
 	const dialog = await screen.findByRole( 'alertdialog', { name: /^Publish to .+\?$/ } );
+	expect( within( dialog ).getByText( liveChangesMessage ) ).toBeVisible();
+	expect( dialog ).toHaveAccessibleDescription( expect.stringContaining( liveChangesMessage ) );
 	expect(
-		within( dialog ).getByText( /Since your last sync, Live has 2 content changes\./ )
-	).toBeVisible();
+		within( dialog ).queryByText( /Publishing the database replaces/ )
+	).not.toBeInTheDocument();
+	expect( within( dialog ).getByText( /Users aren’t published/ ) ).toBeVisible();
 	const publishAnyway = within( dialog ).getByRole( 'button', { name: 'Publish anyway' } );
 	await waitFor( () => expect( publishAnyway ).toBeEnabled() );
 	await user.click( publishAnyway );
@@ -1125,11 +1313,7 @@ it( 'offers to publish anyway when the live site changed since the last sync', a
 } );
 it( 'offers publishing anyway only while the selection still includes the database', async () => {
 	const { user } = await refusePushOverLiveChanges();
-	await waitFor( () =>
-		expect(
-			getVisibleToasts().find( ( notice ) => notice.id === `push-${ site.id }` )
-		).toMatchObject( { title: 'Publishing didn’t finish', action: undefined } )
-	);
+
 	await user.click( await screen.findByRole( 'button', { name: 'Publish anyway…' } ) );
 	const dialog = await screen.findByRole( 'alertdialog', { name: /^Publish to .+\?$/ } );
 	expect( within( dialog ).getByRole( 'button', { name: 'Publish anyway' } ) ).toBeVisible();

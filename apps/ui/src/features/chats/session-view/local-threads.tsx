@@ -57,6 +57,7 @@ export function LocalThreadRow( {
 export function LocalThreadOrigin( { origin }: { origin: Origin } ) {
 	return (
 		<ThreadOrigin
+			own={ origin.author.type === 'person' }
 			author={ {
 				type: origin.author.type,
 				id: origin.author.id,

@@ -1966,6 +1966,7 @@ it.each( [ false, true, null ] )(
 			'Manage on WordPress.com',
 			'Manage domains',
 			'View backups',
+			'Server checkpoints…',
 			'Disconnect site…',
 		] );
 		await actions.keyboard( '{Escape}' );

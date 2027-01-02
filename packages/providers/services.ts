@@ -11,8 +11,10 @@ import { wpcomServices } from './wpcom/services';
 import { xaiServices } from './xai/services';
 import type { ProviderConfigs, ProviderId, ProviderServices, ProviderSite } from './types';
 
+export { runSiteAbility } from './site-abilities';
+export { runSiteConversationAction } from './site-conversation-actions';
 export { setSshAgentHost } from './ssh/agent';
-export { startPreviewProxy } from './ssh/preview-proxy';
+export { openSiteAddress, startPreviewProxy } from './ssh/preview-proxy';
 
 const SERVICES: {
 	[ Id in ProviderId ]: ProviderServices< ProviderConfigs[ Id ], ProviderSite< Id > >;

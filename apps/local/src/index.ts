@@ -225,6 +225,8 @@ import {
 	deleteAllCheckpoints,
 	deleteCheckpoint,
 	getCheckpoints,
+	getServerCheckpoints,
+	restoreServerCheckpoint,
 	getCheckpointStorage,
 	restoreCheckpoint,
 } from '@studio/common/sites/checkpoints';
@@ -257,6 +259,7 @@ import {
 	readSiteEmail,
 } from '@studio/common/sites/site-email';
 import { readSiteAbilities } from '@studio/common/sites/site-abilities';
+import { runLocalBotChatAction } from '@studio/common/sites/local-bot-chat';
 import { readSiteAgents } from '@studio/common/sites/site-agents';
 import { siteStyles } from '@studio/common/sites/site-identity';
 import { sshAgentHost } from '@studio/common/lib/ssh-agent-host';
@@ -282,7 +285,12 @@ import {
 	type CatalogModel,
 	type SitesProviderId,
 } from '@studio/providers';
-import { getProviderServices, setSshAgentHost } from '@studio/providers/services';
+import {
+	getProviderServices,
+	runSiteAbility,
+	runSiteConversationAction,
+	setSshAgentHost,
+} from '@studio/providers/services';
 import { getSignInUrl } from '@studio/providers/wpcom';
 import { getSignInCallbackPage } from '@studio/common/lib/wpcom-sign-in-page';
 import express from 'express';
@@ -2447,10 +2455,27 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post(
 		'/remote-sites/:provider/actions/:action',
 		asyncHandler( async ( req: Request, res: Response ) => {
+			if ( req.params.provider === 'local' ) {
+				res.json(
+					await runLocalBotChatAction(
+						execute,
+						req.params.action,
+						req.body,
+						runSiteConversationAction,
+						runSiteAbility
+					)
+				);
+				return;
+			}
 			const provider = readSitesProvider( req, res );
 			if ( provider ) {
 				res.json(
-					await runSitesAction( getProviderServices( provider ), req.params.action, req.body )
+					await runSitesAction(
+						getProviderServices( provider ),
+						req.params.action,
+						req.body,
+						APP_CLIENT
+					)
 				);
 			}
 		} )
@@ -2599,6 +2624,38 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 						'wpcom'
 				)
 			);
+		} )
+	);
+
+	api.get(
+		'/sites/:id/remote-sites/:provider/:remoteSiteId/checkpoints',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( ! provider ) return;
+			res.json(
+				await getServerCheckpoints(
+					execute,
+					req.params.id,
+					provider,
+					remoteSiteIdParam( provider, req )
+				)
+			);
+		} )
+	);
+
+	api.post(
+		'/sites/:id/remote-sites/:provider/:remoteSiteId/checkpoints/:checkpointId/restore',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( ! provider ) return;
+			await restoreServerCheckpoint(
+				execute,
+				req.params.id,
+				provider,
+				remoteSiteIdParam( provider, req ),
+				req.params.checkpointId
+			);
+			res.sendStatus( 204 );
 		} )
 	);
 

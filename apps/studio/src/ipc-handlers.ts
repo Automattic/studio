@@ -68,7 +68,7 @@ import {
 import { SITE_EVENTS, type SiteListItem } from '@studio/common/lib/cli-events';
 import { CliCommandError } from '@studio/common/lib/cli-process';
 import { downloadImage } from '@studio/common/lib/download-image';
-import { sendStudioFeedback, type StudioFeedback } from '@studio/common/lib/feedback';
+import type { StudioFeedback } from '@studio/common/lib/feedback';
 import {
 	calculateDirectorySizeForArchive,
 	isWordPressDirectory,
@@ -217,6 +217,7 @@ import {
 } from 'src/lib/php-error-recovery';
 import { getOwnedWebviewContents } from 'src/lib/preview-browser';
 import { getAiInstructionsPath } from 'src/lib/server-files-paths';
+import { openLiveSiteAddress } from 'src/modules/sync/lib/preview-session';
 import { parseWebUrl, shellOpenExternalWrapper } from 'src/lib/shell-open-external-wrapper';
 import { getSite, getSites } from 'src/lib/sites';
 import {
@@ -309,6 +310,8 @@ export {
 	deleteAllCheckpoints,
 	deleteCheckpoint,
 	getCheckpoints,
+	getServerCheckpoints,
+	restoreServerCheckpoint,
 	getCheckpointStorage,
 	restoreCheckpoint,
 	setSiteCheckpointsEnabled,
@@ -1312,11 +1315,24 @@ export async function openSiteURL(
 }
 
 // Only web URLs: other schemes would launch whatever app handles them.
-export function openURL( event: IpcMainInvokeEvent, url: string ) {
+export async function openURL( event: IpcMainInvokeEvent, url: string, liveSite?: string ) {
 	const webUrl = parseWebUrl( url );
-	if ( webUrl ) {
-		void shellOpenExternalWrapper( webUrl );
+	if ( ! webUrl ) {
+		return;
 	}
+	if ( liveSite ) {
+		try {
+			await openLiveSiteAddress( liveSite );
+		} catch ( error ) {
+			await showMessageBox( event, {
+				type: 'error',
+				message: __( 'Failed to open link' ),
+				detail: error instanceof Error ? error.message : undefined,
+			} );
+			return;
+		}
+	}
+	await shellOpenExternalWrapper( webUrl );
 }
 
 export function copyText( event: IpcMainInvokeEvent, text: string ) {
@@ -1903,6 +1919,7 @@ export async function sendFeedback( _event: IpcMainInvokeEvent, feedback: Studio
 	if ( ! token?.accessToken ) {
 		throw new Error( 'Log in to WordPress.com to send feedback.' );
 	}
+	const { sendStudioFeedback } = await import( '@studio/common/lib/feedback' );
 	return sendStudioFeedback( feedback, {
 		accessToken: token.accessToken,
 		userAgent: getStudioUserAgent( app.getVersion() ),

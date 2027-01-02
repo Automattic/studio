@@ -16,13 +16,14 @@ export function validateCheckpointId( id: string ): void {
 function parseBackups( output: string ): RemoteCheckpoint[] {
 	const fields = output.split( '\0' );
 	const backups: RemoteCheckpoint[] = [];
-	for ( let i = 1; i + 4 < fields.length; i += 4 ) {
-		const [ id, time, items, path ] = fields.slice( i, i + 4 );
+	for ( let i = 1; i + 5 < fields.length; i += 5 ) {
+		const [ id, time, items, path, savedBefore ] = fields.slice( i, i + 5 );
 		if ( CHECKPOINT_ID.test( id ) && /^\d{1,13}$/.test( time ) ) {
 			backups.push( {
 				id,
 				createdAt: new Date( Number( time ) ).toISOString(),
 				contents: items.trim().split( ' ' ).filter( Boolean ) as RemoteCheckpoint[ 'contents' ],
+				...( ( savedBefore === 'push' || savedBefore === 'restore' ) && { savedBefore } ),
 				...( path && { unknownOrigin: { path } } ),
 			} );
 		}
@@ -40,9 +41,10 @@ for folder in ${ id ? '"$dir"' : '"$base"/.studio-sync/push-*' }; do
 	id=\${folder##*/}
 	case "$id" in push- | push-*[!0-9]*) continue ;; esac
 	if [ ! -e "$folder/manifest" ]; then
-		studio_describe_backup "$folder" "\${id#push-}" "$folder"
-	elif { IFS= read -r owner && IFS= read -r time; } < "$folder/manifest" && [ "$owner" = "$root" ]; then
-		studio_describe_backup "$folder" "$time" ''
+		studio_describe_backup "$folder" "\${id#push-}" "$folder" ''
+	elif { IFS= read -r owner && IFS= read -r time && { IFS= read -r before || before=; }; } < "$folder/manifest" &&
+		[ "$owner" = "$root" ]; then
+		studio_describe_backup "$folder" "$time" '' "$before"
 	fi
 done`;
 }
@@ -124,7 +126,7 @@ if [ -n "\${restore_tables:-}\${remove_tables:-}" ]; then
 	studio_wp eval ${ shellQuote( DROP_STAGING ) }
 	if [ -n "$restore_tables" ]; then studio_import < "$dir/work/staged.sql"; fi
 fi
-${ backupManifest() }
+${ backupManifest( 'restore' ) }
 ${ pruneBackups( sourceId ) }
 if [ -n "\${restore_tables:-}\${remove_tables:-}" ]; then
 	STUDIO_REMOVE_TABLES="\${remove_tables#,}" studio_wp eval ${ shellQuote( SWAP_TABLES ) }

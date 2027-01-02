@@ -26,6 +26,8 @@ export const botFileSchema = z.object( {
 	content: z.string().optional(),
 } );
 
+const chatPolicySchema = z.record( z.string(), z.unknown() );
+
 const organizationBotsSchema = z.array(
 	z
 		.object( {
@@ -38,6 +40,7 @@ const organizationBotsSchema = z.array(
 			answers: z.enum( [ 'always', 'mention', 'never', 'rule' ] ).optional(),
 			// With `rule`, the messages it answers in plain words.
 			rule: z.string().optional(),
+			responsePolicy: chatPolicySchema.optional(),
 			// The model the bot runs on, and the provider it was picked from.
 			provider: z.string().optional(),
 			model: z.string().optional(),
@@ -96,7 +99,8 @@ const automationsSchema = z.array(
 			} )
 			.nullish(),
 		reads: z.string().nullish(),
-		// When it runs: a cron expression on the person's clock, and the same in words.
+		// When it runs: a cron expression on the person's clock, or the time of a single run like
+		// `2027-01-04 09:00`, and the same in words.
 		schedule: z.string(),
 		when: z.string(),
 		paused: z.boolean(),
@@ -105,6 +109,9 @@ const automationsSchema = z.array(
 		last: z.number().nullable(),
 	} )
 );
+
+/** Whether a schedule is the time of a single run. */
+export const isSingleRun = ( schedule: string ): boolean => /^\d{4}-\d\d-\d\d /.test( schedule );
 
 /** A job a bot does by itself on a schedule. */
 export type Automation = z.infer< typeof automationsSchema >[ number ];
@@ -188,6 +195,7 @@ export type ListedBot = Pick<
 	| 'job'
 	| 'answers'
 	| 'rule'
+	| 'responsePolicy'
 	| 'provider'
 	| 'model'
 	| 'fallback'
@@ -234,7 +242,7 @@ const botDraftSchema = botModelSchema.extend( {
 } );
 /** Which messages a bot answers, Studio's own agent included. Saved on its own. */
 const botAnswersSchema = z.discriminatedUnion( 'answers', [
-	z.object( { id: z.string(), answers: z.enum( [ 'always', 'mention' ] ) } ),
+	z.object( { id: z.string(), answers: z.enum( [ 'always', 'mention', 'never' ] ) } ),
 	z.object( {
 		id: z.string(),
 		answers: z.literal( 'rule' ),
@@ -247,7 +255,12 @@ const studioDraftSchema = botModelSchema.extend( {
 	id: z.literal( 'studio' ),
 	sharedSkills: sharedSkillsSchema,
 } );
-export const botChangeSchema = z.union( [ botAnswersSchema, botDraftSchema, studioDraftSchema ] );
+export const botChangeSchema = z.union( [
+	z.object( { id: z.string(), responsePolicy: chatPolicySchema.nullable() } ),
+	botAnswersSchema,
+	botDraftSchema,
+	studioDraftSchema,
+] );
 export type BotChange = z.infer< typeof botChangeSchema >;
 
 const toListedBot = ( { files: _files, rules: _rules, ...bot }: OrganizationBot ): ListedBot => bot;
@@ -262,8 +275,6 @@ async function runOrganizationCommand(
 	const bots = await runCliCommand( execute, [ 'code', ...args ], organizationBotsSchema );
 	return bots.map( toListedBot );
 }
-
-const chatPolicySchema = z.record( z.string(), z.unknown() );
 
 export const chatMembersInputSchema = z.object( {
 	session: z.string().uuid().optional(),
@@ -282,7 +293,11 @@ export type ChatMembersInput = z.infer< typeof chatMembersInputSchema >;
 
 export const chatMemberPoliciesSchema = z.record(
 	z.string(),
-	z.object( { policy: chatPolicySchema, overrides: chatPolicySchema } )
+	z.object( {
+		policy: chatPolicySchema,
+		overrides: chatPolicySchema,
+		policySource: z.record( z.string(), z.string() ).optional(),
+	} )
 );
 export type ChatMemberPolicies = z.infer< typeof chatMemberPoliciesSchema >;
 

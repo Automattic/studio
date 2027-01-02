@@ -2,14 +2,25 @@ import { createHash } from 'node:crypto';
 import { app, session } from 'electron';
 import { sshAgentHost } from '@studio/common/lib/ssh-agent-host';
 import { parseRemoteSite } from '@studio/providers';
-import { startPreviewProxy } from '@studio/providers/services';
+import { openSiteAddress, startPreviewProxy } from '@studio/providers/services';
 
 const partitions = new Map< string, Promise< string | null > >();
 
-async function open( remoteSite: string ): Promise< string | null > {
+async function findSshSite( remoteSite: string ) {
 	const { provider, identifier } = parseRemoteSite( remoteSite );
-	const site =
-		provider === 'ssh' && identifier ? await sshAgentHost.findSite( identifier ) : undefined;
+	return provider === 'ssh' && identifier ? sshAgentHost.findSite( identifier ) : undefined;
+}
+
+/** Lets this computer's browsers open a live site, also one that only its server can open. */
+export async function openLiveSiteAddress( remoteSite: string ): Promise< void > {
+	const site = await findSshSite( remoteSite );
+	if ( site ) {
+		await openSiteAddress( site );
+	}
+}
+
+async function open( remoteSite: string ): Promise< string | null > {
+	const site = await findSshSite( remoteSite );
 	const proxy = site && ( await startPreviewProxy( site ) );
 	if ( ! proxy ) {
 		return null;

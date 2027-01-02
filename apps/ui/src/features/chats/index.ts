@@ -13,11 +13,13 @@ export {
 export { ChannelBreadcrumb } from './session-view/channel-breadcrumb';
 export { SessionHeader } from './session-view/session-header';
 export { getSessionTitle } from './session-view/session-chat-actions';
+export { BotStatusIcon } from './site-conversation/bot-status';
 export { SiteConversationView } from './site-conversation';
 export { ChannelActions } from './site-conversation/channel-actions';
 export { ChannelDialog } from './site-conversation/channel-dialog';
 export { ThreadActions } from './site-conversation/thread-actions';
 export { MembersDialog } from './site-conversation/members';
+export { botAnswerPresets, effectiveAnswers, presetFor } from './site-conversation/bot-answers';
 export { MemberName } from './member-name';
 export { MemberPicker } from './site-conversation/member-picker';
 export { SiteWorkspace } from './site-workspace';

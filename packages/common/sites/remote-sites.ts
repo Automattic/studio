@@ -1,7 +1,6 @@
 import { readConfig } from '@studio/common/lib/config/store';
 import { getSnapshotExpiry, isWpcomPreview, isSnapshotExpired } from '@studio/common/lib/snapshots';
 import { getProvider } from '@studio/providers';
-import { sendToAgent } from './send-to-agent';
 import { __, sprintf } from '@wordpress/i18n';
 import { forgetRejectedConfig, readFreshProviderConfig } from '@studio/common/lib/provider-config';
 import { normalizeHostname } from '@studio/common/lib/normalize-hostname';
@@ -228,7 +227,8 @@ export async function resolveRemoteSite(
 export async function runSitesAction(
 	provider: SitesProvider,
 	action: string,
-	input: Record< string, string >
+	input: Record< string, string >,
+	client: AgentClient
 ): Promise< unknown > {
 	const run = sites( provider ).action;
 	if ( ! run ) {
@@ -237,7 +237,7 @@ export async function runSitesAction(
 	const { site: id, ...values } = input;
 	// An account's sites aren't saved, so its provider reads the id itself.
 	if ( id === undefined || getProvider( provider.id ).account ) {
-		return run( await config( provider ), action, input );
+		return run( await config( provider ), action, input, undefined, client );
 	}
 	const saved = await getSavedRemoteSites( provider.id as SitesProviderId );
 	const site = saved.find( ( candidate ) => String( candidate.id ) === id );
@@ -245,7 +245,7 @@ export async function runSitesAction(
 		throw new Error( `Studio has no ${ getProvider( provider.id ).label } site ${ id }.` );
 	}
 	const credentials = await config( provider );
-	const result = await run( credentials, action, values, site );
+	const result = await run( credentials, action, values, site, client );
 	if ( provider.id === 'ssh' && action === 'deleteBot' ) {
 		const agents = await sites( provider )
 			.conversations?.agents?.( credentials, site.id )
@@ -320,6 +320,7 @@ export async function sendSiteConversationMessage(
 		throw new Error( `${ getProvider( provider.id ).label } sites have no conversations.` );
 	}
 	const options = { agentId, sessionId: conversationId, client, mentions, files, answer };
+	const { sendToAgent } = await import( './send-to-agent' );
 	await sendToAgent( agent( await config( provider ), id, options ), text );
 }
 

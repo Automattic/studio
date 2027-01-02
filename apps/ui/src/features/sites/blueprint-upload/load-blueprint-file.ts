@@ -31,7 +31,7 @@ export async function loadBlueprintFile(
 		} catch {
 			throw new Error( __( 'Blueprint contains invalid JSON' ) );
 		}
-		return createSelectedBlueprint( validateBlueprint( parsed ), file );
+		return createSelectedBlueprint( await validateBlueprint( parsed ), file );
 	}
 
 	if ( ! isZip ) {

@@ -240,6 +240,7 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		interactiveTour: true,
 		globalSkills: true,
 		checkpoints: true,
+		serverCheckpoints: true,
 		staticSiteImport: true,
 	};
 
@@ -551,6 +552,21 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 
 		async getCheckpoints( siteId ) {
 			return api< Checkpoint[] >( `/sites/${ encodeURIComponent( siteId ) }/checkpoints` );
+		},
+		async getServerCheckpoints( siteId, provider, remoteSiteId ) {
+			return api(
+				`/sites/${ encodeURIComponent( siteId ) }/remote-sites/${ provider }/${ encodeURIComponent(
+					remoteSiteId
+				) }/checkpoints`
+			);
+		},
+		async restoreServerCheckpoint( siteId, provider, remoteSiteId, checkpointId ) {
+			await api(
+				`/sites/${ encodeURIComponent( siteId ) }/remote-sites/${ provider }/${ encodeURIComponent(
+					remoteSiteId
+				) }/checkpoints/${ encodeURIComponent( checkpointId ) }/restore`,
+				{ method: 'POST' }
+			);
 		},
 		async createCheckpoint( siteId, name ) {
 			return api< Checkpoint >( `/sites/${ encodeURIComponent( siteId ) }/checkpoints`, {

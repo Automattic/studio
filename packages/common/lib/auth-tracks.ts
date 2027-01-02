@@ -111,6 +111,7 @@ export function createAuthAttemptStore() {
 
 export const onboardingAnalyticsSchema = z.object( {
 	completion_path: z.enum( [ 'authenticated_continue', 'continue_without_account', 'dismissed' ] ),
+	action: z.enum( [ 'create_site', 'log_in' ] ).optional(),
 	journey_id: z.string().uuid().optional(),
 } );
 export type OnboardingAnalytics = z.infer< typeof onboardingAnalyticsSchema >;

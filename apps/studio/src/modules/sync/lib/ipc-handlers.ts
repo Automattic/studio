@@ -33,6 +33,7 @@ import {
 	runSitesAction as runProviderSitesAction,
 } from '@studio/common/sites/remote-sites';
 import { sshAgentHost } from '@studio/common/lib/ssh-agent-host';
+import { runLocalBotChatAction } from '@studio/common/sites/local-bot-chat';
 import { readSitePath } from '@studio/common/sites/site-path';
 import { createSyncRunner, type SyncResult } from '@studio/common/sites/sync';
 import { PullSyncOptions, PushSyncOptions } from '@studio/common/types/sync';
@@ -45,7 +46,12 @@ import {
 	type SitesProviderId,
 	SiteVisibility,
 } from '@studio/providers';
-import { getProviderServices, setSshAgentHost } from '@studio/providers/services';
+import {
+	getProviderServices,
+	runSiteAbility,
+	runSiteConversationAction,
+	setSshAgentHost,
+} from '@studio/providers/services';
 import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
 import { openPreviewSession } from './preview-session';
 
@@ -139,7 +145,20 @@ export async function runSitesAction(
 	action: string,
 	input: Record< string, string > = {}
 ) {
-	return runProviderSitesAction( getProviderServices( parseProvider( provider ) ), action, input );
+	if ( provider === 'local' )
+		return runLocalBotChatAction(
+			executeCliCommand,
+			action,
+			input,
+			runSiteConversationAction,
+			runSiteAbility
+		);
+	return runProviderSitesAction(
+		getProviderServices( parseProvider( provider ) ),
+		action,
+		input,
+		APP_CLIENT
+	);
 }
 
 export async function disconnectRemoteSite(

@@ -985,6 +985,43 @@ describe( 'sidebar site list', () => {
 		expect( history.location.pathname ).toContain( '/conversations/remote' );
 	} );
 
+	it( 'archives private chats from the collapsed Earlier chats heading and restores them with Undo', async () => {
+		const { connector, user } = await setup( {
+			user: TEST_USER,
+			methods: {
+				...liveCopy( 'North Studio', true, [ { id: 'helper', name: 'Site helper' } ] ),
+				runSitesAction: async ( _provider, action ) =>
+					action === 'listChannels'
+						? {
+								channels: [ { id: '42', name: 'Kitchen', threads: [] } ],
+								addedThreads: [],
+						  }
+						: null,
+			},
+			preferences: { multiplayer: true },
+			sessions: [ 'first', 'second' ].map( ( id ) => ( {
+				summary: makeSession( { id, firstPrompt: id, ownerSiteId: 'wpcom:41' } ),
+				entries: [],
+			} ) ),
+		} );
+		await user.click( await siteButton( 'North Studio' ) );
+		const live = within( await siteRow( 'North Studio' ) );
+		await live.findByRole( 'button', { name: 'Kitchen' } );
+		fireEvent.contextMenu(
+			await live.findByRole( 'button', { name: 'Earlier chats', expanded: false } )
+		);
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Archive 2 chats' } ) );
+		const dialog = await screen.findByRole( 'dialog', { name: 'Archive 2 chats?' } );
+		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Archive' } ) );
+		const undo = await screen.findByRole( 'button', { name: 'Undo' } );
+		const archived = () => connector.state.sessions.map( ( { summary } ) => summary.archived );
+		expect( archived() ).toEqual( [ true, true ] );
+		await waitFor( () => expect( live.queryByText( 'Earlier chats' ) ).not.toBeInTheDocument() );
+		fireEvent.click( undo );
+		await waitFor( () => expect( archived() ).toEqual( [ false, false ] ) );
+		expect( await live.findByRole( 'button', { name: 'Earlier chats' } ) ).toBeVisible();
+	} );
+
 	it.each( [ 'unavailable', 'failed' ] )(
 		'keeps the right channel rows when discovery is %s',
 		async ( outcome ) => {

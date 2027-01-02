@@ -115,6 +115,15 @@ it( 'hides the entries of a list that do not parse, and keeps them on disk', asy
 	] );
 } );
 
+it( 'shows a site saved before sites had a PHP version', async () => {
+	const { phpVersion: _, ...oldSite } = site;
+	writeConfig( { sites: [ oldSite ] } );
+
+	expect( ( await readConfig() ).sites ).toEqual( [
+		{ ...oldSite, phpVersion: '8.3', status: 'ready' },
+	] );
+} );
+
 it( 'moves preview versions onto the matching local site, provider and account once', async () => {
 	const preview = {
 		atomicSiteId: 42,

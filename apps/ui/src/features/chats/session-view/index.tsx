@@ -66,6 +66,13 @@ import {
 import { useOrganizationChannels } from '@/data/queries/use-organization-channels';
 import { useOrganizationBots } from '@/data/queries/use-organization-bots';
 import { getSiteBotId, isBotOnSite, listBotModels, STUDIO_BOT } from '@studio/common/sites/bots';
+import { useUserLocale } from '@/data/queries/use-user-locale';
+import {
+	useBotChatStatus,
+	useRequestChatWait,
+	useWaitBotAccess,
+} from '@/data/queries/use-site-waits';
+import { BotStatusLine } from '@/features/chats/site-conversation/bot-status';
 import { useSiteAgents } from '@/data/queries/use-site-agents';
 import { resolveDraftSiteAgent, useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useConversationAgents } from '@/data/queries/use-site-conversations';
@@ -461,6 +468,13 @@ function SessionViewContent( {
 		[ pendingQuestions ]
 	);
 	const waitingForAnswer = pendingQuestions.length > 0;
+	const botStatus = useBotChatStatus( ownerSite, sessionId, recordedSiteAgent?.agentId, isRunning );
+	const requestWait = useRequestChatWait( ownerSite, sessionId, botStatus.refetch );
+	const waitAccess = useWaitBotAccess(
+		ownerSite,
+		botStatus.data?.waitingAgents?.map( ( wait ) => wait.agent ) ?? []
+	);
+	const locale = useUserLocale() ?? navigator.language;
 	const composerBusy = hasActiveRun || waitingForAnswer;
 	const firstSend = ! sessionId ? draft.firstSend : undefined;
 	const failed = ! sessionId ? draft.failedPrompts : undefined;
@@ -1088,6 +1102,32 @@ function SessionViewContent( {
 				) : (
 					<div inert={ !! incoming } className={ clsx( styles.column, styles.composerColumn ) }>
 						{ gallery ? createPortal( activity, gallery.node ) : activity }
+						{ recordedSiteAgent &&
+							ownerSite?.running &&
+							botStatus.data?.waitingAgents !== undefined && (
+								<BotStatusLine
+									key={ sessionId }
+									status={ {
+										...botStatus.data,
+										needsYouAgents: waitingForAnswer
+											? [ recordedSiteAgent.agentId ]
+											: botStatus.data.needsYouAgents,
+									} }
+									workingShown
+									onLeave={ () => composerRef.current?.focus() }
+									name={ ( id ) =>
+										siteMembers?.find( ( agent ) => agent.id === id )?.name || id || __( 'A bot' )
+									}
+									locale={ locale }
+									requestWait={ requestWait }
+									canChat={ ( id ) =>
+										! botStatus.isError &&
+										( ownerSite.liveRemote
+											? waitAccess.has( id )
+											: !! botStatus.data?.canChatAgents?.includes( id ) )
+									}
+								/>
+							) }
 						<Composer
 							ref={ composerRef }
 							contextImage={ gallery?.image }

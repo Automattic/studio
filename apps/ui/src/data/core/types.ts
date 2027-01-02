@@ -587,7 +587,7 @@ export interface Connector {
 		listener: ( target: { siteId: string; conversationId: string } ) => void
 	): () => void;
 	runSitesAction(
-		provider: SitesProviderId,
+		provider: SitesProviderId | 'local',
 		action: string,
 		input?: Record< string, string >
 	): Promise< unknown >;

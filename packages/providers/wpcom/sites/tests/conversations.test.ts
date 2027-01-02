@@ -100,6 +100,83 @@ it( 'reads a WordPress.com site’s conversations', async () => {
 	} );
 } );
 
+it( 'reads waits and plain activity from A2A, and distinguishes offline from queued runs', async () => {
+	const waiting = {
+		agent: 'ledger',
+		wait_id: 'wait-1',
+		wake_at: '2027-01-02T13:45:00Z',
+		reason: 'Review five fixes',
+	};
+	const activity = {
+		agent: 'site-agent',
+		run_id: 'run-1',
+		label: '<b>Reading the bridge code</b>',
+	};
+	reply = ( body ) => ( {
+		body: {
+			result: {
+				tasks: ( body as { params: { status?: string } } ).params.status
+					? [
+							{ id: 'queued', contextId: 'chat', status: { state: 'TASK_STATE_SUBMITTED' } },
+							{
+								id: 'offline',
+								contextId: 'chat',
+								status: { state: 'TASK_STATE_SUBMITTED', message: { messageId: 'offline-status' } },
+							},
+					  ]
+					: [
+							{
+								contextId: 'chat',
+								status: { state: 'completed' },
+								metadata: {
+									activeAgents: [ 'site-agent' ],
+									waitingAgents: [ waiting, { ...waiting, wake_at: 'tomorrow' } ],
+									activity: [ activity, null ],
+								},
+							},
+					  ],
+			},
+		},
+	} );
+	const status = {
+		activeAgents: [ 'site-agent' ],
+		waitingAgents: [ waiting ],
+		activity: [ activity ],
+	};
+	await expect(
+		wpcomSites.conversations!.list( config, 123, 'site-agent' )
+	).resolves.toMatchObject( [ status ] );
+	await expect(
+		wpcomSites.conversations!.get( config, 123, 'site-agent', 'chat' )
+	).resolves.toMatchObject( {
+		...status,
+		offlineAgents: [ 'site-agent' ],
+		messages: [],
+	} );
+	expect( requests ).toHaveLength( 3 );
+} );
+
+it( 'posts an idempotent wait action and treats a missing wait as gone', async () => {
+	const input = {
+		session_id: 'chat',
+		agent: 'ledger',
+		wait_id: 'wait-1',
+		action: 'cancel',
+		request_id: 'request-1',
+	};
+	const request = () => wpcomSites.action!( config, 'requestChatWait', { site: '123', ...input } );
+	reply = { body: { code: 200, body: { accepted: true } } };
+	await expect( request() ).resolves.toBe( 'accepted' );
+	reply = { body: { code: 404, body: { code: 'agents_chat_wait_not_found' } } };
+	await expect( request() ).resolves.toBe( 'gone' );
+	expect( requests ).toHaveLength( 2 );
+	for ( const call of requests ) {
+		expect( call.method ).toBe( 'POST' );
+		expect( call.path ).toContain( '/jetpack-blogs/' );
+		expect( JSON.parse( ( call.body as { body: string } ).body ).input ).toEqual( input );
+	}
+} );
+
 it( 'reads file-only turns and ignores unsafe file URLs in site chat history', async () => {
 	const url = 'https://example.test/wp-content/uploads/menu.csv';
 	reply = {
@@ -317,6 +394,8 @@ it( 'lists followed threads and all pages of threads shared outside readable cha
 						title: 'Lunch',
 						updatedAt: '2026-12-22T21:30:18Z',
 						access: { viewer: 'user:5' },
+						activeAgents: [],
+						nextAgents: [],
 						finishedReply: {
 							messageId: 'reply',
 							createdAt: '2026-12-22T21:30:18Z',
@@ -588,6 +667,8 @@ it( 'parses the same optional reply preview and participants on messages and in 
 		title: 'Lunch',
 		origin_item_id: 'm1',
 		message_count: 2,
+		waiting_agents: [ { agent: 'baker', wait_id: 'review', wake_at: '2026-12-23T14:30:00Z' } ],
+		activity: [ { agent: 'scout', run_id: 'run-1', label: 'Checking **links**' } ],
 		last_message: {
 			role: 'user',
 			author: { author_id: 17, author_display_name: 'Dana' },
@@ -604,6 +685,8 @@ it( 'parses the same optional reply preview and participants on messages and in 
 		title: 'Lunch',
 		originMessageId: 'm1',
 		messageCount: 2,
+		waitingAgents: [ { agent: 'baker', wait_id: 'review', wake_at: '2026-12-23T14:30:00Z' } ],
+		activity: [ { agent: 'scout', run_id: 'run-1', label: 'Checking **links**' } ],
 		lastMessage: {
 			role: 'user',
 			author: 'Dana',

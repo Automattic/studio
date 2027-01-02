@@ -530,9 +530,28 @@ export interface SiteAgent {
 	defaultModel?: string;
 }
 
+export interface SiteBotWait {
+	agent: string;
+	wait_id: string;
+	wake_at: string;
+	reason?: string | null;
+}
+
+export type SiteBotWaitAction = 'wake_now' | 'cancel';
+
+export interface SiteConversationStatus {
+	// Older sites omit these fields.
+	activeAgents?: string[];
+	nextAgents?: string[];
+	waitingAgents?: SiteBotWait[];
+	activity?: { agent: string; run_id: string; label: string }[];
+	offlineAgents?: string[];
+	needsYouAgents?: string[];
+}
+
 // A conversation a site's agent keeps on the site. The id is also the id of the Studio chat it
 // belongs to, if it started in one.
-export interface SiteConversationSummary {
+export interface SiteConversationSummary extends SiteConversationStatus {
 	id: string;
 	title?: string;
 	// When its latest message was written.
@@ -634,7 +653,7 @@ export type SiteChannelAction =
 	| 'listChannelThreads'
 	| 'setThreadJoined';
 
-export interface SiteConversation {
+export interface SiteConversation extends SiteConversationStatus {
 	id: string;
 	title?: string;
 	updatedAt?: string;
@@ -642,10 +661,6 @@ export interface SiteConversation {
 	isMain?: boolean;
 	// Older sites omit the reader's identity; null means there is no identified reader.
 	viewer?: string | null;
-	// The ids of the agents working on an answer now, and of those whose turn comes after.
-	// Older sites omit both.
-	activeAgents?: string[];
-	nextAgents?: string[];
 	// How many messages came before these, when the site has more.
 	earlier?: number;
 	origin?: {

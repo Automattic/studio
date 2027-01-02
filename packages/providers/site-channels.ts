@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { normalizeChannelSiteUrl } from './channel-site-url';
 import { RemoteSiteError, siteAbilityError } from './errors';
 import { readSiteFiles, siteFileSchema, SITE_CHAT_MAX_FILES } from './site-conversation-files';
+import { agentActivity, agentIds, waitingAgents } from './site-conversation-status';
 import { siteQuestionMetadata } from './site-questions';
 import type { RunAbility } from './site-members';
 import type {
@@ -84,6 +85,12 @@ const channelsOutput = z.object( {
 	next_cursor: cursor.nullable(),
 } );
 const session = z.object( {
+	active_agents: agentIds,
+	next_agents: agentIds,
+	waiting_agents: waitingAgents,
+	offline_agents: agentIds,
+	needs_you_agents: agentIds,
+	activity: agentActivity,
 	session_id: id,
 	title: z.string(),
 	last_activity_at: z.string().nullish(),
@@ -107,8 +114,6 @@ const threadSummary = session.extend( {
 		.nullish()
 		.catch( undefined ),
 	participants: z.array( authorMetadata ).nullish().catch( undefined ),
-	active_agents: z.array( id ).optional().catch( undefined ),
-	next_agents: z.array( id ).optional().catch( undefined ),
 } );
 const threadsOutput = z.object( {
 	sessions: z.array(
@@ -156,8 +161,6 @@ const sessionOutput = z.object( {
 	session: session.extend( {
 		is_main: z.boolean().optional(),
 		viewer: z.string().nullable().optional(),
-		active_agents: z.array( id ).optional(),
-		next_agents: z.array( id ).optional(),
 		parent_session_id: id.nullish(),
 		origin_item_id: id.nullish(),
 		owner_type: z.string(),
@@ -284,8 +287,41 @@ function activity( value: string | null | undefined ) {
 	return value?.replace( /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)$/, '$1T$2Z' ) || undefined;
 }
 
+function botStatus( row: z.infer< typeof session > ) {
+	return {
+		...( row.active_agents !== undefined && { activeAgents: row.active_agents } ),
+		...( row.next_agents !== undefined && { nextAgents: row.next_agents } ),
+		...( row.waiting_agents !== undefined && { waitingAgents: row.waiting_agents } ),
+		...( row.activity !== undefined && { activity: row.activity } ),
+		...( row.offline_agents !== undefined && { offlineAgents: row.offline_agents } ),
+		...( row.needs_you_agents !== undefined && { needsYouAgents: row.needs_you_agents } ),
+	};
+}
+
+export async function readBotChatStatus( input: Record< string, string >, run: RunAbility ) {
+	const { conversation, agent } = readInput.extend( { agent: id } ).parse( input );
+	const output = await run( 'agents/get-conversation-session', {
+		session_id: conversation,
+		agent,
+		limit: 1,
+	} );
+	const row = z.object( { session } ).safeParse( output ).data?.session;
+	if ( ! row || row.session_id !== conversation ) return null;
+	const canChatAgents = await Promise.all(
+		( row.waiting_agents ?? [] ).map( async ( { agent } ) =>
+			z
+				.object( { can_chat: z.literal( true ) } )
+				.safeParse( await run( 'agents/can-access-agent', { agent } ).catch( () => null ) ).success
+				? agent
+				: undefined
+		)
+	);
+	return { ...botStatus( row ), canChatAgents: canChatAgents.filter( ( id ) => id !== undefined ) };
+}
+
 function summary( row: z.infer< typeof session > ) {
 	return {
+		...botStatus( row ),
 		id: row.session_id,
 		title: row.title.trim() || undefined,
 		updatedAt: activity( row.last_activity_at ),
@@ -607,8 +643,6 @@ async function readConversation(
 		channelId: page.owner_key,
 		isMain: page.is_main,
 		viewer: page.viewer,
-		activeAgents: page.active_agents,
-		nextAgents: page.next_agents,
 		...( start && { earlier: start } ),
 		...( originMessage &&
 			page.parent_session_id && {

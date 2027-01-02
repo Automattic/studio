@@ -330,8 +330,8 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		addRemoteSite: ( _provider, site ) => keepInSidebar( Number( site.id ), true ),
 		removeRemoteSite: ( _provider, id ) => keepInSidebar( Number( id ), false ),
 		resolveRemoteSite: local( 'resolveRemoteSite' ),
-		runSitesAction: async ( _provider, action, input = {} ) =>
-			isSiteConversationAction( action )
+		runSitesAction: async ( provider, action, input = {} ) =>
+			provider === 'wpcom' && isSiteConversationAction( action )
 				? runConversationAction( { token: token(), blogId: Number( input.site ) }, action, input )
 				: local( 'runSitesAction' )(),
 		disconnectRemoteSite: local( 'disconnectRemoteSite' ),

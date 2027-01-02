@@ -218,6 +218,7 @@ const actions: readonly string[] = [
 	'deleteChannel',
 	'newChannelThread',
 	'startChannelThread',
+	'renameThread',
 	'postChannelMessage',
 	'readChannelConversation',
 	'listChannelThreads',
@@ -767,6 +768,16 @@ export async function runSiteChannelAction(
 				} )
 			);
 			return { ...threadDetails( thread ), messageCount: thread.message_count };
+		}
+		case 'renameThread': {
+			const { conversation, title } = readInput
+				.extend( { title: z.string().trim().min( 1 ) } )
+				.parse( input );
+			const { session: thread } = parse(
+				z.object( { session: threadSummary } ),
+				await run( 'agents/update-conversation-session-title', { session_id: conversation, title } )
+			);
+			return threadDetails( thread );
 		}
 		case 'postChannelMessage': {
 			const { conversation, text, mentions, files } = postInput

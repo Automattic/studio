@@ -648,6 +648,7 @@ export type SiteChannelAction =
 	| 'deleteChannel'
 	| 'newChannelThread'
 	| 'startChannelThread'
+	| 'renameThread'
 	| 'postChannelMessage'
 	| 'readChannelConversation'
 	| 'listChannelThreads'

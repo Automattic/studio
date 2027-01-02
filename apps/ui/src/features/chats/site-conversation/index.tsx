@@ -484,8 +484,7 @@ export function SiteConversationView( {
 	const threadChannelId =
 		channel?.id ?? ( data?.viewer?.startsWith( 'user:' ) ? addedThread?.channelId : undefined );
 	const channelName = channel?.name || __( 'Untitled channel' );
-	const threadName =
-		data?.title || joinedThread?.title || addedThread?.title || __( 'Untitled thread' );
+	const threadTitle = data?.title || joinedThread?.title || addedThread?.title;
 	const openChannel = useOpenChannel();
 	const navigate = useNavigate();
 	const router = useRouter();
@@ -1000,7 +999,7 @@ export function SiteConversationView( {
 			{ isThread && (
 				<>
 					{ channel && <ChevronRightIcon aria-hidden="true" /> }
-					<span aria-current="page">{ threadName }</span>
+					<span aria-current="page">{ threadTitle || __( 'Untitled thread' ) }</span>
 				</>
 			) }
 		</div>
@@ -1076,7 +1075,7 @@ export function SiteConversationView( {
 					viewer={ data.viewer }
 					thread={ {
 						id: conversationId,
-						title: threadName,
+						title: threadTitle,
 						updatedAt: data.updatedAt ?? joinedThread?.updatedAt,
 						access: ( joinedThread ?? addedThread )?.access,
 					} }

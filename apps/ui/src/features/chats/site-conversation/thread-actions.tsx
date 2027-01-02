@@ -1,14 +1,16 @@
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { Menu, SidebarIconButton, Spinner, ToolbarButton } from '@studio/ds';
-import { EllipsisVerticalIcon } from '@studio/ds/icons';
+import { EllipsisVerticalIcon, PencilIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState } from 'react';
-import { errorMessage, toast } from '@/data/app-messages';
+import { errorMessage, knownErrorDescription, toast } from '@/data/app-messages';
 import {
 	useCheckThreadMembership,
 	useLeaveThread,
+	useRenameThread,
 	useSetThreadJoined,
 } from '@/data/queries/use-site-conversations';
-import { ConfirmDialog } from '@/features/dialogs';
+import { ConfirmDialog, RenameDialog } from '@/features/dialogs';
 import { useForgetSiteChats } from './use-forget-site-chats';
 import { useLazyActionsMenu } from './use-lazy-actions-menu';
 import type { SiteConversationSummary, SiteDetails } from '@/data/core';
@@ -32,6 +34,8 @@ export function ThreadActions( {
 } ) {
 	const trigger = useRef< HTMLButtonElement >( null );
 	const [ leaving, setLeaving ] = useState< string >();
+	const [ renaming, setRenaming ] = useState( false );
+	const rename = useRenameThread( site, thread.id, channelId );
 	const check = useCheckThreadMembership( site, thread.id );
 	const {
 		access,
@@ -80,6 +84,10 @@ export function ThreadActions( {
 					}
 				/>
 				<Menu.Popup align="end">
+					<Menu.Item onClick={ () => setRenaming( true ) }>
+						<PencilIcon />
+						{ __( 'Rename' ) }
+					</Menu.Item>
 					<Menu.Item
 						disabled={ ! access || ( ! access.viewer && ! joined ) || pending || leave.isPending }
 						onClick={ () => {
@@ -103,6 +111,17 @@ export function ThreadActions( {
 					</Menu.Item>
 				</Menu.Popup>
 			</Menu.Root>
+			<RenameDialog
+				open={ renaming }
+				onClose={ () => setRenaming( false ) }
+				title={ __( 'Rename thread' ) }
+				name={ thread.title ?? '' }
+				inputLabel={ __( 'Thread name' ) }
+				failure={ __( 'Couldn’t rename thread' ) }
+				returnFocus={ trigger }
+				describeError={ ( error ) => knownErrorDescription( error ) ?? getErrorMessage( error ) }
+				onSave={ rename }
+			/>
 			{ leaving && (
 				<ConfirmDialog
 					open

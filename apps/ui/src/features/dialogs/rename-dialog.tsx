@@ -13,7 +13,7 @@ import {
 } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { useId, useRef, useState, type FormEvent, type RefObject } from 'react';
-import { friendlyErrorMessage, knownErrorDescription, toast } from '@/data/app-messages';
+import { knownErrorDescription, toast } from '@/data/app-messages';
 import styles from './style.module.css';
 
 interface RenameDialogProps {
@@ -23,11 +23,13 @@ interface RenameDialogProps {
 	name: string;
 	failure: string;
 	allowEmpty?: boolean;
+	returnFocus?: RefObject< HTMLButtonElement | null >;
+	describeError?: ( error: unknown ) => string | undefined;
 	onClose: () => void;
 	onSave: ( name: string ) => Promise< unknown >;
 }
 
-export function RenameDialog( { open, onClose, ...props }: RenameDialogProps ) {
+export function RenameDialog( { open, onClose, returnFocus, ...props }: RenameDialogProps ) {
 	const revision = useRef( 0 );
 	const input = useRef< HTMLInputElement >( null );
 	const dismiss = () => {
@@ -41,7 +43,7 @@ export function RenameDialog( { open, onClose, ...props }: RenameDialogProps ) {
 				if ( ! next ) dismiss();
 			} }
 		>
-			<DialogContent layout="compact" initialFocus={ input }>
+			<DialogContent layout="compact" initialFocus={ input } finalFocus={ returnFocus }>
 				<RenameForm { ...props } revision={ revision } input={ input } onClose={ dismiss } />
 			</DialogContent>
 		</Dialog>
@@ -54,6 +56,7 @@ function RenameForm( {
 	name,
 	failure,
 	allowEmpty,
+	describeError = knownErrorDescription,
 	onSave,
 	onClose,
 	revision,
@@ -78,10 +81,10 @@ function RenameForm( {
 			await onSave( value.trim() );
 			if ( stillOpen() ) onClose();
 		} catch ( cause ) {
+			const description = describeError( cause );
 			if ( stillOpen() ) {
-				setError( friendlyErrorMessage( cause, failure ) );
+				setError( description ?? failure );
 			} else {
-				const description = knownErrorDescription( cause );
 				toast.error( failure, description ? { description } : undefined );
 			}
 		} finally {

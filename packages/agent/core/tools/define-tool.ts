@@ -114,6 +114,13 @@ export const REMOTE_OVERWRITE: ToolAnnotations = {
 	openWorldHint: true,
 };
 
+// A confirmation card, in the user's language.
+export interface ToolConfirmation {
+	question: string;
+	// Each target and each consequence, one per line.
+	details?: string[];
+}
+
 export interface ToolOptions< TProps extends TProperties = TProperties > extends ToolPromptOptions {
 	// A short name for people, which agent apps show in place of the tool's name (MCP `title`).
 	// For the tools a person asks for or approves, not for the agent's own steps. A function, so
@@ -125,10 +132,14 @@ export interface ToolOptions< TProps extends TProperties = TProperties > extends
 	annotations: ToolAnnotations;
 	// Whether this call only reads, for a tool whose calls don't all change something.
 	readsOnly?( args: Static< TObject< TProps > > ): boolean;
-	// The question to ask the user before the tool runs, in their language, for a runtime that
-	// asks it itself: `studio mcp`, with a client that shows forms. Studio Code asks with
-	// confirm_action instead.
-	confirmation?( args: Static< TObject< TProps > >, host: StudioAgentHost ): Promise< string >;
+	// What the user approves before the tool runs, or nothing when this call needs no approval.
+	// Studio Code shows it on a card unless Auto is on, and `studio mcp` in a client that shows
+	// forms. `createdSites` are the paths of the sites the turn itself created.
+	confirmation?(
+		args: Static< TObject< TProps > >,
+		host: StudioAgentHost,
+		createdSites?: ReadonlySet< string >
+	): Promise< ToolConfirmation | undefined >;
 	// The tool renders the site, so it runs only once the pending work of
 	// earlier tools, such as images still being generated, has settled.
 	settlesPendingWork?: boolean;
@@ -178,7 +189,11 @@ export interface AnyStudioAgentTool {
 	outputSchema?: unknown;
 	annotations: ToolAnnotations;
 	readsOnly?: ( args: never ) => boolean;
-	confirmation?: ( args: never, host: StudioAgentHost ) => Promise< string >;
+	confirmation?: (
+		args: never,
+		host: StudioAgentHost,
+		createdSites?: ReadonlySet< string >
+	) => Promise< ToolConfirmation | undefined >;
 }
 
 export function defineTool< TProps extends TProperties >(

@@ -6,9 +6,7 @@ user-invokable: true
 
 # Send feedback
 
-Turn what the user wants to tell the WordPress Studio team into one plain-language report, show it to them, and send it with `send_feedback` only after they say yes.
-
-Feedback reaches a real queue the WordPress Studio team reads. The user decides what goes in it, and nothing is sent without their explicit OK.
+Turn what the user wants to tell the WordPress Studio team into one plain-language report and send it with `send_feedback`, which shows them the exact message on a card.
 
 ## 1. Find out what to report
 
@@ -31,15 +29,9 @@ Offer a chat summary. If this chat has work in it (tools ran, errors came back, 
 
 Leave out passwords, API keys, tokens and private site content unless the user asks to include them. Do not add the WordPress Studio version or operating system: the tool adds them.
 
-## 3. Show it and ask
+## 3. Send it
 
-Show the user the exact message and type you would send, then ask whether to send it. Wait for the answer.
-
-- **Yes**: call `send_feedback` once with that type and message.
-- **Changes**: apply them, show the new message, and ask again.
-- **No**: do not call the tool, say nothing was sent, and stop.
-
-Never call `send_feedback` before the user has approved the exact message, and never call it twice for the same report.
+Call `send_feedback` with the type and message. When the user answers the card with changes, apply them and call it again. When they decline, say nothing was sent.
 
 ## 4. Report the result
 

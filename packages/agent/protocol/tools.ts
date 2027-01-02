@@ -429,6 +429,13 @@ function getAskUserDetail( input: Record< string, unknown > | undefined ): strin
 	return '';
 }
 
+// What a tool that takes a list works on. Older chats called it with a single one.
+function listDetail( list: unknown, single: unknown ): string {
+	return ( Array.isArray( list ) ? list : [ single ] )
+		.filter( ( item ) => typeof item === 'string' )
+		.join( ', ' );
+}
+
 /**
  * Short detail string extracted from a tool's input, suitable for display
  * next to the tool name (e.g. a filename for Read/Write/Edit, a pattern for
@@ -446,7 +453,6 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 		case 'site_set':
 		case 'site_start':
 		case 'site_stop':
-		case 'site_delete':
 		case 'site_copy':
 		case 'site_push':
 		case 'site_pull':
@@ -455,8 +461,11 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 		case 'preview_create':
 		case 'preview_list':
 			return typeof input.nameOrPath === 'string' ? input.nameOrPath : '';
-		case 'preview_update':
+		case 'site_delete':
+			return listDetail( input.sites, input.nameOrPath );
 		case 'preview_delete':
+			return listDetail( input.hosts, input.host );
+		case 'preview_update':
 			return typeof input.host === 'string' ? input.host : '';
 		case 'AskUserQuestion':
 			return getAskUserDetail( input );

@@ -1,4 +1,4 @@
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, LOCAL_OVERWRITE } from '@studio/agent/core/tools/define-tool';
 import { textResult } from '@studio/agent/core/tools/utils';
@@ -29,5 +29,15 @@ export const importSiteTool = defineTool(
 			'Import a backup file (.zip, .tar.gz, .sql, .wpress, .xml WordPress export) into a local site.',
 		title: () => __( 'Import a site' ),
 		annotations: LOCAL_OVERWRITE,
+		confirmation: async ( args, host, createdSites ) => {
+			const site = await host.sites.resolve( args.nameOrPath );
+			return createdSites?.has( site.path )
+				? undefined
+				: {
+						// translators: %s is the name of a site.
+						question: sprintf( __( 'Import a backup into "%s"?' ), site.name ),
+						details: [ args.importFile, __( 'This replaces what is in the site.' ) ],
+				  };
+		},
 	}
 );

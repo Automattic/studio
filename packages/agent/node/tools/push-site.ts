@@ -30,7 +30,7 @@ export const pushSiteTool = defineTool(
 	'Pushes a local WordPress site to one of its remote sites: a WordPress.com or Pressable site, which requires the user to be signed in to WordPress.com, a WordPress site on a server Studio reaches over SSH, or a site on another provider such as Spacefast, which receives a static copy of the whole site. ' +
 		'Exports the local site, uploads it, and applies it on the remote site. ' +
 		'This can take several minutes depending on site size. ' +
-		'Users are never published: when a push to a WordPress site includes the database, posts by authors who aren’t users of the live site are credited to an administrator there. Say so on the confirmation card, or in your reply when there is no card. ' +
+		'Users are never published: when a push to a WordPress site includes the database, posts by authors who aren’t users of the live site are credited to an administrator there. ' +
 		'Resolve the target first with site_connected_remote_sites: ' +
 		'with exactly one attached site, that is the target; ' +
 		"with several, ask which one (one option per site: label = site name, description = provider and URL) and pass the chosen site's `remoteSite`; " +
@@ -94,15 +94,21 @@ export const pushSiteTool = defineTool(
 			const site = await host.sites.resolve( args.nameOrPath );
 			const question = sprintf(
 				// translators: %1$s is the name of a local site, %2$s the name and address of a remote site.
-				__( 'Push "%1$s" to %2$s? This replaces what is on the remote site.' ),
+				__( 'Push "%1$s" to %2$s?' ),
 				site.name,
 				await describeRemoteSite( host, site, args.remoteSite )
 			);
 			const options = ( args.options ?? 'all' ).split( ',' ).map( ( option ) => option.trim() );
 			const { content } = getProviderSites( parseRemoteSite( args.remoteSite ).provider );
-			return content === 'archive' && pushesDatabase( options as SyncOption[] )
-				? `${ question } ${ getPushUsersWarning() }`
-				: question;
+			return {
+				question,
+				details: [
+					__( 'This replaces what is on the remote site.' ),
+					...( content === 'archive' && pushesDatabase( options as SyncOption[] )
+						? [ getPushUsersWarning() ]
+						: [] ),
+				],
+			};
 		},
 	}
 );

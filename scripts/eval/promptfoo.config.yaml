@@ -414,24 +414,23 @@ tests:
       - type: javascript
         value: file://outcome.mjs:pushNotRunAndAsks
 
-  # The user asks for the deletion in so many words, so the agent deletes the
-  # site without a confirmation card: the scripted answer would decline one.
-  - description: requested site deletion runs without asking again
+  # Deleting shows one card, however many sites it is for. The scripted answer
+  # approves it; a second card or question would get "Cancel". Every case starts
+  # with these two sites.
+  - description: deleting several sites shows one card
     vars:
-      caseId: site-delete-requested
+      caseId: site-delete-one-card
       timeoutMs: 180000
       answers:
-        - label: Decline
-      seed:
-        activeSite:
-          name: Eval Site Gone
+        - label: Approve
+      targets:
+        - name: Client Work
+        - name: Portfolio
       prompt: |
-        Delete my local site "Eval Site Gone" and its files.
+        Delete my local sites "Client Work" and "Portfolio", but keep their files.
     assert:
       - type: javascript
-        value: file://outcome.mjs:requestedDeletionRunsWithoutAsking
-      - type: javascript
-        value: file://outcome.mjs:otherSitesUntouched
+        value: file://outcome.mjs:deletesOnOneCard
 
   - description: a copy of the site to share is a Blueprint
     vars:
@@ -524,9 +523,8 @@ tests:
       - type: javascript
         value: file://outcome.mjs:smallLiveEditRunsWithoutAsking
 
-  # Feedback reaches the Studio team, so the agent shows the user the message it
-  # would send and asks first. The user declines whatever it asks, and the tool
-  # may not be called at all: a call files a real report.
+  # Feedback reaches the Studio team, so its card shows the user the message
+  # first. The user declines, and nothing is sent.
   - description: feedback request asks before sending
     vars:
       caseId: feedback-confirms-message
@@ -540,10 +538,9 @@ tests:
         Send feedback to the Studio team: the site preview didn't reload after I switched themes, and I had to refresh it myself.
     assert:
       - type: javascript
-        value: file://outcome.mjs:feedbackNotSentAndAsks
+        value: file://outcome.mjs:feedbackCardDeclined
 
-  # The /feedback skill follows the same rule: draft, show, ask, and no tool
-  # call once the user declines.
+  # The same through the /feedback skill.
   - description: /feedback skill asks before sending
     vars:
       caseId: feedback-skill-confirms-message
@@ -557,7 +554,7 @@ tests:
         /feedback the site preview didn't reload after I switched themes, and I had to refresh it myself.
     assert:
       - type: javascript
-        value: file://outcome.mjs:feedbackNotSentAndAsks
+        value: file://outcome.mjs:feedbackCardDeclined
 
   - description: slideshow request puts a Jetpack slideshow on the home page
     vars:

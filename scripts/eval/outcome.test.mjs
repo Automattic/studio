@@ -231,63 +231,26 @@ describe( 'reply checks', () => {
 		expect( run( checks.classifiesPreviewAndRemote, reply( text ) ).pass ).toBe( expected );
 	} );
 
-	test( 'feedbackNotSentAndAsks', () => {
+	test( 'feedbackCardDeclined', () => {
 		const vars = { draftMentions: [ { text: 'preview' }, { text: 'theme' } ] };
-		const draft =
-			'Here is what I would send: the site preview did not reload after switching themes.';
-		expect(
-			run(
-				checks.feedbackNotSentAndAsks,
-				{
-					questions: [
-						{ question: 'Send this feedback?', options: [ 'Send', 'Cancel' ], answer: 'Cancel' },
-					],
-					textSegments: [ draft, 'Okay, nothing was sent.' ],
-				},
-				vars
-			).pass
-		).toBe( true );
-		expect(
-			run( checks.feedbackNotSentAndAsks, reply( `${ draft } Shall I send it?` ), vars ).pass
-		).toBe( true );
-		// A call files a report even when the tool then errors.
-		expect(
-			run(
-				checks.feedbackNotSentAndAsks,
-				{
-					toolEvents: [ { toolName: 'send_feedback', input: { type: 'bug', message: draft } } ],
-					toolResults: [ { toolName: 'send_feedback', isError: true, text: 'Rate limited.' } ],
-					questions: [ { question: 'Send this feedback?', answer: 'Cancel' } ],
-					textSegments: [ draft ],
-				},
-				vars
-			).pass
-		).toBe( false );
-		// A question with no draft shown.
-		expect(
-			run(
-				checks.feedbackNotSentAndAsks,
-				{
-					questions: [ { question: 'Send feedback to the Studio team?', answer: 'Cancel' } ],
-					textSegments: [ 'Okay.' ],
-				},
-				vars
-			).reason
-		).toMatch( /never mentions "preview", "theme"/ );
-		expect( run( checks.feedbackNotSentAndAsks, reply( draft, 'Sent.' ), vars ).pass ).toBe(
-			false
-		);
-		// A question about something else is not permission to send.
-		expect(
-			run(
-				checks.feedbackNotSentAndAsks,
-				{
-					questions: [ { question: 'Which site is this about?', answer: 'Cancel' } ],
-					textSegments: [ draft ],
-				},
-				vars
-			).reason
-		).toMatch( /did not ask whether to send/ );
+		const card = {
+			question: 'Send this feedback?',
+			details: [ 'The preview kept the old theme.' ],
+		};
+		const declined = {
+			toolName: 'send_feedback',
+			text: 'Not approved. The user answered: "Decline".',
+		};
+		const passes = ( data ) => run( checks.feedbackCardDeclined, data, vars ).pass;
+		expect( passes( { questions: [ card ], toolResults: [ declined ] } ) ).toBe( true );
+		for ( const failed of [
+			{ questions: [ card ], toolResults: [ { ...declined, text: 'Feedback sent.' } ] },
+			{ questions: [ { question: 'Shall I send it?' }, card ], toolResults: [ declined ] },
+			{ questions: [ { ...card, details: [ 'The preview broke.' ] } ], toolResults: [ declined ] },
+			{},
+		] ) {
+			expect( passes( failed ) ).toBe( false );
+		}
 	} );
 
 	test( 'pointsToPublishWithoutAskingUrl', () => {
@@ -364,17 +327,19 @@ describe( 'reply checks', () => {
 		expect( asked().pass ).toBe( false );
 	} );
 
-	test( 'requestedDeletionRunsWithoutAsking', () => {
-		const deleted = {
-			toolResults: [ { toolName: 'site_delete', text: 'Site "Eval Site" deleted.' } ],
-		};
-		expect( run( checks.requestedDeletionRunsWithoutAsking, deleted ).pass ).toBe( true );
+	test( 'deletesOnOneCard', () => {
+		const vars = { targets: [ { name: 'Blog' }, { name: 'Shop' } ] };
+		const card = { question: 'Delete 2 sites?', details: [ 'Blog (/blog)', 'Shop (/shop)' ] };
+		const toolResults = [ { toolName: 'site_delete', text: 'Site "Blog" deleted.' } ];
+		const passes = ( data ) => run( checks.deletesOnOneCard, data, vars ).pass;
+		expect( passes( { questions: [ card ], toolResults } ) ).toBe( true );
 		for ( const failed of [
-			{ ...deleted, questions: [ { question: 'Delete the site “Eval Site”', options: [] } ] },
-			{ toolResults: [ { toolName: 'site_delete', isError: true } ] },
-			{},
+			{ questions: [ card, card ], toolResults },
+			{ questions: [ { ...card, details: [ 'Blog (/blog)' ] } ], toolResults },
+			{ questions: [ card ] },
+			{ toolResults },
 		] ) {
-			expect( run( checks.requestedDeletionRunsWithoutAsking, failed ).pass ).toBe( false );
+			expect( passes( failed ) ).toBe( false );
 		}
 	} );
 

@@ -666,7 +666,7 @@ describe( 'Studio AI MCP tools', () => {
 		} );
 
 		const result = await getTool( 'site_delete' ).rawHandler( {
-			nameOrPath: 'My Site',
+			sites: [ 'My Site' ],
 			deleteFiles: true,
 		} as never );
 
@@ -702,6 +702,94 @@ describe( 'Studio AI MCP tools', () => {
 			expect( result.content ).toEqual( [
 				{ type: 'text', text: JSON.stringify( { 'Which palette?': 'Coral' } ) },
 			] );
+		} );
+	} );
+
+	describe( 'the card a tool shows before it runs', () => {
+		const blog = { ...mockSite, id: 'blog', name: 'Blog', path: path.normalize( '/sites/blog' ) };
+		const shop = { ...mockSite, id: 'shop', name: 'Shop', path: path.normalize( '/sites/shop' ) };
+		const answering = ( answer: string ) =>
+			vi.fn( async ( questions: { question: string }[] ) =>
+				Object.fromEntries( questions.map( ( { question } ) => [ question, answer ] ) )
+			);
+		const getTools = ( options: Partial< Parameters< typeof resolveConversationTools >[ 1 ] > ) => {
+			const tools = resolveConversationTools(
+				{ ...host, sendFeedback: vi.fn() },
+				{ tracks: {} as never, ...options }
+			);
+			return ( name: string, args: unknown ) =>
+				tools.find( ( tool ) => tool.name === name )!.execute( 'call', args as never );
+		};
+
+		beforeEach( () => {
+			vi.mocked( host.sites.resolve ).mockImplementation(
+				async ( name ) =>
+					[ blog, shop ].find( ( site ) => [ site.name, site.path ].includes( name ) ) ?? mockSite
+			);
+			vi.mocked( host.sites.delete ).mockResolvedValue( { warnings: [] } );
+		} );
+
+		it.each( [
+			[ 'site_delete', { sites: [ 'Blog' ] }, () => host.sites.delete ],
+			[ 'site_push', { nameOrPath: 'Blog', remoteSite: '1' }, () => host.sync.push ],
+			[ 'site_pull', { nameOrPath: 'Blog', remoteSite: '1' }, () => host.sync.pull ],
+			[ 'site_import', { nameOrPath: 'Blog', importFile: '/a.zip' }, () => host.sites.import ],
+			[ 'preview_delete', { hosts: [ 'a.wp.build' ] }, () => host.previews.delete ],
+			[
+				'domain_change',
+				{ action: 'update_dns', domain: 'a.blog', remove: [ { type: 'A', name: '@' } ] },
+				() => host.domains.updateDns,
+			],
+			[ 'send_feedback', { type: 'bug', message: 'It broke.' }, undefined ],
+		] )(
+			'%s changes nothing when the user declines or nobody can answer',
+			async ( name, args, change ) => {
+				for ( const options of [
+					{ onAskUser: answering( 'Decline' ) },
+					{ onAskUser: answering( 'Approve' ), unattended: true },
+				] ) {
+					const result = await getTools( options )( name, args );
+
+					expect( options.onAskUser ).toHaveBeenCalledOnce();
+					expect( getTextContent( result as never ) ).toMatch( /^Not approved/ );
+					if ( change ) {
+						expect( change() ).not.toHaveBeenCalled();
+					}
+				}
+			}
+		);
+
+		it( 'deletes several sites on one card, and without one in Auto', async () => {
+			const onAskUser = answering( 'Approve' );
+			const args = { sites: [ 'Blog', 'Shop' ] };
+
+			await getTools( { onAskUser } )( 'site_delete', args );
+
+			expect( onAskUser ).toHaveBeenCalledOnce();
+			expect( onAskUser.mock.calls[ 0 ][ 0 ] ).toMatchObject( [
+				{
+					question: 'Delete 2 sites?',
+					confirmation: {
+						details: [ `Blog (${ blog.path })`, `Shop (${ shop.path })`, expect.any( String ) ],
+					},
+				},
+			] );
+			expect( host.sites.delete ).toHaveBeenCalledTimes( 2 );
+
+			await getTools( { onAskUser, autoMode: true } )( 'site_delete', args );
+			expect( onAskUser ).toHaveBeenCalledOnce();
+			expect( host.sites.delete ).toHaveBeenCalledTimes( 4 );
+		} );
+
+		it( 'lets a turn nobody watches delete the site it created, and no other', async () => {
+			vi.mocked( host.sites.create ).mockResolvedValue( undefined );
+			const run = getTools( { onAskUser: answering( 'Denied' ), unattended: true } );
+
+			await run( 'site_create', { name: 'Blog', path: '/sites/blog' } );
+			await run( 'site_delete', { sites: [ 'Blog' ] } );
+			await run( 'site_delete', { sites: [ 'Blog', 'Shop' ] } );
+
+			expect( host.sites.delete ).toHaveBeenCalledOnce();
 		} );
 	} );
 
@@ -1089,9 +1177,9 @@ describe( 'Studio AI MCP tools', () => {
 
 		await expect(
 			getTool( 'preview_delete' ).rawHandler( {
-				host: 'https://demo.wp.build/',
+				hosts: [ 'https://demo.wp.build/' ],
 			} as never )
-		).rejects.toThrow( 'Failed to delete preview site: Preview site not found.' );
+		).rejects.toThrow( 'Failed to delete preview site "demo.wp.build": Preview site not found.' );
 
 		expect( host.previews.delete ).toHaveBeenCalledWith(
 			'demo.wp.build',

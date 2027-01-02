@@ -1,4 +1,3 @@
-import { OPENROUTER_MODELS } from '@earendil-works/pi-ai/providers/openrouter.models';
 import { __ } from '@wordpress/i18n';
 import { NotConnectedError } from '../errors';
 import { isUnauthorizedError, refusedCredentials } from '../refused-credentials';
@@ -13,8 +12,13 @@ import type { Api, Model } from '@earendil-works/pi-ai';
 const CONTEXT_WINDOW = 200_000;
 const MAX_TOKENS = 32_000;
 
-// What pi knows of the model, or, for one newer than its catalog, what the user picked it with.
-function findModel( slug: string, picked?: OpenrouterPickedModel ): Model< Api > | undefined {
+// What pi knows of the model, or, for one newer than its catalog, what the user picked it with. The
+// catalog is by far the largest of any provider's, so it loads with the first chat that needs it.
+async function findModel(
+	slug: string,
+	picked?: OpenrouterPickedModel
+): Promise< Model< Api > | undefined > {
+	const { OPENROUTER_MODELS } = await import( '@earendil-works/pi-ai/providers/openrouter.models' );
 	const known = ( OPENROUTER_MODELS as Partial< Record< string, Model< Api > > > )[ slug ];
 	return (
 		known ??
@@ -60,7 +64,8 @@ export const openrouterAi: NonNullable< ProviderServices< OpenrouterConfig >[ 'a
 			? modelId.slice( OPENROUTER_MODEL_PREFIX.length )
 			: '';
 		const model =
-			slug && findModel( slug, config.models?.find( ( picked ) => picked.slug === slug ) );
+			slug &&
+			( await findModel( slug, config.models?.find( ( picked ) => picked.slug === slug ) ) );
 		if ( ! model ) {
 			throw new Error( `OpenRouter does not serve ${ modelId }` );
 		}

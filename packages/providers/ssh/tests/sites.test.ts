@@ -766,7 +766,6 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 
 	it.each( [ 401, 403 ] )(
 		'refreshes a rejected password only on 401 (HTTP %s)',
-		{ timeout: 15_000 },
 		async ( status ) => {
 			const requests: { auth?: string; body: unknown }[] = [];
 			const first = basic( 'boss', 'token-1' );

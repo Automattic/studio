@@ -127,7 +127,7 @@ import { SessionHeader } from './session-header';
 import { AuthorActionsContext, type GetAuthorActions } from '../author-menu';
 import { MembersButton, MembersDialog } from '../site-conversation/members';
 import { BotStepPicker } from '../site-conversation/bot-step-picker';
-import { BotSteps, groupBotSteps } from '../site-conversation/bot-steps';
+import { BotSteps, groupBotSteps, type BotRunSteps } from '../site-conversation/bot-steps';
 import { entriesToRenderItems } from './conversation/transcript-items';
 import { SelectionReply } from './selection-reply';
 import { ChannelBreadcrumb } from './channel-breadcrumb';
@@ -484,32 +484,49 @@ function SessionViewContent( {
 	const botSteps = useMemo( () => {
 		if ( ! multiplayer || ! botTranscript?.some( ( row ) => row.step ) ) return;
 		const grouped = groupBotSteps( botTranscript, botStatus.data ?? {} );
-		const byEntry = new Map< string, NonNullable< ReturnType< typeof grouped.byReply.get > > >();
+		const byEntry = new Map< string, BotRunSteps[] >();
+		const items = entriesToRenderItems( data?.entries ?? [], sessionId ).flatMap( ( item ) =>
+			( item.kind === 'user-text' || ( item.kind === 'assistant-text' && item.copyText ) ) &&
+			item.entryId
+				? [ { ...item, entryId: item.entryId } ]
+				: []
+		);
 		// The saved A2A reply and the site's copy use different message IDs.
 		const entriesByText = new Map< string, string[] >();
-		for ( const item of entriesToRenderItems( data?.entries ?? [], sessionId ) ) {
-			if ( item.kind !== 'assistant-text' || ! item.entryId || ! item.copyText ) continue;
-			const text = item.copyText.trim();
+		for ( const item of items ) {
+			if ( item.kind !== 'assistant-text' ) continue;
+			const text = item.copyText!.trim();
 			const matches = entriesByText.get( text ) ?? [];
 			matches.push( item.entryId );
 			entriesByText.set( text, matches );
 		}
-		const trailing = [ ...grouped.standalone.values() ].flat();
+		const trailing: BotRunSteps[] = [];
+		const place = ( group: BotRunSteps, entryId?: string ) => {
+			// Steps without a matching reply go where they happened.
+			const before =
+				entryId ??
+				( group.running
+					? undefined
+					: items.find( ( { timestamp } ) => ( timestamp ?? 0 ) >= group.lastStepAt )?.entryId );
+			if ( before ) byEntry.set( before, [ group, ...( byEntry.get( before ) ?? [] ) ] );
+			else trailing.unshift( group );
+		};
+		for ( const group of [ ...grouped.standalone.values() ].flat().reverse() ) place( group );
 		for ( let i = botTranscript.length - 1; i >= 0; i-- ) {
 			const row = botTranscript[ i ];
 			if ( row.step || row.role !== 'assistant' ) continue;
 			const entryId = entriesByText.get( row.text.trim() )?.pop();
 			const group = grouped.byReply.get( row.id );
-			if ( group && entryId ) byEntry.set( entryId, group );
-			else if ( group ) trailing.unshift( group );
+			if ( group ) place( group, entryId );
 		}
 		return { byEntry, trailing };
 	}, [ multiplayer, botTranscript, botStatus.data, data?.entries, sessionId ] );
 	const stepMode = preferences?.botStepMode ?? DEFAULT_BOT_STEP_MODE;
-	const beforeBotReply = useCallback(
+	const beforeMessage = useCallback(
 		( id: string ) => {
-			const group = botSteps?.byEntry.get( id );
-			return group && <BotSteps group={ group } mode={ stepMode } />;
+			return botSteps?.byEntry
+				.get( id )
+				?.map( ( group ) => <BotSteps key={ group.id } group={ group } mode={ stepMode } /> );
 		},
 		[ botSteps, stepMode ]
 	);
@@ -1363,7 +1380,7 @@ function SessionViewContent( {
 				) : data ? (
 					<AuthorActionsContext value={ multiplayer ? getAuthorActions : undefined }>
 						<Conversation
-							beforeReply={ botSteps ? beforeBotReply : undefined }
+							beforeMessage={ botSteps ? beforeMessage : undefined }
 							trailingSteps={ botSteps?.trailing.map( ( group ) => (
 								<BotSteps key={ group.id } group={ group } mode={ stepMode } />
 							) ) }

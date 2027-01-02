@@ -397,10 +397,13 @@ function EarlierMessages( {
 		attemptedReveal.current = { id: reveal, before: earlier, pages: pages + 1 };
 		void loadForReveal();
 	}, [ reveal, earlier, loading ] );
-	const filledFrom = useRef< number >( undefined );
+	const filled = useRef< { before: number; pages: number } >( null );
 	useEffect( () => {
-		if ( ! few || reveal || ! earlier || loading || filledFrom.current === earlier ) return;
-		filledFrom.current = earlier;
+		const pages = filled.current?.pages ?? 0;
+		// A chat can have thousands of steps, so the button loads the rest.
+		if ( ! few || reveal || ! earlier || loading || pages === 3 ) return;
+		if ( filled.current?.before === earlier ) return;
+		filled.current = { before: earlier, pages: pages + 1 };
 		void loadForReveal();
 	}, [ few, reveal, earlier, loading ] );
 	const status = (

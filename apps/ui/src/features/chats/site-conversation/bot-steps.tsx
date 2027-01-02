@@ -21,6 +21,8 @@ export interface BotRunSteps {
 	agent?: string;
 	startedAt: number;
 	endedAt: number;
+	// When the last step was saved, which can be before the reply.
+	lastStepAt: number;
 	running: boolean;
 	rows: { id: string; call?: SiteToolStep; result?: SiteToolStep }[];
 }
@@ -80,6 +82,7 @@ export function groupBotSteps( messages: Message[], status: SiteConversationStat
 			agent: first.agent,
 			startedAt: stamp( first.createdAt ),
 			endedAt: stamp( reply?.createdAt ?? last.createdAt ),
+			lastStepAt: stamp( last.createdAt ),
 			running: activeRuns.has( key ),
 			rows: [ ...paired.values() ],
 		};
@@ -94,6 +97,9 @@ export function groupBotSteps( messages: Message[], status: SiteConversationStat
 	return { byReply, standalone };
 }
 
+// A summary moves to the reply when it arrives, which mounts it again.
+const openRuns = new Set< string >();
+
 export const BotSteps = memo( function BotSteps( {
 	group,
 	mode,
@@ -101,8 +107,13 @@ export const BotSteps = memo( function BotSteps( {
 	group: BotRunSteps;
 	mode: BotStepMode;
 } ) {
-	const [ open, setOpen ] = useState( false );
-	const { rows, running } = group;
+	const { id, rows, running } = group;
+	const [ open, setOpen ] = useState( () => openRuns.has( id ) );
+	const changeOpen = ( next: boolean ) => {
+		if ( next ) openRuns.add( id );
+		else openRuns.delete( id );
+		setOpen( next );
+	};
 	const showSummary = mode === 'summary';
 	const [ now, setNow ] = useState( Date.now );
 	useEffect( () => {
@@ -133,7 +144,9 @@ export const BotSteps = memo( function BotSteps( {
 	if ( ! showSummary && mode !== 'always' && ! failures.length ) return null;
 	const withheld = ( visible: typeof rows ) =>
 		visible.some( ( { call, result } ) => call?.withheld || result?.withheld ) && (
-			<TraceDetails>{ __( 'Only the person who asked can see the details.' ) }</TraceDetails>
+			<TraceDetails>
+				{ __( 'Only the person who asked and site admins can see the details.' ) }
+			</TraceDetails>
 		);
 	const renderRows = ( visible: typeof rows ) => [
 		...visible.map( ( { id, call, result } ) => (
@@ -157,13 +170,13 @@ export const BotSteps = memo( function BotSteps( {
 	return (
 		<Trace className={ styles.botSteps }>
 			{ showSummary && (
-				<TraceCollapsible open={ open } onOpenChange={ setOpen }>
+				<TraceCollapsible open={ open } onOpenChange={ changeOpen }>
 					<TraceCollapsibleTrigger>
 						<TraceLine>
 							<TraceTitle>{ heading }</TraceTitle>
 						</TraceLine>
 					</TraceCollapsibleTrigger>
-					<TraceCollapsibleContent>{ open && renderRows( rows ) }</TraceCollapsibleContent>
+					<TraceCollapsibleContent>{ renderRows( rows ) }</TraceCollapsibleContent>
 				</TraceCollapsible>
 			) }
 			{ renderRows( mode === 'always' ? rows : failures ) }

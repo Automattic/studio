@@ -2912,6 +2912,49 @@ it( 'keeps both messages when two fail together', async () => {
 	await waitFor( () => expect( retry ).not.toBeInTheDocument() );
 } );
 
+it( 'stops filling the page with earlier messages after a few tries', async () => {
+	const { connector } = setup( { path: mainPath, hasAgents: false, hasChannels: true } );
+	let reads = 0;
+	connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
+		if ( action !== 'readChannelConversation' ) return null;
+		const end = Number( input?.before ?? 5000 );
+		if ( input?.before ) reads++;
+		return {
+			id: 'main',
+			channelId: '42',
+			earlier: end - 100,
+			messages: botSteps( end - 100, 100 ),
+		};
+	} );
+	await screen.findByRole( 'button', { name: /^\d+ steps$/ } );
+	await pass( 3_000 );
+	expect( reads ).toBe( 3 );
+	expect( screen.getByRole( 'button', { name: 'Load earlier messages' } ) ).toBeVisible();
+} );
+
+it( 'keeps an open summary open when the bot replies', async () => {
+	const { connector, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+	const working: SiteConversation = {
+		id: 'u1-abc',
+		activity: [ { run_id: 'long', agent: 'site-agent', label: 'Checking' } ],
+		messages: [ messages[ 0 ], ...botSteps( 0, 2 ) ],
+	};
+	connector.getSiteConversation.mockResolvedValue( working );
+	await user.click( await screen.findByRole( 'button', { name: '2 steps' } ) );
+	expect( screen.getAllByText( 'Read a file' ) ).toHaveLength( 2 );
+	connector.getSiteConversation.mockResolvedValue( {
+		...working,
+		activity: [],
+		messages: [
+			...working.messages,
+			{ id: 'done', runId: 'long', role: 'assistant', text: 'All done.' },
+		],
+	} );
+	await pass( 5_100 );
+	expect( await screen.findByText( 'All done.' ) ).toBeVisible();
+	expect( screen.getAllByText( 'Read a file' ) ).toHaveLength( 2 );
+} );
+
 it( 'changes bot step visibility for earlier replies without hiding failures or approvals', async () => {
 	const { connector, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
 	const step = (
@@ -2987,7 +3030,9 @@ it( 'changes bot step visibility for earlier replies without hiding failures or 
 	expect( screen.queryByText( 'private output' ) ).not.toBeInTheDocument();
 	await user.click( detail );
 	expect( screen.getByText( 'private output' ) ).toBeVisible();
-	expect( screen.getByText( 'Only the person who asked can see the details.' ) ).toBeVisible();
+	expect(
+		screen.getByText( 'Only the person who asked and site admins can see the details.' )
+	).toBeVisible();
 	expect( screen.queryByText( 'never show' ) ).not.toBeInTheDocument();
 	const choose = async ( name: string ) => {
 		await user.click( screen.getByRole( 'button', { name: 'Show bot steps' } ) );

@@ -97,11 +97,18 @@ describe( 'sqlite db import', () => {
 			`DROP TABLE wp_options;
 CREATE TABLE _wp_sqlite_mysql_information_schema_tables ( ENGINE TEXT COLLATE NOCASE, AUTO_INCREMENT INTEGER );
 CREATE TABLE wp_options (option_id INTEGER PRIMARY KEY, option_name TEXT);
+CREATE TABLE counted (id INTEGER PRIMARY KEY AUTOINCREMENT);
+PRAGMA writable_schema=ON;
+CREATE TABLE IF NOT EXISTS sqlite_sequence(name,seq);
+DELETE FROM sqlite_sequence;
+INSERT INTO sqlite_sequence VALUES('counted',7);
+PRAGMA writable_schema=OFF;
 INSERT INTO wp_options VALUES (1, 'SET NAMES utf8; LOCK TABLES /*!40101 */');`
 		);
 		const result = await maybeImportSqliteDatabase( site, [ 'db', 'import', dumpPath ] );
 		expect( result ).toMatchObject( { exitCode: 0 } );
 		expect( sqlite( dbPath, 'SELECT option_name FROM wp_options;' ) ).toContain( 'SET NAMES' );
+		expect( sqlite( dbPath, 'SELECT seq FROM sqlite_sequence;' ) ).toContain( '7' );
 	} );
 
 	it( 'rejects a MySQL dump with a studio import hint and keeps the existing database', async () => {

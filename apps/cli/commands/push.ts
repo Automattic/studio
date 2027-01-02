@@ -624,7 +624,7 @@ async function resolveWpcomSite(
 	logger.spinner.stop();
 
 	const remoteSite = identifier
-		? findSyncSiteByIdentifier( remoteSites, identifier )
+		? await findSyncSiteByIdentifier( remoteSites, identifier )
 		: await pickSyncSite( remoteSites, __( 'Select a site to push to' ) );
 	if ( ! remoteSite ) {
 		return undefined;

@@ -50,14 +50,14 @@ export async function resolveSourceSite( identifier?: string ): Promise< PullSou
 	let picked = false;
 
 	if ( identifier ) {
-		wpComSite = findSyncSiteByIdentifier( sites, identifier );
+		wpComSite = await findSyncSiteByIdentifier( sites, identifier );
 		resolvedUrl = wpComSite.url;
 	} else {
 		const pullableSites = sites.filter( ( site ) => site.syncSupport === 'syncable' );
 		if ( pullableSites.length === 0 ) {
 			// A lone site gets the specific reason it can't be pulled.
 			if ( sites.length === 1 ) {
-				throw getSyncSupportError( sites[ 0 ] );
+				throw await getSyncSupportError( sites[ 0 ] );
 			}
 			throw new LoggerError(
 				__(

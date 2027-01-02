@@ -33,6 +33,16 @@ describe( 'getSyncSupport', () => {
 		expect( getSyncSupport( site, [] ) ).toBe( 'missing-permissions' );
 	} );
 
+	it( 'returns "missing-permissions" for an Atomic site whose administrator capability has not propagated', () => {
+		const site = {
+			...baseSite,
+			is_wpcom_atomic: true,
+			jetpack: true,
+			capabilities: { manage_options: false },
+		};
+		expect( getSyncSupport( site, [] ) ).toBe( 'missing-permissions' );
+	} );
+
 	it( 'returns "unsupported" if site is Jetpack', () => {
 		const site = {
 			...baseSite,

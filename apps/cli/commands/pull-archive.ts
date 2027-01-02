@@ -226,7 +226,7 @@ export async function runCommand(
 			logger.spinner.stop();
 
 			const wpcomSite = identifier
-				? findSyncSiteByIdentifier( remoteSites, identifier )
+				? await findSyncSiteByIdentifier( remoteSites, identifier )
 				: await pickSyncSite( remoteSites, __( 'Select a site to pull from' ) );
 			if ( ! wpcomSite ) {
 				return;

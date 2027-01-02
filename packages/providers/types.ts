@@ -401,6 +401,13 @@ export interface RefusedCredentials {
 	refusedBy: ProviderId;
 }
 
+// A failure another try can clear, or that pi compacts the conversation for. pi decides on the
+// provider's own error, so that one stays, and `message` is what the user reads if the turn ends.
+export interface RetryableFailure {
+	message: string;
+	retryable: true;
+}
+
 // Everything the runtime needs to register one model with pi.
 export interface AiConnection {
 	piProvider: string;
@@ -409,9 +416,10 @@ export interface AiConnection {
 	model: Model< Api >;
 	// The upstream alias sent on the wire when it differs from the model id.
 	requestModelId?: string;
-	// Replaces a stream error's message; `undefined` keeps it. `RefusedCredentials` also has the
-	// chat offer to connect the provider again.
-	rewriteError?: ( message: string ) => string | RefusedCredentials | undefined;
+	// Says a stream error for the user; `undefined` keeps it. A string ends the turn, a
+	// `RetryableFailure` leaves pi to retry, and `RefusedCredentials` also has the chat offer to
+	// connect the provider again.
+	rewriteError?: ( message: string ) => string | RefusedCredentials | RetryableFailure | undefined;
 	// `model.contextWindow` is exactly the context the server runs the model with: the runtime
 	// compacts to fit it and never sends a request it can't hold, and a turn that still can't fit
 	// ends with `overflowMessage`.

@@ -82,7 +82,9 @@ describe( 'wpcom ai', () => {
 
 		// Hosted upstreams 429 for their own rate limits, and those should keep retrying.
 		it( 'leaves other 429s retryable', () => {
-			expect( rewriteError( '429 {"error":{"type":"rate_limit_error"}}' ) ).toBeUndefined();
+			expect( rewriteError( '429 {"error":{"type":"rate_limit_error"}}' ) ).toMatchObject( {
+				retryable: true,
+			} );
 		} );
 
 		// The `studio_out_of_credits` token is what the apps detect, and pi does

@@ -31,6 +31,7 @@ import {
 } from '@earendil-works/pi-tui';
 import {
 	formatErrorMessage,
+	getFailureText,
 	isBodylessRateLimitError,
 	isOutOfCreditsError,
 	isUsageCapError,
@@ -2360,7 +2361,9 @@ export class AiChatUI implements AiOutputAdapter {
 					lastAssistant?.stopReason === 'error' || lastAssistant?.stopReason === 'aborted';
 
 				if ( isError ) {
-					const errorText = formatErrorMessage( lastAssistant?.errorMessage ?? '' );
+					const errorText = formatErrorMessage(
+						lastAssistant ? getFailureText( lastAssistant ) : ''
+					);
 					const fallbackText = lastAssistant?.content
 						.filter( ( block ): block is { type: 'text'; text: string } => block.type === 'text' )
 						.map( ( block ) => block.text )

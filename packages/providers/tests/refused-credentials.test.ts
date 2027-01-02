@@ -56,6 +56,12 @@ const REFUSALS: [ AiProviderId, object, string, string ][] = [
 		'OpenRouter rejected the API key. Connect OpenRouter again in Settings.',
 	],
 	[
+		'wpcom',
+		{ token: 'bad' },
+		'401 {"code":"invalid_token","message":"The OAuth2 token is invalid."}',
+		'WordPress.com no longer accepts your sign-in. Connect WordPress.com again in Settings.',
+	],
+	[
 		'github-copilot',
 		{ copilotToken: 'bad' },
 		'401 unauthorized: token expired',
@@ -73,6 +79,8 @@ describe( 'refused credentials', () => {
 
 		expect( rewriteError!( raw ) ).toEqual( { refusedBy: provider, message } );
 		// Other failures don't ask people to connect again.
-		expect( rewriteError!( '500 Internal error with request 401' ) ).toBeUndefined();
+		expect( rewriteError!( '500 Internal error with request 401' ) ).not.toHaveProperty(
+			'refusedBy'
+		);
 	} );
 } );

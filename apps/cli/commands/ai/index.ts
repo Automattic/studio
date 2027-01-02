@@ -1720,7 +1720,7 @@ export async function runCommand( options: {
 				turnState.refusedBy = failure?.refusedBy;
 				turnState.failure = failure?.refusedBy
 					? { message: failure.message, status: 401 }
-					: turnState.errorMessage;
+					: failure?.raw ?? turnState.errorMessage;
 			},
 		} );
 

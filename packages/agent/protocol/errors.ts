@@ -1,4 +1,5 @@
 import { normalizeProviderId, type ProviderId } from '@studio/providers';
+import type { AssistantMessage } from '@earendil-works/pi-ai';
 import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent';
 import { __ } from '@wordpress/i18n';
 
@@ -6,8 +7,14 @@ import { __ } from '@wordpress/i18n';
 // sign-in.
 export const REFUSED_CREDENTIALS = 'studio.refused_credentials';
 
+// The diagnostic on a failed assistant message whose error Studio says in its own words: `raw` is
+// the provider's error, and `message` those words when `errorMessage` still holds the raw one.
+export const REWRITTEN_ERROR = 'studio.rewritten_error';
+
 export interface AgentEndFailure {
 	message: string;
+	// The provider's own error, when `message` replaces it. For sorting failures, never shown.
+	raw?: string;
 	// The provider to connect again, when it refused the key or sign-in.
 	refusedBy?: ProviderId;
 }
@@ -49,6 +56,17 @@ export function isAiAccessRequiredError( message: string | undefined | null ): b
 	return /studio_code_ai_access_required/i.test( message ?? '' );
 }
 
+type FailedMessage = Pick< AssistantMessage, 'errorMessage' | 'diagnostics' >;
+
+const getRewrittenError = ( { diagnostics }: FailedMessage ) =>
+	diagnostics?.find( ( { type } ) => type === REWRITTEN_ERROR )?.details;
+
+/** What people read about a failed message: Studio's words for the error, or else the error. */
+export function getFailureText( message: FailedMessage ): string {
+	const text = getRewrittenError( message )?.message;
+	return typeof text === 'string' ? text : message.errorMessage?.trim() ?? '';
+}
+
 /**
  * Extract the failure of a completed turn from its final `agent_end` event.
  * The error text lives on the last assistant message's `errorMessage`
@@ -73,7 +91,12 @@ export function getAgentEndFailure( event: AgentSessionEvent ): AgentEndFailure 
 			const provider = message.diagnostics?.find( ( { type } ) => type === REFUSED_CREDENTIALS )
 				?.details?.provider;
 			const refusedBy = typeof provider === 'string' ? normalizeProviderId( provider ) : undefined;
-			return { message: fromErrorField, ...( refusedBy && { refusedBy } ) };
+			const raw = getRewrittenError( message )?.raw;
+			return {
+				message: getFailureText( message ),
+				...( typeof raw === 'string' && { raw } ),
+				...( refusedBy && { refusedBy } ),
+			};
 		}
 		const fromTextBlocks = message.content
 			.filter( ( block ): block is { type: 'text'; text: string } => block.type === 'text' )

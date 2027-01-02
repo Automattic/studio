@@ -1,6 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { NotConnectedError } from '../errors';
 import { refusedCredentials } from '../refused-credentials';
+import { describeRequestError } from '../request-errors';
 import { xaiCatalog } from './catalog';
 import { generateXaiImages } from './images';
 import type { XaiConfig } from './config';
@@ -49,7 +50,14 @@ export const xaiAi: NonNullable< ProviderServices< XaiConfig >[ 'ai' ] > = {
 				) {
 					return refusedCredentials( 'xai', 'api-key' );
 				}
-				return status ? getErrors( config.method )[ Number( status ) ] : undefined;
+				const described = describeRequestError( 'xai', message, {
+					modelName: model.name,
+					billingSite: config.method === 'grok' ? 'grok.com' : 'console.x.ai',
+				} );
+				// A 403 is also a reply the filter stopped or a region xAI doesn't serve.
+				return status === '403' && described
+					? described
+					: ( status && getErrors( config.method )[ Number( status ) ] ) || described;
 			},
 			model,
 		};

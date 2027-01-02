@@ -1,5 +1,6 @@
 import { NotConnectedError } from '../errors';
 import { isUnauthorizedError, refusedCredentials } from '../refused-credentials';
+import { describeRequestError } from '../request-errors';
 import { anthropicCatalog } from './catalog';
 import type { AnthropicConfig } from './config';
 import type { AiConnection, ProviderServices } from '../types';
@@ -22,7 +23,10 @@ export const anthropicAi: NonNullable< ProviderServices< AnthropicConfig >[ 'ai'
 			rewriteError: ( message ) =>
 				isUnauthorizedError( message )
 					? refusedCredentials( 'anthropic', config.method === 'api-key' ? 'api-key' : 'sign-in' )
-					: undefined,
+					: describeRequestError( 'anthropic', message, {
+							modelName: model.name,
+							billingSite: 'platform.claude.com',
+					  } ),
 			model,
 		};
 	},

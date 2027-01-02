@@ -1,6 +1,7 @@
 import { contentText, normalizeContext, retryAssistantCall } from '@earendil-works/pi-ai';
 import { toBase64 } from './bytes';
 import { createConnectionStream } from './models';
+import { getFailureText } from '@studio/agent/protocol/errors';
 import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
 import type { StreamFn } from '@earendil-works/pi-agent-core';
 import type { Message } from '@earendil-works/pi-ai';
@@ -95,7 +96,7 @@ export function createCompleter(
 		);
 		signal?.throwIfAborted();
 		if ( answer.stopReason === 'error' || answer.stopReason === 'aborted' ) {
-			throw new Error( answer.errorMessage ?? 'The model’s answer broke off.' );
+			throw new Error( getFailureText( answer ) || 'The model’s answer broke off.' );
 		}
 		const { input, cacheRead, cacheWrite, output } = answer.usage;
 		return {

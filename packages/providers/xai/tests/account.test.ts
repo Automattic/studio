@@ -113,7 +113,9 @@ describe( 'xai account', () => {
 		} );
 		expect( plan.rewriteError!( 'xai API error (429): limit' ) ).toContain( 'usage limit' );
 		expect( plan.rewriteError!( 'xai API error (402): out of credits' ) ).toContain( 'no credits' );
-		expect( plan.rewriteError!( 'xai API error (500): oops' ) ).toBeUndefined();
+		expect(
+			plan.rewriteError!( 'xai API error (403): {"error":"Content violates usage guidelines."}' )
+		).toContain( 'safety filter' );
 
 		const key = await xaiAi.model( { method: 'api-key', apiKey: 'xai-key' }, 'grok-4.3', {} );
 		expect( key.apiKey ).toBe( 'xai-key' );

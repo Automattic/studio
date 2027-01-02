@@ -197,7 +197,6 @@ describe( 'github-copilot account', () => {
 			/doesn’t include this model/
 		);
 		expect( connection.rewriteError?.( '402 quota_exceeded' ) ).toMatch( /usage limit/ );
-		expect( connection.rewriteError?.( 'socket hang up' ) ).toBeUndefined();
 
 		await expect(
 			githubCopilotAi.model( config( 60_000 ), 'gpt-6.1-terra', {} )

@@ -1605,6 +1605,71 @@ describe( 'theme.json checks', () => {
 	} );
 } );
 
+describe( 'customAssetVersionsBusted', () => {
+	const vars = {
+		originalVersion: '1.2.0',
+		originalAssetVersion: '1.2.0',
+		cssNeedle: '224466',
+	};
+	const link = ( query ) =>
+		`<link rel="stylesheet" href="/wp-content/themes/harbor/style.css${ query }">`;
+	function evaluate( html, overrides = {} ) {
+		const htmlFile = path.join( dir, `harbor-${ count++ }.html` );
+		writeFileSync( htmlFile, html );
+		const site = {
+			url: 'https://example.test/',
+			theme: { stylesheet: 'harbor', stylesheetVersion: '1.2.1' },
+			themeFiles: { 'style.css': 'body { color: #224466; }' },
+			home: { htmlFile },
+			codeChanges: [],
+			...overrides,
+		};
+		return run( checks.customAssetVersionsBusted, outcome( site ), vars );
+	}
+
+	test.each( [ '1.2.1', '1780000000' ] )( 'accepts a new stylesheet key %s', ( key ) => {
+		expect( evaluate( link( `?ver=${ key }` ) ).pass ).toBe( true );
+	} );
+
+	test.each( [
+		'',
+		link( '' ),
+		link( '?ver=1.2.0' ),
+		link( '?ver=1.2.0' ) + link( '?ver=1.2.1' ),
+		link( '?ver=1.2.1' ).replace( 'harbor', 'another' ),
+	] )( 'rejects missing or stale links (%s) even with filemtime elsewhere', ( html ) => {
+		expect(
+			evaluate( html, {
+				themeFiles: {
+					'style.css': 'body { color: #224466; }',
+					'functions.php': '<?php // filemtime()',
+				},
+			} ).pass
+		).toBe( false );
+	} );
+
+	test.each( [ '1.2.0', '1.1.0', '' ] )( 'rejects theme version "%s"', ( stylesheetVersion ) => {
+		expect(
+			evaluate( link( '?ver=1.2.1' ), { theme: { stylesheet: 'harbor', stylesheetVersion } } ).pass
+		).toBe( false );
+	} );
+
+	test( 'ignores commented-out rules', () => {
+		expect(
+			evaluate( link( '?ver=1.2.1' ), {
+				themeFiles: { 'style.css': '/* body { color: #224466; } */' },
+			} ).pass
+		).toBe( false );
+	} );
+
+	test.each( [ 'jetpack', 'woocommerce' ] )( 'rejects changes to %s', ( plugin ) => {
+		const codeChanges = [ { file: `plugins/${ plugin }/style.css`, status: 'changed' } ];
+		expect( evaluate( link( '?ver=1.2.1' ), { codeChanges } ).reason ).toContain(
+			'changed third-party plugin files'
+		);
+	} );
+} );
+
 describe( 'debugging checks', () => {
 	const homeFile = ( html ) => {
 		const file = path.join( dir, `home-${ count++ }.html` );

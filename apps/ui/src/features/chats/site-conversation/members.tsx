@@ -41,6 +41,7 @@ type Draft = {
 	reset?: boolean;
 	ruleText?: string;
 	editingRule?: boolean;
+	preset?: boolean;
 };
 type Filter = 'all' | SiteMember[ 'type' ];
 
@@ -56,7 +57,7 @@ function ruleText( answers: SiteBotPolicy ) {
 
 // Copy only the changed fields into the existing overrides, not into the inherited settings.
 function changedPolicy( bot: Bot, draft: Draft ): SiteBotPolicy | null | undefined {
-	if ( draft.reset ) return null;
+	if ( draft.reset ) return Object.keys( bot.overrides ).length ? null : undefined;
 	const current = draft.baseline;
 	const changes = Object.fromEntries(
 		Object.entries( draft.answers ).flatMap( ( [ field, value ] ) => {
@@ -75,6 +76,11 @@ function changedPolicy( bot: Bot, draft: Draft ): SiteBotPolicy | null | undefin
 			return Object.is( value, before ) ? [] : [ [ field, value ] ];
 		} )
 	);
+	if ( draft.preset ) {
+		for ( const field of [ 'respond', 'start', 'continue', 'criteria' ] ) {
+			changes[ field ] = field === 'criteria' ? ruleText( draft.answers ) : draft.answers[ field ];
+		}
+	}
 	return Object.keys( changes ).length ? { ...bot.overrides, ...changes } : undefined;
 }
 
@@ -106,6 +112,9 @@ export function MembersDialog( {
 	onClose,
 	returnFocus,
 	local = false,
+	channelName,
+	thread = false,
+	everywhere = false,
 	loadingLabel = __( 'Loading members…' ),
 }: {
 	members: { data?: SiteMembers; error?: Error | null };
@@ -117,6 +126,9 @@ export function MembersDialog( {
 	onClose: () => void;
 	returnFocus?: RefObject< HTMLButtonElement | null >;
 	local?: boolean;
+	channelName?: string;
+	thread?: boolean;
+	everywhere?: boolean;
 	loadingLabel?: string;
 } ) {
 	const [ drafts, setDrafts ] = useState< Record< string, Draft > >( {} );
@@ -154,7 +166,31 @@ export function MembersDialog( {
 		>
 			<DialogContent layout="compact" finalFocus={ returnFocus }>
 				<DialogHeader>
-					<DialogTitle>{ adding ? __( 'Add members' ) : __( 'Members' ) }</DialogTitle>
+					<DialogTitle>
+						{ adding
+							? __( 'Add members' )
+							: everywhere
+							? __( 'When the bot answers' )
+							: __( 'Members' ) }
+					</DialogTitle>
+					{ ! adding && ( everywhere || channelName || thread ) && (
+						<DialogDescription>
+							{ everywhere
+								? local
+									? __(
+											'Everywhere on this computer, unless a channel or thread has its own setting.'
+									  )
+									: __( 'Everywhere on this site, unless a channel or thread has its own setting.' )
+								: channelName
+								? sprintf(
+										/* translators: %s: channel name. */ __(
+											'These settings apply to #%s and its threads.'
+										),
+										channelName
+								  )
+								: __( 'These settings apply to this thread only.' ) }
+						</DialogDescription>
+					) }
 				</DialogHeader>
 				{ members.data && manage && adding ? (
 					<AddMembers
@@ -167,6 +203,8 @@ export function MembersDialog( {
 					<Members
 						data={ members.data }
 						local={ local }
+						channel={ !! channelName }
+						everywhere={ everywhere }
 						startAt={ adding === undefined ? member : undefined }
 						showBotAccess={ showBotAccess }
 						manage={ members.data.canUpdate ? manage : undefined }
@@ -226,6 +264,8 @@ export function MembersDialog( {
 function Members( {
 	data: { members, canUpdate },
 	local,
+	channel,
+	everywhere,
 	startAt,
 	showBotAccess,
 	manage,
@@ -235,6 +275,8 @@ function Members( {
 }: {
 	data: SiteMembers;
 	local: boolean;
+	channel: boolean;
+	everywhere: boolean;
 	startAt?: string;
 	showBotAccess: boolean;
 	manage?: ManageMembers;
@@ -318,7 +360,10 @@ function Members( {
 										bot={ member }
 										members={ members }
 										local={ local }
+										everywhere={ everywhere }
+										inherits={ channel && member.policySource !== undefined }
 										answers={ drafts[ member.id ]?.answers ?? effectiveAnswers( member.policy ) }
+										unchanged={ ! drafts[ member.id ] }
 										reset={ !! drafts[ member.id ]?.reset }
 										onReset={ () =>
 											settings.onDraft( member, {
@@ -329,7 +374,7 @@ function Members( {
 										readOnly={ ! canUpdate }
 										disabled={ settings.save.isPending }
 										onChange={ ( answers, edit ) =>
-											settings.onDraft( member, { answers, ...edit } )
+											settings.onDraft( member, { answers, reset: false, ...edit } )
 										}
 										draftRule={
 											drafts[ member.id ] &&

@@ -175,6 +175,11 @@ it( 'adds, changes and deletes a bot', async () => {
 						bot.id === change.id ? { ...bot, ...change } : bot
 					) );
 				}
+				if ( 'responsePolicy' in change ) {
+					return ( bots = bots.map( ( bot ) =>
+						bot.id === change.id ? { ...bot, responsePolicy: change.responsePolicy ?? {} } : bot
+					) );
+				}
 				if ( ! ( 'name' in change ) ) {
 					return ( bots = bots.map( ( bot ) =>
 						bot.id === change.id ? { ...bot, provider: change.provider, model: change.model } : bot
@@ -434,7 +439,7 @@ it( 'adds a bot directly to a live site without the local fields', async () => {
 	const saveOrganizationBot = vi.fn( async () => [ STUDIO_BOT ] );
 	let refuse = ( _error: Error ) => {};
 	const runSitesAction = vi
-		.fn( async () => {
+		.fn( async ( _provider: string, _action: string, _input?: unknown ) => {
 			agents.push( { id: 'ledger', name: 'Ledger' } );
 			return { success: true };
 		} )
@@ -447,7 +452,10 @@ it( 'adds a bot directly to a live site without the local fields', async () => {
 				provider === 'wpcom' ? ( [ { ...LIVE_SITE, agents: [ ...agents ] } ] as SyncSite[] ) : [],
 			listConversationAgents: async () => [ ...agents ],
 			saveOrganizationBot,
-			runSitesAction,
+			runSitesAction: async ( ...args ) =>
+				args[ 1 ] === 'organizationMembers'
+					? { canUpdate: false, members: [] }
+					: runSitesAction( ...args ),
 		}
 	);
 	renderWithProviders( <BotsPanel />, { connector } );
@@ -501,7 +509,7 @@ it( 'edits a live bot’s job and skills, and refreshes its name', async () => {
 		{ id: 'helper', name: 'Helper' },
 	];
 	let refuseSave = true;
-	const runSitesAction = vi.fn( async ( _provider, action ) => {
+	const runSitesAction = vi.fn( async ( _provider, action, _input?: unknown ) => {
 		if ( action === 'readBot' )
 			return {
 				job: '',
@@ -525,7 +533,10 @@ it( 'edits a live bot’s job and skills, and refreshes its name', async () => {
 			listAccountSites: async ( provider ) =>
 				provider === 'wpcom' ? ( [ { ...LIVE_SITE, agents: [ ...agents ] } ] as SyncSite[] ) : [],
 			listConversationAgents: async () => agents.map( ( agent ) => ( { ...agent } ) ),
-			runSitesAction,
+			runSitesAction: async ( ...args ) =>
+				args[ 1 ] === 'organizationMembers'
+					? { canUpdate: false, members: [] }
+					: runSitesAction( ...args ),
 		}
 	);
 	renderWithProviders( <BotsPanel />, { connector } );
@@ -582,7 +593,7 @@ it( 'keeps a refused live bot deletion open, then removes the bot on retry', asy
 	let agents = accountAgents;
 	let refuse = ( _error: Error ) => {};
 	const runSitesAction = vi
-		.fn( async () => {
+		.fn( async ( _provider: string, _action: string, _input?: unknown ) => {
 			agents = [];
 			return { success: true };
 		} )
@@ -593,7 +604,10 @@ it( 'keeps a refused live bot deletion open, then removes the bot on retry', asy
 			listAccountSites: async ( provider ) =>
 				provider === 'wpcom' ? ( [ { ...LIVE_SITE, agents: accountAgents } ] as SyncSite[] ) : [],
 			listConversationAgents: async () => agents,
-			runSitesAction,
+			runSitesAction: async ( ...args ) =>
+				args[ 1 ] === 'organizationMembers'
+					? { canUpdate: false, members: [] }
+					: runSitesAction( ...args ),
 		}
 	);
 	renderWithProviders( <BotsPanel />, { connector } );

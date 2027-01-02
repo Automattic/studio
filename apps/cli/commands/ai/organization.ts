@@ -199,13 +199,21 @@ export const registerMembersCommand = ( yargs: StudioArgv ) =>
 					throw new Error( __( 'A chat is required to save changes.' ) );
 				}
 				const channelId = session ? session.summary.channelId : undefined;
+				const channelScope = !! channelId && !! session && !! session.summary.isChannelMain;
 				const site = channelId ? undefined : request.site;
 				const siteBots =
 					site && ( await readSite( site ) ) && ( await isServerRunning( site ) )
 						? await readSiteBots( site )
 						: [];
 				logger.reportResult(
-					await getHomeChatMembers( { ...request, channelId, site, chat: home?.chat, siteBots } )
+					await getHomeChatMembers( {
+						...request,
+						channelId,
+						channelScope,
+						site,
+						chat: home?.chat,
+						siteBots,
+					} )
 				);
 			} catch ( error ) {
 				logger.reportError( new LoggerError( __( 'Failed to load or save chat members' ), error ) );

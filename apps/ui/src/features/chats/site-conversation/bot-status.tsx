@@ -15,7 +15,10 @@ function statusGroups( status: SiteConversationStatus ) {
 		} );
 	return {
 		needsYou: take( status.needsYouAgents ),
-		working: take( status.activeAgents ),
+		working: take( [
+			...( status.activeAgents ?? [] ),
+			...( status.activity?.map( ( item ) => item.agent ) ?? [] ),
+		] ),
 		waiting: take( status.waitingAgents?.map( ( { agent } ) => agent ) ),
 		offline: take( status.offlineAgents ),
 	};

@@ -64,6 +64,24 @@ it( 'keeps settings Studio doesn’t show, and sends what the user typed as data
 	} );
 } );
 
+it( 'does not send addressed to a site without policy provenance', async () => {
+	const run = vi
+		.fn()
+		.mockResolvedValue( { can_update: true, members: [ { member: 'agent:helper' } ] } );
+	await expect(
+		runSiteMemberAction(
+			'updateMember',
+			{
+				conversation: 'c1',
+				bot: 'helper',
+				policy: JSON.stringify( { respond: 'mention', continue: 'addressed' } ),
+			},
+			run
+		)
+	).rejects.toThrow();
+	expect( run.mock.calls.map( ( [ ability ] ) => ability ) ).toEqual( [ 'agents/list-members' ] );
+} );
+
 it( 'reads the main chat without editing when the channel roster is refused', async () => {
 	const policy = { respond: 'future', continue: 'future' };
 	const list = vi

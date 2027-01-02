@@ -1,3 +1,4 @@
+import http from 'node:http';
 import { ADMIN_API_SECRET_HEADER, getAdminApiSecret } from '@studio/common/lib/admin-api-secret';
 import { DEFAULT_ADMIN_PASSWORD, encodePassword } from '@studio/common/lib/passwords';
 import {
@@ -5,6 +6,7 @@ import {
 	requestSetAdminCredentials,
 	shouldSetAdminCredentials,
 } from 'cli/lib/admin-credentials';
+import type { AddressInfo } from 'node:net';
 
 describe( 'admin credentials', () => {
 	it( 'does not run when there are no admin credential overrides', () => {
@@ -70,6 +72,7 @@ describe( 'admin credentials', () => {
 					method: 'POST',
 					headers: { [ ADMIN_API_SECRET_HEADER ]: await getAdminApiSecret() },
 					body: expect.any( URLSearchParams ),
+					redirect: 'manual',
 					signal,
 				}
 			);
@@ -86,6 +89,51 @@ describe( 'admin credentials', () => {
 			await expect(
 				requestSetAdminCredentials( { port: 8881, adminUsername: 'bad name' } )
 			).rejects.toThrow( 'Invalid username' );
+		} );
+	} );
+
+	describe( 'requestSetAdminCredentials against a server', () => {
+		const servers: http.Server[] = [];
+
+		async function listen( handler: http.RequestListener ): Promise< number > {
+			const server = http.createServer( handler );
+			servers.push( server );
+			await new Promise< void >( ( resolve ) => server.listen( 0, 'localhost', resolve ) );
+			return ( server.address() as AddressInfo ).port;
+		}
+
+		afterEach( async () => {
+			await Promise.all(
+				servers.splice( 0 ).map( ( server ) => {
+					server.closeAllConnections();
+					return new Promise( ( resolve ) => server.close( resolve ) );
+				} )
+			);
+		} );
+
+		it( 'explains a redirecting site and sends nothing to the redirect target', async () => {
+			const targetRequests: string[] = [];
+			const targetPort = await listen( ( req, res ) => {
+				targetRequests.push( req.url ?? '' );
+				res.end( '{}' );
+			} );
+			const port = await listen( ( req, res ) => {
+				req.resume();
+				res.writeHead( 307, { Location: `http://localhost:${ targetPort }${ req.url }` } ).end();
+			} );
+
+			await expect(
+				requestSetAdminCredentials( { port, adminUsername: 'admin' } )
+			).rejects.toThrow( 'The site redirected the request' );
+			expect( targetRequests ).toEqual( [] );
+		} );
+
+		it( 'names the reason when the connection fails', async () => {
+			const port = await listen( ( req ) => req.socket.resetAndDestroy() );
+
+			await expect(
+				requestSetAdminCredentials( { port, adminUsername: 'admin' } )
+			).rejects.toThrow( 'fetch failed (ECONNRESET)' );
 		} );
 	} );
 } );

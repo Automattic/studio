@@ -1,4 +1,5 @@
 import { ADMIN_API_SECRET_HEADER, getAdminApiSecret } from '@studio/common/lib/admin-api-secret';
+import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { decodeAdminPassword } from '@studio/common/lib/passwords';
 import { ServerConfig } from 'cli/lib/types/wordpress-server-ipc';
 
@@ -42,11 +43,18 @@ export async function requestSetAdminCredentials(
 		return;
 	}
 
-	const response = await postSetAdminCredentials(
-		`http://localhost:${ config.port }`,
-		config,
-		signal
-	);
+	let response: Response;
+	try {
+		response = await postSetAdminCredentials( `http://localhost:${ config.port }`, config, signal );
+	} catch ( error ) {
+		throw withConnectionErrorCode( error );
+	}
+	if ( response.status >= 300 && response.status < 400 ) {
+		await response.body?.cancel();
+		throw new Error(
+			'The site redirected the request. Look for code that redirects every visit, such as a forced HTTPS or domain redirect in wp-config.php or wp-content/mu-plugins.'
+		);
+	}
 	if ( ! response.ok ) {
 		throw new Error( await getAdminApiErrorMessage( response ) );
 	}
@@ -62,8 +70,22 @@ export async function postSetAdminCredentials(
 		method: 'POST',
 		headers: { [ ADMIN_API_SECRET_HEADER ]: await getAdminApiSecret() },
 		body: toUrlSearchParams( getSetAdminCredentialsRequestBody( config ) ),
+		// Following a redirect would carry the secret and the password to wherever the site points.
+		redirect: 'manual',
 		signal,
 	} );
+}
+
+// `fetch` reports every connection failure as "fetch failed" and keeps the reason in its cause.
+function withConnectionErrorCode( error: unknown ): unknown {
+	if ( ! ( error instanceof TypeError ) ) {
+		return error;
+	}
+	const { cause } = error as { cause?: unknown };
+	if ( isErrnoException( cause ) && cause.code ) {
+		return new Error( `${ error.message } (${ cause.code })` );
+	}
+	return error;
 }
 
 async function getAdminApiErrorMessage( response: Response ): Promise< string > {

@@ -3,6 +3,10 @@
 	max-width: var( --chat-image-max-width, 100% );
 	position: relative;
 }
+.gallery[data-wide] {
+	--chat-image-max-width: 100%;
+	--chat-image-max-height: none;
+}
 .gallery[data-compact] {
 	width: var( --attachment-thumbnail-size );
 	max-width: 100%;

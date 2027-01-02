@@ -11,6 +11,7 @@ import { bindTool } from '@studio/agent/core/tools/define-tool';
 import { domainChangeTool, domainLookupTool } from '@studio/agent/core/tools/domains';
 import { generateImagesTool } from '@studio/agent/core/tools/generate-images';
 import { inspectDesignTool } from '@studio/agent/core/tools/inspect-design';
+import { createMakeChartTool } from '@studio/agent/core/tools/make-chart';
 import { auditPerformanceTool } from '@studio/agent/core/tools/need-for-speed';
 import { offerNewChatTool } from '@studio/agent/core/tools/offer-new-chat';
 import { pickDesignTool } from '@studio/agent/core/tools/pick-design';
@@ -138,6 +139,7 @@ export function resolveConversationTools(
 			...( [
 				...( bot?.saveMemory ? [ createSaveMemoryTool( bot.saveMemory ) ] : [] ),
 				...( bot?.knowledge ? createKnowledgeTools( bot.knowledge ) : [] ),
+				...( bot?.renderChart ? [ createMakeChartTool( bot.renderChart ) ] : [] ),
 				...( bot?.automations
 					? createAutomationTools(
 							bot.automations,

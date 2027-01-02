@@ -138,6 +138,7 @@ import {
 	getBotAutomations,
 	getHomeKnowledge,
 	readBotFiles,
+	renderHomeChart,
 	saveHomeBotMemory,
 	saveHomeBotSkill,
 	isHomeReady,
@@ -1416,6 +1417,9 @@ export async function runCommand( options: {
 				bot.saveSkill = ( skill ) => saveHomeBotSkill( runs.id, skill );
 			}
 			const agentId = runs?.agentId;
+			if ( isMultiplayerEnabled() && ! agentId && ! siteBot && ! siteAgentOptions ) {
+				bot.renderChart = renderHomeChart;
+			}
 			// What others wrote started this one, so the user’s choice isn’t theirs to use.
 			const approvesForUser = async () =>
 				! automation?.source && ( await readAgentAutoMode( sessionId ) );

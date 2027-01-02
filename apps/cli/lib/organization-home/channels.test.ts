@@ -18,7 +18,7 @@ import { getOrganizationChannels } from '@studio/common/sites/organization-chann
 import { readAutomations, saveAutomations } from '@studio/common/sites/organization-bots';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Logger } from 'cli/logger';
-import { changeHomeChannel, getHomeChatMembers, PLUGINS } from './index';
+import { changeHomeChannel, getHomeChatMembers, PLUGINS, renderHomeChart } from './index';
 
 vi.unmock( 'proper-lockfile' );
 vi.mock( '@studio/common/lib/download-file', () => ( { downloadFile: vi.fn() } ) );
@@ -44,6 +44,42 @@ afterEach( async () => {
 	vi.unstubAllEnvs();
 	vi.unstubAllGlobals();
 	await fs.rm( directory, { recursive: true, force: true } );
+} );
+
+it( 'requests a private chart and removes the temporary file after reading it', async () => {
+	const home = getOrganizationDirectory();
+	await fs.mkdir( home, { recursive: true } );
+	await fs.writeFile(
+		path.join( home, 'ready.json' ),
+		JSON.stringify( { plugins: PLUGINS.map( ( { sha256 } ) => sha256 ) } )
+	);
+	await fs.writeFile(
+		path.join( home, 'server.json' ),
+		JSON.stringify( { port: 12345, secret: 'test' } )
+	);
+	const file = path.join( directory, 'render.png' );
+	const bytes = Buffer.from( 'rendered image' );
+	await fs.writeFile( file, bytes );
+	const chart = {
+		labels: [ 'April', 'May' ],
+		series: [ { values: [ 6, { value: 8, estimated: true as const } ] } ],
+		table: true,
+	};
+	const fetch = vi.fn( async ( _url: string, request: RequestInit ) => {
+		const { timezone, ...input } = JSON.parse( String( request.body ) );
+		expect( timezone ).toBeTypeOf( 'string' );
+		if ( input.do === 'bots' ) {
+			return Response.json( { result: [] }, { headers: { 'X-Studio-Organization': '1' } } );
+		}
+		expect( input ).toEqual( { do: 'render-chart', chart: { ...chart, output: 'private' } } );
+		return Response.json(
+			{ result: { file_paths: [ file ] } },
+			{ headers: { 'X-Studio-Organization': '1' } }
+		);
+	} );
+	vi.stubGlobal( 'fetch', fetch );
+	expect( await renderHomeChart( chart ) ).toEqual( bytes );
+	await expect( fs.stat( file ) ).rejects.toMatchObject( { code: 'ENOENT' } );
 } );
 
 it( 'creates one default main conversation per owner without setting up WordPress', async () => {

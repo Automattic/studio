@@ -66,6 +66,7 @@ import { ExpectedLoggerError, PlainLoggerError } from 'cli/lib/logger-error';
 import { Logger } from 'cli/logger';
 import { getMentions } from '@studio/agent/protocol/bot-mention';
 import { HOME_HEADER, HOME_MU_PLUGIN } from './php';
+import type { ChartInput } from '@studio/agent/core/tools/make-chart';
 import type {
 	Automations,
 	Knowledge,
@@ -79,8 +80,8 @@ import type {
 export const PLUGINS = [
 	{
 		slug: 'data-machine',
-		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.324.0/data-machine.zip',
-		sha256: '623267af2c8c276e1d691d251c50da3006d86a70fefd0a41a764a0e90c5eca97',
+		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.325.0/data-machine.zip',
+		sha256: 'c1f4d585173e3b49db28acf886a374cca89e1a34d6a41b41ffde0d02bf319605',
 	},
 	{
 		slug: 'intelligence',
@@ -353,6 +354,7 @@ async function askHome(
 			| 'memory'
 			| 'save-skill'
 			| 'knowledge'
+			| 'render-chart'
 			| 'automations'
 			| 'turn'
 			| 'members'
@@ -602,6 +604,20 @@ export async function saveHomeBotMemory( id: string, change: MemoryChange ): Pro
 export async function saveHomeBotSkill( id: string, skill: BotSkill ): Promise< void > {
 	await ensureOrganizationHome( new Logger() );
 	await askForBots( { id, skill, do: 'save-skill' } );
+}
+
+export async function renderHomeChart( chart: ChartInput ): Promise< Uint8Array > {
+	assertMultiplayerEnabled();
+	await ensureOrganizationHome( new Logger() );
+	const { file_paths: files } = z
+		.object( { file_paths: z.array( z.string() ) } )
+		.parse( await askHome( { do: 'render-chart', chart: { ...chart, output: 'private' } } ) );
+	try {
+		if ( files.length !== 1 ) throw new Error( 'Chart rendering did not return one image.' );
+		return await fs.readFile( files[ 0 ] );
+	} finally {
+		await Promise.all( files.map( ( file ) => fs.rm( file, { force: true } ) ) );
+	}
 }
 
 const knowledgeEntry = knowledgePageSummarySchema.extend( {

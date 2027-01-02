@@ -354,6 +354,7 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		inspect_design: __( 'Inspect design' ),
 		validate_blocks: __( 'Validate blocks' ),
 		take_screenshot: __( 'Take screenshot' ),
+		make_chart: __( 'Make a chart' ),
 		generate_images: __( 'Generate images' ),
 		open_annotation_browser: __( 'Open annotation browser' ),
 		need_for_speed: __( 'Audit performance' ),

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { CODE_TEXT_ATTRIBUTE } from '@/features/chats/use-text-context-menu';
 import { renderWithProviders } from '@/test/render';
 import { Markdown } from '.';
+import styles from './style.module.css';
 
 const samples = {
 	text: 'I can help you build and manage WordPress sites right here in Studio. Tell me what you want to accomplish, or ask me to review the current site.\n\nUse **bold** for emphasis, *italics* for a note, and ~~strikethrough~~ for a correction. Review the [WordPress documentation](https://wordpress.org/documentation/) before changing `wp-config.php`.',
@@ -23,6 +24,18 @@ function renderMarkdown( markdown: string ) {
 }
 
 describe( 'Markdown', () => {
+	it( 'widens the chart image from a site bot without widening its other images', async () => {
+		const files = 'https://example.com/wp-content/uploads/datamachine-files/standalone/files';
+		const chart = 'Visits: bar chart of April visits by category';
+		renderMarkdown( `![${ chart }](<${ files }/visits.png>)\n\n![Photo](<${ files }/photo.png>)` );
+		expect( ( await screen.findByRole( 'img', { name: chart } ) ).parentElement ).toHaveClass(
+			styles.chart
+		);
+		expect( screen.getByRole( 'img', { name: 'Photo' } ).parentElement ).not.toHaveClass(
+			styles.chart
+		);
+	} );
+
 	it( 'renders the design system tool link within the reply', async () => {
 		renderMarkdown( 'Updated the [design system](studio:design-system) with warmer colors.' );
 		const chip = await screen.findByRole( 'button', { name: 'Open Design System' } );

@@ -6,6 +6,7 @@ import { getProviderServices } from '@studio/providers/services';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { createAgent } from '@studio/agent/node/agent';
 import { createFakeHost } from '../../tests/fake-host';
+import type { SiteBot } from '@studio/agent/core/system-prompt';
 
 const roots = vi.hoisted( () => ( { config: '' } ) );
 
@@ -49,6 +50,104 @@ function sse( reply: Reply ): Response {
 		{ headers: { 'Content-Type': 'text/event-stream' } }
 	);
 }
+
+it( 'shows a home chart, respects tool policies, and defers to a site’s make_chart', async () => {
+	const root = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-chart-' ) );
+	roots.config = path.join( root, 'config' );
+	onTestFinished( () => {
+		vi.restoreAllMocks();
+		fs.rmSync( root, { recursive: true, force: true } );
+	} );
+	const chart = { labels: [ 'April', 'May' ], series: [ { values: [ 6, 8 ] } ], title: 'Visits' };
+	const requested: string[][] = [];
+	vi.spyOn( globalThis, 'fetch' ).mockImplementation( async ( input, init ) => {
+		if ( ! String( input ).endsWith( '/chat/completions' ) ) {
+			return Response.json( { data: [ { id: 'tiny' } ] } );
+		}
+		const { tools, messages } = JSON.parse( String( init?.body ) );
+		const names = ( tools ?? [] ).map(
+			( tool: { function: { name: string } } ) => tool.function.name
+		);
+		requested.push( names );
+		return sse(
+			names.includes( 'make_chart' ) &&
+				! messages.some( ( message: { role: string } ) => message.role === 'tool' )
+				? { tool: 'make_chart', input: chart }
+				: 'Visits rose.'
+		);
+	} );
+	const bytes = Buffer.from(
+		'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a4XcAAAAASUVORK5CYII=',
+		'base64'
+	);
+	const renderChart = vi.fn( async () => bytes );
+	const showArtifact = vi
+		.fn< NonNullable< ReturnType< typeof createFakeHost >[ 'ui' ] >[ 'showArtifact' ] >()
+		.mockResolvedValue( undefined );
+	const host = {
+		...createFakeHost( root ),
+		imagesDirectory: () => root,
+		ui: { showArtifact, reloadPreview: vi.fn() },
+	};
+	const agent = createAgent( { host } );
+	const ask = async ( bot: SiteBot ) =>
+		agent.runTurn( {
+			prompt: 'Chart April and May visits: 6 and 8.',
+			session: SessionManager.inMemory( root ),
+			ai: await getProviderServices( 'local-llm' ).ai!.model(
+				{
+					method: 'server',
+					baseUrl: `${ SERVER }/v1`,
+					models: [ { name: 'tiny', images: false } ],
+				},
+				'local-llm/tiny',
+				{}
+			),
+			bot,
+			onEvent: () => {},
+		} ).result;
+	const home = { name: 'Ledger', files: [], renderChart };
+	await ask( home );
+	expect( renderChart ).toHaveBeenCalledExactlyOnceWith( chart );
+	expect( showArtifact ).toHaveBeenCalledOnce();
+	const [ widget ] = showArtifact.mock.calls[ 0 ][ 0 ].widgets;
+	expect( widget ).toMatchObject( {
+		type: 'media',
+		widgetProps: {
+			mediaKind: 'image',
+			layout: 'chart',
+			alt: 'Visits',
+			source: { type: 'local', mimeType: 'image/png' },
+		},
+	} );
+	const { path: file } = widget.widgetProps.source as { path: string };
+	expect( fs.readFileSync( file ) ).toEqual( bytes );
+
+	const restricted = requested.length;
+	await ask( { ...home, toolPolicies: [ { mode: 'allow', tools: [ 'Read' ] } ] } );
+	expect( requested[ restricted ] ).not.toContain( 'make_chart' );
+
+	const site = requested.length;
+	const runSiteTool = vi.fn( async () => ( {
+		markdown: '![Visits](https://example.com/visits.png)',
+	} ) );
+	await ask( {
+		...home,
+		siteTools: [
+			{
+				name: 'make_chart',
+				label: 'Make Chart',
+				description: 'Make a site chart',
+				parameters: { type: 'object' },
+				readonly: true,
+			},
+		],
+		runSiteTool,
+	} );
+	expect( requested[ site ].filter( ( name ) => name === 'make_chart' ) ).toHaveLength( 1 );
+	expect( runSiteTool ).toHaveBeenCalledExactlyOnceWith( 'make_chart', chart, expect.anything() );
+	expect( renderChart ).toHaveBeenCalledOnce();
+} );
 
 it( 'lets a bot find what the site’s plugins do, within its policy, and keep what it found', async () => {
 	const root = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-site-abilities-' ) );

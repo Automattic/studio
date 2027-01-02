@@ -48,6 +48,7 @@ if ( 'cli' !== PHP_SAPI ) {
 				'memory' => studio_save_memory( $input ),
 				'save-skill' => studio_save_bot_skill( $input ),
 				'knowledge' => studio_dispatch_knowledge( $input ),
+				'render-chart' => studio_render_chart( $input['chart'] ),
 				'automations' => studio_change_automations( $input ),
 				'turn'   => studio_take_turn( $input ),
 				'members' => studio_chat_members( $input ),
@@ -76,6 +77,12 @@ function studio_run( $ability, $input ) {
 function studio_set_home_user() {
 	$admins = get_users( array( 'role' => 'administrator', 'number' => 1, 'orderby' => 'ID', 'fields' => 'ID' ) );
 	wp_set_current_user( (int) ( $admins[0] ?? 0 ) );
+}
+
+function studio_render_chart( $chart ) {
+	studio_set_home_user();
+	unset( $chart['width'] );
+	return studio_run( 'datamachine/render-chart', array( 'output' => 'private' ) + $chart );
 }
 
 function studio_get_agents() {
@@ -333,7 +340,8 @@ function studio_list_bots() {
 	$listed[] = array( 'id' => 'studio', 'name' => 'WordPress Studio', 'files' => studio_list_files( $studio['agent_id'] ), 'rules' => studio_get_rules_path() )
 		+ studio_read_bot_model( $config )
 		+ ( is_array( $skills ) ? array( 'sharedSkills' => $skills ) : array() )
-		+ studio_read_answers( $policies['agent:studio'] );
+		+ studio_read_answers( $policies['agent:studio'] )
+		+ ( empty( $config['tool_policy'] ) ? array() : array( 'toolPolicy' => $config['tool_policy'] ) );
 	return $listed;
 }
 

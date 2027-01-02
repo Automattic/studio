@@ -204,7 +204,7 @@ export function bindConversationTools(
 		...( options.imageGeneration && options.visionEnabled !== false
 			? bindWorkOfArtTools( host, { tracks, liveSite: options.liveSite } )
 			: [] ),
-		...chatTools.map( ( tool ) => bindTool( tool, host ) ),
+		...chatTools.map( ( tool ) => withChatArtifactEmission( bindTool( tool, host ), host.ui ) ),
 		// Only an app whose UI can be driven, with someone watching it.
 		...( host.ui?.control && ! unattended
 			? createUiControlTools( {

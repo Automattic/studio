@@ -38,6 +38,7 @@ export function ImageGallery( {
 			className={ clsx( styles.gallery, compact && multiple && styles.compactStack ) }
 			data-compact={ compact || undefined }
 			data-inline={ inline || undefined }
+			data-wide={ images.length === 1 && images[ 0 ].wide ? true : undefined }
 			data-multiple={ multiple || undefined }
 		>
 			{ expandable ? (

@@ -126,6 +126,7 @@ export interface SiteBot {
 	// What it shares with the organization's other bots.
 	knowledge?: Knowledge;
 	automations?: Automations;
+	renderChart?: import('./tools/make-chart').RenderChart;
 	// What limits its tools (tool-policy.ts): its own policy, and those of the bots that called it in.
 	// It has only what each of them allows.
 	toolPolicies?: unknown[];

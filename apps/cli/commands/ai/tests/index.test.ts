@@ -114,6 +114,7 @@ vi.mock( '@studio/agent/core/judge-message', () => ( { judgeMessage: vi.fn() } )
 vi.mock( 'cli/lib/organization-home', () => ( {
 	readBotFiles: vi.fn( async ( { name, files } ) => ( { name, files: [ ...files ] } ) ),
 	isHomeReady: vi.fn( async () => true ),
+	renderHomeChart: vi.fn(),
 	prepareHome: vi.fn( async () => {} ),
 	saveHomeBotSkill: vi.fn(),
 	takeHomeTurn: vi.fn(),
@@ -960,6 +961,7 @@ describe( 'AI runCommand — group chat', () => {
 		expect( ( runStudioAgentTurn as Mock ).mock.calls.at( -1 )?.[ 1 ].bot ).toMatchObject( {
 			files: [ { filename: 'AGENT.md' }, soul ],
 			globalSkills: [ 'newsletter' ],
+			renderChart: expect.any( Function ),
 		} );
 	} );
 

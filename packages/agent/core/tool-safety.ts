@@ -1,7 +1,8 @@
-// Keep individual model-generated tool payloads below the range where long
-// strings have been observed to arrive incomplete.
-export const STUDIO_FILE_TOOL_MAX_BYTES = 14 * 1024;
-const STUDIO_BASH_COMMAND_MAX_BYTES = 8 * 1024;
+// A call cut off at the model's output limit never gets here: pi's loop fails
+// it. These limits only stop a runaway payload. A call they refuse is one the
+// model has already written in full, so they sit above any normal file or command.
+export const STUDIO_FILE_TOOL_MAX_BYTES = 64 * 1024;
+export const STUDIO_BASH_COMMAND_MAX_BYTES = 32 * 1024;
 
 const encoder = new TextEncoder();
 

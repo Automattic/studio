@@ -61,11 +61,35 @@ describe( 'buildSystemPrompt', () => {
 		expect( prompt ).not.toContain( '- hidden' );
 	} );
 
+	it( 'names the tools the model has to load, apart from the ones it has', () => {
+		const prompt = buildSystemPrompt( {
+			tools: [
+				{ name: 'wp_cli', promptSnippet: 'Run WP-CLI commands on a running site' },
+				{ name: 'site_push', promptSnippet: 'Push a site', deferred: true },
+				{ name: 'site_export', deferred: true },
+			],
+		} );
+		const [ available, toLoad ] = prompt.split( '## Tools to load first' );
+		expect( available ).toContain( '- wp_cli: Run WP-CLI commands on a running site' );
+		expect( available ).not.toContain( 'site_push' );
+		expect( toLoad ).toContain( '`tool_search`' );
+		expect( toLoad ).toContain( '- site_push: Push a site\n- site_export' );
+		expect( buildSystemPrompt( { tools: [ { name: 'wp_cli' } ] } ) ).not.toContain(
+			'Tools to load first'
+		);
+	} );
+
 	it( "gives external agents their own intro instead of Studio Code's identity and cadence", () => {
 		const prompt = buildSystemPrompt( { external: true } );
 		expect( prompt ).toContain( 'Edit site files with your own file tools' );
 		expect( prompt ).not.toContain( 'WordPress Studio Code' );
 		expect( prompt ).not.toContain( '## Working cadence' );
+	} );
+
+	it( 'tells external agents that saving a draft with wp_cli checks its blocks', () => {
+		const prompt = buildSystemPrompt( { external: true } );
+		expect( prompt ).toContain( 'a draft saved that way needs no check before it' );
+		expect( buildSystemPrompt( {} ) ).not.toContain( 'a draft saved that way' );
 	} );
 
 	// WordPress.com's AI proxy refuses Studio prompts whose opening it doesn't list.

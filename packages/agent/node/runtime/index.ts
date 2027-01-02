@@ -49,6 +49,8 @@ import {
 } from '@studio/agent/core/pending-work';
 import { createResultNotes } from '@studio/agent/node/result-notes';
 import { withBlockMarkupReview } from '@studio/agent/core/block-markup-review';
+import { createCallOrder, type CallOrder } from '@studio/agent/node/runtime/call-order';
+import { aliasPythonInShell } from '@studio/agent/node/runtime/python-alias';
 import { createLiveFileTools, serverPath } from '@studio/agent/node/runtime/live-file-tools';
 import { findActiveSiteDesign, readSiteFacts } from '@studio/agent/node/site-facts';
 import {
@@ -582,10 +584,16 @@ async function createStudioAgentSession(
 		live
 	);
 	const searchesTools = tools.some( isDeferred );
+	// The prompt lists a rare tool as one to load even after the chat loaded it, so the prompt
+	// stays the same for the whole chat.
+	const loadsOnDemand = ( tool: AgentToolAny ) =>
+		isDeferred( tool ) || ( defersRareTools( config.bot ) && RARE_STUDIO_TOOLS.has( tool.name ) );
 	const systemPrompt = buildSystemPrompt( {
 		userInstructions,
 		tools: [
-			...tools.filter( ( tool ) => ! isDeferred( tool ) ).map( toolPromptContribution ),
+			...tools
+				.filter( ( tool ) => ! isDeferred( tool ) || RARE_STUDIO_TOOLS.has( tool.name ) )
+				.map( ( tool ) => toolPromptContribution( tool, loadsOnDemand( tool ) ) ),
 			...( searchesTools ? [ TOOL_SEARCH ] : [] ),
 		],
 		client: config.client,
@@ -609,8 +617,9 @@ async function createStudioAgentSession(
 	const resultNotes =
 		site && ! site.remoteSite ? ( text: string ) => notes( site.path, text ) : undefined;
 	const root = filesRoot( config );
+	const callOrder = createCallOrder();
 	const toolDefinitions = tools.map( ( tool ) =>
-		toToolDefinition( config.host, root, tool, pendingWork, preview, resultNotes )
+		toToolDefinition( config.host, root, tool, pendingWork, preview, callOrder, resultNotes )
 	);
 	const modelRuntime = await createModelRuntime( config.ai );
 	const settingsManager = createSettingsManager(
@@ -798,27 +807,76 @@ type ToolPromptFields = { promptSnippet?: string };
 // pi's own tool, which finds the deferred ones and gives them to the model.
 const TOOL_SEARCH: ToolPromptContribution = {
 	name: 'tool_search',
-	promptSnippet: 'Find what else the site’s plugins let you do, and get the tools for it',
+	promptSnippet:
+		'Load a tool listed under "Tools to load first", or find what else the site’s plugins let you do and get the tools for it',
 };
+
+// Studio's own tools that few chats call, and none before the model could know to ask: moving a
+// site in or out, sync and previews, domains, the audits. Their definitions are a fifth of what
+// every request carries, so the model gets one only when it asks `tool_search` for it. The tools
+// of the site-building flow and the first site steps stay direct, and so does `wpcom_request`,
+// which a chat on a remote site works through.
+const RARE_STUDIO_TOOLS = new Set( [
+	'site_set',
+	'site_delete',
+	'site_import',
+	'site_export',
+	'site_push',
+	'site_pull',
+	'site_connected_remote_sites',
+	'preview_create',
+	'preview_list',
+	'preview_update',
+	'preview_delete',
+	'domain_lookup',
+	'domain_change',
+	'need_for_speed',
+	'rank_me_up',
+	'install_taxonomy_scripts',
+	'open_annotation_browser',
+] );
 const isDeferred = ( tool: object ) =>
 	( tool as Pick< ToolDefinition, 'exposure' > ).exposure === 'deferred';
 
-function findUsedTools( session: SessionManager ): Set< string > {
-	return new Set(
-		session
-			.getBranch()
-			.flatMap( ( entry ) =>
-				entry.type === 'message' && entry.message.role === 'assistant'
-					? entry.message.content.flatMap( ( part ) =>
-							part.type === 'toolCall' ? part.name : []
-					  )
-					: []
-			)
-	);
+// Studio's own agent loads its rare tools on demand, whichever site is active, so its prompt
+// stays the same from site to site. A bot has the tools its policy picked.
+const defersRareTools = ( bot: SiteBot | undefined ) => ! bot || bot.isStudio === true;
+
+type ToolChanges = { toolsAdded?: { name: string }[]; toolsRemoved?: { name: string }[] };
+
+/**
+ * The tools the chat has: the ones the model called, and the ones `tool_search` gave it, which
+ * pi records in the transcript as tools added. A tool the model loaded and has not called yet,
+ * because it asked the user first, is still there on the next turn.
+ */
+function findLoadedTools( session: SessionManager ): Set< string > {
+	const loaded = new Set< string >();
+	for ( const entry of session.getBranch() ) {
+		if ( entry.type !== 'message' ) {
+			continue;
+		}
+		const { message } = entry;
+		if ( message.role === 'assistant' ) {
+			for ( const part of message.content ) {
+				if ( part.type === 'toolCall' ) {
+					loaded.add( part.name );
+				}
+			}
+		} else if ( ( message.role as string ) === 'system' ) {
+			const { toolsAdded = [], toolsRemoved = [] } = message as ToolChanges;
+			toolsRemoved.forEach( ( tool ) => loaded.delete( tool.name ) );
+			toolsAdded.forEach( ( tool ) => loaded.add( tool.name ) );
+		}
+	}
+	return loaded;
 }
 
-function toolPromptContribution( tool: AgentToolAny ): ToolPromptContribution {
-	return { name: tool.name, promptSnippet: ( tool as ToolPromptFields ).promptSnippet };
+function toolPromptContribution( tool: AgentToolAny, deferred: boolean ): ToolPromptContribution {
+	return {
+		name: tool.name,
+		promptSnippet: ( tool as ToolPromptFields ).promptSnippet,
+		...( deferred ? { deferred: true } : {} ),
+	};
 }
 
 // The folder the file tools and the shell start from: the chat's local site, so a relative path
@@ -856,12 +914,27 @@ function onlyReads( tool: AgentToolAny, params: unknown ): boolean {
 	return !! annotations?.readOnlyHint || !! readsOnly?.( params as never );
 }
 
+// Bash can change any file, and only a WP-CLI command that reads leaves the site as it was.
+const FILE_WRITERS = new Set( [ 'Bash', 'Write', 'Edit' ] );
+const changesSite = ( tool: AgentToolAny, params: unknown ) =>
+	FILE_WRITERS.has( tool.name ) || ( tool.name === 'wp_cli' && ! onlyReads( tool, params ) );
+
+// A plugin or theme command changes the commands and the code that the next command finds, and
+// two installs write the same folders.
+const PLUGIN_OR_THEME_COMMAND = /^\s*(?:plugin|theme)\s/;
+const runsInOrder = ( tool: AgentToolAny, params: unknown ) =>
+	tool.name === 'wp_cli' &&
+	PLUGIN_OR_THEME_COMMAND.test(
+		String( ( params as { command?: unknown } | null )?.command ?? '' )
+	);
+
 function toToolDefinition(
 	host: StudioAgentHost,
 	root: string,
 	tool: AgentToolAny,
 	pendingWork: PendingWork,
 	preview: PreviewState,
+	callOrder: CallOrder,
 	resultNotes?: ( text: string ) => Promise< string >
 ): ToolDefinition {
 	return {
@@ -873,25 +946,35 @@ function toToolDefinition(
 		executionMode: tool.executionMode,
 		exposure: ( tool as Pick< ToolDefinition, 'exposure' > ).exposure,
 		promptSnippet: ( tool as ToolPromptFields ).promptSnippet,
-		execute: async ( toolCallId, params, signal, onUpdate ) => {
-			await assertToolCallAllowed( tool.name, params, host, ( file ) =>
-				resolveToolPath( root, file )
-			);
-			const result = await runWithPendingWork(
+		execute: ( toolCallId, params, signal, onUpdate ) =>
+			callOrder.run(
 				{
-					settles: ( tool as { settlesPendingWork?: boolean } ).settlesPendingWork,
-					pendingWork,
-					resultNotes,
+					toolName: tool.name,
+					changesSite: changesSite( tool, params ),
+					inOrder: runsInOrder( tool, params ),
 				},
-				() => tool.execute( toolCallId, params, signal, onUpdate )
-			);
-			if ( tool.name === 'refresh_browser' ) {
-				preview.stale = false;
-			} else if ( ! onlyReads( tool, params ) ) {
-				preview.stale = true;
-			}
-			return result;
-		},
+				async () => {
+					// pi checks for Stop before it starts a call, and this one may have waited since.
+					signal?.throwIfAborted();
+					await assertToolCallAllowed( tool.name, params, host, ( file ) =>
+						resolveToolPath( root, file )
+					);
+					const result = await runWithPendingWork(
+						{
+							settles: ( tool as { settlesPendingWork?: boolean } ).settlesPendingWork,
+							pendingWork,
+							resultNotes,
+						},
+						() => tool.execute( toolCallId, params, signal, onUpdate )
+					);
+					if ( tool.name === 'refresh_browser' ) {
+						preview.stale = false;
+					} else if ( ! onlyReads( tool, params ) ) {
+						preview.stale = true;
+					}
+					return result;
+				}
+			),
 	};
 }
 
@@ -920,7 +1003,7 @@ function buildAgentTools(
 				renameTool( createReadTool( root ), 'Read' ),
 				withDesignSystemPreview( renameTool( createWriteTool( root ), 'Write' ), host, root ),
 				withDesignSystemPreview( renameTool( createEditTool( root ), 'Edit' ), host, root ),
-				renameTool( createBashTool( root ), 'Bash' ),
+				renameTool( createBashTool( root, { spawnHook: aliasPythonInShell } ), 'Bash' ),
 				renameTool( createGrepTool( root ), 'Grep' ),
 				renameTool( createFindTool( root ), 'Glob' ),
 				renameTool( createLsTool( root ), 'Ls' ),
@@ -940,13 +1023,19 @@ function buildAgentTools(
 		userSkills,
 		liveSite: live,
 	} ) as unknown as AgentToolAny[];
-	// It keeps the tools it found and used earlier in the chat.
-	const used = findUsedTools( config.session );
+	// It keeps the tools it found earlier in the chat.
+	const loaded = findLoadedTools( config.session );
 	const siteTools = ( config.bot ? createSiteBotTools( config.bot ) : [] ).map( ( tool ) =>
-		used.has( tool.name ) ? { ...tool, exposure: undefined } : tool
+		loaded.has( tool.name ) ? { ...tool, exposure: undefined } : tool
 	);
 	const studioTools: AgentToolAny[] = [
-		...conversationTools,
+		...conversationTools.map( ( tool ) =>
+			defersRareTools( config.bot ) &&
+			RARE_STUDIO_TOOLS.has( tool.name ) &&
+			! loaded.has( tool.name )
+				? { ...tool, exposure: 'deferred' as const }
+				: tool
+		),
 		...piTools.map( ( tool ) =>
 			tool.name === 'Write' || tool.name === 'Edit'
 				? withBlockMarkupReview( tool, { host, liveSite: live }, ( file ) => {

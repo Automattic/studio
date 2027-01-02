@@ -1,4 +1,8 @@
 import type { StudioAiSessionInputPayload } from '@studio/agent/protocol/chat-images';
+import {
+	getFileWriteProgressLabel,
+	getStreamingFileWrite,
+} from '@studio/agent/protocol/file-write-progress';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
 import {
 	getMarkdownTheme,
@@ -1629,6 +1633,9 @@ export class AiChatUI implements AiOutputAdapter {
 
 	private fallbackProgressText: Text | null = null;
 
+	// The progress the loader shows for the file the model is writing.
+	private fileWriteLabel = '';
+
 	setLoaderMessage( message: string, update?: boolean ): void {
 		if ( ! message ) {
 			return;
@@ -2217,11 +2224,24 @@ export class AiChatUI implements AiOutputAdapter {
 					this.showInfo( __( 'Conversation history compacted' ) );
 				}
 				return;
+			case 'message_update': {
+				// A long file takes the model a minute or more to write, and its tool row
+				// shows only at `message_end`.
+				const write = this.replayMode ? null : getStreamingFileWrite( event.message );
+				const label = write ? getFileWriteProgressLabel( write ) : '';
+				if ( label && label !== this.fileWriteLabel ) {
+					this.fileWriteLabel = label;
+					this.showLoader( label );
+				}
+				return;
+			}
 			case 'message_end': {
 				const message = event.message;
 				if ( message.role !== 'assistant' ) {
 					return;
 				}
+				const wasWritingFile = Boolean( this.fileWriteLabel );
+				this.fileWriteLabel = '';
 
 				// Detect the WordPress.com proxy's quota refusals — the monthly
 				// usage cap (429) and out-of-credits (402, STU-2236). pi-ai
@@ -2280,7 +2300,7 @@ export class AiChatUI implements AiOutputAdapter {
 						this.pendingToolCalls.set( block.id, { component, toolName: block.name, input } );
 					}
 				}
-				if ( ! this.replayMode && ! this.loaderVisible ) {
+				if ( ! this.replayMode && ( ! this.loaderVisible || wasWritingFile ) ) {
 					this.showLoader( randomThinkingMessage() );
 				}
 				return;

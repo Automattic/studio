@@ -57,6 +57,34 @@ it( 'fixes only the invalid block of a file', async () => {
 	);
 } );
 
+it( 'names the classes a long fix changed in place of its diff', async () => {
+	const long = 'word '.repeat( 800 );
+	const wrong = block( long, ' class="mine"' );
+	vi.mocked( validateBlocks ).mockResolvedValue( {
+		...valid,
+		validBlocks: 0,
+		invalidBlocks: 1,
+		proposedFix: { fixedContent: block( long, ' class="wp-block-paragraph"' ), report: valid },
+	} );
+	const result = await write( wrong );
+	expect( result ).toContain( 'Classes added: wp-block-paragraph.' );
+	expect( result ).toContain( 'Classes removed: mine.' );
+	expect( result ).not.toContain( '@@' );
+	expect( result.length ).toBeLessThan( 1000 );
+} );
+
+it( 'shows the diff of a short fix', async () => {
+	vi.mocked( validateBlocks ).mockResolvedValue( {
+		...valid,
+		validBlocks: 0,
+		invalidBlocks: 1,
+		proposedFix: { fixedContent: block( 'Two' ), report: valid },
+	} );
+	const result = await write( block( 'Two', ' class="extra"' ) );
+	expect( result ).toContain( '@@' );
+	expect( result ).toContain( 'class=\\"extra\\"' );
+} );
+
 it( 'checks the file Edit finds under another spelling of its path', async () => {
 	vi.mocked( validateBlocks ).mockResolvedValue( valid );
 	await writeFile( path.join( root, 'about us.html' ), block( 'Old' ) );

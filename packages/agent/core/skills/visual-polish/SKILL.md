@@ -13,7 +13,7 @@ The core method is **diagnose from evidence, not from memory**. Do not guess why
 
 Polish **every page of the site**, not just the home page. This includes all user-created pages (Home, About, Contact, and similar) and any plugin-provided pages. A page the user never sees polished feels unfinished, and plugin pages ship with generic default styling that rarely matches the theme.
 
-For a WooCommerce shop, polish each of these pages: Shop, single-product, Cart, Checkout, and My Account, checking the space around `main` on each.
+For a WooCommerce shop, polish the Shop page and a single-product page as you polish your own pages, checking the space around `main` on each. Cart, Checkout, and My Account are WooCommerce's own screens: give all three one light pass together. Capture each once at desktop size, all in one turn; fix only what is broken (the space around `main`, theme CSS that breaks their layout, unreadable text); then capture again only the screens a fix changed, once. Do not restyle them and do not run the three phases on them.
 
 Polish fixes **defects**, where the rendered page departs from what was intended (`DESIGN.md`, the layout map, the `block-content` rules): broken layout, overflow, unreadable text, misaligned or doubled spacing, broken images or hover states. Fix each with the smallest change that removes it. Polish does not add motion, scripts, or sections, and does not redesign a section: those belong to the build.
 
@@ -38,7 +38,7 @@ Do not make a single edit until you have diagnosed every section and listed ever
 
 ### Phase 2 — Fix the whole batch
 
-Work through the plan with targeted `Edit` calls: one file per turn, with all of that file's fixes as separate entries of one `Edit` call, per the system prompt cadence — never batch files into one turn. Do **not** screenshot or inspect between edits. If an edit changes block markup (not just CSS), Studio validates it again and may save an editor fix that changes classes, so read the file again before relying on its classes.
+Work through the plan with targeted `Edit` calls: all of a file's fixes as separate entries of one `Edit` call, and the calls for several files in one turn when they fit the system prompt cadence. Do **not** screenshot or inspect between edits. If an edit changes block markup (not just CSS), Studio validates it again and may save an editor fix that changes classes, so read the file again before relying on its classes.
 
 ### Phase 3 — Re-check what changed
 

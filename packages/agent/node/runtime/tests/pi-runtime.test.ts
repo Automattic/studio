@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,6 +9,10 @@ import { getProviderServices } from '@studio/providers/services';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAgent } from '@studio/agent/node/agent';
 import { validateBlocks } from '@studio/agent/core/block-validator';
+import {
+	STUDIO_BASH_COMMAND_MAX_BYTES,
+	STUDIO_FILE_TOOL_MAX_BYTES,
+} from '@studio/agent/core/tool-safety';
 import { createFakeHost, fakeSite } from '../../tests/fake-host';
 import type { AgentSessionEvent, CreateAgentSessionOptions } from '@earendil-works/pi-coding-agent';
 import type { StudioAgentTurnConfig } from '@studio/agent/node/runtime';
@@ -22,6 +27,8 @@ const mocks = vi.hoisted( () => ( {
 	onCustomMessage: null as ( () => void ) | null,
 	onPrompt: null as ( () => Promise< void > ) | null,
 	readToolRoots: [] as string[],
+	bashToolOptions: undefined as unknown,
+	toolBodies: {} as Record< string, ( () => Promise< void > ) | undefined >,
 	studioRoot: '/tmp/studio-ai-pi-runtime',
 	configRoot: '/tmp/studio-ai-pi-runtime-config',
 } ) );
@@ -33,7 +40,10 @@ vi.mock( '@earendil-works/pi-coding-agent', async ( importOriginal ) => {
 		label: name,
 		description: name,
 		parameters: {},
-		execute: async () => ( { content: [ { type: 'text', text: '' } ], details: undefined } ),
+		execute: async () => {
+			await mocks.toolBodies[ name ]?.();
+			return { content: [ { type: 'text', text: '' } ], details: undefined };
+		},
 	} );
 	return {
 		...actual,
@@ -44,7 +54,10 @@ vi.mock( '@earendil-works/pi-coding-agent', async ( importOriginal ) => {
 		},
 		createWriteTool: actual.createWriteTool,
 		createEditTool: actual.createEditTool,
-		createBashTool: () => stub( 'Bash' ),
+		createBashTool: ( _root: string, options?: unknown ) => {
+			mocks.bashToolOptions = options;
+			return stub( 'Bash' );
+		},
 		createGrepTool: () => stub( 'Grep' ),
 		createFindTool: () => stub( 'Glob' ),
 		createLsTool: () => stub( 'Ls' ),
@@ -217,7 +230,8 @@ type RuntimeTool = {
 	description: string;
 	execute: (
 		toolCallId: string,
-		params: Record< string, unknown >
+		params: Record< string, unknown >,
+		signal?: AbortSignal
 	) => Promise< { content: Array< { type: string; text: string } > } >;
 };
 
@@ -1128,6 +1142,32 @@ describe( 'pi runtime', () => {
 		expect( takeScreenshot( 1 )?.description ).not.toContain( 'analyze visually' );
 	} );
 
+	it.skipIf( process.platform === 'win32' )(
+		'lets a Bash command call python where the computer has only python3',
+		async () => {
+			const bin = await mkdtemp( path.join( os.tmpdir(), 'studio-fake-bin-' ) );
+			await writeFile( path.join( bin, 'python3' ), '#!/bin/sh\necho "python3 got $*"\n', {
+				mode: 0o755,
+			} );
+			await runRuntime( {
+				prompt: 'hello',
+				model: 'balanced',
+				session: newSession(),
+			} );
+			const { spawnHook } = mocks.bashToolOptions as {
+				spawnHook: ( context: { command: string; cwd: string; env: NodeJS.ProcessEnv } ) => {
+					command: string;
+				};
+			};
+			const env = { PATH: bin };
+			const { command } = spawnHook( { command: 'python make-page.py', cwd: bin, env } );
+			expect( execFileSync( '/bin/sh', [ '-c', command ], { env, encoding: 'utf8' } ) ).toBe(
+				'python3 got make-page.py\n'
+			);
+			await rm( bin, { recursive: true, force: true } );
+		}
+	);
+
 	it( 'rejects oversized direct Write, Edit, and Bash payloads', async () => {
 		await runRuntime( {
 			prompt: 'hello',
@@ -1142,20 +1182,182 @@ describe( 'pi runtime', () => {
 		await expect(
 			write.execute( 'write-call', {
 				path: '/tmp/studio/site/tmp/large.txt',
-				content: 'x'.repeat( 14 * 1024 + 1 ),
+				content: 'x'.repeat( STUDIO_FILE_TOOL_MAX_BYTES + 1 ),
 			} )
 		).rejects.toThrow( /single-call safety limit/ );
 		await expect(
 			edit.execute( 'edit-call', {
 				path: '/tmp/studio/site/tmp/large.txt',
-				edits: [ { oldText: '<!-- anchor -->', newText: 'x'.repeat( 14 * 1024 + 1 ) } ],
+				edits: [
+					{ oldText: '<!-- anchor -->', newText: 'x'.repeat( STUDIO_FILE_TOOL_MAX_BYTES + 1 ) },
+				],
 			} )
 		).rejects.toThrow( /single-call safety limit/ );
 		await expect(
 			bash.execute( 'bash-call', {
-				command: 'x'.repeat( 8 * 1024 + 1 ),
+				command: 'x'.repeat( STUDIO_BASH_COMMAND_MAX_BYTES + 1 ),
 			} )
 		).rejects.toThrow( /single-call safety limit/ );
+	} );
+
+	it( 'runs a call after the file-writing calls written before it in the same message', async () => {
+		await runRuntime( { prompt: 'hello', model: 'balanced', session: newSession() } );
+		let written = false;
+		let seenByRead: boolean | undefined;
+		mocks.toolBodies.Bash = async () => {
+			await new Promise( ( resolve ) => setTimeout( resolve, 30 ) );
+			written = true;
+		};
+		mocks.toolBodies.Read = async () => {
+			seenByRead = written;
+		};
+
+		try {
+			// The model sends both calls in one message, and they start together.
+			await Promise.all( [
+				getCreatedTool( 'Bash' ).execute( 'bash', { command: 'python3 make-page.py' } ),
+				getCreatedTool( 'Read' ).execute( 'read', { path: '/tmp/studio/site/tmp/page.html' } ),
+			] );
+		} finally {
+			mocks.toolBodies = {};
+		}
+
+		expect( seenByRead ).toBe( true );
+	} );
+
+	it( 'runs a call after the WP-CLI change written before it, but not after a WP-CLI read', async () => {
+		const log: string[] = [];
+		const live = {
+			path: '/var/www',
+			url: 'https://example.com',
+			drafts: '/home/deploy/.studio-sync/drafts',
+			wpCli: vi.fn( async ( args: string[] ) => {
+				await new Promise( ( resolve ) => setTimeout( resolve, 30 ) );
+				log.push( args.join( ' ' ) );
+				return { exitCode: 0, stdout: '', stderr: '' };
+			} ),
+			files: {} as LiveSiteAccess[ 'files' ],
+			close: vi.fn( async () => undefined ),
+		};
+		host.openLiveSite = vi.fn( async () => live );
+		mocks.toolBodies.Read = async () => void log.push( 'read' );
+		const wpCli = ( command: string ) =>
+			getCreatedTool( 'wp_cli' ).execute( command, { nameOrPath: 'Blog', command } );
+		const read = () =>
+			getCreatedTool( 'Read' ).execute( 'read', {
+				path: '/var/www/wp-content/themes/acme/style.css',
+			} );
+		try {
+			await runRuntime( {
+				prompt: 'hello',
+				model: 'fast',
+				session: newSession(),
+				activeSite: {
+					id: 'ssh:deploy@example.com:/var/www',
+					name: 'Blog',
+					path: '',
+					running: false,
+					remoteSite: 'ssh:deploy@example.com:/var/www',
+					url: 'https://example.com',
+				},
+			} );
+			// The model sends each pair in one message, and its calls start together.
+			await Promise.all( [ wpCli( 'option update blogname Hi' ), read() ] );
+			await Promise.all( [ wpCli( 'option get blogname' ), read() ] );
+		} finally {
+			mocks.toolBodies = {};
+			delete host.openLiveSite;
+		}
+
+		expect( log ).toEqual( [ 'option update blogname Hi', 'read', 'read', 'option get blogname' ] );
+	} );
+
+	it( 'runs a WP-CLI change after the plugin install written before it, and other WP-CLI changes side by side', async () => {
+		const log: string[] = [];
+		const live = {
+			path: '/var/www',
+			url: 'https://example.com',
+			drafts: '/home/deploy/.studio-sync/drafts',
+			wpCli: vi.fn( async ( args: string[] ) => {
+				const command = args.join( ' ' );
+				log.push( `${ command } starts` );
+				const slow = command.startsWith( 'plugin install' ) || command.endsWith( 'A' );
+				await new Promise( ( resolve ) => setTimeout( resolve, slow ? 30 : 0 ) );
+				log.push( `${ command } ends` );
+				return { exitCode: 0, stdout: '', stderr: '' };
+			} ),
+			files: {} as LiveSiteAccess[ 'files' ],
+			close: vi.fn( async () => undefined ),
+		};
+		host.openLiveSite = vi.fn( async () => live );
+		const wpCli = ( command: string ) =>
+			getCreatedTool( 'wp_cli' ).execute( command, { nameOrPath: 'Blog', command } );
+		try {
+			await runRuntime( {
+				prompt: 'hello',
+				model: 'fast',
+				session: newSession(),
+				activeSite: {
+					id: 'ssh:deploy@example.com:/var/www',
+					name: 'Blog',
+					path: '',
+					running: false,
+					remoteSite: 'ssh:deploy@example.com:/var/www',
+					url: 'https://example.com',
+				},
+			} );
+			// The model sends each pair in one message, and its calls start together.
+			await Promise.all( [
+				wpCli( 'plugin install jetpack --activate' ),
+				wpCli( 'jetpack module activate contact-form' ),
+			] );
+			await Promise.all( [
+				wpCli( 'option update blogname A' ),
+				wpCli( 'option update blogname B' ),
+			] );
+		} finally {
+			delete host.openLiveSite;
+		}
+
+		expect( log ).toEqual( [
+			'plugin install jetpack --activate starts',
+			'plugin install jetpack --activate ends',
+			'jetpack module activate contact-form starts',
+			'jetpack module activate contact-form ends',
+			'option update blogname A starts',
+			'option update blogname B starts',
+			'option update blogname B ends',
+			'option update blogname A ends',
+		] );
+	} );
+
+	it( 'does not run a call that was waiting when the user stopped the turn', async () => {
+		await runRuntime( { prompt: 'hello', model: 'balanced', session: newSession() } );
+		const stop = new AbortController();
+		let ranAfterStop = false;
+		mocks.toolBodies.Bash = async () => {
+			await new Promise( ( resolve ) => setTimeout( resolve, 30 ) );
+			stop.abort();
+		};
+		mocks.toolBodies.Read = async () => {
+			ranAfterStop = true;
+		};
+
+		try {
+			const [ , waiting ] = await Promise.allSettled( [
+				getCreatedTool( 'Bash' ).execute( 'bash', { command: 'sleep 60' }, stop.signal ),
+				getCreatedTool( 'Read' ).execute(
+					'read',
+					{ path: '/tmp/studio/site/tmp/page.html' },
+					stop.signal
+				),
+			] );
+			expect( waiting.status ).toBe( 'rejected' );
+		} finally {
+			mocks.toolBodies = {};
+		}
+
+		expect( ranAfterStop ).toBe( false );
 	} );
 
 	it.each( [
@@ -1356,6 +1558,43 @@ describe( 'pi runtime', () => {
 		);
 		expect( local ).toContain( '## Available tools' );
 		expect( live ).toBe( local );
+	} );
+
+	it( "gives the model Studio's rare tools only once it asks for them", async () => {
+		const session = newSession();
+		await runRuntime( { prompt: 'hi', model: 'fast', session } );
+
+		const first = mocks.createdSessions[ 0 ].options;
+		expect( first.tools ).toEqual( expect.arrayContaining( [ 'wp_cli', 'tool_search' ] ) );
+		expect( first.tools ).toContain( 'site_push*' );
+		expect( first.tools ).not.toContain( 'site_push' );
+		const prompt = first.resourceLoader?.getSystemPrompt() ?? '';
+		const [ available, toLoad ] = prompt
+			.slice( prompt.indexOf( '## Available tools' ) )
+			.split( '## Tools to load first' );
+		expect( available ).toContain( '- wp_cli:' );
+		expect( available ).not.toContain( '- site_push' );
+		expect( toLoad ).toContain( '- site_push' );
+		expect( toLoad ).toContain( '- preview_create' );
+
+		// A tool the chat already called stays loaded on its later turns. So does one the model
+		// loaded and has not called yet, which pi records as a tool added.
+		session.appendMessage( {
+			role: 'assistant',
+			content: [ { type: 'toolCall', id: 'push', name: 'site_push', arguments: {} } ],
+		} as never );
+		session.appendMessage( {
+			role: 'system',
+			content: '',
+			toolsAdded: [ { name: 'site_pull' } ],
+		} as never );
+		await runRuntime( { prompt: 'again', model: 'fast', session } );
+		const later = mocks.createdSessions[ 1 ].options;
+		expect( later.tools ).toContain( 'site_push' );
+		expect( later.tools ).toContain( 'site_pull' );
+		expect( later.tools ).toContain( 'preview_create*' );
+		// The prompt does not change with what the chat loaded, so the provider's cache of it holds.
+		expect( later.resourceLoader?.getSystemPrompt() ).toBe( prompt );
 	} );
 
 	it( 'creates each AgentSession with the requested model', async () => {

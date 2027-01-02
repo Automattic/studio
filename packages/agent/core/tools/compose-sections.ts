@@ -12,7 +12,7 @@ const MIN_HOME_SECTIONS = 4;
 
 export const composeSectionsTool = defineTool(
 	'compose_sections',
-	`Returns how to arrange the planned sections of a site: some get a composition drawn at random, the others stay plain, and in a layout that shapes every section itself all of them follow the layout. Call it once, after the layout is settled and the content is planned, with every page in order, the home page first with at least ${ MIN_HOME_SECTIONS } sections below its hero. Leave out headers and heroes, which the layout shapes. Build each section as returned.`,
+	`Returns how to arrange the planned sections of a site: some get a composition drawn at random, the others stay plain, and in a layout that shapes every section itself all of them follow the layout. Call it once, after the layout is settled and the content is planned, with every page in order, the home page first with at least ${ MIN_HOME_SECTIONS } sections below its hero, not counting the footer. Leave out headers and heroes, which the layout shapes. Build each section as returned.`,
 	{
 		layout: Type.String( { description: 'The settled layout: its catalog name, verbatim.' } ),
 		pages: Type.Array(
@@ -49,7 +49,7 @@ export const composeSectionsTool = defineTool(
 		const homeSections = pages[ 0 ].sections.filter( ( { kind } ) => kind !== 'footer' ).length;
 		if ( ! short && homeSections < MIN_HOME_SECTIONS ) {
 			throw new Error(
-				`${ pages[ 0 ].page } has ${ homeSections } sections below its hero; plan at least ${ MIN_HOME_SECTIONS }, each with a job and content of its own. Use what the other pages hold, such as a few items from the menu with their details, and never invent facts about the business.`
+				`${ pages[ 0 ].page } has ${ homeSections } sections below its hero, not counting the footer; plan at least ${ MIN_HOME_SECTIONS }, each with a job and content of its own. Use what the other pages hold, such as a few items from the menu with their details, and never invent facts about the business.`
 			);
 		}
 		const entry = findDesignEntry( 'layouts', layout );

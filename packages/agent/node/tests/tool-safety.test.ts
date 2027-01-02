@@ -19,6 +19,21 @@ describe( 'getPayloadLimitViolation', () => {
 		expect( getPayloadLimitViolation( 'Write', { path: 'a.css', content: half } ) ).toBeUndefined();
 	} );
 
+	it( 'accepts a whole stylesheet or page in one call', () => {
+		const stylesheet = 'a { color: red; }\n'.repeat( 1500 );
+		expect( stylesheet.length ).toBeGreaterThan( 24 * 1024 );
+		expect(
+			getPayloadLimitViolation( 'Write', { path: 'style.css', content: stylesheet } )
+		).toBeUndefined();
+		expect(
+			getPayloadLimitViolation( 'Edit', {
+				path: 'style.css',
+				edits: [ { oldText: '/* a */', newText: stylesheet } ],
+			} )
+		).toBeUndefined();
+		expect( getPayloadLimitViolation( 'Bash', { command: stylesheet } ) ).toBeUndefined();
+	} );
+
 	it( 'counts bytes, not characters', () => {
 		const accented = 'é'.repeat( Math.ceil( STUDIO_FILE_TOOL_MAX_BYTES / 2 ) + 1 );
 		expect( getPayloadLimitViolation( 'Write', { path: 'a.css', content: accented } ) ).toContain(

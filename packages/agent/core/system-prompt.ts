@@ -29,6 +29,8 @@ const LIVE_SKILL_RULE =
 export interface ToolPromptContribution {
 	name: string;
 	promptSnippet?: string;
+	// The model does not have it until `tool_search` loads it, so it is listed apart, by name.
+	deferred?: boolean;
 }
 
 // A section a bot changes in one of its own files, or in what the bots know about the user.
@@ -368,12 +370,29 @@ ${ instructions }`;
 
 function renderToolSections( tools: ToolPromptContribution[] ): string {
 	const list = tools
-		.filter( ( tool ) => tool.promptSnippet )
+		.filter( ( tool ) => ! tool.deferred && tool.promptSnippet )
 		.map( ( tool ) => `- ${ tool.name }: ${ tool.promptSnippet }` )
+		.join( '\n' );
+	// The model can only ask for a tool it knows of, so each one is named, with or without a snippet.
+	const deferred = tools
+		.filter( ( tool ) => tool.deferred )
+		.map( ( tool ) =>
+			tool.promptSnippet ? `- ${ tool.name }: ${ tool.promptSnippet }` : `- ${ tool.name }`
+		)
 		.join( '\n' );
 	return `## Available tools
 
-${ list || '(none)' }`;
+${ list || '(none)' }${
+		deferred
+			? `
+
+## Tools to load first
+
+These tools load on demand. When you need one that is not among your tools yet, including when a skill names it, call \`tool_search\` with its name as the query and \`limit: 1\`, then call the tool in your next step. A tool you loaded stays for the rest of the chat.
+
+${ deferred }`
+			: ''
+	}`;
 }
 
 const buildExternalIntro = (
@@ -383,7 +402,7 @@ const buildExternalIntro = (
 ## Your tools and Studio's
 
 - Edit site files with your own file tools (read, write, edit, search). Wherever these instructions say Write or Edit, use them; site_info and site_create report the site's directory.
-- Your file tools do not trigger WordPress Studio's block checks. For block markup you write or edit with them, use \`validate_blocks\` with \`filePath\` before importing a draft (including via \`wp_cli eval\`) or after writing a live theme file. For edits, pass the original markup as \`previousContent\` so existing blocks are left alone.
+- Your file tools do not trigger WordPress Studio's block checks. \`wp_cli post create <file>\` and \`wp_cli post update <id> <file>\` run them on the content they save and report the fixes, so a draft saved that way needs no check before it. For block markup that reaches the site another way, use \`validate_blocks\` with \`filePath\`: after writing a live theme file, or before importing a draft with \`wp_cli eval\`. For edits, pass the original markup as \`previousContent\` so existing blocks are left alone.
 - Whenever these instructions name a skill, load it with \`studio_instructions\` (\`skill\` set to its name) and follow it: skills are the Studio runbooks.${
 	hostSkills.length
 		? ` Your app offers these as skills of its own, so load them there instead: ${ hostSkills

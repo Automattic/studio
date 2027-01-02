@@ -524,6 +524,7 @@ describe( 'WordPress Studio settings', () => {
 			preferences: { accentColor: '#ff0000', tintIntensity: 40, contrast: 30 },
 		} );
 		await user.click( await screen.findByRole( 'textbox', { name: 'Hex color' } ) );
+		await screen.findByRole( 'slider', { name: 'Hue' } );
 		await user.tab();
 		await user.tab();
 		await user.keyboard( '{ArrowRight}' );
@@ -546,6 +547,7 @@ describe( 'WordPress Studio settings', () => {
 		connector.setUserPreferences.mockRejectedValueOnce( new Error( 'Disk full' ) );
 		const input = await screen.findByRole( 'textbox', { name: 'Hex color' } );
 		await user.click( input );
+		await screen.findByRole( 'slider', { name: 'Hue' } );
 		await user.tab();
 		await user.tab();
 		await user.keyboard( '{ArrowRight}' );

@@ -1,13 +1,14 @@
 import { __ } from '@wordpress/i18n';
-import { useEffect, useId, useRef, useState } from 'react';
-import { ColorArea, ColorThumb, parseColor } from 'react-aria-components/ColorArea';
-import { ColorSlider, SliderTrack } from 'react-aria-components/ColorSlider';
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import { PencilIcon } from '../../icons';
 import { IconButton } from '../button';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '../input-group';
 import * as Popover from '../popover';
 import styles from './style.module.css';
-import type { Color } from 'react-aria-components/ColorArea';
+
+// Loaded when the picker opens. react-aria watches every CSS transition on the page from the moment
+// it loads, and keeps elements in memory that are removed during one, such as a closing dialog.
+const ColorPanel = lazy( () => import( './color-panel' ) );
 
 interface ColorPickerProps {
 	value: string;
@@ -18,8 +19,6 @@ interface ColorPickerProps {
 	disabled?: boolean;
 }
 
-const toHex = ( color: Color ) => color.toString( 'hex' ).toLowerCase();
-
 /** An opaque hex field with a saturation/brightness and hue picker. */
 export function ColorPicker( {
 	value,
@@ -29,7 +28,7 @@ export function ColorPicker( {
 	className,
 	disabled = false,
 }: ColorPickerProps ) {
-	const [ color, setColor ] = useState( () => parseColor( value ).toFormat( 'hsb' ) );
+	const [ color, setColor ] = useState( () => value.toLowerCase() );
 	const [ hex, setHex ] = useState( value );
 	const [ open, setOpen ] = useState( false );
 	const triggerId = useId();
@@ -40,30 +39,25 @@ export function ColorPicker( {
 
 	useEffect( () => {
 		if ( disabled ) setOpen( false );
-		// Keep the chosen hue when a gray or black preview is echoed back as hex.
-		if ( value.toLowerCase() !== toHex( colorRef.current ) ) {
-			const next = parseColor( value ).toFormat( 'hsb' );
-			colorRef.current = next;
-			setColor( next );
+		if ( value.toLowerCase() !== colorRef.current ) {
+			colorRef.current = value.toLowerCase();
+			setColor( colorRef.current );
 			setHex( value );
 		}
 	}, [ value, disabled ] );
 
-	const preview = ( next: Color, updateInput = true ) => {
-		const nextHex = toHex( next );
+	const preview = ( next: string, updateInput = true ) => {
 		colorRef.current = next;
 		setColor( next );
-		if ( updateInput ) setHex( nextHex );
-		onValueChange( nextHex );
+		if ( updateInput ) setHex( next );
+		onValueChange( next );
 	};
-	const commit = ( next: Color ) => onValueCommitted( toHex( next ) );
 	const changeHex = ( text: string ) => {
 		setHex( text );
-		const normalized = text.startsWith( '#' ) ? text : '#' + text;
-		if ( /^#[0-9a-f]{6}$/i.test( normalized ) ) {
-			const next = parseColor( normalized ).toFormat( 'hsb' );
-			preview( next, false );
-			commit( next );
+		const normalized = ( text.startsWith( '#' ) ? text : '#' + text ).toLowerCase();
+		if ( /^#[0-9a-f]{6}$/.test( normalized ) ) {
+			preview( normalized, false );
+			onValueCommitted( normalized );
 		}
 	};
 
@@ -83,7 +77,7 @@ export function ColorPicker( {
 				}
 				restoreFocus.current = details.reason === 'escape-key';
 				if ( ! nextOpen ) {
-					setHex( toHex( colorRef.current ) );
+					setHex( colorRef.current );
 				}
 				setOpen( nextOpen );
 			} }
@@ -117,7 +111,7 @@ export function ColorPicker( {
 							onChange={ ( event ) => changeHex( event.target.value ) }
 							onBlur={ () => {
 								restoreFocus.current = false;
-								setHex( toHex( colorRef.current ) );
+								setHex( colorRef.current );
 							} }
 						/>
 					}
@@ -129,7 +123,7 @@ export function ColorPicker( {
 							<IconButton
 								className={ styles.swatchButton }
 								style={ {
-									color: `contrast-color(${ toHex( color ) })`,
+									color: `contrast-color(${ color })`,
 								} }
 								label={ __( 'Choose color' ) }
 								size="compact"
@@ -139,7 +133,7 @@ export function ColorPicker( {
 										<span
 											aria-hidden="true"
 											className={ styles.swatch }
-											style={ { backgroundColor: toHex( color ) } }
+											style={ { backgroundColor: color } }
 										/>
 										<PencilIcon aria-hidden="true" />
 									</>
@@ -158,30 +152,13 @@ export function ColorPicker( {
 				aria-label={ __( 'Color picker' ) }
 				className={ styles.picker }
 			>
-				<ColorArea
-					aria-label={ __( 'Saturation and brightness' ) }
-					colorSpace="hsb"
-					xChannel="saturation"
-					yChannel="brightness"
-					value={ color }
-					onChange={ preview }
-					onChangeEnd={ commit }
-					className={ styles.area }
-				>
-					<ColorThumb className={ styles.thumb } />
-				</ColorArea>
-				<ColorSlider
-					aria-label={ __( 'Hue' ) }
-					colorSpace="hsb"
-					channel="hue"
-					value={ color }
-					onChange={ preview }
-					onChangeEnd={ commit }
-				>
-					<SliderTrack className={ styles.hueTrack }>
-						<ColorThumb className={ styles.thumb } />
-					</SliderTrack>
-				</ColorSlider>
+				<Suspense fallback={ <div className={ styles.loading } /> }>
+					<ColorPanel
+						value={ color }
+						onValueChange={ ( next ) => preview( next ) }
+						onValueCommitted={ onValueCommitted }
+					/>
+				</Suspense>
 			</Popover.Popup>
 		</Popover.Root>
 	);

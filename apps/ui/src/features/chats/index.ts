@@ -19,6 +19,7 @@ export { ChannelActions } from './site-conversation/channel-actions';
 export { ChannelDialog } from './site-conversation/channel-dialog';
 export { ThreadActions } from './site-conversation/thread-actions';
 export { MembersDialog } from './site-conversation/members';
+export { botAnswerPresets, effectiveAnswers, presetFor } from './site-conversation/bot-answers';
 export { MemberName } from './member-name';
 export { MemberPicker } from './site-conversation/member-picker';
 export { SiteWorkspace } from './site-workspace';

@@ -41,6 +41,7 @@ export function useUpdateOrganizationBots( {
 				void queryClient.invalidateQueries( { queryKey: SITE_CONVERSATIONS_QUERY_KEY } );
 			}
 			queryClient.setQueryData( ORGANIZATION_BOTS_QUERY_KEY, bots );
+			void queryClient.invalidateQueries( { queryKey: [ 'organization-chat-members' ] } );
 			// The automations of a bot that's gone stop.
 			void queryClient.invalidateQueries( { queryKey: AUTOMATIONS_QUERY_KEY } );
 		},

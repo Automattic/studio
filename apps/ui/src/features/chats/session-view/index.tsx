@@ -1,3 +1,8 @@
+import {
+	hasLocalResponder,
+	lastMessageHadNoBot,
+	localReplyRecipients,
+} from './local-reply-recipients';
 import { getFinishedThreadMessage } from '@studio/agent/protocol/sessions/thread';
 import { LocalThreadOrigin, LocalThreadRow, threadAuthorName } from './local-threads';
 import { gallerySubmission, pendingGalleryEdit } from './conversation/image-gallery/versions';
@@ -198,6 +203,8 @@ function LocalMembersDialog( {
 	session,
 	site,
 	bots,
+	channelName,
+	thread,
 	member,
 	onCreate,
 	onClose,
@@ -205,6 +212,8 @@ function LocalMembersDialog( {
 	session?: string;
 	site?: string;
 	bots: OrganizationBot[];
+	channelName?: string;
+	thread?: boolean;
 	member?: string;
 	onCreate: ( id: string ) => void;
 	onClose: () => void;
@@ -224,6 +233,8 @@ function LocalMembersDialog( {
 	return (
 		<MembersDialog
 			local
+			channelName={ channelName }
+			thread={ thread }
 			member={ member }
 			members={ {
 				error,
@@ -302,6 +313,13 @@ function SessionViewContent( {
 	const multiplayer = !! preferences?.multiplayer;
 	const channelId = multiplayer ? sessionSummary?.channelId : undefined;
 	const { data: channels } = useOrganizationChannels( !! channelId );
+	const localMembers = useQuery( {
+		queryKey: [ 'organization-chat-members', sessionId, undefined ],
+		queryFn: () => connector.getOrganizationChatMembers!( { session: sessionId } ),
+		enabled: !! channelId && !! sessionId && !! connector.getOrganizationChatMembers,
+		meta: { persist: false },
+		retry: false,
+	} ).data;
 	const channel = channels?.find( ( { id } ) => id === channelId );
 	const deletedChannel = !! channelId && !! channels && ! channel;
 	// With multiplayer on, a new chat on this computer is with the organization's bots. One started
@@ -1122,6 +1140,8 @@ function SessionViewContent( {
 			session={ sessionId ?? draft.sessionId }
 			site={ ownerSite?.id }
 			bots={ mentionedBots ?? [] }
+			channelName={ sessionSummary?.isChannelMain ? channel?.name : undefined }
+			thread={ !! channelId && ! sessionSummary?.isChannelMain }
 			member={ member }
 			onCreate={ ( id ) => updateDraft( { sessionId: id } ) }
 			onClose={ close }
@@ -1196,6 +1216,12 @@ function SessionViewContent( {
 							) }
 						<Composer
 							ref={ composerRef }
+							noBotAsked={ !! channelId && ! composerBusy && lastMessageHadNoBot( data?.entries ) }
+							recipients={
+								localMembers &&
+								( ( text, thread ) =>
+									localReplyRecipients( text, data, mentionedBots ?? [], localMembers, thread ) )
+							}
 							contextImage={ gallery?.image }
 							confirmationCommand={ confirmationCommand }
 							savingConfirmations={ savingConfirmations }
@@ -1373,6 +1399,7 @@ function SessionViewContent( {
 				{ incoming ? (
 					<PendingTurn
 						prompt={ incoming.prompt }
+						showStarting={ ! channelId }
 						{ ...toComposerSendAttachments( incoming.attachments ?? [] ) }
 					/>
 				) : firstSend ? (
@@ -1396,7 +1423,7 @@ function SessionViewContent( {
 							siteAgents={ repliers }
 							showAvatars={ multiplayer }
 							showStudioAvatar={ inOrganization }
-							isRunning={ isRunning }
+							isRunning={ isRunning && ( ! channelId || hasLocalResponder( data.entries ) ) }
 							startedAt={ startedAt }
 							pendingQuestions={ pendingQuestionTexts }
 							pendingAnswers={ pendingAnswers }

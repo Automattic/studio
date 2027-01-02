@@ -278,27 +278,44 @@ function nativeFindSymlinksInDir( dir: string ): Promise< string[] > {
 	} );
 }
 
-async function walkForSymlinks( dir: string, found: string[] ): Promise< void > {
+const MAX_PARALLEL_SCANS = 32;
+
+async function walkForSymlinks(
+	dir: string,
+	slots = { spare: MAX_PARALLEL_SCANS - 1 }
+): Promise< string[] > {
 	let entries: fs.Dirent[];
 	try {
 		entries = await fs.promises.readdir( dir, { withFileTypes: true } );
 	} catch {
 		// Missing dir or denied permissions — match `find`'s behavior of just skipping.
-		return;
+		return [];
 	}
+
+	// Share the limit across the entire walk. When all slots are busy, descend
+	// in the current slot so each branch can make progress.
+	const found: Array< string | string[] | Promise< string[] > > = [];
 	for ( const entry of entries ) {
 		if ( IGNORED_SCAN_DIRECTORY_NAMES.has( entry.name ) ) {
 			continue;
 		}
-		const fullPath = path.join( dir, entry.name );
 		if ( entry.isSymbolicLink() ) {
-			found.push( fullPath );
-			continue;
-		}
-		if ( entry.isDirectory() ) {
-			await walkForSymlinks( fullPath, found );
+			found.push( path.join( dir, entry.name ) );
+		} else if ( entry.isDirectory() ) {
+			const child = path.join( dir, entry.name );
+			if ( slots.spare === 0 ) {
+				found.push( await walkForSymlinks( child, slots ) );
+			} else {
+				slots.spare--;
+				found.push(
+					walkForSymlinks( child, slots ).finally( () => {
+						slots.spare++;
+					} )
+				);
+			}
 		}
 	}
+	return ( await Promise.all( found ) ).flat();
 }
 
 async function findSymlinksInDir( dir: string ): Promise< string[] > {
@@ -310,9 +327,7 @@ async function findSymlinksInDir( dir: string ): Promise< string[] > {
 		}
 	}
 
-	const found: string[] = [];
-	await walkForSymlinks( dir, found );
-	return found;
+	return walkForSymlinks( dir );
 }
 
 // Resolve a symlink to the directory that needs to be granted in open_basedir.

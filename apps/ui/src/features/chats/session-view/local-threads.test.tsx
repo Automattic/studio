@@ -74,5 +74,10 @@ it( 'replies from the channel without navigating, restores a failed draft, and o
 	const transcript = ( await screen.findByText( 'A message in #General' ) ).closest< HTMLElement >(
 		'[data-chat-transcript]'
 	)!;
-	expect( within( transcript ).getByText( 'A thread reply' ) ).toBeVisible();
+	const chat = within( transcript );
+	const origin = chat.getByRole( 'group', { name: 'You' } );
+	expect( within( origin ).getByText( 'A message in #General' ) ).toBeVisible();
+	expect( origin ).not.toHaveAttribute( 'data-peer' );
+	expect( chat.queryByText( 'You' ) ).not.toBeInTheDocument();
+	expect( chat.getByText( 'A thread reply' ) ).toBeVisible();
 } );

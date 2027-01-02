@@ -1258,10 +1258,8 @@ export function useLoadEarlierMessages( site: SiteDetails, conversationId: strin
 	};
 }
 
-export interface SendingMessage {
+export interface SendingMessage extends SiteConversationMessage {
 	id: string;
-	text: string;
-	files?: SiteConversationFile[];
 	// Whether the conversation has it, so only the answers are still to come.
 	arrived: boolean;
 }
@@ -1326,8 +1324,7 @@ export function useSendToSiteConversation(
 		sending: sending.map(
 			( { id, message, known } ): SendingMessage => ( {
 				id,
-				text: message.text,
-				files: message.files,
+				...message,
 				arrived: !! findSent( data, message, known ),
 			} )
 		),

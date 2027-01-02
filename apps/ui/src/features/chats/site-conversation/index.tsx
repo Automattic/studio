@@ -63,11 +63,7 @@ import {
 	truncateText,
 } from '@/features/annotations';
 import type { ComposerAttachment } from '@/data/use-composer-attachments';
-import {
-	AssistantText,
-	MessageAttachments,
-	UserTurn,
-} from '@/features/chats/session-view/conversation/message';
+import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
 import conversationStyles from '@/features/chats/session-view/conversation/style.module.css';
 import { StartingActivity } from '@/features/chats/session-view/conversation/trace';
 import { SessionFrame } from '@/features/chats/session-view/session-frame';
@@ -540,13 +536,15 @@ export function SiteConversationView( {
 				message.id !== data.origin?.message.id
 		) ?? [];
 	const requestWait = useRequestChatWait( site, conversationId, refetch );
+	const isOwnMessage = ( { authorId }: Message ) =>
+		!! authorId && data?.viewer === `user:${ authorId }`;
 	const messageName = ( message: Message ) => {
 		const person = message.role === 'user';
 		const member = findAuthor(
 			person ? 'person' : 'bot',
 			person ? message.authorId : message.agent
 		);
-		const own = !! message.authorId && data?.viewer === `user:${ message.authorId }`;
+		const own = isOwnMessage( message );
 		return person
 			? message.author || member?.name || ( own ? __( 'You' ) : __( 'Unknown person' ) )
 			: message.author || member?.name || message.agent || __( 'Bot' );
@@ -610,6 +608,22 @@ export function SiteConversationView( {
 			.filter( ( approval ) => approval.canApprove || approval.canDecline )
 			.map( ( approval ) => approval.agent || data?.agentId || '' ),
 	];
+	// A direct channel's bot always answers, and so does the bot of a chat outside channels.
+	const directBotChat = channel?.direct
+		? !! members?.some( ( member ) => member.type === 'bot' && member.canChat !== false )
+		: !! data?.agentId && ! ( data.channelId || data.isMain || isChannel || isThread );
+	const sendingToBot = sending.some(
+		( { mentions } ) =>
+			data?.activeAgents === undefined ||
+			directBotChat ||
+			mentions.some( ( { type, id } ) => {
+				if ( type !== 'agent' ) return false;
+				const member = membersByKey.get( `agent:${ id }` );
+				return member?.type === 'bot'
+					? member.canChat !== false
+					: agents?.some( ( agent ) => agent.id === id );
+			} )
+	);
 	const privateWaitAccess = useWaitBotAccess(
 		! data?.channelId && ! isError ? site : undefined,
 		( data?.waitingAgents ?? [] ).flatMap( ( { agent } ) => {
@@ -1023,7 +1037,7 @@ export function SiteConversationView( {
 							}
 							name={ ( id ) => findAuthor( 'bot', id )?.name || id || __( 'A bot' ) }
 							locale={ locale }
-							sending={ !! sending.length && ! needsYouAgents.length }
+							sending={ sendingToBot && ! needsYouAgents.length }
 							canChat={ canControlWait }
 							requestWait={ requestWait }
 							onLeave={ () => composer.current?.focus() }
@@ -1119,7 +1133,9 @@ export function SiteConversationView( {
 							{ origin && (
 								<>
 									<ThreadOrigin
+										own={ identifyPeople && isOwnMessage( origin.message ) }
 										text={ origin.message.text }
+										files={ origin.message.files }
 										author={ {
 											type: origin.message.role === 'user' ? 'person' : 'bot',
 											id:
@@ -1137,9 +1153,7 @@ export function SiteConversationView( {
 										above={
 											site && originSentFrom && <SentFrom site={ site } from={ originSentFrom } />
 										}
-									>
-										<MessageAttachments files={ origin.message.files } />
-									</ThreadOrigin>
+									/>
 									<div className={ threadStyles.replyDivider }>
 										{ replyCountLabel( origin.replyCount ) }
 									</div>
@@ -1158,7 +1172,7 @@ export function SiteConversationView( {
 							) }
 							{ groupMessages( shown, identifyPeople ).map( ( [ first, ...rest ] ) => {
 								const person = first.role === 'user';
-								const own = !! first.authorId && data.viewer === `user:${ first.authorId }`;
+								const own = isOwnMessage( first );
 								const peer = person && identifyPeople && ! own;
 								const bot = ! person && sharedTranscript;
 								const member = membersByKey.get(

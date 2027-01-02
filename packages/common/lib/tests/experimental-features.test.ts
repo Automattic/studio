@@ -27,6 +27,7 @@ beforeEach( () => {
 	vi.stubEnv( 'DEV_CONFIG_DIR', sitesRoot );
 	vi.stubEnv( 'STUDIO_MULTIPLAYER', undefined );
 	vi.stubEnv( 'STUDIO_ENABLE_PULL_REPRINT', undefined );
+	vi.stubEnv( 'STUDIO_TESTING_TOOLS', undefined );
 	vi.stubEnv( 'STUDIO_VOICE_INPUT', undefined );
 	setPlatform( 'darwin', 'arm64' );
 	signIn( 'someone@automattic.com' );
@@ -51,6 +52,7 @@ it( 'keeps every feature off until it is turned on in Settings', async () => {
 		multiplayer: false,
 		reprintPull: false,
 		terminal: false,
+		testingTools: false,
 		voiceInput: false,
 	} );
 	expect( usesReprintPull( '123' ) ).toBe( false );
@@ -60,6 +62,7 @@ it( 'keeps every feature off until it is turned on in Settings', async () => {
 		multiplayer: false,
 		reprintPull: true,
 		terminal: false,
+		testingTools: false,
 		voiceInput: false,
 	} );
 	expect( usesReprintPull( '123' ) ).toBe( true );
@@ -77,6 +80,7 @@ it( 'turns a feature on with its variable, unless it was turned off in Settings'
 			multiplayer,
 			reprintPull: false,
 			terminal: false,
+			testingTools: false,
 			voiceInput: false,
 		} );
 	}
@@ -85,6 +89,7 @@ it( 'turns a feature on with its variable, unless it was turned off in Settings'
 		multiplayer: false,
 		reprintPull: false,
 		terminal: false,
+		testingTools: false,
 		voiceInput: false,
 	} );
 } );
@@ -107,18 +112,21 @@ it( 'offers an internal feature only to Automatticians, or to turn it off', asyn
 	await vi.waitFor( () => expect( teams ).toHaveBeenCalledTimes( 2 ) );
 	expect( await read() ).toEqual( {
 		reprintPull: false,
+		testingTools: false,
 		voiceInput: false,
 	} );
 
 	vi.mocked( readAuthToken ).mockResolvedValue( null );
 	expect( await read() ).toEqual( {
 		reprintPull: false,
+		testingTools: false,
 		voiceInput: false,
 	} );
 	await choose( 'multiplayer', true );
 	expect( await read() ).toEqual( {
 		multiplayer: true,
 		reprintPull: false,
+		testingTools: false,
 		voiceInput: false,
 	} );
 } );
@@ -132,6 +140,7 @@ it( 'leaves out a feature that can’t run on this computer, even when it was tu
 		multiplayer: false,
 		reprintPull: false,
 		terminal: false,
+		testingTools: false,
 	} );
 	expect( ( await readUserPreferences( { sitesRoot } ) ).voiceInput ).toBe( false );
 } );

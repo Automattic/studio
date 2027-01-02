@@ -16,6 +16,9 @@ vi.mock( 'cli/lib/cli-config/sites', async () => {
 } );
 vi.mock( 'cli/lib/daemon-client' );
 vi.mock( 'cli/lib/wordpress-server-manager' );
+vi.mock( 'cli/lib/site-recovery', () => ( {
+	getSiteRuntimeState: vi.fn().mockResolvedValue( { state: 'offline', running: false } ),
+} ) );
 vi.mock( '@studio/common/lib/get-wordpress-version' );
 
 describe( 'CLI: studio site status', () => {
@@ -38,7 +41,7 @@ describe( 'CLI: studio site status', () => {
 		adminPassword: undefined,
 	};
 
-	beforeEach( () => {
+	beforeEach( async () => {
 		vi.clearAllMocks();
 
 		vi.mocked( getSiteByFolder ).mockResolvedValue( testSite );
@@ -47,6 +50,8 @@ describe( 'CLI: studio site status', () => {
 		vi.mocked( disconnectFromDaemon ).mockResolvedValue( undefined );
 		vi.mocked( isServerRunning ).mockResolvedValue( undefined );
 		vi.mocked( getWordPressVersion ).mockReturnValue( '6.4' );
+		const { getSiteRuntimeState } = await import( 'cli/lib/site-recovery' );
+		vi.mocked( getSiteRuntimeState ).mockResolvedValue( { state: 'offline', running: false } );
 	} );
 
 	afterEach( () => {
@@ -76,6 +81,7 @@ describe( 'CLI: studio site status', () => {
 						emailPath: getPrettyPath( getSiteEmailDirectory( 'site-1' ) ),
 						status: '🔴 Offline',
 						isOnline: false,
+						state: 'offline',
 						phpVersion: '8.0',
 						fileAccess: 'Site directory',
 						wpVersion: '6.4',
@@ -111,6 +117,7 @@ describe( 'CLI: studio site status', () => {
 						emailPath: getPrettyPath( getSiteEmailDirectory( 'site-1' ) ),
 						status: '🟢 Online',
 						isOnline: true,
+						state: 'online',
 						phpVersion: '8.0',
 						fileAccess: 'Site directory',
 						wpVersion: '6.4',
@@ -158,6 +165,7 @@ describe( 'CLI: studio site status', () => {
 						emailPath: getPrettyPath( getSiteEmailDirectory( 'site-1' ) ),
 						status: '🔴 Offline',
 						isOnline: false,
+						state: 'offline',
 						fileAccess: 'Site directory',
 						wpVersion: '6.4',
 						xdebug: 'Disabled',
@@ -167,6 +175,30 @@ describe( 'CLI: studio site status', () => {
 					2
 				)
 			);
+
+			consoleSpy.mockRestore();
+		} );
+
+		it( 'reports a typed recovery state and the bootstrap error', async () => {
+			const { getSiteRuntimeState } = await import( 'cli/lib/site-recovery' );
+			vi.mocked( getSiteRuntimeState ).mockResolvedValue( {
+				state: 'recovery',
+				running: true,
+				recoveryError: 'SQLite database connection failed: file is not a database',
+			} );
+
+			const consoleSpy = vi.spyOn( console, 'log' ).mockImplementation( () => {} );
+
+			await runCommand( '/path/to/site', 'json' );
+
+			expect( consoleSpy ).toHaveBeenCalledWith( expect.stringContaining( '"state": "recovery"' ) );
+			expect( consoleSpy ).not.toHaveBeenCalledWith( expect.stringContaining( 'autoLoginUrl' ) );
+			expect( consoleSpy ).toHaveBeenCalledWith(
+				expect.stringContaining(
+					'"recoveryError": "SQLite database connection failed: file is not a database"'
+				)
+			);
+			expect( consoleSpy ).toHaveBeenCalledWith( expect.stringContaining( '"isOnline": false' ) );
 
 			consoleSpy.mockRestore();
 		} );

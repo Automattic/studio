@@ -30,6 +30,7 @@
 				"bootstrap.ts",
 				"bump-stat-sender.ts",
 				"php-server-child.ts",
+				"php-error-recovery-child.ts",
 				"process-manager-daemon.ts",
 				"proxy-daemon.ts",
 				"logger.ts",

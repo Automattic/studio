@@ -3,11 +3,10 @@ import { readConfig } from '@studio/common/lib/config/store';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import CliTable3 from 'cli-table3';
-import { getSiteUrl } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
-import { getSiteDetails } from 'cli/lib/site-details';
+import { getSiteListItem } from 'cli/lib/site-details';
 import { pickPublicSiteFields } from 'cli/lib/site-public-fields';
-import { getSitesRunningStatus } from 'cli/lib/site-utils';
+import { getSiteRuntimeStates } from 'cli/lib/site-utils';
 import { getColumnWidths, getPrettyPath } from 'cli/lib/utils';
 import { Logger, LoggerError } from 'cli/logger';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
@@ -24,6 +23,8 @@ interface SiteListTableEntry {
 
 interface SiteListJsonEntry extends SiteDetails {
 	running: boolean;
+	state: 'online' | 'offline' | 'recovery';
+	recoveryError?: string;
 }
 
 async function getSiteListData( sites: ConfigSite[] ): Promise< {
@@ -33,11 +34,17 @@ async function getSiteListData( sites: ConfigSite[] ): Promise< {
 	const tableEntries: SiteListTableEntry[] = [];
 	const jsonEntries: SiteListJsonEntry[] = [];
 
-	const runningStatus = await getSitesRunningStatus();
+	const states = await getSiteRuntimeStates();
 	for ( const site of sites ) {
-		const running = runningStatus.get( site.id ) ?? false;
-		const url = getSiteUrl( site );
-		const status = running ? `🟢 ${ __( 'Online' ) }` : `🔴 ${ __( 'Offline' ) }`;
+		const state = states.get( site.id ) ?? 'offline';
+		const item = getSiteListItem( site, state );
+		const { running, url } = item;
+		const status =
+			state === 'recovery'
+				? `🟠 ${ __( 'Recovery' ) }`
+				: running
+				? `🟢 ${ __( 'Online' ) }`
+				: `🔴 ${ __( 'Offline' ) }`;
 
 		tableEntries.push( {
 			id: site.id,
@@ -47,7 +54,7 @@ async function getSiteListData( sites: ConfigSite[] ): Promise< {
 			url,
 		} );
 
-		jsonEntries.push( { ...getSiteDetails( site ), running } );
+		jsonEntries.push( item );
 	}
 
 	return { tableEntries, jsonEntries };

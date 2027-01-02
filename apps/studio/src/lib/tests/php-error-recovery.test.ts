@@ -14,11 +14,15 @@ import {
 	stopErrorRecovery,
 } from 'src/lib/php-error-recovery';
 
+vi.mock( '@studio/common/lib/config/store', () => ( {
+	updateConfig: vi.fn( async () => undefined ),
+} ) );
+
 function getFreePort(): Promise< number > {
 	return new Promise( ( resolve, reject ) => {
 		const srv = http.createServer();
 		srv.once( 'error', reject );
-		srv.listen( 0, () => {
+		srv.listen( 0, '127.0.0.1', () => {
 			const address = srv.address();
 			const port = typeof address === 'object' && address ? address.port : 0;
 			srv.close( () => resolve( port ) );
@@ -46,17 +50,23 @@ function canBind( port: number ): Promise< boolean > {
 	return new Promise( ( resolve ) => {
 		const srv = http.createServer();
 		srv.once( 'error', () => resolve( false ) );
-		srv.listen( port, () => srv.close( () => resolve( true ) ) );
+		srv.listen( port, '127.0.0.1', () => srv.close( () => resolve( true ) ) );
 	} );
 }
 
-function httpGet( port: number ): Promise< { status?: number; body: string } > {
+function httpGet( port: number ): Promise< { status?: number; owner?: string; body: string } > {
 	return new Promise( ( resolve, reject ) => {
 		http
 			.get( { host: '127.0.0.1', port }, ( res ) => {
 				let body = '';
 				res.on( 'data', ( chunk ) => ( body += chunk ) );
-				res.on( 'end', () => resolve( { status: res.statusCode, body } ) );
+				res.on( 'end', () =>
+					resolve( {
+						status: res.statusCode,
+						owner: res.headers[ 'x-studio-recovery-site' ] as string,
+						body,
+					} )
+				);
 			} )
 			.on( 'error', reject );
 	} );
@@ -201,6 +211,7 @@ describe( 'error recovery port lifecycle', () => {
 			try {
 				const response = await httpGet( port );
 				expect( response.status ).toBe( 200 );
+				expect( response.owner ).toBe( 'test-site' );
 				expect( response.body ).toContain( 'Fatal error: boom' );
 			} finally {
 				nock.disableNetConnect();
@@ -230,12 +241,12 @@ describe( 'error recovery re-bind', () => {
 			const dir = fs.mkdtempSync( nodePath.join( os.tmpdir(), 'php-recovery-rebind-' ) );
 			const file = nodePath.join( dir, 'test.php' );
 			fs.writeFileSync( file, '<?php // broken' );
-			// The blocker holds the site's port for the whole test, so no other process can take it. Until
-			// `portBlocked` is set, recovery's bind on that port goes to a free port the system picks.
+			// Recovery binds 127.0.0.1. Hold that same address: on macOS an IPv6 listen(0)
+			// does not occupy IPv4, so recovery could rebind without EADDRINUSE.
 			const blocker = net.createServer();
 			await new Promise< void >( ( resolve, reject ) => {
 				blocker.once( 'error', reject );
-				blocker.listen( 0, resolve );
+				blocker.listen( 0, '127.0.0.1', resolve );
 			} );
 			const { port } = blocker.address() as AddressInfo;
 			let portBlocked = false;

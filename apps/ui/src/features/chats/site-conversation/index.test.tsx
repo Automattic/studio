@@ -1234,6 +1234,54 @@ it( 'lets a site member without a bot open a channel and post a message mentioni
 
 const mainPath = '/sites/wpcom:123/conversations/main';
 
+it( 'shows the last addressed bot and reports an unanswered send without Working', async () => {
+	const { connector, user } = setup( { path: mainPath, hasAgents: false, hasChannels: true } );
+	connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+		if ( action === 'listChannels' )
+			return channelList( [
+				{ id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] },
+			] );
+		if ( action === 'readChannelConversation' )
+			return {
+				id: 'main',
+				isMain: true,
+				channelId: '42',
+				viewer: 'user:5',
+				messages: [
+					{
+						id: 'prior',
+						role: 'user',
+						text: '@Franklin check this',
+						authorId: '5',
+						mentions: [ { type: 'agent', id: 'franklin' } ],
+					},
+				],
+			};
+		if ( action === 'members' )
+			return {
+				canUpdate: false,
+				members: [ 'Franklin', 'Ledger' ].map( ( name ) => ( {
+					type: 'bot',
+					id: name.toLowerCase(),
+					name,
+					overrides: {},
+					policySource: {},
+					policy: { respond: 'mention', continue: 'addressed' },
+				} ) ),
+			};
+		if ( action === 'postChannelMessage' ) return { responders: [] };
+		return null;
+	} );
+	const input = await screen.findByRole( 'combobox', { name: 'Message this channel' } );
+	expect( await screen.findByText( 'To Franklin' ) ).toBeVisible();
+	expect( screen.queryByText( /To .*Ledger/ ) ).not.toBeInTheDocument();
+	await user.type( input, 'And this?{Enter}' );
+	expect(
+		await screen.findByText( 'No bot was asked to answer. Mention a bot to get a reply.' )
+	).toBeVisible();
+	expect( screen.queryByText( /working/i ) ).not.toBeInTheDocument();
+} );
+
 it.each( [ 'unsupported', 'single', 'multiple' ] )(
 	'offers channel creation for %s supported sites',
 	async ( scenario ) => {
@@ -2829,7 +2877,13 @@ it.each( [
 					canUpdate: false,
 					members: [
 						{ type: 'person', id: '5', name: 'Dana' },
-						{ type: 'bot', id: 'franklin', name: 'Franklin', canChat: mention !== 'blocked bot' },
+						{
+							type: 'bot',
+							id: 'franklin',
+							name: 'Franklin',
+							policy: {},
+							canChat: mention !== 'blocked bot',
+						},
 					],
 				};
 			return null;

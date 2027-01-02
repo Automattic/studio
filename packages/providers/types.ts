@@ -707,6 +707,7 @@ interface SiteTranscriptMessage {
 	id: string;
 	role: 'user' | 'assistant';
 	text: string;
+	mentions?: Mention[];
 	files?: SiteConversationFile[];
 	// The name and WordPress user ID of the person who wrote it.
 	author?: string;
@@ -1271,6 +1272,7 @@ export type SiteMember = {
 			// What applies in the conversation, and the part of it set there. The rest is inherited.
 			policy: SiteBotPolicy;
 			overrides: SiteBotPolicy;
+			policySource?: Record< string, string >;
 	  }
 );
 
@@ -1293,6 +1295,7 @@ export interface SiteBotAccess {
 export type SiteMemberAction =
 	| 'members'
 	| 'organizationMembers'
+	| 'updateSiteBotDefault'
 	| 'updateMember'
 	| 'addMember'
 	| 'removeMember'

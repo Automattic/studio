@@ -704,7 +704,7 @@ describe( 'AI runCommand — group chat', () => {
 				channelId: '2',
 				site: undefined,
 				siteBots: [],
-				mentions: [ 'ledger' ],
+				mentions: [ expect.objectContaining( { type: 'agent', id: 'ledger' } ) ],
 			} )
 		);
 		expect( vi.mocked( runStudioAgentTurn ).mock.calls[ 0 ][ 1 ].activeSite ).toBeNull();

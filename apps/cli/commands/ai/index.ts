@@ -95,6 +95,7 @@ import {
 } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
+import { appBotFolder, appBotMcpServers, runAppBotTurn } from 'cli/ai/app-bot';
 import { refreshActiveSite } from 'cli/ai/active-site';
 import {
 	readLocalSiteAbilities,
@@ -152,6 +153,8 @@ import { maybeShowUsageNotice } from 'cli/lib/usage-notice';
 import { recordTracksEvent, TRACKS_EVENTS, type TracksEventName } from 'cli/lib/tracks';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
+import type { AssistantMessage, ToolCall, ToolResultMessage } from '@earendil-works/pi-ai';
+import type { BotAppId } from '@studio/common/lib/agent-apps';
 import type { SessionEntry, SessionManager } from '@earendil-works/pi-coding-agent';
 import type { SiteBotTool } from '@studio/agent/core/system-prompt';
 import type {
@@ -258,6 +261,7 @@ type RunnableBot = Pick<
 	| 'provider'
 	| 'model'
 	| 'fallback'
+	| 'app'
 	| 'files'
 	| 'toolPolicy'
 	| 'sharedSkills'
@@ -897,8 +901,23 @@ export async function runCommand( options: {
 		const studio = withStudio
 			? listed.find( ( { id } ) => id === STUDIO_BOT.id ) ?? { ...STUDIO_BOT, files: [] }
 			: undefined;
-		const runTurn = ( replier?: Replier ) =>
-			runReply(
+		const runTurn = ( replier?: Replier ) => {
+			if ( replier?.bot?.app ) {
+				return runAppReply(
+					replier.bot.app,
+					replier.bot,
+					replier,
+					prompt,
+					displayMessage,
+					images,
+					files,
+					visualAnnotations,
+					requestedTurnId,
+					reply,
+					stop.signal
+				);
+			}
+			return runReply(
 				prompt,
 				displayMessage,
 				images,
@@ -909,6 +928,7 @@ export async function runCommand( options: {
 				replier,
 				replier?.bot ?? ( replier?.siteBot ? undefined : studio )
 			);
+		};
 		const setTurn = async ( data: StudioBotTurnData ) => {
 			await append( ( s ) => appendStudioEntry( s, 'studio.bot_turn', data ) );
 			if ( ui instanceof JsonAdapter ) ui.setBot( data.bot );
@@ -1173,7 +1193,13 @@ export async function runCommand( options: {
 				result = await failAutomation( getErrorMessage( error ) );
 			} finally {
 				listenForStop();
-				const text = getLastReplyText( sm.getEntries().slice( firstEntry ) );
+				const replyEntries = sm.getEntries().slice( firstEntry );
+				const text = bot?.app
+					? replyEntries
+							.map( ( entry ) => getLastReplyText( [ entry ] ) )
+							.filter( Boolean )
+							.join( '\n\n' )
+					: getLastReplyText( replyEntries );
 				const own = bot?.toolPolicy ? [ getPassedOnPolicy( bot.toolPolicy ) ] : [];
 				const passedOn = [ ...own, ...( limits.get( turn.agent ) ?? [] ) ];
 				const ended: EndedHomeTurn = {
@@ -1190,7 +1216,8 @@ export async function runCommand( options: {
 								// A bot with its own runtime can't be held to them.
 								( ! passedOn.length ||
 									askedByUser.includes( id ) ||
-									! siteBots.some( ( other ) => other.id === id && ! other.run ) )
+									( ! findBot( id )?.app &&
+										! siteBots.some( ( other ) => other.id === id && ! other.run ) ) )
 						),
 				};
 				for ( const id of ended.mentions ?? [] ) {
@@ -1340,6 +1367,219 @@ export async function runCommand( options: {
 			// Its reply runs into the same problem and says what it is.
 			return true;
 		}
+	}
+
+	async function runAppReply(
+		app: BotAppId,
+		bot: RunnableBot,
+		replier: Replier,
+		prompt: string,
+		displayMessage: string,
+		images: StudioChatImage[],
+		files: StudioChatFileAttachment[],
+		visualAnnotations: StudioVisualAnnotationSummary[] | undefined,
+		requestedTurnId: string | undefined,
+		reply: ReplyReference | undefined,
+		signal: AbortSignal
+	): Promise< AgentTurnResult > {
+		const sm = await ensureSession();
+		const sessionId = sm.getSessionId();
+		const turnId =
+			( replier.isFirst && z.string().uuid().safeParse( requestedTurnId ).data ) ||
+			crypto.randomUUID();
+		const entries = sm.getEntries();
+		const last = entries
+			.map(
+				( entry ) =>
+					isStudioCustomEntryOfType( entry, 'studio.app_bot_session' ) &&
+					entry.data?.bot === bot.id &&
+					entry.data.chat === sessionId
+			)
+			.lastIndexOf( true );
+		const previous = entries[ last ];
+		const appSession =
+			previous && isStudioCustomEntryOfType( previous, 'studio.app_bot_session' )
+				? previous.data?.sessionId
+				: undefined;
+		const site = ui.activeSite;
+		ui.beginAgentTurn( sessionId );
+		const release = holdAiSession( sessionId );
+		let status: TurnStatus = 'error';
+		let errorMessage: string | undefined;
+		const message = ( content: AssistantMessage[ 'content' ] ): AssistantMessage => ( {
+			role: 'assistant',
+			content,
+			api: 'app-bot',
+			provider: app,
+			model: app,
+			usage: {
+				input: 0,
+				output: 0,
+				cacheRead: 0,
+				cacheWrite: 0,
+				totalTokens: 0,
+				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+			},
+			stopReason: 'stop',
+			timestamp: Date.now(),
+		} );
+		let text = '';
+		const saveReply = ( response: AssistantMessage ) => {
+			sm.appendMessage( response );
+			ui.handleEvent( { type: 'message_end', message: response } );
+		};
+		const tools = new Map< string, string >();
+		const finishTool = ( id: string, failed: boolean, output = '' ) => {
+			const name = tools.get( id );
+			if ( ! name ) return;
+			tools.delete( id );
+			const result: ToolResultMessage = {
+				role: 'toolResult',
+				toolCallId: id,
+				toolName: name,
+				content: [ { type: 'text', text: output } ],
+				isError: failed,
+				timestamp: Date.now(),
+			};
+			sm.appendMessage( result );
+			ui.handleEvent( {
+				type: 'tool_execution_end',
+				toolCallId: id,
+				toolName: name,
+				result,
+				isError: failed,
+			} );
+			ui.handleEvent( { type: 'turn_end', message: result, toolResults: [ result ] } );
+		};
+		try {
+			if ( replier.isFirst ) {
+				const siteData = await refreshActiveSite( site );
+				const checkpoint =
+					siteData && ! signal.aborted && ( await hasAutomaticCheckpoints( siteData ) )
+						? await saveTurnCheckpoint( siteData, displayMessage, ui )
+						: undefined;
+				await appendPrompt( {
+					text: displayMessage,
+					source: 'prompt',
+					inputId: turnId,
+					reply,
+					sitePath: site?.path,
+					attachments: buildChatAttachmentSummaries( images, files ),
+					visualAnnotations,
+					...( automation && { automation: { id: automation.id, name: automation.name } } ),
+					...checkpoint,
+				} );
+				sm.appendMessage( { role: 'user', content: displayMessage, timestamp: Date.now() } );
+			}
+			const result = await runAppBotTurn( {
+				app,
+				cwd: await appBotFolder( sessionId, site?.path ),
+				mcpServers: await appBotMcpServers( app ),
+				sessionId: appSession,
+				signal,
+				askUser:
+					automation || ( ui instanceof JsonAdapter && ! ui.showsQuestionsInChat )
+						? undefined
+						: askUserAndPersistAnswers,
+				prompt: ( resumed ) => {
+					const history = readAllMessages( resumed ? entries.slice( last + 1 ) : entries );
+					const members = replier.others
+						.map( ( { name, id } ) => `@[${ name }](bot:${ id })` )
+						.join( ', ' );
+					const request = replier.isFirst
+						? ( replier.message ?? formatReplyPrompt( prompt, reply ) ) +
+						  buildAttachedFilesPromptBlock( files )
+						: 'It’s your turn to reply.';
+					return [
+						{
+							type: 'text',
+							text: [
+								`You are ${ bot.name } in a WordPress Studio chat. To ask another member to reply, use their exact mention: ${ members }.`,
+								formatThreadContext( getThreadOrigin( entries ) ),
+								...( history.length
+									? [
+											'Earlier messages:',
+											...history.map( ( { name, text } ) => `${ name }: ${ text }` ),
+									  ]
+									: [] ),
+								request,
+							].join( '\n\n' ),
+						},
+						...( replier.isFirst
+							? images.map( ( image ) => ( {
+									type: 'image' as const,
+									data: image.dataBase64,
+									mimeType: image.mimeType,
+							  } ) )
+							: [] ),
+					];
+				},
+				onUpdate: ( update ) => {
+					if ( update.sessionUpdate === 'agent_message_chunk' && update.content.type === 'text' ) {
+						const delta = update.content.text;
+						text += delta;
+						const partial = message( [ { type: 'text', text } ] );
+						ui.handleEvent( {
+							type: 'message_update',
+							message: partial,
+							assistantMessageEvent: { type: 'text_delta', contentIndex: 0, delta, partial },
+						} );
+					} else if ( update.sessionUpdate === 'tool_call' ) {
+						if ( text ) {
+							saveReply( message( [ { type: 'text', text } ] ) );
+							text = '';
+						}
+						const { toolCallId: id, title: name, rawInput } = update;
+						const args = ( z.record( z.string(), z.json() ).safeParse( rawInput ).data ??
+							{} ) as ToolCall[ 'arguments' ];
+						tools.set( id, name );
+						saveReply( message( [ { type: 'toolCall', id, name, arguments: args } ] ) );
+						ui.handleEvent( {
+							type: 'tool_execution_start',
+							toolCallId: id,
+							toolName: name,
+							args,
+						} );
+					}
+					if (
+						( update.sessionUpdate === 'tool_call' ||
+							update.sessionUpdate === 'tool_call_update' ) &&
+						( update.status === 'completed' || update.status === 'failed' )
+					) {
+						const output = update.content
+							?.flatMap( ( item ) =>
+								item.type === 'content' && item.content.type === 'text' ? [ item.content.text ] : []
+							)
+							.join( '\n' );
+						finishTool( update.toolCallId, update.status === 'failed', output );
+					}
+				},
+			} );
+			status = result.cancelled ? 'interrupted' : 'success';
+			if ( text ) {
+				saveReply( message( [ { type: 'text', text } ] ) );
+				text = '';
+			}
+			if ( status === 'success' )
+				appendStudioEntry( sm, 'studio.app_bot_session', {
+					bot: bot.id,
+					chat: sessionId,
+					sessionId: result.sessionId,
+				} );
+		} catch ( error ) {
+			status = signal.aborted ? 'interrupted' : 'error';
+			if ( status === 'error' ) {
+				errorMessage = getErrorMessage( error );
+				ui.showError( errorMessage );
+			}
+		} finally {
+			if ( text ) saveReply( message( [ { type: 'text', text } ] ) );
+			for ( const id of tools.keys() ) finishTool( id, true );
+			appendStudioEntry( sm, 'studio.turn_closed', { status, errorMessage } );
+			if ( isJsonMode ) await release();
+			ui.endAgentTurn();
+		}
+		return { status, sessionId, turnId };
 	}
 
 	async function runReply(

@@ -1091,6 +1091,33 @@ describe( 'AI runCommand — group chat', () => {
 		).toEqual( [ [ toolPolicy ], isLimited ? [ undefined, toolPolicy ] : [ undefined ] ] );
 	} );
 
+	it( 'does not let a limited bot hand work to an installed app', async () => {
+		vi.mocked( readOrganizationBots ).mockResolvedValue( [
+			{ id: 'ledger', name: 'Ledger', files: [], toolPolicy: { mode: 'allow', tools: [] } },
+			{ id: 'codex', name: 'Codex', files: [], app: 'codex' },
+		] );
+		vi.mocked( runStudioAgentTurn ).mockImplementationOnce( ( _host, { onEvent } ) => {
+			entries.push( {
+				type: 'message',
+				message: {
+					role: 'assistant',
+					content: [ { type: 'text', text: 'Over to @[Codex](bot:codex).' } ],
+				},
+			} );
+			onEvent?.( { type: 'agent_end', messages: [], willRetry: false } );
+			return { result: Promise.resolve(), interrupt: vi.fn(), steer: vi.fn(), hasTool: () => true };
+		} );
+		vi.mocked( takeHomeTurn )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: turn( 'ledger' ), studioFallback: true } )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: null, studioFallback: true } );
+		await say( 'Who is due?' );
+		expect( takeHomeTurn ).toHaveBeenLastCalledWith(
+			expect.objectContaining( {
+				ended: expect.objectContaining( { reply: 'Over to @[Codex](bot:codex).', mentions: [] } ),
+			} )
+		);
+	} );
+
 	it( 'keeps a message stopped while a bot reads it, and ends its turn', async () => {
 		const judged = { ...turn( 'ledger' ), judge: true, rule: 'Payments' };
 		( takeHomeTurn as Mock )

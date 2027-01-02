@@ -26,7 +26,8 @@ export type StudioCustomEntryType =
 	| 'studio.branch_origin'
 	| 'studio.thread_origin'
 	| 'studio.site_agent'
-	| 'studio.bot_turn';
+	| 'studio.bot_turn'
+	| 'studio.app_bot_session';
 
 export interface StudioSiteSelectedData {
 	siteName: string;
@@ -155,6 +156,7 @@ export interface StudioCustomEntryDataMap {
 	// The chat talks to this remote site's own agent, by its `<provider>:<id>`.
 	'studio.site_agent': { siteId: string; agentId: string; model?: string };
 	'studio.bot_turn': StudioBotTurnData;
+	'studio.app_bot_session': { bot: string; chat: string; sessionId: string };
 }
 
 export type StudioCustomEntry< T extends StudioCustomEntryType = StudioCustomEntryType > = Omit<

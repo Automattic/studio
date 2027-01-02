@@ -292,6 +292,7 @@ function studio_list_bots() {
 	$bots     = studio_get_bots();
 	$policies = studio_sync_channel( $bots )['policies'];
 	$sites    = get_option( 'studio_bot_sites', array() );
+	$apps     = get_option( 'studio_bot_apps', array() );
 	// The avatar as a data: URL, read from the uploads folder: only Studio can open the home, whose
 	// port changes.
 	$icon = static function ( $url ) {
@@ -306,7 +307,7 @@ function studio_list_bots() {
 		$image = is_file( $file ) && filesize( $file ) <= 256 * KB_IN_BYTES ? file_get_contents( $file ) : '';
 		return str_starts_with( $type, 'image/' ) && $image ? "data:$type;base64," . base64_encode( $image ) : '';
 	};
-	$listed = array_values( array_map( static function ( $bot ) use ( $icon, $policies, $sites ) {
+	$listed = array_values( array_map( static function ( $bot ) use ( $icon, $policies, $sites, $apps ) {
 		$files  = studio_list_files( $bot['agent_id'] );
 		$config = studio_read_config( $bot['agent_id'] );
 		return array(
@@ -320,6 +321,7 @@ function studio_list_bots() {
 		) + studio_read_bot_model( $config )
 			+ studio_read_answers( $policies[ 'agent:' . $bot['agent_slug'] ] )
 			+ ( empty( $config['tool_policy'] ) ? array() : array( 'toolPolicy' => $config['tool_policy'] ) )
+			+ ( isset( $apps[ $bot['agent_slug'] ] ) ? array( 'app' => $apps[ $bot['agent_slug'] ] ) : array() )
 			+ ( isset( $sites[ $bot['agent_slug'] ] ) ? array( 'sites' => $sites[ $bot['agent_slug'] ] ) : array() );
 	}, $bots ) );
 	// Studio's own agent follows its policy like the others.
@@ -362,6 +364,18 @@ function studio_find_bot( $id ) {
 }
 
 function studio_save_bot( $input ) {
+	$apps = get_option( 'studio_bot_apps', array() );
+	$app = $input['app'] ?? null;
+	if ( $app ) {
+		$names = array( 'claude-code' => 'Claude Code', 'codex' => 'Codex' );
+		if ( ! isset( $names[ $app ] ) ) {
+			throw new Exception( 'Unknown AI app.' );
+		}
+		if ( in_array( $app, $apps, true ) ) {
+			return studio_list_bots();
+		}
+		$input = array( 'name' => $names[ $app ], 'job' => '' );
+	}
 	if ( array_key_exists( 'responsePolicy', $input ) || ! empty( $input['answers'] ) ) {
 		$policy = array_key_exists( 'responsePolicy', $input )
 			? ( $input['responsePolicy'] ?? ( 'studio' === $input['id'] ? array( 'respond' => 'always' ) : array( 'respond' => 'mention', 'continue' => 'addressed' ) ) )
@@ -416,6 +430,9 @@ function studio_save_bot( $input ) {
 		studio_change_bot_skills( $agent_id, $input );
 		studio_save_bot_config( $agent_id, $input );
 		studio_save_bot_sites( $slug, $input['sites'] ?? array() );
+		if ( $app ) {
+			update_option( 'studio_bot_apps', $apps + array( $slug => $app ), false );
+		}
 	} catch ( Throwable $error ) {
 		studio_delete_bot( $slug );
 		throw $error;
@@ -672,6 +689,11 @@ function studio_delete_bot( $id ) {
 	studio_run( 'datamachine/delete-agent', array( 'agent_id' => $bot['agent_id'], 'delete_files' => true ) );
 	// A later bot can get the same slug.
 	studio_save_bot_sites( $id, array() );
+	$apps = get_option( 'studio_bot_apps', array() );
+	if ( isset( $apps[ $id ] ) ) {
+		unset( $apps[ $id ] );
+		update_option( 'studio_bot_apps', $apps, false );
+	}
 	return studio_list_bots();
 }
 
@@ -692,6 +714,9 @@ function studio_get_automations_version( $id ) {
 // serves, so it's left out. Its automations go paused, with the chats of those to turn on once it
 // lives there and of those to leave paused. Each is known there by its chat here.
 function studio_export_bot( $id ) {
+	if ( isset( get_option( 'studio_bot_apps', array() )[ $id ] ) ) {
+		throw new Exception( 'This bot can only run on this computer.' );
+	}
 	$bundle = studio_run( 'datamachine/export-agent', array( 'agent' => studio_find_bot( $id )['agent_slug'], 'profile' => 'move', 'format' => 'inline' ) )['bundle'];
 	unset( $bundle['agent']['agent_config']['icon_url'] );
 	$automations = studio_get_bot_automations( $id );

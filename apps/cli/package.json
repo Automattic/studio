@@ -56,6 +56,9 @@
 		"typecheck": "tsc -p tsconfig.json --noEmit"
 	},
 	"devDependencies": {
+		"@agentclientprotocol/claude-agent-acp": "0.120.1",
+		"@agentclientprotocol/codex-acp": "2.18.0",
+		"@agentclientprotocol/sdk": "2.16.0",
 		"@earendil-works/pi-ai": "1.11.0",
 		"@earendil-works/pi-coding-agent": "1.11.0",
 		"@formatjs/intl-localematcher": "^0.5.4",

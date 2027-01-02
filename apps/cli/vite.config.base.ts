@@ -2,6 +2,7 @@ import { execSync } from 'child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { builtinModules, createRequire } from 'module';
 import { dirname, relative, resolve } from 'path';
+import { BOT_APP_RUNTIME } from '@studio/common/lib/agent-apps';
 import semver from 'semver';
 import { defineConfig, type Plugin } from 'vite';
 
@@ -34,6 +35,44 @@ if ( ! minimumNodeVersion ) {
 // are copied to `<chunk dir>/pi-coding-agent`, where `PI_PACKAGE_DIR` points it.
 const piPackagePath = resolve( __dirname, '../../node_modules/@earendil-works/pi-coding-agent' );
 const PI_PACKAGE_FILES = [ 'package.json', 'dist/modes/interactive/theme' ];
+
+// Copy only the adapters' JavaScript runtime. In particular, neither SDK's
+// optional platform executables nor the @openai/codex launcher are shipped.
+function copyAgentAdapters( outDir: string ) {
+	const modules = resolve( __dirname, '../../node_modules' );
+	for ( const [ app, runtime ] of Object.entries( BOT_APP_RUNTIME ) ) {
+		const manifest = JSON.parse(
+			readFileSync(
+				resolve( modules, '@agentclientprotocol', runtime.adapter, 'package.json' ),
+				'utf8'
+			)
+		);
+		const floor =
+			app === 'codex' ? manifest.minimumCodexVersion : manifest.minimumClaudeCodeVersion;
+		if ( floor !== runtime.minimumVersion )
+			throw new Error(
+				`Update the minimum command version for ${ runtime.adapter } to ${ floor }.`
+			);
+	}
+	const packages = {
+		'@agentclientprotocol/claude-agent-acp': [ 'dist' ],
+		'@agentclientprotocol/codex-acp': [ 'dist/index.js' ],
+		'@agentclientprotocol/sdk': [ 'dist' ],
+		'@anthropic-ai/claude-agent-sdk': [ 'sdk.mjs' ],
+		zod: [ 'index.js', 'v4' ],
+		diff: [ 'libesm' ],
+	};
+	for ( const [ name, files ] of Object.entries( packages ) ) {
+		for ( const file of [ 'package.json', 'LICENSE', 'LICENSE.md', ...files ] ) {
+			const source = resolve( modules, name, file );
+			if ( file.startsWith( 'LICENSE' ) && ! existsSync( source ) ) continue;
+			cpSync( source, resolve( outDir, 'agent-adapters/node_modules', name, file ), {
+				recursive: true,
+				filter: ( path ) => ! /\.(?:map|ts|cts|cjs)$/.test( path ),
+			} );
+		}
+	}
+}
 
 const bundledWpFilesPath = resolve( __dirname, '..', '..', 'wp-files' );
 const phpSourceCodePath = resolve( __dirname, 'php' );
@@ -219,6 +258,7 @@ export const baseConfig = defineConfig( {
 						filter: ( source ) => ! /\.(js|ts|map)$/.test( source ),
 					} );
 				}
+				copyAgentAdapters( outDir );
 				const agentPlugins = resolve( outDir, 'agent-plugins' );
 				for ( const file of AGENT_PLUGIN_FILES ) {
 					cpSync( resolve( pluginsSourcePath, file ), resolve( agentPlugins, file ), {

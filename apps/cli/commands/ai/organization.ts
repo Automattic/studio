@@ -119,6 +119,7 @@ export async function runBotCommand(
 	change: {
 		site?: string;
 		id?: string;
+		app?: string;
 		name?: string;
 		job?: string;
 		icon?: string;

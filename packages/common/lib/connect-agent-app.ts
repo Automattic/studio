@@ -9,10 +9,14 @@ import {
 	AGENT_APP_IDS,
 	AGENT_APP_NAMES,
 	AGENT_PLUGIN_URLS,
+	BOT_APP_NAMES,
+	BOT_APP_RUNTIME,
+	type BotAppId,
 	type AgentApp,
 	type AgentAppId,
 } from '@studio/common/lib/agent-apps';
 import { lockFileAsync, unlockFileAsync } from '@studio/common/lib/lockfile';
+import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { MCP_SERVER_NAME } from '@studio/common/lib/mcp-config';
 import { isInstalled } from '@studio/common/lib/user-settings/installed-apps';
 import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
@@ -237,7 +241,7 @@ function isExecutable( file: string ): boolean {
 	}
 }
 
-async function findCli( plan: CliPlan ): Promise< string | null > {
+async function findCli( plan: Pick< CliPlan, 'command' | 'locations' > ): Promise< string | null > {
 	const located = plan.locations.find( isExecutable );
 	if ( located ) {
 		return located;
@@ -465,6 +469,69 @@ function getUpdateStatus(
 		: undefined;
 }
 
+export function botAppSignInMessage( id: BotAppId ): string {
+	// translators: %s: Claude Code or Codex.
+	return sprintf( __( 'Sign in to %s, then try again.' ), BOT_APP_NAMES[ id ] );
+}
+
+export async function locateBotApp( id: BotAppId ) {
+	const plan = BOT_APP_RUNTIME[ id ];
+	const cli = await findCli( {
+		command: plan.command,
+		locations: id === 'claude-code' ? getCliPlans( '' )[ id ].locations : [],
+	} );
+	if ( ! cli ) {
+		return {
+			// translators: %s: Claude Code or Codex.
+			issue: sprintf( __( 'Install %s, then try again.' ), BOT_APP_NAMES[ id ] ),
+		};
+	}
+	// The app uses its own on-disk sign-in, not keys or tokens from the parent process.
+	const env = Object.fromEntries(
+		Object.entries( process.env ).filter( ( [ key ] ) =>
+			/^(HOME|USERPROFILE|HOMEDRIVE|HOMEPATH|APPDATA|LOCALAPPDATA|SYSTEMROOT|WINDIR|COMSPEC|PATHEXT|TEMP|TMP|TMPDIR|LANG|LC_\w+|XDG_\w+_HOME|CLAUDE_CONFIG_DIR|CODEX_HOME|SHELL|USER|LOGNAME|DBUS_SESSION_BUS_ADDRESS|SSL_CERT_FILE|SSL_CERT_DIR)$/i.test(
+				key
+			)
+		)
+	);
+	env.PATH = await getSearchPath();
+	return { cli: path.resolve( cli ), env };
+}
+
+export async function checkBotApp(
+	id: BotAppId,
+	cli: string,
+	env: NodeJS.ProcessEnv,
+	signal?: AbortSignal
+) {
+	const run = ( args: readonly string[], readVersion = false ) =>
+		new Promise< { code: number | undefined; version?: string } >( ( resolve ) => {
+			const batch = /\.(cmd|bat)$/i.test( cli );
+			execFile(
+				batch ? `"${ cli }"` : cli,
+				[ ...args ],
+				{ env, shell: batch, timeout: 5_000, windowsHide: true, signal },
+				( error, stdout ) => {
+					resolve( {
+						code: error ? Number( error.code ) : 0,
+						version: readVersion ? stdout?.match( /\b\d+\.\d+\.\d+\b/ )?.[ 0 ] : undefined,
+					} );
+				}
+			);
+		} );
+	const plan = BOT_APP_RUNTIME[ id ];
+	const { version } = await run( [ '--version' ], true );
+	if ( ! version || lt( version, plan.minimumVersion ) ) {
+		// translators: 1: Claude Code or Codex. 2: minimum version.
+		return sprintf(
+			__( 'Update %1$s to %2$s or newer, then try again.' ),
+			BOT_APP_NAMES[ id ],
+			plan.minimumVersion
+		);
+	}
+	if ( ( await run( plan.signInStatus ) ).code === 1 ) return botAppSignInMessage( id );
+}
+
 export async function detectAgentApps( studio: StudioCli ): Promise< AgentApp[] > {
 	const plans = getCliPlans( getMarketplacePath() );
 	const [ bundled, state, lock ] = await Promise.all( [
@@ -478,14 +545,27 @@ export async function detectAgentApps( studio: StudioCli ): Promise< AgentApp[] 
 			const installed =
 				id === 'cursor' ? isInstalled( 'cursor' ) : !! ( await findCli( plans[ id ] ) );
 			const plugin = installed || id === 'cursor' ? await readInstalledPlugin( id ) : undefined;
+			const bot =
+				isMultiplayerEnabled() && ( id === 'claude-code' || id === 'codex' )
+					? await locateBotApp( id )
+					: undefined;
 			return {
 				id,
 				installed,
+				...( bot?.cli &&
+					( id === 'claude-code' || id === 'codex' ) && {
+						botApp: id,
+						botIssue: await checkBotApp( id, bot.cli, bot.env ),
+					} ),
 				connected: !! plugin,
 				updateStatus: installed ? getUpdateStatus( id, plugin, bundled, state, busy ) : undefined,
 			};
 		} )
 	);
+}
+
+export async function hasStudioAgentPlugin( id: BotAppId ): Promise< boolean > {
+	return !! ( await readInstalledPlugin( id ) );
 }
 
 export async function connectAgentApp(

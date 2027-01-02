@@ -180,6 +180,7 @@ it( 'adds, changes and deletes a bot', async () => {
 						bot.id === change.id ? { ...bot, responsePolicy: change.responsePolicy ?? {} } : bot
 					) );
 				}
+				if ( 'app' in change ) return bots;
 				if ( ! ( 'name' in change ) ) {
 					return ( bots = bots.map( ( bot ) =>
 						bot.id === change.id ? { ...bot, provider: change.provider, model: change.model } : bot

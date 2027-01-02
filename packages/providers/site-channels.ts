@@ -27,6 +27,12 @@ const conversationInput = readInput.extend( {
 const threadsInput = channelInput.extend( {
 	offset: z.string().regex( /^\d+$/ ).transform( Number ).pipe( cursor ).optional(),
 } );
+const mentionsSchema = z.array(
+	z.object( {
+		type: z.enum( [ 'user', 'agent' ] ),
+		id: z.union( [ id, z.number().int() ] ).transform( String ),
+	} )
+);
 const postInput = readInput.extend( {
 	text: z.string().trim(),
 	files: z
@@ -35,13 +41,7 @@ const postInput = readInput.extend( {
 			z.array( siteFileSchema ).max( SITE_CHAT_MAX_FILES ).parse( JSON.parse( value ) )
 		)
 		.optional(),
-	mentions: z
-		.string()
-		.transform( ( value ) =>
-			z
-				.array( z.object( { type: z.enum( [ 'user', 'agent' ] ), id } ) )
-				.parse( JSON.parse( value ) )
-		),
+	mentions: z.string().transform( ( value ) => mentionsSchema.parse( JSON.parse( value ) ) ),
 } );
 const joinedInput = readInput.extend( { joined: z.enum( [ 'true', 'false' ] ) } );
 const visibility = z.enum( [ 'members', 'site' ] );
@@ -180,7 +180,12 @@ const message = z.object( {
 	attachments: z.array( z.unknown() ).optional().catch( undefined ),
 	metadata: z
 		.object( {
-			author_id: z.string().optional().catch( undefined ),
+			author_id: z
+				.union( [ id, z.number().int() ] )
+				.transform( String )
+				.optional()
+				.catch( undefined ),
+			mentions: mentionsSchema.optional().catch( undefined ),
 			author_display_name: z.string().nullish().catch( undefined ),
 			agent_slug: z.string().nullish().catch( undefined ),
 			_agents_chat_run_id: z.string().min( 1 ).optional().catch( undefined ),
@@ -637,6 +642,7 @@ async function readConversation(
 					...( answerTo && { answerTo } ),
 					author: metadata?.author_display_name ?? undefined,
 					authorId: metadata?.author_id,
+					...( metadata?.mentions && { mentions: metadata.mentions } ),
 					agent: metadata?.agent_slug || page.agent_slug || undefined,
 					...( taskId && { runId: taskId } ),
 					...( parsed.data.created_at && { createdAt: transcriptTime( parsed.data.created_at ) } ),
@@ -768,8 +774,15 @@ export async function runSiteChannelAction(
 				.parse( input );
 			// Naming no bot leaves it to the site: membership lets the person post, and bots they can't
 			// talk to stay quiet.
-			parse(
-				z.object( { session_id: id } ),
+			const posted = parse(
+				z.object( {
+					session_id: id,
+					queued: z.boolean().optional(),
+					responders: z
+						.array( z.object( { agent_slug: id } ) )
+						.optional()
+						.catch( undefined ),
+				} ),
 				await run( 'agents/chat', {
 					session_id: conversation,
 					message: text,
@@ -786,7 +799,9 @@ export async function runSiteChannelAction(
 					} ),
 				} )
 			);
-			return true;
+			return ! posted.queued && posted.responders
+				? { responders: posted.responders.map( ( row ) => row.agent_slug ) }
+				: true;
 		}
 		case 'readChannelConversation': {
 			const { conversation, before } = conversationInput.parse( input );

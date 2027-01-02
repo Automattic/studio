@@ -84,6 +84,10 @@
 	white-space: nowrap;
 }
 
+.threadPreview[data-working] {
+	color: var( --foreground );
+}
+
 .threadTitle {
 	font-size: var( --text-sm );
 	font-weight: var( --font-weight-medium );

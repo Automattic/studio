@@ -1,19 +1,21 @@
 import { __, sprintf } from '@wordpress/i18n';
-import validateBlueprintSchema from '@wp-playground/blueprints/blueprint-schema-validator';
 import type { BlueprintV1Declaration } from '@wp-playground/blueprints';
 
 export type Blueprint = BlueprintV1Declaration;
 
 /**
  * Checks `data` against the Blueprint v1 JSON schema and returns it as a Blueprint, or throws
- * with a readable message.
+ * with a readable message. The schema is large, so it loads with the first Blueprint to check.
  */
-export function validateBlueprint( data: unknown ): Blueprint {
+export async function validateBlueprint( data: unknown ): Promise< Blueprint > {
 	if ( ( data as { version?: unknown } | null )?.version === 2 ) {
 		throw new Error(
 			__( 'Blueprint v2 format is not supported yet. Please use Blueprint v1 format.' )
 		);
 	}
+	const { default: validateBlueprintSchema } = await import(
+		'@wp-playground/blueprints/blueprint-schema-validator'
+	);
 	if ( validateBlueprintSchema( data ) ) {
 		return data as Blueprint;
 	}

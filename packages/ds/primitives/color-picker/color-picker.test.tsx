@@ -42,6 +42,7 @@ describe( 'ColorPicker', () => {
 		const user = userEvent.setup();
 		render( <PickerExample initialValue={ value } /> );
 		await user.click( await screen.findByRole( 'textbox', { name: 'Hex color' } ) );
+		await screen.findByRole( 'slider', { name: 'Hue' } );
 		await user.tab();
 		expect(
 			screen.getByRole( 'slider', { name: 'Saturation and brightness, Color picker' } )
@@ -69,6 +70,7 @@ describe( 'ColorPicker', () => {
 		);
 		const input = await screen.findByRole( 'textbox', { name: 'Hex color' } );
 		await user.click( input );
+		await screen.findByRole( 'slider', { name: 'Hue' } );
 		await user.tab();
 		await user.keyboard( '{Escape}' );
 		await waitFor( () =>

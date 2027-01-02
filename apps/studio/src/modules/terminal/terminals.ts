@@ -7,14 +7,9 @@ import { spawn } from '@lydell/node-pty';
 import { readConfig } from '@studio/common/lib/config/store';
 import { isExperimentalFeatureEnabled } from '@studio/common/lib/experimental-features';
 import { readTerminalLook, type LookSourceHost } from '@studio/common/lib/terminal/look';
-import {
-	createAgentTerminals,
-	createTerminalService,
-	resolveShell,
-	type TerminalService,
-} from '@studio/common/lib/terminal/terminal-service';
 import { readSitePath } from '@studio/common/sites/site-path';
 import { sendIpcEventToRenderer } from 'src/ipc-utils';
+import type { TerminalService } from '@studio/common/lib/terminal/terminal-service';
 import type {
 	AgentTerminals,
 	TerminalInfo,
@@ -30,10 +25,14 @@ import type { IpcMainInvokeEvent } from 'electron';
 
 let service: TerminalService | undefined;
 
-function getService(): TerminalService {
+// Loaded with the first terminal: the feature is off for most people, and it brings a terminal emulator.
+const loadTerminals = () => import( '@studio/common/lib/terminal/terminal-service' );
+
+async function getService(): Promise< TerminalService > {
 	if ( ! isExperimentalFeatureEnabled( 'terminal' ) ) {
 		throw new Error( 'The terminal is turned off.' );
 	}
+	const { createTerminalService, resolveShell } = await loadTerminals();
 	service ??= createTerminalService( {
 		spawn,
 		shell: resolveShell( process.platform, process.env ),
@@ -57,8 +56,9 @@ export function agentTerminalsEnabled(): boolean {
 	return isExperimentalFeatureEnabled( 'terminal' );
 }
 
-export function getAgentTerminals(): AgentTerminals {
-	return createAgentTerminals( getService(), sitePath );
+export async function getAgentTerminals(): Promise< AgentTerminals > {
+	const { createAgentTerminals } = await loadTerminals();
+	return createAgentTerminals( await getService(), sitePath );
 }
 
 export function closeAllTerminals() {
@@ -71,7 +71,7 @@ export async function openTerminal(
 	siteId: string,
 	size?: { cols: number; rows: number }
 ): Promise< TerminalInfo > {
-	return getService().open( {
+	return ( await getService() ).open( {
 		siteId,
 		cwd: await sitePath( siteId ),
 		openedBy: 'user',

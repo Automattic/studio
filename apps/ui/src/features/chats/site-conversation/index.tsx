@@ -82,9 +82,10 @@ import {
 	type ThreadTarget,
 } from '@/features/composer';
 import { ApprovalCard } from './approval-card';
-import { BotStatusLine } from './bot-status';
+import { BotStatusLine, workingBotsLabel } from './bot-status';
 import { BotStepPicker } from './bot-step-picker';
 import { BotSteps, groupBotSteps } from './bot-steps';
+import { replyRecipients, shouldShowNoBotAsked } from './reply-recipients';
 import { useRequestChatWait, useWaitBotAccess } from '@/data/queries/use-site-waits';
 import { SiteQuestion } from './question';
 import { ChannelActions } from './channel-actions';
@@ -102,6 +103,7 @@ function SiteMembersDialog( {
 	site,
 	conversationId,
 	channelId,
+	channelName,
 	threadOf,
 	agentId,
 	viewer,
@@ -112,6 +114,7 @@ function SiteMembersDialog( {
 	site: SiteDetails;
 	conversationId: string;
 	channelId?: string;
+	channelName?: string;
 	threadOf?: string;
 	agentId?: string;
 	viewer?: string | null;
@@ -130,6 +133,8 @@ function SiteMembersDialog( {
 	return (
 		<MembersDialog
 			members={ members }
+			channelName={ channelName }
+			thread={ !! threadOf }
 			showBotAccess={ showBotAccess }
 			member={ member }
 			onSave={ save }
@@ -170,12 +175,21 @@ function ThreadLink( {
 	thread,
 	leading,
 	findAuthor,
+	locale,
 }: {
 	siteId: string;
 	leading: boolean;
 	thread: NonNullable< Message[ 'thread' ] >;
 	findAuthor: ComponentProps< typeof ThreadDetails >[ 'findAuthor' ];
+	locale: string;
 } ) {
+	const working = [ ...new Set( thread.activeAgents ) ];
+	const workingLabel = working.length
+		? workingBotsLabel(
+				working.map( ( id ) => findAuthor( 'bot', id )?.name || id ),
+				new Intl.ListFormat( locale )
+		  )
+		: undefined;
 	return (
 		<Link
 			className={ threadStyles.threadLink }
@@ -184,7 +198,12 @@ function ThreadLink( {
 			to="/sites/$siteId/conversations/$conversationId"
 			params={ { siteId, conversationId: thread.id } }
 		>
-			<ThreadDetails thread={ thread } fromMessage findAuthor={ findAuthor } />
+			<ThreadDetails
+				thread={ thread }
+				fromMessage
+				findAuthor={ findAuthor }
+				workingLabel={ workingLabel }
+			/>
 		</Link>
 	);
 }
@@ -496,7 +515,17 @@ export function SiteConversationView( {
 	const findMissingAgents = useFindMissingAgents( site );
 	const locale = useUserLocale() ?? navigator.language;
 	const members = useSiteConversationMembers( site, conversationId, !! data );
+	const reportsPolicies =
+		!! ( data && 'fromChannel' in data ) &&
+		!! members?.some( ( member ) => member.type === 'bot' && member.policySource !== undefined );
 	const people = members?.filter( ( member ) => member.type === 'person' );
+	const getRecipients = ( text: string, thread?: { id: string } ) =>
+		replyRecipients(
+			text,
+			members,
+			data,
+			thread && data?.messages.find( ( message ) => message.id === thread.id )
+		);
 	const { data: preferences } = useUserPreferences();
 	const { multiplayer, botStepMode = DEFAULT_BOT_STEP_MODE } = preferences ?? {};
 	const sharedTranscript = !! multiplayer && !! ( data?.channelId || isChannel || isThread );
@@ -615,6 +644,8 @@ export function SiteConversationView( {
 		loaded: ! paused,
 	} );
 	const draftKey = `site-conversation:${ siteId }/${ conversationId }`;
+	const [ unanswered, setUnanswered ] = useState< { key: string; id: string } >();
+	const latestSend = useRef< string | undefined >( undefined );
 	const [ fileError, setFileError ] = useState< { key: string; message: string } >();
 	const answerInFlight = useRef( false );
 	const [ pendingAnswer, setPendingAnswer ] = useState< string >();
@@ -638,9 +669,11 @@ export function SiteConversationView( {
 	const directBotChat = channel?.direct
 		? !! members?.some( ( member ) => member.type === 'bot' && member.canChat !== false )
 		: !! data?.agentId && ! ( data.channelId || data.isMain || isChannel || isThread );
-	const sendingToBot = sending.some(
-		( { mentions } ) =>
-			data?.activeAgents === undefined ||
+	const repliesInThread = isChannel && channel?.effectiveBotReplies === 'per-message';
+	const sendingToBot = sending.some( ( { arrived, mentions } ) => {
+		if ( data?.activeAgents === undefined ) return true;
+		if ( arrived || repliesInThread ) return false;
+		return (
 			directBotChat ||
 			mentions.some( ( { type, id } ) => {
 				if ( type !== 'agent' ) return false;
@@ -649,7 +682,8 @@ export function SiteConversationView( {
 					? member.canChat !== false
 					: agents?.some( ( agent ) => agent.id === id );
 			} )
-	);
+		);
+	} );
 	const privateWaitAccess = useWaitBotAccess(
 		! data?.channelId && ! isError ? site : undefined,
 		( data?.waitingAgents ?? [] ).flatMap( ( { agent } ) => {
@@ -784,13 +818,33 @@ export function SiteConversationView( {
 			} );
 		}
 		const message = { text: prompt.replace( mentionPattern, '@$1' ), mentions };
+		// The site says at once that nobody will answer, but only ends this request after the answers.
+		const postDirectly =
+			reportsPolicies &&
+			! members?.some(
+				( member ) => member.type === 'bot' && member.policy.respond === 'always'
+			) &&
+			! getRecipients( prompt, thread ).length;
 		const id = crypto.randomUUID();
+		latestSend.current = id;
+		setUnanswered( undefined );
+		const report = ( responders: string[] | undefined, history: Message[] ) => {
+			if (
+				latestSend.current === id &&
+				shouldShowNoBotAsked( responders, members, mentions, history, data?.viewer )
+			)
+				setUnanswered( { key: draftKey, id } );
+		};
 		const post = async () => {
 			const files = attachments?.length ? await uploadFiles( attachments ) : undefined;
 			const turn = files ? { ...message, files } : message;
 			if ( ! thread ) {
 				prepareSend( id );
-				await send( id, turn, onNoteArrived );
+				const responders = await send( id, turn, onNoteArrived, postDirectly );
+				report( responders, [
+					...( data?.origin ? [ data.origin.message ] : [] ),
+					...( data?.messages ?? [] ),
+				] );
 				onNoteArrived?.();
 				return;
 			}
@@ -804,8 +858,13 @@ export function SiteConversationView( {
 				known?.sourceId === thread.id ? known.threadId : undefined
 			);
 			replyingThread.current = { sourceId: thread.id, threadId };
-			await sendThreadReply( threadId, turn, ( error ) =>
-				toast.error( __( 'No answer from the site' ), { description: getErrorMessage( error ) } )
+			await sendThreadReply(
+				threadId,
+				turn,
+				( error ) =>
+					toast.error( __( 'No answer from the site' ), { description: getErrorMessage( error ) } ),
+				report,
+				postDirectly
 			);
 		};
 		return post().catch( ( error: unknown ) => {
@@ -960,6 +1019,7 @@ export function SiteConversationView( {
 				site={ site }
 				conversationId={ conversationId }
 				channelId={ mainChannelId }
+				channelName={ mainChannelId ? channelName : undefined }
 				threadOf={ mainChannelId ? undefined : data.channelId }
 				viewer={ data.viewer }
 				agentId={ data.agentId }
@@ -1071,6 +1131,7 @@ export function SiteConversationView( {
 						/>
 						<Composer
 							ref={ composer }
+							noBotAsked={ unanswered?.key === draftKey }
 							siteFiles
 							fallbackNotice={
 								fileError?.key === draftKey
@@ -1317,6 +1378,7 @@ export function SiteConversationView( {
 															thread={ thread }
 															leading={ peer || bot }
 															findAuthor={ findAuthor }
+															locale={ locale }
 														/>
 													) }
 													{ renderSteps( id ) }

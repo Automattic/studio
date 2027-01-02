@@ -188,6 +188,7 @@ interface ComposerProps {
 	// Why the chat can't send right now; a send attempt shakes it.
 	notice?: ComposerNotice;
 	fallbackNotice?: ComposerNotice & { role?: 'alert' | 'status' };
+	noBotAsked?: boolean;
 	queue?: ReactNode;
 	resumeQueueAction?: ResumeQueueAction;
 	confirmationCommand?: ChatConfirmationCommand;
@@ -251,6 +252,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		onThinkingChange,
 		notice: blockingNotice,
 		fallbackNotice,
+		noBotAsked,
 		queue,
 		resumeQueueAction,
 		confirmationCommand,
@@ -912,6 +914,13 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				onBlur={ closeSheetOnFocusOut }
 				data-tray-open={ sheet.open || undefined }
 			>
+				{ noBotAsked !== undefined && (
+					<div role="status" className={ styles.replyStatus }>
+						{ noBotAsked && ! value
+							? __( 'No bot was asked to answer. Mention a bot to get a reply.' )
+							: null }
+					</div>
+				) }
 				<VisuallyHidden role="status" aria-atomic="true">
 					{ attachmentStatus }
 				</VisuallyHidden>

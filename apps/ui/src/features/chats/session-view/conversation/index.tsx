@@ -308,12 +308,17 @@ function SubmittedMessage( {
 
 export function PendingTurn( {
 	onOpenChat,
+	showStarting = true,
 	...message
-}: { prompt: string; onOpenChat?: ( sessionId: string ) => void } & SendMessageOptions ) {
+}: {
+	prompt: string;
+	onOpenChat?: ( sessionId: string ) => void;
+	showStarting?: boolean;
+} & SendMessageOptions ) {
 	return (
 		<div className={ styles.root }>
 			<SubmittedMessage message={ message } onOpenChat={ onOpenChat } />
-			<StartingActivity label={ __( 'Working' ) } />
+			{ showStarting && <StartingActivity label={ __( 'Working' ) } /> }
 		</div>
 	);
 }

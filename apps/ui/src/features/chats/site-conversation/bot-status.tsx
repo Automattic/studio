@@ -14,10 +14,21 @@ function statusGroups( status: SiteConversationStatus ) {
 		} );
 	return {
 		needsYou: take( status.needsYouAgents ),
-		working: take( status.activeAgents ),
+		working: take( [
+			...( status.activeAgents ?? [] ),
+			...( status.activity?.map( ( item ) => item.agent ) ?? [] ),
+		] ),
 		waiting: take( status.waitingAgents?.map( ( { agent } ) => agent ) ),
 		offline: take( status.offlineAgents ),
 	};
+}
+
+export function workingBotsLabel( names: string[], list: Intl.ListFormat ) {
+	return sprintf(
+		/* translators: %s: bot names. */
+		_n( '%s is working', '%s are working', names.length ),
+		list.format( names )
+	);
 }
 
 export function formatWakeTime( wakeAt: string, locale: string, now = new Date() ) {
@@ -185,11 +196,7 @@ export function BotStatusLine( {
 			),
 		} );
 	const workingText = working.length
-		? sprintf(
-				/* translators: %s: bot names. */
-				_n( '%s is working', '%s are working', working.length ),
-				names( working )
-		  )
+		? workingBotsLabel( working.map( name ), list )
 		: sending && ! ( needsYou.length || waiting.length || offline.length )
 		? __( 'Working' )
 		: '';

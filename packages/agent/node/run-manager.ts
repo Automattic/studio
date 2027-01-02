@@ -81,7 +81,7 @@ export interface AgentRunManagerConfig {
 	getTracksOrigin?: () => string;
 	// The app's terminals, which the agent then works in. Called per fork, as the user can turn
 	// them off. Unset by `studio ui`, which has none.
-	getTerminals?: () => AgentTerminals | undefined;
+	getTerminals?: () => ( () => Promise< AgentTerminals > ) | undefined;
 }
 
 interface StartAgentRunOptions {

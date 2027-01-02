@@ -8,9 +8,10 @@ import { BotSteps, groupBotSteps } from '@/features/chats/site-conversation/bot-
 import { botStepOptions } from '@/data/bot-step-preference';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
 import { BotStatusLine } from '@/features/chats/site-conversation/bot-status';
+import { BotAnswers, effectiveAnswers } from '@/features/chats/site-conversation/bot-answers';
 import { Composer } from '@/features/composer';
 import { DEFAULT_PROVIDER_ID, getDefaultAiModel } from '@studio/providers';
-import type { SiteConversationStatus } from '@studio/providers';
+import type { SiteBotPolicy, SiteConversationStatus } from '@studio/providers';
 import { chatSamples, sampleImage, type ChatSample } from './chat-samples';
 import { renderPlayground } from './playground';
 import styles from './style.module.css';
@@ -180,11 +181,56 @@ function BotStepSample() {
 	);
 }
 
-const showSteps = new URLSearchParams( location.search ).has( 'bot-steps' );
-const showStatuses = new URLSearchParams( location.search ).has( 'bot-status' );
+const answerSamples: [ string, SiteBotPolicy, { inherits?: boolean }? ][] = [
+	[
+		'In a channel that follows everywhere',
+		{ respond: 'mention', continue: 'addressed' },
+		{ inherits: true },
+	],
+	[ 'When mentioned', { respond: 'mention', continue: 'addressed' } ],
+	[ 'A mention in every message', { respond: 'mention' } ],
+	[ 'When it fits a rule', { respond: 'always', criteria: 'Questions about the menu' } ],
+	[ 'Custom', { respond: 'always', start: 'command' } ],
+];
+
+function BotAnswerSamples() {
+	const [ changed, setChanged ] = useState< Record< string, SiteBotPolicy | undefined > >( {} );
+	return answerSamples.map( ( [ title, policy, { inherits } = {} ] ) => (
+		<section key={ title } className={ styles.section }>
+			<h2 className={ styles.sectionTitle }>{ title }</h2>
+			<BotAnswers
+				bot={ {
+					type: 'bot',
+					id: 'franklin',
+					name: 'Franklin',
+					policy,
+					overrides: {},
+					policySource: {},
+				} }
+				members={ [] }
+				answers={ changed[ title ] ?? effectiveAnswers( policy ) }
+				local={ false }
+				readOnly={ false }
+				disabled={ false }
+				reset={ false }
+				inherits={ inherits }
+				unchanged={ ! changed[ title ] }
+				onReset={ () => setChanged( { ...changed, [ title ]: undefined } ) }
+				onChange={ ( answers ) => setChanged( { ...changed, [ title ]: answers } ) }
+			/>
+		</section>
+	) );
+}
+
+const params = new URLSearchParams( location.search );
+const showSteps = params.has( 'bot-steps' );
+const showStatuses = params.has( 'bot-status' );
+const showRouting = params.has( 'bot-routing' );
 renderPlayground(
 	showSteps
 		? 'Site bot steps'
+		: showRouting
+		? 'When a bot answers'
 		: showStatuses
 		? 'Bot status beside the composer'
 		: decisions
@@ -192,6 +238,21 @@ renderPlayground(
 		: 'Chat transcript',
 	showSteps ? (
 		<BotStepSample />
+	) : showRouting ? (
+		<>
+			<BotAnswerSamples />
+			<section className={ styles.section }>
+				<h2 className={ styles.sectionTitle }>No bot asked</h2>
+				<Composer
+					busy={ false }
+					autoFocus={ false }
+					model={ getDefaultAiModel( DEFAULT_PROVIDER_ID ) }
+					noBotAsked
+					onSend={ async () => {} }
+					onInterrupt={ async () => {} }
+				/>
+			</section>
+		</>
 	) : showStatuses ? (
 		statuses.map( ( [ title, status ] ) => (
 			<section key={ title } className={ styles.section }>

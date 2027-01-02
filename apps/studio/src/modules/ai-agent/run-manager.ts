@@ -35,7 +35,7 @@ const runManager = createAgentRunManager( {
 	client: APP_CLIENT,
 	// Resolved per run; without it the CLI child attributes desktop chat to `channel: studio-cli`.
 	getTracksOrigin: getTracksOriginEnv,
-	getTerminals: () => ( agentTerminalsEnabled() ? getAgentTerminals() : undefined ),
+	getTerminals: () => ( agentTerminalsEnabled() ? getAgentTerminals : undefined ),
 	emit: ( output ) => {
 		// Nobody started an automation's run, so it shows in the window there is.
 		const webContents = runWebContents.get( output.runId ) ?? getExistingMainWindow()?.webContents;

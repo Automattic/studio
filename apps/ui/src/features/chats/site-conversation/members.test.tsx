@@ -19,7 +19,7 @@ async function openMembers(
 	canUpdate: boolean,
 	settings?: Pick<
 		Extract< SiteMembers[ 'members' ][ number ], { type: 'bot' } >,
-		'policy' | 'overrides' | 'canChat'
+		'policy' | 'overrides' | 'canChat' | 'policySource'
 	>,
 	context?: { channelId: string; isMain: boolean }
 ) {
@@ -167,7 +167,7 @@ it( 'changes when a bot answers, keeps its other settings, and leaves other bots
 	expect( dialog.queryByRole( 'combobox' ) ).not.toBeInTheDocument();
 	await user.click( dialog.getByRole( 'button', { name: /^Helper/ } ) );
 	await user.click( dialog.getByRole( 'combobox', { name: 'When Helper answers' } ) );
-	await user.click( await screen.findByRole( 'option', { name: 'Answers when it fits a rule' } ) );
+	await user.click( await screen.findByRole( 'option', { name: 'When it fits a rule' } ) );
 	expect( dialog.getByRole( 'button', { name: 'Save' } ) ).toBeDisabled();
 	await user.type( dialog.getByLabelText( /^What should Helper answer/ ), 'Venue questions' );
 
@@ -204,7 +204,7 @@ it( 'lists everyone together, labels bots, and filters them without losing chang
 	expect( names() ).toEqual( [ 'Baker', 'Dana', 'Helper' ] );
 	expect( dialog.getAllByText( 'Bot' ) ).toHaveLength( 2 );
 	await user.click( dialog.getByRole( 'button', { name: /^Baker/ } ) );
-	await choose( user, dialog, 'When Baker answers', 'Answers when it fits a rule' );
+	await choose( user, dialog, 'When Baker answers', 'When it fits a rule' );
 	await user.type( dialog.getByRole( 'textbox', { name: 'What should Baker answer?' } ), 'Bread' );
 	await user.click( dialog.getByRole( 'tab', { name: 'People' } ) );
 	expect( names() ).toEqual( [ 'Dana' ] );
@@ -217,8 +217,8 @@ it( 'lists everyone together, labels bots, and filters them without losing chang
 it( 'only shows the settings to someone who can’t change them', async () => {
 	const { user, dialog } = await openMembers( false );
 	await user.click( dialog.getByRole( 'button', { name: /^Helper/ } ) );
-	expect( dialog.getByText( 'Answers when mentioned' ) ).toBeVisible();
-	await user.click( dialog.getByRole( 'button', { name: 'More options' } ) );
+	expect( dialog.getByText( 'When mentioned' ) ).toBeVisible();
+	await user.click( dialog.getByRole( 'button', { name: 'Advanced' } ) );
 	expect( dialog.getByText( 'Chat owner' ) ).toBeVisible();
 	expect( dialog.getByText( 'Read them for context' ) ).toBeVisible();
 	expect( dialog.queryByRole( 'alert' ) ).not.toBeInTheDocument();
@@ -243,7 +243,7 @@ it( 'shows a person’s initial when their avatar can’t load', async () => {
 it( 'asks before discarding what someone wrote', async () => {
 	const { user, dialog } = await openMembers( true );
 	await user.click( dialog.getByRole( 'button', { name: /^Baker/ } ) );
-	await choose( user, dialog, 'When Baker answers', 'Answers when it fits a rule' );
+	await choose( user, dialog, 'When Baker answers', 'When it fits a rule' );
 	await user.type( dialog.getByRole( 'textbox', { name: 'What should Baker answer?' } ), 'Bread' );
 	await user.keyboard( '{Escape}' );
 	const confirm = within( await screen.findByRole( 'alertdialog', { name: 'Discard changes?' } ) );
@@ -259,7 +259,7 @@ it( 'asks before discarding what someone wrote', async () => {
 it( 'reports a failed save after the dialog is closed', async () => {
 	const { user, connector, dialog } = await openMembers( true );
 	await user.click( dialog.getByRole( 'button', { name: /^Baker/ } ) );
-	await choose( user, dialog, 'When Baker answers', 'Answers when it fits a rule' );
+	await choose( user, dialog, 'When Baker answers', 'When it fits a rule' );
 	await user.type( dialog.getByRole( 'textbox', { name: 'What should Baker answer?' } ), 'Bread' );
 	let failSave!: ( error: Error ) => void;
 	connector.runSitesAction.mockReturnValueOnce(
@@ -283,10 +283,10 @@ async function choose(
 }
 
 it.each( [
-	[ {}, 'Answers when mentioned' ],
-	[ { respond: 'always' }, 'Answers everything' ],
-	[ { respond: 'always', criteria: 'Events' }, 'Answers when it fits a rule' ],
-	[ { respond: 'never' }, 'Never answers' ],
+	[ {}, 'When mentioned' ],
+	[ { respond: 'always' }, 'Every message' ],
+	[ { respond: 'always', criteria: 'Events' }, 'When it fits a rule' ],
+	[ { respond: 'never' }, 'Never' ],
 	[ { respond: 'always', start: 'command' }, 'Custom' ],
 	[ { respond: 'always', continue: 'future' }, 'Custom' ],
 	[ { respond: 'always', continue: 'judge' }, 'Custom' ],
@@ -296,20 +296,77 @@ it.each( [
 	expect( dialog.getByRole( 'combobox', { name: 'When Helper answers' } ) ).toHaveTextContent(
 		label
 	);
-	const hasRule = label === 'Answers when it fits a rule';
+	const hasRule = label === 'When it fits a rule';
 	expect( dialog.queryByRole( 'textbox' ) !== null ).toBe( hasRule );
-	expect( dialog.getByRole( 'button', { name: 'More options', expanded: false } ) ).toBeVisible();
+	expect( dialog.getByRole( 'button', { name: 'Advanced', expanded: false } ) ).toBeVisible();
 	expect(
 		dialog.queryByRole( 'combobox', { name: 'First message in the chat' } )
 	).not.toBeInTheDocument();
 	expect( dialog.getByRole( 'button', { name: 'Save' } ) ).toBeDisabled();
 	if ( ! hasRule ) return;
 	// Trying another setup doesn't lose the saved rule.
-	for ( const name of [ 'Answers when mentioned', label ] ) {
+	for ( const name of [ 'When mentioned', label ] ) {
 		await user.click( dialog.getByRole( 'combobox', { name: 'When Helper answers' } ) );
 		await user.click( await screen.findByRole( 'option', { name } ) );
 	}
 	expect( dialog.getByRole( 'textbox' ) ).toHaveValue( 'Events' );
+} );
+
+it( 'offers to answer replies too where every message still needs a mention', async () => {
+	const { user, dialog, connector } = await openMembers(
+		true,
+		{
+			policy: { respond: 'mention', start: 'mention', continue: 'eligible' },
+			overrides: {},
+			policySource: { respond: 'builtin', start: 'builtin', continue: 'builtin' },
+		},
+		{ channelId: '42', isMain: true }
+	);
+	await user.click( dialog.getByRole( 'button', { name: /^Helper/ } ) );
+	const answers = dialog.getByRole( 'combobox', { name: 'When Helper answers' } );
+	expect( answers ).toHaveTextContent( 'Same as everywhere' );
+	expect( dialog.getByText( 'Everywhere: When mentioned' ) ).toBeVisible();
+	await choose( user, dialog, 'When Helper answers', 'When mentioned' );
+	await user.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+	await waitFor( () => {
+		const [ , , input ] = connector.runSitesAction.mock.calls.find(
+			( [ , action ] ) => action === 'updateMember'
+		)!;
+		expect( JSON.parse( String( ( input as { policy: string } ).policy ) ) ).toMatchObject( {
+			respond: 'mention',
+			continue: 'addressed',
+		} );
+	} );
+} );
+
+it( 'replaces a Custom channel policy and can restore inheritance', async () => {
+	const { user, dialog, connector } = await openMembers(
+		true,
+		{
+			policy: { respond: 'always', start: 'command' },
+			overrides: { respond: 'always', start: 'command' },
+			policySource: { respond: 'channel', start: 'channel' },
+		},
+		{ channelId: '42', isMain: true }
+	);
+	const openBot = () => user.click( dialog.getByRole( 'button', { name: /^Helper/ } ) );
+	await openBot();
+	expect( dialog.getByRole( 'combobox', { name: 'When Helper answers' } ) ).toHaveTextContent(
+		'Custom'
+	);
+	await choose( user, dialog, 'When Helper answers', 'When mentioned' );
+	expect( dialog.getByRole( 'combobox', { name: 'When Helper answers' } ) ).toHaveTextContent(
+		'When mentioned'
+	);
+	await choose( user, dialog, 'When Helper answers', 'Same as everywhere' );
+	await user.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+	await waitFor( () =>
+		expect(
+			connector.runSitesAction.mock.calls.find(
+				( [ , action ] ) => action === 'updateMember'
+			)?.[ 2 ]
+		).toMatchObject( { bot: 'helper', channel: '42', policy: 'null' } )
+	);
 } );
 
 it( 'edits the audience with the keyboard and keeps other settings and people outside the chat', async () => {
@@ -319,7 +376,7 @@ it( 'edits the audience with the keyboard and keeps other settings and people ou
 		overrides: policy,
 	} );
 	await user.click( dialog.getByRole( 'button', { name: /^Helper/ } ) );
-	await user.click( dialog.getByRole( 'button', { name: 'More options' } ) );
+	await user.click( dialog.getByRole( 'button', { name: 'Advanced' } ) );
 	expect(
 		dialog.getByRole( 'combobox', { name: 'Messages it doesn’t answer' } )
 	).toHaveTextContent( 'Custom' );
@@ -346,7 +403,7 @@ it( 'edits the audience with the keyboard and keeps other settings and people ou
 it( 'changes how the bot handles first, later, and unanswered messages independently', async () => {
 	const { user, dialog, connector } = await openMembers( true );
 	await user.click( dialog.getByRole( 'button', { name: /^Helper/ } ) );
-	await user.click( dialog.getByRole( 'button', { name: 'More options' } ) );
+	await user.click( dialog.getByRole( 'button', { name: 'Advanced' } ) );
 	for ( const [ label, initial, next ] of [
 		[ 'First message in the chat', 'Answer a mention or command', 'Answer commands only' ],
 		[ 'Later messages in the chat', 'Answer any of them', 'Answer whoever started the chat' ],

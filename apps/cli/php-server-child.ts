@@ -66,10 +66,11 @@ const ROUTER_HELPER_PATHS = [
 ];
 const FINISH_INSTALL_PATH = path.resolve( import.meta.dirname, 'php', 'finish-install.php' );
 
-// A worker started after idle compiles WordPress again, which takes seconds on Windows, and
-// wp-admin and the editor send several requests at once after a pause. Long enough that
-// pauses while working keep the workers; a site left alone still drops to one.
-const PHP_WORKER_IDLE_TIMEOUT_MS = 10 * 60_000;
+// Each extra worker that served pages holds about 50 MB. A worker started after idle compiles
+// WordPress again, and wp-admin and the editor send several requests at once after a pause. That
+// takes seconds on Windows, so workers stay through pauses while working there. Elsewhere it takes
+// about a second, unless the computer is busy. A site left alone drops to one worker.
+const PHP_WORKER_IDLE_TIMEOUT_MS = ( process.platform === 'win32' ? 10 : 2 ) * 60_000;
 
 let phpWorkerPool: PhpWorkerPool | null = null;
 // One server per loopback address, all on the site's port.

@@ -28,7 +28,7 @@ import { openBlueprint } from '@studio/blueprints/node';
 
 ## Checking and reading a Blueprint
 
-`validateBlueprint( data )` checks data against Playground's Blueprint v1 schema and returns it as a `Blueprint`, or throws a translated message naming the first problem (`"name" is not a valid Blueprint property at /steps/2`). It checks the shape only: whether a plugin exists or a bundled file is in the zip shows when the Blueprint runs.
+`validateBlueprint( data )` checks data against Playground's Blueprint v1 schema and resolves to it as a `Blueprint`, or throws a translated message naming the first problem (`"name" is not a valid Blueprint property at /steps/2`). It checks the shape only: whether a plugin exists or a bundled file is in the zip shows when the Blueprint runs.
 
 `inspectBlueprint( blueprint )` reports what a Blueprint asks for, in its own terms: `title` and `description` from `meta`, the preferred `phpVersion` and `wpVersion` as written, `siteTitle` (`blogname`), `siteUrl` (the `defineSiteUrl` step), `login`, and `multisite`. Studio decides what to do with them, such as whether it supports that PHP version.
 

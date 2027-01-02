@@ -17,13 +17,16 @@ vi.mock( '../php-process', () => ( {
 // workers are still starting.
 const servers: net.Server[] = [];
 let ports: number[] = [];
+let children: ChildProcess[] = [];
 let pools: PhpWorkerPool[] = [];
 
 function createPool( count: number ) {
 	ports = [];
+	children = [];
 	const spawn = vi.fn( ( index: number, port: number ) => {
 		ports[ index ] = port;
 		const child = new EventEmitter() as ChildProcess;
+		children.push( child );
 		setImmediate( () => child.emit( 'spawn' ) );
 		return child;
 	} );
@@ -91,4 +94,42 @@ it( 'hands a queued request to the new worker when it is ready first', async () 
 	expect( await second.ready ).toBe( ports[ 1 ] );
 	first.release();
 	second.release();
+} );
+
+it( 'starts a killed worker again with the next request', async () => {
+	const { pool, spawn } = createPool( 1 );
+	const primaryPort = pool.startPrimary();
+	await boot( 0 );
+	await primaryPort;
+
+	const killed = pool.acquire( false );
+	await killed.ready;
+	const waiting = pool.acquire( false );
+	children[ 0 ].emit( 'exit', null, 'SIGKILL' );
+	expect( spawn ).toHaveBeenCalledOnce();
+
+	ports = [];
+	killed.release();
+	await boot( 0 );
+	expect( await waiting.ready ).toBe( ports[ 0 ] );
+	expect( spawn ).toHaveBeenCalledTimes( 2 );
+} );
+
+it( 'fails only the request whose worker dies while it starts', async () => {
+	const { pool } = createPool( 1 );
+	const primaryPort = pool.startPrimary();
+	await boot( 0 );
+	await primaryPort;
+	children[ 0 ].emit( 'exit', null, 'SIGKILL' );
+
+	const failed = pool.acquire( false );
+	await vi.waitFor( () => expect( children ).toHaveLength( 2 ) );
+	children[ 1 ].emit( 'exit', 1, null );
+	await expect( failed.ready ).rejects.toThrow();
+	failed.release();
+
+	ports = [];
+	const next = pool.acquire( false );
+	await boot( 0 );
+	expect( await next.ready ).toBe( ports[ 0 ] );
 } );

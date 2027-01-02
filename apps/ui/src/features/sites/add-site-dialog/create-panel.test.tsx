@@ -701,6 +701,11 @@ describe( 'Add site › blank setup', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Change…' } ) );
 		await within( dialog ).findByText( 'another' );
 		expect( screen.getByLabelText( 'Site folder' ) ).toHaveValue( '/projects/another' );
+		expect(
+			connector.trackEvent.mock.calls.filter(
+				( [ name ] ) => name === TRACKS_EVENTS.ADD_SITE_PATH_SELECTED
+			)
+		).toHaveLength( 2 );
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Remove' } ) );
 		await waitFor( () =>
 			expect( screen.getByLabelText( 'Site folder' ) ).toHaveAttribute( 'title', '/sites/Bakery' )
@@ -845,6 +850,11 @@ describe( 'Add site › blank setup', () => {
 		expect( within( dialog ).getByRole( 'textbox', { name: 'Instructions' } ) ).toBeVisible();
 		await createSite( dialog, 'Add site' );
 		await waitFor( () => expect( history.location.pathname ).toMatch( /^\/sessions\/|\/new$/ ) );
+		expect(
+			connector.trackEvent.mock.calls.filter(
+				( [ name ] ) => name === TRACKS_EVENTS.ADD_SITE_PATH_SELECTED
+			)
+		).toEqual( [ [ TRACKS_EVENTS.ADD_SITE_PATH_SELECTED, { flow_type: 'import' } ] ] );
 		expect( connector.createSite.mock.calls[ 0 ][ 0 ] ).not.toHaveProperty( 'flowType' );
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 	} );

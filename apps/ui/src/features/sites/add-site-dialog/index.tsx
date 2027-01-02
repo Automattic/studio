@@ -297,9 +297,12 @@ export function AddSiteDialog() {
 	useEffect( () => {
 		if ( ! addSite || ! pendingBlueprint ) return;
 		pendingBlueprintSlot.clear( pendingBlueprint );
+		if ( ! pendingBlueprint.fromLink ) {
+			trackAddSiteEvent( connector, TRACKS_EVENTS.ADD_SITE_PATH_SELECTED, { flow_type: 'import' } );
+		}
 		setIsBlueprintValid( true );
 		selectSetupSource( { type: 'blueprint', blueprint: pendingBlueprint } );
-	}, [ addSite, pendingBlueprint, selectSetupSource ] );
+	}, [ addSite, pendingBlueprint, selectSetupSource, connector ] );
 	useEffect( () => {
 		if ( ! addSite || ! pendingFolder ) return;
 		if ( view.name !== 'setup' || source.type === 'connect' ) {
@@ -427,7 +430,6 @@ export function AddSiteDialog() {
 			if ( request !== folderRequest.current ) return;
 			const validated = validateSelectedSitePath( folder, match !== -1, false );
 			if ( validated.error ) throw new Error( validated.error );
-			trackAddSiteEvent( connector, TRACKS_EVENTS.ADD_SITE_PATH_SELECTED, { flow_type: 'import' } );
 			setSource( { type: 'folder', folder } );
 			pendingSiteFolderSlot.set( folder );
 			showSetup();

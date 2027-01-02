@@ -98,6 +98,11 @@ export function useAddSiteVisit( {
 	briefDraftKey: string;
 } ) {
 	const connector = useConnector();
+	useEffect( () => {
+		if ( source.type === 'folder' ) {
+			trackAddSiteEvent( connector, TRACKS_EVENTS.ADD_SITE_PATH_SELECTED, { flow_type: 'import' } );
+		}
+	}, [ connector, source ] );
 	const entry = useLocation( { select: ( location ) => location.state.addSiteEntry } );
 	const visit = useRef< {
 		entryPoint: string;

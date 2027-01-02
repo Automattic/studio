@@ -117,11 +117,17 @@ describe( 'Live preview links', () => {
 			</StartSiteContext.Provider>
 		);
 		const retry = await screen.findByRole( 'button', { name: 'Try again' } );
-		connector.listAccountSites.mockResolvedValue( [] );
+		const pending = deferred< [] >();
+		connector.listAccountSites.mockReturnValue( pending.promise );
 		fireEvent.click( retry );
-		expect( connector.trackEvent ).toHaveBeenCalledWith( TRACKS_EVENTS.NO_SITES_ACTION_CLICKED, {
-			action: 'try_again',
-		} );
+		expect( await screen.findByRole( 'button', { name: 'Try again', busy: true } ) ).toBe( retry );
+		fireEvent.click( retry );
+		pending.resolve( [] );
+		expect(
+			connector.trackEvent.mock.calls.filter(
+				( [ name ] ) => name === TRACKS_EVENTS.NO_SITES_ACTION_CLICKED
+			)
+		).toEqual( [ [ TRACKS_EVENTS.NO_SITES_ACTION_CLICKED, { action: 'try_again' } ] ] );
 		await waitFor( () =>
 			expect( screen.queryByRole( 'button', { name: 'Try again' } ) ).not.toBeInTheDocument()
 		);

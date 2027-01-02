@@ -67,7 +67,9 @@ function NoSitesContent() {
 			void navigate( { to: '/', search: true, replace: true } );
 		}
 	}, [ hasSites, addSite, navigate ] );
-	const loadFailed = ( sites.isError || ( !! startSite && live.isError ) ) && ! hasSites;
+	const [ retrying, setRetrying ] = useState( false );
+	const loadFailed =
+		( retrying || sites.isError || ( !! startSite && live.isError ) ) && ! hasSites;
 	const screen = loadFailed ? 'error' : 'start_here';
 	const visible =
 		! settings &&
@@ -85,13 +87,14 @@ function NoSitesContent() {
 				</EmptyHeader>
 				<EmptyContent>
 					<Button
-						loading={ sites.isFetching }
+						loading={ retrying || sites.isFetching }
 						onClick={ () => {
 							trackAddSiteEvent( connector, TRACKS_EVENTS.NO_SITES_ACTION_CLICKED, {
 								action: 'try_again',
 							} );
-							if ( live.isError && startSite ) live.retryFailed();
-							else void sites.refetch();
+							setRetrying( true );
+							const retry = live.isError && startSite ? live.retryFailed() : sites.refetch();
+							void retry.finally( () => setRetrying( false ) );
 						} }
 					>
 						{ __( 'Try again' ) }

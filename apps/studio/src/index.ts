@@ -35,7 +35,6 @@ import { isVoiceInputEnabled } from '@studio/common/lib/voice-input';
 import { updateSiteMetadata } from '@studio/common/sites/metadata';
 import { closeKeptSshConnections, ownKeptSshConnections } from '@studio/providers/ssh-owner';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { installExtension, REACT_DEVELOPER_TOOLS } from 'electron-devtools-installer';
 import { IPC_VOID_HANDLERS } from 'src/constants';
 import * as ipcHandlers from 'src/ipc-handlers';
 import { markAppQuitting } from 'src/ipc-utils';
@@ -589,13 +588,16 @@ async function appBoot() {
 	app.on( 'ready', async () => {
 		const savedLocale = await getSavedLocale();
 		const locale = savedLocale ?? getSupportedLocale();
-		loadLocaleData( locale );
+		await loadLocaleData( locale );
 		// The locale may have been changed outside the app (e.g. from `studio ui`).
 		if ( savedLocale ) {
 			setMacAppLanguage( savedLocale );
 		}
 		if ( process.env.NODE_ENV === 'development' ) {
 			try {
+				const { installExtension, REACT_DEVELOPER_TOOLS } = await import(
+					'electron-devtools-installer'
+				);
 				await installExtension( REACT_DEVELOPER_TOOLS );
 				await launchExtensionBackgroundWorkers();
 			} catch ( error ) {

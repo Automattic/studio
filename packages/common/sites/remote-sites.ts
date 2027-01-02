@@ -1,7 +1,6 @@
 import { readConfig } from '@studio/common/lib/config/store';
 import { getSnapshotExpiry, isWpcomPreview, isSnapshotExpired } from '@studio/common/lib/snapshots';
 import { getProvider } from '@studio/providers';
-import { sendToAgent } from './send-to-agent';
 import { __, sprintf } from '@wordpress/i18n';
 import { forgetRejectedConfig, readFreshProviderConfig } from '@studio/common/lib/provider-config';
 import { normalizeHostname } from '@studio/common/lib/normalize-hostname';
@@ -321,6 +320,7 @@ export async function sendSiteConversationMessage(
 		throw new Error( `${ getProvider( provider.id ).label } sites have no conversations.` );
 	}
 	const options = { agentId, sessionId: conversationId, client, mentions, files, answer };
+	const { sendToAgent } = await import( './send-to-agent' );
 	await sendToAgent( agent( await config( provider ), id, options ), text );
 }
 

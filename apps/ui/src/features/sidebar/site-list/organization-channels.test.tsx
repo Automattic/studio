@@ -81,6 +81,66 @@ it.each( [ { channelId: '2' }, { ownerSiteId: 'one' }, {} ] )(
 	}
 );
 
+it( 'saves bots from the sidebar without creating the local channel’s main chat', async () => {
+	let overrides = {};
+	const connector = createFakeConnector(
+		{ user: TEST_USER, sites: [ makeSite( { id: 'one' } ) ], preferences: { multiplayer: true } },
+		{
+			getOrganizationChannels: async () => [ { id: '2', name: 'Planning' } ],
+			changeOrganizationChannel: async () => ( { channels: [ { id: '2', name: 'Planning' } ] } ),
+			getOrganizationBots: async () => [ { id: 'helper', name: 'Helper' } ],
+			getOrganizationChatMembers: async ( { changes } ) => {
+				if ( changes ) overrides = changes.helper ?? {};
+				return { helper: { policy: { respond: 'mention', ...overrides }, overrides } };
+			},
+		}
+	);
+	const { user, history } = renderApp( { connector, path: '/sites/one' } );
+	const location = history.location.pathname;
+	await user.click( await screen.findByRole( 'button', { name: 'Channel actions for Planning' } ) );
+	await user.click( await screen.findByRole( 'menuitem', { name: 'Bots in this channel' } ) );
+	const dialog = within( await screen.findByRole( 'dialog', { name: 'Bots in this channel' } ) );
+	await user.click( await dialog.findByRole( 'button', { name: /^Helper/ } ) );
+	expect( dialog.queryByRole( 'combobox', { name: 'Where bots answer' } ) ).not.toBeInTheDocument();
+	await user.click( dialog.getByRole( 'combobox', { name: 'When Helper answers' } ) );
+	await user.click( await screen.findByRole( 'option', { name: 'When it fits a rule' } ) );
+	const rule = dialog.getByRole( 'textbox', { name: 'What should Helper answer?' } );
+	await user.type( rule, 'Questions about bread' );
+	const settings = dialog.getByRole( 'button', { name: 'Edit bot everywhere' } );
+	await user.click( settings );
+	await screen.findByRole( 'dialog', { name: 'Edit bot' } );
+	await user.keyboard( '{Escape}' );
+	await waitFor( () => expect( settings ).toHaveFocus() );
+	expect( rule ).toHaveValue( 'Questions about bread' );
+	await user.keyboard( '{Escape}' );
+	const discard = within( await screen.findByRole( 'alertdialog', { name: 'Discard changes?' } ) );
+	await user.click( discard.getByRole( 'button', { name: 'Cancel' } ) );
+	await user.click( dialog.getByRole( 'combobox', { name: 'When Helper answers' } ) );
+	await user.click( await screen.findByRole( 'option', { name: 'Never' } ) );
+	await user.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+	await waitFor( () =>
+		expect(
+			screen.queryByRole( 'dialog', { name: 'Bots in this channel' } )
+		).not.toBeInTheDocument()
+	);
+	expect( connector.getOrganizationChatMembers ).toHaveBeenCalledWith( { channel: '2' } );
+	expect( connector.getOrganizationChatMembers ).toHaveBeenCalledWith( {
+		channel: '2',
+		changes: { helper: expect.objectContaining( { respond: 'never' } ) },
+	} );
+	expect( history.location.pathname ).toBe( location );
+	expect( connector.createSession ).not.toHaveBeenCalled();
+	expect( await connector.getSessions() ).toEqual( [] );
+
+	await user.click( screen.getByRole( 'button', { name: 'Planning' } ) );
+	await user.click( await screen.findByRole( 'button', { name: 'Members' } ) );
+	const members = within( await screen.findByRole( 'dialog', { name: 'Members' } ) );
+	await user.click( await members.findByRole( 'button', { name: /^Helper/ } ) );
+	expect( members.getByRole( 'combobox', { name: 'When Helper answers' } ) ).toHaveTextContent(
+		'Never'
+	);
+} );
+
 it( 'adds the first channel, reopens its main chat after reload, and lists only sent threads', async () => {
 	const channels: { id: string; name: string }[] = [];
 	const connector = createFakeConnector(

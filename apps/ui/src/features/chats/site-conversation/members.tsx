@@ -23,7 +23,14 @@ import { useMutation } from '@tanstack/react-query';
 import { ChevronDownIcon, PlusIcon, UsersIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import {
+	useRef,
+	useState,
+	type ComponentProps,
+	type FormEvent,
+	type ReactNode,
+	type RefObject,
+} from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
 import { memberKey } from '@/data/queries/use-site-members';
 import { ConfirmDialog } from '@/features/dialogs';
@@ -101,7 +108,23 @@ export function MembersButton( { children }: { children: ( close: () => void ) =
 	);
 }
 
-type SaveMembers = ReturnType< typeof useMutation< void, Error, Changes > >;
+/** Says which part of a save failed, and why. */
+class PartialSaveError extends Error {
+	constructor(
+		message: string,
+		readonly reason: unknown
+	) {
+		super( message );
+	}
+}
+
+const saveFailure = ( error: Error ) =>
+	error instanceof PartialSaveError
+		? { title: error.message, description: errorMessage( error.reason ) }
+		: { title: __( 'Couldn’t save changes' ), description: error.message };
+
+type SaveInput = { policies: Changes; saveReplies?: () => Promise< void > };
+type SaveMembers = ReturnType< typeof useMutation< void, Error, SaveInput > >;
 
 export function MembersDialog( {
 	members,
@@ -115,10 +138,13 @@ export function MembersDialog( {
 	channelName,
 	thread = false,
 	everywhere = false,
+	botsOnly = false,
+	channelReplies,
+	renderBotSettings,
 	loadingLabel = __( 'Loading members…' ),
 }: {
 	members: { data?: SiteMembers; error?: Error | null };
-	onSave?: ( policies: Changes ) => Promise< void >;
+	onSave?: ( policies: Changes, onSaved?: ( bot: string ) => void ) => Promise< void >;
 	manage?: ManageMembers;
 	showBotAccess?: boolean;
 	/** The key of the member to start at. */
@@ -129,6 +155,13 @@ export function MembersDialog( {
 	channelName?: string;
 	thread?: boolean;
 	everywhere?: boolean;
+	botsOnly?: boolean;
+	channelReplies?: {
+		render: ( pending: boolean ) => ReactNode;
+		save?: () => Promise< void >;
+		canUpdate: boolean;
+	};
+	renderBotSettings?: ( bot: Bot ) => ReactNode;
 	loadingLabel?: string;
 } ) {
 	const [ drafts, setDrafts ] = useState< Record< string, Draft > >( {} );
@@ -141,10 +174,33 @@ export function MembersDialog( {
 		onClose();
 	};
 	const save = useMutation( {
-		mutationFn: onSave,
+		mutationFn: async ( { policies, saveReplies }: SaveInput ) => {
+			const forgetDraft = ( id: string ) =>
+				setDrafts( ( current ) => {
+					const next = { ...current };
+					delete next[ id ];
+					return next;
+				} );
+			const savePolicies = async () => {
+				if ( ! Object.keys( policies ).length ) return;
+				await onSave?.( policies, botsOnly ? forgetDraft : undefined );
+			};
+			if ( ! botsOnly ) return savePolicies();
+			const [ answers, replies ] = await Promise.allSettled( [ savePolicies(), saveReplies?.() ] );
+			if ( answers.status === 'rejected' )
+				throw new PartialSaveError(
+					replies.status === 'rejected'
+						? __( 'Couldn’t save when or where bots answer' )
+						: __( 'Couldn’t save when bots answer' ),
+					answers.reason
+				);
+			if ( replies.status === 'rejected' )
+				throw new PartialSaveError( __( 'Couldn’t save where bots answer' ), replies.reason );
+		},
 		onError: ( error ) => {
 			if ( closed.current ) {
-				toast.error( __( 'Couldn’t save changes' ), { description: error.message } );
+				const { title, description } = saveFailure( error );
+				toast.error( title, { description } );
 			}
 		},
 	} );
@@ -171,6 +227,8 @@ export function MembersDialog( {
 							? __( 'Add members' )
 							: everywhere
 							? __( 'When the bot answers' )
+							: botsOnly
+							? __( 'Bots in this channel' )
 							: __( 'Members' ) }
 					</DialogTitle>
 					{ ! adding && ( everywhere || channelName || thread ) && (
@@ -199,15 +257,32 @@ export function MembersDialog( {
 						members={ members.data.members }
 						onDone={ () => setAdding( false ) }
 					/>
-				) : members.data ? (
+				) : members.data || channelReplies ? (
 					<Members
 						data={ members.data }
+						botsOnly={ botsOnly }
+						channelReplies={ channelReplies }
+						renderBotSettings={ renderBotSettings }
+						status={
+							! members.data &&
+							( members.error ? (
+								<Alert variant="destructive">
+									<AlertTitle>{ __( 'Couldn’t load bots' ) }</AlertTitle>
+									<AlertDescription>{ members.error.message }</AlertDescription>
+								</Alert>
+							) : (
+								<p role="status" className={ styles.loading }>
+									<Spinner />
+									{ loadingLabel }
+								</p>
+							) )
+						}
 						local={ local }
 						channel={ !! channelName }
 						everywhere={ everywhere }
 						startAt={ adding === undefined ? member : undefined }
 						showBotAccess={ showBotAccess }
-						manage={ members.data.canUpdate ? manage : undefined }
+						manage={ members.data?.canUpdate ? manage : undefined }
 						onAdd={ () => setAdding( true ) }
 						focusAdd={ adding === false }
 						settings={
@@ -229,7 +304,9 @@ export function MembersDialog( {
 					/>
 				) : members.error ? (
 					<Alert variant="destructive">
-						<AlertTitle>{ __( 'Couldn’t load members' ) }</AlertTitle>
+						<AlertTitle>
+							{ botsOnly ? __( 'Couldn’t load bots' ) : __( 'Couldn’t load members' ) }
+						</AlertTitle>
 						<AlertDescription>{ members.error.message }</AlertDescription>
 					</Alert>
 				) : (
@@ -262,7 +339,11 @@ export function MembersDialog( {
 }
 
 function Members( {
-	data: { members, canUpdate },
+	data,
+	botsOnly,
+	channelReplies,
+	renderBotSettings,
+	status,
 	local,
 	channel,
 	everywhere,
@@ -273,7 +354,11 @@ function Members( {
 	focusAdd,
 	settings,
 }: {
-	data: SiteMembers;
+	data?: SiteMembers;
+	botsOnly: boolean;
+	channelReplies?: ComponentProps< typeof MembersDialog >[ 'channelReplies' ];
+	renderBotSettings?: ( bot: Bot ) => ReactNode;
+	status?: ReactNode;
 	local: boolean;
 	channel: boolean;
 	everywhere: boolean;
@@ -289,14 +374,15 @@ function Members( {
 		onSaved: () => void;
 	};
 } ) {
+	const { members = [], canUpdate = false } = data ?? {};
 	const { drafts = {}, save, onSaved } = settings ?? {};
 	const [ filter, setFilter ] = useState< Filter >( 'all' );
 	const [ openMember, setOpenMember ] = useState( startAt );
 	const [ removing, setRemoving ] = useState< SiteMember >();
 	const addButton = useRef< HTMLButtonElement >( null );
 	const bots = members.filter( ( member ) => member.type === 'bot' );
-	const hasBoth = bots.length > 0 && bots.length < members.length;
-	const shown = members
+	const hasBoth = ! botsOnly && bots.length > 0 && bots.length < members.length;
+	const shown = ( botsOnly ? bots : members )
 		.filter( ( { type } ) => ! hasBoth || filter === 'all' || type === filter )
 		.sort( ( a, b ) => a.name.localeCompare( b.name ) );
 	const changes = Object.fromEntries(
@@ -309,17 +395,22 @@ function Members( {
 		const draft = drafts[ id ];
 		return draft?.editingRule && ! draft.reset && isRuleDraft( draft.answers );
 	} );
+	const saveReplies = channelReplies?.canUpdate ? channelReplies.save : undefined;
+	const hasChanges = !! saveReplies || ( canUpdate && Object.keys( changes ).length > 0 );
 	const submit = ( event: FormEvent ) => {
+		if ( event.target !== event.currentTarget ) return;
 		event.preventDefault();
-		if ( canUpdate && save && ! save.isPending && ! missingRule && Object.keys( changes ).length )
-			save.mutate( changes, { onSuccess: onSaved } );
+		if ( save && ! save.isPending && ! ( canUpdate && missingRule ) && hasChanges )
+			save.mutate( { policies: canUpdate ? changes : {}, saveReplies }, { onSuccess: onSaved } );
 	};
 	const editing = shown.some(
 		( { type, id } ) => type === 'bot' && memberKey( { type, id } ) === openMember
 	);
-	const hasChanges = Object.keys( changes ).length > 0;
 	return (
 		<form className={ styles.members } onSubmit={ submit }>
+			{ channelReplies?.render( !! save?.isPending ) }
+			{ status }
+			{ botsOnly && data && ! bots.length && <p>{ __( 'There are no bots in this channel.' ) }</p> }
 			{ hasBoth && (
 				<Tabs value={ filter } onValueChange={ setFilter }>
 					<TabsList variant="scope" aria-label={ __( 'Show' ) }>
@@ -332,69 +423,73 @@ function Members( {
 					</TabsList>
 				</Tabs>
 			) }
-			<ul className={ styles.list }>
-				{ shown.map( ( member ) => {
-					const key = memberKey( member );
-					const row = {
-						member,
-						showBotAccess,
-						open: openMember === key,
-						autoFocus: startAt === key,
-						onToggle: () => setOpenMember( openMember === key ? undefined : key ),
-					};
-					const remove = manage?.canRemove( member ) ? (
-						<Button
-							variant="outline"
-							className={ styles.remove }
-							disabled={ save?.isPending }
-							onClick={ () => setRemoving( member ) }
-						>
-							{ manage.thread ? __( 'Remove from thread' ) : __( 'Remove from channel' ) }
-						</Button>
-					) : null;
-					return (
-						<li key={ key }>
-							{ member.type === 'bot' && settings ? (
-								<MemberRow { ...row }>
-									<BotAnswers
-										bot={ member }
-										members={ members }
-										local={ local }
-										everywhere={ everywhere }
-										inherits={ channel && member.policySource !== undefined }
-										answers={ drafts[ member.id ]?.answers ?? effectiveAnswers( member.policy ) }
-										unchanged={ ! drafts[ member.id ] }
-										reset={ !! drafts[ member.id ]?.reset }
-										onReset={ () =>
-											settings.onDraft( member, {
-												answers: drafts[ member.id ]?.answers ?? effectiveAnswers( member.policy ),
-												reset: ! drafts[ member.id ]?.reset,
-											} )
-										}
-										readOnly={ ! canUpdate }
-										disabled={ settings.save.isPending }
-										onChange={ ( answers, edit ) =>
-											settings.onDraft( member, { answers, reset: false, ...edit } )
-										}
-										draftRule={
-											drafts[ member.id ] &&
-											( drafts[ member.id ].ruleText ?? ruleText( drafts[ member.id ].baseline ) )
-										}
-										editingRule={ drafts[ member.id ]?.editingRule }
-									/>
-									{ remove }
-								</MemberRow>
-							) : remove ? (
-								<MemberRow { ...row }>{ remove }</MemberRow>
-							) : (
-								<span className={ clsx( styles.name, styles.person ) }>
-									<MemberName member={ member } />
-								</span>
-							) }
-						</li>
-					);
-				} ) }
-			</ul>
+			{ ( shown.length > 0 || ! botsOnly ) && (
+				<ul className={ styles.list }>
+					{ shown.map( ( member ) => {
+						const key = memberKey( member );
+						const row = {
+							member,
+							showBotAccess,
+							open: openMember === key,
+							autoFocus: startAt === key,
+							onToggle: () => setOpenMember( openMember === key ? undefined : key ),
+						};
+						const remove = manage?.canRemove( member ) ? (
+							<Button
+								variant="outline"
+								className={ styles.remove }
+								disabled={ save?.isPending }
+								onClick={ () => setRemoving( member ) }
+							>
+								{ manage.thread ? __( 'Remove from thread' ) : __( 'Remove from channel' ) }
+							</Button>
+						) : null;
+						return (
+							<li key={ key }>
+								{ member.type === 'bot' && settings ? (
+									<MemberRow { ...row }>
+										<BotAnswers
+											bot={ member }
+											members={ members }
+											local={ local }
+											everywhere={ everywhere }
+											inherits={ channel && member.policySource !== undefined }
+											answers={ drafts[ member.id ]?.answers ?? effectiveAnswers( member.policy ) }
+											unchanged={ ! drafts[ member.id ] }
+											reset={ !! drafts[ member.id ]?.reset }
+											onReset={ () =>
+												settings.onDraft( member, {
+													answers:
+														drafts[ member.id ]?.answers ?? effectiveAnswers( member.policy ),
+													reset: ! drafts[ member.id ]?.reset,
+												} )
+											}
+											readOnly={ ! canUpdate }
+											disabled={ settings.save.isPending }
+											onChange={ ( answers, edit ) =>
+												settings.onDraft( member, { answers, reset: false, ...edit } )
+											}
+											draftRule={
+												drafts[ member.id ] &&
+												( drafts[ member.id ].ruleText ?? ruleText( drafts[ member.id ].baseline ) )
+											}
+											editingRule={ drafts[ member.id ]?.editingRule }
+										/>
+										{ renderBotSettings?.( member ) }
+										{ remove }
+									</MemberRow>
+								) : remove ? (
+									<MemberRow { ...row }>{ remove }</MemberRow>
+								) : (
+									<span className={ clsx( styles.name, styles.person ) }>
+										<MemberName member={ member } />
+									</span>
+								) }
+							</li>
+						);
+					} ) }
+				</ul>
+			) }
 			{ manage && (
 				<Button
 					ref={ addButton }
@@ -435,11 +530,11 @@ function Members( {
 			) }
 			{ save?.error && (
 				<Alert variant="destructive">
-					<AlertTitle>{ __( 'Couldn’t save changes' ) }</AlertTitle>
-					<AlertDescription>{ save.error.message }</AlertDescription>
+					<AlertTitle>{ saveFailure( save.error ).title }</AlertTitle>
+					<AlertDescription>{ saveFailure( save.error ).description }</AlertDescription>
 				</Alert>
 			) }
-			{ save && canUpdate && ( editing || hasChanges ) && (
+			{ save && ( hasChanges || ( canUpdate && editing ) || channelReplies?.canUpdate ) && (
 				<DialogFooter>
 					<DialogClose render={ <Button variant="outline" /> }>{ __( 'Cancel' ) }</DialogClose>
 					<Button
@@ -447,7 +542,7 @@ function Members( {
 						type="submit"
 						loadingMode="replace"
 						loading={ save.isPending }
-						disabled={ ! hasChanges || missingRule }
+						disabled={ ! hasChanges || ( canUpdate && missingRule ) }
 					>
 						{ __( 'Save' ) }
 					</Button>

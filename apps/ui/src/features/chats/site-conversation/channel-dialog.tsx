@@ -104,30 +104,6 @@ export function ChannelDialog( {
 	const siteHasInstructions = useHasChannelInstructions( site );
 	const hasInstructions =
 		!! local || ( channel ? channel.instructions !== undefined : siteHasInstructions );
-	const defaultReply = useSiteBotReplyDefault( site, channel );
-	const replyLabels = {
-		'per-message': __( 'In a new thread' ),
-		none: __( 'In the channel' ),
-		'existing-only': __( 'Only in threads people start' ),
-	};
-	const replyOptions = [
-		{
-			value: 'default',
-			label: defaultReply
-				? sprintf(
-						channel?.parentId
-							? /* translators: %s: where bots answer by default. */ __(
-									'Parent channel’s default (%s)'
-							  )
-							: /* translators: %s: where bots answer by default. */ __( 'Site default (%s)' ),
-						replyLabels[ defaultReply ]
-				  )
-				: channel?.parentId
-				? __( 'Parent channel’s default' )
-				: __( 'Site default' ),
-		},
-		...Object.entries( replyLabels ).map( ( [ value, label ] ) => ( { value, label } ) ),
-	];
 	const linkedSites = new Map< string, string >( [ [ 'none', __( 'No site' ) ] ] );
 	for ( const row of liveSites ) {
 		const url = normalizeChannelSiteUrl( row.url );
@@ -302,22 +278,14 @@ export function ChannelDialog( {
 											setValues( { ...values, visibility } )
 										}
 									/>
-									<ChannelSelect
-										id={ `${ id }-replies` }
-										label={ __( 'Where bots answer' ) }
-										value={ values.botReplies ?? 'default' }
-										disabled={ disabled }
-										items={ replyOptions }
-										onChange={ ( value ) =>
-											setValues( {
-												...values,
-												botReplies:
-													value === 'default'
-														? null
-														: ( value as SiteChannelSettings[ 'botReplies' ] ),
-											} )
-										}
-									/>
+									{ ! channel && (
+										<BotRepliesField
+											site={ site }
+											value={ values.botReplies }
+											disabled={ disabled }
+											onChange={ ( botReplies ) => setValues( { ...values, botReplies } ) }
+										/>
+									) }
 								</FieldGroup>
 							</CollapsiblePanel>
 						) }
@@ -344,6 +312,55 @@ export function ChannelDialog( {
 				</form>
 			</DialogContent>
 		</Dialog>
+	);
+}
+
+export function BotRepliesField( {
+	site,
+	channel,
+	value,
+	disabled,
+	onChange,
+}: {
+	site?: SiteDetails;
+	channel?: SiteChannel;
+	value: SiteChannelSettings[ 'botReplies' ];
+	disabled: boolean;
+	onChange: ( value: SiteChannelSettings[ 'botReplies' ] ) => void;
+} ) {
+	const id = useId();
+	const defaultReply = useSiteBotReplyDefault( site, channel );
+	const replyLabels = {
+		'per-message': __( 'In a new thread' ),
+		none: __( 'In the channel' ),
+		'existing-only': __( 'Only in threads people start' ),
+	};
+	const defaultLabel = defaultReply
+		? sprintf(
+				channel?.parentId
+					? /* translators: %s: where bots answer by default. */ __(
+							'Parent channel’s default (%s)'
+					  )
+					: /* translators: %s: where bots answer by default. */ __( 'Site default (%s)' ),
+				replyLabels[ defaultReply ]
+		  )
+		: channel?.parentId
+		? __( 'Parent channel’s default' )
+		: __( 'Site default' );
+	return (
+		<ChannelSelect
+			id={ id }
+			label={ __( 'Where bots answer' ) }
+			value={ value ?? 'default' }
+			disabled={ disabled }
+			items={ [
+				{ value: 'default', label: defaultLabel },
+				...Object.entries( replyLabels ).map( ( [ value, label ] ) => ( { value, label } ) ),
+			] }
+			onChange={ ( next ) =>
+				onChange( next === 'default' ? null : ( next as keyof typeof replyLabels ) )
+			}
+		/>
 	);
 }
 

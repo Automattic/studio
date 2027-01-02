@@ -278,6 +278,10 @@ async function runOrganizationCommand(
 
 export const chatMembersInputSchema = z.object( {
 	session: z.string().uuid().optional(),
+	channel: z
+		.string()
+		.regex( /^[1-9]\d*$/ )
+		.optional(),
 	site: z.string().min( 1 ).optional(),
 	changes: z
 		.record( z.string().regex( /^[a-z0-9_-]{1,185}$/ ), chatPolicySchema.nullable() )

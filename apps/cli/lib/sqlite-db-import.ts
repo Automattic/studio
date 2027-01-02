@@ -4,9 +4,8 @@ import path from 'node:path';
 import { __, sprintf } from '@wordpress/i18n';
 import { needsSqliteSetup } from 'cli/lib/sqlite-integration';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
-import type { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSyncOptions } from 'node:sqlite';
 
-const SQLITE_SIDECARS = [ '-wal', '-shm' ] as const;
 const SQLITE_BUSY_TIMEOUT_MS = 5000;
 
 export type SqliteDbImportResult = {
@@ -38,6 +37,10 @@ export async function maybeImportSqliteDatabase(
 }
 
 export function parseDbImportArgs( args: string[] ): DbImportRequest | null {
+	// WP-CLI documents the command.
+	if ( args.includes( '--help' ) ) {
+		return null;
+	}
 	const positional: string[] = [];
 	let skipOptimization = false;
 
@@ -62,7 +65,11 @@ export function parseDbImportArgs( args: string[] ): DbImportRequest | null {
 	};
 }
 
-export function looksLikeMysqlDump( sql: string ): boolean {
+/**
+ * Whether a file SQLite refused is a MySQL dump, to say so. It can't decide that before the import:
+ * the tables the SQLite driver adds to a site, and posts about MySQL, hold the same words.
+ */
+function looksLikeMysqlDump( sql: string ): boolean {
 	if (
 		/^\s*--\s+(MySQL|MariaDB) dump/im.test( sql ) ||
 		/\/\*!\d{5}/.test( sql ) ||
@@ -102,20 +109,11 @@ async function importSqliteDatabase(
 			request.file === '-'
 				? await readStream( stdin )
 				: await fs.promises.readFile( resolveImportPath( site.path, request.file ), 'utf8' );
-	} catch {
-		return fail( sprintf( __( 'Import file missing or not readable: %s' ), importedFrom ) );
-	}
-
-	if ( looksLikeMysqlDump( contents ) ) {
+	} catch ( error ) {
 		return fail(
-			sprintf(
-				/* translators: 1: SQL dump path, 2: the same path for the studio import command */
-				__(
-					"'%1$s' is a MySQL dump. WordPress Studio SQLite sites cannot import MySQL dumps with `wp db import`. Use `studio import %2$s` instead."
-				),
-				importedFrom,
-				importedFrom
-			)
+			`${ sprintf( __( 'Import file missing or not readable: %s' ), importedFrom ) } (${
+				error instanceof Error ? error.message : String( error )
+			})`
 		);
 	}
 
@@ -123,46 +121,63 @@ async function importSqliteDatabase(
 		return fail( __( 'SQLite dot-commands are not allowed in import files.' ) );
 	}
 
-	const backupDir = await fs.promises.mkdtemp( path.join( os.tmpdir(), 'studio-db-import-' ) );
-	const backupPath = path.join( backupDir, 'backup.sqlite' );
-	let database: DatabaseSync | undefined;
+	// The import runs on a copy, which replaces the site's database only once it has worked.
+	const tempDir = await fs.promises.mkdtemp( path.join( os.tmpdir(), 'studio-db-import-' ) );
+	const copyPath = path.join( tempDir, 'import.sqlite' );
+	const { DatabaseSync } = await import( 'node:sqlite' );
 
 	try {
-		const { backup, DatabaseSync } = await import( 'node:sqlite' );
-		database = new DatabaseSync( dbPath, { timeout: SQLITE_BUSY_TIMEOUT_MS } );
-		database.exec( `PRAGMA busy_timeout = ${ SQLITE_BUSY_TIMEOUT_MS }` );
-		await backup( database, backupPath );
-
+		await copyDatabase( dbPath, copyPath );
+		// A SQLite dump writes to `sqlite_sequence`, which Node's defensive mode refuses. `@types/node`
+		// doesn't know the option yet.
+		const copy = new DatabaseSync( copyPath, { defensive: false } as DatabaseSyncOptions );
 		try {
 			if ( ! request.skipOptimization ) {
-				database.exec( 'PRAGMA foreign_keys=OFF' );
-				database.exec( 'PRAGMA ignore_check_constraints=ON' );
-				database.exec( 'PRAGMA synchronous=OFF' );
+				copy.exec( 'PRAGMA foreign_keys=OFF' );
+				copy.exec( 'PRAGMA ignore_check_constraints=ON' );
+				copy.exec( 'PRAGMA synchronous=OFF' );
 			}
-			database.exec( transformImportSql( contents ) );
+			copy.exec( transformImportSql( contents ) );
 		} catch ( error ) {
-			closeDatabase( database );
-			database = undefined;
-			await restoreDatabase( dbPath, backupPath );
-			return fail( importFailureMessage( importedFrom, error ) );
+			return fail(
+				looksLikeMysqlDump( contents )
+					? mysqlDumpMessage( request.file, importedFrom )
+					: importFailureMessage( importedFrom, error )
+			);
+		} finally {
+			copy.close();
 		}
-
+		await copyDatabase( copyPath, dbPath );
 		return {
 			exitCode: 0,
 			stdout: sprintf( __( "Success: Imported from '%s'." ), importedFrom ) + '\n',
 			stderr: '',
 		};
-	} catch ( error ) {
-		closeDatabase( database );
-		database = undefined;
-		if ( fs.existsSync( backupPath ) ) {
-			await restoreDatabase( dbPath, backupPath );
-		}
-		throw error;
 	} finally {
-		closeDatabase( database );
-		await fs.promises.rm( backupDir, { recursive: true, force: true } );
+		await fs.promises.rm( tempDir, { recursive: true, force: true } );
 	}
+}
+
+// SQLite copies it in one transaction, so a site that is running never reads half of it.
+async function copyDatabase( from: string, to: string ): Promise< void > {
+	const { backup, DatabaseSync } = await import( 'node:sqlite' );
+	const source = new DatabaseSync( from, { timeout: SQLITE_BUSY_TIMEOUT_MS } );
+	try {
+		await backup( source, to );
+	} finally {
+		source.close();
+	}
+}
+
+function mysqlDumpMessage( file: string, importedFrom: string ): string {
+	return sprintf(
+		/* translators: 1: SQL dump path, 2: the same path for the studio import command */
+		__(
+			"'%1$s' is a MySQL dump, which `wp db import` can't read on this site. The existing database was left unchanged. Use `studio import %2$s` instead."
+		),
+		importedFrom,
+		file === '-' ? __( '<file>' ) : file
+	);
 }
 
 function fail( message: string ): SqliteDbImportResult {
@@ -208,24 +223,6 @@ function transformImportSql( contents: string ): string {
 		/\bCREATE UNIQUE INDEX (?!IF NOT EXISTS\b)/gi,
 		'CREATE UNIQUE INDEX IF NOT EXISTS '
 	);
-}
-
-async function restoreDatabase( dbPath: string, backupPath: string ): Promise< void > {
-	await fs.promises.copyFile( backupPath, dbPath );
-	for ( const suffix of SQLITE_SIDECARS ) {
-		await fs.promises.rm( `${ dbPath }${ suffix }`, { force: true } );
-	}
-}
-
-function closeDatabase( database: DatabaseSync | undefined ): void {
-	if ( ! database ) {
-		return;
-	}
-	try {
-		database.close();
-	} catch {
-		// The import already failed; restore still needs the handle released.
-	}
 }
 
 async function readStream( stream: NodeJS.ReadableStream ): Promise< string > {

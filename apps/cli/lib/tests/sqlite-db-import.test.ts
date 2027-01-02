@@ -6,11 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-	looksLikeMysqlDump,
-	maybeImportSqliteDatabase,
-	parseDbImportArgs,
-} from 'cli/lib/sqlite-db-import';
+import { maybeImportSqliteDatabase, parseDbImportArgs } from 'cli/lib/sqlite-db-import';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
 const MYSQL_DUMP = `SET @OLD_TIME_ZONE=@@TIME_ZONE, TIME_ZONE='+00:00';
@@ -89,12 +85,23 @@ describe( 'sqlite db import', () => {
 			skipOptimization: true,
 		} );
 		expect( parseDbImportArgs( [ 'option', 'get', 'blogname' ] ) ).toBeNull();
+		expect( parseDbImportArgs( [ 'db', 'import', '--help' ] ) ).toBeNull();
 	} );
 
-	it( 'detects MySQL dumps and leaves SQLite dumps alone', () => {
-		expect( looksLikeMysqlDump( MYSQL_DUMP ) ).toBe( true );
-		expect( looksLikeMysqlDump( SQLITE_DUMP ) ).toBe( false );
-		expect( looksLikeMysqlDump( BROKEN_SQLITE_DUMP ) ).toBe( false );
+	it( 'imports a SQLite dump whose tables and posts mention MySQL', async () => {
+		const { site, dbPath, root } = createSite();
+		roots.push( root );
+		const dumpPath = path.join( root, 'mentions.sql' );
+		fs.writeFileSync(
+			dumpPath,
+			`DROP TABLE wp_options;
+CREATE TABLE _wp_sqlite_mysql_information_schema_tables ( ENGINE TEXT COLLATE NOCASE, AUTO_INCREMENT INTEGER );
+CREATE TABLE wp_options (option_id INTEGER PRIMARY KEY, option_name TEXT);
+INSERT INTO wp_options VALUES (1, 'SET NAMES utf8; LOCK TABLES /*!40101 */');`
+		);
+		const result = await maybeImportSqliteDatabase( site, [ 'db', 'import', dumpPath ] );
+		expect( result ).toMatchObject( { exitCode: 0 } );
+		expect( sqlite( dbPath, 'SELECT option_name FROM wp_options;' ) ).toContain( 'SET NAMES' );
 	} );
 
 	it( 'rejects a MySQL dump with a studio import hint and keeps the existing database', async () => {

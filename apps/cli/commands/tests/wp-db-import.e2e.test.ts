@@ -62,7 +62,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio wp db import', (
 			return;
 		}
 		await runCli( [ 'site', 'stop', '--all' ], env );
-		cleanupCliEnv( env );
+		await cleanupCliEnv( env );
 	}, 60_000 );
 
 	it(
@@ -96,6 +96,30 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio wp db import', (
 			expect( blogname.code, blogname.stderr ).toBe( 0 );
 		}
 	);
+
+	it( 'imports what studio wp db export wrote', { tags: [ 'e2e' ], timeout: 60_000 }, async () => {
+		const dumpPath = path.join( env.root, 'sqlite.sql' );
+		const wp = ( sitePath: string, ...args: string[] ) =>
+			runCli( [ 'wp', ...args, '--path', sitePath ], env );
+		await wp(
+			sourcePath,
+			'post',
+			'create',
+			'--post_title=Exported',
+			'--post_content=SET NAMES utf8'
+		);
+		expect( await wp( sourcePath, 'db', 'export', dumpPath ) ).toMatchObject( { code: 0 } );
+
+		expect( await wp( targetPath, 'db', 'import', dumpPath ) ).toMatchObject( { code: 0 } );
+		const titles = await wp(
+			targetPath,
+			'post',
+			'list',
+			'--post_status=any',
+			'--field=post_title'
+		);
+		expect( titles.stdout ).toContain( 'Exported' );
+	} );
 
 	it(
 		'fails a broken SQL dump and keeps the site database',

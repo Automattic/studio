@@ -1,3 +1,4 @@
+import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { studioAssistantQuotaSchema } from '@studio/common/lib/studio-assistant-quota';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -105,6 +106,32 @@ describe( 'Live preview links', () => {
 		expect(
 			composerText( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ) )
 		).toBe( 'Build a bakery' );
+	} );
+	it( 'retries a failed live list in place and records the retry', async () => {
+		const { connector, queryClient } = setupPreview();
+		const history = createMemoryHistory( { initialEntries: [ '/sites' ] } );
+		connector.listAccountSites.mockRejectedValue( new Error( 'offline' ) );
+		render(
+			<StartSiteContext.Provider value={ vi.fn() }>
+				<App connector={ connector } queryClient={ queryClient } history={ history } />
+			</StartSiteContext.Provider>
+		);
+		const retry = await screen.findByRole( 'button', { name: 'Try again' } );
+		const pending = deferred< [] >();
+		connector.listAccountSites.mockReturnValue( pending.promise );
+		fireEvent.click( retry );
+		expect( await screen.findByRole( 'button', { name: 'Try again', busy: true } ) ).toBe( retry );
+		fireEvent.click( retry );
+		pending.resolve( [] );
+		expect(
+			connector.trackEvent.mock.calls.filter(
+				( [ name ] ) => name === TRACKS_EVENTS.NO_SITES_ACTION_CLICKED
+			)
+		).toEqual( [ [ TRACKS_EVENTS.NO_SITES_ACTION_CLICKED, { action: 'try_again' } ] ] );
+		await waitFor( () =>
+			expect( screen.queryByRole( 'button', { name: 'Try again' } ) ).not.toBeInTheDocument()
+		);
+		await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
 	} );
 	it( 'reopens an existing hosted site on the home route', async () => {
 		const { connector, queryClient } = setupPreview();

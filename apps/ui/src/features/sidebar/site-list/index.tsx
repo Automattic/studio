@@ -1195,8 +1195,7 @@ export function SiteList( {
 					onChatSort: ( sidebarChatSort: SidebarChatSort ) => save( { sidebarChatSort } ),
 			  };
 		const addLocal = () => {
-			if ( section ) openAddSite( 'create', { sidebarSection: section.id } );
-			else openAddSite();
+			openAddSite( 'create', { sidebarSection: section?.id, entryPoint: 'sidebar' } );
 		};
 		return (
 			<>
@@ -1297,7 +1296,7 @@ export function SiteList( {
 					<SidebarIconButton
 						icon={ <PlusIcon /> }
 						label={ __( 'Add pinned site' ) }
-						onClick={ () => openAddSite( 'create', { pin: true } ) }
+						onClick={ () => openAddSite( 'create', { pin: true, entryPoint: 'sidebar' } ) }
 					/>
 				</>
 			}

@@ -1,3 +1,4 @@
+import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { createFakeConnector, makeSite } from '@/test/fake-connector';
@@ -36,6 +37,11 @@ describe( 'Open Folder', () => {
 		).not.toBeInTheDocument();
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Create site' } ) );
 		await waitFor( () => expect( connector.createSite ).toHaveBeenCalled() );
+		expect(
+			connector.trackEvent.mock.calls.filter(
+				( [ name ] ) => name === TRACKS_EVENTS.ADD_SITE_PATH_SELECTED
+			)
+		).toEqual( [ [ TRACKS_EVENTS.ADD_SITE_PATH_SELECTED, { flow_type: 'import' } ] ] );
 		expect( connector.createSite.mock.calls[ 0 ][ 0 ].blueprint ).toBe( '/downloads/formwork.zip' );
 	} );
 
@@ -51,6 +57,11 @@ describe( 'Open Folder', () => {
 		expect( connector.createSite ).not.toHaveBeenCalled();
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Add site' } ) );
 		await waitFor( () => expect( connector.createSite ).toHaveBeenCalled() );
+		expect(
+			connector.trackEvent.mock.calls.filter(
+				( [ name ] ) => name === TRACKS_EVENTS.ADD_SITE_PATH_SELECTED
+			)
+		).toEqual( [ [ TRACKS_EVENTS.ADD_SITE_PATH_SELECTED, { flow_type: 'import' } ] ] );
 		expect( connector.createSite.mock.calls[ 0 ][ 0 ] ).toMatchObject( {
 			name: folder.name,
 			path: folder.path,

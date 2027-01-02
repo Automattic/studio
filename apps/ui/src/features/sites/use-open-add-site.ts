@@ -1,6 +1,14 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback } from 'react';
 
+type AddSiteEntry = 'welcome' | 'auto_open' | 'start_here' | 'sidebar' | 'other';
+
+declare module '@tanstack/react-router' {
+	interface HistoryState {
+		addSiteEntry?: AddSiteEntry;
+	}
+}
+
 export type AddSiteSection = 'create' | 'blank' | 'connect' | 'upload' | 'import';
 
 export function isAddSiteSection( value: unknown ): value is AddSiteSection {
@@ -19,11 +27,19 @@ export function useOpenAddSite() {
 	return useCallback(
 		(
 			section: AddSiteSection = 'create',
-			{ pin, sidebarSection }: { pin?: boolean; sidebarSection?: string } = {}
+			{
+				pin,
+				sidebarSection,
+				entryPoint = 'other',
+			}: {
+				pin?: boolean;
+				sidebarSection?: string;
+				entryPoint?: AddSiteEntry;
+			} = {}
 		) =>
 			void navigate( {
 				to: '.',
-				state: true,
+				state: ( previous ) => ( { ...previous, addSiteEntry: entryPoint } ),
 				search: ( previous: Record< string, unknown > ) => ( {
 					...previous,
 					addSite: section,

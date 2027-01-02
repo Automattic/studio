@@ -80,6 +80,7 @@ function getSiteStatus( site: SyncSite, group: ConnectSiteGroup ): string {
 
 type Remote = ProviderSites[ SitesProviderId ];
 type SiteActions = {
+	onPick?: () => void;
 	onConnect: ( provider: SitesProviderId, site: Remote ) => void;
 	placeNewSite?: ( id: string ) => void;
 	isDialogOpen?: () => boolean;
@@ -106,6 +107,7 @@ function getChoices(
 function SiteChoices( {
 	provider,
 	site,
+	onPick,
 	onConnect,
 	placeNewSite,
 	save,
@@ -134,6 +136,7 @@ function SiteChoices( {
 	const multisite = 'multisite' in site && site.multisite;
 
 	async function workOnServer() {
+		onPick?.();
 		setOpening( true );
 		try {
 			await openHosted( provider, site, {
@@ -181,7 +184,10 @@ function SiteChoices( {
 									  )
 							}
 							description={ siteAddress( getSiteUrl( copy ) ) }
-							onClick={ () => openSite( copy ) }
+							onClick={ () => {
+								onPick?.();
+								openSite( copy );
+							} }
 							disabled={ opening || loading }
 							aria-busy={ loading || undefined }
 						/>
@@ -191,7 +197,10 @@ function SiteChoices( {
 							icon={ <GlobeIcon /> }
 							label={ __( 'Work locally' ) }
 							description={ __( 'Edit on your computer. Publish when you’re ready.' ) }
-							onClick={ () => onConnect( provider, site ) }
+							onClick={ () => {
+								onPick?.();
+								onConnect( provider, site );
+							} }
 							disabled={ opening || loading }
 							aria-busy={ loading || undefined }
 						/>
@@ -376,7 +385,7 @@ function hasLoadError( query: ReturnType< typeof useAccountSites > ) {
 }
 
 function AccountSites( { onUseSsh, query, onQueryChange, ...actions }: PanelProps ) {
-	const { onConnect } = actions;
+	const { onConnect, onPick } = actions;
 	const [ expanded, setExpanded ] = useState< string | number >();
 	const connector = useConnector();
 	const { data: user, isLoading: isAuthLoading } = useAuthUser();
@@ -441,6 +450,7 @@ function AccountSites( { onUseSsh, query, onQueryChange, ...actions }: PanelProp
 		pendingRemoteSiteSlot.clear( pendingRemote );
 		const entry = presentedSites.find( ( { site } ) => site.id === pendingRemote.remoteSiteId );
 		if ( entry?.group === 'available' ) {
+			onPick?.();
 			onConnect( 'wpcom', entry.site );
 		} else if ( entry ) {
 			toast.error(
@@ -454,7 +464,7 @@ function AccountSites( { onUseSsh, query, onQueryChange, ...actions }: PanelProp
 		} else {
 			toast.error( __( "This site isn't one of your WordPress.com or Pressable sites." ) );
 		}
-	}, [ pendingRemote, user, remoteSites.data, presentedSites, onConnect ] );
+	}, [ pendingRemote, user, remoteSites.data, presentedSites, onConnect, onPick ] );
 
 	function refresh( failedOnly = false ) {
 		if ( ! failedOnly ) {
@@ -581,6 +591,7 @@ function AccountSites( { onUseSsh, query, onQueryChange, ...actions }: PanelProp
 							getEnvironmentLabel( site ) ?? ( directLive && ! loading ? __( 'Live' ) : undefined );
 
 						async function select() {
+							if ( ! expandable ) onPick?.();
 							if ( expandable ) {
 								setExpanded( selected ? undefined : site.id );
 							} else if ( existing.length ) {

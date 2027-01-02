@@ -1,3 +1,4 @@
+import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { deferred } from '@/test/deferred';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -384,4 +385,12 @@ it( 'retains progress for the current import when a dismissed import finishes', 
 	expect( await within( fresh ).findByText( '37% · Working on Other Store' ) ).toBeVisible();
 	await act( async () => firstImport.resolve() );
 	expect( within( fresh ).getByText( '37% · Working on Other Store' ) ).toBeVisible();
+	fireEvent.click( within( fresh ).getByRole( 'button', { name: 'Close Add a WordPress' } ) );
+	await waitFor( () =>
+		expect(
+			connector.trackEvent.mock.calls.filter(
+				( [ event ] ) => event === TRACKS_EVENTS.ADD_SITE_DIALOG_CLOSED
+			)
+		).toHaveLength( 2 )
+	);
 } );

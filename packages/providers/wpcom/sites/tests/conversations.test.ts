@@ -967,8 +967,8 @@ it.each( [
 	{
 		action: 'updateChannel',
 		ability: 'update-channel',
-		values: { channel: '42', threads: 'null', site_url: 'null' },
-		input: { id: 42, threads: null, site_url: null },
+		values: { channel: '42', threads: 'null', site_url: 'null', instructions: '' },
+		input: { id: 42, threads: null, site_url: null, instructions: '' },
 		result: {
 			channel: {
 				id: 42,
@@ -979,6 +979,7 @@ it.each( [
 				threads: null,
 				effective_threads: 'none',
 				site_url: null,
+				instructions: null,
 			},
 		},
 		output: {
@@ -989,6 +990,7 @@ it.each( [
 			botReplies: null,
 			effectiveBotReplies: 'none',
 			siteUrl: null,
+			instructions: '',
 		},
 	},
 	{

@@ -92,6 +92,15 @@ describe( 'buildSystemPrompt', () => {
 		expect( prompt ).not.toMatch( /You manage and modify|Working cadence|Pressable/ );
 	} );
 
+	it( 'gives a bot its channel’s instructions after its own files', () => {
+		const files = [ { filename: 'SOUL.md', layer: 'agent', content: 'Likes tea.' } ];
+		const prompt = buildSystemPrompt( {
+			bot: { name: 'Ledger', files },
+			channelInstructions: 'Answer in French.',
+		} );
+		expect( prompt.indexOf( 'Answer in French.' ) ).toBeGreaterThan( prompt.indexOf( '</file>' ) );
+	} );
+
 	it( 'describes the screenshot and inspect tools for models without vision', () => {
 		const withVision = buildSystemPrompt( { tools: toolsFor( { visionEnabled: true } ) } );
 		expect( withVision ).toContain( 'Pair with take_screenshot' );

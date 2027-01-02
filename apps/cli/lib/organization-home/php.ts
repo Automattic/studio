@@ -89,6 +89,10 @@ function studio_get_bots() {
 	return array_diff_key( studio_get_agents(), array( 'studio' => 1 ), get_option( 'studio_moved_bots', array() ) );
 }
 
+function studio_read_channel( $channel ) {
+	return array( 'id' => (string) $channel['id'], 'name' => $channel['name'], 'instructions' => $channel['instructions'] ?? '' );
+}
+
 function studio_change_channel( $input ) {
 	studio_get_agents();
 	$general = (string) get_option( 'studio_channel', '' );
@@ -99,13 +103,13 @@ function studio_change_channel( $input ) {
 		foreach ( $page['channels'] as $channel ) {
 			$id = (string) $channel['id'];
 			if ( $id !== $general && '' === $channel['connector'] && 'channel' === $channel['kind'] && null === $channel['parent_id'] ) {
-				$channels[ $id ] = array( 'id' => $id, 'name' => $channel['name'] );
+				$channels[ $id ] = studio_read_channel( $channel );
 			}
 		}
 		$cursor = $page['next_cursor'];
 	} while ( null !== $cursor );
 	$id = $input['id'] ?? '';
-	if ( 'rename' === $input['action'] && ! isset( $channels[ $id ] ) ) {
+	if ( 'update' === $input['action'] && ! isset( $channels[ $id ] ) ) {
 		throw new Exception( __( 'That channel is no longer available.' ) );
 	}
 	$description = array();
@@ -122,12 +126,12 @@ function studio_change_channel( $input ) {
 		}
 		$description['automations'] = studio_list_automations();
 	} else {
-		$settings = array( 'name' => $input['name'] );
+		$settings = array_intersect_key( $input, array( 'name' => 1, 'instructions' => 1 ) );
 		$channel = 'create' === $input['action']
 			? studio_run( 'agents/create-channel', $settings + array( 'agent' => 'studio' ) )['channel']
 			: studio_run( 'agents/update-channel', $settings + array( 'id' => (int) $id ) )['channel'];
 		$id = (string) $channel['id'];
-		$channels[ $id ] = array( 'id' => $id, 'name' => $channel['name'] );
+		$channels[ $id ] = studio_read_channel( $channel );
 		if ( 'create' === $input['action'] ) {
 			$description['created'] = $channels[ $id ];
 		}

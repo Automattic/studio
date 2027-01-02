@@ -1081,8 +1081,13 @@ export function SiteList( {
 										name: channel.name,
 										sessionIds: chats.map( ( session ) => session.id ),
 										newThread: () => openLocalChat( channel.id, false ),
-										rename: async ( name ) => {
-											await changeOrganizationChannel( { action: 'rename', id: channel.id, name } );
+										instructions: channel.instructions,
+										save: async ( settings ) => {
+											await changeOrganizationChannel( {
+												action: 'update',
+												id: channel.id,
+												...settings,
+											} );
 										},
 										remove: async () => {
 											await changeOrganizationChannel( { action: 'delete', id: channel.id } );
@@ -1111,8 +1116,8 @@ export function SiteList( {
 			onClose={ () => setLocalChannelDialog( undefined ) }
 			local={ {
 				setup: ! homeBots?.some( ( bot ) => bot.answers ),
-				save: async ( name ) => {
-					const { created } = await changeOrganizationChannel( { action: 'create', name } );
+				save: async ( settings ) => {
+					const { created } = await changeOrganizationChannel( { action: 'create', ...settings } );
 					if ( created )
 						await openLocalChat( created.id, true ).catch( ( error ) =>
 							toast.error( __( 'Couldn’t open the channel' ), {

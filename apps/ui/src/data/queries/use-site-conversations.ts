@@ -682,6 +682,13 @@ export function useSaveChannel() {
 	};
 }
 
+// Sites with an older Agents API list channels without instructions.
+export function useHasChannelInstructions( site?: SiteDetails ) {
+	const options = useSiteChannelOptions( false );
+	const { data } = useQuery( options( site ) );
+	return !! data?.channels.some( ( row ) => row.instructions !== undefined );
+}
+
 export function useSiteBotReplyDefault( site: SiteDetails | undefined, channel?: SiteChannel ) {
 	const options = useSiteChannelOptions( false );
 	const { data } = useQuery( options( site ) );

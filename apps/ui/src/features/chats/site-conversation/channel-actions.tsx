@@ -21,7 +21,8 @@ export function ChannelActions(
 				local: {
 					id: string;
 					name: string;
-					rename: ( name: string ) => Promise< void >;
+					instructions?: string;
+					save: ( settings: { name: string; instructions: string } ) => Promise< void >;
 					remove: () => Promise< void >;
 					newThread: () => Promise< void >;
 					sessionIds: string[];
@@ -38,21 +39,23 @@ export function ChannelActions(
 function LocalChannelActions( {
 	id,
 	name,
-	rename,
+	instructions,
+	save,
 	remove,
 	newThread,
 	sessionIds,
 }: {
 	id: string;
 	name: string;
-	rename: ( name: string ) => Promise< void >;
+	instructions?: string;
+	save: ( settings: { name: string; instructions: string } ) => Promise< void >;
 	remove: () => Promise< void >;
 	newThread: () => Promise< void >;
 	sessionIds: string[];
 } ) {
 	const busy = useSessionsBusy( sessionIds );
 	const trigger = useRef< HTMLButtonElement >( null );
-	const [ action, setAction ] = useState< 'bots' | 'rename' | 'delete' >();
+	const [ action, setAction ] = useState< 'bots' | 'settings' | 'delete' >();
 	const connector = useConnector();
 	return (
 		<>
@@ -83,7 +86,9 @@ function LocalChannelActions( {
 							{ __( 'Bots in this channel' ) }
 						</Menu.Item>
 					) }
-					<Menu.Item onClick={ () => setAction( 'rename' ) }>{ __( 'Rename channel' ) }</Menu.Item>
+					<Menu.Item onClick={ () => setAction( 'settings' ) }>
+						{ __( 'Channel settings' ) }
+					</Menu.Item>
 					<Menu.Separator />
 					<Menu.Item destructive disabled={ busy } onClick={ () => setAction( 'delete' ) }>
 						<TrashIcon />
@@ -99,9 +104,9 @@ function LocalChannelActions( {
 					onClose={ () => setAction( undefined ) }
 				/>
 			) }
-			{ action === 'rename' && (
+			{ action === 'settings' && (
 				<ChannelDialog
-					local={ { name, save: rename } }
+					local={ { name, instructions, save } }
 					returnFocus={ trigger }
 					onClose={ () => setAction( undefined ) }
 				/>

@@ -164,7 +164,7 @@ it( 'reuses the main chat and archives only the deleted channel’s chats with t
 	const fetch = vi.fn( async ( _url: string, request: RequestInit ) => {
 		const input = JSON.parse( String( request.body ) );
 		if ( input.do !== 'bots' ) expect( input ).toMatchObject( { do: 'channel', id: '2' } );
-		const channels = input.action === 'rename' ? [ { id: input.id, name: input.name } ] : [];
+		const channels = input.action === 'update' ? [ { id: input.id, name: input.name } ] : [];
 		if ( input.action === 'delete' ) {
 			automations = automations.filter( ( { chat } ) => ! input.chats?.includes( chat ) );
 		}
@@ -200,7 +200,7 @@ it( 'reuses the main chat and archives only the deleted channel’s chats with t
 		text: 'Our plan',
 	} );
 
-	await changeHomeChannel( { action: 'rename', id: '2', name: 'Launch' }, new Logger() );
+	await changeHomeChannel( { action: 'update', id: '2', name: 'Launch' }, new Logger() );
 	expect( ( await loadHydratedAiSession( root, main.id ) ).summary.title ).toBe( 'Launch' );
 	const automation = ( id: string, chat: string ) => ( {
 		id,

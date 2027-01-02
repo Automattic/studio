@@ -880,6 +880,9 @@ export async function runCommand( options: {
 					?.channelId
 			: undefined;
 		if ( channelId ) ui.activeSite = null;
+		const channelInstructions = channelId
+			? ( await readOrganizationChannels() ).find( ( { id } ) => id === channelId )?.instructions
+			: undefined;
 		const site = ui.activeSite;
 		// A chat with a site's own agent stays with that site's agents.
 		const siteId = site?.remoteSite ?? site?.id;
@@ -907,7 +910,8 @@ export async function runCommand( options: {
 				requestedTurnId,
 				reply,
 				replier,
-				replier?.bot ?? ( replier?.siteBot ? undefined : studio )
+				replier?.bot ?? ( replier?.siteBot ? undefined : studio ),
+				channelInstructions
 			);
 		const setTurn = async ( data: StudioBotTurnData ) => {
 			await append( ( s ) => appendStudioEntry( s, 'studio.bot_turn', data ) );
@@ -1352,7 +1356,8 @@ export async function runCommand( options: {
 		reply: ReplyReference | undefined,
 		replier?: Replier,
 		// The bot whose model and files the reply uses, including WordPress Studio's in Multiplayer.
-		runs?: RunnableBot
+		runs?: RunnableBot,
+		channelInstructions?: string
 	): Promise< AgentTurnResult > {
 		const isFirst = replier?.isFirst ?? true;
 		// The quota-based default must land before the turn captures its model.
@@ -1651,6 +1656,7 @@ export async function runCommand( options: {
 			session: sm,
 			activeSite: site,
 			bot,
+			channelInstructions,
 			client,
 			onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
 			// A Studio app shows the questions in the chat and sends the answer as the next message.

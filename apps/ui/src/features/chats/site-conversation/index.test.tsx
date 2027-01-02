@@ -1483,6 +1483,7 @@ it.each( [ 'sidebar denied', 'sidebar allowed', 'header allowed' ] )(
 			visibility: 'members',
 			botReplies: 'none',
 			effectiveBotReplies: 'none',
+			instructions: 'Be brief.',
 		};
 		const stale = deferred< object[] >();
 		let polling = false;
@@ -1557,6 +1558,7 @@ it.each( [ 'sidebar denied', 'sidebar allowed', 'header allowed' ] )(
 		const name = dialog.getByRole( 'textbox', { name: 'Channel name' } );
 		await user.clear( name );
 		await user.type( name, 'Pantry' );
+		await user.clear( dialog.getByRole( 'textbox', { name: 'Instructions for bots' } ) );
 		const save = dialog.getByRole( 'button', { name: 'Save' } );
 		await user.click( save );
 		expect( await dialog.findByRole( 'alert' ) ).toHaveTextContent(
@@ -1574,6 +1576,7 @@ it.each( [ 'sidebar denied', 'sidebar allowed', 'header allowed' ] )(
 			site: '123',
 			channel: '42',
 			name: 'Pantry',
+			instructions: '',
 		} );
 	}
 );

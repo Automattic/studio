@@ -161,7 +161,7 @@ export const registerChannelCommand = ( yargs: StudioArgv ) =>
 						: new PlainLoggerError(
 								{
 									create: __( 'WordPress Studio couldn’t save the new channel. Try again.' ),
-									rename: __( 'WordPress Studio couldn’t save the new name. Try again.' ),
+									update: __( 'WordPress Studio couldn’t save the channel’s settings. Try again.' ),
 									delete: __( 'WordPress Studio couldn’t finish deleting the channel. Try again.' ),
 								}[ change.action ],
 								error

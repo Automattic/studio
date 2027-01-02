@@ -23,14 +23,17 @@ import {
 	SelectItem,
 	SelectTrigger,
 	SelectValue,
+	Textarea,
 } from '@studio/ds';
 import { ChevronDownIcon, ChevronRightIcon } from '@studio/ds/icons';
+import { CHANNEL_INSTRUCTIONS_MAX_LENGTH } from '@studio/common/sites/channel-instructions';
 import { normalizeChannelSiteUrl } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
 import { useLiveSites } from '@/data/queries/use-live-sites';
 import {
+	useHasChannelInstructions,
 	useOpenChannel,
 	useSaveChannel,
 	useSiteBotReplyDefault,
@@ -58,7 +61,12 @@ export function ChannelDialog( {
 			local?: never;
 	  }
 	| {
-			local: { name?: string; setup?: boolean; save: ( name: string ) => Promise< void > };
+			local: {
+				name?: string;
+				instructions?: string;
+				setup?: boolean;
+				save: ( settings: { name: string; instructions: string } ) => Promise< void >;
+			};
 			site?: never;
 			channel?: never;
 			onCreated?: never;
@@ -70,6 +78,7 @@ export function ChannelDialog( {
 		visibility: channel?.visibility ?? 'members',
 		botReplies: channel?.botReplies ?? null,
 		siteUrl: normalizeChannelSiteUrl( channel?.siteUrl ) ?? channel?.siteUrl ?? null,
+		instructions: local?.instructions ?? channel?.instructions ?? '',
 	} ) );
 	const [ values, setValues ] = useState< SiteChannelSettings >( () => ( {
 		...original,
@@ -92,6 +101,9 @@ export function ChannelDialog( {
 	const id = useId();
 	const save = useSaveChannel();
 	const open = useOpenChannel();
+	const siteHasInstructions = useHasChannelInstructions( site );
+	const hasInstructions =
+		!! local || ( channel ? channel.instructions !== undefined : siteHasInstructions );
 	const linkedSites = new Map< string, string >( [ [ 'none', __( 'No site' ) ] ] );
 	for ( const row of liveSites ) {
 		const url = normalizeChannelSiteUrl( row.url );
@@ -117,18 +129,20 @@ export function ChannelDialog( {
 			nameInput.current?.focus();
 			return;
 		}
+		const instructions = values.instructions?.trim() ? values.instructions : '';
 		const changes = {
 			...( ( ! channel || name !== original.name.trim() ) && { name } ),
 			...( values.visibility !== original.visibility && { visibility: values.visibility } ),
 			...( values.botReplies !== original.botReplies && { botReplies: values.botReplies } ),
 			...( values.siteUrl !== original.siteUrl && { siteUrl: values.siteUrl } ),
+			...( instructions !== original.instructions && { instructions } ),
 		};
 		busy.current = true;
 		setPending( true );
 		setError( undefined );
 		let saved = created;
 		try {
-			if ( local ) await local.save( name );
+			if ( local ) await local.save( { name, instructions } );
 			else if ( ! saved && Object.keys( changes ).length ) {
 				saved = await save( site, changes, channel?.id );
 			}
@@ -162,20 +176,12 @@ export function ChannelDialog( {
 		>
 			<DialogContent layout="compact" initialFocus={ nameInput } finalFocus={ returnFocus }>
 				<DialogHeader>
-					<DialogTitle>
-						{ local && editing
-							? __( 'Rename channel' )
-							: channel
-							? __( 'Channel settings' )
-							: __( 'New channel' ) }
-					</DialogTitle>
+					<DialogTitle>{ editing ? __( 'Channel settings' ) : __( 'New channel' ) }</DialogTitle>
 					<DialogDescription>
-						{ local
-							? editing
-								? __( 'Change the channel’s name.' )
-								: __( 'Create a channel for you and your bots.' )
-							: channel
+						{ editing
 							? __( 'Change the channel’s name and settings.' )
+							: local
+							? __( 'Create a channel for you and your bots.' )
 							: __( 'Create a channel for people and bots on your site.' ) }
 					</DialogDescription>
 				</DialogHeader>
@@ -202,6 +208,28 @@ export function ChannelDialog( {
 								<FieldError id={ `${ id }-error` }>{ __( 'Enter a channel name' ) }</FieldError>
 							) }
 						</Field>
+						{ hasInstructions && (
+							<Field>
+								<FieldLabel htmlFor={ `${ id }-instructions` }>
+									{ __( 'Instructions for bots' ) }
+								</FieldLabel>
+								<Textarea
+									id={ `${ id }-instructions` }
+									rows={ 4 }
+									maxLength={ CHANNEL_INSTRUCTIONS_MAX_LENGTH }
+									placeholder={ __( 'Keep answers short, and write them in French.' ) }
+									value={ values.instructions }
+									disabled={ disabled }
+									aria-describedby={ `${ id }-instructions-help` }
+									onChange={ ( event ) =>
+										setValues( { ...values, instructions: event.target.value } )
+									}
+								/>
+								<FieldDescription id={ `${ id }-instructions-help` }>
+									{ __( 'Every bot follows these in this channel and its threads.' ) }
+								</FieldDescription>
+							</Field>
+						) }
 						{ ! local && ! channel && (
 							<Button
 								variant="ghost"

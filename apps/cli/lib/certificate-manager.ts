@@ -143,12 +143,17 @@ async function ensureRootCA(): Promise< { cert: string; key: string } > {
 /**
  * Generate a certificate for a site domain signed by our CA
  */
+/** The certificate Studio serves `domain` with, once the site has run over HTTPS. */
+export function getSiteCertificatePath( domain: string ): string {
+	return path.join( CERT_DIRECTORY, 'domains', `${ domain }.crt` );
+}
+
 export async function generateSiteCertificate(
 	domain: string
 ): Promise< { cert: string; key: string } > {
 	try {
 		const punycodeDomain = domainToASCII( domain );
-		const siteCertPath = path.join( CERT_DIRECTORY, 'domains', `${ domain }.crt` );
+		const siteCertPath = getSiteCertificatePath( domain );
 		const siteKeyPath = path.join( CERT_DIRECTORY, 'domains', `${ domain }.key` );
 
 		// If the certificate already exists, no need to generate a new one
@@ -224,7 +229,7 @@ export async function generateSiteCertificate(
 
 export function deleteSiteCertificate( domain: string ): boolean {
 	try {
-		const siteCertPath = path.join( CERT_DIRECTORY, 'domains', `${ domain }.crt` );
+		const siteCertPath = getSiteCertificatePath( domain );
 		const siteKeyPath = path.join( CERT_DIRECTORY, 'domains', `${ domain }.key` );
 		let deletedFiles = false;
 		if ( fs.existsSync( siteCertPath ) ) {

@@ -84,6 +84,9 @@ interface HostSiteSetOptions extends Omit< HostSiteCreateOptions, 'blueprint' > 
 interface HostSites {
 	resolve( nameOrPath: string ): Promise< HostSite >;
 	findByFolder( folder: string ): Promise< HostSite | undefined >;
+	// The file with the certificate an HTTPS site serves. It is from Studio's own authority, which the
+	// computer may not trust.
+	certificate?( site: HostSite ): Promise< string | undefined >;
 	all(): Promise< HostSite[] >;
 	list(): Promise< Omit< SiteListItem, 'adminPassword' >[] >;
 	status( site: HostSite ): Promise< SiteStatus >;

@@ -256,15 +256,11 @@ export function createSiteTestTools(
 				if ( ! ( await host.sites.isRunning( site ) ) ) {
 					throw new Error( `${ site.name } is not running. Start it first.` );
 				}
-				if ( new URL( site.url ).protocol === 'https:' ) {
-					throw new Error(
-						`${ site.name } uses HTTPS with a certificate the test browser does not trust yet. Turn HTTPS off for the site to test it.`
-					);
-				}
 				const target = args.path ?? '/';
 				if ( ! /^\/(?!\/)/.test( target ) ) {
 					throw new Error( 'path must start with one slash, such as "/wp-admin/".' );
 				}
+				const certificate = await host.sites.certificate?.( site );
 				onProgress( `Testing ${ site.name }…` );
 				const id = `test-${ randomBytes( 6 ).toString( 'hex' ) }`;
 				const files = sessionFiles( id );
@@ -290,6 +286,7 @@ export function createSiteTestTools(
 								...( args.record ? [ 'video' ] : [] ),
 							].join( ',' ),
 							'--capture-failed-bodies',
+							...( certificate ? [ '--site-certificate', certificate ] : [] ),
 							...( args.findSlowCode
 								? [ '--php-profile-dir', path.join( site.path, 'wp-content', 'mu-plugins' ) ]
 								: [] ),

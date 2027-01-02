@@ -76,6 +76,15 @@ describe( 'site test tools', () => {
 		expect( argsOf( 'act' ).join( ' ' ) ).toContain( '"url":"/wp-admin/"' );
 	} );
 
+	it( 'trusts the certificate of an HTTPS site', async () => {
+		const { host, open, argsOf } = setup();
+		host.sites.certificate = async () => '/certificates/my-site.local.crt';
+		await open();
+		expect( argsOf( 'open' ).join( ' ' ) ).toContain(
+			'--site-certificate /certificates/my-site.local.crt'
+		);
+	} );
+
 	it( 'says what the server answered to a failed request', async () => {
 		const request = { method: 'POST', url: `${ fakeSite.url }/wp-json/x`, status: 500 };
 		const { call, open } = setup( {

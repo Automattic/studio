@@ -39,6 +39,8 @@ export class PhpWorkerPool {
 		private readonly idleTimeoutMs: number,
 		private readonly spawn: ( index: number, port: number ) => ChildProcess,
 		private readonly logError: typeof console.error,
+		// PHP crashed, or something outside Studio killed it. The next request that needs the worker
+		// starts it again.
 		private readonly onCrash: ( index: number, code: number | null, signal: string | null ) => void,
 		// Runs before an extra worker takes requests. The site's start checks the primary itself.
 		private readonly warmUp?: ( port: number, signal: AbortSignal ) => Promise< unknown >
@@ -57,9 +59,12 @@ export class PhpWorkerPool {
 	}
 
 	private async launchWorker( worker: Worker, startupSignal?: AbortSignal ): Promise< number > {
-		const signal = startupSignal
-			? AbortSignal.any( [ startupSignal, this.controller.signal ] )
-			: this.controller.signal;
+		const crash = new AbortController();
+		const signal = AbortSignal.any( [
+			this.controller.signal,
+			crash.signal,
+			...( startupSignal ? [ startupSignal ] : [] ),
+		] );
 		try {
 			await this.retiring;
 			signal.throwIfAborted();
@@ -70,8 +75,14 @@ export class PhpWorkerPool {
 			const child = this.spawn( index, port );
 			worker.child = child;
 			child.once( 'exit', ( code, exitSignal ) => {
-				if ( worker.child === child ) {
-					this.onCrash( index, code, exitSignal );
+				if ( worker.child !== child ) {
+					return;
+				}
+				this.onCrash( index, code, exitSignal );
+				if ( worker.started ) {
+					void this.retireWorker( worker );
+				} else {
+					crash.abort( new Error( 'The PHP worker exited while it was starting' ) );
 				}
 			} );
 			await once( child, 'spawn' );

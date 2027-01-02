@@ -70,6 +70,7 @@ const FINISH_INSTALL_PATH = path.resolve( import.meta.dirname, 'php', 'finish-in
 // wp-admin and the editor send several requests at once after a pause. Long enough that
 // pauses while working keep the workers; a site left alone still drops to one.
 const PHP_WORKER_IDLE_TIMEOUT_MS = 10 * 60_000;
+const WORKER_EXIT_GRACE_MS = 50;
 
 let phpWorkerPool: PhpWorkerPool | null = null;
 // One server per loopback address, all on the site's port.
@@ -452,8 +453,18 @@ async function proxyRequestToPhpWorker(
 		}
 	);
 
-	proxyReq.once( 'close', release );
+	let failed = false;
+	proxyReq.once( 'close', () => {
+		// A killed worker drops its connections just before this process hears that it exited. Wait
+		// for that, so the next request in line isn't sent to it.
+		if ( failed ) {
+			setTimeout( release, WORKER_EXIT_GRACE_MS );
+		} else {
+			release();
+		}
+	} );
 	proxyReq.on( 'error', ( error ) => {
+		failed = true;
 		if ( ! res.headersSent ) {
 			res.writeHead( 502 );
 		}
@@ -734,6 +745,7 @@ async function doStartServer(
 	);
 
 	const workersStartedAt = Date.now();
+	let serving = false;
 	try {
 		const phpMyAdminWpEnvPath = await writeNativePhpMyAdminWpEnv( config );
 		const siteUrl = config.absoluteUrl || `http://localhost:${ config.port }`;
@@ -807,8 +819,11 @@ async function doStartServer(
 					// In case loading from the ZIP crashed it.
 					fs.rmSync( getPackedFilesIndexPath( config.siteId ), { force: true } );
 				}
-				killAllLivePhpProcesses();
-				process.exit( code ?? 1 );
+				// A site that can't start says so. One that's running keeps its other workers.
+				if ( ! serving ) {
+					killAllLivePhpProcesses();
+					process.exit( code ?? 1 );
+				}
 			},
 			async ( port, signal ) => {
 				if ( needsPackedFiles ) {
@@ -828,6 +843,7 @@ async function doStartServer(
 
 		// The proxy serves requests once it listens, and the worker behind it has already answered.
 		phpProxyServer = await startPhpProxyServer( pool, config, stopSignal );
+		serving = true;
 		stopSignal?.throwIfAborted();
 
 		// Watch for symlinks created after startup. The allowlist is fixed for the

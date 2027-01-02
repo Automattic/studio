@@ -102,6 +102,39 @@ export function piCatalog< Config extends PickedModels >( {
 	};
 	const families = studioModels.flatMap( ( { id } ) => parse( id )?.family ?? [] );
 
+	const toCatalog = (
+		config: Config,
+		listed: { id: string; description?: string }[]
+	): CatalogModel[] => {
+		const ids = new Set( listed.map( ( { id } ) => id ) );
+		const newest = new Map< string, { id: string; version: number } >();
+		const models = new Map< string, CatalogModel >();
+		for ( const { id, description } of listed ) {
+			const model = find( id );
+			const release = id.replace( /-(?:preview|\d{8})$/, '' );
+			if ( ! model || models.has( id ) || ( release !== id && ids.has( release ) ) ) {
+				continue;
+			}
+			models.set( id, {
+				id: id as AiModelId,
+				label: shortModelName( model.name ),
+				supportsImages: model.input.includes( 'image' ),
+				reasoning: true,
+				details: showsPrices( config )
+					? describePrice( model.cost.input, model.cost.output )
+					: description,
+			} );
+			const { family, version } = parse( id )!;
+			if ( families.includes( family ) && version > ( newest.get( family )?.version ?? -1 ) ) {
+				newest.set( family, { id, version } );
+			}
+		}
+		const recommended = new Set( [ ...newest.values() ].map( ( { id } ) => id ) );
+		return [ ...models.values() ]
+			.map( ( model ) => ( { ...model, recommended: recommended.has( model.id ) } ) )
+			.sort( ( a, b ) => compareModelLabels( a.label, b.label ) );
+	};
+
 	return {
 		run( id: string ) {
 			const model = find( id );
@@ -112,36 +145,30 @@ export function piCatalog< Config extends PickedModels >( {
 				throw new NotConnectedError( notConnected );
 			}
 			const account = await listAccountModels( config ).catch( () => undefined );
-			const listed = account?.length
-				? account
-				: Object.keys( piModels ).map( ( id ): { id: string; description?: string } => ( { id } ) );
-			const ids = new Set( listed.map( ( { id } ) => id ) );
-			const newest = new Map< string, { id: string; version: number } >();
-			const models = new Map< string, CatalogModel >();
-			for ( const { id, description } of listed ) {
-				const model = find( id );
-				const release = id.replace( /-(?:preview|\d{8})$/, '' );
-				if ( ! model || models.has( id ) || ( release !== id && ids.has( release ) ) ) {
-					continue;
-				}
-				models.set( id, {
-					id: id as AiModelId,
-					label: shortModelName( model.name ),
-					supportsImages: model.input.includes( 'image' ),
-					reasoning: true,
-					details: showsPrices( config )
-						? describePrice( model.cost.input, model.cost.output )
-						: description,
-				} );
-				const { family, version } = parse( id )!;
-				if ( families.includes( family ) && version > ( newest.get( family )?.version ?? -1 ) ) {
-					newest.set( family, { id, version } );
-				}
+			return toCatalog(
+				config,
+				account?.length ? account : Object.keys( piModels ).map( ( id ) => ( { id } ) )
+			);
+		},
+		/**
+		 * Narrows a new account's config to models it may use when it lacks one Studio lists: the
+		 * rest of Studio's, or else the newest of its families, or else `cheapModel`, for a provider
+		 * whose list leaves that out.
+		 */
+		async withAccountModels( config: Config, cheapModel?: string ): Promise< Config > {
+			const account = await listAccountModels( config ).catch( () => undefined );
+			const listed = new Set( account?.map( ( { id } ) => id.replace( /-\d{8}$/, '' ) ) );
+			if ( ! account?.length || studioModels.every( ( { id } ) => listed.has( id ) ) ) {
+				return config;
 			}
-			const recommended = new Set( [ ...newest.values() ].map( ( { id } ) => id ) );
-			return [ ...models.values() ]
-				.map( ( model ) => ( { ...model, recommended: recommended.has( model.id ) } ) )
-				.sort( ( a, b ) => compareModelLabels( a.label, b.label ) );
+			const models = toCatalog( config, account );
+			const picked = [
+				studioModels.flatMap( ( { id } ) => models.find( ( model ) => model.id === id ) ?? [] ),
+				models.filter( ( model ) => model.recommended ),
+				models.filter( ( { id } ) => id === cheapModel ),
+				models.slice( 0, 1 ),
+			].find( ( { length } ) => length );
+			return picked ? { ...config, models: pickModels( picked, find ) } : config;
 		},
 		selectModels( config: Config, picked: CatalogModel[] ): Config {
 			return { ...config, models: pickModels( picked, find ) };

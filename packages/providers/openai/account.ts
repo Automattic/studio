@@ -1,6 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { ConnectError, NotConnectedError } from '../errors';
-import { openaiConnectInput } from './descriptor';
+import { MODELS_URL, openaiCatalog } from './catalog';
+import { OPENAI_CHEAP_MODEL, openaiConnectInput } from './descriptor';
 import type { ChatgptConfig, OpenaiConfig } from './config';
 import type { AccountServices } from '../types';
 
@@ -12,7 +13,6 @@ const RESOURCE = 'https://api.openai.com/v1';
 const SHARING_SCOPE = 'chatgpt.tokens.use.direct';
 const REFRESH_MARGIN_MS = 5 * 60_000;
 const REQUEST_TIMEOUT_MS = 15_000;
-export const MODELS_URL = `${ RESOURCE }/models`;
 
 function requestTokens( body: Record< string, string > ): Promise< Response > {
 	return fetch( `${ AUTH_URL }/oauth/token`, {
@@ -134,7 +134,7 @@ async function connectApiKey( input: Record< string, string > ): Promise< Openai
 	if ( response?.status === 401 ) {
 		throw new ConnectError( __( 'OpenAI rejected this API key. Check the key and try again.' ) );
 	}
-	return { method: 'api-key', apiKey };
+	return openaiCatalog.withAccountModels( { method: 'api-key', apiKey }, OPENAI_CHEAP_MODEL );
 }
 
 // A first sign-in's redirect names the client OpenAI registered for it.
@@ -159,10 +159,13 @@ const connect: OpenaiAccount[ 'connect' ] = async ( method, input ) => {
 			'unverified'
 		);
 	}
-	return readTokens(
-		response,
-		clientId,
-		URL.canParse( input.redirectUri ) ? new URL( input.redirectUri ).pathname : undefined
+	return openaiCatalog.withAccountModels(
+		await readTokens(
+			response,
+			clientId,
+			URL.canParse( input.redirectUri ) ? new URL( input.redirectUri ).pathname : undefined
+		),
+		OPENAI_CHEAP_MODEL
 	);
 };
 
@@ -186,7 +189,10 @@ const refresh: NonNullable< OpenaiAccount[ 'refresh' ] > = async ( config ) => {
 	if ( ! response.ok ) {
 		throw new Error( `ChatGPT sign-in could not be renewed (${ response.status }).` );
 	}
-	return readTokens( response, config.clientId, config.redirectPath );
+	return {
+		...( await readTokens( response, config.clientId, config.redirectPath ) ),
+		...( config.models ? { models: config.models } : {} ),
+	};
 };
 
 export const openaiAccount: OpenaiAccount = { start, connect, refresh };

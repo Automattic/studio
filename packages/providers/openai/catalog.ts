@@ -1,8 +1,9 @@
 import { OPENAI_MODELS } from '@earendil-works/pi-ai/providers/openai.models';
 import { fetchModelList, piCatalog, versionOf } from '../catalog';
-import { MODELS_URL } from './account';
 import { OPENAI_AI_MODELS } from './descriptor';
 import type { OpenaiConfig } from './config';
+
+export const MODELS_URL = 'https://api.openai.com/v1/models';
 
 /**
  * GPT models, such as `gpt-6.1-terra`, `gpt-5.3-codex` or `gpt-5.5`, the newest of Studio's

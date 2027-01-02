@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConnectError, NotConnectedError } from '../../errors';
+import { getDefaultAiModel } from '../../models';
 import { openaiAccount } from '../account';
 import { openaiAi } from '../ai';
 import { openaiConfigSchema, type OpenaiConfig } from '../config';
@@ -100,6 +101,58 @@ describe( 'openai account', () => {
 		);
 	} );
 
+	describe( 'the models a ChatGPT sign-in saves', () => {
+		const signInWithModels = async ( ...slugs: string[] ) => {
+			fetchMock.mockResolvedValueOnce( json( 200, tokens ) );
+			fetchMock.mockResolvedValueOnce(
+				json( 200, { models: slugs.map( ( slug ) => ( { slug, visibility: 'list' } ) ) } )
+			);
+			const saved = await openaiAccount.connect( 'chatgpt', {
+				code: 'code',
+				client_id: 'oaiapp_1',
+				verifier: 'v',
+				redirectUri: 'http://127.0.0.1:5000/auth/callback',
+			} );
+			return openaiProvider.account!.describe( saved );
+		};
+
+		it( 'starts a plan that only has Luna on Luna', async () => {
+			const account = await signInWithModels( 'gpt-5.3-codex', 'gpt-6-luna' );
+
+			expect( account.models?.map( ( { id } ) => id ) ).toEqual( [ 'gpt-6-luna' ] );
+			expect( getDefaultAiModel( 'openai', { account: { connected: true, ...account } } ) ).toBe(
+				'gpt-6-luna'
+			);
+		} );
+
+		it( 'leaves out only the listed models the plan lacks', async () => {
+			const account = await signInWithModels( 'gpt-6.1-terra', 'gpt-6.2-sol', 'gpt-6-luna' );
+
+			expect( account.models?.map( ( { id } ) => id ).sort() ).toEqual( [
+				'gpt-6.1-terra',
+				'gpt-6.2-sol',
+			] );
+		} );
+
+		it( 'saves none when the plan has every model Studio lists', async () => {
+			const account = await signInWithModels( 'gpt-6.1-terra', 'gpt-6.2-sol', 'gpt-6.3-astra' );
+
+			expect( account.models ).toBeUndefined();
+		} );
+	} );
+
+	it( 'names the model a ChatGPT plan doesn’t include', async () => {
+		const { rewriteError } = await openaiAi.model( config( 60_000 ), 'gpt-6.1-terra', {} );
+
+		expect(
+			rewriteError!(
+				"OpenAI API error: The 'gpt-6.1-terra' model is not supported when using Codex with a ChatGPT account."
+			)
+		).toBe(
+			'Your ChatGPT plan doesn’t include GPT-6.1 Terra. Pick another model, or add one in Manage models.'
+		);
+	} );
+
 	it( 'renews a token only when it is about to expire', async () => {
 		await expect( openaiAccount.refresh!( config( 60 * 60_000 ) ) ).resolves.toBeUndefined();
 		expect( fetchMock ).not.toHaveBeenCalled();
@@ -111,6 +164,15 @@ describe( 'openai account', () => {
 			refreshToken: 'refresh-2',
 		} );
 		expect( String( fetchMock.mock.calls[ 0 ][ 1 ].body ) ).toContain( 'refresh_token=refresh-1' );
+	} );
+
+	it( 'keeps the saved models when it renews a token', async () => {
+		const models = [ { id: 'gpt-6-luna' as const, label: 'GPT-6 Luna' } ];
+		fetchMock.mockResolvedValueOnce( json( 200, tokens ) );
+
+		await expect(
+			openaiAccount.refresh!( { ...config( 60_000 ), models } )
+		).resolves.toMatchObject( { accessToken: 'access-2', models } );
 	} );
 
 	it( 'asks to sign in again when OpenAI rejects the refresh token', async () => {
@@ -170,6 +232,15 @@ describe( 'openai account', () => {
 			await expect( openaiAccount.connect( 'api-key', { apiKey: 'sk-bad' } ) ).rejects.toThrow(
 				'OpenAI rejected this API key'
 			);
+		} );
+
+		it( 'saves only the listed models a restricted key may use', async () => {
+			fetchMock.mockImplementation( async () =>
+				json( 200, { data: [ { id: 'gpt-6-luna' }, { id: 'gpt-6.2-sol' } ] } )
+			);
+			await expect(
+				openaiAccount.connect( 'api-key', { apiKey: apiKey.apiKey } )
+			).resolves.toMatchObject( { models: [ { id: 'gpt-6.2-sol' } ] } );
 		} );
 
 		it( 'refuses an Anthropic key without checking it', async () => {

@@ -216,7 +216,7 @@ describe( 'terminal channel', () => {
 		const reading = agent.read( { siteId: 'site-1', id: 't1' } );
 		const request = sent[ 0 ];
 		expect( isTerminalRequest( request ) ).toBe( true );
-		deliver( await answerTerminalRequest( app, request as never ) );
+		deliver( await answerTerminalRequest( async () => app, request as never ) );
 
 		expect( await reading ).toMatchObject( { terminal: { id: 't1' } } );
 		expect( app.read ).toHaveBeenCalledExactlyOnceWith( { siteId: 'site-1', id: 't1' } );
@@ -230,7 +230,7 @@ describe( 'terminal channel', () => {
 		const agent = connectAgentTerminals( channel )!;
 
 		const reading = agent.read( { siteId: 'site-1', id: 't9' } );
-		deliver( await answerTerminalRequest( app, sent[ 0 ] as never ) );
+		deliver( await answerTerminalRequest( async () => app, sent[ 0 ] as never ) );
 
 		await expect( reading ).rejects.toThrow( 'no terminal "t9"' );
 		expect(

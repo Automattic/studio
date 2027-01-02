@@ -1,6 +1,5 @@
 import { promises as fsPromises } from 'fs';
 import path from 'path';
-import { glob } from 'glob';
 import ignore, { Ignore } from 'ignore';
 import { DEPLOY_IGNORE_DEFAULTS } from './deploy-ignore-defaults';
 
@@ -36,6 +35,7 @@ export async function createDeployIgnoreFilter(
 ): Promise< Ignore > {
 	const ig = ignore().add( basePatterns );
 
+	const { glob } = await import( 'glob' );
 	const files = await glob(
 		[ DEPLOY_IGNORE_FILENAME, `wp-content/**/${ DEPLOY_IGNORE_FILENAME }` ],
 		{

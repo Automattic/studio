@@ -38,6 +38,18 @@ describe( 'wpcom_request', () => {
 		};
 		await writeFile( bodyPath, JSON.stringify( globalStylesBody ) );
 
+		vi.mocked( host.wpcom.request ).mockImplementation( async ( method ) =>
+			method === 'GET'
+				? { id: 4, content: { raw: '<!-- wp:paragraph --><p>Old</p>' } }
+				: { ok: true, content: { raw: '<!-- wp:paragraph --><p>Hello</p>' } }
+		);
+		await wpcomRequest.rawHandler( {
+			siteId: 123,
+			method: 'GET',
+			path: '/pages/4',
+			query: { context: 'edit' },
+		} );
+
 		const result = await wpcomRequest.rawHandler( {
 			siteId: 123,
 			method: 'POST',
@@ -55,7 +67,10 @@ describe( 'wpcom_request', () => {
 				content: '<!-- wp:paragraph --><p>Hello</p>',
 			}
 		);
-		expect( result.content[ 0 ] ).toEqual( { type: 'text', text: '{"ok":true}' } );
+		expect( result.content[ 0 ] ).toEqual( {
+			type: 'text',
+			text: '{"ok":true,"content":{"raw":"<!-- wp:paragraph --><p>Hello</p>"}}',
+		} );
 
 		vi.mocked( host.wpcom.request ).mockClear();
 		await wpcomRequest.rawHandler( {
@@ -97,5 +112,59 @@ describe( 'wpcom_request', () => {
 		const site = JSON.parse( ( result.content[ 0 ] as { text: string } ).text );
 		expect( site.plan.features ).toEqual( { active: [ 'free-blog', 'stats-basic' ] } );
 		expect( site.plan.product_slug ).toBe( 'free_plan' );
+	} );
+
+	it( 'checks the actual site on absolute paths and refuses changed content', async () => {
+		const request = vi.mocked( host.wpcom.request );
+		request
+			.mockResolvedValueOnce( { content: { raw: 'first' } } )
+			.mockResolvedValue( { content: { raw: 'edited' } } );
+		await wpcomRequest.rawHandler( { siteId: 123, method: 'GET', path: 'pages/4?context=edit' } );
+		const update = {
+			siteId: 987,
+			method: 'PUT' as const,
+			path: '!/sites/123/pages/4/?context=edit',
+			body: { content: 'old' },
+		};
+		await expect( wpcomRequest.rawHandler( update ) ).rejects.toThrow( /changed since/ );
+		const other = bindTool( createWpcomRequestTool( payloadsDir ), host );
+		await expect( other.rawHandler( update ) ).rejects.toThrow( /must be read/ );
+		expect( request.mock.calls.map( ( [ method ] ) => method ) ).toEqual( [ 'GET', 'GET', 'GET' ] );
+		expect( request ).toHaveBeenLastCalledWith(
+			'GET',
+			'/sites/123/pages/4',
+			{ apiNamespace: 'wp/v2', context: 'edit' },
+			undefined
+		);
+	} );
+	it( 'refuses to overwrite page content that was not read from the live site first', async () => {
+		vi.mocked( host.wpcom.request ).mockResolvedValue( {
+			id: 4,
+			content: { raw: '<!-- wp:image --><img src="https://example.com/user-real-photo.jpg"/>' },
+		} );
+
+		await expect(
+			wpcomRequest.rawHandler( {
+				siteId: 123,
+				method: 'POST',
+				path: '/pages/4',
+				body: {
+					content: '<!-- wp:image --><img src="https://example.com/placeholder-image.jpg"/>',
+				},
+			} )
+		).rejects.toThrow( /must be read before it is overwritten/ );
+
+		expect( host.wpcom.request ).toHaveBeenCalledWith(
+			'GET',
+			'/sites/123/pages/4',
+			{ apiNamespace: 'wp/v2', context: 'edit' },
+			undefined
+		);
+		expect( host.wpcom.request ).not.toHaveBeenCalledWith(
+			'POST',
+			'/sites/123/pages/4',
+			expect.anything(),
+			expect.anything()
+		);
 	} );
 } );

@@ -149,7 +149,8 @@ export async function runClaudeConversation(
 	ctx: HarnessContext
 ): Promise< HarnessTranscript > {
 	let transcript: ClaudeTranscript = emptyClaudeTranscript( input.model );
-	if ( input.answers ) transcript.unsupported = [ 'answers' ];
+	const unsupported = ( [ 'answers', 'userEdit' ] as const ).filter( ( name ) => input[ name ] );
+	if ( unsupported.length ) transcript.unsupported = unsupported;
 	const sessionDir =
 		process.env.STUDIO_EVAL_SESSION_DIR?.trim() || path.join( os.tmpdir(), 'studio-eval-sessions' );
 	mkdirSync( sessionDir, { recursive: true } );

@@ -5,6 +5,12 @@ import { platform } from '@studio/agent/core/platform';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
 import { ToolError } from './tool-error';
 import { textResult } from './utils';
+import {
+	assertWpcomContentObserved,
+	wpcomBodyWritesContent,
+	wpcomContentTarget,
+	wpcomRawContent,
+} from './live-post-content';
 import type { StudioAgentHost } from '@studio/agent/core/host';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -170,13 +176,15 @@ export const WPCOM_REQUEST_TOOL_NAME = 'wpcom_request';
  * endpoints based on its knowledge of the WordPress.com REST API.
  */
 export function createWpcomRequestTool( payloadsDirectory: string ) {
+	const observed = new Map< string, string >();
 	return defineTool(
 		WPCOM_REQUEST_TOOL_NAME,
 		'Makes a request to the WordPress REST API (wp/v2) or WordPress.com REST API (v1.1) for the WordPress.com site `siteId`. ' +
 			'Defaults to the WordPress REST API (wp/v2). Use this to manage posts, pages, templates, template parts, ' +
 			'media, plugins, themes, settings, and any other site resource. ' +
 			'The path is relative to /sites/{siteId}/ — for example, pass "/posts" to call /wp/v2/sites/{siteId}/posts. ' +
-			'For non-site endpoints, start the path with "!" (e.g., "!/me") to use an absolute path.',
+			'For non-site endpoints, start the path with "!" (e.g., "!/me") to use an absolute path. ' +
+			'Before updating a post, page, template, or template part, GET its current raw content with `context=edit` and base the write on that response.',
 		{
 			siteId: Type.Number( { description: 'The WordPress.com site ID.' } ),
 			method: Type.Enum( [ 'GET', 'POST', 'PUT', 'DELETE' ], {
@@ -242,14 +250,54 @@ export function createWpcomRequestTool( payloadsDirectory: string ) {
 				if ( ! hasBody && ( args.bodyFile || args.bodyFiles ) ) {
 					throw new Error( 'bodyFile and bodyFiles can only be used with POST or PUT requests.' );
 				}
+				const requestBody = hasBody
+					? await resolveRequestBody( host, args.body, args.bodyFile, args.bodyFiles )
+					: undefined;
+				const match = fullPath.match( /^\/sites\/([^/?#]+)(\/[^?#]*)/ );
+				const target = match && wpcomContentTarget( match[ 2 ] );
+				const resource = target && match ? `/sites/${ match[ 1 ] }${ target.key }` : undefined;
+				const key = JSON.stringify( [ apiNamespace, resource ] );
+				const writesContent = hasBody && wpcomBodyWritesContent( requestBody );
+				if ( resource && target && writesContent ) {
+					const live = await host.wpcom.request(
+						'GET',
+						resource,
+						{ ...( apiNamespace ? { apiNamespace } : {} ), context: 'edit' },
+						undefined
+					);
+					const liveContent = wpcomRawContent( live );
+					if ( liveContent === undefined ) {
+						throw new Error(
+							`Could not read the current content of ${ target.key }. Fetch GET ${ target.key } with context=edit first.`
+						);
+					}
+					assertWpcomContentObserved( observed.get( key ), target.key, liveContent );
+				}
 				const result: ApiResponse = await host.wpcom.request(
 					method,
 					fullPath,
 					queryParams,
-					hasBody
-						? await resolveRequestBody( host, args.body, args.bodyFile, args.bodyFiles )
-						: undefined
+					requestBody
 				);
+				const raw = wpcomRawContent( result );
+				if ( resource && ( method === 'GET' || writesContent ) && raw !== undefined ) {
+					observed.set( key, raw );
+				} else if (
+					method === 'POST' &&
+					match &&
+					/^\/(?:posts|pages)\/?$/.test( match[ 2 ] ) &&
+					raw !== undefined &&
+					/^\d+$/.test( String( result?.id ) )
+				) {
+					const collection = match[ 2 ].replace( /\/$/, '' );
+					observed.set(
+						JSON.stringify( [
+							apiNamespace,
+							`/sites/${ match[ 1 ] }${ collection }/${ result.id }`,
+						] ),
+						raw
+					);
+				}
 
 				const compacted = stripOversizedFields( result );
 				return textResult( JSON.stringify( compacted ) );

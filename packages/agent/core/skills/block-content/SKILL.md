@@ -148,7 +148,30 @@ wp_cli post create --post_content=""
 wp_cli post update <id> tmp/page-<slug>.html
 ```
 
-Do not use `--post_content-file=<path>`: it is not a WP-CLI option, so WP-CLI never reads the file and the post content is not updated.
+Do not use `--post_content-file=<path>`: it is not a WP-CLI option, so WP-CLI never reads the file and the post content is not updated. If you apply with `wp_cli eval` and `wp_update_post`, wrap the post array in `wp_slash()` so backslash escapes in block-attribute JSON survive the round trip.
+
+## Editing Existing Content
+
+The live `post_content` in the site database is the only source of truth for an existing page or post. The user may have edited it in the WordPress editor (for example, replaced placeholder images with real ones) since you last touched it, and applying a stale copy silently destroys those changes. Never start an edit from a `tmp/page-*.html` file left over from an earlier task or session, and never rebuild a page's content from conversation memory. Building a file across consecutive turns within one task, as in the skeleton-first recipe, is fine.
+
+Before ANY edit to an existing page or post:
+
+1. Read the live content and write a fresh working copy:
+
+```text
+wp_cli post get <id> --field=post_content
+```
+
+Write that content to `<site>/tmp/page-<slug>.html`, overwriting any leftover scratch file. For a large page, after the required read above, copy the live content directly to the file to avoid transcription errors:
+
+```text
+wp_cli eval '@mkdir(ABSPATH . "tmp"); $c = get_post_field("post_content", <id>, "raw"); file_put_contents(ABSPATH . "tmp/page-<slug>.html", $c); echo "hydrated " . strlen($c) . " bytes";'
+```
+
+If the byte count is 0 and the page is not expected to be empty, stop and re-check the post ID.
+
+2. `Read` the hydrated file and make targeted `Edit`s against it.
+3. Apply immediately, in the same work burst, with `post update <id> tmp/page-<slug>.html`. Address any block issues reported on the Write or Edit result, and any issues `wp_cli` reports before saving. If other work intervened or the user may have touched the page since the read, read a fresh copy and re-apply your edits to it before applying.
 
 ## Validation
 

@@ -23,6 +23,7 @@ export interface BotRunSteps {
 	endedAt: number;
 	// When the last step was saved, which can be before the reply.
 	lastStepAt: number;
+	lastStepId: string;
 	running: boolean;
 	rows: { id: string; call?: SiteToolStep; result?: SiteToolStep }[];
 }
@@ -60,6 +61,19 @@ export function groupBotSteps( messages: Message[], status: SiteConversationStat
 		}
 	}
 	const activeRuns = new Set( status.activity?.map( ( { run_id } ) => run_id ) );
+	if ( ! status.activity && status.activeAgents?.length ) {
+		// Legacy status only identifies the bot, so use its latest run in the transcript.
+		const latestRuns = new Map< string, string >();
+		for ( const { agent, runId, step, id } of messages ) {
+			if ( agent && ( runId || step ) ) {
+				latestRuns.set( agent, runId ?? `step:${ step?.callId ?? id }` );
+			}
+		}
+		for ( const agent of status.activeAgents ) {
+			const run = latestRuns.get( agent );
+			if ( run ) activeRuns.add( run );
+		}
+	}
 	let previous: string | undefined;
 	const anchors = new Map< string, string >();
 	for ( const message of messages ) {
@@ -83,6 +97,7 @@ export function groupBotSteps( messages: Message[], status: SiteConversationStat
 			startedAt: stamp( first.createdAt ),
 			endedAt: stamp( reply?.createdAt ?? last.createdAt ),
 			lastStepAt: stamp( last.createdAt ),
+			lastStepId: last.id,
 			running: activeRuns.has( key ),
 			rows: [ ...paired.values() ],
 		};

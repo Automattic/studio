@@ -95,6 +95,7 @@ import { MemberName } from '../member-name';
 import { ThreadActions } from './thread-actions';
 import { replyCountLabel, ThreadDetails } from '../threads/thread-details';
 import { MembersButton, MembersDialog } from './members';
+import { useReloadPreviewAfterBotRun } from './use-reload-preview-after-bot-run';
 import styles from './style.module.css';
 import threadStyles from '../threads/style.module.css';
 import type { SiteConversation, SiteDetails } from '@/data/core';
@@ -602,6 +603,14 @@ export function SiteConversationView( {
 	const steps = useMemo(
 		() => groupBotSteps( multiplayer ? data?.messages ?? [] : [], data ?? {} ),
 		[ data, multiplayer ]
+	);
+	// A stale cached transcript can still show a run that ended while the chat was away.
+	const refreshingOnOpen = isFetching && ! query.isFetchedAfterMount;
+	useReloadPreviewAfterBotRun(
+		siteId,
+		paused || ! multiplayer ? undefined : data,
+		steps,
+		refreshingOnOpen
 	);
 	const renderSteps = ( after: string ) =>
 		steps.standalone

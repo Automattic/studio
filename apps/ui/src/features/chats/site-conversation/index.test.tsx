@@ -3280,6 +3280,86 @@ it( 'stops filling the page with earlier messages after a few tries', async () =
 	expect( screen.getByRole( 'button', { name: 'Load earlier messages' } ) ).toBeVisible();
 } );
 
+it.each( [
+	{ scenario: 'a shell run already in progress', initial: 'running', tool: 'bash', reloads: 1 },
+	{ scenario: 'a read-only run', initial: 'running', tool: 'Read', reloads: 0 },
+	{ scenario: 'a run finished before opening', initial: 'finished', tool: 'bash', reloads: 0 },
+	{ scenario: 'a run between polls', initial: 'idle', tool: 'bash', reloads: 1 },
+	{
+		scenario: 'a legacy run already in progress',
+		initial: 'running',
+		tool: 'bash',
+		reloads: 1,
+		legacy: true,
+	},
+	{
+		scenario: 'a shell run while the panel is closed',
+		initial: 'running',
+		tool: 'bash',
+		reloads: 1,
+		closed: true,
+	},
+] )(
+	'reloads the site preview $reloads time(s) for $scenario',
+	async ( { initial, tool, reloads, legacy, closed } ) => {
+		vi.spyOn( navigator, 'userAgent', 'get' ).mockReturnValue( 'Electron/38.0.0' );
+		const { connector } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+		const [ step ] = botSteps( 0, 1 );
+		const run = { ...step, agent: 'site-agent', step: { kind: 'call' as const, name: tool } };
+		const reply = { ...messages[ 1 ], runId: run.runId };
+		// When run IDs are available, another bot can stay busy after this one finishes.
+		const other = { agent: 'franklin', run_id: 'other', label: 'Checking' };
+		const working = { agent: run.agent, run_id: run.runId!, label: 'Working' };
+		const status = ( running: boolean ) => ( {
+			activeAgents: [ ...( running ? [ run.agent ] : [] ), other.agent ],
+			...( ! legacy && { activity: running ? [ other, working ] : [ other ] } ),
+		} );
+		connector.getSiteConversation.mockResolvedValue( {
+			id: 'u1-abc',
+			...status( initial === 'running' ),
+			messages: [
+				messages[ 0 ],
+				...( initial === 'idle' ? [] : [ run ] ),
+				...( initial === 'finished' ? [ reply ] : [] ),
+			],
+		} );
+		await screen.findByText( messages[ 0 ].text );
+		await waitFor( () => expect( document.querySelector( 'webview' ) ).toBeInTheDocument() );
+		const webview = document.querySelector( 'webview' )!;
+		const reload = vi.fn();
+		Object.assign( webview, {
+			getWebContentsId: () => 1,
+			executeJavaScript: vi.fn( async () => '' ),
+			loadURL: vi.fn( async () => {} ),
+			reload,
+		} );
+		fireEvent( webview, new Event( 'dom-ready' ) );
+		if ( closed ) fireEvent.click( screen.getByRole( 'button', { name: 'Hide panel' } ) );
+		await pass( 5_100 );
+		expect( reload ).not.toHaveBeenCalled();
+
+		connector.getSiteConversation.mockResolvedValue( {
+			id: 'u1-abc',
+			...status( false ),
+			messages: [
+				messages[ 0 ],
+				run,
+				reply,
+				...( initial === 'finished' ? [ messages[ 2 ] ] : [] ),
+			],
+		} );
+		await pass( 5_100 );
+		expect(
+			screen.getByText( initial === 'finished' ? messages[ 2 ].text : reply.text )
+		).toBeVisible();
+		expect( reload ).toHaveBeenCalledTimes( reloads );
+		await pass( 5_100 );
+		expect( reload ).toHaveBeenCalledTimes( reloads );
+		// Reloading a closed panel keeps it closed.
+		if ( closed ) expect( screen.getByRole( 'button', { name: 'Show panel' } ) ).toBeVisible();
+	}
+);
+
 it( 'keeps an open summary open when the bot replies', async () => {
 	const { connector, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
 	const working: SiteConversation = {

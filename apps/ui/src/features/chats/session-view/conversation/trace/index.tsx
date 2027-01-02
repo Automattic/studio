@@ -30,32 +30,51 @@ const getSkillTitle = ( name: string ) =>
 	getAiSkillCommands().find( ( command ) => command.name === name )?.displayName ??
 	getSkillDisplayName( name );
 
+const stepInputText = ( input: unknown ) =>
+	typeof input === 'string' ? input : JSON.stringify( input, null, 2 );
+
 export const ToolUseRow = memo( function ToolUseRow( {
 	name,
 	input,
 	result,
 	isRunning,
+	siteStep,
 }: {
 	name: string;
 	input?: Record< string, unknown >;
 	result?: NormalizedToolResult;
 	isRunning: boolean;
+	siteStep?: { label: string; withheld: boolean; input?: unknown };
 } ) {
-	const display = getToolDisplay( name, input );
+	const display = getToolDisplay( name, siteStep ? undefined : input );
+	const [ toggledOpen, setToggledOpen ] = useState< boolean | null >( null );
+	const expanded = toggledOpen ?? ( ! siteStep && result?.isError === true );
+	const withheld = siteStep?.withheld;
 	const { Icon } = display;
-	const resultText = result?.text?.trim() ?? '';
+	const resultText = ! withheld ? result?.text?.trim() ?? '' : '';
 	// A skill's result is its instructions, which are for the agent: the row shows what the
 	// skill is. An error is still shown.
-	const hasOutput = resultText.length > 0 && ( name !== 'Skill' || result?.isError === true );
-	const hasInput = display.inputText.length > 0;
+	const hasOutput =
+		resultText.length > 0 && ( siteStep || name !== 'Skill' || result?.isError === true );
+	const hasInput = siteStep ? ! withheld && siteStep.input != null : display.inputText.length > 0;
 	const hasDiff = Boolean( result?.diff );
 	const skill = result?.skill;
 	const hasExpandableDetails = hasInput || hasOutput || hasDiff || !! skill;
-	const [ toggledOpen, setToggledOpen ] = useState< boolean | null >( null );
-	const expanded = toggledOpen ?? result?.isError === true;
 	const running = isRunning && ! result;
+	const label =
+		siteStep?.label ??
+		( display.detail ? `${ display.label } ${ display.detail }` : display.label );
+	const state =
+		siteStep &&
+		( result?.isError
+			? __( 'Failed' )
+			: running
+			? __( 'Running' )
+			: ! result
+			? __( 'No result' )
+			: undefined );
 	const line = (
-		<TraceLine status={ running ? 'running' : undefined }>
+		<TraceLine status={ running ? 'running' : siteStep && result?.isError ? 'error' : undefined }>
 			<TraceIcon className={ styles.toolIcon }>
 				{ result?.isError ? (
 					<CircleAlertIcon />
@@ -67,9 +86,13 @@ export const ToolUseRow = memo( function ToolUseRow( {
 					<CircleStopIcon />
 				) }
 			</TraceIcon>
-			<TraceTitle className={ clsx( running && 'studio-shimmer' ) }>
-				{ display.detail ? `${ display.label } ${ display.detail }` : display.label }
+			<TraceTitle
+				className={ clsx( running && ! siteStep && 'studio-shimmer' ) }
+				title={ siteStep ? label : undefined }
+			>
+				{ label }
 			</TraceTitle>
+			{ state && <span className={ styles.toolState }>{ state }</span> }
 		</TraceLine>
 	);
 
@@ -88,7 +111,7 @@ export const ToolUseRow = memo( function ToolUseRow( {
 				{ hasInput ? (
 					<CodeBlock
 						variant="plain"
-						code={ display.inputText }
+						code={ siteStep ? stepInputText( siteStep.input ) : display.inputText }
 						language={ name === 'wp_cli' || name === 'Bash' ? 'shell' : 'json' }
 					/>
 				) : null }

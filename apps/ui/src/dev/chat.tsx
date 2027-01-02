@@ -3,6 +3,10 @@ import '@studio/ds/theme/base.css';
 import '@/index.css';
 import { useState } from 'react';
 import { Conversation } from '@/features/chats/session-view/conversation';
+import { BotStepPicker } from '@/features/chats/site-conversation/bot-step-picker';
+import { BotSteps, groupBotSteps } from '@/features/chats/site-conversation/bot-steps';
+import { botStepOptions } from '@/data/bot-step-preference';
+import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
 import { BotStatusLine } from '@/features/chats/site-conversation/bot-status';
 import { Composer } from '@/features/composer';
 import { DEFAULT_PROVIDER_ID, getDefaultAiModel } from '@studio/providers';
@@ -97,37 +101,123 @@ const statuses: [ string, SiteConversationStatus ][] = [
 		},
 	],
 ];
+function BotStepSample() {
+	const earlier = new Date( startedAt - 32_000 ).toISOString();
+	const { byReply, standalone } = groupBotSteps(
+		[
+			{
+				id: 'c1',
+				runId: 'review',
+				role: 'assistant',
+				text: '',
+				createdAt: earlier,
+				step: {
+					kind: 'call',
+					callId: 'one',
+					label: 'Reading a file',
+					name: 'read',
+					input: { menu: 'primary' },
+				},
+			},
+			{
+				id: 'r1',
+				runId: 'review',
+				role: 'assistant',
+				text: '',
+				step: { kind: 'result', callId: 'one', output: 'Home, Menu, Reservations', success: true },
+			},
+			{
+				id: 'r2',
+				runId: 'review',
+				role: 'assistant',
+				text: '',
+				step: {
+					kind: 'result',
+					callId: 'two',
+					label: 'Running a command',
+					name: 'bash',
+					success: false,
+					withheld: true,
+				},
+			},
+			{
+				id: 'reply',
+				runId: 'review',
+				role: 'assistant',
+				text: 'The new menu is live. I couldn’t check the draft page.',
+				createdAt: new Date( startedAt ).toISOString(),
+			},
+			{
+				id: 'c3',
+				runId: 'active',
+				role: 'assistant',
+				text: '',
+				createdAt: new Date( startedAt ).toISOString(),
+				step: { kind: 'call', callId: 'three', label: 'Searching files', name: 'grep' },
+			},
+		],
+		{ activity: [ { agent: 'Baker Bot', run_id: 'active', label: 'Checking links' } ] }
+	);
+	const before = new URLSearchParams( location.search ).has( 'before' );
+	return (
+		<>
+			{ ! before && <BotStepPicker /> }
+			{ ( before ? botStepOptions().slice( 0, 1 ) : botStepOptions() ).map(
+				( { value, label } ) => (
+					<section key={ value } className={ styles.section }>
+						<h2 className={ styles.sectionTitle }>{ before ? 'Baker Bot' : label }</h2>
+						<UserTurn showActions={ false } text="Is the new menu live?" />
+						{ ! before && <BotSteps group={ byReply.get( 'reply' )! } mode={ value } /> }
+						<AssistantText
+							text="The new menu is live. I couldn’t check the draft page."
+							messageText="The new menu is live. I couldn’t check the draft page."
+						/>
+						{ ! before && <BotSteps group={ standalone.get( 'reply' )![ 0 ] } mode={ value } /> }
+					</section>
+				)
+			) }
+		</>
+	);
+}
+
+const showSteps = new URLSearchParams( location.search ).has( 'bot-steps' );
 const showStatuses = new URLSearchParams( location.search ).has( 'bot-status' );
 renderPlayground(
-	showStatuses
+	showSteps
+		? 'Site bot steps'
+		: showStatuses
 		? 'Bot status beside the composer'
 		: decisions
 		? 'Questions and approvals'
 		: 'Chat transcript',
-	showStatuses
-		? statuses.map( ( [ title, status ] ) => (
-				<section key={ title } className={ styles.section }>
-					<h2 className={ styles.sectionTitle }>{ title }</h2>
-					<BotStatusLine
-						status={ status }
-						name={ ( id ) => id }
-						locale="en"
-						canChat={ () => true }
-						requestWait={ async ( { wait_id: id } ) => {
-							if ( id === 'fails' ) throw new Error();
-							return 'accepted';
-						} }
-					/>
-					<Composer
-						busy={ false }
-						autoFocus={ false }
-						model={ getDefaultAiModel( DEFAULT_PROVIDER_ID ) }
-						onSend={ async () => {} }
-						onInterrupt={ async () => {} }
-					/>
-				</section>
-		  ) )
-		: samples.map( ( sample ) => <Sample key={ sample.title } sample={ sample } /> ),
+	showSteps ? (
+		<BotStepSample />
+	) : showStatuses ? (
+		statuses.map( ( [ title, status ] ) => (
+			<section key={ title } className={ styles.section }>
+				<h2 className={ styles.sectionTitle }>{ title }</h2>
+				<BotStatusLine
+					status={ status }
+					name={ ( id ) => id }
+					locale="en"
+					canChat={ () => true }
+					requestWait={ async ( { wait_id: id } ) => {
+						if ( id === 'fails' ) throw new Error();
+						return 'accepted';
+					} }
+				/>
+				<Composer
+					busy={ false }
+					autoFocus={ false }
+					model={ getDefaultAiModel( DEFAULT_PROVIDER_ID ) }
+					onSend={ async () => {} }
+					onInterrupt={ async () => {} }
+				/>
+			</section>
+		) )
+	) : (
+		samples.map( ( sample ) => <Sample key={ sample.title } sample={ sample } /> )
+	),
 	{
 		readLocalMediaFile: async ( path ) => ( {
 			name: path,

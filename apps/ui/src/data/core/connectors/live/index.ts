@@ -2,7 +2,10 @@ import { searchMessagesInSessions } from '@studio/agent/protocol/sessions/messag
 import { WHATS_NEW_VERSION } from '@studio/common/constants';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { fetchStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
-import { INTERFACE_PREFERENCE_DEFAULTS } from '@studio/common/lib/user-settings/preferences';
+import {
+	DEFAULT_BOT_STEP_MODE,
+	INTERFACE_PREFERENCE_DEFAULTS,
+} from '@studio/common/lib/user-settings/preferences';
 import {
 	connectLiveBackend,
 	createSite,
@@ -73,6 +76,7 @@ const defaultPreferences = (): UserPreferences => ( {
 	pinnedModels: [],
 	sidebarSections: [],
 	confirmChatArchive: true,
+	botStepMode: DEFAULT_BOT_STEP_MODE,
 	agentAutoMode: false,
 } );
 

@@ -1,6 +1,7 @@
 import { ThreadOrigin } from '../threads/thread-origin';
 import { getMentions, mentionPattern, writeMention } from '@studio/agent/protocol/bot-mention';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
+import { DEFAULT_BOT_STEP_MODE } from '@studio/common/lib/user-settings/preferences';
 import { Button, ToolbarButton, VisuallyHidden } from '@studio/ds';
 import {
 	ChevronRightIcon,
@@ -17,6 +18,7 @@ import {
 	useEffect,
 	useEffectEvent,
 	useLayoutEffect,
+	useMemo,
 	useRef,
 	useState,
 	type ComponentProps,
@@ -85,6 +87,8 @@ import {
 } from '@/features/composer';
 import { ApprovalCard } from './approval-card';
 import { BotStatusLine } from './bot-status';
+import { BotStepPicker } from './bot-step-picker';
+import { BotSteps, groupBotSteps } from './bot-steps';
 import { useRequestChatWait, useWaitBotAccess } from '@/data/queries/use-site-waits';
 import { SiteQuestion } from './question';
 import { ChannelActions } from './channel-actions';
@@ -309,6 +313,7 @@ function EarlierMessages( {
 	firstId,
 	scrollNode,
 	reveal,
+	few,
 }: {
 	site: SiteDetails;
 	conversationId: string;
@@ -316,6 +321,8 @@ function EarlierMessages( {
 	firstId?: string;
 	scrollNode: HTMLElement | null;
 	reveal?: string;
+	// Bots' steps can fill a page, leaving hardly any messages to read.
+	few: boolean;
 } ) {
 	const load = useLoadEarlierMessages( site, conversationId );
 	const [ loading, setLoading ] = useState( false );
@@ -390,6 +397,15 @@ function EarlierMessages( {
 		attemptedReveal.current = { id: reveal, before: earlier, pages: pages + 1 };
 		void loadForReveal();
 	}, [ reveal, earlier, loading ] );
+	const filled = useRef< { before: number; pages: number } >( null );
+	useEffect( () => {
+		const pages = filled.current?.pages ?? 0;
+		// A chat can have thousands of steps, so the button loads the rest.
+		if ( ! few || reveal || ! earlier || loading || pages === 3 ) return;
+		if ( filled.current?.before === earlier ) return;
+		filled.current = { before: earlier, pages: pages + 1 };
+		void loadForReveal();
+	}, [ few, reveal, earlier, loading ] );
 	const status = (
 		<VisuallyHidden role="status">
 			{ loaded ? __( 'Earlier messages loaded' ) : null }
@@ -485,7 +501,8 @@ export function SiteConversationView( {
 	const locale = useUserLocale() ?? navigator.language;
 	const members = useSiteConversationMembers( site, conversationId, !! data );
 	const people = members?.filter( ( member ) => member.type === 'person' );
-	const multiplayer = useUserPreferences().data?.multiplayer;
+	const { data: preferences } = useUserPreferences();
+	const { multiplayer, botStepMode = DEFAULT_BOT_STEP_MODE } = preferences ?? {};
 	const sharedTranscript = !! multiplayer && !! ( data?.channelId || isChannel || isThread );
 	const identifyPeople = sharedTranscript && data?.viewer !== undefined;
 	const membersByKey = new Map( members?.map( ( member ) => [ memberKey( member ), member ] ) );
@@ -553,7 +570,16 @@ export function SiteConversationView( {
 	};
 	const origin = multiplayer && isThread ? data?.origin : undefined;
 	// The message a thread started from shows above it.
-	const shown = data?.messages.filter( ( row ) => row.id !== origin?.message.id ) ?? [];
+	const shown =
+		data?.messages.filter( ( row ) => ! row.step && row.id !== origin?.message.id ) ?? [];
+	const steps = useMemo(
+		() => groupBotSteps( multiplayer ? data?.messages ?? [] : [], data ?? {} ),
+		[ data, multiplayer ]
+	);
+	const renderSteps = ( after: string ) =>
+		steps.standalone
+			.get( after )
+			?.map( ( group ) => <BotSteps key={ group.id } group={ group } mode={ botStepMode } /> );
 	// A thread already links to the channel it's in.
 	const sentFromElsewhere = ( { sentFrom }: Message ) =>
 		multiplayer &&
@@ -574,8 +600,8 @@ export function SiteConversationView( {
 	const linkedId = multiplayer && hash.startsWith( 'message-' ) ? hash.slice( 8 ) : undefined;
 	const linkedMessage =
 		linkedRun || linkedId
-			? data?.messages.find( ( { id, runId } ) =>
-					linkedRun ? runId === linkedRun : id === linkedId
+			? data?.messages.find(
+					( { id, runId, step } ) => ! step && ( linkedRun ? runId === linkedRun : id === linkedId )
 			  )?.id
 			: undefined;
 	const [ unansweredRun, setUnansweredRun ] = useState< string >();
@@ -985,6 +1011,7 @@ export function SiteConversationView( {
 					joined={ !! joinedThread }
 				/>
 			) }
+			{ ( steps.byReply.size > 0 || steps.standalone.size > 0 ) && <BotStepPicker /> }
 			{ data && site ? <MembersButton>{ renderMembers }</MembersButton> : null }
 		</div>
 	);
@@ -1154,8 +1181,11 @@ export function SiteConversationView( {
 									firstId={ shown[ 0 ]?.id }
 									scrollNode={ scrollNode }
 									reveal={ linkedMessage ? undefined : target }
+									few={ shown.length < 10 && data.messages.some( ( { step } ) => step ) }
 								/>
 							) }
+							{ renderSteps( '' ) }
+							{ origin && renderSteps( origin.message.id ) }
 							{ groupMessages( shown, identifyPeople ).map( ( [ first, ...rest ] ) => {
 								const person = first.role === 'user';
 								const own = !! first.authorId && data.viewer === `user:${ first.authorId }`;
@@ -1205,6 +1235,9 @@ export function SiteConversationView( {
 											return (
 												<Fragment key={ id }>
 													{ site && sentFrom && <SentFrom site={ site } from={ sentFrom } /> }
+													{ steps.byReply.has( id ) && (
+														<BotSteps group={ steps.byReply.get( id )! } mode={ botStepMode } />
+													) }
 													{ role === 'user' ? (
 														<UserTurn
 															entryId={ id }
@@ -1272,6 +1305,7 @@ export function SiteConversationView( {
 															findAuthor={ findAuthor }
 														/>
 													) }
+													{ renderSteps( id ) }
 												</Fragment>
 											);
 										} ) }

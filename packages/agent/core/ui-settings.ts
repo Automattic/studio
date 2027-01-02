@@ -7,6 +7,7 @@ import { SUPPORTED_BROWSERS } from '@studio/common/lib/user-settings/browser';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
 import {
 	PREVIEW_TOOLBAR_ACTIONS,
+	BOT_STEP_MODES,
 	QUIT_SITES_BEHAVIORS,
 	SIDEBAR_CHAT_SORTS,
 	SIDEBAR_PINNED_SORTS,
@@ -74,6 +75,7 @@ const SETTINGS = {
 	showRecentChats: BOOLEAN,
 	autoCollapseSites: BOOLEAN,
 	confirmChatArchive: BOOLEAN,
+	botStepMode: { type: 'enum', options: BOT_STEP_MODES },
 	sidebarPinnedSort: { type: 'enum', options: SIDEBAR_PINNED_SORTS },
 	sidebarSiteSort: { type: 'enum', options: SIDEBAR_SITE_SORTS },
 	sidebarChatSort: { type: 'enum', options: SIDEBAR_CHAT_SORTS },

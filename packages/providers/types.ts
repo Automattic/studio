@@ -692,6 +692,17 @@ export interface SiteQuestionAnswer {
 	taskId?: string;
 }
 
+export interface SiteToolStep {
+	kind: 'call' | 'result';
+	callId?: string;
+	name?: string;
+	label?: string;
+	success?: boolean;
+	withheld?: boolean;
+	input?: unknown;
+	output?: string;
+}
+
 interface SiteTranscriptMessage {
 	id: string;
 	role: 'user' | 'assistant';
@@ -704,6 +715,8 @@ interface SiteTranscriptMessage {
 	agent?: string;
 	// The turn a bot wrote it in.
 	runId?: string;
+	createdAt?: string;
+	step?: SiteToolStep;
 	// The conversation and turn a bot was in when it sent this one. Only for people who can read that one.
 	sentFrom?: { conversationId: string; runId?: string };
 	// What bots sent to other conversations from here, in the turn that wrote this message, or after it

@@ -1,9 +1,10 @@
 import { RouterProvider, type RouterHistory } from '@tanstack/react-router';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { queryClient as defaultQueryClient } from '@/data/core';
 import { useTextContextMenu } from '@/features/chats';
 import { createAppRouter } from '@/router/router';
 import { AppProviders } from './app-providers';
+import { restCaretWhenIdle } from './rest-caret';
 import type { Connector } from '@/data/core';
 import type { QueryClient } from '@tanstack/react-query';
 
@@ -39,5 +40,6 @@ function AppRouter( {
 		[ queryClient, connector, history, initialRouter ]
 	);
 	useTextContextMenu();
+	useEffect( restCaretWhenIdle, [] );
 	return <RouterProvider router={ router } />;
 }

@@ -13,6 +13,11 @@ textarea,
 	-webkit-app-region: no-drag;
 }
 
+/* Set by `restCaretWhenIdle`: the text cursor stays visible and stops blinking. */
+:root[data-caret-resting] {
+	caret-animation: manual;
+}
+
 /* Menus and dialogs dismiss from the title bar; guidance tips keep it draggable. The elements read
    the state from a property: `body:has( … ) *` restyles the whole page whenever any of it changes. */
 body:has(

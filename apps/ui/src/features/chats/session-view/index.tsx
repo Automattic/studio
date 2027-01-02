@@ -1194,6 +1194,13 @@ function SessionViewContent( {
 									}
 								/>
 							) }
+						<div
+							className={ styles.chatActivity }
+							role="status"
+							aria-label={ __( 'Chat activity' ) }
+						>
+							{ isRunning && ! isInterrupting && ! waitingForAnswer ? __( 'Working' ) : null }
+						</div>
 						<Composer
 							ref={ composerRef }
 							contextImage={ gallery?.image }

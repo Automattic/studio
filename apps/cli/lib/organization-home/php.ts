@@ -1152,7 +1152,9 @@ function studio_pause_failing( $flow ) {
 // Studio runs it, so the home only hands it over.
 function studio_take_turn( $input ) {
 	$bots  = studio_get_bots();
-	$turns = array();
+	$chat  = $input['chat'] ?? '';
+	// Bots named together all start at once, and Studio runs one turn at a time, so the others wait here.
+	$turns = $chat ? get_option( 'studio_waiting_turns_' . $chat, array() ) : array();
 	// Not there once it's deleted. Read before its turn ends, when Data Machine forgets a single run.
 	$automation = isset( $input['automation'] ) ? studio_get_automations()[ $input['automation'] ] ?? null : null;
 	// A site's bots live there, so the home knows them for this request alone. By now Data Machine has
@@ -1169,8 +1171,15 @@ function studio_take_turn( $input ) {
 	$mentions = static fn( $ids ) => array_map( static fn( $id ) => array( 'type' => 'agent', 'id' => $id ), $ids );
 
 	$ended = $input['ended'] ?? null;
+	$claim = static fn( $turn ) => array( 'run_id' => $turn['runId'], 'claim_token' => $turn['claimToken'] );
 	if ( $ended ) {
-		$claim = static fn( $turn ) => array( 'run_id' => $turn['runId'], 'claim_token' => $turn['claimToken'] );
+		// One the reply names as well gets a turn for that, in which it sees both messages.
+		foreach ( $turns as $index => $turn ) {
+			if ( in_array( $turn['agent'], $ended['mentions'], true ) ) {
+				wp_get_ability( 'agents/set-chat-run-status' )->execute( $claim( $turn ) + array( 'status' => 'cancelled' ) );
+				unset( $turns[ $index ] );
+			}
+		}
 		if ( ! empty( $ended['reply'] ) ) {
 			studio_run( 'agents/append-chat-run-messages', $claim( $ended['turn'] ) + array(
 				'messages' => array( array( 'role' => 'assistant', 'content' => $ended['reply'], 'metadata' => array( 'mentions' => $mentions( $ended['mentions'] ) ) ) ),
@@ -1183,13 +1192,12 @@ function studio_take_turn( $input ) {
 			// Its lease may have ended it already, when Studio quit during the turn.
 			wp_get_ability( 'agents/set-chat-run-status' )->execute( $status );
 		}
-		// Whatever stopped this turn stops those waiting behind it.
-		while ( 'completed' !== $ended['status'] && $turns ) {
-			studio_run( 'agents/set-chat-run-status', $claim( array_shift( $turns ) ) + array( 'status' => 'cancelled' ) );
-		}
+	}
+	// Whatever stopped this turn stops those waiting behind it. A new message does too: Studio quit before them.
+	while ( 'completed' !== ( $ended['status'] ?? '' ) && $turns ) {
+		wp_get_ability( 'agents/set-chat-run-status' )->execute( $claim( array_shift( $turns ) ) + array( 'status' => 'cancelled' ) );
 	}
 
-	$chat = $input['chat'] ?? '';
 	$due        = false;
 	$ran        = $automation && ( $ended || ( $automation['next_run'] && strtotime( $automation['next_run'] . ' UTC' ) <= time() ) );
 	if ( $automation && $ended ) {
@@ -1219,10 +1227,16 @@ function studio_take_turn( $input ) {
 			) + array_intersect_key( $input, array( 'client_context' => true ) ) );
 		}
 	}
-	return array( 'chat' => $chat, 'turn' => $turns[0] ?? null, 'studioFallback' => $studio_fallback ?? true ) + ( isset( $input['automation'] ) ? array(
+	$next = array_shift( $turns );
+	if ( $turns ) {
+		update_option( 'studio_waiting_turns_' . $chat, $turns, false );
+	} else {
+		delete_option( 'studio_waiting_turns_' . $chat );
+	}
+	return array( 'chat' => $chat, 'turn' => $next, 'studioFallback' => $studio_fallback ?? true ) + ( isset( $input['automation'] ) ? array(
 		'due'         => $due,
 		// It failed before its message to the bot.
-		'unread'      => $due && ! $turns && $automation['source'] && empty( datamachine_get_engine_data( (int) studio_get_runs( $automation['flow_id'] )[0]['job_id'] )['message_run'] ),
+		'unread'      => $due && ! $next && $automation['source'] && empty( datamachine_get_engine_data( (int) studio_get_runs( $automation['flow_id'] )[0]['job_id'] )['message_run'] ),
 		'paused'      => $ran && ( studio_is_once( $automation ) ? studio_finish_once( $automation ) : ( $due || $ended ) && studio_pause_failing( $automation ) ),
 		'automations' => studio_list_automations(),
 	) : array() );

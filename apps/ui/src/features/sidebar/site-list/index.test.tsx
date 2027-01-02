@@ -1390,7 +1390,9 @@ describe( 'sidebar site list', () => {
 			const channel = await site.findByRole( 'button', { name: 'General' } );
 			const label = within( channel ).getByText( 'General' );
 			const toggle = site.getByRole( 'button', { name: 'Threads for General' } );
-			if ( toggle.getAttribute( 'aria-expanded' ) === 'true' ) await user.click( toggle );
+			// Opening the site opens its chat, which expands the channel.
+			await waitFor( () => expect( toggle ).toHaveAttribute( 'aria-expanded', 'true' ) );
+			await user.click( toggle );
 			act( () =>
 				connector.emit( 'onAgentEvent', {
 					sessionId: working,
